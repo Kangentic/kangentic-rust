@@ -898,6 +898,8 @@ async fn trusts_a_folder_on_a_host() {
     }
     trusts_on_a_host("claude-host-config", Platform::Linux).await;
     trusts_on_a_host("claude-host-config-windows", Platform::Windows).await;
+    trusts_on_a_host("newer/claude-host-tree", Platform::Linux).await;
+    trusts_on_a_host("newer/claude-host-tree-windows", Platform::Windows).await;
 }
 
 async fn trusts_on_a_host(fixture: &str, platform: Platform) {

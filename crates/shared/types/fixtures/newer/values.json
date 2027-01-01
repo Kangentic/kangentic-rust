@@ -1,0 +1,9 @@
+{
+  "commit": "d1b1d86527bddf2f80775c83f5cfd3033163d18e",
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["AgentStartupScreen"],"output":["bypass_warning","trust_prompt","mcp_approval","hooks_review","model_migration","sign_in"]},
+    {"input":["ProgramStatusFactsLastScreen"],"output":["bypass_warning","trust_prompt","mcp_approval","hooks_review","model_migration","sign_in","startup_dialog","blocked","done","idle","working","error","unknown"]},
+    {"input":["RendererChoiceSource"],"output":["environment","settings","default"]}
+  ]
+}

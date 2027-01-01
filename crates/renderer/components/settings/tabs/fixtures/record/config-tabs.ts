@@ -16,7 +16,6 @@ export const configTabs: [string, TabState][] = [
   ['git', git({ worktreesEnabled: false, autoFetch: false, prAutoRefresh: false, prBypassCountsAsReady: true, defaultBaseBranch: 'develop' })],
   ['git', git({ initScript: 'npm ci', holdPromptForInitScript: false, copyFiles: ['.env', '{a,b}.json'], linkFolders: ['.cache', 'data/models'], autoCleanup: false, linkNodeModules: true })],
   ['git', git({ initScript: '   ' })],
-  ['privacy', {}],
   ['language', {}],
   ['performance', {}],
   ['performance', { global: flipped }],

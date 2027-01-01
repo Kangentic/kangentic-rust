@@ -1,0 +1,8 @@
+{
+  "commit": "d1b1d86527bddf2f80775c83f5cfd3033163d18e",
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["SpawnSessionInput",["{\"taskId\":\"text 1\",\"projectId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"startPath\":\"design_agent\",\"inputInAlternateScreen\":true,\"rendererFrom\":\"settings\"}","{\"taskId\":\"text 1\",\"projectId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"startPath\":\"design_agent\",\"rendererFrom\":null}","{\"taskId\":\"text 1\",\"projectId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"startPath\":\"design_agent\"}"]],"output":["{\"taskId\":\"text 1\",\"projectId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"startPath\":\"design_agent\",\"inputInAlternateScreen\":true,\"rendererFrom\":\"settings\"}","{\"taskId\":\"text 1\",\"projectId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"startPath\":\"design_agent\",\"rendererFrom\":null}","{\"taskId\":\"text 1\",\"projectId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"startPath\":\"design_agent\"}"]},
+    {"input":["SessionsSpawnInput",["{\"projectId\":\"text 1\",\"taskId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"rendererFrom\":\"environment\"}","{\"projectId\":\"text 1\",\"taskId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"rendererFrom\":null}"]],"output":["{\"projectId\":\"text 1\",\"taskId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"rendererFrom\":\"environment\"}","{\"projectId\":\"text 1\",\"taskId\":\"text 2\",\"command\":\"text 3\",\"cwd\":\"text 4\",\"rendererFrom\":null}"]}
+  ]
+}

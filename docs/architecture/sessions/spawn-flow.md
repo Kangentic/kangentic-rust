@@ -170,7 +170,8 @@ creation](../worktrees/worktree-creation.md#the-agent-starts-while-the-script-ru
    (it is a fresh launch, so the id it was given is minted for it and its record, once adopted, is
    marked when it ends before its CLI ran). Nothing is written to the database. Every spawn the
    engine makes carries that last flag when the adapter answers true, so a later background paste
-   waits for the alternate screen too (`await_input_ready`).
+   waits for the alternate screen too, or for a sign the agent is past its boot screens
+   (`await_input_ready`).
 2. **Hidden.** `SessionManager` keeps every event of a hidden session from listeners except
    the raw output signals. Its exit reaches `await_exit` alone. It is left out of
    `list_sessions`, the lists a page syncs from, `find_live_session_by_task_id` and the idle sweep,

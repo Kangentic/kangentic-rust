@@ -968,6 +968,7 @@ impl SpawnFlow {
             hook_trust: agent.and_then(|agent| agent.take_spawn_hook_trust(id)),
             folder_trust: agent.and_then(|agent| agent.take_spawn_folder_trust(id)),
             plugin_major: agent.and_then(|agent| agent.take_spawn_plugin_major(id)),
+            renderer_from: input.renderer_from.flatten(),
             node_on_path_at_spawn: start.node_on_path,
             agent_name: input
                 .agent_name

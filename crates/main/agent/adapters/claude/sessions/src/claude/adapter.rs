@@ -67,8 +67,8 @@ use kangentic_agent_launch::conversation::{
 use kangentic_pty_lifecycle::terminal_submit::InjectionVerifyMode;
 use kangentic_shared_types::{
     AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentPermissionEntry, AnswerCapabilities,
-    Number, PermissionMode, StoredCliTarget, TranscriptEntry, TranscriptToolCounts,
-    TranscriptUsage,
+    Number, PermissionMode, RendererChoiceSource, StoredCliTarget, TranscriptEntry,
+    TranscriptToolCounts, TranscriptUsage,
 };
 use serde::Serialize;
 
@@ -477,9 +477,18 @@ impl ClaudeAdapter {
     /// Claude starts.
     #[must_use]
     pub fn first_prompt_may_be_typed(&self, options: &SpawnCommandOptions) -> bool {
+        self.renderer_decision(options).is_fullscreen
+    }
+
+    /// `rendererChoiceSource(options)`: where that renderer was chosen.
+    #[must_use]
+    pub fn renderer_choice_source(&self, options: &SpawnCommandOptions) -> RendererChoiceSource {
+        self.renderer_decision(options).source
+    }
+
+    fn renderer_decision(&self, options: &SpawnCommandOptions) -> RendererDecision {
         let environment = (self.machine.environment)();
-        self.commands
-            .draws_in_alternate_screen(options, &environment)
+        self.commands.renderer_decision(options, &environment)
     }
 
     /// `removeHooks(directory)`

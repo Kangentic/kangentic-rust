@@ -18,9 +18,9 @@ use kangentic_pty_lifecycle::spawn::typed_launch::TypedLaunchRoute;
 use kangentic_shared_domain::sessions::{self, SessionOwner};
 use kangentic_shared_types::{
     AgentAccountKind, ExitSequenceStep, LaunchStartPath, Number, OpeningPromptDelivery, OrUnknown,
-    PermissionMode, ProgramStatusFacts, ResumeEvidenceSummary, Secret, Session,
-    SessionIdCreationOutcome, SessionStatus, ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust,
-    SpawnPluginMajor, StartBlockedReason, StoredCliTarget, SuspendedBy,
+    PermissionMode, ProgramStatusFacts, RendererChoiceSource, ResumeEvidenceSummary, Secret,
+    Session, SessionIdCreationOutcome, SessionStatus, ShellPaneOwner, SpawnFolderTrust,
+    SpawnHookTrust, SpawnPluginMajor, StartBlockedReason, StoredCliTarget, SuspendedBy,
 };
 
 use crate::agent::SessionAgent;
@@ -102,6 +102,8 @@ pub struct ManagedSession {
     pub hook_trust: Option<SpawnHookTrust>,
     pub folder_trust: Option<SpawnFolderTrust>,
     pub plugin_major: Option<SpawnPluginMajor>,
+    /// Where the launch's renderer was chosen. `None` when nobody said.
+    pub renderer_from: Option<RendererChoiceSource>,
     #[cfg_attr(test, serde(deserialize_with = "crate::testing::agent::recorded_node"))]
     pub node_on_path_at_spawn: Option<HookNodeState>,
     pub agent_name: Option<String>,
@@ -281,6 +283,7 @@ impl ManagedSession {
             hook_trust: None,
             folder_trust: None,
             plugin_major: None,
+            renderer_from: None,
             node_on_path_at_spawn: None,
             agent_name: None,
             home_account_id: None,
@@ -476,6 +479,7 @@ impl From<NewSession> for ManagedSession {
             hook_trust: running.hook_trust,
             folder_trust: running.folder_trust,
             plugin_major: running.plugin_major,
+            renderer_from: running.renderer_from,
             node_on_path_at_spawn: Some(running.node_on_path_at_spawn),
             agent_name: Some(running.agent_name),
             home_account_id: running.home_account_id,

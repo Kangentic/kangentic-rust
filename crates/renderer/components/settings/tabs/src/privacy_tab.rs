@@ -79,6 +79,9 @@ const COLLECTED: &[Message] = &[
     msg!(
         "For an agent that failed to start, fixed codes for its last status and screen, how its previous run ended, and what became of the retry (never the text)"
     ),
+    msg!(
+        "For a Designer that stalled at its start, whether its agent had started and where its screen mode was set (never the setting's value)"
+    ),
     msg!("For a crash while the app was closing, whether you, an update or the system closed it"),
     msg!(
         "For dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered (never what was said)"

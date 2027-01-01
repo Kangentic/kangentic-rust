@@ -7,10 +7,10 @@ use crate::json::{present, required};
 use crate::text_enum::string_enum;
 use crate::{
     AgentAccountKind, DevSeedKnowledgeGraphRealResult, DevSeedKnowledgeGraphRealUnavailable,
-    ExitSequenceStep, ExternalSource, Number, OrUnknown, PermissionMode, ResumeEvidenceSummary,
-    Secret, SessionResumer, ShellPaneOwner, SpawnRemote, SpawnSessionInputRestoredGrid,
-    StoredCliTarget, TaskRunMode, TranscriptDeltaResponse, TranscriptGetResponse,
-    TranscriptUnchangedResponse,
+    ExitSequenceStep, ExternalSource, Number, OrUnknown, PermissionMode, RendererChoiceSource,
+    ResumeEvidenceSummary, Secret, SessionResumer, ShellPaneOwner, SpawnRemote,
+    SpawnSessionInputRestoredGrid, StoredCliTarget, TaskRunMode, TranscriptDeltaResponse,
+    TranscriptGetResponse, TranscriptUnchangedResponse,
 };
 
 /// The `options` of `dev.seedKnowledgeGraph`.
@@ -252,6 +252,13 @@ pub struct SessionsSpawnInput {
     /// (`AgentAdapter.firstPromptMayBeTyped` answered true for this launch).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input_in_alternate_screen: Option<bool>,
+    /// Where the launch's choice of renderer came from.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub renderer_from: Option<Option<RendererChoiceSource>>,
 }
 
 /// The `options` of `sessions.killTransient`.

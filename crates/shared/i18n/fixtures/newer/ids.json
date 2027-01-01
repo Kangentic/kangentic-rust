@@ -18,6 +18,7 @@
     {"input":["Project settings",null],"output":"jXsah0"},
     {"input":["kangentic.json has a board whose name or id is not text.",null],"output":"jqrpVl"},
     {"input":["Couldn't create group",null],"output":"kiCg3D"},
+    {"input":["For a Designer that stalled at its start, whether its agent had started and where its screen mode was set (never the setting's value)",null],"output":"pQHO08"},
     {"input":["kangentic.json holds columns of a deleted board, so it was not applied and edits are not saved to it.",null],"output":"s9Eq3n"},
     {"input":["A board named \"{name}\" already exists.",null],"output":"ws99VX"},
     {"input":["kangentic.json has a board value that is not an object.",null],"output":"xuDcXq"},

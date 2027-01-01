@@ -45,7 +45,7 @@ use self::facts::{
     PutTag, agent_tag, is_identified_failure_class, is_user_setup_failure_class, label_of,
     place_of, place_tag_of, shell_label_of, start_wait_tag, typed_line_tag, yes_no,
 };
-use self::session_id::CaptureReports;
+use self::session_id::{CaptureReports, observed};
 use super::network::{NetworkCheck, NetworkState};
 use super::output_class::LaunchOutputClass;
 use crate::registry::ManagedSession;
@@ -624,7 +624,8 @@ impl LaunchReporter {
         );
     }
 
-    /// `reportStalledStart(session, readOutput, unwatched)`
+    /// `reportStalledStart(session, readOutput, unwatched)`: an agent that never came to its input box. Whether it told
+    /// of its start parts one that the app did not recognize there from one that never got so far.
     pub fn report_stalled_start(
         self: &Rc<Self>,
         session: &Rc<ManagedSession>,
@@ -636,6 +637,10 @@ impl LaunchReporter {
         }
         let mut tags = self.launch_tags_of(session);
         tags.put("resumed", yes_no(session.resuming));
+        tags.put("agent_started", observed(&session.agent_start_observed_at));
+        if let Some(renderer_from) = session.renderer_from {
+            tags.put("renderer_from", renderer_from.as_str());
+        }
 
         let this = self.clone();
         let of_session = session.clone();

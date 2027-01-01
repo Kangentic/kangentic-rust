@@ -23,9 +23,9 @@ use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentLaunchOptionInfo, AgentLiveTelemetryUnsupported,
     AgentRemoteExecutionInfo, AgentStartupScreen, Number, RemoteResumeSeed, RemoteServerStatus,
-    ResolvedExecutionTarget, ResumeTranscriptFacts, SessionIdCreation, SessionUsagePatch,
-    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartupScreenFacts, StoredCliTarget,
-    SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
+    RendererChoiceSource, ResolvedExecutionTarget, ResumeTranscriptFacts, SessionIdCreation,
+    SessionUsagePatch, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartupScreenFacts,
+    StoredCliTarget, SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
 };
 
 #[macro_use]
@@ -137,6 +137,16 @@ pub trait AgentAdapter: Send + Sync + 'static {
     /// `firstPromptMayBeTyped(options)`: `false` also for an agent without it.
     fn first_prompt_may_be_typed(&self, _options: &SpawnCommandOptions) -> bool {
         false
+    }
+
+    /// Where this launch's choice of terminal renderer came from, for an agent with more than one. Asked with the
+    /// options the command is built from. A start that stalled reports it, because a renderer that was taken for
+    /// another one stalls every start.
+    fn renderer_choice_source(
+        &self,
+        _options: &SpawnCommandOptions,
+    ) -> Option<RendererChoiceSource> {
+        None
     }
 
     /// `resumeKeepsSessionModel`: a resume ignores the model and effort it is given.

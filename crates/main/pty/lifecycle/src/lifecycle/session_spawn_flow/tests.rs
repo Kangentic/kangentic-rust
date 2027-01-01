@@ -631,6 +631,20 @@ fn types_a_command_whose_launcher_cannot_be_written() {
     assert_eq!(fakes.calls_of(&["pty.write"]), [typed]);
 }
 
+/// The report of a stalled start reads it from the row.
+#[test]
+fn the_row_says_who_chose_the_renderer() {
+    for (input, expected) in [
+        (json!({ "rendererFrom": "settings" }), json!("settings")),
+        (json!({}), Value::Null),
+    ] {
+        let fakes = fakes();
+        fakes.start(request(&input), None).unwrap();
+        let added = fakes.calls_of(&["add"]);
+        assert_eq!(added[0][2]["rendererFrom"], expected);
+    }
+}
+
 #[test]
 fn a_session_without_an_id_gets_one() {
     let fakes = fakes();

@@ -224,7 +224,7 @@ const fn settled_by_word(settled_by: NeverSettledBy) -> &'static str {
     }
 }
 
-fn observed(moment: &Cell<Option<f64>>) -> &'static str {
+pub(super) fn observed(moment: &Cell<Option<f64>>) -> &'static str {
     yes_no(moment.get().is_some())
 }
 
@@ -448,17 +448,19 @@ impl Outcome {
                 .is_some_and(|from| from == "agent_exited")
     }
 
-    /// `neverRanAtCeiling(...)`
+    /// `neverRanAtCeiling(...)`: the shell never ran the line, so there was no agent to give an id. A shell that stopped
+    /// at a question in its startup files says so with its newest line, whatever it erased around that.
     fn never_ran_at_ceiling(&self, print: &SessionIdPrint) -> bool {
+        let is_tag = |name: &str, value: &str| {
+            let tag = print.print.read_tags.get(name);
+            tag.is_some_and(|tag| tag == value)
+        };
         may_have_never_ran_at_ceiling(&self.session, &self.outcome, self.session_status)
             && !print.stopped_at_read
             && self.id_store != SessionIdStoreEvidence::Present
             && print.print.output_class == LaunchOutputClass::Other
-            && print
-                .print
-                .read_tags
-                .get("clear_shape")
-                .is_some_and(|shape| shape == "none")
+            && (is_tag("clear_shape", "none")
+                || is_tag("other_unknown_by", "no_handoff") && is_tag("newest_line", "question"))
     }
 
     /// `hookFindingTags(captureTags, outcomeKind)`: the hooks were trusted, and none ever spoke.

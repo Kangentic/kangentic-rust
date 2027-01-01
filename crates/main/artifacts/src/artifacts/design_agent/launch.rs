@@ -459,6 +459,7 @@ impl DesignAgents {
             pushed.inspect_err(|_| adapter.release_command_hold(cwd, session_id))?;
         }
         let input_in_alternate_screen = adapter.first_prompt_may_be_typed(&command);
+        let renderer_from = adapter.renderer_choice_source(&command);
         let (account_id, account_kind) = command
             .account
             .map(|account| (account.id, account.kind))
@@ -507,6 +508,7 @@ impl DesignAgents {
             seed_idle: None,
             hidden_until_adopted: None,
             input_in_alternate_screen: Some(input_in_alternate_screen),
+            renderer_from: Some(renderer_from),
         })
     }
 

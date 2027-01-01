@@ -39,7 +39,7 @@ use kangentic_agent_launch::hooks::{
 use kangentic_agent_launch::plan_approval::plan_approval_decision_path;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::is_unix_like_shell;
-use kangentic_shared_types::{EventType, PermissionMode};
+use kangentic_shared_types::{EventType, PermissionMode, RendererChoiceSource};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -54,6 +54,8 @@ const STATUS_LINE_REFRESH_INTERVAL_SECONDS: u32 = 10;
 const NO_FLICKER: &str = "CLAUDE_CODE_NO_FLICKER";
 /// Has Claude draw on the classic renderer.
 pub(super) const CLASSIC_RENDERER: &str = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN";
+/// Has Claude draw on the classic renderer too, whatever the other two say.
+const SCREEN_READER: &str = "CLAUDE_AX_SCREEN_READER";
 const NO_ACCOUNT_DIALOG: &str = "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG";
 /// `HYPERLINK_ENV_KEY`
 const FORCE_HYPERLINK: &str = "FORCE_HYPERLINK";
@@ -128,11 +130,42 @@ fn one_variable(name: &str, value: &str) -> SpawnVariables {
     SpawnVariables::from_iter([(name.to_owned(), value.to_owned())])
 }
 
-fn is_flag_on(value: Option<&String>) -> bool {
-    value.is_some_and(|value| {
-        let value = js::trim(value).to_lowercase();
-        ["1", "true", "yes", "on"].contains(&value.as_str())
-    })
+fn is_flag_on(value: &str) -> bool {
+    let value = js::trim(value).to_lowercase();
+    ["1", "true", "yes", "on"].contains(&value.as_str())
+}
+
+/// The renderer a session draws with, and where that was chosen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RendererDecision {
+    pub is_fullscreen: bool,
+    pub source: RendererChoiceSource,
+}
+
+/// A variable of the `env` block of a settings file, as the text that Claude puts in its environment. A file written by
+/// hand can hold a number or a boolean.
+fn settings_variable(settings: &Record, name: &str, ignores_case: bool) -> Option<String> {
+    let block = settings.get("env")?.as_object()?;
+    let in_any_case = || {
+        let mut entries = block.iter().filter(|_| ignores_case);
+        let found = entries.find(|(key, _)| key.to_uppercase() == name);
+        found.map(|(_, value)| value)
+    };
+    match block.get(name).or_else(in_any_case)? {
+        Value::String(text) => Some(text.clone()),
+        value @ (Value::Number(_) | Value::Bool(_)) => Some(js::stringify(value)),
+        _ => None,
+    }
+}
+
+/// A setting that is set. `null` is how a reset is written, so it chooses nothing.
+fn chosen<'a>(settings: &'a Record, name: &str) -> Option<&'a Value> {
+    settings.get(name).filter(|choice| !choice.is_null())
+}
+
+/// Whether a choice of `tui` leaves the fullscreen renderer on.
+fn chooses_fullscreen(tui: Option<&Value>) -> bool {
+    tui.is_none_or(|tui| tui == "fullscreen")
 }
 
 /// `list ?? standard` with the rule at its end, or `None` when it is there already. A text counts as a list of its
@@ -207,6 +240,29 @@ impl fmt::Debug for ClaudeCommandLines {
     }
 }
 
+/// What can turn Claude's screen reader mode on. Claude does not take it from a project's own files, but it does from
+/// `--settings`, which carries what the app read there.
+struct ScreenReaderMode {
+    from_settings: Option<String>,
+    exported: Option<String>,
+    /// `axScreenReader`, which the variable outranks.
+    is_set: bool,
+}
+
+impl ScreenReaderMode {
+    /// Where the mode is on from, or `None` when it is off.
+    fn source(&self) -> Option<RendererChoiceSource> {
+        let is_from_settings = self.from_settings.is_some();
+        let variable = self.from_settings.as_deref().or(self.exported.as_deref());
+        match variable.filter(|value| !js::trim(value).is_empty()) {
+            Some(value) if !is_flag_on(value) => None,
+            Some(_) if !is_from_settings => Some(RendererChoiceSource::Environment),
+            Some(_) => Some(RendererChoiceSource::Settings),
+            None => self.is_set.then_some(RendererChoiceSource::Settings),
+        }
+    }
+}
+
 /// The files of one session.
 struct SessionFiles {
     settings_path: String,
@@ -259,16 +315,31 @@ impl ClaudeCommandLines {
         self.machine.platform.join(parts)
     }
 
-    /// The settings in a file. `None` when there is no file, or no JSON object in it.
+    /// The settings in a file. `None` when there is no file, or no JSON object in it. Windows PowerShell 5.1 begins a
+    /// file with a byte order mark, and Claude takes such a file.
     fn settings_in(&self, path: &str) -> Option<Record> {
         let text = self.machine.disk.read_text(path).ok()?;
-        serde_json::from_str(&text).ok()
+        serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)).ok()
     }
 
     /// The settings of the user, for all their projects.
     fn user_settings(&self, place: Option<&CliPlace>) -> Record {
         let home = cli_home_dir(place, &self.machine.home);
         let path = self.join(&[home, ".claude", "settings.json"]);
+        self.settings_in(&path).unwrap_or_default()
+    }
+
+    /// The user's file that the Claude of this session reads: in the folder of the account it runs on, else in Claude's
+    /// own home, which an inherited `CLAUDE_CONFIG_DIR` can move, or in the home of the distro or the host.
+    fn launch_user_settings(&self, options: &SpawnCommandOptions) -> Record {
+        if let Some(place) = options.place() {
+            return self.user_settings(Some(place));
+        }
+        let home = match &options.account_folder {
+            Some(folder) => folder.clone(),
+            None => claude_home_dir(&self.machine),
+        };
+        let path = self.join(&[&home, "settings.json"]);
         self.settings_in(&path).unwrap_or_default()
     }
 
@@ -294,14 +365,11 @@ impl ClaudeCommandLines {
     /// chose this one. The classic one writes its whole frame into the scrollback at each change of size.
     #[must_use]
     pub fn fullscreen_by_default(&self, options: &SpawnCommandOptions) -> bool {
-        let chosen = |mut settings: Record| {
-            settings
-                .shift_remove("tui")
-                .filter(|choice| !choice.is_null())
-        };
-        let choice = chosen(self.base_settings(options));
-        let choice = choice.or_else(|| chosen(self.user_settings(options.place())));
-        choice.is_none_or(|choice| choice == "fullscreen")
+        let project = self.base_settings(options);
+        if let Some(tui) = chosen(&project, "tui") {
+            return chooses_fullscreen(Some(tui));
+        }
+        chooses_fullscreen(chosen(&self.launch_user_settings(options), "tui"))
     }
 
     /// A variable the user set for a Claude on this computer.
@@ -318,12 +386,8 @@ impl ClaudeCommandLines {
         filled(value(name)).map(str::to_owned)
     }
 
-    /// The variables that choose the renderer, or `None` to leave it to the user's `tui`.
-    ///
-    /// A variable and not the setting, because Claude does not count the starts of such a session: one that is ended
-    /// early would else turn the renderer off for the whole computer.
-    #[must_use]
-    pub fn renderer_environment(
+    /// The renderer variables the user set for the app, which a session gets too.
+    fn exported_renderer(
         &self,
         options: &SpawnCommandOptions,
         environment: &Environment,
@@ -335,11 +399,26 @@ impl ClaudeCommandLines {
                 Some((name.to_owned(), value))
             });
         let own: SpawnVariables = own.collect();
-        if !own.is_empty() {
-            return Some(own);
-        }
-        self.fullscreen_by_default(options)
-            .then(|| one_variable(NO_FLICKER, "1"))
+        (!own.is_empty()).then_some(own)
+    }
+
+    /// The variables that choose the renderer, or `None` to leave it to the user's `tui`.
+    ///
+    /// A variable and not the setting, because Claude does not count the starts of such a session: one that is ended
+    /// early would else turn the renderer off for the whole computer.
+    ///
+    /// The `env` block of a settings file is not read here. Claude lays it over its environment, so the user's value
+    /// wins as it is. [`Self::renderer_decision`] reads it, to know what will be drawn.
+    #[must_use]
+    pub fn renderer_environment(
+        &self,
+        options: &SpawnCommandOptions,
+        environment: &Environment,
+    ) -> Option<SpawnVariables> {
+        self.exported_renderer(options, environment).or_else(|| {
+            self.fullscreen_by_default(options)
+                .then(|| one_variable(NO_FLICKER, "1"))
+        })
     }
 
     /// Tells Claude that the terminal shows links, which it cannot find out. The user's own value is inherited.
@@ -370,17 +449,96 @@ impl ClaudeCommandLines {
         one_variable(NO_ACCOUNT_DIALOG, own.as_deref().unwrap_or("1"))
     }
 
-    /// Whether the session draws on the fullscreen renderer. The variables rank as Claude ranks them.
+    /// Which renderer the session draws with, and where that was chosen.
+    ///
+    /// Claude lays the `env` block of its settings files over its environment, one variable at a time. So each is looked
+    /// up by itself, the highest first: what `--settings` carries, the folder's `settings.local.json`, its
+    /// `settings.json`, the user's file, and then what the session is started with. Then they rank as Claude ranks them:
+    /// the screen reader mode and [`CLASSIC_RENDERER`] draw classic, [`NO_FLICKER`] decides, and then `tui`.
+    ///
+    /// An empty value takes the session's own variable away. What Claude does then without a `tui` is its own default,
+    /// taken as classic here: who wrongly expects classic waits for the drawing to settle, and who wrongly expects
+    /// fullscreen waits for a screen that never comes.
+    ///
+    /// The settings that an administrator manages rank above all of these, and are not read.
     #[must_use]
-    pub fn draws_in_alternate_screen(
+    pub fn renderer_decision(
         &self,
         options: &SpawnCommandOptions,
         environment: &Environment,
-    ) -> bool {
-        let renderer = self.renderer_environment(options, environment);
-        renderer.is_some_and(|renderer| {
-            !is_flag_on(renderer.get(CLASSIC_RENDERER)) && is_flag_on(renderer.get(NO_FLICKER))
-        })
+    ) -> RendererDecision {
+        let own = |name: &str| {
+            let path = self.join(&[&options.cwd, ".claude", name]);
+            self.settings_in(&path).unwrap_or_default()
+        };
+        let carried = self.base_settings(options);
+        let user = self.launch_user_settings(options);
+        // A Claude in a distro or on a host does not run on Windows.
+        let ignores_case = self.machine.platform.is_windows() && options.cli_target.is_none();
+        let first_of = |files: &[&Record], name: &str| {
+            let mut files = files.iter();
+            files.find_map(|settings| settings_variable(settings, name, ignores_case))
+        };
+
+        // Nothing of this computer's environment reaches a distro or a host.
+        let exported = variable(environment, SCREEN_READER, self.machine.platform)
+            .filter(|_| options.cli_target.is_none());
+        let screen_reader = ScreenReaderMode {
+            from_settings: first_of(&[&carried, &user], SCREEN_READER),
+            exported: exported.map(str::to_owned),
+            is_set: chosen(&carried, "axScreenReader")
+                .or_else(|| chosen(&user, "axScreenReader"))
+                .is_some_and(|setting| setting == true),
+        };
+        if let Some(source) = screen_reader.source() {
+            return RendererDecision {
+                is_fullscreen: false,
+                source,
+            };
+        }
+
+        let tui = chosen(&carried, "tui").or_else(|| chosen(&user, "tui"));
+        let exported = self.exported_renderer(options, environment);
+        let started_source = match (&exported, tui) {
+            (Some(_), _) => RendererChoiceSource::Environment,
+            (None, None) => RendererChoiceSource::Default,
+            (None, Some(_)) => RendererChoiceSource::Settings,
+        };
+        let started = exported
+            .or_else(|| chooses_fullscreen(tui).then(|| one_variable(NO_FLICKER, "1")))
+            .unwrap_or_default();
+        let (local, team) = (own("settings.local.json"), own("settings.json"));
+        let look_up = |name: &str| {
+            let from_settings = first_of(&[&carried, &local, &team, &user], name);
+            let from_settings = from_settings.map(|value| (value, RendererChoiceSource::Settings));
+            from_settings.or_else(|| Some((started.get(name)?.clone(), started_source)))
+        };
+        if let Some((value, source)) = look_up(CLASSIC_RENDERER)
+            && is_flag_on(&value)
+        {
+            return RendererDecision {
+                is_fullscreen: false,
+                source,
+            };
+        }
+        let no_flicker = look_up(NO_FLICKER);
+        if let Some((value, source)) = &no_flicker
+            && !js::trim(value).is_empty()
+        {
+            return RendererDecision {
+                is_fullscreen: is_flag_on(value),
+                source: *source,
+            };
+        }
+        let is_of_settings = no_flicker.is_some() || tui.is_some();
+        RendererDecision {
+            is_fullscreen: tui.is_some_and(|tui| tui == "fullscreen"),
+            source: if is_of_settings {
+                RendererChoiceSource::Settings
+            } else {
+                started_source
+            },
+        }
     }
 
     /// `buildClaudeCommand(options)`: the command that starts a session. It writes the session's files.

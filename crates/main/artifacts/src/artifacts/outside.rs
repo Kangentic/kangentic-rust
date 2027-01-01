@@ -13,8 +13,9 @@ use kangentic_agent_launch::launch::{
 };
 use kangentic_shared_types::{
     ActivityState, AgentAccountKind, AgentPermissionEntry, AppConfigBrowserAutomation,
-    ExitSequenceStep, Number, OrUnknown, PermissionMode, Project, ResolvedExecutionTarget, Secret,
-    Session, SessionUsage, SpawnRemote, SpawnSessionInput, StoredCliTarget, Task,
+    ExitSequenceStep, Number, OrUnknown, PermissionMode, Project, RendererChoiceSource,
+    ResolvedExecutionTarget, Secret, Session, SessionUsage, SpawnRemote, SpawnSessionInput,
+    StoredCliTarget, Task,
 };
 
 use kangentic_app_traits::{PartError, Sessions};
@@ -269,6 +270,11 @@ pub trait DesignAdapter: ArtifactAgent {
     /// `firstPromptMayBeTyped(options)`
     fn first_prompt_may_be_typed(&self, _command: &DesignCommand) -> bool {
         false
+    }
+
+    /// Where the agent's renderer for this start was chosen. `None` for an agent that does not say.
+    fn renderer_choice_source(&self, _command: &DesignCommand) -> Option<RendererChoiceSource> {
+        None
     }
 
     /// `getExitSequence()`

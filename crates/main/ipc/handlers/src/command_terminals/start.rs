@@ -963,5 +963,6 @@ pub(super) fn session_input(
         seed_idle: None,
         hidden_until_adopted: None,
         input_in_alternate_screen: Some(command.input_in_alternate_screen),
+        renderer_from: None,
     }
 }

@@ -128,6 +128,8 @@ string_enum! {
     pub enum AgentStartupScreen {
         BypassWarning = "bypass_warning",
         TrustPrompt = "trust_prompt",
+        /// The agent found an MCP server in the project that nobody has answered for.
+        McpApproval = "mcp_approval",
         HooksReview = "hooks_review",
         ModelMigration = "model_migration",
         SignIn = "sign_in",
@@ -156,6 +158,7 @@ string_enum! {
     pub enum ProgramStatusFactsLastScreen {
         BypassWarning = "bypass_warning",
         TrustPrompt = "trust_prompt",
+        McpApproval = "mcp_approval",
         HooksReview = "hooks_review",
         ModelMigration = "model_migration",
         SignIn = "sign_in",
@@ -382,6 +385,17 @@ string_enum! {
         N1 = "1",
         N2 = "2",
         None = "none",
+    }
+}
+
+string_enum! {
+    /// Where a launch's choice of terminal renderer came from, for an agent with more than one: a
+    /// variable in the app's own environment, any setting in the agent's files that decides it, or
+    /// what the app chooses when nobody did.
+    pub enum RendererChoiceSource {
+        Environment = "environment",
+        Settings = "settings",
+        Default = "default",
     }
 }
 
@@ -751,4 +765,12 @@ pub struct SpawnSessionInput {
     /// (`AgentAdapter.firstPromptMayBeTyped` answered true for this launch).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input_in_alternate_screen: Option<bool>,
+    /// Where the launch's choice of renderer came from. A start that stalls reports it as
+    /// `renderer_from`. Missing for an agent that does not say.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub renderer_from: Option<Option<RendererChoiceSource>>,
 }

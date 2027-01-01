@@ -952,6 +952,13 @@ fn an_id_that_the_app_sent_is_never_taken_for_the_agents_own() {
     assert_all_play("newer/manager-sent-ids", Platform::Linux);
 }
 
+/// An agent that was expected to take the whole screen and draws without it may be typed to once its start is well past,
+/// no question is open and its program is there. A text that goes out sooner answers a question or runs in the shell.
+#[test]
+fn types_to_an_agent_that_draws_without_the_whole_screen() {
+    assert_all_play("newer/manager-input-ready", Platform::Linux);
+}
+
 /// Else the id that the task's earlier agent printed is taken for the one that is paused.
 #[test]
 fn a_pause_looks_for_an_id_in_what_its_own_run_printed() {

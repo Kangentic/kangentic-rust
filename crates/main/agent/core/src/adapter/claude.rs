@@ -39,9 +39,9 @@ use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_pty_lifecycle::terminal_submit::InjectionVerifyMode;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_types::{
-    AgentCapabilities, AgentStartupScreen, ExitSequenceStep, Number, ResumeTranscriptFacts,
-    SubmissionContext, SubmissionContextCommandInjectionMode, SubmissionContextType,
-    TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentStartupScreen, ExitSequenceStep, Number, RendererChoiceSource,
+    ResumeTranscriptFacts, SubmissionContext, SubmissionContextCommandInjectionMode,
+    SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::errors::Failure;
@@ -296,6 +296,13 @@ impl AgentAdapter for ClaudeAgent {
     fn first_prompt_may_be_typed(&self, options: &SpawnCommandOptions) -> bool {
         self.adapter
             .first_prompt_may_be_typed(&spawn_options(options))
+    }
+
+    fn renderer_choice_source(
+        &self,
+        options: &SpawnCommandOptions,
+    ) -> Option<RendererChoiceSource> {
+        Some(self.adapter.renderer_choice_source(&spawn_options(options)))
     }
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {

@@ -644,6 +644,7 @@ impl Workflows {
             account_kind: Some(options.account.map(|account| account.kind)),
             exit_sequence: Some(exit_sequence),
             input_in_alternate_screen: Some(may_be_typed),
+            renderer_from: None,
             cols: plan.grid.cols,
             rows: plan.grid.rows,
             shell: Some(options.shell),

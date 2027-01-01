@@ -18,8 +18,8 @@ use kangentic_artifacts::artifacts::outside::{CommandConversation, DesignAccount
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::DesignAgentUsageRepository;
 use kangentic_shared_types::{
-    ActivityState, AgentAccountKind, ProjectRemote, SessionIdCreationOutcome, SessionStatus,
-    SessionUsage, StoredCliTarget,
+    ActivityState, AgentAccountKind, ProjectRemote, RendererChoiceSource, SessionIdCreationOutcome,
+    SessionStatus, SessionUsage, StoredCliTarget,
 };
 use serde_json::{Value, json};
 
@@ -31,6 +31,27 @@ const MOVED_ON: &str = "The task moved on before its Design agent started.";
 const EXITED: &str = "The Design agent exited as it started.";
 const STARTING: &str = "The agent is still starting. Try again in a moment.";
 const WAITING: &str = "The Design agent is waiting for an answer in its terminal.";
+
+/// A start that stalls names both in its report.
+#[tokio::test]
+async fn a_start_carries_which_screen_its_agent_draws_in_and_who_chose_it() {
+    for (draws_fullscreen, chosen_by) in [
+        (false, RendererChoiceSource::Settings),
+        (true, RendererChoiceSource::Default),
+    ] {
+        let rig = Rig::new();
+        let task = rig.databases.add_task();
+        rig.choose(json!({ "agent": "claude" }));
+        rig.designer
+            .change(|facts| facts.renderer = Some((draws_fullscreen, chosen_by)));
+        rig.start(&task).await.unwrap();
+        let [input] = &rig.spawned()[..] else {
+            panic!("one spawn");
+        };
+        assert_eq!(input.input_in_alternate_screen, Some(draws_fullscreen));
+        assert_eq!(input.renderer_from, Some(Some(chosen_by)));
+    }
+}
 
 #[tokio::test]
 async fn starts_nothing_when_no_design_agent_is_set() {
@@ -84,6 +105,7 @@ async fn starts_a_hidden_session_in_the_worktree_under_a_made_up_task() {
         "accountKind": null,
         "permissionMode": "acceptEdits",
         "inputInAlternateScreen": false,
+        "rendererFrom": null,
         "exitSequence": ["\u{3}"],
         "agentSessionId": conversation,
         "shell": "bash",

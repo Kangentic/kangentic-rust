@@ -21,10 +21,10 @@ const json = (value: unknown) => JSON.stringify(value);
 
 /** `accountFolder` stands for `account`, whose other members are functions. */
 type Options = Partial<Omit<SpawnCommandOptions, 'cliTarget' | 'account'>> & { accountFolder?: string };
-interface Launch { options: Options; files?: Files; target?: CliTarget; env?: Record<string, string> }
+export interface Launch { options: Options; files?: Files; target?: CliTarget; env?: Record<string, string> }
 
-const READ_VARIABLES = ['CLAUDECODE', 'CLAUDE_CODE_NO_FLICKER', 'CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN', 'CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG', 'FORCE_HYPERLINK', 'CLAUDE_CONFIG_DIR'];
-const withVariables = <Result>(variables: Record<string, string>, work: () => Result): Result => {
+const READ_VARIABLES = ['CLAUDECODE', 'CLAUDE_CODE_NO_FLICKER', 'CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN', 'CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG', 'FORCE_HYPERLINK', 'CLAUDE_CONFIG_DIR', 'CLAUDE_AX_SCREEN_READER'];
+export const withVariables = <Result>(variables: Record<string, string>, work: () => Result): Result => {
   const before = READ_VARIABLES.map((name): [string, string | undefined] => [name, process.env[name]]);
   for (const name of READ_VARIABLES) delete process.env[name];
   Object.assign(process.env, variables);
@@ -34,7 +34,7 @@ const withVariables = <Result>(variables: Record<string, string>, work: () => Re
 };
 /** The original starts `node` with the path of a script. The port starts its own program with the script's name. */
 const withoutScriptPath = (value: unknown): unknown => (typeof value === 'string' ? value.replace(/^node .*?([a-z-]+-bridge)\.js["']? /, '$1 ') : value);
-const launched = ({ options, target, env = {} }: Launch): SpawnCommandOptions => {
+export const launched = ({ options, target, env = {} }: Launch): SpawnCommandOptions => {
   PATHS.configDir = process.platform === 'win32' ? 'C:\\data' : '/data';
   void env;
   const { accountFolder, ...rest } = options;
@@ -128,6 +128,20 @@ const settingsLaunches = ({ root, tree, home, session, separator }: Places): Lau
     // A board task in bypass answers no warning for the user.
     inRoot({}, { permissionMode: 'bypassPermissions' } as Options),
   ];
+};
+
+/** The settings files of a project and a worktree, saved with a byte order mark as PowerShell 5.1 does. */
+export const markedFiles = {
+  'claude-marked-settings': {
+    platform: 'linux', files: (input: Launch) => input.files ?? {}, call: command,
+    inputs: each([LINUX.root, LINUX.tree].map((cwd): Launch => {
+      const marked = (name: string, allow: string): Files => ({ [name]: `\ufeff${json({ permissions: { allow: [allow] } })}` });
+      return {
+        options: { agentPath: 'claude', shell: 'bash', permissionMode: 'default', cwd, projectRoot: LINUX.root, statusOutputPath: `${LINUX.session}/status.json` } as Options,
+        files: { [`${HOME}/x`]: '', ...marked('/p/app/.claude/settings.json', 'Bash(team)'), ...marked('/p/app/.claude/settings.local.json', 'Bash(local)'), ...marked(`${LINUX.tree}/.claude/settings.local.json`, 'Bash(tree)') },
+      };
+    })),
+  },
 };
 
 const SITE = 'C:\\Users\\dev\\site';

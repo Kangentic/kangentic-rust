@@ -19,7 +19,8 @@ use kangentic_artifacts::artifacts::outside::{
     Agents, ArtifactAgent, DesignAccount, DesignAdapter, DesignCommand, Designers,
 };
 use kangentic_shared_types::{
-    AgentPermissionEntry, ExitSequenceStep, PermissionMode, ResolvedExecutionTarget, Secret,
+    AgentPermissionEntry, ExitSequenceStep, PermissionMode, RendererChoiceSource,
+    ResolvedExecutionTarget, Secret,
 };
 use kangentic_transition_engine::transition_engine::LaunchAgent as _;
 
@@ -210,6 +211,11 @@ impl DesignAdapter for Designer {
     fn first_prompt_may_be_typed(&self, command: &DesignCommand) -> bool {
         let options = whole_options(self.adapter.name(), command);
         self.adapter.first_prompt_may_be_typed(&options)
+    }
+
+    fn renderer_choice_source(&self, command: &DesignCommand) -> Option<RendererChoiceSource> {
+        let options = whole_options(self.adapter.name(), command);
+        self.adapter.renderer_choice_source(&options)
     }
 
     fn exit_sequence(&self) -> Option<Vec<ExitSequenceStep>> {

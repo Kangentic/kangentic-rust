@@ -177,6 +177,31 @@ fn chooses_the_variables_of_a_start() {
     }
 }
 
+/// What Claude reads of its settings files and its variables decides the screen it draws, and so whether the app may
+/// type before the whole screen is there.
+#[test]
+fn reads_the_screen_mode_where_claude_reads_it() {
+    for (fixture, platform) in [
+        ("newer/claude-renderer-linux", Platform::Linux),
+        ("newer/claude-renderer-windows", Platform::Windows),
+    ] {
+        for case in load(fixture) {
+            let (bench, options) = launch_of(&case, platform);
+            let adapter = bench.adapter();
+            case.assert_returns(&json!([
+                adapter.build_env(&options),
+                adapter.first_prompt_may_be_typed(&options),
+                adapter.renderer_choice_source(&options),
+            ]));
+        }
+    }
+}
+
+#[test]
+fn reads_settings_saved_with_a_byte_order_mark() {
+    assert_starts("newer/claude-marked-settings", Platform::Linux);
+}
+
 /// The cases of `command-builder.test.ts` that need a disk with faults.
 #[test]
 fn a_folder_that_cannot_be_made_stops_the_start() {

@@ -283,6 +283,7 @@ impl RecordAdopter {
                 seed_idle: None,
                 hidden_until_adopted: None,
                 input_in_alternate_screen: None,
+                renderer_from: None,
             },
         };
         self.host.adopt_remote_session(adoption).await

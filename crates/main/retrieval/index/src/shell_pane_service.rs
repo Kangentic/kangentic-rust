@@ -283,6 +283,7 @@ fn shell_input(
         seed_idle: None,
         hidden_until_adopted: None,
         input_in_alternate_screen: None,
+        renderer_from: None,
     }
 }
 
