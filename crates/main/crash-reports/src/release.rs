@@ -12,12 +12,21 @@ use crate::switches::Switches;
 const ADDRESS: Option<&str> = option_env!("KANGENTIC_ERROR_REPORT_ADDRESS");
 /// The commit that the program is made of. `package` gives it.
 const COMMIT: Option<&str> = option_env!("KANGENTIC_BUILD_COMMIT");
+/// Which names the app has for the system. `build.rs` of the crate `program` refuses `released` to all but the one workflow that
+/// makes a release. It is asked here, because the small programs beside the app have no identity of their own.
+const IDENTITY: Option<&str> = option_env!("KANGENTIC_IDENTITY");
 /// The address of a stand-in server on this computer, for the tests and a preview.
 const STAND_IN: &str = "KANGENTIC_ERROR_REPORT_STAND_IN";
 
 fn given(value: Option<&str>) -> Option<String> {
     let text = value?.trim();
     (!text.is_empty()).then(|| text.to_owned())
+}
+
+/// Whether this program is part of a release. Nobody else's build reports an error or counts anything by itself.
+#[must_use]
+pub fn is_release() -> bool {
+    !cfg!(debug_assertions) && IDENTITY == Some("released")
 }
 
 /// The address that the programs of a release will have, for whoever builds one now.
@@ -76,7 +85,7 @@ impl Hook {
         may_name_stand_in: impl FnOnce() -> bool,
     ) -> Option<Self> {
         let has_address = address(may_name_stand_in).is_some();
-        let switches = Switches::of_this_process(has_address, !cfg!(debug_assertions));
+        let switches = Switches::of_this_process(has_address);
         let spool = switches
             .spool(data_dir)
             .filter(|spool| !spool.is_a_link())?;
@@ -141,5 +150,12 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let hook = Hook::of_small_program(ProgramName::AgentHook, folder.path(), || false);
         assert!(hook.is_none());
+    }
+
+    /// A test is never built as the released app, and neither is a copy that somebody packages.
+    #[test]
+    fn this_build_is_no_release() {
+        assert!(!is_release());
+        assert!(!Switches::of_this_process(true).is_release);
     }
 }

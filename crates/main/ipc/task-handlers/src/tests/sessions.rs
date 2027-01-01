@@ -38,7 +38,8 @@ use crate::app::{
     Background, Failure, Held, MainThread, PauseOutcome, SessionManager, Sessions, TaskSessions,
 };
 use crate::metrics_snapshot_timer::{
-    MetricsSnapshotParts, MetricsSnapshots, SnapshotReports, UsageCaptures,
+    METRICS_SNAPSHOT_INTERVAL, MetricsSnapshotParts, MetricsSnapshots, SnapshotReports,
+    UsageCaptures,
 };
 use crate::projects::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
 use crate::sessions::launches::TokenOf;
@@ -398,7 +399,9 @@ fn app(bench: &Rc<Bench>, world: Value) -> App {
                 recorded.tell("record-grid", json!([session_id, grid]))
             }),
             reports: fake.clone(),
+            facts: fake.clone(),
             background: bench.clone(),
+            timers: bench.timers.clone(),
         }),
         snapshots: MetricsSnapshots::new(MetricsSnapshotParts {
             timers: bench.timers.clone(),
@@ -629,6 +632,33 @@ fn keeps_the_size_of_a_terminal() {
 #[test]
 fn writes_what_running_sessions_have_used() {
     replay("metrics-snapshots", app, call);
+}
+
+/// A full disk passes, and the next snapshot has the same figures. Wrong SQL fails every time, so somebody has to mend it.
+#[test]
+fn a_snapshot_with_wrong_sql_is_an_error_and_one_the_disk_refused_a_warning() {
+    let running = |id: &str, project_id: &str| {
+        json!({
+            "id": id, "taskId": "t", "projectId": project_id, "pid": null, "status": "running", "shell": "sh",
+            "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+        })
+    };
+    let bench = Bench::new();
+    let world = json!({ "answers": {
+        "sessions": [running("a", "full"), running("b", "wrong")],
+        "database-fails": { "$by": { "full": "SQLITE_FULL", "wrong": "SQLITE_ERROR" } },
+    } });
+    let app = app(&bench, world);
+    app.snapshots.start();
+    bench.tick(METRICS_SNAPSHOT_INTERVAL.as_secs_f64() * 1000.0);
+    let report = |message: &str, level: &str| json!(["report", "metrics_snapshot", message, { "stage": "batch" }, level]);
+    let expected = [
+        report("SQLITE_FULL", "warning"),
+        report("SQLITE_ERROR", "error"),
+    ];
+    let events = bench.events().into_iter();
+    let reports: Vec<_> = events.filter(|event| event[0] == "report").collect();
+    assert_eq!(reports, expected);
 }
 
 #[test]

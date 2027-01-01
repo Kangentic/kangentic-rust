@@ -514,11 +514,11 @@ fn analytics(environment: AnalyticsEnvironment) -> (Arc<Analytics>, Arc<Recordin
     (Arc::new(analytics), transport)
 }
 
-fn telemetry(value: Option<&str>, is_packaged: bool) -> AnalyticsEnvironment {
+fn telemetry(value: Option<&str>, on_by_default: bool) -> AnalyticsEnvironment {
     AnalyticsEnvironment {
         telemetry: value.map(str::to_owned),
         umami_url: Some("http://127.0.0.1:1/".to_owned()),
-        is_packaged,
+        on_by_default,
     }
 }
 
@@ -629,7 +629,7 @@ fn counting_waits_for_the_client_id_and_the_app() {
 
 #[test]
 fn counting_is_off_unless_the_environment_or_the_build_turns_it_on() {
-    for (value, is_packaged, is_on) in [
+    for (value, is_release, is_on) in [
         (None, false, false),
         (None, true, true),
         (Some("0"), true, false),
@@ -639,7 +639,7 @@ fn counting_is_off_unless_the_environment_or_the_build_turns_it_on() {
         (Some("yes"), false, false),
         (Some(""), true, true),
     ] {
-        let (analytics, transport) = analytics(telemetry(value, is_packaged));
+        let (analytics, transport) = analytics(telemetry(value, is_release));
         analytics.init();
         analytics.app_ready(app_facts("de"));
         analytics.set_client_id("id");
@@ -647,7 +647,7 @@ fn counting_is_off_unless_the_environment_or_the_build_turns_it_on() {
         assert_eq!(
             !transport.events().is_empty(),
             is_on,
-            "{value:?}, packaged {is_packaged}"
+            "{value:?}, a release: {is_release}"
         );
     }
 }

@@ -321,7 +321,7 @@ The id is 32 characters everywhere: what Umami receives, what Settings > Privacy
 - **Derivation:** `clientId` is the first 32 characters of an HMAC-SHA256 digest of the OS machine id (SHA-256-hashed first, in `src/main/analytics/machine-id.ts`) and a hash of the OS home directory, keyed with a fixed Kangentic salt. It is a one-way, non-reversible digest containing no raw machine identifiers, paths, or usernames.
 - **Stability:** stable across app updates and a clean uninstall/reinstall, because it is derived from the OS install itself rather than data Kangentic's own uninstaller would remove. It is unique per OS user, so two accounts on a shared machine get distinct ids.
 - **Fallback:** if the OS machine-id source is unavailable (e.g. a hardened or containerized environment), or the read does not answer within 3 seconds, Kangentic falls back to a random id (a UUID without its dashes, 32 hex characters) persisted locally; that id does not survive a reinstall.
-- **Control:** `clientId` is on by default and shares the same `KANGENTIC_TELEMETRY` control as every other event below - there is no separate opt-out.
+- **Control:** `clientId` is sent wherever analytics is on (by default only in an official build) and shares the same `KANGENTIC_TELEMETRY` control as every other event below - there is no separate opt-out.
 
 ## What We Don't Collect
 
@@ -445,12 +445,18 @@ AND Sentry). `KANGENTIC_ERROR_REPORTING` controls Sentry alone:
 | Variable | Value | Behavior |
 |----------|-------|----------|
 | `KANGENTIC_TELEMETRY` | `0` or `false` | ALL telemetry disabled: analytics and error reporting (opt-out) |
-| `KANGENTIC_TELEMETRY` | `1` or `true` | Telemetry enabled, even in dev builds (for local debugging) |
-| `KANGENTIC_TELEMETRY` | *(unset)* | Enabled in production only (default) |
+| `KANGENTIC_TELEMETRY` | `1` or `true` | Telemetry enabled, in any build (for local debugging) |
+| `KANGENTIC_TELEMETRY` | *(unset)* | Enabled only in an official build (default) |
 | `KANGENTIC_ERROR_REPORTING` | `0` or `false` | Error reporting disabled; analytics unaffected |
-| `KANGENTIC_ERROR_REPORTING` | `1` or `true` | Error reporting enabled, even in dev builds (unless `KANGENTIC_TELEMETRY=0`) |
+| `KANGENTIC_ERROR_REPORTING` | `1` or `true` | Error reporting enabled, in any build (unless `KANGENTIC_TELEMETRY=0`) |
 | `KANGENTIC_ERROR_REPORTING` | *(unset)* | Inherits the `KANGENTIC_TELEMETRY` behavior |
 | `KANGENTIC_UMAMI_URL` | a server URL | Replaces `https://analytics.kangentic.com` as the Umami server, for the local sink or a local Umami (see "Local verification") |
+
+An official build is one that Kangentic's release workflow made with the released names
+(`is_release` in `crates/main/crash-reports/src/release.rs`). A copy that you build or package
+yourself sends neither unless a variable turns it on. This is a default and no security control. A
+self-packaged copy of 0.75.1 or earlier sends both by default, because those versions did not ask who
+built them.
 
 ### Opt-out examples
 

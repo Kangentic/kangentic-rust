@@ -10,7 +10,7 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::TimerId;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
-    ChokepointDetails, ChokepointReporter, ReportLevel, is_environment_failure,
+    ChokepointDetails, ChokepointReporter, ReportLevel,
 };
 use kangentic_automations::app::ErrorFacts;
 use kangentic_database::write_transaction;
@@ -20,7 +20,7 @@ use kangentic_shared_domain::sessions::{is_design_agent_session, is_workflow_age
 use kangentic_shared_types::{Session, SessionRecord, SessionRecordStatus, SessionStatus};
 use rusqlite::Connection;
 
-use crate::app::{Failure, ProjectRepos, Sessions, Timers};
+use crate::app::{Failure, ProjectRepos, Sessions, Timers, level_of_background_write};
 
 /// `METRICS_SNAPSHOT_INTERVAL_MS`
 pub const METRICS_SNAPSHOT_INTERVAL: Duration = Duration::from_secs(45);
@@ -128,12 +128,7 @@ impl MetricsSnapshotParts {
         for (project_id, sessions) in by_project {
             if let Err(error) = self.snapshot_project(&project_id, &sessions) {
                 let error = self.facts.caught(&*error);
-                let level = if is_environment_failure(&error) {
-                    // Nobody sees it, and the next round writes the same.
-                    ReportLevel::Warning
-                } else {
-                    ReportLevel::Error
-                };
+                let level = level_of_background_write(&error);
                 self.reports.report(&error, "batch", level);
             }
         }

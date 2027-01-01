@@ -247,6 +247,13 @@ async fn replay(case: &Case, zone: &str, is_windows: bool) -> Value {
     json!({ "requests": requests.iter().map(written).collect::<Vec<_>>(), "steps": outcomes })
 }
 
+/// An empty answer has a text of its own since 62d359c82, which `newer/azure-empty-answers` holds.
+const EMPTY_ANSWERS: [(&str, usize); 3] = [
+    ("azure-pull-requests", 6),
+    ("azure-pull-requests", 68),
+    ("azure-titles", 5),
+];
+
 #[tokio::test]
 async fn asks_and_answers_as_the_original_does() {
     for (name, zone, is_windows) in [
@@ -256,9 +263,13 @@ async fn asks_and_answers_as_the_original_does() {
         ("azure-import", "UTC", false),
         ("azure-windows", "UTC", true),
         ("azure-token-new-york", "America/New_York", false),
+        ("newer/azure-empty-answers", "UTC", false),
     ] {
-        for case in load(env!("CARGO_MANIFEST_DIR"), name) {
-            case.assert_returns(&replay(&case, zone, is_windows).await);
+        let cases = load(env!("CARGO_MANIFEST_DIR"), name);
+        for (index, case) in cases.iter().enumerate() {
+            if !EMPTY_ANSWERS.contains(&(name, index)) {
+                case.assert_returns(&replay(case, zone, is_windows).await);
+            }
         }
     }
 }
@@ -414,6 +425,38 @@ async fn reports_output_it_cannot_read() {
     );
     assert_eq!(taken[1].1.detail_tags[2].0, "ran_for");
     assert_eq!(taken[3].1.detail_tags.len(), 2);
+}
+
+/// From `unclassified-defect-report.test.ts`: an `az` that printed nothing did not answer. So nothing is reported, and the link stays.
+#[tokio::test]
+async fn an_answer_with_nothing_in_it_is_to_be_asked_again() {
+    let commit = "a".repeat(40);
+    for output in ["", "\n", "\r\n"] {
+        let given = printing(output);
+        let azure = &given.azure;
+        let poll = Some(PrLookupCaller::RefreshPoll);
+        let person = Some(PrLookupCaller::Person);
+        let errors = [
+            azure
+                .resolve_pr_by_branch("o", "p", "r", "fix-the-door", None)
+                .await
+                .err(),
+            azure.resolve_pr_by_number("o", 12, person).await.err(),
+            azure.resolve_pr_by_number("o", 12, poll).await.err(),
+            azure
+                .resolve_pr_by_commit("o", "p", "r", &commit, None)
+                .await
+                .err(),
+            azure.view_pull_request_title("o", "12").await.err(),
+            azure.view_work_item_title("o", "12").await.err(),
+        ];
+        for error in errors.map(Option::unwrap) {
+            assert_eq!(error.name(), "AzTransientError");
+            let text = "The Azure DevOps CLI answered with nothing. Try again.";
+            assert_eq!(error.to_string(), text);
+        }
+        assert!(given.reports.taken().is_empty());
+    }
 }
 
 /// From `azure-devops-pr-resolver.test.ts`: a reason is in the log once, and 32 are remembered.

@@ -211,6 +211,9 @@ async fn outcome(case: &Case) -> Value {
     }
 }
 
+/// An empty answer has a text of its own since 62d359c82, which `newer/github-empty-answers` holds.
+const EMPTY_ANSWER: (&str, usize) = ("github-pull-requests", 6);
+
 #[tokio::test]
 async fn asks_and_answers_as_the_original_does() {
     for recording in [
@@ -219,9 +222,13 @@ async fn asks_and_answers_as_the_original_does() {
         "github-merge-rules",
         "github-issue",
         "github-import",
+        "newer/github-empty-answers",
     ] {
-        for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
-            case.assert_returns(&outcome(&case).await);
+        let cases = load(env!("CARGO_MANIFEST_DIR"), recording);
+        for (index, case) in cases.iter().enumerate() {
+            if EMPTY_ANSWER != (recording, index) {
+                case.assert_returns(&outcome(case).await);
+            }
         }
     }
 }
@@ -277,6 +284,39 @@ async fn reports_output_it_cannot_read() {
     }]));
     assert!(failing.github.view_issue("a/b", "1").await.is_err());
     assert!(failing.reports.taken().is_empty());
+}
+
+/// From `unclassified-defect-report.test.ts`: a `gh` that printed nothing did not answer. So nothing is reported, and the link stays.
+#[tokio::test]
+async fn an_answer_with_nothing_in_it_is_to_be_asked_again() {
+    let place = GhPlace::Checkout("/repo");
+    let commit = "a".repeat(40);
+    for output in ["", "\n", "\r\n"] {
+        let rig = printing(output);
+        let github = &rig.github;
+        let poll = Some(PrLookupCaller::RefreshPoll);
+        let person = Some(PrLookupCaller::Person);
+        let errors = [
+            github
+                .resolve_pr_by_branch(place, "fix-the-door", None)
+                .await
+                .err(),
+            github.resolve_pr_by_number(place, 12, person).await.err(),
+            github.resolve_pr_by_number(place, 12, poll).await.err(),
+            github
+                .resolve_pr_by_commit(place, &commit, None)
+                .await
+                .err(),
+            github.view_pull_request_checks(place, 12).await.err(),
+            github.view_issue("owner/repo", "12").await.err(),
+        ];
+        for error in errors.map(Option::unwrap) {
+            assert_eq!(error.name(), "GhTransientError");
+            let text = "The GitHub CLI answered with nothing. Try again.";
+            assert_eq!(error.to_string(), text);
+        }
+        assert!(rig.reports.taken().is_empty());
+    }
 }
 
 /// The original starts the clock once `gh` is found.

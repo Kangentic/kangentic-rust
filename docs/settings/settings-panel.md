@@ -75,6 +75,6 @@ The Privacy tab has no settings. It has four cards: Analytics, Knowledge Graph, 
 **The app sends no usage analytics,** and error reports only from a build that was given an address for them ([Error reports of the Rust
 app](../telemetry/rust-error-reports.md)). The tab still shows 0.74.0's text, which says what 0.74.0 collects. The analytics ID tile is
 drawn only when there is an ID, and `resolve_client_id` in `crates/main/core/src/startup/app_program.rs` gives none. Each of
-`KANGENTIC_TELEMETRY=0` and `KANGENTIC_ERROR_REPORTING=0` turns the error reports off. What 0.74.0 sends is in [Usage analytics](../telemetry/usage-analytics.md) and
+`KANGENTIC_TELEMETRY=0` and `KANGENTIC_ERROR_REPORTING=0` turns the error reports off. With none of them set, only a build of the release workflow reports. A copy you package yourself sends nothing. What 0.74.0 sends is in [Usage analytics](../telemetry/usage-analytics.md) and
 [Error reporting](../telemetry/error-reporting.md). The Knowledge Graph card says what stays on this computer and what a question hands to the
 agent that answers it.

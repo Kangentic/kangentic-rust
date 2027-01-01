@@ -60,3 +60,9 @@ async fn creates_a_pull_request() {
 async fn reads_addresses_and_terminal_text() {
     replay("github-text", connector).await;
 }
+
+/// `pr-unreadable-cli-output.test.ts` at 62d359c82: a failure that passes, so the task keeps its link.
+#[tokio::test]
+async fn an_answer_with_nothing_in_it_is_to_be_asked_again() {
+    replay("newer/github-empty-answers", connector).await;
+}

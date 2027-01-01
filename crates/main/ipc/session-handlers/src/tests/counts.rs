@@ -41,7 +41,7 @@ fn a_task_event_a_feature_and_a_milestone_are_each_counted_under_their_name() {
         AnalyticsEnvironment {
             telemetry: None,
             umami_url: Some("http://127.0.0.1:1/".to_owned()),
-            is_packaged: true,
+            on_by_default: true,
         },
         Arc::new(SystemClock),
         sent.clone(),

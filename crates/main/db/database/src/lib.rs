@@ -22,7 +22,8 @@ pub use connection::{
     set_wal_auto_checkpoint,
 };
 pub use error::{
-    DatabaseError, Differences, is_busy, is_statement_defect, sqlite_code, sqlite_message,
+    DatabaseError, Differences, is_busy, is_busy_below, is_statement_defect, sqlite_code,
+    sqlite_message,
 };
 pub use schema::DatabaseKind;
 pub use stamps::{Stamps, SystemStamps};

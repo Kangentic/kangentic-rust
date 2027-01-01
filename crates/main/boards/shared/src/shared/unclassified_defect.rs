@@ -4,6 +4,7 @@ use tokio::time::Instant;
 
 use super::reports::{HandledReport, ReportLevel, Reporter};
 use crate::error::{BoardError, CommandFailure, DefectKind};
+use crate::js::trim;
 
 /// Whose pull request was read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +112,24 @@ pub fn exec_failure_without_command_line(error: BoardError) -> BoardError {
     }
 }
 
+/// Whether a program ended well and printed nothing where the read wanted JSON. That is no answer, and not one that cannot be
+/// read. Whoever can get one asks this before [`report_unclassified_defect`], which would report it. A program that failed has no
+/// `output`.
+#[must_use]
+pub fn is_empty_cli_answer(error: &BoardError, output: Option<&str>) -> bool {
+    is_unreadable(error) && output.is_some_and(|output| trim(output).is_empty())
+}
+
+const fn is_unreadable(error: &BoardError) -> bool {
+    matches!(
+        error,
+        BoardError::Defect {
+            kind: DefectKind::Syntax,
+            ..
+        }
+    )
+}
+
 /// `reportUnclassifiedDefect`: reports a failure that is a defect, and says whether it was one. `output` is
 /// what the program printed, which only goes into the report as its kind and length.
 pub fn report_unclassified_defect(
@@ -121,13 +140,7 @@ pub fn report_unclassified_defect(
     output: Option<&str>,
     run: PrReadRun,
 ) -> bool {
-    let is_unreadable = matches!(
-        error,
-        BoardError::Defect {
-            kind: DefectKind::Syntax,
-            ..
-        }
-    );
+    let is_unreadable = is_unreadable(error);
     if !error.is_runtime_defect() && !is_unreadable {
         return false;
     }
@@ -255,6 +268,26 @@ mod tests {
                 .map(|(name, _)| *name)
                 .collect();
             assert_eq!(names, detail);
+        }
+    }
+
+    #[test]
+    fn only_a_program_that_ended_well_answers_with_nothing() {
+        let (syntax, other) = (defect(DefectKind::Syntax), defect(DefectKind::Type));
+        for (error, output, expected) in [
+            (&syntax, Some(""), true),
+            (&syntax, Some("\n"), true),
+            (&syntax, Some(" \r\n"), true),
+            (&syntax, Some("[{"), false),
+            (&syntax, None, false),
+            (&other, Some(""), false),
+            (&BoardError::Other(String::new()), Some(""), false),
+        ] {
+            assert_eq!(
+                is_empty_cli_answer(error, output),
+                expected,
+                "{error:?} {output:?}"
+            );
         }
     }
 

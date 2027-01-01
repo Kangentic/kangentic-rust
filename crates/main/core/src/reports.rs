@@ -38,7 +38,7 @@ use kangentic_config::databases::SoftDatabase;
 use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::ShutdownState;
 use kangentic_crash_reports::{
-    OWN_FOLDER, Place, ProgramName, Spool, is_crash, without_panic_words,
+    OWN_FOLDER, Place, ProgramName, Spool, is_crash, is_release, without_panic_words,
 };
 use kangentic_diagnostics::lag::sqlite_busy::{
     PtyHostHeld, RetrievalWriteHolds, SQLITE_BUSY_LOOKBACK_MS, SQLITE_BUSY_REPORT_DELAY_MS,
@@ -528,7 +528,7 @@ fn sender_to(address: String, spool: Spool) -> Option<Sender> {
         address,
         app_name: APP_NAME.to_owned(),
         build: failures::this_build(),
-        is_packaged: facts.is_packaged,
+        is_release: is_release(),
         system: system(),
         started_at: facts.started_at.as_millisecond(),
         spool,
@@ -571,6 +571,7 @@ impl Reports {
             executable_path: reported_program(),
             version: facts.version,
             is_packaged: facts.is_packaged,
+            on_by_default: is_release(),
             home_directory: home_of_the_user(),
             hard_shutdown_deadline_ms: i64::try_from(HARD_SHUTDOWN_DEADLINE.as_millis())
                 .unwrap_or(i64::MAX),

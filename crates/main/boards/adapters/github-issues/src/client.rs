@@ -10,7 +10,7 @@ use kangentic_shared_types::{ExternalIssue, ExternalIssueStateCategory, External
 use serde_json::Value;
 use url::form_urlencoded;
 
-use super::failures::{self, NOT_INSTALLED, OUTPUT_UNREADABLE};
+use super::failures::{self, NOT_INSTALLED, OUTPUT_EMPTY, OUTPUT_UNREADABLE};
 use crate::answer::{parse_json, text};
 use crate::error::BoardError;
 use crate::js::{to_iso_string, trim};
@@ -22,7 +22,7 @@ use crate::shared::in_order::{OnceFound, lock};
 use crate::shared::mapping::extract_inline_image_urls;
 use crate::shared::unclassified_defect::{
     DefectReports, PrReadProvider, PrReadRun, exec_failure_without_command_line,
-    report_unclassified_defect,
+    is_empty_cli_answer, report_unclassified_defect,
 };
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
@@ -331,6 +331,9 @@ impl GitHubClient {
         output: Option<&str>,
         run: PrReadRun,
     ) -> Result<Option<T>, BoardError> {
+        if is_empty_cli_answer(error, output) {
+            return Err(failures::transient(OUTPUT_EMPTY));
+        }
         let reports = &*self.parts.reports;
         if report_unclassified_defect(reports, error, PrReadProvider::Github, stage, output, run) {
             return Err(failures::transient(OUTPUT_UNREADABLE));

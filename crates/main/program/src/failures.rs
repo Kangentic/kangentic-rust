@@ -39,7 +39,7 @@ pub fn this_build() -> Build {
 
 /// Where the programs write their failures down. None when nothing is reported.
 pub fn spool(guard: &RunGuard) -> Option<Spool> {
-    let switches = Switches::of_this_process(address().is_some(), !cfg!(debug_assertions));
+    let switches = Switches::of_this_process(address().is_some());
     let spool = switches.spool(guard.data_dir())?;
     is_own_folder(guard, spool.folder()).then_some(spool)
 }

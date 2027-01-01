@@ -29,7 +29,7 @@ pub use panic_words::without_panic_words;
 pub use panics::Hook;
 pub use place::Place;
 pub use record::{Build, Frame, Kind, Module, ProgramName, Record};
-pub use release::{address, address_for_a_build, has_address};
+pub use release::{address, address_for_a_build, has_address, is_release};
 pub use repeats::Repeats;
 pub use spool::{Kept, Spool, is_crash};
 pub use switches::Switches;

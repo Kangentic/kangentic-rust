@@ -52,7 +52,7 @@ fn a_phone_that_connects_and_a_forced_redial_are_counted() {
         AnalyticsEnvironment {
             telemetry: None,
             umami_url: Some("http://127.0.0.1:1/".to_owned()),
-            is_packaged: true,
+            on_by_default: true,
         },
         FixedDate::now(),
         sent.clone(),

@@ -5,6 +5,7 @@ use std::path::Path;
 
 use kangentic_error_reporting::switch::resolve_error_reporting_enabled;
 
+use crate::release::is_release;
 use crate::spool::Spool;
 
 /// What decides whether this program writes a crash down.
@@ -14,18 +15,19 @@ pub struct Switches {
     pub has_address: bool,
     pub telemetry: Option<String>,
     pub error_reporting: Option<String>,
-    pub is_packaged: bool,
+    /// Whether the build is a release, which reports when neither is set.
+    pub is_release: bool,
 }
 
 impl Switches {
-    /// With the two variables of this process.
+    /// With the two variables of this process, and for this build.
     #[must_use]
-    pub fn of_this_process(has_address: bool, is_packaged: bool) -> Self {
+    pub fn of_this_process(has_address: bool) -> Self {
         Self {
             has_address,
             telemetry: env::var("KANGENTIC_TELEMETRY").ok(),
             error_reporting: env::var("KANGENTIC_ERROR_REPORTING").ok(),
-            is_packaged,
+            is_release: is_release(),
         }
     }
 
@@ -35,7 +37,7 @@ impl Switches {
             && resolve_error_reporting_enabled(
                 self.telemetry.as_deref(),
                 self.error_reporting.as_deref(),
-                self.is_packaged,
+                self.is_release,
             )
     }
 
@@ -56,7 +58,7 @@ mod tests {
             has_address: true,
             telemetry: None,
             error_reporting: None,
-            is_packaged: true,
+            is_release: true,
         };
         let folder = Path::new("data");
         assert!(on.spool(folder).is_some());
@@ -81,14 +83,14 @@ mod tests {
                 ..on.clone()
             },
             Switches {
-                is_packaged: false,
+                is_release: false,
                 ..on.clone()
             },
         ] {
             assert!(switches.spool(folder).is_none(), "{switches:?}");
         }
         let forced = Switches {
-            is_packaged: false,
+            is_release: false,
             error_reporting: off("1"),
             ..on
         };

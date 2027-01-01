@@ -97,7 +97,7 @@ impl Run {
             address: server.address(),
             app_name: "Kangentic".to_owned(),
             build: build("0.75.0"),
-            is_packaged: true,
+            is_release: true,
             system: System {
                 name: "Windows".to_owned(),
                 version: "10.0.26100".to_owned(),
@@ -115,6 +115,7 @@ impl Run {
             executable_path: "app/program/kangentic.exe".to_owned(),
             version: "0.75.0".to_owned(),
             is_packaged: true,
+            on_by_default: true,
             home_directory: "C:\\Users\\dev".to_owned(),
             hard_shutdown_deadline_ms: 6000,
             sqlite_busy_report_delay: Duration::from_secs(10),
@@ -936,7 +937,7 @@ fn a_count_of_an_earlier_run_says_how_often() {
 #[test]
 fn a_report_has_what_goes_with_it_and_the_errors_below_it() {
     let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
-    let run = Run::with(&server, folder.path(), |setup| setup.is_packaged = false).begin();
+    let run = Run::with(&server, folder.path(), |setup| setup.is_release = false).begin();
     let dial = RelayDialOutcome {
         dial_id: "0123456789abcdef".to_owned(),
         stack: "node",

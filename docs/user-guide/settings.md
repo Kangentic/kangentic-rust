@@ -421,7 +421,7 @@ Removing a host asks first. Its projects are hidden and their agents suspended u
 
 ## Privacy
 
-**This app sends no usage analytics.** It sends crash and error reports only when whoever built it gave it an address for them. 0.74.0 sends both. The tab's text is still that of 0.74.0, so it describes what 0.74.0 collects. The tab has no settings. It has four cards:
+**This app sends no usage analytics.** It sends crash and error reports only when it is a release, and was built with an address for them. A copy you package yourself sends none unless a variable turns them on. 0.74.0 sends both. The tab's text is still that of 0.74.0, so it describes what 0.74.0 collects. The tab has no settings. It has four cards:
 
 - **Analytics**: what is collected, what is not (task content, file paths, project names, code, usernames, emails), and how it works. 0.74.0 also shows an analytics ID here to copy. This app has none, so it shows none.
 - **Knowledge Graph**: what runs on this computer, and what goes to the agent you choose. This part holds for this app too.
