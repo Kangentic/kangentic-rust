@@ -901,6 +901,7 @@ fn says_to_the_agent_what_it_is_owed() {
 #[test]
 fn makes_the_start_that_an_entry_while_paused_did_not_make() {
     replay("resume-entries", app, call);
+    replay("newer/resume-entries-on-boards", app, call);
 }
 
 #[test]

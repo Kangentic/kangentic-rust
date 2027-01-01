@@ -24,7 +24,9 @@ use crate::sessions::bounded_tail_read::{BoundedTail, read_bounded_tail};
 use crate::tasks::label_and_priority::{
     checked_priority, describe_priority_scale, label_list, priority_name, split_label_entries,
 };
-use crate::tasks::running_work_guard::{RunningWorkTeardown, running_work_refusal};
+use crate::tasks::running_work_guard::{
+    RunningWorkTeardown, running_work_refusal, teardown_of_column,
+};
 use crate::tasks::task_edit_note::{
     DescriptionChange, DesignSaveNoteInput, TaskEditNoteInput, agent_can_run,
     build_design_save_note, build_task_edit_note, column_with_agent_state, edit_note_failed_reply,
@@ -289,6 +291,33 @@ fn running_work_is_not_ended() {
         let work = running_work(&case.argument(0));
         case.assert_returns(&running_work_refusal(&task, &work, &teardown));
     }
+}
+
+/// A task in To Do has no work that going to another board's To Do could end, so nobody has to approve that.
+#[test]
+fn only_a_move_out_of_work_ends_it() {
+    let board = board(&[]);
+    let columns = SwimlaneRepository::new(&board, &NoStamps)
+        .list_home()
+        .unwrap();
+    let column = |role: Option<SwimlaneRole>| {
+        let mut columns = columns.iter();
+        columns
+            .find(|column| column.role == role.map(Into::into))
+            .unwrap()
+    };
+    let (to_do, done) = (SwimlaneRole::Todo, SwimlaneRole::Done);
+    let (to_do, work, done) = (column(Some(to_do)), column(None), column(Some(done)));
+    let column_name = to_do.name.clone();
+    let starts_over = Some(RunningWorkTeardown::Todo { column_name });
+    assert_eq!(teardown_of_column(to_do, Some(to_do)), None);
+    assert_eq!(teardown_of_column(to_do, Some(work)), starts_over);
+    assert_eq!(teardown_of_column(to_do, Some(done)), starts_over);
+    assert_eq!(teardown_of_column(to_do, None), starts_over);
+    assert_eq!(teardown_of_column(work, Some(to_do)), None);
+    let column_name = done.name.clone();
+    let finishes = Some(RunningWorkTeardown::Done { column_name });
+    assert_eq!(teardown_of_column(done, Some(to_do)), finishes);
 }
 
 struct Index {

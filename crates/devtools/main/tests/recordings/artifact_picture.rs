@@ -73,7 +73,7 @@ impl Board {
             let database = test.data.databases.project(&project.id).unwrap();
             let lanes = SwimlaneRepository::new(&database, &*test.data.stamps);
             let input = json!({
-                "title": "Pricing", "description": "", "swimlane_id": lanes.list().unwrap()[0].id,
+                "title": "Pricing", "description": "", "swimlane_id": lanes.list_home().unwrap()[0].id,
             });
             let input: TaskCreateInput = serde_json::from_value(input).unwrap();
             let tasks = TaskRepository::new(&database, &*test.data.stamps);

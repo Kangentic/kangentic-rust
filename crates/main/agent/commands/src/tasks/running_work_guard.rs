@@ -20,11 +20,15 @@ pub(crate) enum RunningWorkTeardown {
     Done { column_name: String },
 }
 
-/// `teardownOfColumn`. `None` for a column that ends no work.
-pub(crate) fn teardown_of_column(column: &Swimlane) -> Option<RunningWorkTeardown> {
+/// `teardownOfColumn`. `None` for a column that ends no work, and for a move from one board's To Do to another's.
+pub(crate) fn teardown_of_column(
+    column: &Swimlane,
+    from_column: Option<&Swimlane>,
+) -> Option<RunningWorkTeardown> {
     let column_name = column.name.clone();
     if has_role(column, SwimlaneRole::Todo) {
-        Some(RunningWorkTeardown::Todo { column_name })
+        let is_from_to_do = from_column.is_some_and(|from| has_role(from, SwimlaneRole::Todo));
+        (!is_from_to_do).then_some(RunningWorkTeardown::Todo { column_name })
     } else if has_role(column, SwimlaneRole::Done) {
         Some(RunningWorkTeardown::Done { column_name })
     } else {

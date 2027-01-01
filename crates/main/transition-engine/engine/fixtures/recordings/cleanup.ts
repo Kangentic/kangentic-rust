@@ -243,7 +243,7 @@ const RETRIES: RetryScenario[] = [
 
 // ---------------------------------------------------------------- tasks in To Do
 
-interface BacklogScenario {
+export interface BacklogScenario {
   sql: string[];
   files?: Record<string, string>;
   /** The branches git has. */
@@ -258,7 +258,7 @@ interface BacklogScenario {
   pruneFails?: boolean;
 }
 
-async function cleanToDo({ sql, branches = {}, held = [], heldOnceEnded = [], failsAt, running = [], pruneFails }: BacklogScenario) {
+export async function cleanToDo({ sql, branches = {}, held = [], heldOnceEnded = [], failsAt, running = [], pruneFails }: BacklogScenario) {
   const db = openProject(sql);
   const log: unknown[] = [];
   const releases = held.map((folder) => tryHoldWorktreeCreation(folder));
@@ -297,7 +297,7 @@ const SHA = 'c'.repeat(40);
 const folderOf = (id: string) => ({ [`${PROJECT}/.kangentic/sessions/${id}/events.jsonl`]: '{}' });
 const visit = (taskId: string, origin: string) => row('task_moves', { id: `move-${taskId}`, task_id: taskId, from_swimlane_id: DONE, to_swimlane_id: TO_DO, origin, at: 't' });
 /** Its session, worktree, branch and everything else. The worktree's folder is not on the disk. */
-const stale = (id: string, values: object = {}) => taskRow(id, {
+export const stale = (id: string, values: object = {}) => taskRow(id, {
   title: `Fix ${id}`, display_id: 5, session_id: `session-${id}`, worktree_path: `${WORKTREES}/${id}`, branch_name: `b-${id}`, resolved_base_branch: 'main', ...values,
 });
 

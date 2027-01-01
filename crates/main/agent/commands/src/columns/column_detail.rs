@@ -76,7 +76,7 @@ pub(crate) fn get_column_detail(
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
     let all_tasks = context.tasks(&database);
-    let mut columns = swimlanes.list()?;
+    let mut columns = swimlanes.list_home()?;
     let Some(column) = column_named(&columns, name).cloned() else {
         columns.retain(is_board_column);
         return decline(format!(

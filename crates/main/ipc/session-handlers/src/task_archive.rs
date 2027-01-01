@@ -13,6 +13,7 @@ use kangentic_ipc_task_lifecycle::worktrees::task_git::notices::SpawnNotices;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::board::restore_lane_order::restored_lane_order;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::project_boards::columns_on_same_board;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     BoardArchivedPreview, LaunchStartPath, Number, OrUnknown, Swimlane, SwimlaneRole, Task,
@@ -77,6 +78,35 @@ struct Restore<'a> {
 #[derive(Debug, thiserror::Error)]
 #[error("Cannot read properties of undefined (reading 'profile_id')")]
 struct TaskGoneError;
+
+/// A task that is back in its column.
+struct PutBack {
+    task: Task,
+    /// The column, with the task's profile on it.
+    lane: Option<Swimlane>,
+    /// The Done it came from.
+    from_swimlane_id: Option<String>,
+}
+
+/// The Done that a restore leaves. An archived task is in Done whichever column its row names, so for a row that names
+/// another it is the Done of the board the task goes to.
+fn done_left_by<'a>(
+    columns: &'a [Swimlane],
+    archived: Option<&Task>,
+    to_swimlane_id: &str,
+) -> Option<&'a Swimlane> {
+    let is_done = |lane: &&Swimlane| {
+        lane.role.as_ref().and_then(OrUnknown::known) == Some(SwimlaneRole::Done)
+    };
+    let archived_in = archived.and_then(|task| {
+        let mut named = columns.iter().filter(|lane| lane.id == task.swimlane_id);
+        named.find(is_done)
+    });
+    archived_in.or_else(|| {
+        let on_board = columns_on_same_board(columns, Some(to_swimlane_id));
+        on_board.into_iter().find(is_done)
+    })
+}
 
 fn is_to_do(lane: Option<&Swimlane>) -> bool {
     lane.and_then(|lane| lane.role.as_ref())
@@ -249,13 +279,18 @@ impl TaskArchiveMessages {
     /// Puts one task back while nothing else works on it, and starts its agent when the column does that.
     async fn restore_locked(&self, place: &Place, restore: Restore<'_>) -> Result<(), Failure> {
         let _lock = self.locks.lock(restore.task_id).await;
-        let (task, lane) = self.put_back(place, restore)?;
+        let PutBack {
+            task,
+            lane,
+            from_swimlane_id,
+        } = self.put_back(place, restore)?;
         match lane {
             Some(lane) if lane.auto_spawn => {
                 self.progress.callback(&task.id)("resuming");
                 let task_id = task.id.clone();
+                let shared = Rc::new(RefCell::new(task));
                 let started = self
-                    .start(place, restore, &Rc::new(RefCell::new(task)), lane)
+                    .start(place, restore, &shared, lane, from_swimlane_id)
                     .await;
                 self.progress.clear(&task_id);
                 started?;
@@ -266,16 +301,15 @@ impl TaskArchiveMessages {
         Ok(())
     }
 
-    /// The task in its column, and that column with the task's profile on it.
-    fn put_back(
-        &self,
-        place: &Place,
-        restore: Restore<'_>,
-    ) -> Result<(Task, Option<Swimlane>), Failure> {
+    fn put_back(&self, place: &Place, restore: Restore<'_>) -> Result<PutBack, Failure> {
         let repos = self.repos.kept(&place.id)?;
         let tasks = repos.tasks();
         let before = tasks.get_by_id(restore.task_id)?;
         self.refuse_locked(place, before.as_ref(), restore.to_swimlane_id)?;
+        // Before the change, because the task's row names its Done only until then.
+        let columns = repos.swimlanes().list_all()?;
+        let from_swimlane_id = done_left_by(&columns, before.as_ref(), restore.to_swimlane_id)
+            .map(|done| done.id.clone());
         let in_lane = tasks.list(Some(restore.to_swimlane_id))?;
         let in_lane: Vec<String> = in_lane.into_iter().map(|task| task.id).collect();
         let task = tasks.unarchive(
@@ -302,7 +336,11 @@ impl TaskArchiveMessages {
         );
         let lane =
             apply_profile_to_lane(lane, profile.as_ref(), None).map(std::borrow::Cow::into_owned);
-        Ok((task, lane))
+        Ok(PutBack {
+            task,
+            lane,
+            from_swimlane_id,
+        })
     }
 
     /// `resetSessionForTodoRestore`: a task in To Do starts over.
@@ -337,6 +375,7 @@ impl TaskArchiveMessages {
         restore: Restore<'_>,
         shared: &SharedTask,
         lane: Swimlane,
+        from_swimlane_id: Option<String>,
     ) -> Result<(), Failure> {
         let message = restore.message;
         // Only the message for several tasks says which one it was.
@@ -370,15 +409,11 @@ impl TaskArchiveMessages {
         let Some(path) = filled(place.context.project_path.as_deref()) else {
             return Ok(());
         };
-        let is_done = |lane: &Swimlane| {
-            lane.role.as_ref().and_then(OrUnknown::known) == Some(SwimlaneRole::Done)
-        };
-        let lanes = self.repos.kept(&place.id)?.swimlanes().list()?;
-        let Some(done) = lanes.into_iter().find(is_done) else {
+        if from_swimlane_id.is_none() {
             return Ok(());
-        };
+        }
         let request = SpawnRequest {
-            from_swimlane_id: Some(done.id),
+            from_swimlane_id,
             skip_prompt_template: true,
             suppress_auto_command: true,
             ..SpawnRequest::new(&place.id, Some(path), task, lane)

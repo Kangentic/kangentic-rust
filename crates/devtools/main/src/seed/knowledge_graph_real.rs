@@ -208,7 +208,7 @@ impl Mirroring {
 
         let target = self.app.databases.project(&self.project.id)?;
         let stamps = &*self.app.stamps;
-        let lanes = SwimlaneRepository::new(&target, stamps).list()?;
+        let lanes = SwimlaneRepository::new(&target, stamps).list_home()?;
         let todo = with_role(&lanes, SwimlaneRole::Todo)
             .ok_or_else(|| refused("No To Do column to hang mirrored conversations off"))?;
         let mut board = Board {

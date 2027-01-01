@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 use kangentic_shared_domain::js::trim;
+use kangentic_shared_domain::project_boards::columns_on_same_board;
 use kangentic_shared_types::{
     AutoCommandMode, AutomationTrigger, AutomationType, BoardProfile, ColumnAutomation, OrUnknown,
     SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneRole, Task,
@@ -63,7 +64,8 @@ pub fn find_task_profile<'a>(
 }
 
 /// The column's settings with the profile's entry for it on top. A key the entry has wins even when it holds
-/// `null`, which clears the column's setting. `columns` finds the profile's plan target, which it names.
+/// `null`, which clears the column's setting. `columns` finds the profile's plan target, which it names. They may be
+/// those of the whole project, because the name is looked for on the column's own board.
 #[must_use]
 pub fn resolve_column_strategy(
     lane: Option<&Swimlane>,
@@ -115,8 +117,12 @@ pub fn resolve_column_strategy(
             .session_spawn_strategy
             .clone()
             .unwrap_or(base.session_spawn_strategy),
-        plan_exit_target_id: plan_exit_target_id(entry.plan_exit_target.as_deref(), columns)
-            .or(base.plan_exit_target_id),
+        plan_exit_target_id: plan_exit_target_id(
+            entry.plan_exit_target.as_deref(),
+            columns,
+            &lane.id,
+        )
+        .or(base.plan_exit_target_id),
     }
 }
 
@@ -242,10 +248,14 @@ pub fn resolve_column_message(
     })
 }
 
-fn plan_exit_target_id(target_name: Option<&str>, columns: Option<&[Swimlane]>) -> Option<String> {
+fn plan_exit_target_id(
+    target_name: Option<&str>,
+    columns: Option<&[Swimlane]>,
+    from_column_id: &str,
+) -> Option<String> {
     let target_name = target_name.filter(|name| !name.is_empty())?;
-    columns?
-        .iter()
+    columns_on_same_board(columns?, Some(from_column_id))
+        .into_iter()
         .find(|column| column.name == target_name)
         .map(|column| column.id.clone())
 }

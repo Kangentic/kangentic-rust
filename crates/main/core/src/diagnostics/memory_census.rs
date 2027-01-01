@@ -89,7 +89,7 @@ mod tests {
         let [to_do, planning] = [0, 1].map(|place| {
             let open = databases.project(project).unwrap();
             let columns = SwimlaneRepository::new(&open, &SystemStamps)
-                .list()
+                .list_home()
                 .unwrap();
             let id = &columns[place].id;
             let task = serde_json::json!({ "title": "t", "description": "", "swimlane_id": id });

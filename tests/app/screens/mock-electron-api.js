@@ -224,6 +224,7 @@
           displayId: task.display_id,
           title: task.title,
           columnName: lane ? lane.name : '',
+          boardId: (lane && lane.board_id) || null,
           suspendedBy: session.suspendedBy || null,
         },
         lanePosition: lane ? lane.position : Number.MAX_SAFE_INTEGER,

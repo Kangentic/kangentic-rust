@@ -38,12 +38,12 @@ const guardsOf = (automation: ColumnAutomation, on: Pick<Task, 'priority' | 'lab
   guards.hasGuardBesidesTaskLines(automation), guards.rowMatchesTaskFilter(automation, on),
 ];
 
-const move = (columns: typeof board, from: string, requested: string | null, route: RouteFields | null) => {
+export const move = (columns: typeof board, from: string, requested: string | null, route: RouteFields | null) => {
   const result = resolveMoveTarget(columns, from, requested, route);
   if (!result.ok) throw new Error(result.reason);
   return result.column.id;
 };
-const route = (start: string | null, last: string | null, skipped: string[] = []): RouteFields =>
+export const route = (start: string | null, last: string | null, skipped: string[] = []): RouteFields =>
   ({ route_start_swimlane_id: start, route_last_swimlane_id: last, skipped_swimlane_ids: skipped });
 
 const VARIABLES = {

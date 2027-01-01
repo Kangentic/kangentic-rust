@@ -950,6 +950,7 @@ fn deletes_two_tasks_at_a_time_and_says_which_failed() {
 #[test]
 fn brings_finished_tasks_back() {
     replay("task-archive", app(Platform::Linux), call);
+    replay("newer/task-archive-on-boards", app(Platform::Linux), call);
 }
 
 #[test]
@@ -1021,6 +1022,44 @@ fn carries_a_file_only_to_a_place_in_the_worktree() {
 }
 
 const REFUSE_UPDATES_OF: &str = "CREATE TRIGGER refuse BEFORE UPDATE OF";
+
+/// The Done that a task leaves is found before anything is waited for, so a project that closes meanwhile does not keep the
+/// start from being asked for. The clone opens the database again there, which its recorder refuses.
+#[test]
+fn a_restore_names_the_done_it_found_before_the_worktree_was_made() {
+    const DONE: &str = "00000000-0000-4000-8000-000000000007";
+    const EXECUTING: &str = "00000000-0000-4000-8000-000000000003";
+    for (channel, asked) in [
+        (
+            "task:unarchive",
+            vec![json!({ "id": "t", "targetSwimlaneId": EXECUTING })],
+        ),
+        ("task:bulk-unarchive", vec![json!(["t"]), json!(EXECUTING)]),
+    ] {
+        let bench = Bench::new();
+        let world = typed(json!({
+            "open": { "id": "p", "path": "/p" },
+            "projects": [{ "id": "p", "path": "/p" }],
+            "sql": { "p": [format!("INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, archived_at)
+                VALUES ('t', 'Fix it', '{DONE}', 0, 't', 't', 1, '1')")] },
+            "answers": { "worktree": { "$after": 50, "$value": null } },
+        }));
+        let app = app(Platform::Linux)(&bench, world);
+        let sent = [vec![json!(channel)], asked].concat();
+        let Answer::Later(restored) = call(&app, "send", &Values::of(&sent)) else {
+            panic!("{channel} ended at once");
+        };
+        crate::app::Background::spawn(&*bench, Box::pin(async move { drop(restored.await) }));
+        bench.settle();
+        app.fake.close("p");
+        bench.tick(50.0);
+        bench.settle();
+        let events = bench.events();
+        let start = events.iter().find(|event| event[0] == "start");
+        let start = start.unwrap_or_else(|| panic!("no start of {channel}: {events:?}"));
+        assert_eq!(start[3], DONE);
+    }
+}
 
 /// The page would show the card on the board while it is still in Done.
 #[test]

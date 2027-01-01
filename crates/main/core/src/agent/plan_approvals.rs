@@ -217,11 +217,15 @@ impl PlanDesk {
         let database = self.projects.get(project_id)?;
         Ok(TaskRepository::new(&database, &SystemStamps).get_by_id(task_id)?)
     }
+}
 
-    fn columns(&self, project_id: &str) -> Result<Vec<Swimlane>, WorkflowError> {
-        let database = self.projects.get(project_id)?;
-        Ok(SwimlaneRepository::new(&database, &SystemStamps).list()?)
-    }
+/// Those of every board, because a plan may be approved on any of them.
+fn columns_of_all_boards(
+    projects: &AppProjects,
+    project_id: &str,
+) -> Result<Vec<Swimlane>, WorkflowError> {
+    let database = projects.get(project_id)?;
+    Ok(SwimlaneRepository::new(&database, &SystemStamps).list_all()?)
 }
 
 /// Why the desk did not answer, as another thread can have it.
@@ -449,9 +453,9 @@ impl DecisionHost for PlansFromDesk {
         self.try_desk(move |desk| desk.task(&project, &id))
     }
 
-    fn board_columns(&self, project_id: &str) -> Answer<Vec<Swimlane>> {
+    fn project_columns(&self, project_id: &str) -> Answer<Vec<Swimlane>> {
         let id = project_id.to_owned();
-        self.try_desk(move |desk| desk.columns(&id))
+        self.try_desk(move |desk| columns_of_all_boards(&desk.projects, &id))
     }
 
     fn workflow_of_task(&self, task: &Task, project_id: &str) -> Answer<Option<Workflow>> {
@@ -562,7 +566,7 @@ mod tests {
         } = gone().await;
         let database = shared.projects.get(&project.id).unwrap();
         let columns = SwimlaneRepository::new(&database, &SystemStamps)
-            .list()
+            .list_home()
             .unwrap();
         let input = json!({
             "title": "Paint it", "description": "", "swimlane_id": columns[0].id,
@@ -584,6 +588,27 @@ mod tests {
             task,
             columns,
         }
+    }
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_plan_on_another_board_finds_its_column() {
+        let Gone {
+            project,
+            shared,
+            folder: _folder,
+            ..
+        } = gone().await;
+        let add = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't');
+            INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('triage', 'bugs', 'Triage', 0, 't')";
+        let database = shared.projects.get(&project.id).unwrap();
+        database.execute_batch(add).unwrap();
+        drop(database);
+        let columns = columns_of_all_boards(&shared.projects, &project.id).unwrap();
+        let on_bugs = columns.iter().filter(|column| column.board_id == "bugs");
+        let on_bugs: Vec<&str> = on_bugs.map(|column| column.id.as_str()).collect();
+        assert_eq!(on_bugs, ["triage"]);
+        assert!(columns.len() > 1, "the first board is there too");
     }
 
     fn says_closing<T>(answer: Answer<T>) -> bool {
@@ -630,7 +655,7 @@ mod tests {
             ("the projects", says_closing(plans.project_ids())),
             ("open workflows", says_closing(plans.open_workflows("p"))),
             ("the task", says_closing(plans.task("p", &task.id))),
-            ("the columns", says_closing(plans.board_columns("p"))),
+            ("the columns", says_closing(plans.project_columns("p"))),
             (
                 "the task's workflow",
                 says_closing(plans.workflow_of_task(&task, "p")),

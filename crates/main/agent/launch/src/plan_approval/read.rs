@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use kangentic_shared_content::automations::manifest::can_task_run_automations;
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_types::{PermissionMode, PlanApproval, Swimlane, Task, Workflow};
 
 use super::workflow::{
@@ -20,11 +21,11 @@ pub trait DecisionHost: PlanBoards + WorkflowStore {
     /// When the database of the project cannot be read.
     fn task(&self, project_id: &str, task_id: &str) -> Result<Option<Task>, Self::Failure>;
 
-    /// The columns of the project's board, as `SwimlaneRepository.list` gives them.
+    /// The columns of all the project's boards.
     ///
     /// # Errors
     /// When the database of the project cannot be read.
-    fn board_columns(&self, project_id: &str) -> Result<Vec<Swimlane>, Self::Failure>;
+    fn project_columns(&self, project_id: &str) -> Result<Vec<Swimlane>, Self::Failure>;
 
     /// `workflowOfTask`
     ///
@@ -51,7 +52,7 @@ pub trait DecisionHost: PlanBoards + WorkflowStore {
     fn plan_exit_target(
         &self,
         task: &Task,
-        columns: &[Swimlane],
+        project_columns: &[Swimlane],
         project_path: Option<&str>,
     ) -> Option<Swimlane>;
 
@@ -62,8 +63,9 @@ pub trait DecisionHost: PlanBoards + WorkflowStore {
     fn effective_mode(&self) -> ResolveEffectiveMode;
 }
 
-struct Board {
+struct ProjectBoards {
     project_path: Option<String>,
+    /// Those of every board, because one pass asks for tasks of several.
     columns: Vec<Swimlane>,
 }
 
@@ -72,7 +74,7 @@ struct Board {
 pub struct DecisionReadCache {
     /// By project path, empty for none.
     global_modes: HashMap<String, StoredMode>,
-    boards: HashMap<String, Arc<Board>>,
+    projects: HashMap<String, Arc<ProjectBoards>>,
     legacy_adoptions_tried: HashSet<String>,
 }
 
@@ -82,21 +84,21 @@ impl DecisionReadCache {
         Self::default()
     }
 
-    fn board<Host: DecisionHost>(
+    fn project<Host: DecisionHost>(
         &mut self,
         host: &Host,
         project_id: &str,
-    ) -> Result<Arc<Board>, Host::Failure> {
-        if let Some(board) = self.boards.get(project_id) {
-            return Ok(Arc::clone(board));
+    ) -> Result<Arc<ProjectBoards>, Host::Failure> {
+        if let Some(project) = self.projects.get(project_id) {
+            return Ok(Arc::clone(project));
         }
-        let board = Arc::new(Board {
-            columns: host.board_columns(project_id)?,
+        let project = Arc::new(ProjectBoards {
+            columns: host.project_columns(project_id)?,
             project_path: host.project(project_id).map(|project| project.path),
         });
-        self.boards
-            .insert(project_id.to_owned(), Arc::clone(&board));
-        Ok(board)
+        self.projects
+            .insert(project_id.to_owned(), Arc::clone(&project));
+        Ok(project)
     }
 }
 
@@ -130,9 +132,9 @@ pub fn read_plan_approval_decision<Host: DecisionHost>(
     else {
         return Ok(None);
     };
-    let board = cache.board(host, project_id)?;
-    let columns = board.columns.as_slice();
-    let project_path = board.project_path.as_deref();
+    let project = cache.project(host, project_id)?;
+    let project_path = project.project_path.as_deref();
+    let columns = &*board_of_column(&project.columns, Some(&task.swimlane_id));
     let Some(raw_column) = columns.iter().find(|column| column.id == task.swimlane_id) else {
         return Ok(None);
     };
@@ -168,7 +170,7 @@ pub fn read_plan_approval_decision<Host: DecisionHost>(
     }
 
     let target = host
-        .plan_exit_target(&task, columns, project_path)
+        .plan_exit_target(&task, &project.columns, project_path)
         .map(|target| host.with_profile(&target, profile.as_ref(), columns));
     let global_permission_mode = cache
         .global_modes

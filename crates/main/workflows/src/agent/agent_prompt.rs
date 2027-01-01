@@ -157,7 +157,7 @@ impl Workflows {
             let Some(database) = open()? else {
                 return Ok(None);
             };
-            let columns = self.columns_in(&database).list()?;
+            let columns = self.columns_in(&database).list_home()?;
             Ok(Some((database, columns)))
         };
         let (database, columns) = match read() {

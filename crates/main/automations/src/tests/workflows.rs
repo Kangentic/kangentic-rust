@@ -247,7 +247,7 @@ fn the_workflows_ask_the_rules_of_a_row() {
     }
 
     let columns = SwimlaneRepository::new(&app.inner.database, &*bench)
-        .list()
+        .list_home()
         .unwrap();
     let from = &columns[0].id;
     let found = rules.resolve_move_target(&columns, from, Some("Testing"), None);

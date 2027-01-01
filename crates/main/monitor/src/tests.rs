@@ -207,7 +207,9 @@ fn makes_the_rows_of_the_original() {
 
 async fn rows_of_the_original() {
     let clock = FixedClock(parse_date(NOW, &TimeZone::UTC).unwrap());
-    for case in load(env!("CARGO_MANIFEST_DIR"), "monitor-snapshot") {
+    let recorded = ["monitor-snapshot", "newer/monitor-snapshot-on-boards"];
+    let recorded = recorded.map(|name| load(env!("CARGO_MANIFEST_DIR"), name));
+    for case in recorded.into_iter().flatten() {
         let world = case.raw_argument(0).unwrap();
         let projects = Arc::new(RecordedProjects::of(&world["projects"]));
         let sessions = Arc::new(RecordedSessions(world.clone()));

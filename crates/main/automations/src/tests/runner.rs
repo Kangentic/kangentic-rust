@@ -193,7 +193,7 @@ impl TurnEndHost for TestHost {
     ) -> Result<Option<String>, Failure> {
         let columns = SwimlaneRepository::new(&self.app.inner.database, &*self.bench);
         if let Some(route) = route_of(task) {
-            let columns = columns.list()?;
+            let columns = columns.list_home()?;
             return Ok(next_on_route(&columns, route, from_swimlane_id).map(|next| next.id.clone()));
         }
         let from = columns.get_by_id(from_swimlane_id)?;

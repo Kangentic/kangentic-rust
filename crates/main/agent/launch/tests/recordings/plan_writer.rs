@@ -132,8 +132,8 @@ impl DecisionHost for App {
         self.boards().task(project_id, task_id)
     }
 
-    fn board_columns(&self, project_id: &str) -> Result<Vec<Swimlane>, Failure> {
-        self.boards().board_columns(project_id)
+    fn project_columns(&self, project_id: &str) -> Result<Vec<Swimlane>, Failure> {
+        self.boards().project_columns(project_id)
     }
 
     fn workflow_of_task(&self, task: &Task, project_id: &str) -> Result<Option<Workflow>, Failure> {

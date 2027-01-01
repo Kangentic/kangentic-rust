@@ -24,6 +24,8 @@ export interface World {
   windowGone?: boolean;
   /** By project: what its new database is filled with. The database `nowhere` is always there and has no tables. */
   sql?: Record<string, string[]>;
+  /** The original is one that makes a home board, which takes an id of its own. */
+  hasBoards?: true;
   answers?: Record<string, unknown | Told>;
 }
 

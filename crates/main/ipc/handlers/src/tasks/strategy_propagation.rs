@@ -250,7 +250,7 @@ impl StrategyPropagation {
         let repos = self.settings.repos.of(Some(project_id))?;
         // Those of the open project, as in the original, whichever project this is.
         let profiles = self.settings.profiles.list(None)?;
-        let columns = repos.swimlanes().list()?;
+        let columns = repos.swimlanes().list_all()?;
         let tasks = repos.tasks().list(Some(&after.id))?;
         let changes = tasks.into_iter().map(|task| {
             let profile = find_task_profile(&profiles, task.profile_id.as_deref(), Some(&task.id));
@@ -282,7 +282,7 @@ impl StrategyPropagation {
         };
         let changes: Vec<_> = {
             let repos = self.settings.repos.of(Some(project_id))?;
-            let columns = repos.swimlanes().list()?;
+            let columns = repos.swimlanes().list_all()?;
             let tasks = repos.tasks().list(None)?.into_iter();
             let with_profile = tasks.filter_map(|task| {
                 let profile_id = task.profile_id.clone().filter(|id| !id.is_empty())?;

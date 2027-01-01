@@ -46,7 +46,7 @@ interface Ended { id: string; worktree_path: string | null; title?: string }
 interface ReapOptions { wslDistros?: string[]; skipStopScript?: boolean; signal?: boolean; heard?: boolean; caller: TaskReapCaller; hold?: boolean }
 interface AgentFacts { sessionType?: string; stops?: boolean; starts?: boolean; moves?: string[] | 'throws'; forgets?: boolean; sweeps?: boolean; wsl?: boolean }
 
-const TASK = 'task-1234567890';
+export const TASK = 'task-1234567890';
 
 function app(world: CleanupWorld, log: Log): Methods {
   const fake = new Fake(world, log);
@@ -233,15 +233,15 @@ const throws = (message: string) => ({ $throws: message });
 const after = (milliseconds: number, value?: unknown) => ({ $after: milliseconds, ...(value === undefined ? {} : { $value: value }) });
 
 const HOME = '/app/.kangentic/worktrees/12';
-const board = (values: Record<string, unknown> = {}) => [
+export const board = (values: Record<string, unknown> = {}) => [
   taskRow(TASK, { display_id: 12, title: 'Fix it', swimlane_id: DONE, worktree_path: HOME, worktree_folder: '12', branch_name: 'fix-it', resolved_base_branch: 'trunk', worktree_skip_reason: 'disabled', ...values }),
 ];
 const PROJECTS = [{ id: 'p', path: '/app' }, { id: 'closed', path: '/closed' }, { id: 'nowhere', path: '/nowhere' }];
 /** A world with one project, whose board has one finished task. */
-const given = (answers: Record<string, unknown> = {}, values: Record<string, unknown> = {}, more: Partial<CleanupWorld> = {}): CleanupWorld => ({
+export const given = (answers: Record<string, unknown> = {}, values: Record<string, unknown> = {}, more: Partial<CleanupWorld> = {}): CleanupWorld => ({
   open: { id: 'p', path: '/app' }, projects: PROJECTS, sql: { p: board(values) }, answers, ...more,
 });
-const look: Call = ['look'];
+export const look: Call = ['look'];
 const left = (pid: number, changes: Partial<Entry> = {}): Entry => ({ taskId: TASK, pid, startKey: `at-${pid}`, label: 'node (vite)', outcome: 'kept', reason: 'window', because: null, place: 'worktree', ...changes });
 const keep = "CREATE TRIGGER keep BEFORE UPDATE ON tasks BEGIN SELECT RAISE(ABORT, 'The rows are kept'); END";
 
@@ -363,15 +363,14 @@ const WORKTREES: Array<[CleanupWorld, Call[]]> = [
   [given({ head: { branch: null, sha: 'c0ffee' }, 'move-aside': true }), [away(), look]],
 ];
 
-const retry = (options: object = {}, taskId = TASK, path: string | null = '/app'): Call => ['retry', path, taskId, { caller: 'done_retry_recheck', ...options }];
+export const retry = (options: object = {}, taskId = TASK, path: string | null = '/app'): Call => ['retry', path, taskId, { caller: 'done_retry_recheck', ...options }];
 const schedule = (steps: number[] | null = null, reapLeftRunning = false, path: string | null = '/app'): Call => ['schedule', path, TASK, steps, reapLeftRunning];
 const waits: Call[] = [['tick', 9_999], ['tick', 1], ['tick', 50_000], ['tick', 240_000], ['tick', 1_500_000], ['tick', 3_600_000]];
 const RETRIES: Array<[CleanupWorld, Call[]]> = [
   [given({ 'move-aside': true }), [retry(), look, retry()]],
-  [given({ 'remove-worktree': false }), [retry({ reapLeftRunning: true, stayedForMs: 5 }), retry({}, 'gone'), retry({}, TASK, null), retry({}, TASK, ''), retry({}, TASK, '/closed'), retry({}, TASK, '/unknown'), retry({}, TASK, '/nowhere')]],
+  [given({ 'remove-worktree': false }), [retry({ reapLeftRunning: true, stayedForMs: 5 }), retry({}, 'gone'), retry({}, TASK, null), retry({}, TASK, ''), retry({}, TASK, '/closed'), retry({}, TASK, '/unknown')]],
   [given({}, { swimlane_id: EXECUTING }), [retry()]],
   [given({}, { worktree_path: '' }), [retry()]],
-  [given(), [['sql', "DELETE FROM tasks; DELETE FROM swimlanes WHERE role = 'done'"], retry()]],
   [given({ 'move-aside': true }), [['sql', keep], retry()]],
   [given({ 'move-aside': true, 'lock-task': after(10) }), [retry(), ['close'], ['tick', 10]]],
   // A program that was left in the worktree, and may be gone since.
@@ -427,7 +426,7 @@ const DELETED: Array<[CleanupWorld, Call[]]> = [
   [given({ 'asked-ids': ['a', 'b', 'a', 'c'] }), [['drain', []], ['drain', ['x']], ['drain', ['a', 'c']], now('asked-ids', []), ['drain', ['a']]]],
 ];
 
-const onSystem = (platform: string, inputs: Array<[CleanupWorld, Call[]]>) => ({ ...scenarios(app, inputs), files: (world: CleanupWorld) => world.files ?? {}, platform });
+export const onSystem = (platform: string, inputs: Array<[CleanupWorld, Call[]]>) => ({ ...scenarios(app, inputs), files: (world: CleanupWorld) => world.files ?? {}, platform });
 
 export default {
   'cleanup-reaps': onSystem('linux', REAPS),

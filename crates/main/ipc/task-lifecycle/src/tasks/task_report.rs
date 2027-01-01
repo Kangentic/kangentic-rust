@@ -253,7 +253,7 @@ impl TaskReports {
         let merge = |groups: Vec<Vec<_>>| merge_tool_breakdowns(&groups);
         Ok(assemble_task_report(TaskReportInput {
             sessions,
-            swimlanes: repos.swimlanes().list()?,
+            swimlanes: repos.swimlanes().list_all()?,
             moves: repos.task_moves().list_for_task(task_id)?,
             intervals,
             summary: SessionRepository::new(repos.database(), &*self.repos.stamps)
@@ -283,7 +283,7 @@ impl TaskReports {
         task_id: &str,
     ) -> Result<Vec<TaskReportRouteColumn>, Failure> {
         let repos = self.repos.of(Some(project_id))?;
-        let swimlanes = repos.swimlanes().list()?;
+        let swimlanes = repos.swimlanes().list_all()?;
         let moves = repos.task_moves().list_for_task(task_id)?;
         Ok(assemble_task_route(
             &swimlanes,

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexSet;
 use kangentic_agent_launch::plan_approval::*;
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_types::{
     BoardProfile, OrUnknown, PermissionMode, PlanApproval, Project, Swimlane, Task, Workflow,
     WorkflowDraft, WorkflowStepPlan,
@@ -261,7 +262,7 @@ impl DecisionHost for Boards {
         Ok(found.map(|(_, task)| task.clone()))
     }
 
-    fn board_columns(&self, _project_id: &str) -> Result<Vec<Swimlane>, Failure> {
+    fn project_columns(&self, _project_id: &str) -> Result<Vec<Swimlane>, Failure> {
         self.note("columns");
         Ok(self.columns.clone())
     }
@@ -278,9 +279,11 @@ impl DecisionHost for Boards {
     fn board_waits(
         &self,
         _project_id: &str,
-        _columns: &[Swimlane],
+        columns: &[Swimlane],
         _task: &Task,
     ) -> Result<HashSet<String>, Failure> {
+        let ids: Vec<&str> = columns.iter().map(|column| column.id.as_str()).collect();
+        self.note(format!("waits on {}", ids.join(", ")));
         Ok(self.board_waits.clone())
     }
 
@@ -290,6 +293,7 @@ impl DecisionHost for Boards {
         columns: &[Swimlane],
         _path: Option<&str>,
     ) -> Option<Swimlane> {
+        let columns = &*board_of_column(columns, Some(&task.swimlane_id));
         let by_id = |id: &str| columns.iter().find(|column| column.id == id);
         let profile = self.task_profile(&task.id, task.profile_id.as_deref(), None);
         let column = self.with_profile(by_id(&task.swimlane_id)?, profile.as_ref(), columns);
@@ -672,6 +676,47 @@ fn follows_a_workflow_task_over_its_column() {
     assert_eq!(boards.legacy(), None);
     assert_eq!(boards.approvals(), all("manual"));
     assert!(!decided(&boards, &SESSION).unwrap().0);
+}
+
+/// Both boards have a column of the same name. The mode and the columns that wait are those of the task's own board.
+#[test]
+fn a_plan_goes_to_the_named_column_of_its_own_board() {
+    let mut boards = planning();
+    let there = boards.columns[1..3].to_vec();
+    for column in &mut boards.columns {
+        column.board_id = "home".to_owned();
+    }
+    boards
+        .columns
+        .extend(there.into_iter().map(|column| Swimlane {
+            id: format!("bugs-{}", column.id),
+            board_id: "bugs".to_owned(),
+            plan_exit_target_id: None,
+            permission_mode: Some(match column.id.as_str() {
+                "plan" => PermissionMode::Plan.into(),
+                _ => PermissionMode::Auto.into(),
+            }),
+            ..column
+        }));
+    let goes_on = json!({ "planExitTarget": "Column work" });
+    let profile = json!({ "id": "cheap", "name": "Cheap", "columns": { "plan": goes_on, "bugs-plan": goes_on } });
+    boards.profiles = vec![serde_json::from_value(profile).unwrap()];
+    for (_, task) in boards.tasks.get_mut() {
+        task.profile_id = Some("cheap".to_owned());
+        task.plan_approval = Some(PlanApproval::Automatic.into());
+    }
+    boards.workflow = RefCell::new(Some(workflow("running", None, Value::Null)));
+    boards.tasks.get_mut()[1].1.swimlane_id = "bugs-plan".to_owned();
+
+    let mut cache = DecisionReadCache::new();
+    let mut mode = |task_id| {
+        let session = DecisionSession { task_id, ..SESSION };
+        let decision = read_plan_approval_decision(&boards, &session, &mut cache).unwrap();
+        decision.unwrap().mode.as_str().to_owned()
+    };
+    assert_eq!([mode("api"), mode("ui")], ["acceptEdits", "auto"]);
+    assert_eq!(boards.count("waits on bugs-plan, bugs-work"), 1);
+    assert_eq!(boards.count("columns"), 1);
 }
 
 #[test]

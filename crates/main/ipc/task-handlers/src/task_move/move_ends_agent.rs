@@ -9,15 +9,23 @@ use kangentic_ipc_task_lifecycle::agents::live_session_fate::LiveSessionFate;
 pub enum MoveEndsAgent {
     Todo,
     Done,
-    /// The column starts no agent.
+    /// The column starts no agent. So is the To Do of another board for a task from a To Do: it has not started over, and
+    /// a worktree that it kept from before stays.
     Parked,
 }
 
 /// `moveEndsAgent`
 #[must_use]
-pub fn move_ends_agent(to_lane: Option<&Swimlane>) -> Option<MoveEndsAgent> {
+pub fn move_ends_agent(
+    to_lane: Option<&Swimlane>,
+    from_lane: Option<&Swimlane>,
+) -> Option<MoveEndsAgent> {
+    let role_of = |lane: &Swimlane| lane.role.as_ref().and_then(OrUnknown::known);
     let to_lane = to_lane?;
-    match to_lane.role.as_ref().and_then(OrUnknown::known) {
+    match role_of(to_lane) {
+        Some(SwimlaneRole::Todo) if from_lane.and_then(role_of) == Some(SwimlaneRole::Todo) => {
+            Some(MoveEndsAgent::Parked)
+        }
         Some(SwimlaneRole::Todo) => Some(MoveEndsAgent::Todo),
         Some(SwimlaneRole::Done) => Some(MoveEndsAgent::Done),
         None => (!to_lane.auto_spawn).then_some(MoveEndsAgent::Parked),

@@ -1049,6 +1049,7 @@ fn replays_the_end_of_a_task() {
         "cleanup-resources",
         "cleanup-worktrees",
         "cleanup-retries",
+        "newer/cleanup-retries-on-boards",
         "cleanup-removed",
         "task-deletions",
     ];

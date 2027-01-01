@@ -85,7 +85,7 @@ impl Workflows {
             }
         };
         let database = self.database(project_id)?;
-        let columns = self.columns_in(&database).list()?;
+        let columns = self.columns_in(&database).list_home()?;
         let column = |id: &str| columns.iter().find(|column| column.id == id);
         let from = column(&task.swimlane_id);
         let task_stopped = by_a_person(asked.origin)

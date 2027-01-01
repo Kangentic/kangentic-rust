@@ -88,13 +88,14 @@ fn a_row_stops_at_its_limit() {
 
 #[test]
 fn a_row_moves_a_task_to_the_same_column() {
-    for case in cases("move-target") {
+    let recorded = ["move-target", "newer/move-target-on-boards"].map(cases);
+    for case in recorded.into_iter().flatten() {
         let columns: Vec<Swimlane> = case.argument(0);
         let (from, requested): (String, Option<String>) = (case.argument(1), case.argument(2));
         let route: Option<RouteFields> = case.argument(3);
         let route = route.as_ref().map(Route::from);
         let target = resolve_move_target(&columns, &from, requested.as_deref(), route);
-        case.assert_result(&target.map(|column| &column.id));
+        case.assert_result(&target.map(|column| column.id));
     }
     for case in cases("column-name-key") {
         case.assert_returns(&column_name_key(&case.argument::<String>(0)));

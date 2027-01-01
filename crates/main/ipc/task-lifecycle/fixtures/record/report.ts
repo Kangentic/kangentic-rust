@@ -50,8 +50,8 @@ function chance(seed: number) {
 }
 
 const START = Date.parse('2026-12-20T08:00:00.000Z');
-const at = (minute: number) => new Date(START + minute * 60_000).toISOString();
-const TOOLS = JSON.stringify([{ toolName: 'Read', callCount: 3, totalDurationMs: 40, interruptedCount: 0 }, { toolName: 'Bash', callCount: 1, totalDurationMs: 900, interruptedCount: 1, waitedCount: 1 }]);
+export const at = (minute: number) => new Date(START + minute * 60_000).toISOString();
+export const TOOLS = JSON.stringify([{ toolName: 'Read', callCount: 3, totalDurationMs: 40, interruptedCount: 0 }, { toolName: 'Bash', callCount: 1, totalDurationMs: 900, interruptedCount: 1, waitedCount: 1 }]);
 const COLUMNS = [TO_DO, PLANNING, EXECUTING, CODE_REVIEW, TESTS, DONE, 'a column that is gone'];
 const MODELS: Array<[string | null, string | null]> = [['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5-20260101[1m]', 'Sonnet 5.5 (1M context)'], ['gpt-6', null], [null, 'Named only'], [null, null], ['', '']];
 
@@ -116,7 +116,7 @@ function madeByChance(seed: number): [World, Call[]] {
   return [{ sql: { p: sql }, answers: { index: { $by: index }, 'knowledge-graph': { enabled: oneOf(true, false) } } }, [['report', 'p', 't'], ['route', 'p', 't']]];
 }
 
-const [quick, none] = [{ $by: { 'usage.taskConversations': [], 'task.knowledge': {}, 'summary.forTask': null } }, { p: [task('t', { display_id: 1 })] }];
+export const [quick, none] = [{ $by: { 'usage.taskConversations': [], 'task.knowledge': {}, 'summary.forTask': null } }, { p: [task('t', { display_id: 1 })] }];
 const settings = (knowledgeGraph: unknown): Call => ['now', 'knowledge-graph', knowledgeGraph];
 const after = (milliseconds: number, value: unknown) => ({ $after: milliseconds, $value: value });
 /** One run from the first of these milliseconds to the last. The task went to the next column at each of them. */
@@ -166,6 +166,8 @@ const MESSAGES: Array<[World, Call[]]> = [
   [{ sql: { p: [task('t', { display_id: 1 }), stored('one'), stored('two', { started_at: '2026-12-02T00:00:00.000Z', agent_session_id: '' })] } }, [['message', 'p', 't']]],
   [{ sql: { p: [task('t', { display_id: 1 }), stored('one'), session('two', 't', { started_at: '2026-12-02T00:00:00.000Z' })] }, answers: { index: reply('', 0), 'agent-names': ['claude', 'local', 'codex'], 'known-targets': { $by: { codex: [['the server', SERVER]] } } } }, [['message', 'p', 't']]],
 ];
+
+export const reportScenarios = (inputs: Array<[World, Call[]]>) => scenarios(app, inputs);
 
 export default {
   'task-reports': scenarios(app, [...READS, ...Array.from({ length: 60 }, (_, index) => madeByChance(index + 1))]),

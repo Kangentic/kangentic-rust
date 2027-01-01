@@ -324,7 +324,7 @@ fn what_answers_at_once_never_waits_for_the_app() {
         .with_database(&mut |database| {
             let columns = SwimlaneRepository::new(database, &SystemStamps);
             names = columns
-                .list()
+                .list_home()
                 .unwrap()
                 .into_iter()
                 .map(|column| column.name)

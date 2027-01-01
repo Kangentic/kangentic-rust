@@ -181,20 +181,20 @@ function app(world: World, log: Log) {
 }
 
 const PAUSED_AT = '2026-12-02T00:00:00.000Z';
-const paused = (changes: object = {}) => record('r', 't', { status: 'suspended', suspended_at: PAUSED_AT, suspended_by: 'user', agent_session_id: 'c', ...changes });
+export const paused = (changes: object = {}) => record('r', 't', { status: 'suspended', suspended_at: PAUSED_AT, suspended_by: 'user', agent_session_id: 'c', ...changes });
 const idle = (changes: object = {}) => paused({ suspended_by: 'auto', ...changes });
 const card = (changes: object = {}) => task('t', { display_id: 7, title: 'One', swimlane_id: EXECUTING, ...changes });
-const moved = (from: string | null, at = '2026-12-03T00:00:00.000Z') => row('task_moves', { id: 'm', task_id: 't', from_swimlane_id: from, to_swimlane_id: EXECUTING, origin: 'user', at });
+export const moved = (from: string | null, at = '2026-12-03T00:00:00.000Z', to = EXECUTING) => row('task_moves', { id: 'm', task_id: 't', from_swimlane_id: from, to_swimlane_id: to, origin: 'user', at });
 const lane = (changes: string, id = EXECUTING) => `UPDATE swimlanes SET ${changes} WHERE id = '${id}'`;
 const owedBy = (messages: object[], swimlaneId = EXECUTING) => JSON.stringify({ swimlaneId, messages });
 const REVIEW = { message: '/review', mode: 'immediate' };
 
 const NEW = { id: 'new', ...live('new') };
 const GOES_ON = { started: { $by: { new: NEW } }, 'go-on': { starts: 'new' } };
-const world = (sql: string[], answers: Record<string, unknown> = {}): World => ({ open: { id: 'p', path: '/p' }, projects: [{ id: 'p', path: '/p' }], sql: { p: sql }, answers: { ...GOES_ON, ...answers } });
+export const world = (sql: string[], answers: Record<string, unknown> = {}): World => ({ open: { id: 'p', path: '/p' }, projects: [{ id: 'p', path: '/p' }], sql: { p: sql }, answers: { ...GOES_ON, ...answers } });
 const HELD: Call = ['rows', 'p', 'SELECT message, status, session_id FROM session_messages_sent ORDER BY rowid'];
 const PASTES: Call = ['pastes'];
-const RESUME: Call = ['resume', 't', { hooks: true }];
+export const RESUME: Call = ['resume', 't', { hooks: true }];
 
 const REFUSALS: Array<[World, Call[]]> = [
   [world([card()]), [['refusal', 'p', 't'], ['refusal', 'p', 'nobody'], ['refusal', 'nowhere', 't'], ['entered']]],
@@ -279,7 +279,7 @@ const OPENINGS: Array<[World, Call[]]> = [
   [world([card(), paused(), lane("first_message_condition = 'Is it big?'")], { check: { $throws: 'No CLI' } }), [RESUME]],
 ];
 
-const ENTERS = { started: { $by: { new: NEW } }, enter: { starts: 'new' } };
+export const ENTERS = { started: { $by: { new: NEW } }, enter: { starts: 'new' } };
 const ENTRIES: Array<[World, Call[]]> = [
   [world([card(), paused(), moved(PLANNING), lane("model_override = 'big'")], ENTERS), [['hold', 't', 'Later'], RESUME, HELD, ['execute', 'p', 'UPDATE task_moves SET from_swimlane_id = NULL'], ['resume', 't', { prompt: 'Go on', path: 'resume' }]]],
   [world([card(), paused(), moved(DONE)], ENTERS), [RESUME]],
@@ -386,6 +386,8 @@ const AGENTS: Array<[World, Call[]]> = [
   [world([card(), paused()], { ...ASKED, worktree: { $after: 50 } }), [['agent', 't', 'caller'], ['call-off', 't'], ['tick', 50]]],
   [world([card(), paused()], { ...ASKED, 'go-on': { $throws: 'No CLI' } }), [['agent', 't', 'caller', 'Look again'], HELD]],
 ];
+
+export const resumeScenarios = (inputs: Array<[World, Call[]]>) => scenarios(app, inputs);
 
 export default {
   'resume-refusals': scenarios(app, REFUSALS),

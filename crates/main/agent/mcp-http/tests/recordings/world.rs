@@ -403,7 +403,7 @@ impl CommandContext for FakeContext {
     fn column(&self, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
         let mut columns = Ok(Vec::new());
         self.with_database(&mut |connection| {
-            columns = SwimlaneRepository::new(connection, &SystemStamps).list();
+            columns = SwimlaneRepository::new(connection, &SystemStamps).list_home();
         })?;
         let wanted = name.map(str::to_lowercase);
         let is_wanted = |column: &Swimlane| match &wanted {

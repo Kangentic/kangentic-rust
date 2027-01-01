@@ -51,6 +51,12 @@ pub(super) fn has_role(lane: Option<&Swimlane>, role: SwimlaneRole) -> bool {
         .is_some_and(|has| *has == role)
 }
 
+/// Whether the task was in a Done before, and has the day it finished. The Done of another board keeps that day, and
+/// does not count the task again.
+fn was_already_finished(task: &Task, from_lane: Option<&Swimlane>) -> bool {
+    has_role(from_lane, SwimlaneRole::Done) && filled(task.archived_at.as_deref()).is_some()
+}
+
 impl Moved {
     pub(super) fn session_id(&self) -> Option<&str> {
         filled(self.task.session_id.as_deref())
@@ -101,7 +107,7 @@ impl Move {
         };
         let task = &moved.task;
         self.parts.turn_ends.supersede_deliveries(&task.id);
-        let ending = move_ends_agent(Some(&moved.to_lane));
+        let ending = move_ends_agent(Some(&moved.to_lane), moved.from_lane.as_ref());
         let live = match moved.session_id().filter(|_| ending.is_none()) {
             Some(session_id) => Some(self.live(&moved, session_id)?),
             None => None,
@@ -114,7 +120,9 @@ impl Move {
                 .default_base_branch(moved.project.path.as_deref()),
             ..moved
         };
-        if has_role(Some(&moved.to_lane), SwimlaneRole::Done) {
+        if has_role(Some(&moved.to_lane), SwimlaneRole::Done)
+            && !was_already_finished(&moved.task, moved.from_lane.as_ref())
+        {
             self.track_complete(&moved)?;
         }
         match ending {
@@ -204,7 +212,11 @@ impl Move {
         }
         let to_lane = apply_profile_to_lane(Some(&target_lane), profile.as_ref(), None);
         let to_lane = to_lane.map_or_else(|| target_lane.clone(), Cow::into_owned);
-        self.follow_archive(&project.id, &task, &to_lane, leaves_column)?;
+        if leaves_column {
+            self.follow_ends(&project.id, &task, from_lane.as_ref(), &to_lane)?;
+        } else if !has_role(Some(&to_lane), SwimlaneRole::Done) {
+            self.leave_archive(&project.id, &task)?;
+        }
         *self.committed.borrow_mut() = Some(task.title.clone());
         if leaves_column {
             let own_move = own_session
@@ -251,42 +263,48 @@ impl Move {
     }
 
     /// Archives a task that goes to Done and brings one back that leaves it. In both ends of the board the task
-    /// begins or ends its life, so what waited for its agent goes.
-    fn follow_archive(
+    /// begins or ends its life, so what waited for its agent goes. From one board's To Do to another's it does neither.
+    fn follow_ends(
         &self,
         project_id: &str,
         task: &Task,
+        from_lane: Option<&Swimlane>,
         to_lane: &Swimlane,
-        leaves_column: bool,
     ) -> Result<(), Failure> {
         let parts = &self.parts;
         let task_id = self.task_id();
         let is_done = has_role(Some(to_lane), SwimlaneRole::Done);
-        let is_todo = has_role(Some(to_lane), SwimlaneRole::Todo);
-        {
-            let repos = parts.repos.of(Some(project_id))?;
-            let tasks = repos.tasks();
-            if is_done && leaves_column {
-                tasks.archive(task_id)?;
-                tracing::info!(
-                    "[TASK_MOVE] Auto-archived task {} (moved to Done)",
-                    short(task_id)
-                );
-            }
-            if filled(task.archived_at.as_deref()).is_some() && !is_done {
-                tasks.clear_archived(task_id)?;
-                tracing::info!(
-                    "[TASK_MOVE] Unarchived task {} (moved out of Done)",
-                    short(task_id)
-                );
-            }
+        let starts_over =
+            has_role(Some(to_lane), SwimlaneRole::Todo) && !has_role(from_lane, SwimlaneRole::Todo);
+        if !is_done {
+            self.leave_archive(project_id, task)?;
+        } else if !was_already_finished(task, from_lane) {
+            parts.repos.of(Some(project_id))?.tasks().archive(task_id)?;
+            tracing::info!(
+                "[TASK_MOVE] Auto-archived task {} (moved to Done)",
+                short(task_id)
+            );
         }
-        if is_todo && leaves_column {
+        if starts_over {
             self.forget_pr_link(project_id, task);
         }
-        if (is_done || is_todo) && leaves_column {
+        if is_done || starts_over {
             parts.held.clear(project_id, task_id);
         }
+        Ok(())
+    }
+
+    /// For a task that is not in a Done any more.
+    fn leave_archive(&self, project_id: &str, task: &Task) -> Result<(), Failure> {
+        if filled(task.archived_at.as_deref()).is_none() {
+            return Ok(());
+        }
+        let repos = self.parts.repos.of(Some(project_id))?;
+        repos.tasks().clear_archived(self.task_id())?;
+        tracing::info!(
+            "[TASK_MOVE] Unarchived task {} (moved out of Done)",
+            short(self.task_id())
+        );
         Ok(())
     }
 

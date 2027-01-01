@@ -395,7 +395,7 @@ mod tests {
                     (SELECT id FROM swimlanes WHERE name = 'Testing') WHERE name = 'Planning'";
                 assert_eq!(board.execute(names, []).unwrap(), 1);
                 let columns = SwimlaneRepository::new(&board, &SystemStamps);
-                let columns = columns.list().unwrap();
+                let columns = columns.list_home().unwrap();
                 let ids = ["Planning", "Testing", "To Do"].map(|name| {
                     let column = columns.iter().find(|column| column.name == name);
                     column.unwrap().id.clone()

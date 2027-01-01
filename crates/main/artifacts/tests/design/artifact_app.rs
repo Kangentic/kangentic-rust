@@ -85,7 +85,7 @@ impl FakeDatabases {
     pub fn add_task(&self) -> String {
         self.connection(|connection| {
             let columns = SwimlaneRepository::new(connection, &SystemStamps)
-                .list()
+                .list_home()
                 .unwrap();
             let column = columns
                 .into_iter()

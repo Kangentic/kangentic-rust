@@ -858,10 +858,12 @@ pub(crate) async fn run_automation(
                 task.display_id, task.title, column.name
             ));
         }
-        let columns = swimlanes.list()?;
+        let columns = swimlanes.list_home()?;
         let requested = automation_move_target_name(mover, &automation.config);
         let target = resolve_move_target(&columns, &column.id, requested, route_of(&task));
-        teardown = target.ok().and_then(teardown_of_column);
+        teardown = target
+            .ok()
+            .and_then(|target| teardown_of_column(&target, Some(&column)));
     }
     drop(database);
     if let Some(teardown) = teardown {

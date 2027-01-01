@@ -513,7 +513,7 @@ impl BoardMessages {
         {
             return Ok(Vec::new());
         }
-        Ok(self.repos.of(given(project_id))?.swimlanes().list()?)
+        Ok(self.repos.of(given(project_id))?.swimlanes().list_home()?)
     }
 
     /// A column is written to the open project only. The project it was edited in says whether that is still so.

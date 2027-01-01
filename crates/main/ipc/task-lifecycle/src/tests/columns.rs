@@ -316,6 +316,15 @@ fn call(app: &Columns, method: &str, values: &Values<'_>) -> Answer {
                     .unwrap();
             return Answer::Now(Ok(json!(target.map(|column| column.name))));
         }
+        "plan-exit-id" => {
+            let repos = fake.repos();
+            let columns = repos.of(Some("p")).unwrap();
+            let (task, from) = (values.get(0), values.text(1));
+            let target =
+                plan_exit_target_for(&**fake, &task, &from, &columns.swimlanes(), Some("/p"))
+                    .unwrap();
+            return Answer::Now(Ok(json!(target.map(|column| column.id))));
+        }
         "fate" => return Answer::Now(read_fate(app, values)),
         "starting" => app
             .progress
@@ -393,6 +402,7 @@ fn any_verifier() -> CommandVerifier {
 fn replays_what_a_column_does_to_an_agent() {
     let fixtures = [
         "plan-exits",
+        "newer/plan-exits-on-boards",
         "live-session-fates",
         "run-groups",
         "queue-snapshots",

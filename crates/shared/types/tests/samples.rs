@@ -30,7 +30,12 @@ fn check_shape<T: Debug + Serialize + DeserializeOwned>(case: &Case, name: &str)
                 !shown.contains("Unknown("),
                 "{name} fell back to Unknown: {text}\n{shown}"
             );
-            serde_json::to_string(&read).unwrap()
+            let written = serde_json::to_string(&read).unwrap();
+            // A paused card names its board since 0.77.0, and says so too when it has none.
+            match text.contains("\"boardId\":") {
+                true => written,
+                false => written.replace("\"boardId\":null,", ""),
+            }
         })
         .collect();
     case.assert_returns(&written);

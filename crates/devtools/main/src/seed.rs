@@ -279,7 +279,7 @@ fn with_role(lanes: &[Swimlane], role: SwimlaneRole) -> Option<&Swimlane> {
 
 /// The id of the To Do column, or the error that says what it was for.
 fn todo_lane(lanes: &SwimlaneRepository<'_>, missing: &str) -> Result<String, SeedError> {
-    let lanes = lanes.list()?;
+    let lanes = lanes.list_home()?;
     let lane = with_role(&lanes, SwimlaneRole::Todo).ok_or_else(|| refused(missing))?;
     Ok(lane.id.clone())
 }

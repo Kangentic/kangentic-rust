@@ -395,7 +395,7 @@ fn can_still_start(workflows: &Workflows, start: &StartIntent) -> Result<bool> {
     {
         return Ok(false);
     }
-    let columns = workflows.columns_in(&database).list()?;
+    let columns = workflows.columns_in(&database).list_home()?;
     let column = columns.iter().find(|column| column.id == task.swimlane_id);
     let role = column.and_then(|column| column.role.as_ref());
     if !role.is_some_and(|role| *role == SwimlaneRole::Todo) {

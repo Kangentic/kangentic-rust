@@ -10,6 +10,7 @@ import type { BoardConfig } from '../../../../../src/shared/types';
 import { type Step as DatabaseStep, TABLES, changes, laterLists as laterDatabaseLists, run as runDatabase, snapshot } from '../record/board-database';
 import boardFiles, { later } from '../record/board-files';
 import { type Step, laterLists as laterManagerLists, run as runManager } from '../record/board-manager';
+import { LANES, type Step as PausedStep, paused, run as runPaused, task as pausedTask } from '../record/paused-tasks';
 
 type Json = unknown;
 type Row = Record<string, Json>;
@@ -411,7 +412,17 @@ const hostLists: Step[][] = [
   [...hostStart, exportAll, poll, ['sql', marked('bugs')], exportAll, poll],
 ];
 
+/** Cards on two boards, whose columns both begin at 0, and one whose column is gone. */
+const pausedOnBoards: PausedStep[] = [
+  LANES, ['sql', 'one', `UPDATE boards SET id = 'home'; INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't');
+    INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('bugs-first', 'bugs', 'First', 0, 't'), ('bugs-middle', 'bugs', 'Middle', 1, 't')`],
+  pausedTask('a', 1, 'last', 0), pausedTask('b', 2, 'bugs-middle', 0), pausedTask('c', 3, 'first', 1), pausedTask('d', 4, 'bugs-first', 0), pausedTask('e', 5, 'middle', 3),
+  ['sessions', ['a', 'b', 'c', 'd', 'e'].map((id) => paused('one', id))], ['current'],
+  ['sql', 'one', `PRAGMA foreign_keys = OFF; UPDATE tasks SET swimlane_id = 'nowhere' WHERE id = 'b'; PRAGMA foreign_keys = ON`], ['boardChanged'], ['current'],
+];
+
 export default {
+  'paused-tasks-on-boards': { call: runPaused, inputs: [[pausedOnBoards]], now: NOW, files: {} },
   'board-file-version': { ...later['board-file-version'], inputs: [...later['board-file-version'].inputs, [{ version: 8 }]] },
   'board-file-format-version': {
     call: (boards: Json) => fileFormatVersionFor([], [], undefined, boards as never),

@@ -25,6 +25,7 @@ use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::OwedDelivery;
 use kangentic_ipc_task_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_domain::sessions::resume_block_reason_for_task;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_domain::workflows::done_column;
@@ -498,7 +499,8 @@ impl Resume {
                     .repos
                     .kept(&self.project.id)?
                     .swimlanes()
-                    .list()?;
+                    .list_all()?;
+                let columns = board_of_column(&columns, Some(from));
                 done_column(&columns).is_some_and(|done| done.id == from)
             }
             None => false,

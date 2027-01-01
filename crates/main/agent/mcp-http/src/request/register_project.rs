@@ -606,7 +606,7 @@ impl Registrations {
         let mut lanes = Ok(Vec::new());
         self.app
             .with_project_database(project_id, &mut |connection| {
-                lanes = SwimlaneRepository::new(connection, &SystemStamps).list();
+                lanes = SwimlaneRepository::new(connection, &SystemStamps).list_home();
             })?;
         let shown = lanes?.into_iter().filter(|lane| !lane.is_ghost);
         Ok(RegisteredBoard {

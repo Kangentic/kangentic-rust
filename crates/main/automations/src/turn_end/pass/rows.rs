@@ -289,7 +289,7 @@ impl TurnEndRunner {
         let columns = {
             let parts = &self.parts.moves.parts;
             let connection = parts.databases.get(&turn.project_id)?;
-            SwimlaneRepository::new(&connection, &*parts.stamps).list()?
+            SwimlaneRepository::new(&connection, &*parts.stamps).list_all()?
         };
         let kind: Option<AutomationType> = row.r#type.known();
         let requested = kind.and_then(|kind| automation_move_target_name(kind, &row.config));
@@ -301,7 +301,7 @@ impl TurnEndRunner {
         );
         let row_move = RowMove {
             row_id: row.id.clone(),
-            target_name: to.ok().map(|column| column.name.clone()),
+            target_name: to.ok().map(|column| column.name),
             work_serial: turn.work_serial,
         };
         self.workflow().hold_row_move(&target, row_move);

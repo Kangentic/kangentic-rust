@@ -371,7 +371,7 @@ function app(world: World, log: Log): Methods {
   } as Methods;
 }
 
-const moveScenarios = (inputs: Array<[World, Call[]]>) => ({ ...scenarios(app, inputs), platform: 'linux' });
+export const moveScenarios = (inputs: Array<[World, Call[]]>) => ({ ...scenarios(app, inputs), platform: 'linux' });
 const after = (milliseconds: number, value?: unknown) => ({ $after: milliseconds, $value: value });
 const fails = (why: string) => ({ $throws: why });
 const now = (name: string, answer: unknown): Call => ['now', name, answer];
@@ -379,14 +379,14 @@ const execute = (statement: string): Call => ['execute', 'p', statement];
 const tick = (milliseconds: number): Call => ['tick', milliseconds];
 const CLOSE: Call = ['close', 'p'];
 
-const card = (changes: object = {}) => task('t', { display_id: 7, title: 'One', swimlane_id: PLANNING, ...changes });
+export const card = (changes: object = {}) => task('t', { display_id: 7, title: 'One', swimlane_id: PLANNING, ...changes });
 const working = (changes: object = {}) => card({ session_id: 's', agent: 'claude', ...changes });
-const running = (changes: object = {}) => record('s', 't', { status: 'running', agent_session_id: 'c', ...changes });
+export const running = (changes: object = {}) => record('s', 't', { status: 'running', agent_session_id: 'c', ...changes });
 const lane = (changes: string, id = EXECUTING) => `UPDATE swimlanes SET ${changes} WHERE id = '${id}'`;
-const world = (sql: string[], answers: Record<string, unknown> = {}, more: Partial<World> = {}): World =>
+export const world = (sql: string[], answers: Record<string, unknown> = {}, more: Partial<World> = {}): World =>
   ({ open: { id: 'p', path: '/p' }, projects: [{ id: 'p', name: 'App', path: '/p' }], sql: { p: sql }, answers, ...more });
 /** One whose agent runs. */
-const busy = (answers: Record<string, unknown> = {}, more: { card?: object; record?: object; sql?: string[]; world?: Partial<World> } = {}): World =>
+export const busy = (answers: Record<string, unknown> = {}, more: { card?: object; record?: object; sql?: string[]; world?: Partial<World> } = {}): World =>
   world([working(more.card), running(more.record), ...(more.sql ?? [])], { sessions: [live('s')], ...answers }, more.world);
 const run = (id: string, changes: object = {}) => row('automation_runs', {
   id, automation_id: 'a', automation_name: 'Say', type: 'send_message', task_id: 't', swimlane_id: PLANNING, trigger: 'exit', status: 'succeeded', detail: 'Sent.', started_at: 't', finished_at: 't', ...changes,
@@ -394,14 +394,14 @@ const run = (id: string, changes: object = {}) => row('automation_runs', {
 const says = (message: string, mode = 'immediate', run = 'run') => ({ message, mode, run });
 const ran = (status: string, changes: object = {}) => ({ runId: `run-${status}`, automationId: 'a', name: 'Say', type: 'send_message', columnName: 'Planning', status, detail: `It ${status}.`, ...changes });
 
-const PLACE: Call = ['rows', 'p', 'SELECT id, swimlane_id, position, session_id, archived_at IS NOT NULL AS archived, model_override, effort_override FROM tasks ORDER BY id'];
-const MOVES: Call = ['rows', 'p', 'SELECT * FROM task_moves ORDER BY rowid'];
-const RECORDS: Call = ['rows', 'p', 'SELECT id, status, suspended_by, agent_session_id, suspended_at, exited_at FROM sessions ORDER BY rowid'];
+export const PLACE: Call = ['rows', 'p', 'SELECT id, swimlane_id, position, session_id, archived_at IS NOT NULL AS archived, model_override, effort_override FROM tasks ORDER BY id'];
+export const MOVES: Call = ['rows', 'p', 'SELECT * FROM task_moves ORDER BY rowid'];
+export const RECORDS: Call = ['rows', 'p', 'SELECT id, status, suspended_by, agent_session_id, suspended_at, exited_at FROM sessions ORDER BY rowid'];
 const RUNS: Call = ['rows', 'p', 'SELECT id, status, detail FROM automation_runs ORDER BY rowid'];
-const HELD: Call = ['rows', 'p', 'SELECT message, status, session_id FROM session_messages_sent ORDER BY rowid'];
+export const HELD: Call = ['rows', 'p', 'SELECT message, status, session_id FROM session_messages_sent ORDER BY rowid'];
 const PASTES: Call = ['pastes'];
 const CALLED_OFF: Call = ['called-off'];
-const move = (to: string, asked: Asked = {}): Call => ['move', 't', to, asked];
+export const move = (to: string, asked: Asked = {}): Call => ['move', 't', to, asked];
 const TO_WORK = move(EXECUTING);
 
 const ORIGINS = ['renderer', 'agent', 'mobile', 'auto-move', 'automation', 'workflow'] as const;

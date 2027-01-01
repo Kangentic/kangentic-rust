@@ -138,6 +138,7 @@ fn call((fake, reports): &(Rc<FakeApp>, TaskReports), method: &str, values: &Val
 #[test]
 fn reports_on_a_finished_task() {
     replay("task-reports", app, call);
+    replay("newer/task-reports-on-boards", app, call);
 }
 
 #[test]

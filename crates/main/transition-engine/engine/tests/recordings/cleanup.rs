@@ -263,7 +263,8 @@ struct ToDoScenario {
 
 #[test]
 fn tasks_in_to_do_are_reset() {
-    for case in cases("to-do-cleanups") {
+    let recorded = ["to-do-cleanups", "newer/to-do-cleanups-on-boards"];
+    for case in recorded.into_iter().flat_map(cases) {
         let scenario: ToDoScenario = case.argument(0);
         let world = World::with_rows(&scenario.sql);
         world.disk.add_files(case.files());

@@ -156,7 +156,7 @@ impl MonitorProjects for AppProjects {
 
     fn columns(&self, project_id: &str) -> Result<Vec<Swimlane>, BoardError> {
         self.read(project_id, |database| {
-            SwimlaneRepository::new(database, &SystemStamps).list()
+            SwimlaneRepository::new(database, &SystemStamps).list_all()
         })
     }
 

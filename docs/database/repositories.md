@@ -96,7 +96,7 @@ Operates on a per-project DB.
 |--------|-------------|
 | `list_all()` | Every board's columns, ordered by board, then position. Maps integer columns to booleans (`is_archived`, `auto_spawn`). |
 | `list_for_board(board_id)` | One board's columns, in order |
-| `list_home()`, `list()` | The home board's columns |
+| `list_home()` | The home board's columns |
 | `list_for_board_of(column_id)` | The columns of the board that column is on |
 | `get_by_id(id)` | Single swimlane by ID |
 | `create(input)` | Insert on `board_id`, or on the home board when it is left out. Goes before that board's `done` column (if any), otherwise at the end, shifting existing columns right. An explicit `position` is taken raw with no shift -- the caller (`create_column` in `crates/main/agent/commands/src/columns.rs`) is responsible for making room. |

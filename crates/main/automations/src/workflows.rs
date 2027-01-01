@@ -246,7 +246,7 @@ impl AutomationRules for RowRules {
         requested: Option<&str>,
         route: Option<Route<'_>>,
     ) -> Result<Swimlane, String> {
-        resolve_move_target(columns, from_column_id, requested, route).cloned()
+        resolve_move_target(columns, from_column_id, requested, route)
     }
 }
 

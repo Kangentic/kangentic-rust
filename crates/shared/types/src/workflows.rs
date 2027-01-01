@@ -600,6 +600,9 @@ pub struct ProjectPausedTask {
     pub title: String,
     /// The column the card sits in.
     pub column_name: String,
+    /// The board that column is on. None for a card whose column is gone.
+    #[serde(default)]
+    pub board_id: Option<String>,
     /// `auto` reads "Paused while idle"; any other cause reads "Paused".
     #[serde(deserialize_with = "required")]
     pub suspended_by: Option<OrUnknown<SuspendedBy>>,
