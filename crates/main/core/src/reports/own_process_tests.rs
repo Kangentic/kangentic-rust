@@ -34,7 +34,6 @@ use super::super::outside::{FoldersOfReports, Log, SilentTelemetry};
 use super::super::retrieval::search::AroundTheWorker;
 use super::super::thread::DeskThread;
 use super::*;
-use kangentic_window::pushes::Pushes;
 use stand_in::StandIn;
 
 use super::super::agent::tools::report_start_failure;
@@ -300,7 +299,14 @@ async fn a_page_or_a_program_that_is_gone_is_reported_and_one_that_closed_is_not
         reason,
         exit_code: Some(5),
     };
-    let pushes = Pushes::new(page_of_others_gone);
+    // The pushes that the app itself has, so a desk that hands over no report fails here.
+    let guard = &played.reports.guard;
+    let making = async {
+        let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+        let desk = Desk::new(guard, Handle::current(), timers).unwrap();
+        desk.pushes.clone()
+    };
+    let pushes = LocalSet::new().run_until(making).await;
     for failure in [
         failed(ProcessKind::Page, ProcessFailureReason::Crashed),
         failed(ProcessKind::Browser, ProcessFailureReason::Unresponsive),

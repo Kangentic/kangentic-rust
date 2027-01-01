@@ -26,6 +26,8 @@ describe('the place of a crate', () => {
   it('allows what comes from a folder that is named for no subject', () => {
     const helper = 'src/renderer/utils/lanes.ts';
     expect(misplaced([crate('board', 'crates/renderer/components/board', ['src/renderer/components/board/e.tsx', helper])], [...originals, helper], none)).toEqual([]);
+    // No part of the core takes from there.
+    expect(misplaced([crate('core', 'crates/main/git/core', [helper])], [...originals, helper], none)).toHaveLength(1);
   });
 
   it('refuses a place that would allow everything', () => {

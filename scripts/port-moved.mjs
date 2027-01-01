@@ -4,21 +4,26 @@
 //   node scripts/port-moved.mjs <commit> --show      and every piece that is only before or only after it
 //
 // It takes all Rust files below crates/ that the commit changed, cuts them into pieces at `;`, `{`, `}` and at a comma that ends a line, and
-// compares the two piles. Where a piece lies does not count, and neither do imports, `mod` lines, the path in front of a name, `pub`, comments and
-// line breaks. So a commit that only moves has the same pile before and after it. What is left is worth reading.
+// compares the two piles. Where a piece lies does not count, and neither do imports, `mod` lines, the modules in front of a name, `pub`, comments and
+// line breaks. So a commit that only moves has the same pile before and after it. What is left is worth reading. Two pieces that changed places are
+// not seen.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 30 });
 
-/** What a file says, without what a move changes. */
+/** Stands for a space in a text, which is no line break and counts. */
+const SPACE = '\0';
+
+/** What a file says, without what a move changes. A type in front of a name stays, because another type is another thing. */
 export function pieces(text) {
   return text.replace(/\r/g, '').split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n')
+    .replace(/'"'|"(?:[^"\\\n]|\\[^\n])*"/g, (words) => words.replaceAll(' ', SPACE))
     .replace(/^\s*(pub(\([^)]*\))?\s+)?use\s[^;]*;/gm, '')
     .replace(/^\s*(pub(\([^)]*\))?\s+)?mod\s+\w+;/gm, '')
     .replace(/\bpub(\([^)]*\))?\s+/g, '')
-    .replace(/\b(crate|super|self|kangentic_\w+)(\s*::\s*(super|\w+(?=\s*::)))*\s*::\s*/g, '')
-    .split(/[;{}]|,\s*\n/).map((piece) => piece.replace(/\s+/g, '')).filter(Boolean);
+    .replace(/\b(crate|super|self|kangentic_\w+)(\s*::\s*(super|[a-z_]\w*(?=\s*::)))*\s*::\s*/g, '')
+    .split(/[;{}]|,\s*\n/).map((piece) => piece.replace(/\s+/g, '').replaceAll(SPACE, ' ')).filter(Boolean);
 }
 
 const testsIn = (texts) => texts.reduce((sum, text) => sum + (text.match(/^\s*#\[(tokio::)?test(\(.*\))?\]/gm)?.length ?? 0), 0);

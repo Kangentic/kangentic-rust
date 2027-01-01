@@ -50,7 +50,7 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
 - **A module lies in the folder of its subject,** and a subject has the same name in `main`, `renderer` and the app. It is `name.rs`, never
   `name/mod.rs`, and a line has 100 characters. A folder with more than 25 files gets folders by subject, unless it is one plain list, such as the types, the tables or the tabs.
 - **A folder says what it holds:** the first line of its `name.rs`. A name that needs a second look to be understood is the wrong one.
-  Never `helpers`, `common` or `misc` for a new one.
+  Never `helpers`, `utils`, `common` or `misc` for a new one.
 - **A test lies with what it tests:** in `mod tests` at the end of the file, or in `name/tests.rs` once it is long. What needs the whole crate, or a
   recording, goes below `tests/` in the folder of its subject. A script, a style or a picture lies beside the module that uses it.
 - **A helper lies where it is used.** Two modules share one in the nearest folder above both. Two crates share one in the lower of them, or in the crate of its
@@ -61,6 +61,7 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
 - **The first lines say what the module is for,** in one or two sentences, to somebody who never saw the Electron app. They name no original, no card and no history.
   Then comes what a reader would get wrong without being told. A function that only reads has no `get_` in front.
 - **A commit that moves code changes nothing else.** `node scripts/port-moved.mjs <commit>` shows what is more than a move, and its numbers go in the body.
+  It does not see two pieces that changed places.
 
 **Every library is one we can rely on.** Look it up on crates.io and its repository before you add it.
 

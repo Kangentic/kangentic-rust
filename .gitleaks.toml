@@ -13,4 +13,4 @@ paths = ['''(^|/)(fixtures|tests|examples)/''']
 [[allowlists]]
 description = "The sample value of RFC 6455, and the text a key file begins with"
 targetRules = ["generic-api-key", "private-key"]
-paths = ['''^crates/app/src/(tooling/)?preview/front\.rs$''', '''^crates/(main/remote/hosts|remote-hosts)/src/ssh_setup/keys\.rs$''']
+paths = ['''^crates/(app/src/(tooling/)?preview|port-tools/preview/src)/front\.rs$''', '''^crates/(main/remote/hosts|remote-hosts)/src/(ssh/)?ssh_setup/keys\.rs$''']

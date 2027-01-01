@@ -604,8 +604,19 @@ const FOR_DEVELOPERS: [&str; 4] = [
     "app/src/screen/developer.rs",
 ];
 
-/// The program and its core.
-const OF_THE_PROGRAM: [&str; 2] = ["app/src/", "main/core/src/"];
+/// The program, its core and what the two are built from.
+const OF_THE_PROGRAM: [&str; 10] = [
+    "app/src/",
+    "main/agent/no-agents/src/",
+    "main/agent/preview-limits/src/",
+    "main/app-traits/src/",
+    "main/browser/window-panes/src/",
+    "main/core/src/",
+    "main/pty/session-access/src/",
+    "main/remote/live/src/",
+    "main/window-link/src/",
+    "main/window/src/",
+];
 
 fn has_the_switch(code: &str) -> bool {
     code.contains("IS_DEV") || code.contains("feature = \"devtools\"")
@@ -615,7 +626,12 @@ fn has_the_switch(code: &str) -> bool {
 #[test]
 fn the_tools_for_developers_are_behind_their_feature() {
     let uses = |code: &str| code.contains("kangentic_devtools");
-    let app: Vec<_> = all_sources()
+    let sources = all_sources();
+    for folder in OF_THE_PROGRAM {
+        let is_there = sources.iter().any(|(file, _)| file.starts_with(folder));
+        assert!(is_there, "{folder} has moved");
+    }
+    let app: Vec<_> = sources
         .into_iter()
         .filter(|(file, _)| OF_THE_PROGRAM.iter().any(|folder| file.starts_with(folder)))
         .collect();

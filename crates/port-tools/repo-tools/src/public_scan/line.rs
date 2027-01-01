@@ -242,7 +242,7 @@ impl LineReader {
             user_name: user_name.to_lowercase(),
             stand_ins: STAND_INS.into_iter().chain(["u"]).collect(),
             made_up: pattern(
-                r"(?:^|/)(?:fixtures|tests|examples|record)/|[/._-]tests?\.[A-Za-z0-9_]+$",
+                r"(?:^|/)(?:fixtures|tests|examples|record)/|[._-]tests?\.[A-Za-z0-9_]+$|/tests?\.rs$",
             ),
             home_folder: looking(
                 r"(?:[\\/]+Users|[A-Za-z]:[\\/]+users|(?<![A-Za-z0-9_.~}\])-])/(?:home|c/users))[\\/]+([\p{L}\p{N}_][\p{L}\p{N}_.-]*)",

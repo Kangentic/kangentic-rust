@@ -1,33 +1,15 @@
 //! When the app says that an agent waits, and with which words.
 
-use kangentic_shared_types::{ActivityReason, ActivityState, OrUnknown, PermissionWaitKind};
+use kangentic_shared_types::ActivityReason;
 use kangentic_ui_app::app::idle_toast::{IdleToastInput, ends_own_call_turn, resolve_idle_toast};
-use kangentic_ui_utils_text::open::AgentWaitKind;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::app_stores::wait_kind;
 use crate::cases;
 
 fn read<Answer: DeserializeOwned>(value: &Value) -> Answer {
     serde_json::from_value(value.clone()).unwrap()
-}
-
-/// What an agent waits for, as the board decides it.
-fn wait_kind(
-    state: Option<ActivityState>,
-    reason: Option<&ActivityReason>,
-) -> Option<AgentWaitKind> {
-    if state != Some(ActivityState::Permission) {
-        return None;
-    }
-    let Some(ActivityReason::Permission { wait_kind, .. }) = reason else {
-        return Some(AgentWaitKind::Unknown);
-    };
-    Some(match wait_kind.as_ref().and_then(OrUnknown::known) {
-        Some(PermissionWaitKind::Question) => AgentWaitKind::Question,
-        Some(PermissionWaitKind::Approval) => AgentWaitKind::Approval,
-        None => AgentWaitKind::Unknown,
-    })
 }
 
 #[test]

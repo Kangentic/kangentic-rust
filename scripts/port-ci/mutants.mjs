@@ -2,7 +2,7 @@
 // crate: a break costs a build and a run of its tests, so all of them would take weeks.
 //
 // A break nobody noticed is a hint and not a failure, because no test was promised for it. The job is red when nothing could be broken, and
-// when not one of many was noticed: then the container did not compile what was broken.
+// when not one of many was noticed: then the container did not compile what was broken, or no test holds any of it.
 
 import { CORE } from './steps.mjs';
 
