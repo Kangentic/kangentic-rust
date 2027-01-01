@@ -26,6 +26,11 @@ fn what_each_state_shows() {
 }
 
 #[test]
+fn what_an_open_artifacts_view_shows() {
+    check_drawn("newer/open-artifacts", WHOLE);
+}
+
+#[test]
 fn how_the_form_is_used() {
     check_drawn("window-forms", WHOLE);
 }

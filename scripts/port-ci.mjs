@@ -75,7 +75,7 @@ import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
 import { BUILD, keepPrograms, programFiles } from './port-ci/programs.mjs';
-import { CANVAS_FILE, programShards, proofShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
+import { programShards, proofShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, CORE, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps, WITH_TOOLS,
 } from './port-ci/steps.mjs';
@@ -85,7 +85,7 @@ import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { HELD } from './port-own-parts.mjs';
 import { bindgenPlace } from './port-page-tests.mjs';
-import { allSpecs, readGroups } from './port-spec/files.mjs';
+import { CANVAS_SPECS, allSpecs, readGroups } from './port-spec/files.mjs';
 import { pairOf } from './port-spec/proof.mjs';
 import { isRust, TARGETS } from './port-spec/rust-screens.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
@@ -187,7 +187,7 @@ async function screens(words) {
   if (files.length === 0) throw new Error(`Part ${words[0]} has no file, and a run with nothing in it would pass.`);
   if (!hasPage()) throw new Error('There is no page in dist/port-ci/page. Run: node scripts/port-ci.mjs page');
   // Without it port-spec.mjs would build one, which needs a compiler.
-  if (files.includes(CANVAS_FILE) && !hasCanvasPage()) throw new Error('There is no page in dist/port-ci/app-page/viewer. Run: node scripts/port-ci.mjs canvas-page');
+  if (files.some((file) => CANVAS_SPECS.includes(file)) && !hasCanvasPage()) throw new Error('There is no page in dist/port-ci/app-page/viewer. Run: node scripts/port-ci.mjs canvas-page');
   if (files.some(isRust) && !hasScreenProgram()) throw new Error('There is no program in dist/port-ci/screen-program. Run: node scripts/port-ci.mjs screen-program');
   console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
   return playScreens(`screen tests, part ${words[0]}`, files, hasScreenProgram() ? SCREEN_PROGRAM : null);
@@ -254,7 +254,7 @@ async function programs() {
 /** It never changes, and each part of the end to end tests would build it anew. */
 const original = () => play([{ label: 'the frozen Electron code', command: 'node', args: ['scripts/build.js'] }]);
 
-/** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
+/** The page that shows an agent's canvases. It lies beside the other one there, and has screen files of its own. */
 const CANVAS_PAGE_STEP = { label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-page', '--example', 'build-page', '--', CANVAS_PAGE] };
 const canvasPage = () => play([CANVAS_PAGE_STEP]);
 

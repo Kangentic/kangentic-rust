@@ -6,7 +6,9 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use kangentic_port_fixtures::load;
-use kangentic_shared_content::artifacts::designer_sign::designer_breath_start;
+use kangentic_shared_content::artifacts::designer_sign::{
+    DESIGNER_FADE_OUT_MS, designer_breath_start,
+};
 use kangentic_shared_content::artifacts::view_zoom::WheelTurn;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use serde_json::{Value, json};
@@ -591,6 +593,18 @@ struct Player {
 }
 
 impl Player {
+    fn open(page: FakePage) -> Self {
+        let mut player = Self {
+            viewer: Viewer::new(page.clone()),
+            page,
+            pumps: false,
+            answered: Rc::default(),
+            promised: Log::default(),
+        };
+        player.act(Viewer::open_address);
+        player
+    }
+
     fn act<R>(&mut self, act: impl FnOnce(&mut Viewer<FakePage>) -> R) -> R {
         let result = act(&mut self.viewer);
         loop {
@@ -891,14 +905,7 @@ pub fn play(scenario: &Value) -> Vec<Value> {
     let is_set = |key: &str| scenario.get(key) == Some(&json!(true));
     let query = scenario["query"].as_str().unwrap();
     let page = FakePage::new(query, is_set("reducedMotion"), !is_set("cannotMove"));
-    let mut player = Player {
-        viewer: Viewer::new(page.clone()),
-        page,
-        pumps: false,
-        answered: Rc::default(),
-        promised: Log::default(),
-    };
-    player.act(Viewer::open_address);
+    let mut player = Player::open(page);
     let mut last = String::new();
     for (index, step) in scenario["steps"].as_array().unwrap().iter().enumerate() {
         player.page.write(json!(index));
@@ -910,6 +917,60 @@ pub fn play(scenario: &Value) -> Vec<Value> {
         last = shown;
     }
     player.page.log.take()
+}
+
+/// The original has no edge in this page, so no recording shows what it does.
+#[test]
+fn the_edge_does_what_the_dots_do_while_the_app_asks_for_it() {
+    fn call(player: &mut Player, name: &str, with: &Value) -> Vec<Value> {
+        player.page.log.take();
+        player.call(&json!({ "command": name, "with": with }));
+        player.page.log.take()
+    }
+    fn marks(player: &Player, node: Node) -> Vec<String> {
+        let attributes = player.page.browser().elements[node].attributes.clone();
+        attributes
+            .into_keys()
+            .filter(|name| name != "id" && name != "class")
+            .collect()
+    }
+    let answered = |drawn: bool| json!(["answer", "setDesignerEdge", drawn]);
+    let breath = json!(["breath", designer_breath_start(TIME_ORIGIN)]);
+    let player = &mut Player::open(FakePage::new("?", false, true));
+    let none: [&str; 0] = [];
+
+    // Nobody works, so there is nothing to wait for.
+    let said = call(player, "setDesignerEdge", &json!([true]));
+    assert_eq!(said.last(), Some(&answered(true)));
+    assert_eq!(marks(player, DESIGNER_EDGE), none);
+
+    // Both start, and breathe from one moment on.
+    let said = call(player, "setDesignerWorking", &json!([true, false]));
+    assert_eq!(said[..2], [breath.clone(), breath.clone()]);
+    let at_work = ["data-at-once", "data-breathes", "data-working"];
+    assert_eq!(marks(player, DESIGNER_DOTS), at_work);
+    assert_eq!(marks(player, DESIGNER_EDGE), at_work);
+
+    // It is away, and the app hears so only after that was painted.
+    assert!(call(player, "setDesignerEdge", &json!([false])).is_empty());
+    assert!(marks(player, DESIGNER_EDGE).contains(&"hidden".to_owned()));
+    player.advance(FRAME_MS * 3.0);
+    assert_eq!(player.page.log.take(), [answered(false)]);
+
+    // It comes back into a fade, as the dots are then, and its breath ends with theirs.
+    call(player, "setDesignerWorking", &json!([false, false]));
+    let said = call(player, "setDesignerEdge", &json!([true]));
+    assert_eq!(said, [breath]);
+    assert_eq!(marks(player, DESIGNER_EDGE), ["data-breathes"]);
+    player.advance(f64::from(DESIGNER_FADE_OUT_MS));
+    assert_eq!(marks(player, DESIGNER_DOTS), none);
+    assert_eq!(marks(player, DESIGNER_EDGE), none);
+
+    // It has no answer at once, so nobody takes one for it.
+    let reply = player
+        .viewer
+        .run(Command::SetDesignerEdge, &Loose::Missing, &Loose::Missing);
+    assert!(reply.is_none());
 }
 
 #[test]

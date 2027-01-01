@@ -316,6 +316,11 @@ const warm = async (steps: Step[]) => {
   return whole(steps);
 };
 const scenes = (inputs: Step[][]) => ({ call: warm, inputs: inputs.map((steps): [Step[]] => [steps]) });
+/** The Designer of this task works. Since 0.74.0 its badge is gone while the view is open, so `../newer` records these. Without a project there is no Designer. */
+const hasOpenView = (steps: Step[]) => steps.some(([name, value, held]) => (name === 'hits' && value === 'O' && held === 'Ctrl Shift') || (name === 'opens' && value === 'artifacts') || name === 'asks for artifacts')
+  && !steps.some(([name, value]) => name === 'show' && (value as Shows).host?.projectId === '');
+const closed = (inputs: Step[][]) => scenes(inputs.filter((steps) => !hasOpenView(steps)));
+export const openViewRecordings = { 'open-artifacts': scenes([...faces, ...forms, ...leaving, ...panels, ...moves].filter(hasOpenView)) };
 export const wholeWindowRecordings = {
-  'window-faces': scenes(faces), 'window-forms': scenes(forms), 'window-leaving': scenes(leaving), 'window-panels': scenes(panels), 'window-moves': scenes(moves),
+  'window-faces': closed(faces), 'window-forms': closed(forms), 'window-leaving': closed(leaving), 'window-panels': closed(panels), 'window-moves': closed(moves),
 };

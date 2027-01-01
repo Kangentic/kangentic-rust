@@ -470,6 +470,8 @@
       "tests/ui/agent_open_pane_focus.rs",
       "tests/ui/agent_open_pane_hosting.rs",
       "tests/ui/artifact-viewer-page.spec.ts",
+      "tests/ui/artifact_viewer_page_rust_only.rs",
+      "tests/ui/artifacts_designer_rust_only.rs",
       "tests/ui/artifacts_image_message_outcomes.rs",
       "tests/ui/artifacts_pop_out_saved_view.rs",
       "tests/ui/artifacts_view.rs",

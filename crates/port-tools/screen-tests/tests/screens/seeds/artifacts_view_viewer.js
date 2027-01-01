@@ -2,7 +2,7 @@
   const element = document.querySelector('[data-testid="artifact-viewer-webview"]');
   const state = {
     queued: [], waiter: null, setLiveCalls: 0, shows: 0, shown: '', shownAll: [], returnedView: null, marksMoved: true,
-    resets: 0, widthFits: 0, fits: 0, focuses: 0, glides: [], tools: [], toolKeys: [], picture: [], marks: [],
+    resets: 0, widthFits: 0, fits: 0, focuses: 0, glides: [], tools: [], toolKeys: [], picture: [], marks: [], designerCalls: [], edgeCalls: [], themeCalls: [],
   };
   window.__viewerStub = state;
   window.__pushViewerEvent = (event) => {
@@ -22,6 +22,15 @@
       return Promise.resolve({ ok: true });
     }
     if (code.includes('.setLive(null)')) state.setLiveCalls += 1;
+    const designer = /\.setDesignerWorking\((.*)\)$/.exec(code);
+    if (designer) state.designerCalls.push(designer[1]);
+    const edge = /\.setDesignerEdge\((\w+)\)$/.exec(code);
+    if (edge) {
+      state.edgeCalls.push(edge[1]);
+      state.picture.push(`edge ${edge[1]}`);
+      return Promise.resolve(edge[1] === 'true');
+    }
+    if (code.includes('.setTheme(')) state.themeCalls.push(code);
     if (code.includes('.reset(')) {
       state.resets += 1;
       return Promise.resolve({ x: 0, y: 0, zoom: 1 });

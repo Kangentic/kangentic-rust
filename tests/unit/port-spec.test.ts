@@ -8,7 +8,7 @@ import { chosenSpecs, didNodeEnd, isEndedByNode, judge, readArguments, resultsFo
 import { buildFeatures, buildSettings, filesWithTestStores, isFresh } from '../../scripts/port-spec/build-page.mjs';
 import { causeOf, drawnIds, withSetupErrors } from '../../scripts/port-spec/causes.mjs';
 import { isVirtualMachine, mayRunHere, refuseOutsideVm, RUNS_HERE, VM_MARK } from '../../scripts/port-spec/end-to-end.mjs';
-import { allSpecs, fileOf, leftOutProblems, readGroups, readLeftOut, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
+import { CANVAS_SPECS, allSpecs, fileOf, leftOutProblems, readGroups, readLeftOut, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { moveDate, shiftTo } from '../../scripts/port-spec/clock';
 import { coreScript } from '../../scripts/port-spec/page-core.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
@@ -281,10 +281,10 @@ describe('port-spec', () => {
     });
 
     it('of the page for canvases never stand for the next run, because no key knows that page', () => {
-      const screens = ['ui/a.spec.ts', 'ui/artifact-viewer-page.spec.ts'];
+      const screens = ['ui/a.spec.ts', ...CANVAS_SPECS];
       const left = (...words: string[]) => screensLeft(screens, { wishes: readArguments(['ui', ...words]), isPlayed: () => true });
-      expect(allSpecs(ROOT)).toContain(screens[1]);
-      expect(left()).toEqual([screens[1]]);
+      expect(allSpecs(ROOT)).toEqual(expect.arrayContaining(CANVAS_SPECS));
+      expect(left()).toEqual(CANVAS_SPECS);
       expect(left('--original')).toEqual([]);
       expect(left('--whole')).toEqual(screens);
     });

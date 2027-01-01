@@ -103,10 +103,6 @@ pub const FILE: File = File::free(&[
         overview_is_a_canvas,
     ),
     (
-        "Artifacts view > the agent bar and the button's Designer badge: its state with the view closed and open, a slide open, a drag that every task remembers, then the task agent, then no agent",
-        agent_bar_and_badge,
-    ),
-    (
         "Artifacts view > a window kept out of sight and shown again opens its canvas at the last place, not where the artifact was opened",
         hidden_window_keeps_place,
     ),
@@ -248,20 +244,20 @@ pub const FILE: File = File::free(&[
     ),
 ]);
 
-const WINDOW: &str = "task-detail-dialog";
-const TITLE_BAR: &str = "task-detail-titlebar";
+pub(super) const WINDOW: &str = "task-detail-dialog";
+pub(super) const TITLE_BAR: &str = "task-detail-titlebar";
 /// What the view covers.
 const BODY: &str = "task-detail-body-slot";
 /// The form of a task that has not started.
 const FORM: &str = "task-detail-edit-scroll";
 const POP_OUT: &str = "pop-out-button-task-detail";
-const TOGGLE: &str = "artifacts-view-toggle";
-const VIEW: &str = "artifacts-view";
+pub(super) const TOGGLE: &str = "artifacts-view-toggle";
+pub(super) const VIEW: &str = "artifacts-view";
 const EMPTY: &str = "artifacts-view-empty";
 const OVERVIEW: &str = "artifacts-view-overview";
 const NEW_CANVAS: &str = "artifacts-view-new-canvas";
-const CARD: &str = "artifacts-view-card";
-const BACK: &str = "artifacts-view-back";
+pub(super) const CARD: &str = "artifacts-view-card";
+pub(super) const BACK: &str = "artifacts-view-back";
 const NAME: &str = "artifacts-view-name";
 const AGENT: &str = "artifacts-view-agent";
 /// The version on screen, whose click opens the menu of versions.
@@ -272,19 +268,19 @@ const VERSION_DELETE: &str = "artifact-version-delete";
 const CONFIRM: &str = "artifact-delete-confirm";
 const CONFIRM_YES: &str = "artifact-delete-confirm-confirm";
 const CONFIRM_NO: &str = "artifact-delete-confirm-cancel";
-const VIEWER: &str = "artifact-viewer-webview";
+pub(super) const VIEWER: &str = "artifact-viewer-webview";
 const DRAW: &str = "artifact-tool-draw";
 const SELECT: &str = "artifact-tool-select";
 const ZOOM: &str = "artifact-zoom-value";
 const FIT_VIEW: &str = "artifact-fit-view";
-const FIT_WIDTH: &str = "artifact-fit-width";
+pub(super) const FIT_WIDTH: &str = "artifact-fit-width";
 /// The message to the agent.
-const FIELD: &str = "artifact-notes-input";
+pub(super) const FIELD: &str = "artifact-notes-input";
 const NOTE: &str = "artifact-note";
-const SENDING: &str = "artifact-notes-sending";
-const SHOW_TIMELINE: &str = "artifacts-view-timeline";
-const TIMELINE: &str = "artifact-timeline";
-const SLIDER: &str = "artifact-timeline-slider";
+pub(super) const SENDING: &str = "artifact-notes-sending";
+pub(super) const SHOW_TIMELINE: &str = "artifacts-view-timeline";
+pub(super) const TIMELINE: &str = "artifact-timeline";
+pub(super) const SLIDER: &str = "artifact-timeline-slider";
 const COPY_PICTURE: &str = "artifact-picture-menu-copy";
 const PUBLISH: &str = "artifact-publish";
 
@@ -294,7 +290,7 @@ const STILL: &str = "window.__mockArtifactStills = {
 };";
 
 #[track_caller]
-fn click(page: &Page, id: &str) {
+pub(super) fn click(page: &Page, id: &str) {
     page.get_by_test_id(id).click();
 }
 
@@ -308,7 +304,7 @@ fn click_at(page: &Page, id: &str, x: f64, y: f64) {
 }
 
 #[track_caller]
-fn expect_shown(page: &Page, id: &str) {
+pub(super) fn expect_shown(page: &Page, id: &str) {
     expect(&page.get_by_test_id(id)).to_be_visible();
 }
 
@@ -318,7 +314,7 @@ fn expect_count(page: &Page, id: &str, count: usize) {
 }
 
 #[track_caller]
-fn expect_gone(page: &Page, id: &str) {
+pub(super) fn expect_gone(page: &Page, id: &str) {
     expect_count(page, id, 0);
 }
 
@@ -329,17 +325,17 @@ fn expect_text(page: &Page, id: &str, text: impl Into<Text>) {
 }
 
 #[track_caller]
-fn expect_words(page: &Page, id: &str, words: &str) {
+pub(super) fn expect_words(page: &Page, id: &str, words: &str) {
     expect(&page.get_by_test_id(id)).to_contain_text(words);
 }
 
 #[track_caller]
-fn expect_attribute(page: &Page, id: &str, name: &str, value: &str) {
+pub(super) fn expect_attribute(page: &Page, id: &str, name: &str, value: &str) {
     expect(&page.get_by_test_id(id)).to_have_attribute(name, value);
 }
 
 #[track_caller]
-fn expect_pressed(page: &Page, id: &str, is_pressed: bool) {
+pub(super) fn expect_pressed(page: &Page, id: &str, is_pressed: bool) {
     let wanted = if is_pressed { "true" } else { "false" };
     expect_attribute(page, id, "aria-pressed", wanted);
 }
@@ -359,7 +355,7 @@ fn expect_usable(page: &Page, id: &str) {
 
 /// The view does not slide, or no more.
 #[track_caller]
-fn expect_view_stands(page: &Page) {
+pub(super) fn expect_view_stands(page: &Page) {
     expect(&page.get_by_test_id(VIEW))
         .not()
         .to_have_attribute("data-motion", pattern(".", ""));
@@ -1884,7 +1880,7 @@ fn sent_tool(page: &Page) -> Value {
 
 /// Presses a key with the view itself in focus.
 #[track_caller]
-fn press_in_view(page: &Page, keys: &str) {
+pub(super) fn press_in_view(page: &Page, keys: &str) {
     page.get_by_test_id(VIEW).press(keys);
 }
 
@@ -2558,489 +2554,15 @@ fn overview_zoom_keys(page: &Page) {
     expect_text(page, ZOOM, "100%");
 }
 
-const DESIGNER: &str = "sess-design";
-/// The mark on the Artifacts button.
-const BADGE: &str = "artifacts-designer-state";
-const AGENT_BAR: &str = "artifact-agent-drawer-handle";
+pub(super) const AGENT_BAR: &str = "artifact-agent-drawer-handle";
 /// The terminal below the bar.
-const AGENT_BODY: &str = "artifact-agent-drawer-body";
-const AGENT_PANE: &str = "artifact-agent-terminal-pane";
-const TURN_TIME: &str = "artifact-agent-drawer-turn-time";
-const BUTTON_WAITING: &str = "Toggle artifacts, Designer waiting";
-const BUTTON_WORKING: &str = "Toggle artifacts, Designer working";
-
-/// Changes a session in the page. A null takes the value away.
-#[track_caller]
-fn patch_session(page: &Page, session: &str, patch: &Value) {
-    page.evaluate_with(
-        "([id, patch]) => {
-          const fields = Object.fromEntries(Object.entries(patch).map(([name, value]) => [name, value ?? undefined]));
-          window.__zustandStores.session.setState((state) => ({
-            sessions: state.sessions.map((session) => (session.id === id ? { ...session, ...fields } : session)),
-          }));
-        }",
-        json!([session, patch]),
-    );
-}
+pub(super) const AGENT_BODY: &str = "artifact-agent-drawer-body";
 
 #[track_caller]
-fn patch_designer(page: &Page, patch: &Value) {
-    patch_session(page, DESIGNER, patch);
-}
-
-#[track_caller]
-fn expect_badge(page: &Page, state: &str) {
-    expect_attribute(page, BADGE, "data-badge", state);
-}
-
-/// What the Design agent runs on, one pill for each.
-fn runs_on(page: &Page) -> Locator {
-    page.get_by_test_id("artifact-agent-drawer-runs-on")
-        .locator("span")
-}
-
-/// The parts follow each other in one window. Each leaves the agent as the next one needs it.
-fn agent_bar_and_badge() {
-    set_timeout(60_000);
-    let page = open_task(&one(), &[include_str!("seeds/artifacts_view_designer.js")]);
-    badge_with_view_closed(&page);
-    badge_on_the_form(&page);
-
-    click(&page, TOGGLE);
-    page.get_by_test_id(CARD).first().click();
-    bar_only_when_needed(&page);
-
-    // Once somebody wrote to it, the bar names the agent. Its state is on the button alone.
-    patch_designer(&page, &json!({ "hasUserInput": true }));
-    set_activity(&page, DESIGNER, "thinking");
-    expect_words(&page, AGENT_BAR, "Designer");
-    expect_attribute(&page, AGENT_BAR, "aria-expanded", "false");
-    expect_badge(&page, "running");
-    expect(&page.get_by_test_id(AGENT_BAR).locator("[data-mark]")).to_have_count(0);
-    expect_gone(&page, AGENT_BODY);
-
-    // First what it was started with, and then what it says itself.
-    expect(&runs_on(&page)).to_have_texts(&["Claude", "haiku", "low", "Bypass"]);
-    page.evaluate(
-        "() => {
-          const model = { id: 'claude-haiku-5-5', displayName: 'Haiku 5.5', effort: 'medium', reportedByAgent: true };
-          window.__zustandStores.session.setState((state) => ({
-            sessionUsage: { ...state.sessionUsage, 'sess-design': { model } },
-          }));
-        }",
-    );
-    expect(&runs_on(&page)).to_have_texts(&["Claude", "Haiku 5.5", "medium", "Bypass"]);
-
-    time_of_a_turn(&page);
-    time_in_a_narrow_bar(&page);
-    works_from_the_first_message(&page);
-    message_to_the_other_agent(&page);
-    drawer_and_its_height(&page);
-    timeline_above_the_terminal(&page);
-    task_agent_takes_the_bar(&page);
-    no_agent_left(&page);
-}
-
-fn badge_with_view_closed(page: &Page) {
-    let toggle = page.get_by_test_id(TOGGLE);
-    // Nobody has written to it yet.
-    expect_badge(page, "attention");
-    expect(&toggle).to_have_accessible_name(BUTTON_WAITING);
-    // The tip tells what the button does and its keys, with a Design agent and without one.
-    expect(&toggle).to_have_accessible_description(pattern("^Show artifacts", ""));
-    let tip = toggle.get_attribute("aria-description").unwrap_or_default();
-    set_activity(page, DESIGNER, "thinking");
-    expect_badge(page, "running");
-    expect(&toggle).to_have_accessible_name(BUTTON_WORKING);
-    expect(&toggle).to_have_accessible_description(&tip);
-    // Something moves only while something works.
-    let animations = || {
-        page.get_by_test_id(BADGE)
-            .evaluate("(element) => element.getAnimations({ subtree: true }).length")
-    };
-    poll(animations).to_be(1);
-    set_activity(page, DESIGNER, "idle");
-    expect_badge(page, "attention");
-    poll(animations).to_be(0);
-    patch_designer(page, &json!({ "status": "exited" }));
-    expect_gone(page, BADGE);
-    expect(&toggle).to_have_accessible_name("Toggle artifacts");
-    expect(&toggle).to_have_accessible_description(&tip);
-    patch_designer(page, &json!({ "status": "running" }));
-    expect_badge(page, "attention");
-}
-
-/// The form has a bar with a button of its own.
-fn badge_on_the_form(page: &Page) {
-    let window = page.get_by_test_id(WINDOW);
-    window
-        .get_by_role(&Role::exactly("button", "Actions"))
-        .click();
-    page.get_by_role(&Role::of("menu"))
-        .get_by_role(&Role::named("button", "Edit"))
-        .click();
-    // Only the bar of the form has this line.
-    let bar = page
-        .get_by_test_id(TITLE_BAR)
-        .having(&page.get_by_test_id("edit-titlebar-divider"));
-    let toggle = bar.get_by_test_id(TOGGLE);
-    let badge = bar.get_by_test_id(BADGE);
-    expect(&badge).to_have_attribute("data-badge", "attention");
-    expect(&toggle).to_have_accessible_name(BUTTON_WAITING);
-    set_activity(page, DESIGNER, "thinking");
-    expect(&badge).to_have_attribute("data-badge", "running");
-    expect(&toggle).to_have_accessible_name(BUTTON_WORKING);
-    set_activity(page, DESIGNER, "idle");
-    expect(&badge).to_have_attribute("data-badge", "attention");
-    window.get_by_role(&Role::named("button", "Cancel")).click();
-    expect(&bar).to_have_count(0);
-    expect_badge(page, "attention");
-}
-
-/// An agent that nobody wrote to has no bar, unless it waits for somebody.
-fn bar_only_when_needed(page: &Page) {
-    set_designer(page, &designer());
-    expect_attribute(page, FIELD, "placeholder", "Send a message to the Designer");
-    expect_gone(page, AGENT_BAR);
-    expect_badge(page, "attention");
-    // It was asked for as the canvas opened, before any message, and again once the task has its work tree.
-    let asked_for = || page.evaluate("() => window.__mockArtifactWarms");
-    poll(asked_for).to_be(json!([TASK]));
-    page.evaluate_with(
-        "(id) => {
-          window.__zustandStores.board.setState((state) => ({
-            tasks: state.tasks.map((task) => (task.id === id ? { ...task, worktree_path: '/mock/worktrees/1' } : task)),
-          }));
-        }",
-        TASK,
-    );
-    poll(asked_for).to_be(json!([TASK, TASK]));
-    set_activity(page, DESIGNER, "permission");
-    expect_shown(page, AGENT_BAR);
-    expect_badge(page, "attention");
-    set_activity(page, DESIGNER, "idle");
-    expect_gone(page, AGENT_BAR);
-    patch_designer(page, &json!({ "startStalled": true }));
-    expect_shown(page, AGENT_BAR);
-    patch_designer(page, &json!({ "startStalled": false }));
-    expect_gone(page, AGENT_BAR);
-}
-
-/// The date of the page this many seconds ago.
-#[track_caller]
-fn seconds_ago(page: &Page, seconds: u32) -> Value {
-    page.evaluate_with(
-        "(seconds) => new Date(Date.now() - seconds * 1000).toISOString()",
-        seconds,
-    )
-}
-
-/// Nothing before the first turn, a count while one runs, and then how long it was.
-fn time_of_a_turn(page: &Page) {
-    let time = page.get_by_test_id(TURN_TIME);
-    expect(&time).to_have_count(0);
-    // The count goes on while this looks at it.
-    patch_designer(
-        page,
-        &json!({ "designAgentTurnStartedAt": seconds_ago(page, 125) }),
-    );
-    expect(&time).to_have_text(pattern(r"^2m \d+s$", ""));
-    expect(&time).to_have_accessible_description("This turn");
-    let first = time.text_content();
-    expect(&time).not().to_have_text(first);
-
-    let ended = json!({ "designAgentTurnStartedAt": null, "designAgentLastTurnMs": 760_000 });
-    patch_designer(page, &ended);
-    expect(&time).to_have_text("12m 40s");
-    expect(&time).to_have_accessible_description("Last turn");
-
-    let began = seconds_ago(page, 0);
-    patch_designer(
-        page,
-        &json!({ "designAgentTurnStartedAt": began, "designAgentLastTurnMs": null }),
-    );
-    expect(&time).to_have_text(pattern(r"^\d+s$", ""));
-    expect(&time).to_have_accessible_description("This turn");
-    patch_designer(page, &ended);
-}
-
-/// Where the pills and the time are in the bar.
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BarParts {
-    pills_width: f64,
-    gap: f64,
-    time_width: f64,
-    room_after: f64,
-}
-
-/// The time stands right after the pills. In a narrow bar they give way, and it stays whole.
-fn time_in_a_narrow_bar(page: &Page) {
-    let bar = page.get_by_test_id(AGENT_BAR);
-    let measure = || -> BarParts {
-        let parts = bar.evaluate(
-            r#"(element) => {
-              const box = (id) => {
-                const found = element.querySelector(`[data-testid="${id}"]`);
-                if (!found) throw new Error(`no ${id}`);
-                return found.getBoundingClientRect();
-              };
-              const pills = box('artifact-agent-drawer-runs-on');
-              const time = box('artifact-agent-drawer-turn-time');
-              return {
-                pillsWidth: pills.width, gap: time.left - pills.right, timeWidth: time.width,
-                roomAfter: element.getBoundingClientRect().right - time.right,
-              };
-            }"#,
-        );
-        serde_json::from_value(parts).expect("the page says where they are")
-    };
-    let wide = measure();
-    assert!(wide.gap > 4.0, "{wide:?}");
-    assert!(wide.gap < 8.0, "{wide:?}");
-    bar.evaluate("(element) => { element.style.width = '300px'; }");
-    let narrow = measure();
-    assert!(
-        narrow.pills_width < wide.pills_width - 1.0,
-        "{wide:?}, {narrow:?}"
-    );
-    assert!(
-        (narrow.time_width - wide.time_width).abs() < 1.0,
-        "{wide:?}, {narrow:?}"
-    );
-    assert!(narrow.room_after > 0.0, "{narrow:?}");
-    bar.evaluate("(element) => { element.style.width = ''; }");
-}
-
-/// Holds the next message back until `let_message_through`. Then the agent of this session has it.
-#[track_caller]
-fn hold_message(page: &Page, session: &str) {
-    page.evaluate_with(
-        "(sessionId) => {
-          const gate = new Promise((resolve) => { window.__openSendGate = resolve; });
-          window.__sentArtifact = null;
-          window.electronAPI.localArtifacts.send = async (_taskId, input, projectId) => {
-            window.__sentArtifact = { artifactId: input.artifactId, projectId };
-            await gate;
-            return { outcome: 'sent', sessionId };
-          };
-        }",
-        session,
-    );
-}
-
-#[track_caller]
-fn let_message_through(page: &Page) {
-    page.evaluate("() => { window.__openSendGate(); }");
-}
-
-/// The core says that the turn which read that message has ended.
-#[track_caller]
-fn end_turn_of_message(page: &Page, session: &str) {
-    page.evaluate_with(
-        "([taskId, sessionId]) => {
-          window.__mockEndArtifactBuild({ ...window.__sentArtifact, taskId, sessionId });
-        }",
-        [TASK, session],
-    );
-}
-
-#[track_caller]
-fn send_message(page: &Page, text: &str) {
+pub(super) fn send_message(page: &Page, text: &str) {
     let field = page.get_by_test_id(FIELD);
     field.fill(text);
     field.press("Enter");
-}
-
-/// The names that the Artifacts button had since somebody began to look.
-#[track_caller]
-fn names_seen(page: &Page) -> Value {
-    page.evaluate("() => window.__namesSeen")
-}
-
-/// It works from the moment the first message is sent, and does not wait for somebody before that.
-fn works_from_the_first_message(page: &Page) {
-    set_activity(page, DESIGNER, "idle");
-    expect_badge(page, "attention");
-    patch_designer(page, &json!({ "hasUserInput": false }));
-    expect_gone(page, AGENT_BAR);
-    hold_message(page, DESIGNER);
-    send_message(page, "Bigger title");
-    expect_shown(page, AGENT_BAR);
-    expect_badge(page, "running");
-    // A question of its own still shows.
-    set_activity(page, DESIGNER, "permission");
-    expect_badge(page, "attention");
-    set_activity(page, DESIGNER, "idle");
-    expect_badge(page, "running");
-
-    // From here on a single frame in which it waits is a fault. The name of the button tells of it, because the button stays when
-    // its mark is drawn anew.
-    page.get_by_test_id(TOGGLE).evaluate(
-        "(element) => {
-          window.__namesSeen = [];
-          new MutationObserver(() => { window.__namesSeen.push(element.getAttribute('aria-label') ?? ''); })
-            .observe(element, { attributes: true, attributeFilter: ['aria-label'] });
-        }",
-    );
-    // The core says that somebody wrote to it before it answers the send.
-    patch_designer(page, &json!({ "hasUserInput": true }));
-    let_message_through(page);
-    expect_gone(page, SENDING);
-    set_activity(page, DESIGNER, "thinking");
-    expect_badge(page, "running");
-    assert_eq!(names_seen(page), json!([]));
-
-    set_activity(page, DESIGNER, "idle");
-    end_turn_of_message(page, DESIGNER);
-    expect_badge(page, "attention");
-    set_activity(page, DESIGNER, "thinking");
-    set_designer(page, &Value::Null);
-}
-
-/// Without a Design agent chosen a message goes to the task's agent, and the one that runs goes on waiting.
-fn message_to_the_other_agent(page: &Page) {
-    set_activity(page, DESIGNER, "idle");
-    expect_badge(page, "attention");
-    // What looks at the name of the button is still there.
-    page.evaluate("() => { window.__namesSeen = []; }");
-    hold_message(page, SESSION);
-    send_message(page, "Smaller title");
-    expect_shown(page, SENDING);
-    poll(|| page.evaluate("() => window.__sentArtifact")).until(|sent| !sent.is_null());
-    expect_badge(page, "attention");
-    expect(&page.get_by_test_id(TOGGLE)).to_have_accessible_name(BUTTON_WAITING);
-    // It was still on its way during that look.
-    expect_shown(page, SENDING);
-    let_message_through(page);
-    expect_gone(page, SENDING);
-    expect_badge(page, "attention");
-    assert_eq!(names_seen(page), json!([]));
-    end_turn_of_message(page, SESSION);
-    set_activity(page, DESIGNER, "thinking");
-    expect_badge(page, "running");
-}
-
-/// The terminal opens below the bar. Its height is one for all tasks.
-fn drawer_and_its_height(page: &Page) {
-    let height = || {
-        page.get_by_test_id(AGENT_BODY)
-            .evaluate("(element) => Math.round(element.getBoundingClientRect().height)")
-    };
-    click(page, AGENT_BAR);
-    expect_attribute(page, AGENT_BAR, "aria-expanded", "true");
-    expect_attribute(page, AGENT_PANE, "data-session-id", DESIGNER);
-    poll(height).to_be(280);
-
-    let (x, y) = page
-        .get_by_test_id("artifact-agent-drawer-resize")
-        .bounding_box()
-        .middle();
-    page.mouse_move(x, y);
-    page.mouse_down();
-    page.mouse_move_in(x, y - 60.0, 4);
-    // In the app the canvas is a page of its own, which would take the mouse that is over it. So a shield has to lie there.
-    let under_mouse = || {
-        page.evaluate_with(
-            "([x, y]) => document.elementFromPoint(x, y)?.getAttribute('data-testid') ?? null",
-            [x, y - 60.0],
-        )
-    };
-    let shield = "artifact-agent-drawer-resize-shield";
-    poll(under_mouse).to_be(shield);
-    page.mouse_move_in(x, y - 100.0, 4);
-    page.mouse_up();
-    expect_gone(page, shield);
-    poll(height).to_be(380);
-    poll(|| {
-        page.evaluate(
-            "() => window.__zustandStores.config.getState().config.artifacts?.drawerHeight ?? null",
-        )
-    })
-    .to_be(380);
-
-    click(page, AGENT_BAR);
-    expect_gone(page, AGENT_BODY);
-    expect_attribute(page, AGENT_BAR, "aria-expanded", "false");
-    click(page, AGENT_BAR);
-    poll(height).to_be(380);
-}
-
-/// Above a high terminal there is no room for the pictures of the Timeline.
-fn timeline_above_the_terminal(page: &Page) {
-    stub_viewer(page);
-    click(page, SHOW_TIMELINE);
-    expect_attribute(page, SLIDER, "aria-valuetext", "v3");
-    expect_gone(page, "artifact-timeline-card");
-    page.get_by_test_id(AGENT_PANE)
-        .locator(".xterm-helper-textarea")
-        .focus();
-    // A click takes the keyboard from the terminal.
-    click(page, SLIDER);
-    expect_attribute(page, SLIDER, "aria-valuetext", "v2");
-    page.press("ArrowLeft");
-    expect_attribute(page, SLIDER, "aria-valuetext", "v1");
-    page.get_by_test_id("artifact-timeline-prompt-text")
-        .click_with(Click {
-            count: 2,
-            position: Some((20.0, 12.0)),
-            ..Click::default()
-        });
-    let marked = page.evaluate("() => window.getSelection()?.toString().trim()");
-    assert_ne!(marked, "", "the prompt cannot be marked");
-    page.press("Escape");
-    expect_gone(page, TIMELINE);
-}
-
-fn task_agent_takes_the_bar(page: &Page) {
-    expect_badge(page, "running");
-    patch_designer(page, &json!({ "status": "exited" }));
-    expect_gone(page, BADGE);
-    expect_words(page, AGENT_BAR, "Task's agent");
-    expect_gone(page, TURN_TIME);
-    expect(&runs_on(page)).to_have_texts(&["Claude"]);
-    expect_attribute(page, AGENT_BAR, "aria-expanded", "false");
-    expect_gone(page, AGENT_BODY);
-    click(page, AGENT_BAR);
-    expect_attribute(page, AGENT_PANE, "data-session-id", SESSION);
-}
-
-fn no_agent_left(page: &Page) {
-    patch_session(page, SESSION, &json!({ "status": "exited" }));
-    expect_gone(page, "artifact-agent-drawer");
-    expect_words(
-        page,
-        "artifact-no-agent",
-        "Set up an agent to draw or send notes",
-    );
-    // Nobody can mark anything now, and the keys for the zoom still work.
-    expect_pressed(page, FIT_WIDTH, false);
-    press_in_view(page, "4");
-    expect_pressed(page, FIT_WIDTH, true);
-    // Also in the canvas, which is told of those keys and of no tool's.
-    let sent_keys = || {
-        page.evaluate(
-            "() => {
-              const sent = window.__viewerStub.toolKeys.at(-1);
-              if (sent === undefined) return 'none sent';
-              const { combos, zoom } = JSON.parse(sent);
-              return { combos, zoom };
-            }",
-        )
-    };
-    poll(sent_keys).to_be(json!({
-        "combos": {}, "zoom": { "reset": "3", "width": "4", "view": "5" },
-    }));
-    click(page, "artifact-choose-agent");
-    let settings = || {
-        page.evaluate(
-            "() => {
-              const { settingsOpen, lastSettingsTab } = window.__zustandStores.config.getState();
-              return { settingsOpen, lastSettingsTab };
-            }",
-        )
-    };
-    poll(settings).to_be(json!({ "settingsOpen": true, "lastSettingsTab": "artifacts" }));
 }
 
 /// Where the canvas came to rest, which is not where it opened.

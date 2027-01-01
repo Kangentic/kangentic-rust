@@ -43,6 +43,9 @@ export function allSpecs(root) {
 /** A file for what 0.74.0 does not have, such as the window that waits for the core. Its name ends on `.rust.spec.ts` or `_rust_only.rs`, and `--original` passes over it. */
 export const isRustOnly = (spec) => spec.endsWith('.rust.spec.ts') || spec.endsWith('_rust_only.rs');
 
+/** These play the page that shows an agent's canvases, which is a program of its own and no part of the app's page. */
+export const CANVAS_SPECS = ['ui/artifact-viewer-page.spec.ts', 'ui/artifact_viewer_page_rust_only.rs'];
+
 /** What the specs of a folder load beside themselves: its helpers and the stand-in core. A change of one is played again. */
 export function helpersOf(root, tier) {
   return fs.readdirSync(path.join(root, FOLDERS[tier]), { recursive: true, withFileTypes: true })
