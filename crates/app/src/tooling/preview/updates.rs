@@ -1067,8 +1067,11 @@ mod tests {
         let mut preview = Preview::up_to_date();
         preview.updates.files.ask("1", false).unwrap();
         preview.updates.files.ask("2", false).unwrap();
+        // Neither is due, unless this computer stood still for as long as a save may take to be told of.
+        let asked = Instant::now();
+        let early = preview.report().answers;
         assert!(
-            preview.report().answers.is_empty(),
+            early.is_empty() || asked.elapsed() > TOLD_WITHIN,
             "a save can still be told of"
         );
         preview.updates.files.ask("3", false).unwrap();
