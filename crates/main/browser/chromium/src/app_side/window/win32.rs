@@ -211,10 +211,6 @@ impl HostWindows for Win32Windows {
         picture::keep(handle(host));
     }
 
-    fn cover(&self, host: Host, color: [u8; 3]) {
-        picture::cover(handle(host), color);
-    }
-
     fn let_picture_go(&self, host: Host, after: Duration) {
         picture::let_go(handle(host), after);
     }

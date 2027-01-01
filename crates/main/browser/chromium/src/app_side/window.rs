@@ -45,8 +45,6 @@ pub(crate) trait HostWindows: Send + Sync {
     /// Lay a picture of the page over it, because Chromium empties the window of a page that rests. X11 says itself what is
     /// covered, and macOS keeps the last picture.
     fn keep_picture(&self, _host: Host) {}
-    /// Lay one color over the page like such a picture. Windows shows white where a page has not drawn yet.
-    fn cover(&self, _host: Host, _color: [u8; 3]) {}
     /// Take the picture away after this time. Nothing happens when there is none.
     fn let_picture_go(&self, _host: Host, _after: Duration) {}
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError>;

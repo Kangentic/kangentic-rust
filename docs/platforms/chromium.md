@@ -74,14 +74,10 @@ names these in a note, the section `metadata.code.compilation_priority`, and Chr
 - **No spare process.** Chromium likes to keep a renderer ready for the next site. That feature is off, as in Electron, because the spare one starts before the page's own and would take the switch.
   The app then holds some 65 MB less at rest. In return a change to another site inside a Browser pane takes some 25 ms longer, and so does a further page in the same cookie jar. A pane of another task takes as long as with the spare, and so does a change within one site.
 
-## The first picture of a window
+## The library is read ahead
 
-Both are for Windows.
-
-- **The library is read ahead.** Chromium's library has 280 MB. After the computer was turned on none of it is in memory, and Windows reads it in small pieces, each when it is needed. So the
-  app has Windows read it as a whole while the browser's program starts (`ahead.rs` of `chromium`). Nothing waits for that. When the library is in memory already, it costs next to nothing.
-- **A color lies over the page until it has drawn.** Windows shows white in the window of a page that has not drawn yet. So one pixel of the page's own color is laid over it, as large as the page,
-  before the window of the page shows. It goes once the page has spoken and drawn, or after five seconds.
+Chromium's library has 280 MB on Windows. After the computer was turned on none of it is in memory, and Windows reads it in small pieces, each when it is needed. So the app has Windows read it
+as a whole while the browser's program starts (`ahead.rs` of `chromium`). Nothing waits for that. When the library is in memory already, it costs next to nothing.
 
 ## A window that nobody sees
 
