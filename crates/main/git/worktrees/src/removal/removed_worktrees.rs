@@ -1352,6 +1352,10 @@ mod tests {
         let path = project.folder.at(&format!("{ASIDE}/a/nested/denied"));
         let denied = Denied(path.clone());
         assert!(denied.set("/inheritance:r"));
+        if std::fs::read_dir(&path).is_ok() {
+            // An administrator may read everything.
+            return;
+        }
         let error = project.delete_noting(&Noting::endless()).await.unwrap_err();
         // `lstat` still answers, and `readlink` is what says that nobody can tell.
         assert_eq!(
