@@ -86,7 +86,7 @@ async function main() {
   if (!(Number(options.rounds) >= 1)) throw new Error('--rounds takes 1 or more');
   const template = path.resolve(options.template);
   refuseLiveFolder(template, liveDataFolders());
-  const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'port-rest-')));
+  const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'port-bench-rest-')));
   const out = options.out ? path.resolve(options.out) : work;
   fs.mkdirSync(out, { recursive: true });
   const logFile = path.join(out, 'programs.log');
