@@ -601,6 +601,14 @@ describe('the commands of a job', () => {
     expect(steps).toContain('tests/unit/protocol/');
   });
 
+  // Tests take copies for what 0.74.0 has, and these two files compare them with it. This case goes with them and with src/.
+  it('play the tests that hold the copies against the original', () => {
+    const copies = ['original-copies.test.ts', 'original-canvas-parts.test.ts'];
+    const onDisk = fs.readdirSync(path.join(ROOT, 'tests', 'unit'));
+    expect(onDisk).toEqual(expect.arrayContaining(copies));
+    expect(checkSteps(CRATES, copies).at(-1)!.args).toEqual(expect.arrayContaining(copies.map((name) => `tests/unit/${name}`)));
+  });
+
   it('build without what only a quick rebuild needs, and let a caller change that', () => {
     expect(buildEnvironment({})).toMatchObject({ CARGO_INCREMENTAL: '0', CARGO_PROFILE_DEV_DEBUG: '0' });
     expect(buildEnvironment({ CARGO_BUILD_JOBS: '2' }).CARGO_BUILD_JOBS).toBe('2');
