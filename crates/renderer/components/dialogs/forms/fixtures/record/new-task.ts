@@ -217,7 +217,8 @@ export const newTaskInputs: Parameters<typeof newTask>[] = [
   [{ attachments: [picture, notes] }, null, here],
   [{ dragOver: true }, null, here],
   [{ title: 'x', confirmDiscard: true }, null, here],
-  [{ attachments: [picture], preview: picture }, null, here],
+  // The picture at full size changed after 0.74.0. `fixtures/newer/` of `common` has it.
+  [{ attachments: [picture] }, null, here],
   [{ attachments: [notes], preview: notes }, null, here],
   [{}, null, { ...here, maximized: true }],
   [{}, null, { ...here, working: true }],

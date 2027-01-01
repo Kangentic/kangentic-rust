@@ -75,6 +75,7 @@ sources = [
     "src/renderer/components/dialogs/attachment-utils.ts",
     "src/renderer/components/dialogs/dialog-maximize.tsx",
     "src/renderer/components/dialogs/image-compress.ts",
+    "src/renderer/components/dialogs/task-detail/ImagePreviewOverlay.tsx",
     "src/renderer/components/field-focus-requests.ts",
     "src/renderer/components/host-address.ts",
     "src/renderer/components/issue-links/IssueChip.tsx",

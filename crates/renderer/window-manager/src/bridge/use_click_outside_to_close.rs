@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::use_hook;
 use kangentic_shared_types::WindowLightDismiss;
+use kangentic_ui_common::backdrop_press::is_press_on_toast;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_hooks::reactive::{use_effect_with, use_store};
 use kangentic_ui_stores_board::Subscription;
@@ -182,7 +183,9 @@ pub fn use_click_outside_to_close(scope: DismissScope) {
         let down = {
             let (clicks, app, page) = (Rc::clone(&clicks), app.clone(), document.clone());
             Listener::bubble(&document, "pointerdown", move |event| {
-                if let Some((pointer, target)) = pointer_of(&event) {
+                if is_press_on_toast(&event) {
+                    clicks.cancel();
+                } else if let Some((pointer, target)) = pointer_of(&event) {
                     clicks.down(pointer, target.as_ref(), scope, || {
                         let menu = page.query_selector("[data-dismissable-layer]");
                         menu.is_ok_and(|menu| menu.is_some()) || app.overlays.is_any_overlay_open()

@@ -34,6 +34,7 @@ use kangentic_ui_common::dialogs::dialog_maximize::{
 use kangentic_ui_common::dialogs::image_compress::compress_clipboard_image;
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
 use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside};
+use kangentic_ui_common::overlays::image_preview_overlay::ImagePreviewOverlay;
 use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
 use kangentic_ui_common::text::description_editor::DescriptionEditor;
 use kangentic_ui_common::text::name_from_prompt_button::NameFromPromptButton;
@@ -44,7 +45,7 @@ use kangentic_ui_hooks::git::use_branch_settings::{
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_store};
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{FOLDER_OPEN, PENCIL, PLUS, X};
+use kangentic_ui_kit::icon::{FOLDER_OPEN, PENCIL, PLUS};
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
@@ -740,35 +741,6 @@ fn title_icon(is_edit: bool) -> Element {
     }
 }
 
-/// The picture over the whole window.
-#[component]
-fn AttachmentPreview(attachment: PendingAttachment, onclose: EventHandler<()>) -> Element {
-    let PendingAttachment {
-        filename,
-        preview_url,
-        ..
-    } = attachment;
-    rsx! {
-        div {
-            class: "fixed inset-0 bg-black/80 flex flex-col items-center justify-center z-[60]",
-            onclick: move |_| onclose.call(()),
-            "data-testid": "attachment-preview-overlay",
-            button {
-                class: "absolute top-4 right-4 p-2 text-fg-muted hover:text-fg-secondary transition-colors",
-                onclick: move |_| onclose.call(()),
-                Icon { icon: X, size: 24.0 }
-            }
-            img {
-                src: preview_url,
-                alt: filename,
-                class: "max-w-[90vw] max-h-[85vh] object-contain",
-                onclick: move |event| page::stop(&event),
-            }
-            p { class: "mt-2 text-sm text-fg-muted", {filename.clone()} }
-        }
-    }
-}
-
 /// Closes the form for whoever opened it.
 ///
 /// An `EventHandler` is gone with the form itself. A task that is saved after its form was closed still calls this, as
@@ -1300,8 +1272,9 @@ pub fn NewTaskDialog(
             }
         }
         if let Some(attachment) = preview {
-            AttachmentPreview {
-                attachment,
+            ImagePreviewOverlay {
+                url: attachment.preview_url,
+                filename: attachment.filename,
                 onclose: move |()| uncovers.change(|draft| draft.preview = None),
             }
         }

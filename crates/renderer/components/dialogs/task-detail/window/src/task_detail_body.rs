@@ -6,7 +6,6 @@
 
 pub mod description_content;
 pub mod handoff_timeline;
-pub mod image_preview_overlay;
 pub mod queued_placeholder;
 pub mod task_detail_edit_form;
 pub mod use_attachments;

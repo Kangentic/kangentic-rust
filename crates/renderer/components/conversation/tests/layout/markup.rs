@@ -92,15 +92,23 @@ fn part(name: &str, props: &Value) -> Element {
     }
 }
 
+fn draws_the_part(case: &Case) {
+    let app = app(Build::default());
+    app.fill(&case.argument(1));
+    answer(&app, &case.argument(3));
+    let (name, props): (String, Value) = (case.argument(0), case.argument(2));
+    case.assert_returns(&first_drawing(app, move || part(&name, &props)));
+}
+
 #[test]
 fn draws_each_part() {
-    each_case("layout-markup", |case| {
-        let app = app(Build::default());
-        app.fill(&case.argument(1));
-        answer(&app, &case.argument(3));
-        let (name, props): (String, Value) = (case.argument(0), case.argument(2));
-        case.assert_returns(&first_drawing(app, move || part(&name, &props)));
-    });
+    each_case("layout-markup", draws_the_part);
+}
+
+/// They come from the desktop app after 0.74.0, where the X and Copy work over an open dialog.
+#[test]
+fn draws_the_toasts_as_the_newer_original_does() {
+    each_case("newer/toasts", draws_the_part);
 }
 
 #[test]

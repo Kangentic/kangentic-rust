@@ -148,7 +148,7 @@ fn CountdownLine(toast: Shared<Toast>) -> Element {
 pub fn ToastItem(
     toast: Shared<Toast>,
     on_dismiss: Callback<String>,
-    /// Whether it takes clicks. Under a dialog it does not.
+    /// Whether the card and its button take clicks. While a dialog is open they do not. The X and Copy always do.
     interactive: bool,
 ) -> Element {
     let app = use_layout_app();
@@ -237,10 +237,11 @@ pub fn ToastItem(
         }
     };
     let id = toast.id.clone();
-    let control_pointer = if interactive {
+    // `interactivity` takes the button out of reach of the keyboard too, and the X beside it stays in reach.
+    let action_class = if interactive {
         "pointer-events-auto"
     } else {
-        "pointer-events-none"
+        "pointer-events-none opacity-50 [interactivity:inert]"
     };
     let style = style_of(toast.variant);
     let press_class = if opens {
@@ -288,16 +289,19 @@ pub fn ToastItem(
                         }
                     }
                     span { class: "flex-1" }
-                    span { class: "flex h-5 shrink-0 items-center gap-2 self-start",
+                    span {
+                        class: "flex h-5 shrink-0 items-center gap-2 self-start",
+                        // The keyboard stays in the field where somebody types.
+                        onmousedown: move |event| event.prevent_default(),
                         if toast.variant == ToastVariant::Error {
-                            CopyButton { is_copied, control_pointer, oncopy: copy }
+                            CopyButton { is_copied, oncopy: copy }
                         }
                         button {
                             r#type: "button",
                             onclick: dismiss,
                             "data-testid": "toast-dismiss",
                             "aria-label": t!("Dismiss"),
-                            class: "{control_pointer} flex flex-shrink-0 p-0.5 text-fg-faint transition-colors hover:text-fg-tertiary",
+                            class: "pointer-events-auto flex flex-shrink-0 p-0.5 text-fg-faint transition-colors hover:text-fg-tertiary",
                             Icon { icon: X, size: 14.0 }
                         }
                     }
@@ -326,7 +330,7 @@ pub fn ToastItem(
                             r#type: "button",
                             onclick: move |_| action.on_click.run(),
                             "data-testid": "toast-action",
-                            class: "{control_pointer} inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-edge-input bg-surface-hover/45 px-2.5 text-xs text-fg-secondary transition-colors hover:bg-surface-hover",
+                            class: "{action_class} inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-edge-input bg-surface-hover/45 px-2.5 text-xs text-fg-secondary transition-colors hover:bg-surface-hover",
                             if let Some(icon) = action.icon {
                                 Icon { icon: action_icon(icon), size: 13.0, "aria-hidden": "true" }
                             }
@@ -344,7 +348,7 @@ pub fn ToastItem(
 
 /// Copies the text of an error.
 #[component]
-fn CopyButton(is_copied: bool, control_pointer: &'static str, oncopy: Callback<()>) -> Element {
+fn CopyButton(is_copied: bool, oncopy: Callback<()>) -> Element {
     let label = if is_copied {
         t!("Message copied")
     } else {
@@ -359,7 +363,7 @@ fn CopyButton(is_copied: bool, control_pointer: &'static str, oncopy: Callback<(
                     onclick: move |_| oncopy(()),
                     "data-testid": "toast-copy",
                     "aria-label": label.clone(),
-                    class: "{control_pointer} flex flex-shrink-0 p-0.5 text-fg-faint transition-colors hover:text-fg-tertiary",
+                    class: "pointer-events-auto flex flex-shrink-0 p-0.5 text-fg-faint transition-colors hover:text-fg-tertiary",
                     ..tip,
                     if is_copied {
                         Icon { icon: CHECK, size: 14.0, class: "text-green-500" }

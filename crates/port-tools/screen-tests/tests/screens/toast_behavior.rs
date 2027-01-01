@@ -2,15 +2,19 @@
 //! it, or stay when it should go.
 //!
 //! One with a time has a line that runs down, and the pointer on it stops the time. One that stays has a button. A card about one thing
-//! opens it on a click. While a dialog or the settings are open, no notice takes a click.
+//! opens it on a click. While a dialog, the settings or the search are open, only its X and Copy take a click, and the keyboard stays
+//! where it was. A press on a notice never closes what lies under it.
 use serde_json::{Value, json};
 
-use crate::app::{launch_page, launch_seeded, open_app, open_settings};
-use crate::board::toast_count_right_now;
+use crate::app::{
+    create_project, launch_page, launch_seeded, open_app, open_settings, run_id, settle_frames,
+};
+use crate::board::{create_task, let_any_close_finish, toast_count_right_now};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
 use crate::page::{Open, Page};
 use crate::runner::File;
+use crate::steps::set_timeout;
 
 pub const FILE: File = File::free(&[
     (
@@ -54,8 +58,28 @@ pub const FILE: File = File::free(&[
         closes_without_opening,
     ),
     (
-        "toast behavior > no toast takes a click while the settings panel is open, and they do again once it closes",
+        "toast behavior > a card takes no click while the settings panel is open, its X does, and the card does again once it closes",
         under_the_settings,
+    ),
+    (
+        "toast behavior > the X and Copy work over a New Task with typed text, and typing carries on in the same field",
+        buttons_over_typed_text,
+    ),
+    (
+        "toast behavior > a click on a toast's text leaves the overlay under it open, and a click beside the toast closes it",
+        text_over_a_backdrop,
+    ),
+    (
+        "toast behavior > a click on a toast's text leaves a full-size image preview open, and a click beside the toast closes it",
+        text_over_a_picture,
+    ),
+    (
+        "toast behavior > the action button and the card do nothing while a dialog is open, by mouse or keyboard, and work again once it closes",
+        action_under_a_dialog,
+    ),
+    (
+        "toast behavior > the X works over a dialog portaled to the body",
+        over_a_dialog_of_the_settings,
     ),
     (
         "toast behavior > the gate closes at once for a panel opened by keyboard with the pointer resting on a toast",
@@ -188,8 +212,9 @@ fn reported_line() {
     expect(&page.get_by_test_id("toast-reported")).to_have_count(1);
 }
 
-fn copy_button() {
-    let page = launch_page();
+/// Keeps what the page copies, and leaves the clipboard of the computer alone.
+#[track_caller]
+fn keep_copies(page: &Page) {
     page.evaluate(
         "() => {
           const copied = [];
@@ -199,7 +224,17 @@ fn copy_button() {
           });
         }",
     );
-    let copied = || -> Vec<String> { page.read("() => window.__copiedTexts", ()) };
+}
+
+#[track_caller]
+fn copies(page: &Page) -> Vec<String> {
+    page.read("() => window.__copiedTexts", ())
+}
+
+fn copy_button() {
+    let page = launch_page();
+    keep_copies(&page);
+    let copied = || copies(&page);
     let copy = |title: &str| {
         let toast = toasts(&page).having_text(title);
         expect(&toast).to_have_count(1);
@@ -403,14 +438,279 @@ fn under_the_settings() {
         "the card took a click under the settings"
     );
     assert!(
-        !takes_clicks(&page, "toast-dismiss"),
-        "the X took a click under the settings"
+        takes_clicks(&page, "toast-dismiss"),
+        "nobody can click on the X over the settings"
     );
 
     page.press("Escape");
     expect(&page.locator(SETTINGS)).to_have_count(0);
     expect(&gate).to_have_attribute("data-toast-gate", "open");
-    assert!(takes_clicks(&page, "toast-dismiss"));
+    assert!(takes_clicks(&page, "toast-body"));
+}
+
+/// Clicks with the mouse, whatever lies on top there. `click` of a locator would wait for a part that is covered or off.
+#[track_caller]
+fn click_place_of(page: &Page, part: &Locator) {
+    let (x, y) = middle_of(part);
+    page.mouse_click(x, y);
+}
+
+/// Raises one that stays and does nothing.
+#[track_caller]
+fn raise_that_stays(page: &Page) -> Locator {
+    raise(
+        page,
+        &json!({ "title": "Update ready", "message": "Version 9.9.9 is ready.", "persistent": true }),
+    );
+    let toast = toasts(page);
+    expect(&toast).to_have_count(1);
+    toast
+}
+
+/// Opens the form for a new task, with the keyboard in its title.
+#[track_caller]
+fn open_new_task(page: &Page) -> Locator {
+    page.locator(r#"[data-swimlane-name="To Do"]"#)
+        .locator("text=Add task")
+        .click();
+    let title = page.locator(r#"input[placeholder="Task title"]"#);
+    expect(&title).to_be_visible();
+    title.click();
+    title
+}
+
+/// The app with a project.
+#[track_caller]
+fn launch_with_project() -> Page {
+    let page = launch_page();
+    create_project(&page, &format!("Toast {}", run_id()));
+    page
+}
+
+const COMMAND_BACKDROP: &str = "command-window-backdrop";
+
+/// Whether a press at this place lands on the backdrop itself: on what lies around the content or beside it, and on no part of the content.
+#[track_caller]
+fn is_backdrop_at(page: &Page, content: &str, (x, y): (f64, f64)) -> bool {
+    page.read(
+        r#"({ content, beside, x, y }) => {
+          const inside = document.querySelector(`[data-testid="${content}"]`);
+          const hit = document.elementFromPoint(x, y);
+          if (!inside || !hit || inside.contains(hit)) return false;
+          return hit.contains(inside) || hit.getAttribute('data-testid') === beside;
+        }"#,
+        json!({ "content": content, "beside": COMMAND_BACKDROP, "x": x, "y": y }),
+    )
+}
+
+fn buttons_over_typed_text() {
+    set_timeout(30_000);
+    let page = launch_with_project();
+    keep_copies(&page);
+    let title = open_new_task(&page);
+    page.type_text("Fix login");
+    raise(
+        &page,
+        &json!({
+            "title": "Update failed",
+            "message": "The download stopped.",
+            "variant": "error",
+            "persistent": true,
+        }),
+    );
+    let toast = toasts(&page);
+    expect(&toast).to_have_count(1);
+
+    click_place_of(&page, &toast.get_by_test_id("toast-copy"));
+    poll(|| copies(&page)).to_be(vec!["Update failed\nThe download stopped."]);
+    page.type_text(" redirect");
+
+    // One that just misses the X lands on the backdrop, and the field keeps the keyboard.
+    let missed = middle_of(&toast);
+    assert!(is_backdrop_at(&page, "new-task-dialog", missed));
+    page.mouse_click(missed.0, missed.1);
+    expect(&title).to_be_focused();
+
+    click_place_of(&page, &toast.get_by_test_id("toast-dismiss"));
+    poll(|| toast_count_right_now(&page, "")).to_be(0);
+    page.type_text(" loop");
+    expect(&title).to_have_value("Fix login redirect loop");
+    expect(&title).to_be_focused();
+    expect(&page.get_by_text("Discard unsaved changes?")).to_have_count(0);
+}
+
+/// Each of these closes on a click on its own backdrop. The text of a notice lets the press through to that backdrop.
+fn text_over_a_backdrop() {
+    set_timeout(45_000);
+    let page = launch_with_project();
+    let toast = raise_that_stays(&page);
+    let overlays: [(&str, &dyn Fn()); 4] = [
+        ("new-task-dialog", &|| {
+            open_new_task(&page);
+        }),
+        ("settings-panel", &|| open_settings(&page)),
+        ("search-palette-card", &|| {
+            page.get_by_test_id("open-search-button").click();
+        }),
+        ("command-terminal-panel", &|| page.press("Control+Shift+P")),
+    ];
+    for (content, open) in overlays {
+        open();
+        let overlay = page.get_by_test_id(content);
+        expect(&overlay).to_be_visible();
+        let on_toast = middle_of(&toast);
+        // What covers the page while it fades in is not the backdrop yet.
+        poll(|| is_backdrop_at(&page, content, on_toast)).to_be(true);
+        page.mouse_click(on_toast.0, on_toast.1);
+        settle_frames(&page, 2);
+        let_any_close_finish(&page);
+        assert!(
+            overlay.is_visible(),
+            "the click on the toast closed {content}"
+        );
+
+        // The same backdrop, clear of the notice.
+        let beside = (on_toast.0, 90.0);
+        assert!(is_backdrop_at(&page, content, beside), "{content}");
+        page.mouse_click(beside.0, beside.1);
+        expect(&overlay).to_have_count(0);
+        assert_eq!(toast_count_right_now(&page, ""), 1, "{content}");
+    }
+}
+
+/// Pastes a picture of one pixel into a description and opens it at full size.
+#[track_caller]
+fn open_picture(page: &Page, description: &str) -> Locator {
+    page.get_by_test_id(description).evaluate(
+        "(element) => {
+          const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+          const bytes = Uint8Array.from(atob(picture), (character) => character.charCodeAt(0));
+          const clipboardData = new DataTransfer();
+          clipboardData.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
+          element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+        }",
+    );
+    page.get_by_test_id("attachment-open").click();
+    let picture = page.get_by_test_id("attachment-preview-overlay");
+    expect(&picture).to_be_visible();
+    picture
+}
+
+/// Every form that takes files shows a picture this way.
+fn text_over_a_picture() {
+    set_timeout(45_000);
+    let page = launch_with_project();
+    create_task(&page, "With a picture", "");
+    // It tells that the task was made. That notice goes first, because one that goes later moves the others.
+    toasts(&page).get_by_test_id("toast-dismiss").click();
+    poll(|| toast_count_right_now(&page, "")).to_be(0);
+    let toast = raise_that_stays(&page);
+    let expect_kept = |description: &str| {
+        let picture = open_picture(&page, description);
+        let (x, y) = middle_of(&toast);
+        page.mouse_click(x, y);
+        // It closes without a motion, so two frames are enough to see that it did.
+        settle_frames(&page, 2);
+        assert!(picture.is_visible(), "a click on the toast closed it");
+
+        // A press that begins on the notice and slips off it.
+        page.mouse_move(x, y);
+        page.mouse_down();
+        page.mouse_move(x, 200.0);
+        page.mouse_up();
+        settle_frames(&page, 2);
+        assert!(picture.is_visible(), "a press that slipped off closed it");
+
+        page.mouse_click(x, 200.0);
+        expect(&picture).to_have_count(0);
+    };
+    let discard = |dialog: &str| {
+        page.press("Escape");
+        page.locator("button").having_text("Discard").click();
+        expect(&page.get_by_test_id(dialog)).to_have_count(0);
+    };
+
+    open_new_task(&page);
+    expect_kept("task-description");
+    discard("new-task-dialog");
+
+    page.get_by_test_id("view-toggle-backlog").click();
+    page.get_by_test_id("new-backlog-task-btn").click();
+    expect_kept("backlog-task-description");
+    discard("new-backlog-task-dialog");
+
+    page.get_by_test_id("view-toggle-board").click();
+    page.locator(r#"[data-swimlane-name="To Do"]"#)
+        .locator("text=With a picture")
+        .click();
+    let window = page.get_by_test_id("task-detail-dialog");
+    expect(&window).to_be_visible();
+    expect_kept("task-description");
+    expect(&window).to_be_visible();
+}
+
+fn action_under_a_dialog() {
+    set_timeout(30_000);
+    let page = launch_with_project();
+    page.evaluate(
+        r#"() => {
+          window.__zustandStores.toast.getState().addToast({
+            title: 'Automation failed', message: '"Fix login redirect": "Notify the channel" failed on Code Review.',
+            persistent: true, onOpen: () => { window.__opened = true; },
+            action: { label: 'Run again', icon: 'retry', onClick: () => { window.__ranAgain = true; } },
+          });
+        }"#,
+    );
+    let action = page.get_by_test_id("toast-action");
+    expect(&action).to_be_visible();
+    let opacity = || {
+        let opacity = action.evaluate("(element) => Number(getComputedStyle(element).opacity)");
+        opacity.as_f64().expect("a number")
+    };
+    let takes_keyboard = || {
+        action.evaluate(
+            "(element) => {
+              element.focus();
+              return document.activeElement === element;
+            }",
+        )
+    };
+    assert!(opacity() >= 1.0, "it was grey before the dialog");
+    assert_eq!(takes_keyboard(), true);
+
+    let title = open_new_task(&page);
+    click_place_of(&page, &action);
+    click_place_of(&page, &page.get_by_test_id("toast-body"));
+    expect(&title).to_be_visible();
+    assert_eq!(takes_keyboard(), false, "the button took the keyboard");
+    poll(opacity).until(|opacity| *opacity < 1.0);
+    assert!(!is_set(&page, "__ranAgain"));
+    assert!(!is_set(&page, "__opened"));
+
+    page.press("Escape");
+    expect(&title).to_have_count(0);
+    page.get_by_test_id("toast-body").click();
+    poll(|| is_set(&page, "__opened")).to_be(true);
+    action.click();
+    poll(|| is_set(&page, "__ranAgain")).to_be(true);
+}
+
+/// Such a dialog lies at the end of the page, after the notices. Where both are as high, its backdrop covers the X.
+fn over_a_dialog_of_the_settings() {
+    let page = launch_page();
+    let toast = raise_that_stays(&page);
+    open_settings(&page);
+    page.get_by_test_id("settings-tab-workflows").click();
+    page.get_by_test_id("workflow-agent-prompt-expand").click();
+    let dialog = page.get_by_test_id("workflow-agent-prompt-dialog");
+    expect(&dialog).to_be_visible();
+    assert!(
+        takes_clicks(&page, "toast-dismiss"),
+        "the dialog's backdrop covers the X"
+    );
+    click_place_of(&page, &toast.get_by_test_id("toast-dismiss"));
+    poll(|| toast_count_right_now(&page, "")).to_be(0);
+    expect(&dialog).to_be_visible();
 }
 
 fn gate_closes_at_once() {

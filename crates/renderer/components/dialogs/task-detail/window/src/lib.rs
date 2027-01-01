@@ -24,7 +24,6 @@ pub use adjacent_swimlane::{ColumnStepDirection, adjacent_swimlane};
 pub use board_task_detail_host::BoardTaskDetailHost;
 pub use task_detail_body::TaskDetailBody;
 pub use task_detail_body::description_content::task_has_description_content;
-pub use task_detail_body::image_preview_overlay::ImagePreviewOverlay;
 pub use task_detail_body::task_detail_edit_form::TaskDetailEditForm;
 pub use task_detail_body::use_attachments::{
     AttachmentWithPreview, AttachmentsState, use_attachments,

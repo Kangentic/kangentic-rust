@@ -44,6 +44,7 @@ use kangentic_ui_common::marks::activity_mark::ActivityMark;
 use kangentic_ui_common::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_common::marks::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
+use kangentic_ui_common::overlays::image_preview_overlay::ImagePreviewOverlay;
 use kangentic_ui_common::toggle_card::{ToggleCard, ToggleIndicator};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::INBOX;
@@ -426,6 +427,25 @@ fn a_component_draws_what_the_original_draws() {
         different += usize::from(is_same.is_err());
     }
     assert_eq!(different, 0, "cases differ");
+}
+
+/// A handler can be made only inside a component.
+#[component]
+fn Picture(url: String, filename: String) -> Element {
+    rsx! {
+        ImagePreviewOverlay { url, filename, onclose: |()| {} }
+    }
+}
+
+/// As the desktop app draws it after 0.74.0.
+#[test]
+fn a_picture_at_full_size_is_drawn_as_in_the_newer_original() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "newer/image-preview-overlay") {
+        let (url, filename): (String, String) = (case.argument(0), case.argument(1));
+        let mut page = VirtualDom::new_with_props(Picture, PictureProps { url, filename });
+        page.rebuild_in_place();
+        case.assert_returns(&pieces(&dioxus_ssr::render(&page)));
+    }
 }
 
 /// Dioxus panics when it draws an empty fragment again or takes it away.

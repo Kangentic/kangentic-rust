@@ -506,6 +506,18 @@ fn intro_once() {
     expect_shown(&page, "artifacts-intro-card");
     expect(&page.get_by_test_id("artifacts-intro-dismiss")).to_be_focused();
 
+    // Who closes a notice has not clicked beside the card, which would put it away for good.
+    page.evaluate(
+        "() => {
+          window.__zustandStores.toast.getState().addToast({
+            title: 'Update ready', message: 'Version 9.9.9 is ready.', persistent: true,
+          });
+        }",
+    );
+    click(&page, "toast-dismiss");
+    poll(|| toast_count_right_now(&page, "")).to_be(0);
+    expect_shown(&page, "artifacts-intro-card");
+
     // Escape takes the card and nothing else.
     page.press("Escape");
     expect_gone(&page, "artifacts-intro");

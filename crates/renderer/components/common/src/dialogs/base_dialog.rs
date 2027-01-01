@@ -10,10 +10,11 @@ use web_sys::{Element as WebElement, HtmlElement};
 
 use super::maximize_on_double_click::MaximizeOnDoubleClick;
 use crate::Tooltip;
+use crate::backdrop_press::use_backdrop_press;
 use crate::outside::{KeybindingOptions, use_outside};
 use crate::overlays::overlay_entry::use_register_open_overlay;
 use crate::overlays::overlay_phase::{OverlayVariant, use_overlay_phase};
-use crate::page::{self, Timeout, WebEvent, use_element_ref};
+use crate::page::{self, Timeout, use_element_ref};
 
 const FOCUSABLE_SELECTOR: &str = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])";
 
@@ -119,7 +120,6 @@ pub fn BaseDialog(
 ) -> Element {
     let overlay = use_overlay_phase(OverlayVariant::Dialog, false, move || onclose.call(()));
     let entry = use_register_open_overlay(true);
-    let backdrop = use_element_ref();
     let content = use_element_ref();
 
     use_save_key(save, {
@@ -174,30 +174,15 @@ pub fn BaseDialog(
         }
     });
 
-    let is_press_beside = use_hook(|| Rc::new(Cell::new(false)));
-    let is_beside = {
-        let backdrop = backdrop.clone();
-        move |event: &MouseEvent| {
-            let target = event.web().and_then(|event| page::target_node(&event));
-            target.is_some() && target == backdrop.get().map(Into::into)
+    let press = use_backdrop_press(move || {
+        if oncloserequest.is_some() {
+            request_close.call(());
+        } else if let Some(onbackdropclick) = onbackdropclick {
+            onbackdropclick.call(());
+        } else if !prevent_backdrop_close {
+            overlay.request_close();
         }
-    };
-    let press = {
-        let is_press_beside = Rc::clone(&is_press_beside);
-        let is_beside = is_beside.clone();
-        move |event: MouseEvent| is_press_beside.set(is_beside(&event))
-    };
-    let release = move |event: MouseEvent| {
-        if is_press_beside.replace(false) && is_beside(&event) {
-            if oncloserequest.is_some() {
-                request_close.call(());
-            } else if let Some(onbackdropclick) = onbackdropclick {
-                onbackdropclick.call(());
-            } else if !prevent_backdrop_close {
-                overlay.request_close();
-            }
-        }
-    };
+    });
 
     let close_label = t!("Close dialog");
     let backdrop_animation = overlay.backdrop_class();
@@ -205,12 +190,12 @@ pub fn BaseDialog(
     let animated = content.clone();
     rsx! {
         div {
-            onmounted: move |event| backdrop.keep(&event),
+            onmounted: move |event| press.backdrop.keep(&event),
             class: "fixed {backdrop_position_class} bg-black/60 flex items-center justify-center {z_index} {backdrop_animation} {backdrop_class}",
             "data-dismissable-layer": "true",
             "data-base-dialog": "true",
-            onmousedown: press,
-            onmouseup: release,
+            onmousedown: press.onmousedown,
+            onmouseup: press.onmouseup,
             div {
                 onmounted: move |event| content.keep(&event),
                 onmousedown: move |event| page::stop(&event),

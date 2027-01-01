@@ -1,7 +1,7 @@
 //! What this crate asks of the browser by itself.
 
 use dioxus::prelude::InteractionLocation;
-use kangentic_ui_common::page::{WebEvent, document, window, window_size};
+use kangentic_ui_common::page::{WebEvent, document, place_of, window, window_size};
 use kangentic_ui_utils_text::look::motion_reduced::{self, NO_MOTION_CLASS};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
@@ -28,13 +28,6 @@ extern "C" {
     fn cancel(this: &Animation);
     #[wasm_bindgen(method, setter, js_name = currentTime)]
     fn set_current_time(this: &Animation, milliseconds: f64);
-
-    /// A pointer event with parts of a pixel, which `web-sys` leaves out.
-    type Pointed;
-    #[wasm_bindgen(method, getter, js_name = clientX)]
-    fn client_x(this: &Pointed) -> f64;
-    #[wasm_bindgen(method, getter, js_name = clientY)]
-    fn client_y(this: &Pointed) -> f64;
 }
 
 /// Puts a text in the clipboard: `navigator.clipboard.writeText(text)`. The call writes, not the first poll.
@@ -157,13 +150,6 @@ impl Drop for PassiveListener {
             .target
             .remove_event_listener_with_callback(self.name, handler);
     }
-}
-
-/// Where a mouse event was, in the window.
-pub fn place_of(event: &web_sys::Event) -> Option<(f64, f64)> {
-    let event = event.dyn_ref::<web_sys::MouseEvent>()?;
-    let event = event.unchecked_ref::<Pointed>();
-    Some((event.client_x(), event.client_y()))
 }
 
 /// How far down the window a pointer event was.

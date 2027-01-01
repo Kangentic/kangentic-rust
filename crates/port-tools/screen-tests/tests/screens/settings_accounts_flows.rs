@@ -184,7 +184,7 @@ fn key_files_refused() {
             reason,
         );
         page.get_by_test_id("accounts-add-codex").click();
-        // Behind the settings no toast can be closed, so those of the turns before are still there.
+        // Nobody closes a toast here, so those of the turns before are still there.
         let body = page.get_by_test_id("toast-body").having_text(words.clone());
         let toast = page.get_by_test_id("toast").having(&body);
         expect(&toast.get_by_test_id("toast-title")).to_have_text("Couldn't add account");

@@ -201,6 +201,11 @@ impl Page {
 
     fn act(&mut self, step: Step) {
         match step {
+            // The walk is from 0.74.0, where any click on the picture's backdrop closes it. Since then it takes a press
+            // and a release on the backdrop itself, which only a browser has. So its X closes it here.
+            Step::Click(name) if name == PICTURE => named(PICTURE_CLOSE, |wanted| {
+                self.send("click", SerializedMouseData::default(), true, wanted);
+            }),
             Step::Click(name) => named(&name, |wanted| {
                 self.send("click", SerializedMouseData::default(), true, wanted);
             }),
@@ -391,6 +396,27 @@ fn find_in_template(
     }
 }
 
+const PICTURE: &str = "attachment-preview-overlay";
+
+/// The X of a picture at full size.
+const PICTURE_CLOSE: &str =
+    "class=absolute top-4 right-4 p-2 text-fg-muted hover:text-fg-secondary transition-colors";
+
+/// With one line for a picture at full size. It is drawn in another way since 0.74.0, and the tests of `ui-common`
+/// compare it with that.
+fn without_picture(pieces: Vec<&str>) -> Vec<&str> {
+    let mut is_in_picture = false;
+    let keep = pieces.into_iter().filter_map(|piece| {
+        if is_in_picture {
+            is_in_picture = piece != "</div";
+            return None;
+        }
+        is_in_picture = piece.contains(PICTURE);
+        Some(if is_in_picture { PICTURE } else { piece })
+    });
+    keep.collect()
+}
+
 /// Without the rows of a long list and how high they are together, and without those of the backlog's table. None
 /// is in view where nothing has a height. The walks of `backlog-cells` draw the table's cells.
 fn without_rows(pieces: Vec<&str>) -> Vec<&str> {
@@ -557,7 +583,8 @@ fn a_dialog_goes_the_way_the_original_goes() {
                 .collect();
             let found = page.markup();
             let same = |pieces: Vec<&str>| -> Vec<String> {
-                without_rows(pieces).into_iter().map(same_style).collect()
+                let pieces = without_picture(without_rows(pieces));
+                pieces.into_iter().map(same_style).collect()
             };
             let (markup, found) = (
                 same(markup),
