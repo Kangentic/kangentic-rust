@@ -4,9 +4,10 @@
 /** How the names of those unit tests begin. The job on GitHub plays the same ones (scripts/port-ci/steps.mjs). */
 export const REPO_TESTS = [
   'port-', 'original-', 'public-', 'bash-guard', 'review-verdict', 'board-turn-end-contracts', 'rules-index-parity', 'writing-style-characters',
-  // What reads the pages of docs/.
+  // What reads the pages of docs/. Not `artifact-platforms`: it asks for the list of 0.74.0, and the app knows more sites by now.
+  // `cargo tools docs` compares that page with the app's own list.
   'okf-docs-conformance', 'docs-path-citations', 'docs-bundle', 'docs-links', 'mcp-tool-list-parity', 'readme-translations',
-  'task-template-vars-parity', 'artifact-platforms', 'code-corpus',
+  'task-template-vars-parity', 'code-corpus',
   // What reads the files of tests/app/screens/.
   'ui-bundle', 'toast-negative-assertion', 'screen-test-stand-in', 'walkthrough-target-parity',
   // What reads the workflows, and the lists of tests that they share out.
