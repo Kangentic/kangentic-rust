@@ -184,6 +184,8 @@ jobs:
           set -e
           file=$(ls dist/port-box/packages/*.deb)
           docker run --rm -v "$PWD/dist/port-box/packages:/packages:ro" ubuntu:24.04 sh -c 'apt-get update -qq && apt-get install -y "$0"' "/packages/${file##*/}"
+      - name: Have a system refuse them that is too old
+        run: node scripts/port-box.mjs refuse
       - name: Hand them over
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

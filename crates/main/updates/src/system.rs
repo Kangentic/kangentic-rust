@@ -129,6 +129,10 @@ impl Programs for InstallPrograms {
         platform::free_space(folder)
     }
 
+    fn glibc(&self) -> Option<String> {
+        platform::glibc()
+    }
+
     fn can_start(&self, program: &Path) -> bool {
         platform::is_program(program)
     }
@@ -312,6 +316,20 @@ mod tests {
             InstallPrograms.free_space(&folder.path().join("none")),
             None
         );
+    }
+
+    // runs-here: it asks the C library for its version, and starts nothing.
+    #[test]
+    fn this_linux_says_which_c_library_it_has() {
+        let version = InstallPrograms.glibc();
+        if cfg!(all(target_os = "linux", target_env = "gnu")) {
+            let version = version.unwrap();
+            let (major, minor) = version.split_once('.').unwrap();
+            assert!(major.parse::<u32>().is_ok(), "{version}");
+            assert!(minor.starts_with(|first: char| first.is_ascii_digit()));
+        } else {
+            assert_eq!(version, None);
+        }
     }
 
     // runs-here: a shell of the system writes one file, and ends by itself.

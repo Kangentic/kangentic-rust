@@ -29,6 +29,11 @@ export const INSTALL_BASES = {
   'ubuntu-24.04': { kind: 'deb', base: BASE },
   fedora: { kind: 'rpm', base: 'fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c' },
 };
+/** Systems whose C library is too old for a package, so they have to refuse it. */
+export const REFUSED_BASES = {
+  deb: { system: 'ubuntu-20.04', base: 'ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214' },
+  rpm: { system: 'almalinux-8', base: 'almalinux@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342' },
+};
 /**
  * What installing a package takes, and what the sandbox of Chromium takes to shut a page in. The container has no
  * folder, volume, network or process of anything else.

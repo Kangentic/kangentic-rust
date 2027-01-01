@@ -16,3 +16,8 @@ pub fn is_translated() -> bool {
     };
     asked == 0 && is_translated == 1
 }
+
+/// This system has another C library.
+pub const fn glibc() -> Option<String> {
+    None
+}

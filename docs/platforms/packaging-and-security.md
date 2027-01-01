@@ -19,6 +19,9 @@ sources:
   - resource: scripts/port-check-signed.mjs
   - resource: crates/app/tauri.conf.json
   - resource: crates/app/tauri.linux.conf.json
+  - resource: crates/app/src/tooling/package/oldest_system.rs
+    title: The oldest Linux a package runs on
+  - resource: scripts/port-box/refuse.sh
   - resource: crates/app/tauri.macos.conf.json
   - resource: crates/app/installer/
   - resource: crates/main/startup/src/updater.rs
@@ -175,8 +178,12 @@ release. 0.77.0 wrote the same file, and what this app does not know in it is wr
 `crates/app/tauri.linux.conf.json` has them for both packages. They are what GTK and [Chromium](chromium.md) load.
 
 - **The deb names packages,** with both names where Ubuntu 24.04 renamed one (`libasound2t64 | libasound2`).
-- **The C library has to be as new as the build's.** One built on Ubuntu 22.04 runs there, on Debian 12 and on everything newer. One built on
-  Ubuntu 24.04 asks for glibc 2.38 and runs on neither of the two. `node scripts/port-box.mjs package` builds on Ubuntu 22.04.
+- **The C library has to be as new as the build's.** One built on Ubuntu 22.04 needs glibc 2.35. It runs there, on Debian 12 and on everything newer. One built on
+  Ubuntu 24.04 needs glibc 2.38 and runs on neither of the two. `node scripts/port-box.mjs package` builds on Ubuntu 22.04.
+- **A system that is too old refuses both packages.** `package` reads what each program and library in the package asks of glibc and of the C++ library
+  (`crates/app/src/tooling/package/oldest_system.rs`), and nobody writes that down by hand. The deb has it as `Pre-Depends`, so `dpkg -i` refuses before it touches the version that is there. Under
+  `Depends` the steps of an update would overwrite that version and then remove it. The last way to install an rpm, `rpm -Uvh --nodeps`, asks for nothing. The app takes it only where `zypper`, `dnf` and `yum` are missing.
+- **The npm launcher refuses too,** before it downloads. It has the number for itself. `node scripts/port-box.mjs refuse` fails when the packages ask for another one, and tries them on Ubuntu 20.04 and AlmaLinux 8.
 - **The rpm names the libraries themselves** (`libnss3.so()(64bit)`), because the names of packages differ between Fedora and openSUSE, and every rpm says by itself which
   libraries it has. `.claude/rules/linux-package-dependencies.md` has the rule.
 

@@ -51,6 +51,9 @@ pub trait Programs: Send + Sync {
     /// The bytes that this user can still write where the folder lies. `None` when the system cannot say.
     fn free_space(&self, folder: &Path) -> Option<u64>;
 
+    /// The version of the C library of this Linux, such as `2.35`. `None` when it is another library, and on another system.
+    fn glibc(&self) -> Option<String>;
+
     /// Whether the user may start the program.
     fn can_start(&self, program: &Path) -> bool;
 
@@ -226,6 +229,7 @@ pub(crate) mod fake {
         /// What runs on this computer.
         pub running: Mutex<Vec<PathBuf>>,
         pub free: Option<u64>,
+        pub glibc: Option<&'static str>,
         /// A program that never ends by itself.
         pub hangs: Option<&'static str>,
     }
@@ -272,6 +276,10 @@ pub(crate) mod fake {
 
         fn free_space(&self, _: &Path) -> Option<u64> {
             self.free
+        }
+
+        fn glibc(&self) -> Option<String> {
+            self.glibc.map(str::to_owned)
         }
 
         fn can_start(&self, program: &Path) -> bool {

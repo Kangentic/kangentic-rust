@@ -26,6 +26,7 @@
 //   node scripts/port-box.mjs install [deb|rpm|system]
 //                                             installs each of those on plain systems, starts it, takes it away. The systems are
 //                                             ubuntu-22.04, debian-12, ubuntu-24.04 and fedora
+//   node scripts/port-box.mjs refuse [deb|rpm] tries each of those on a system that is too old for it, which has to refuse it
 //   node scripts/port-box.mjs moves [deb|rpm|system]
 //                                             updates an installed app of Electron to those packages, as the old app does it by itself. The
 //                                             old packages of scripts/port-old-app.mjs lie in dist/port-box/old. Then it
@@ -66,8 +67,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, openDocker } from './port-box/docker.mjs';
+import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, REFUSED_BASES, openDocker } from './port-box/docker.mjs';
 import { OPTIMIZED_PARTS, WINDOW_PARTS } from './port-box/window.mjs';
 import { openMachine } from './port-box/machine.mjs';
 import { joinKept } from './port-lines.mjs';
@@ -84,7 +86,7 @@ import { parseShardArgument } from './ui-shard-plan.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package [--built-screens], install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], moves [the same], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package [--built-screens], install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], refuse [deb|rpm], moves [the same], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -139,6 +141,8 @@ export function readArguments([what, ...rest]) {
     const systems = Object.keys(INSTALL_BASES).filter((system) => words.every((word) => word === system || word === INSTALL_BASES[system].kind));
     if (systems.length > 0) return { what, inside: systems };
   }
+  const kinds = Object.keys(REFUSED_BASES);
+  if (what === 'refuse' && words.length <= 1 && words.every((word) => kinds.includes(word))) return { what, inside: words.length > 0 ? words : kinds };
   throw new Error(USAGE);
 }
 
@@ -215,6 +219,15 @@ export function installContainers({ system, image, files, isMove = false }) {
       image, isInstall: true, isMove, command: ['bash', '/install.sh', isMove ? 'move' : 'play', kind], takes: again,
     },
     ...(isMove ? { update: { image, isInstall: true, isMove, command: ['bash', '/install.sh', 'update', kind], takes: again } } : {}),
+  };
+}
+
+/** The container of a system that has to refuse a package. `npx kangentic` refuses such a system too, by the number it has for itself. */
+export function refuseContainer({ kind, files, launcher }) {
+  return {
+    image: REFUSED_BASES[kind].base, isSetup: true, hasNetwork: true,
+    command: ['bash', '/refuse.sh', kind, `/package.${kind}`, launcher],
+    takes: [[files.script, '/refuse.sh'], [files.package, `/package.${kind}`]],
   };
 }
 
@@ -309,6 +322,7 @@ async function main() {
   const stopWatching = machine.watch();
   try {
     if (wishes.what === 'install' || wishes.what === 'moves') return await install(docker, wishes.inside, { folder, output, isMove: wishes.what === 'moves' });
+    if (wishes.what === 'refuse') return await refuse(docker, wishes.inside, { folder, output });
     if (wishes.what === 'image') return await keptImage(docker, image, { file: path.resolve(wishes.file), make: () => makeImage(containers({ image, commit, wishes, files }).setup) });
     if (wishes.what === 'window') files.pictures = inFolder('window');
     if (wishes.what === 'package') files.packages = inFolder('packages');
@@ -407,6 +421,21 @@ function packageIn(folder, kind, maker) {
   const found = fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => name.endsWith(`.${kind}`)) : [];
   if (found.length !== 1) throw new Error(`port-box: there is not one ${kind} in ${path.relative(ROOT, folder)}. ${maker}`);
   return path.join(folder, found[0]);
+}
+
+/** Tries the packages that `package` left on systems that are too old for them. */
+async function refuse(docker, kinds, { folder, output }) {
+  const script = path.join(folder, 'refuse.sh');
+  fs.writeFileSync(script, fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', 'refuse.sh'), 'utf8').replaceAll('\r\n', '\n'));
+  const { MINIMUM_GLIBC: launcher } = createRequire(import.meta.url)('../packages/launcher/bin/kangentic.js');
+  let failed = 0;
+  for (const kind of kinds) {
+    const one = packageIn(path.join(output, 'packages'), kind, 'Run package first');
+    console.log(`== trying ${path.basename(one)} on ${REFUSED_BASES[kind].system}, which is too old for it`);
+    if (await docker.inContainer(refuseContainer({ kind, files: { script, package: one }, launcher })) !== 0) failed += 1;
+  }
+  console.log(`Packages refused: ${failed > 0 ? 'failed' : 'passed'}`);
+  return failed > 0 ? 1 : 0;
 }
 
 /** What a container that installs a package gets of this checkout. */

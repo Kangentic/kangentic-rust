@@ -160,6 +160,8 @@ jobs:
         run: node scripts/port-version.mjs next --commit
       - name: Build
         run: node scripts/port-box.mjs package --built-screens
+      - name: Have a system refuse them that is too old
+        run: node scripts/port-box.mjs refuse
       - name: Keep them
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::io::Cursor;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::*;
@@ -59,6 +59,12 @@ fn leaves(manifest: Option<String>) -> impl Fn(&str, &[String]) + Send + Sync {
 
 fn manifest(version: &str, revision: u64) -> Option<String> {
     Some(json!({ "version": version, "revision": revision }).to_string())
+}
+
+/// It also says which C library it needs.
+fn manifest_with(glibc: &Value) -> Option<String> {
+    let manifest = json!({ "version": VERSION, "revision": REVISION + 1, "glibc": glibc });
+    Some(manifest.to_string())
 }
 
 impl Computer {
@@ -211,6 +217,32 @@ fn a_version_that_needs_another_package_is_left_to_the_package_manager() {
         computer.programs.leaves = Some(Box::new(leaves(manifest)));
         assert_eq!(computer.unpack().unwrap(), Unpacked::NeedsPackage);
         assert!(computer.folders().is_empty());
+    }
+}
+
+/// The package manager would ask for the password and then refuse it.
+#[test]
+fn a_version_that_this_system_is_too_old_for_goes_nowhere() {
+    let mut computer = Computer::new();
+    let mut answer = |needs: Value, has: Option<&'static str>| {
+        computer.programs.leaves = Some(Box::new(leaves(manifest_with(&needs))));
+        computer.programs.glibc = has;
+        let unpacked = computer.unpack().unwrap();
+        assert!(computer.folders().is_empty());
+        unpacked
+    };
+    for (needs, has) in [("2.35", "2.31"), ("2.35", "2.9"), ("2.100", "2.99")] {
+        let unpacked = answer(json!(needs), Some(has));
+        assert_eq!(unpacked, Unpacked::UnsupportedSystem, "{needs} on {has}");
+    }
+    for (needs, has) in [
+        (json!("2.35"), Some("2.35")),
+        (json!("2.9"), Some("2.35")),
+        (json!("2.35"), None),
+        (json!(2.35), Some("2.31")),
+    ] {
+        // As far as the newer package that it also asks for.
+        assert_eq!(answer(needs, has), Unpacked::NeedsPackage);
     }
 }
 
