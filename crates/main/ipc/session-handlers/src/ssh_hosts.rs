@@ -22,10 +22,10 @@ use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
-use kangentic_ipc_lifecycle::projects::hide_project::HideProject;
-use kangentic_ipc_lifecycle::projects::project_list_changed::notify_project_list_changed;
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_ipc_task_handlers::projects::{ProjectMessages, ProjectRows};
+use kangentic_ipc_task_lifecycle::projects::hide_project::HideProject;
+use kangentic_ipc_task_lifecycle::projects::project_list_changed::notify_project_list_changed;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_remote_hosts::error::{HostError, Result};
 use kangentic_remote_hosts::ssh::ssh_host_admin::{
     AdminProjects, RemoveFolder, RemoveProjectFolder,

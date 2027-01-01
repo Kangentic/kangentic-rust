@@ -17,7 +17,7 @@ use kangentic_agent_launch::running_work::{
     ApprovalHost, ConversationAgent, ConversationFacts, ConversationSessions, OwnerApprovals,
 };
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
-use kangentic_app_access::{PartError, Sessions as _};
+use kangentic_app_traits::{PartError, Sessions as _};
 use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSources, TerminalConversations,
 };
@@ -35,7 +35,7 @@ use uuid::Uuid;
 
 use crate::artifacts::design_app::{DesignApp, Result, closing, failed};
 use crate::outside::Log;
-use kangentic_pty_live::typing::milliseconds;
+use kangentic_pty_session_access::typing::milliseconds;
 
 /// See the module.
 pub struct OwnerWords {

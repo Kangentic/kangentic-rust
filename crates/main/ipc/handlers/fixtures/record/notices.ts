@@ -6,7 +6,7 @@ import * as overlays from '../../../../../../src/main/notifications/badge-overla
 import { DesignAgentHold } from '../../../../../../src/main/notifications/design-agent-hold';
 import { DesktopNotifier, waitTitle, workflowLabel, type WorkflowTaskNotice } from '../../../../../../src/main/notifications/desktop-notifier';
 import { DEFAULT_CONFIG, type ActivityReason, type ActivityState, type Session } from '../../../../../../src/shared/types';
-import { Fake, type World } from '../../../lifecycle/fixtures/record/world';
+import { Fake, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { provideElectron } from './electron';
 

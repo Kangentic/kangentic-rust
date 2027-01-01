@@ -9,7 +9,7 @@ use futures_util::FutureExt;
 use futures_util::future::{join, ready};
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::board_prompts::PasteFailure;
-use kangentic_app_access::{PartError, Settings};
+use kangentic_app_traits::{PartError, Settings};
 use kangentic_artifacts::artifacts::design_agent_prompt::{
     DESIGN_AGENT_REMINDER, DesignAgentBriefs,
 };

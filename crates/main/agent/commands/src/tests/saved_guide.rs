@@ -10,7 +10,7 @@ use kangentic_agent_launch::running_work::{
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_app_access::{Announcements, PartError, Settings};
+use kangentic_app_traits::{Announcements, PartError, Settings};
 use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSource, DesignGuideSources, TerminalConversations,
 };

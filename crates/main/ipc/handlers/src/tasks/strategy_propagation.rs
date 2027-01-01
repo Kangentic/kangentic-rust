@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_ipc_lifecycle::agents::idle_restart::SettingsRestart;
+use kangentic_ipc_task_lifecycle::agents::idle_restart::SettingsRestart;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{BoardProfile, SessionStatus, Swimlane, Task, ipc};
 use kangentic_transition_engine::agent::Agent;

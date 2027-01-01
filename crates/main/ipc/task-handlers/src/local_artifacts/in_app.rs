@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_app_access::{PartError, ProjectDatabases};
+use kangentic_app_traits::{PartError, ProjectDatabases};
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactRemoval, ArtifactScope};
 use kangentic_artifacts::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
 use kangentic_artifacts::delivery::{

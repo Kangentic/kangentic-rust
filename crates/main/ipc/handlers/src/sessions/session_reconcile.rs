@@ -9,13 +9,13 @@ use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_db_repositories::resolve_own_session_record;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_lifecycle::agents::agent_spawn::{
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::{
     OpenBoard, ProjectEngines, ProjectVerifiers, resolve_spawn_overrides,
 };
-use kangentic_ipc_lifecycle::agents::idle_restart::SettingsRestart;
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::BackgroundMessages;
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
-use kangentic_ipc_lifecycle::tasks::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_task_lifecycle::agents::idle_restart::SettingsRestart;
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::BackgroundMessages;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::tasks::task_profile::{BoardProfileList, load_task_profile};
 use kangentic_pty_sessions::registry::{
     SuspendDbAction, decide_suspend_db_action, is_live_session,
 };

@@ -21,7 +21,7 @@ use super::{
     is_inside_root,
 };
 use crate::error::{Result, host_failed};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 mod folder_script;
 pub use folder_script::FOLDER_SCRIPT;

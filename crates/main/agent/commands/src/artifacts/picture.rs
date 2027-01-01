@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::actions::{ArtifactScope, OneOffFiles};
 use kangentic_artifacts::artifacts::design_roles::routes_designs;
 use kangentic_artifacts::canvas::canvas_manifest_file::listed_boards;

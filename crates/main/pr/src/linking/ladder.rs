@@ -1,6 +1,6 @@
 //! `resolvePRViaLadder`: the ways to find a task's pull request, the surest one first.
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, TaskRepository};
 use kangentic_shared_types::{Number, Task};

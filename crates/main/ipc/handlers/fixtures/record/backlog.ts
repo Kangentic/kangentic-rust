@@ -15,7 +15,7 @@ import { clearSpawnProgress, createProgressCallback } from '../../../../../../sr
 import { isInWorkflow } from '../../../../../../src/main/workflows/workflow-home';
 import { workflowTitleOf } from '../../../../../../src/main/workflows/workflow-lock-check';
 import type { ExternalIssue, ImportSource, Task } from '../../../../../../src/shared/types';
-import { replace, type Fake, type World } from '../../../lifecycle/fixtures/record/world';
+import { replace, type Fake, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { EXECUTING, id, PLANNING, row, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { files, NONE, openedAttachment, projectRepo, say, two } from './board';

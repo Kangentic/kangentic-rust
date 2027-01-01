@@ -22,7 +22,7 @@ use tokio::sync::oneshot;
 use crate::remote::hosts::HostsLater;
 use crate::shared::AppProjects;
 use crate::startup::own_homes::OwnHomes;
-use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_pty_session_access::sessions::SessionsAfar;
 
 /// The service of the core. It works on threads of its own.
 pub fn shell_panes(

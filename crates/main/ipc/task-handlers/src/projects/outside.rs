@@ -24,7 +24,7 @@ use kangentic_git_worktrees::removal::worktree_removal::{
 };
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_i18n::Text;
-use kangentic_ipc_lifecycle::worktrees::spare_worktrees::SpareSweeps;
+use kangentic_ipc_task_lifecycle::worktrees::spare_worktrees::SpareSweeps;
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
     BoardProfile, BoardProfileEntry, ConversationExpiredNotice, LaunchStartPath, Project,
@@ -560,7 +560,7 @@ impl OpenedProjects {
 
     /// Takes the project out of both, as [`ProjectWork::forget_that_it_was_opened`] does.
     ///
-    /// [`ProjectWork::forget_that_it_was_opened`]: kangentic_ipc_lifecycle::projects::hide_project::ProjectWork
+    /// [`ProjectWork::forget_that_it_was_opened`]: kangentic_ipc_task_lifecycle::projects::hide_project::ProjectWork
     pub fn forget(&self, project_id: &str) {
         let mut opened = self.0.borrow_mut();
         opened.recovered.remove(project_id);

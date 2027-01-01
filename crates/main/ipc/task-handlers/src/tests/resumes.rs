@@ -21,9 +21,9 @@ use kangentic_automations::turn_end::{
 };
 use kangentic_automations::{AbortSignal, CheckConditions, ConditionAnswer, ConditionsUnchecked};
 use kangentic_db_repositories::{OwedMessage, TaskRepository};
-use kangentic_ipc_lifecycle::agents::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::OwedDelivery;
+use kangentic_ipc_task_lifecycle::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::OwedDelivery;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

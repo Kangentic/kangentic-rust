@@ -1,7 +1,7 @@
 //! The linked tasks: their plans, their links and what the Workflows page asks about them.
 //!
 //! What a workflow asks of a running agent is in `workflow_agents.rs`. In a core without agents
-//! `kangentic-agent-absent` answers instead. There a plan can be made and changed, and nothing starts it: the messages
+//! `kangentic-agent-no-agents` answers instead. There a plan can be made and changed, and nothing starts it: the messages
 //! that do, and the engine, come with the agents.
 
 pub mod workflow_agents;
@@ -32,16 +32,16 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{CappedColumnTask, TaskLinkRepository, TaskRepository};
 use kangentic_ipc_handlers::board::ProfilesOfBoardFiles;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_lifecycle::agents::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_lifecycle::agents::spawn_failure::{LaunchReports, PreflightFailure};
-use kangentic_ipc_lifecycle::app::Failure;
-use kangentic_ipc_lifecycle::cleanup::task_delete::{TaskDeletion, WorkflowNews};
-use kangentic_ipc_lifecycle::tasks::task_profile::{BoardProfileList, load_task_profile};
-use kangentic_ipc_lifecycle::tasks::task_write_announce::{
-    BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer,
-};
 use kangentic_ipc_session_handlers::workflows::{
     WorkflowAgentNews, WorkflowMessages, follow_workflow_agents,
+};
+use kangentic_ipc_task_lifecycle::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::{LaunchReports, PreflightFailure};
+use kangentic_ipc_task_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::cleanup::task_delete::{TaskDeletion, WorkflowNews};
+use kangentic_ipc_task_lifecycle::tasks::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{
+    BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, Subscription};
@@ -78,7 +78,7 @@ use super::window::desktop_side::NotifierLater;
 use super::workflows::workflow_agents::{
     AfterWorkflows, WorkflowAgentsFrom, WorkflowParts, workflow_parts,
 };
-use kangentic_agent_absent::no_workflow_agents::{NoTurns, NoWorkflowAgents};
+use kangentic_agent_no_agents::no_workflow_agents::{NoTurns, NoWorkflowAgents};
 use kangentic_window::pushes::Pushes;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
@@ -605,7 +605,7 @@ pub mod tests {
     use crate::artifacts::design_app::gone::gone;
     use crate::shared::Facts;
     use crate::tests::pushes_heard::heard;
-    use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_agent_no_agents::no_agents::NoAgents;
     use kangentic_window::desktop::PageNumbers;
 
     #[derive(Default)]

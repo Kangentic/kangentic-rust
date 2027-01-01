@@ -12,14 +12,14 @@ use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_automations::turn_end::{RecapKind, RecapTurns, TurnEndPasses};
-use kangentic_ipc_lifecycle::agents::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_lifecycle::agents::idle_restart::SettingsRestart;
-use kangentic_ipc_lifecycle::app::{Agents, BackgroundStopper, ServiceAgent};
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::{
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_task_lifecycle::agents::idle_restart::SettingsRestart;
+use kangentic_ipc_task_lifecycle::app::{Agents, BackgroundStopper, ServiceAgent};
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::{
     BackgroundMessages, OnMessageOutcome,
 };
-use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
-use kangentic_ipc_lifecycle::tasks::task_write_announce::{
+use kangentic_ipc_task_lifecycle::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{
     BoardEvents, SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
@@ -609,7 +609,8 @@ pub(super) fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "close" => fake.close(&values.text(0)),
         "rows" => return Answer::Now(Ok(fake.rows("p", &values.text(0)))),
         "lock" => {
-            let place = kangentic_ipc_lifecycle::app::TaskLocks::lock(&*app.locks, &values.text(0));
+            let place =
+                kangentic_ipc_task_lifecycle::app::TaskLocks::lock(&*app.locks, &values.text(0));
             let (bench, milliseconds) = (fake.bench.clone(), values.get(1));
             crate::detach(&*fake.bench, async move {
                 let _held = place.await;

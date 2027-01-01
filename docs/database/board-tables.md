@@ -309,7 +309,7 @@ would read wrongly (`crates/main/db/database/src/schema.rs`). The presence of co
 nothing: a board could legitimately have automations and no transitions, or both.
 
 `tool_breakdown_duration_repair` marks the one-time repair of `sessions.tool_breakdown` durations
-saved while tool events were paired by name (`crates/main/ipc/lifecycle/src/projects/tool_breakdown_repair.rs`).
+saved while tool events were paired by name (`crates/main/ipc/task-lifecycle/src/projects/tool_breakdown_repair.rs`).
 After a cold project open, the search worker replays each finished record's own
 `.kangentic/sessions/<id>/events.jsonl`, and the core patches a row's `totalDurationMs` and
 `waitedCount` only where the replay saw the same call counts. A record whose log was already pruned

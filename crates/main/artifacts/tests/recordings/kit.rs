@@ -6,7 +6,7 @@ use std::sync::Arc;
 use futures_util::future::ready;
 use indexmap::IndexMap;
 use jiff::Timestamp;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::canvas::canvas_sheet::{
     CANVAS_SHEET, with_canvas_sheet, write_canvas_sheet,
 };

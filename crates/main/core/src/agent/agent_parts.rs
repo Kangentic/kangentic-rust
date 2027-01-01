@@ -20,12 +20,6 @@ use kangentic_ipc_handlers::browser::PaneSessions;
 use kangentic_ipc_handlers::sessions::auto_spawn_reconcile::{TaskStarts, TypedMessages};
 use kangentic_ipc_handlers::sessions::session_metrics::{MeteredSessions, TranscriptAgents};
 use kangentic_ipc_handlers::sessions::session_reconcile::Resumes;
-use kangentic_ipc_lifecycle::app::{Agents, ColumnSlots, Sessions};
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
-    DesignAgentEnds, TaskSessions, TerminalStops,
-};
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::BackgroundMessages;
-use kangentic_ipc_lifecycle::tasks::task_windows::TaskBrowsers;
 use kangentic_ipc_session_handlers::task_parts::TaskAgents;
 use kangentic_ipc_session_handlers::usage_stats::LiveUsage;
 use kangentic_ipc_task_handlers::leftover_processes::ReportedProcesses;
@@ -34,6 +28,12 @@ use kangentic_ipc_task_handlers::projects::{
 };
 use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;
 use kangentic_ipc_task_handlers::task_move::outside::{Keystrokes, MoveSessions};
+use kangentic_ipc_task_lifecycle::app::{Agents, ColumnSlots, Sessions};
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::{
+    DesignAgentEnds, TaskSessions, TerminalStops,
+};
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::BackgroundMessages;
+use kangentic_ipc_task_lifecycle::tasks::task_windows::TaskBrowsers;
 use kangentic_monitor::MonitorSessions;
 use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_retrieval_index::retrieval_service::IndexedSessions;
@@ -43,7 +43,7 @@ use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
 use kangentic_workflows::app as workflows;
 
 use crate::projects::NothingRuns;
-use kangentic_agent_absent::no_agents::{NoAgents, NoPanes};
+use kangentic_agent_no_agents::no_agents::{NoAgents, NoPanes};
 
 /// See the module. A copy is the same one.
 #[derive(Clone)]
@@ -72,7 +72,7 @@ pub struct AgentParts {
     pub cleanup: Rc<dyn TaskSessions>,
     // The same list for the parts with threads of their own.
     pub of_git_actions: Arc<dyn GitActionSessions>,
-    pub of_links: Arc<dyn kangentic_app_access::Sessions>,
+    pub of_links: Arc<dyn kangentic_app_traits::Sessions>,
     pub indexed: Arc<dyn IndexedSessions>,
     pub monitored: Arc<dyn MonitorSessions>,
 

@@ -15,7 +15,7 @@ import { settleProjectDeletion } from '../../../../../../src/main/ipc/helpers/pr
 import { discardProjectSpares } from '../../../../../../src/main/ipc/helpers/spare-worktrees';
 import { withTaskLock } from '../../../../../../src/main/ipc/task-lifecycle-lock';
 import type { Project } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { row, session as record, task } from '../../../../db/repositories/fixtures/record/harness';
 import { live, rowsOf, Signals, taskSessions } from './sessions';

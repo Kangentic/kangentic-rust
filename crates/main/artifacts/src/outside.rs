@@ -7,7 +7,7 @@ use futures_util::future::BoxFuture;
 use jiff::Timestamp;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
-use kangentic_app_access::{PartError, ProjectDatabases};
+use kangentic_app_traits::{PartError, ProjectDatabases};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_design_serve::DesignServes;

@@ -37,14 +37,16 @@ use kangentic_git_worktrees::worktrees::DirectoryMoves as _;
 use kangentic_ipc_handlers::register_all::answers::connect_hosts;
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
 use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
-use kangentic_ipc_lifecycle::agents::program_update_sessions::{AppWork, ProgramUpdateSessions};
-use kangentic_ipc_lifecycle::app::Failure;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, AppThreadJobs, app_thread};
 use kangentic_ipc_session_handlers::ssh_hosts::{
     AppHostProjects, HostProjects, remote_projects_root, remove_home_mirrors,
 };
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_ipc_task_handlers::projects::directory_move::FolderRenames;
+use kangentic_ipc_task_lifecycle::agents::program_update_sessions::{
+    AppWork, ProgramUpdateSessions,
+};
+use kangentic_ipc_task_lifecycle::app::Failure;
 use kangentic_pty_host::entry::system::ssh_programs;
 use kangentic_pty_host::protocol::RemoteLinkState as SessionLink;
 use kangentic_pty_host::request_errors::HostRequestError;
@@ -92,7 +94,7 @@ pub use crate::remote::hosts::takes_back::TakesBack;
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::shipped::beside_this_program;
 use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
-use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_pty_session_access::sessions::SessionsAfar;
 use kangentic_remote_live::relay::{SessionRelay, SettleRefusals};
 use kangentic_remote_live::updates::{
     Restarts, UpdatesAfar, UpdatesOnDesk, app_is_gone, live_remote_ptys,

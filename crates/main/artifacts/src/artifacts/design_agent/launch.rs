@@ -37,7 +37,7 @@ use crate::artifacts::outside::{
     SpawnCli, ToolServer,
 };
 use crate::lock;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// Why a launch did not end in an agent.
 enum LaunchError {

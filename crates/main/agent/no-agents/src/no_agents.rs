@@ -14,14 +14,6 @@ use kangentic_ipc_handlers::sessions::session_metrics::{
     MeteredSessions, TranscriptAgents, TranscriptReads,
 };
 use kangentic_ipc_handlers::sessions::session_reconcile::{ResumeRequest, Resumes};
-use kangentic_ipc_lifecycle::app as services;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
-    DesignAgentEnds, ReapRequest, TaskSessions, TerminalStops,
-};
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::{
-    BackgroundMessages, OnMessageOutcome,
-};
-use kangentic_ipc_lifecycle::tasks::task_windows::TaskBrowsers;
 use kangentic_ipc_session_handlers::task_parts::TaskAgents;
 use kangentic_ipc_session_handlers::usage_stats::LiveUsage;
 use kangentic_ipc_task_handlers::app::SessionManager;
@@ -30,6 +22,14 @@ use kangentic_ipc_task_handlers::projects::{
     TerminalRestores,
 };
 use kangentic_ipc_task_handlers::task_move::outside::{Keystrokes, MoveSessions};
+use kangentic_ipc_task_lifecycle::app as services;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::{
+    DesignAgentEnds, ReapRequest, TaskSessions, TerminalStops,
+};
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::{
+    BackgroundMessages, OnMessageOutcome,
+};
+use kangentic_ipc_task_lifecycle::tasks::task_windows::TaskBrowsers;
 use kangentic_pty_lifecycle::terminal_submit::InjectionCommand;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
@@ -60,7 +60,7 @@ use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{
     AnswerAgent, AnswerAgents, BackgroundAccounts, BackgroundRunAccount, Failure, InjectionOutcome,
@@ -329,7 +329,7 @@ impl GitActionSessions for NoAgents {
 }
 
 #[async_trait]
-impl kangentic_app_access::Sessions for NoAgents {
+impl kangentic_app_traits::Sessions for NoAgents {
     fn get(&self, _session_id: &str) -> Option<Session> {
         None
     }

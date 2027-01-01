@@ -13,11 +13,11 @@ use kangentic_diagnostics::logs::project_log::{
     ProjectLogTarget, run_with_project_log, with_project_log,
 };
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_lifecycle::projects::project_create::find_project_at_path;
-use kangentic_ipc_lifecycle::projects::recovery_report::{
+use kangentic_ipc_task_lifecycle::projects::project_create::find_project_at_path;
+use kangentic_ipc_task_lifecycle::projects::recovery_report::{
     RecoveryPass, report_recovery_pass_failure,
 };
-use kangentic_ipc_lifecycle::projects::tool_breakdown_repair::ToolBreakdownRepair;
+use kangentic_ipc_task_lifecycle::projects::tool_breakdown_repair::ToolBreakdownRepair;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::ipc::{PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX};
 use kangentic_shared_types::{Project, ProjectOpenByPathOverrides};

@@ -25,7 +25,7 @@ use crate::error::{Result, failed};
 use crate::lock;
 use crate::originals::brought::from_base64;
 use crate::page::page_copy::files::with_imports;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// A sheet that imports itself, through any number of others, stops here.
 const MAX_IMPORT_DEPTH: usize = 8;

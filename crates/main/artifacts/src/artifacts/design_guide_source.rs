@@ -14,7 +14,7 @@ use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::Session;
 use tokio::time::Instant;
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// Who typed the messages of the newest turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

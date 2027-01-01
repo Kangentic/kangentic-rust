@@ -19,8 +19,8 @@ use kangentic_git_core::process::remote_git::{
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_git_worktrees::create::spare_worktree::{ReferencedFolders, SpareInputs};
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
-use kangentic_ipc_lifecycle::app::{FixedTags, Reports};
-use kangentic_ipc_lifecycle::worktrees::spare_worktrees::{SparePool, SpareSweeps};
+use kangentic_ipc_task_lifecycle::app::{FixedTags, Reports};
+use kangentic_ipc_task_lifecycle::worktrees::spare_worktrees::{SparePool, SpareSweeps};
 use kangentic_workflows::agent::agent_app::Background;
 
 use super::folders::{FaultyDisk, TempFolder, worktrees_on};

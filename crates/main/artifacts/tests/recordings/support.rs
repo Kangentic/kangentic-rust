@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::{
     ArtifactCopySource, ArtifactDirEntry, ArtifactFileHash, ArtifactFs, ArtifactReadHandle,

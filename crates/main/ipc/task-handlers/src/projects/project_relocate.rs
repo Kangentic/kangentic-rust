@@ -21,9 +21,9 @@ use kangentic_git_core::process::git_spawn::GitSpawnOptions;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::disk::WorktreeDisk;
 use kangentic_git_worktrees::removal::project_ownership::ProjectDatabase;
-use kangentic_ipc_lifecycle::projects::hide_project::ProjectWork;
-use kangentic_ipc_lifecycle::projects::project_folder_removal::ProjectDeletions;
-use kangentic_ipc_lifecycle::worktrees::spare_worktrees::SpareSweeps;
+use kangentic_ipc_task_lifecycle::projects::hide_project::ProjectWork;
+use kangentic_ipc_task_lifecycle::projects::project_folder_removal::ProjectDeletions;
+use kangentic_ipc_task_lifecycle::worktrees::spare_worktrees::SpareSweeps;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::{is_design_agent_session, is_live_session_status};
 use kangentic_shared_types::{

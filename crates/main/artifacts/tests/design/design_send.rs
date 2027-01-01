@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::design_agent::send::{
     DesignAgentDelivery, DesignAgentGateway, DesignSend,
 };

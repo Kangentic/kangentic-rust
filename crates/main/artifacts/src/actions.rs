@@ -16,7 +16,7 @@ use crate::server::site::ServedArtifact;
 use crate::server::{ArtifactServer, ArtifactServers, artifact_server_key};
 use crate::service::{ArtifactPlace, LocalArtifacts};
 use crate::store::{Content, LocalArtifactStore};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// Which task's artifacts, and where they are.
 #[derive(Clone)]

@@ -13,12 +13,12 @@ use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::git::git_queue::GitLockOptions;
-use kangentic_ipc_lifecycle::agents::agent_spawn::{AgentSpawns, SpawnRequest};
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{CleanupOptions, ProjectOfTask};
-use kangentic_ipc_lifecycle::cleanup::task_delete::{TaskDeletion, WorkflowNews};
-use kangentic_ipc_lifecycle::projects::project_create::AppUsageCounts;
-use kangentic_ipc_lifecycle::worktrees::task_git::outside::OnProgress;
-use kangentic_ipc_lifecycle::worktrees::task_git::{
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::{AgentSpawns, SpawnRequest};
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{CleanupOptions, ProjectOfTask};
+use kangentic_ipc_task_lifecycle::cleanup::task_delete::{TaskDeletion, WorkflowNews};
+use kangentic_ipc_task_lifecycle::projects::project_create::AppUsageCounts;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::outside::OnProgress;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::{
     CheckoutOptions, EnsureOptions, SharedTask, TaskGit,
 };
 use kangentic_pr::linking::{LinkPrOptions, PrLinks};

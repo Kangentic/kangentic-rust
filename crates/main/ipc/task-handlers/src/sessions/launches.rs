@@ -10,8 +10,8 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::{AbortListener, AbortSignal, AutomationError, CheckConditions};
 use kangentic_db_repositories::OwedMessage;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::OwedDelivery;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::OwedDelivery;
 use kangentic_shared_types::{BoardProfile, LaunchStartPath, Project, Swimlane, Task};
 use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::transition_engine::{

@@ -16,7 +16,7 @@ use kangentic_shared_types::{
 use rusqlite::Connection;
 
 use super::domain_report::ArtifactDomainReports;
-use kangentic_app_access::{Announcements, PartError, ProjectDatabases, Projects, Sessions};
+use kangentic_app_traits::{Announcements, PartError, ProjectDatabases, Projects, Sessions};
 
 /// `LinkArtifactsOptions`: the task is named, or found by the session.
 #[derive(Debug, Clone, PartialEq)]

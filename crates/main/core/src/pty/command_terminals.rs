@@ -1,7 +1,7 @@
 //! The Command Terminals: their slots, the conversations they had, what they leave running, and their names. Only
 //! where `may_start.rs` lets agents start.
 //!
-//! The rules are in `kangentic-ipc-handlers` and `kangentic-ipc-lifecycle`. Here their parts are made in the order of the
+//! The rules are in `kangentic-ipc-handlers` and `kangentic-ipc-task-lifecycle`. Here their parts are made in the order of the
 //! original, and hear the session manager.
 
 use std::cell::{OnceCell, RefCell};
@@ -37,28 +37,28 @@ use kangentic_ipc_handlers::register_all::listeners::{
     HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows, RowsOfHosts,
 };
 use kangentic_ipc_handlers::sessions::sessions_in_app::{AppSessionManager, AppTerminalRestores};
-use kangentic_ipc_lifecycle::agents::spawn_failure::LaunchReports;
-use kangentic_ipc_lifecycle::app::SessionListener;
-use kangentic_ipc_lifecycle::app::{
+use kangentic_ipc_task_handlers::projects::{HostedTerminals, ProjectMessages, TerminalRestores};
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::LaunchReports;
+use kangentic_ipc_task_lifecycle::app::SessionListener;
+use kangentic_ipc_task_lifecycle::app::{
     AgentSessionReport, EventListener, Failure, SessionEvents, UsageListener,
 };
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::AccountStops;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::ReapCaller;
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_background_session::EndedCommandTerminals;
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_browser::{
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::AccountStops;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_background_session::EndedCommandTerminals;
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_browser::{
     CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, SlotBrowsers,
 };
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_history::{
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_history::{
     CommandTerminalHistory, CommandTerminalHistoryParts,
 };
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_leftovers::{
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, ReapReportHold,
 };
-use kangentic_ipc_lifecycle::command_terminals::remote_command_terminals::{
+use kangentic_ipc_task_lifecycle::command_terminals::remote_command_terminals::{
     RemoteCommandTerminalParts, RemoteCommandTerminals,
 };
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
-use kangentic_ipc_task_handlers::projects::{HostedTerminals, ProjectMessages, TerminalRestores};
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReportHold;
@@ -83,7 +83,7 @@ use crate::git::{GitSide, Writers};
 use crate::remote::hosts::HostsLater;
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::transition_engine::board::BoardSide;
-use kangentic_pty_live::sessions::HeldReport;
+use kangentic_pty_session_access::sessions::HeldReport;
 
 /// What [`CommandTerminalSide::new`] is made of.
 pub struct TerminalsFrom<'a> {
@@ -704,7 +704,7 @@ mod tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_agent_no_agents::no_agents::NoAgents;
     use kangentic_window::desktop::PageNumbers;
 
     /// One Command Terminal, and what the state of its agent is.

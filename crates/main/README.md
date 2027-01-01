@@ -18,7 +18,7 @@ their own, which the core starts.
 | The phone app | [`mobile-bridge`](mobile-bridge/README.md) |
 | What a screen can ask | [`ipc`](ipc/README.md) |
 
-`core` connects all of it and answers the page. `program` is what each process knows of itself, such as its data folder. `app-access` is what any part
+`core` connects all of it and answers the page. `program` is what each process knows of itself, such as its data folder. `app-traits` is what any part
 asks of the app itself. `window` has the windows as the core works with them, and `window-link` what the core and the window's program say to each other. The other folders are one crate each, and the `description` in its `Cargo.toml` says what it does.
 
 Only some crates in `agent` may decide anything by the name of an agent. [`agent`](agent/README.md) names them.

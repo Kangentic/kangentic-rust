@@ -14,7 +14,7 @@ use kangentic_agent_core::project_context::AppAgents;
 use kangentic_agent_launch::launch::{
     ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead,
 };
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::outside::{
     Agents, ArtifactAgent, DesignAccount, DesignAdapter, DesignCommand, Designers,
 };

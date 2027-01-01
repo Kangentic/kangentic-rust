@@ -86,7 +86,7 @@ An agent's adapter answers `submission_verifier` with a check for one context, o
 
 The pane gets a window of its own, and its live page moves there and back. It keeps its surface handle, what was typed, the scroll position and `sessionStorage`. In 0.74.0 a guest died with its place in the document, so there each move loaded a new page under a new handle.
 
-The core holds the page, and a `Seat` (`crates/main/browser/shown-panes/src/seat.rs`) says which page of the app has it. When a pane closes while its task or Command Terminal has another window, the core hides the page and keeps it for 20 s. When that window closes, it keeps it for 3 s. The next pane of the same owner takes it over. When none comes, the page ends, or stays as the offscreen page of an agent that still runs. The size, the slowed network and the zoom that an agent had set start anew, as in 0.74.0.
+The core holds the page, and a `Seat` (`crates/main/browser/window-panes/src/seat.rs`) says which page of the app has it. When a pane closes while its task or Command Terminal has another window, the core hides the page and keeps it for 20 s. When that window closes, it keeps it for 3 s. The next pane of the same owner takes it over. When none comes, the page ends, or stays as the offscreen page of an agent that still runs. The size, the slowed network and the zoom that an agent had set start anew, as in 0.74.0.
 
 A page that crashed is not moved, and neither is one whose app page loads again. Then a new page opens under a NEW handle, and the old one answers `surface-gone` and names it. The closing pane unregisters only the page it registered itself, so it cannot take the newer registration out. `crates/main/browser/sessions/src/pane/pane_detach.rs` waits until the pane is in its new place, drives it once and answers with its handle.
 
@@ -104,7 +104,7 @@ The `kangentic_browser_*` tools find a target in the caller's own project, which
 
 ## 10. Popups allowed
 
-`window.open` and `target=_blank` from a pane used to be refused, so a site whose sign-in is a popup looked like a dead button with nothing to explain it. A pane's page may now open http and https addresses. Everything else is refused with a `[WINDOW_OPEN]` line in the log. The rule is `WindowOpenAnswer::for_pane` in `crates/main/startup/src/windows/open_policy.rs`, and `crates/main/browser/shown-panes/src/popups.rs` makes the window.
+`window.open` and `target=_blank` from a pane used to be refused, so a site whose sign-in is a popup looked like a dead button with nothing to explain it. A pane's page may now open http and https addresses. Everything else is refused with a `[WINDOW_OPEN]` line in the log. The rule is `WindowOpenAnswer::for_pane` in `crates/main/startup/src/windows/open_policy.rs`, and `crates/main/browser/window-panes/src/popups.rs` makes the window.
 
 `mailto:` is refused here and allowed from the app's own page. An agent can navigate a pane's page, and opening an address outside starts a program of the system. The page itself may not navigate to such an address either.
 
@@ -276,7 +276,7 @@ Also measured on 0.74.0 (Electron 45.1.0, Windows): a screenshot of a minimized,
 
 One pane for each task is assumed by the registry, by the store's list of open panes and by who owns a task's window, and all three mean the window a person sees. A lane has no pane on the screen, so it registers in the SAME registry under a `lane_` handle, and the driver needs no change for it. `resolve_target` ranks by kind, so a call that names nothing always finds the same page.
 
-In the app a lane is a hidden pane in the main window (`HiddenInMain` in `crates/main/browser/shown-panes/src/outside.rs`), in the task's own cookie jar, so it has the user's sign-ins. It ends with that window. 0.74.0 used an offscreen `BrowserWindow`, because there a visible window that the user covered stopped drawing.
+In the app a lane is a hidden pane in the main window (`HiddenInMain` in `crates/main/browser/window-panes/src/outside.rs`), in the task's own cookie jar, so it has the user's sign-ins. It ends with that window. 0.74.0 used an offscreen `BrowserWindow`, because there a visible window that the user covered stopped drawing.
 
 Routing by who asks was rejected. It worked for Claude only and rested on a promise its hooks do not make. Lanes were cooperative and could not be enforced, for the reason in decision 26.
 

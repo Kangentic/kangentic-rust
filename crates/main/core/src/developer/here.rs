@@ -37,8 +37,8 @@ use kangentic_devtools_screens::install::{Launch, SystemMachinery, TerminalRecor
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::memory::host_memory_census::CensusReports;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::WorktreePreviews;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::WorktreePreviews;
 use kangentic_pty_screen_grid::ScreenGrid;
 use kangentic_pty_sessions::terminal_trace::TerminalTrace;
 use kangentic_startup::program::{Later, Program};
@@ -70,7 +70,7 @@ use crate::shared::OpenNow;
 use crate::startup::app_program::{carries_on, facts, previewed_worktree, started_for};
 use crate::startup::from_app::from_app;
 use crate::thread::Registry;
-use kangentic_agent_preview::agents::PreviewAgents;
+use kangentic_agent_preview_limits::agents::PreviewAgents;
 
 /// Times the starts of programs on the desk's thread. A start elsewhere holds up no window, and the original does not see
 /// those of its other processes either.

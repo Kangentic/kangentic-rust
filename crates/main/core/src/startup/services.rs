@@ -332,12 +332,12 @@ mod tests {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for folder in [
             "app/src/",
-            "main/agent/absent/src/",
-            "main/agent/preview/src/",
-            "main/browser/shown-panes/src/",
+            "main/agent/no-agents/src/",
+            "main/agent/preview-limits/src/",
+            "main/browser/window-panes/src/",
             "main/core/src/",
             "main/program/src/",
-            "main/pty/live/src/",
+            "main/pty/session-access/src/",
             "main/remote/live/src/",
             "main/window/src/",
             "main/window-link/src/",

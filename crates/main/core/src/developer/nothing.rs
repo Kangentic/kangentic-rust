@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_agent_core::server::DevtoolsRegister;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::WorktreePreviews;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::WorktreePreviews;
 use kangentic_startup::program::{Later, Program};
 use kangentic_startup::quit::clean_up::StepError;
 use kangentic_startup::start::StartupTimer;

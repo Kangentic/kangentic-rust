@@ -60,11 +60,11 @@ pub use crate::startup::start::{
     COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, open_project,
     stop_core, write_failure,
 };
-pub use kangentic_agent_preview::agents::{PreviewAgents, REAL, WHICH, mock_agent};
-pub use kangentic_agent_preview::programs::PreviewTerminals;
+pub use kangentic_agent_preview_limits::agents::{PreviewAgents, REAL, WHICH, mock_agent};
+pub use kangentic_agent_preview_limits::programs::PreviewTerminals;
 #[cfg(not(windows))]
-pub use kangentic_browser_shown_panes::without_windows::chromium_panes;
-pub use kangentic_browser_shown_panes::without_windows::{BROWSER_FOLDER, PANES_FOLDER};
+pub use kangentic_browser_window_panes::without_windows::chromium_panes;
+pub use kangentic_browser_window_panes::without_windows::{BROWSER_FOLDER, PANES_FOLDER};
 #[cfg(windows)]
 pub use kangentic_window::waiting_window::{
     ENDS_WITHIN, LOCK_IS_FREE_WITHIN, OPEN, SHOWN, SHOWS_WITHIN,

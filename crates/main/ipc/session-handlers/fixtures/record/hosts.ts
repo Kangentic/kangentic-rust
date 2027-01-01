@@ -12,7 +12,7 @@ import { defaultSshSetupDeps } from '../../../../../../src/main/remote/ssh-setup
 import { collectRemoteTargets } from '../../../../../../src/main/retrieval/remote-targets';
 import { retrievalClient, RetrievalUnavailableError } from '../../../../../../src/main/retrieval/retrieval-client';
 import type { Session } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { EXECUTING, session as sessionRow, task } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages, provideElectron } from '../../../task-handlers/fixtures/record/messages';

@@ -23,10 +23,10 @@ use kangentic_config::config::app_config;
 use kangentic_database::SystemStamps;
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_ipc_lifecycle::app::{AppState as _, TaskLocks as _};
 use kangentic_ipc_task_handlers::projects::{AgentPasses, AppAgentPasses, AppStartup, HostAdopter};
 use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
+use kangentic_ipc_task_lifecycle::app::{AppState as _, TaskLocks as _};
 use kangentic_pty_sessions::reports::launch::{self, LaunchReporter};
 use kangentic_remote_hosts::report::RemoteReporters;
 use kangentic_retrieval_index::worker::calls::RetrievalCalls;
@@ -68,7 +68,7 @@ pub fn agent_passes(shared: &Shared, from: &PassesFrom<'_>) -> Rc<dyn AgentPasse
         startup: AppStartup {
             parts_of: parts_of(shared, from),
             mcp_of: Rc::new(move |project_id| {
-                use kangentic_ipc_lifecycle::app::ToolServer as _;
+                use kangentic_ipc_task_lifecycle::app::ToolServer as _;
                 let (server, tried) = (Rc::clone(&server), tried.clone());
                 let project_id = project_id.to_owned();
                 async move {

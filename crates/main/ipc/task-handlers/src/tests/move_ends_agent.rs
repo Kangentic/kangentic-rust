@@ -1,6 +1,6 @@
 //! Which moves end the agent of a task, against `fixtures/record/move-ends-agent.ts`.
 
-use kangentic_ipc_lifecycle::agents::live_session_fate::LiveSessionFate;
+use kangentic_ipc_task_lifecycle::agents::live_session_fate::LiveSessionFate;
 use kangentic_shared_types::Swimlane;
 use kangentic_transition_engine::messages::injection_plan::InjectionRestartReason;
 use serde_json::{Value, json};

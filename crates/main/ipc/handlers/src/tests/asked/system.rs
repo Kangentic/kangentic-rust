@@ -10,9 +10,6 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_git_core::process::git_detector::GitInfo;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_lifecycle::files::clipboard_image::{
-    Clipboard, ClipboardEntry, PastedImages, Picture,
-};
 use kangentic_ipc_session_handlers::system::clipboard::{ClipboardMessages, ClipboardText};
 use kangentic_ipc_session_handlers::system::dialogs::{DialogMessages, OpenDialog, OpenDialogs};
 use kangentic_ipc_session_handlers::system::git::{GitMessages, ProjectGit};
@@ -25,6 +22,9 @@ use kangentic_ipc_session_handlers::system::windows::{
 use kangentic_ipc_session_handlers::transcription::{
     DictatedInput, DictationText, MicrophoneAccess, Transcriber, TranscriptionMessages,
     TranscriptionParts,
+};
+use kangentic_ipc_task_lifecycle::files::clipboard_image::{
+    Clipboard, ClipboardEntry, PastedImages, Picture,
 };
 use kangentic_pop_out::MessageTarget;
 use kangentic_shared_types::{

@@ -5,10 +5,10 @@ description: The two ways to start an agent (AgentSpawns::spawn and prepare_agen
 tags: [sessions, spawn, queue, isolated-sessions, handoff]
 sources:
   - resource: crates/main/transition-engine/engine/src/spawn/spawn_preamble.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/agent_spawn.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/agent_spawn/spawn.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/agent_spawn/auto.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/agent_spawn.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/agent_spawn/spawn.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/agent_spawn/run.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/agent_spawn/auto.rs
   - resource: crates/main/transition-engine/engine/src/transition_engine.rs
   - resource: crates/main/transition-engine/engine/src/transition_engine/start.rs
   - resource: crates/main/transition-engine/engine/src/transition_engine/launch.rs
@@ -34,9 +34,9 @@ sources:
   - resource: crates/main/transition-engine/engine/src/spawn/early_agent.rs
   - resource: crates/main/transition-engine/engine/src/spawn/column_capacity.rs
   - resource: crates/shared/domain/src/sessions/run_order.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/column_run_groups.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/column_run_groups.rs
   - resource: crates/renderer/utils/board/src/board/column_run_groups.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/queue_snapshot.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/queue_snapshot.rs
 ---
 # Spawn flow
 
@@ -55,7 +55,7 @@ locks.
 
 | Entry point | Trigger | Route |
 |---|---|---|
-| Task move (Phase 3 deferred spawn) | drag into an auto_spawn column | `AgentSpawns::spawn` (`crates/main/ipc/lifecycle/src/agents/agent_spawn/spawn.rs`), `settings_source_lane` = source lane. A task whose agent is held paused spawns nothing: Priority 4 runs the column's enter rows with `agent_paused` instead, after the cross-agent override clear. The exception is the owner's move of an idle-paused task (`'auto'`): a person's move, or an agent's move the owner asked for (`owner_requested`): any Command Terminal's, one from a client outside Kangentic, or one in a turn the owner started. That move keeps the plan, and Phase 3 passes `lifts_idle_pause`, which `AgentSpawns::spawn` honors only while `is_liftable_idle_pause` (`crates/main/ipc/lifecycle/src/agents/idle_pause_lift.rs`) still holds under the lock: no paused workflow, no workflow recovery, no failed launch. When that re-check declines, `AgentSpawns::spawn` runs the enter rows with `agent_paused`, as Priority 4's held branch would have. A recovery move out of Done keeps the plan, so the worktree Done removed comes back and `AgentSpawns::spawn` refuses the pause, as an unarchive does |
+| Task move (Phase 3 deferred spawn) | drag into an auto_spawn column | `AgentSpawns::spawn` (`crates/main/ipc/task-lifecycle/src/agents/agent_spawn/spawn.rs`), `settings_source_lane` = source lane. A task whose agent is held paused spawns nothing: Priority 4 runs the column's enter rows with `agent_paused` instead, after the cross-agent override clear. The exception is the owner's move of an idle-paused task (`'auto'`): a person's move, or an agent's move the owner asked for (`owner_requested`): any Command Terminal's, one from a client outside Kangentic, or one in a turn the owner started. That move keeps the plan, and Phase 3 passes `lifts_idle_pause`, which `AgentSpawns::spawn` honors only while `is_liftable_idle_pause` (`crates/main/ipc/task-lifecycle/src/agents/idle_pause_lift.rs`) still holds under the lock: no paused workflow, no workflow recovery, no failed launch. When that re-check declines, `AgentSpawns::spawn` runs the enter rows with `agent_paused`, as Priority 4's held branch would have. A recovery move out of Done keeps the plan, so the worktree Done removed comes back and `AgentSpawns::spawn` refuses the pause, as an unarchive does |
 | Create into a spawn column | New Task dialog / `TASK_CREATE` | `AgentSpawns::spawn`, with no `from_swimlane_id` |
 | Backlog promote | promote from Backlog panel | `AgentSpawns::spawn`, with no `from_swimlane_id` |
 | MCP create (`kangentic_create_task`) | `AutoSpawns::start` | `AgentSpawns::spawn` |
@@ -157,7 +157,7 @@ script runs, and the spawn after the script adopts it instead of launching a sec
 modes and their failure handling: [Worktree
 creation](../worktrees/worktree-creation.md#the-agent-starts-while-the-script-runs)).
 
-1. **Launch.** `EarlyLauncher` (`crates/main/ipc/lifecycle/src/agents/agent_spawn.rs`) runs inside the
+1. **Launch.** `EarlyLauncher` (`crates/main/ipc/task-lifecycle/src/agents/agent_spawn.rs`) runs inside the
    creation's hold, without the task lock. It checks what the spawn will check (no session, the
    column spawns, no held pause, no handoff, the column's first enter row needs the agent or there
    is none), resolves the agent, permission and overrides with `preview_spawn_preamble` (the
@@ -376,7 +376,7 @@ Lifecycle on task move (`crates/main/ipc/task-handlers/src/task_move.rs`, the se
 When a task moves to a column where `resolve_target_agent` returns a different agent than the current session:
 
 1. The current session is suspended (Priority 3a in the [Transition Engine](../automations/transition-engine.md))
-2. `AgentSpawns::spawn` (`crates/main/ipc/lifecycle/src/agents/agent_spawn/handoff.rs`) asks the source agent's adapter for its native session history file (`locate_session_history_file`)
+2. `AgentSpawns::spawn` (`crates/main/ipc/task-lifecycle/src/agents/agent_spawn/handoff.rs`) asks the source agent's adapter for its native session history file (`locate_session_history_file`)
 3. `build_session_history_reference` turns that path into a `handoff_prompt_prefix` that tells the target agent to read the file, and the target agent is spawned with it prepended to the task prompt
 4. A `handoffs` record tracks the from and to agents and sessions
 
@@ -398,4 +398,4 @@ When a task moves rapidly between columns (a corrected drag, for example), a sta
 
 A phone Resume of a paused task (`start-session` through `SessionResumes::resume`) is a `SESSION_RESUME` in every respect, including the abort: it cancels an in-flight resume for the task exactly as a second desktop Resume click does, by decision, so the phone mirrors the desktop. A resume the task's row already refuses (To Do, Done, archived) cancels nothing: `SessionResumes::refusal_before_lock` rejects it before the abort. The one difference is how a failure shows. On the desktop the page's own message fails and the page shows a toast. The phone was answered on acceptance, so its `SessionStarts::start` passes an `on_failed` hook that sends the desktop spawn-blocked notice for a worktree or engine failure, as a failed phone Start does. A cancelled resume cleans up no session state, for the reason `AutoSpawns::start`'s abort gives below, and each canceller settles the task under its own lock. It used to call `remove_by_task_id`, which dropped the task's paused row while the newer resume was still in its git phase: a paired phone's feed on that row ended with no `successorSessionId`, and a Pause that cancelled the resume lost the row it meant to keep.
 
-`AutoSpawns::start` (`crates/main/ipc/lifecycle/src/agents/agent_spawn/auto.rs`) starts the agent for the MCP create, the auto-spawn reconcile, and the phone's `start-session` verb for a task with no session or an exited one. It can be called off the same way. It registers an `AbortController` on the per-task registry `SESSION_RESUME` uses (`crates/main/ipc/task-handlers/src/sessions/session_resume_controllers.rs`). So `SESSION_SUSPEND`, `SESSION_RESET`, a newer `SESSION_RESUME` and a project relocation cancel its Git phase through `ResumesInFlight::abort`. The signal reaches `ensure_worktree`, `ensure_branch_checkout` and `AgentSpawns::spawn`. It registers WITHOUT aborting an existing controller first, unlike `SESSION_RESUME`: a phone Start never cancels desktop work, and two starts converge on one session through the gates below. The registry holds every in-flight controller per task (a list, not one slot), so that second registration does not displace the desktop resume's controller: the next Pause reaches both. Its lock is split the way `SESSION_RESUME`'s is: Phase 1 runs the gates (column re-check, live-session check, profile fold, `auto_spawn`, role) under the task lock (`TaskLifecycleLocks`), Phase 2 releases it for the worktree ensure and branch checkout (one Git job of a project at a time, `crates/main/git/worktrees/src/git/git_queue.rs`, and a new worktree's setup script runs after that, held per worktree path by the creation registry), and Phase 3 re-acquires it, re-runs the same gates as the compare-and-swap, and spawns. Holding the lock across the fetch used to make a desktop Pause or move on the same task wait behind a phone Start. An abort is logged and swallowed, never counted as a spawn failure, and cleans up no session state: the engine's last abort checkpoint precedes the PTY spawn, and the `session_id` write follows it with no further checkpoint, so an abort never leaves a half-written session for the aborter to trip over.
+`AutoSpawns::start` (`crates/main/ipc/task-lifecycle/src/agents/agent_spawn/auto.rs`) starts the agent for the MCP create, the auto-spawn reconcile, and the phone's `start-session` verb for a task with no session or an exited one. It can be called off the same way. It registers an `AbortController` on the per-task registry `SESSION_RESUME` uses (`crates/main/ipc/task-handlers/src/sessions/session_resume_controllers.rs`). So `SESSION_SUSPEND`, `SESSION_RESET`, a newer `SESSION_RESUME` and a project relocation cancel its Git phase through `ResumesInFlight::abort`. The signal reaches `ensure_worktree`, `ensure_branch_checkout` and `AgentSpawns::spawn`. It registers WITHOUT aborting an existing controller first, unlike `SESSION_RESUME`: a phone Start never cancels desktop work, and two starts converge on one session through the gates below. The registry holds every in-flight controller per task (a list, not one slot), so that second registration does not displace the desktop resume's controller: the next Pause reaches both. Its lock is split the way `SESSION_RESUME`'s is: Phase 1 runs the gates (column re-check, live-session check, profile fold, `auto_spawn`, role) under the task lock (`TaskLifecycleLocks`), Phase 2 releases it for the worktree ensure and branch checkout (one Git job of a project at a time, `crates/main/git/worktrees/src/git/git_queue.rs`, and a new worktree's setup script runs after that, held per worktree path by the creation registry), and Phase 3 re-acquires it, re-runs the same gates as the compare-and-swap, and spawns. Holding the lock across the fetch used to make a desktop Pause or move on the same task wait behind a phone Start. An abort is logged and swallowed, never counted as a spawn failure, and cleans up no session state: the engine's last abort checkpoint precedes the PTY spawn, and the `session_id` write follows it with no further checkpoint, so an abort never leaves a half-written session for the aborter to trip over.

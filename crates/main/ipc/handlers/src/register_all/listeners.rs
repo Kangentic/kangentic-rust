@@ -7,8 +7,8 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_ipc_lifecycle::command_terminals::remote_command_terminals::RemoteCommandTerminals;
 use kangentic_ipc_task_handlers::projects::SessionsByProject;
+use kangentic_ipc_task_lifecycle::command_terminals::remote_command_terminals::RemoteCommandTerminals;
 use kangentic_pty_sessions::events::{EventKind, Events, ManagerEvent, Subscription};
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{Project, Session, SessionStatus};

@@ -16,7 +16,7 @@ use rusqlite::Connection;
 use super::design_agent_conversation::report_stage;
 use super::outside::{Agents, DesignerSessions};
 use crate::lock;
-use kangentic_app_access::{PartError, ProjectDatabases};
+use kangentic_app_traits::{PartError, ProjectDatabases};
 
 const STAGE: &str = "usage_capture";
 

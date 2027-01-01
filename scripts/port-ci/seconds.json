@@ -1925,7 +1925,7 @@
   "kangentic-host": 0,
   "kangentic-i18n": 2.3,
   "kangentic-ipc-handlers": 11.5,
-  "kangentic-ipc-lifecycle": 31,
+  "kangentic-ipc-task-lifecycle": 31,
   "kangentic-ipc-session-handlers": 3.4,
   "kangentic-ipc-task-handlers": 12.4,
   "kangentic-library-features": 0,

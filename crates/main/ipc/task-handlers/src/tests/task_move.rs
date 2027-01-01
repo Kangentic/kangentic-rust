@@ -21,16 +21,16 @@ use kangentic_db_repositories::TaskRepository;
 use kangentic_git_core::worktree::worktree_errors::ProjectFolderMissingError;
 use kangentic_git_worktrees::git::git_queue::GitWaitProgress;
 use kangentic_git_worktrees::git::remote_worktree::WorktreeNotOursError;
-use kangentic_ipc_lifecycle::agents::live_session_fate::{LiveMove, LiveSessionFate};
-use kangentic_ipc_lifecycle::app::{Agents, OpenProject, ServiceAgent};
-use kangentic_ipc_lifecycle::cleanup::reap_verdict::ReapVerdict;
-use kangentic_ipc_lifecycle::messages::exit_message_carry::CarriedExitMessages;
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::{
+use kangentic_ipc_task_lifecycle::agents::live_session_fate::{LiveMove, LiveSessionFate};
+use kangentic_ipc_task_lifecycle::app::{Agents, OpenProject, ServiceAgent};
+use kangentic_ipc_task_lifecycle::cleanup::reap_verdict::ReapVerdict;
+use kangentic_ipc_task_lifecycle::messages::exit_message_carry::CarriedExitMessages;
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::{
     BackgroundMessages, OnMessageOutcome,
 };
-use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_lifecycle::worktrees::task_git::outside::EarlyStart;
-use kangentic_ipc_lifecycle::worktrees::task_git::{InitScriptMode, SharedTask};
+use kangentic_ipc_task_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::{InitScriptMode, SharedTask};
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{

@@ -18,7 +18,7 @@ use kangentic_agent_mcp_http::tools::session_send::SessionSends;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::config::{ConfigManager, Values, app_config};
 use kangentic_error_reporting::handled_error_copy::ErrorCode;
-use kangentic_ipc_lifecycle::app as app_services;
+use kangentic_ipc_task_lifecycle::app as app_services;
 use kangentic_mcp_server::{NetworkConfig, StartError};
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::McpRelayServer;
 use kangentic_shared_domain::browser::resolve_browser_automation_config;
@@ -242,7 +242,7 @@ mod tests {
 
     use futures_util::FutureExt as _;
     use kangentic_analytics::analytics::handled_report::is_expected_failure;
-    use kangentic_ipc_lifecycle::app::ToolServer as _;
+    use kangentic_ipc_task_lifecycle::app::ToolServer as _;
     use serde_json::{Value, json};
 
     fn settings_of(value: &Mutex<Value>) -> Arc<Values> {

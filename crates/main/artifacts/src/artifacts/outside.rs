@@ -17,7 +17,7 @@ use kangentic_shared_types::{
     Session, SessionUsage, SpawnRemote, SpawnSessionInput, StoredCliTarget, Task,
 };
 
-use kangentic_app_access::{PartError, Sessions};
+use kangentic_app_traits::{PartError, Sessions};
 
 /// What only the sessions of a Design agent are asked.
 ///

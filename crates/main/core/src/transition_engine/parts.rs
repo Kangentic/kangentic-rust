@@ -27,7 +27,6 @@ use kangentic_ipc_handlers::register_all::messages::{
 use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
 use kangentic_ipc_handlers::register_all::{AppParts, Step, start_all};
 use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_ipc_session_handlers::shell_pane::ShellPaneMessages;
 use kangentic_ipc_session_handlers::system::settings::WantedMobileBridge;
 use kangentic_ipc_task_handlers::app::PageEvent;
@@ -35,6 +34,7 @@ use kangentic_ipc_task_handlers::pop_out::PopOutMessages;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_ipc_task_handlers::search::AnswerSessions;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_pop_out::PopOutWindowManager;
 use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;
 use kangentic_shared_types::AppConfig;
@@ -87,7 +87,7 @@ use crate::window::desktop_side::DesktopSide;
 use crate::window::pop_outs::messages;
 use crate::workflows::workflow_agents::WorkflowAgentsFrom;
 use crate::workflows::{WorkflowSide, WorkflowsFrom};
-use kangentic_browser_shown_panes::outside::DraftsOfPanes;
+use kangentic_browser_window_panes::outside::DraftsOfPanes;
 
 /// The parts that others are made of.
 pub struct Sides<'a> {
@@ -797,7 +797,7 @@ pub mod for_tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_agent_no_agents::no_agents::NoAgents;
     use kangentic_window::desktop::PageNumbers;
 
     /// The restarts of a core without agents, and what it shares.

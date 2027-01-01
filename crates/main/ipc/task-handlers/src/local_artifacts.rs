@@ -19,7 +19,7 @@ use futures_util::future::{BoxFuture, Shared};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_common::clock::Clock;
-use kangentic_app_access::{Announcements, PartError, ProjectDatabases, Projects};
+use kangentic_app_traits::{Announcements, PartError, ProjectDatabases, Projects};
 use kangentic_artifacts::actions::ArtifactRemoval;
 use kangentic_artifacts::artifacts::drawing_folder::{agent_run_folder_for, drawing_folder_for};
 use kangentic_artifacts::canvas::blank_canvas::{BLANK_CANVAS_NAME, blank_canvas_files};
@@ -42,7 +42,7 @@ use kangentic_artifacts::service::RefreshedIndex;
 use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use kangentic_ipc_lifecycle::files::clipboard_image::Clipboard;
+use kangentic_ipc_task_lifecycle::files::clipboard_image::Clipboard;
 use kangentic_shared_content::artifacts::local_artifacts::{
     clean_artifact_name, is_artifact_task_id, is_local_artifact_id, link_key, never_copied,
 };

@@ -28,9 +28,9 @@ use kangentic_database::{Stamps, SystemStamps, global_in_memory};
 use kangentic_db_repositories::{
     BacklogRepository, DevPortListeners, DevPortRepository, TaskRepository, WorkflowHomeLinks,
 };
-use kangentic_ipc_lifecycle::agents::agent_spawn::SpawnRequest;
-use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_lifecycle::app::OpenProject;
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_task_lifecycle::app::OpenProject;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ExternalSource, FileAttachmentRef, ImportCheckCliResult, ImportExecuteInputIssue,

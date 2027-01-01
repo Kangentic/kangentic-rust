@@ -9,7 +9,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_git_worktrees::removal::worktree_removal::WorktreeRemovalCaller;
-use kangentic_ipc_lifecycle::cleanup::leftover_process_reports::{
+use kangentic_ipc_task_lifecycle::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;

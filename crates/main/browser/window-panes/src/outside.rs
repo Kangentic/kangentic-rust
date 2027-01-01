@@ -12,8 +12,8 @@ use kangentic_browser_sessions::pane::downloads::DownloadDisk;
 use kangentic_browser_sessions::pane::pane_pages::{HiddenPageHost, HiddenPlace};
 use kangentic_browser_sessions::registry::state_files::StateFiles;
 use kangentic_ipc_handlers::main_thread::MainThread;
-use kangentic_ipc_lifecycle::app::Failure;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::DraftRemoval;
+use kangentic_ipc_task_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::DraftRemoval;
 use kangentic_startup::files::{JsonFiles, WriteOptions};
 use serde_json::Value;
 

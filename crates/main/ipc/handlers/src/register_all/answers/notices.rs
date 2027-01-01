@@ -3,8 +3,8 @@
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_ipc_session_handlers::system::notifications::NotificationMessages;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_shared_domain::notifications::effective_notification_config;
 use kangentic_shared_types::{NotificationConfig, NotificationInput, Task};
 use kangentic_workflows::Workflows;

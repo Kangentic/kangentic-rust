@@ -1,5 +1,5 @@
 [package]
-name = "kangentic-agent-absent"
+name = "kangentic-agent-no-agents"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -26,15 +26,15 @@ kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
-kangentic-app-access.workspace = true
+kangentic-app-traits.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
 kangentic-boards-shared.workspace = true
 kangentic-config.workspace = true
 kangentic-ipc-handlers.workspace = true
-kangentic-ipc-lifecycle.workspace = true
 kangentic-ipc-session-handlers.workspace = true
 kangentic-ipc-task-handlers.workspace = true
+kangentic-ipc-task-lifecycle.workspace = true
 kangentic-monitor.workspace = true
 kangentic-pr.workspace = true
 kangentic-pty-lifecycle.workspace = true

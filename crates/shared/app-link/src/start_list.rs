@@ -170,18 +170,18 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "what other threads ask of the sessions, which waits for a question",
     ),
     (
-        "main/pty/live/src/monitor.rs",
+        "main/pty/session-access/src/monitor.rs",
         2,
         "the end of a terminal's output for the Agent Monitor, and what the sessions print while a page shows it",
     ),
     (
-        "main/pty/live/src/sessions.rs",
+        "main/pty/session-access/src/sessions.rs",
         7,
         "two starts of a session, two reads of one and the wait for the shell of an import, each after a question. The end of a program \
          that kept a worktree from being removed. And a start of a session that the open project had, after the board",
     ),
     (
-        "main/pty/live/src/typing.rs",
+        "main/pty/session-access/src/typing.rs",
         1,
         "what the engine does after a move or a turn",
     ),
@@ -196,12 +196,12 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the wait for what the namer asks, and the name of a terminal after its first prompt",
     ),
     (
-        "main/browser/shown-panes/src/popups.rs",
+        "main/browser/window-panes/src/popups.rs",
         4,
         "a window that a page opens, and what is left to do once it is there or gone",
     ),
     (
-        "main/browser/shown-panes/src/shown.rs",
+        "main/browser/window-panes/src/shown.rs",
         9,
         "a page held ready for the window in front, and its end, once the app's page asks for it after the board. And of a page \
          that a view opened: its keys and buttons, the frames of a live link, what is left to do when it \
@@ -218,7 +218,7 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "what the approval of a plan is read from, for a session that runs, and each look at one",
     ),
     (
-        "main/agent/preview/src/programs.rs",
+        "main/agent/preview-limits/src/programs.rs",
         2,
         "passes on the start of git or the agent that somebody else asked for",
     ),

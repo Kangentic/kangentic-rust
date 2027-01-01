@@ -12,7 +12,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_analytics::analytics::client::Analytics;
 use kangentic_analytics::analytics::usage::{OnboardingMilestone, UsageAnalytics};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::first_design_agent::{HostPrograms, choose_first_design_agent};
 use kangentic_artifacts::artifacts::outside as design;
 use kangentic_config::config::{ConfigManager, Values, pick_overridable_subset};
@@ -105,8 +105,8 @@ pub trait FirstDesignAgent {
 
 /// Picks it from the agents of this computer, or of the host.
 pub struct InstalledDesignAgent {
-    pub projects: Arc<dyn kangentic_app_access::Projects>,
-    pub settings: Arc<dyn kangentic_app_access::Settings>,
+    pub projects: Arc<dyn kangentic_app_traits::Projects>,
+    pub settings: Arc<dyn kangentic_app_traits::Settings>,
     pub agents: Arc<dyn design::Agents>,
     pub hosting: Option<Arc<RemoteHosting>>,
 }

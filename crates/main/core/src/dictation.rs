@@ -31,11 +31,11 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, is_network_failure,
 };
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_ipc_lifecycle::app::Failure;
-use kangentic_ipc_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_ipc_session_handlers::transcription::{
     DictatedInput, DictationText, MicrophoneAccess, TranscriptionMessages, TranscriptionParts,
 };
+use kangentic_ipc_task_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_program::ProgramError;
 #[cfg(not(test))]
 use kangentic_program::words::DICTATION_WORKER;

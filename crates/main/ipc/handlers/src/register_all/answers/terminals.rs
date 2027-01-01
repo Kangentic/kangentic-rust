@@ -8,14 +8,14 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::cli::cli_target::{CliPlace, place_of_record};
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::ReapCaller;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{ReapOptions, TaskCleanup};
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_background_session::{
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{ReapOptions, TaskCleanup};
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_background_session::{
     EndedCommandTerminal, EndedCommandTerminals,
 };
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_browser::TerminalStarts;
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_history::TerminalHistoryApp;
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_leftovers::{
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_browser::TerminalStarts;
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_history::TerminalHistoryApp;
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftovers, LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold,
     RespawnOutcome,
 };

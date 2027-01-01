@@ -21,7 +21,7 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
 use kangentic_analytics::outside::{self as analytics_outside, SystemFiles};
-use kangentic_app_access::{
+use kangentic_app_traits::{
     Announcements, PartError, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_boards_shared::error::{BoardError, DefectKind};

@@ -47,7 +47,7 @@ use kangentic_browser_sessions::registry::guests::Guests;
 use kangentic_browser_sessions::registry::guests::{Guest, GuestKind, GuestPage};
 use kangentic_ipc_handlers::browser::PagesAhead;
 use kangentic_ipc_handlers::main_thread::MainThread;
-use kangentic_ipc_lifecycle::tasks::task_write_announce::SenderPage;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_shared_content::artifacts::viewer_protocol::ARTIFACT_VIEWER_PARTITION;
 use kangentic_shared_domain::browser::is_design_agent_browser_owner;
 use kangentic_shared_types::{BrowserDownloadDone, BrowserPaneVisibility, Number, ipc};

@@ -29,7 +29,7 @@ use crate::page::live_page::{StillPages, on_still_page};
 use crate::pictures::picture_size::PictureSize;
 use crate::pictures::{CaptureOrder, ViewerUrl};
 use crate::store::{ArtifactFileInput, Content, FileContent, LocalArtifactStore};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 pub const BOARDS_NOT_DRAWN: &str = "The boards could not be drawn. Try Publish again.";
 

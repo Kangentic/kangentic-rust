@@ -581,21 +581,21 @@
     "reason": "CommandTerminalNamer asks an agent once for each time it found one, and holds the ticket until the answer is there."
   },
   {
-    "file": "crates/main/agent/absent/src/no_agents.rs",
+    "file": "crates/main/agent/no-agents/src/no_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
     "most": 365,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
-    "file": "crates/main/agent/absent/src/no_design_agent.rs",
+    "file": "crates/main/agent/no-agents/src/no_design_agent.rs",
     "function": "*",
     "kind": "cannot-happen",
     "most": 28,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
-    "file": "crates/main/agent/absent/src/no_workflow_agents.rs",
+    "file": "crates/main/agent/no-agents/src/no_workflow_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
     "most": 303,
@@ -609,28 +609,28 @@
     "reason": "It says whether the owner started the turn of a running agent. Without an owner's list it is no, and only a core that may start agents has the list. The open line is a core without agents, which has no list and no session to ask for."
   },
   {
-    "file": "crates/main/browser/shown-panes/src/outside.rs",
+    "file": "crates/main/browser/window-panes/src/outside.rs",
     "function": "HiddenInMain::page_failed",
     "kind": "library",
     "most": 4,
     "reason": "Only a real browser calls it, when a page of it has crashed. What it hands on is Pushes::page_failed, which has a test."
   },
   {
-    "file": "crates/main/browser/shown-panes/src/popups.rs",
+    "file": "crates/main/browser/window-panes/src/popups.rs",
     "function": "Popups::event",
     "kind": "library",
     "most": 13,
     "reason": "Only a window with a real browser hears these. What a crash of its page tells is Pushes::page_failed, which has a test."
   },
   {
-    "file": "crates/main/browser/shown-panes/src/shown.rs",
+    "file": "crates/main/browser/window-panes/src/shown.rs",
     "function": "ShownApp::close_by_itself",
     "kind": "container",
     "most": 12,
     "reason": "A page lives on only when the lane of a live session is handed over. The rule is tested in crates/main/browser/sessions/tests/sessions/lane_life.rs."
   },
   {
-    "file": "crates/main/browser/shown-panes/src/shown.rs",
+    "file": "crates/main/browser/window-panes/src/shown.rs",
     "function": "ShownPanes::keep_page",
     "kind": "container",
     "most": 31,
@@ -980,7 +980,7 @@
     "reason": "Only a core that runs agents and may reach other computers makes it, and that one runs in the container. The open lines are for Windows, which refuses to rename onto a file that is open and has its own ssh, and for programs of a host that cannot be read."
   },
   {
-    "file": "crates/main/agent/preview/src/agents.rs",
+    "file": "crates/main/agent/preview-limits/src/agents.rs",
     "function": "PreviewAgents::here",
     "kind": "cannot-happen",
     "most": 1,
@@ -1743,14 +1743,14 @@
     "reason": "The arm for a later reap that never ran: task_reap::hold_outcome_after_reap answers only done, failed or none due."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/files/session_file_delivery.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/files/session_file_delivery.rs",
     "function": "SessionFiles::deliver_to",
     "kind": "library",
     "most": 8,
     "reason": "The function around an async closure has no counter of its own. keeps_the_files_the_host_took and several_files_share_one_copy_to_the_host of tests/session_files.rs run both ways through it."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/files/session_file_delivery.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/files/session_file_delivery.rs",
     "function": "SessionFiles::copy_to_host",
     "kind": "cannot-happen",
     "most": 1,
@@ -2121,35 +2121,35 @@
     "reason": "The body of an async block and of the async closure in it, which the counter does not give a count of their own. src/tests/system.rs#a_sound_is_taken_from_the_chosen_file runs it: the chosen file is copied, and a dialog that fails is told."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/retries.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/cleanup/task_cleanup/retries.rs",
     "function": "Schedule::arm",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A schedule is armed at step 0 only with steps, and a later step only when it is not the last one, so the step is always there."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/background_stops.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/cleanup/task_cleanup/background_stops.rs",
     "function": "TaskCleanup::stops_of",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The project was opened only when its database is open, and nothing runs between that check and this one that could close it."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/removed_worktrees.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/cleanup/task_cleanup/removed_worktrees.rs",
     "function": "RemovedWorktrees::notify_removed",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/removed_worktrees.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/cleanup/task_cleanup/removed_worktrees.rs",
     "function": "RemovedWorktrees::sweep_removed_folder_trust",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/automations/automation_run_again.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/automations/automation_run_again.rs",
     "function": "AutomationsAgain::execute",
     "kind": "cannot-happen",
     "most": 1,
@@ -6104,14 +6104,14 @@
     "reason": "Only a process that opens and then does not give its command line gets here."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/command_terminals/command_terminal_history.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::write_first_prompt",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return for a terminal that is not held. One caller has just put it in the list, and what it calls in between asks about the session or writes to the database, neither of which takes it out. The other asks for it on the line before."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/engine.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/agents/agent_spawn/engine.rs",
     "function": "RowRunner::apply_parked_revision",
     "kind": "cannot-happen",
     "most": 3,
@@ -6426,49 +6426,49 @@
     "reason": "The id was taken from the sessions just before. A session whose terminal has ended forgets itself and no other one."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::message_to",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The failure of the look for a paste verifier. It reads the sessions of the task, which the same start has just read without a wait that could change the database."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::deliver",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The guard against a suppressed message, which the original has too. With messages suppressed the rows of the column leave out their message, and no message of the task is set."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::deliver_remainder",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The place an error would leave through. Both closures handed in answer Ok, so there is none to carry."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/handoff.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/agents/agent_spawn/handoff.rs",
     "function": "SpawnRun::finish_handoff",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The arm for a task with no session record. It runs after a start, which has written one."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/worktrees/task_git/drift.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/worktrees/task_git/drift.rs",
     "function": "TaskGit::note_commits_behind",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return for a task without a worktree. The count runs only for a reused worktree, which git-worktrees answers only for a task that has a path. The original takes the path for granted there."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/command_terminals/command_terminal_history.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::on_session_changed",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return after the history is disposed. Disposing drops the listeners first, so nothing calls this afterwards."
   },
   {
-    "file": "crates/main/ipc/lifecycle/src/command_terminals/command_terminal_history.rs",
+    "file": "crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::on_agent_session_id",
     "kind": "cannot-happen",
     "most": 1,
@@ -7007,77 +7007,77 @@
     "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "SessionsAfar::shell",
     "kind": "container",
     "most": 9,
     "reason": "It asks the terminals which shell the user has, and only a core that has them gets here. running_agent/by_itself.rs runs a script of the project with it. The one line open there is for a desk that ended while it was asked, and whoever asks ends with it."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "SessionsAfar::listen",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "LiveSessions::agent_name",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "LiveSessions::cli_target",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "LiveSessions::home_account_id",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "LiveSessions::path_context",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "LiveSessions::reported_plan_mode",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/pty/live/src/sessions.rs",
+    "file": "crates/main/pty/session-access/src/sessions.rs",
     "function": "HeldReport::settle",
     "kind": "container",
     "most": 3,
     "reason": "Only the end of a removal that waited for a program calls it. What it makes of each end has a test here."
   },
   {
-    "file": "crates/main/pty/live/src/typing.rs",
+    "file": "crates/main/pty/session-access/src/typing.rs",
     "function": "LiveTyping::write",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a preview with real agents looks at what is typed, and no test may start a real agent. What the check refuses has a test in the same file."
   },
   {
-    "file": "crates/main/pty/live/src/typing.rs",
+    "file": "crates/main/pty/session-access/src/typing.rs",
     "function": "TypingParts::paste_for_all",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a preview with real agents gets the paste that refuses costly settings, and no test may start a real agent. What it refuses has a test in the same file."
   },
   {
-    "file": "crates/main/pty/live/src/typing.rs",
+    "file": "crates/main/pty/session-access/src/typing.rs",
     "function": "LivePasteErrors::sender_message",
     "kind": "container",
     "most": 1,

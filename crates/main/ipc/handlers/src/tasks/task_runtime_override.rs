@@ -5,11 +5,13 @@ use std::rc::Rc;
 
 use kangentic_automations::turn_end::RecapTurns;
 use kangentic_db_repositories::{AppliedSettings, TaskOverrides, resolve_own_session_record};
-use kangentic_ipc_lifecycle::agents::idle_restart::{SettingsRestart, restart_idle_keeping_recap};
-use kangentic_ipc_lifecycle::app::{Agents, TaskLocks};
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
-use kangentic_ipc_lifecycle::tasks::task_profile::{BoardProfileList, load_task_profile};
-use kangentic_ipc_lifecycle::tasks::task_write_announce::{
+use kangentic_ipc_task_lifecycle::agents::idle_restart::{
+    SettingsRestart, restart_idle_keeping_recap,
+};
+use kangentic_ipc_task_lifecycle::app::{Agents, TaskLocks};
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::tasks::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_protocol::events::event::BoardChange;

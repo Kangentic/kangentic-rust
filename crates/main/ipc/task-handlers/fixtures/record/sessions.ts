@@ -15,7 +15,7 @@ import * as moves from '../../../../../../src/main/ipc/handlers/task-move-contro
 import { withTaskLock } from '../../../../../../src/main/ipc/task-lifecycle-lock';
 import { isShuttingDown } from '../../../../../../src/main/shutdown-state';
 import type { PtyResizeOrigin, Session, SuspendedBy } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../lifecycle/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { EXECUTING, id as rowId, PLANNING, row, session as record, task } from '../../../../db/repositories/fixtures/record/harness';
 import { task as taskOf } from '../../../../transition-engine/engine/fixtures/recordings/rows';

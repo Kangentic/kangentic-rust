@@ -23,10 +23,10 @@ use kangentic_browser_sessions::registry::{
 };
 use kangentic_config::config::Values as FileValues;
 use kangentic_db_repositories::AttachmentFiles;
-use kangentic_ipc_lifecycle::messages::paste_error_message::{
+use kangentic_ipc_task_lifecycle::messages::paste_error_message::{
     PasteFailure, translate_paste_submit_error,
 };
-use kangentic_ipc_lifecycle::tasks::task_write_announce::SenderPage;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_shared_types::{
     BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState, Number,
     TaskDetailHost, ipc,

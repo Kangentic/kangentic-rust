@@ -8,9 +8,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::wsl_distro::{WslDistroFacts, WslDistros};
 use kangentic_config::config::app_config;
 use kangentic_ipc_handlers::main_thread::MainThread;
-use kangentic_ipc_lifecycle::app::Failure;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::Distros;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
+use kangentic_ipc_task_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::Distros;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use tokio::sync::oneshot;
 
 use super::GitSide;

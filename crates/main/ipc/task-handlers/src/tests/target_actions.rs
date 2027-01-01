@@ -11,7 +11,7 @@ use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
 use kangentic_analytics::outside::{Clock as AnalyticsClock, SystemFiles};
-use kangentic_app_access::{
+use kangentic_app_traits::{
     Announcements, PartError, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_automations::app::{
@@ -21,7 +21,7 @@ use kangentic_automations::app::{
 use kangentic_automations::{AutomationAgent, BackgroundCalls};
 use kangentic_db_repositories::RecordBackgroundCallInput;
 use kangentic_git_worktrees::worktrees::Worktrees;
-use kangentic_ipc_lifecycle::projects::hide_project::PullRequestRefresh;
+use kangentic_ipc_task_lifecycle::projects::hide_project::PullRequestRefresh;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_pr::agent_delivery::AgentDelivery;
 use kangentic_pr::git_actions::action_target::{

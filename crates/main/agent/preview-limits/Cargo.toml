@@ -1,5 +1,5 @@
 [package]
-name = "kangentic-agent-preview"
+name = "kangentic-agent-preview-limits"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

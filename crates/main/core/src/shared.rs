@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_automations::app::ErrorFacts;
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
 use kangentic_automations::turn_end::{
@@ -31,17 +31,17 @@ use kangentic_ipc_handlers::register_all::ipc_context::{AppWindow, IpcContext};
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_handlers::register_all::send_to_renderer::Renderer;
 use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_ipc_lifecycle::agents::agent_spawn::OpenBoard;
-use kangentic_ipc_lifecycle::app::{AppState, Failure, MainWindow, OpenProject};
-use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
-use kangentic_ipc_lifecycle::tasks::task_write_announce::{
-    BoardEvents, TaskBoardChange, TaskWriteAnnouncer,
-};
-use kangentic_ipc_lifecycle::worktrees::default_base_branch::resolve_project_default_base_branch;
 use kangentic_ipc_session_handlers::task_parts::BulkDeletePage;
 use kangentic_ipc_task_handlers::projects::{ProjectWindow, ShownProject};
 use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::OpenBoard;
+use kangentic_ipc_task_lifecycle::app::{AppState, Failure, MainWindow, OpenProject};
+use kangentic_ipc_task_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{
+    BoardEvents, TaskBoardChange, TaskWriteAnnouncer,
+};
+use kangentic_ipc_task_lifecycle::worktrees::default_base_branch::resolve_project_default_base_branch;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_pop_out::PopOutWindowManager;
 use kangentic_pr::linking::ProjectContext;
@@ -294,7 +294,7 @@ fn told(error: &(dyn Error + 'static)) -> PartError {
     caught(error).into()
 }
 
-impl kangentic_app_access::ProjectDatabases for AppProjects {
+impl kangentic_app_traits::ProjectDatabases for AppProjects {
     fn with_existing(
         &self,
         project_id: &str,
@@ -319,7 +319,7 @@ impl kangentic_app_access::ProjectDatabases for AppProjects {
     }
 }
 
-impl kangentic_app_access::Projects for AppProjects {
+impl kangentic_app_traits::Projects for AppProjects {
     fn get(&self, project_id: &str) -> std::result::Result<Option<Project>, PartError> {
         Projects::get(self, project_id).map_err(|error| told(&error))
     }
@@ -377,7 +377,7 @@ impl OpenBoard for AppSettings {
     }
 }
 
-impl kangentic_app_access::Settings for AppSettings {
+impl kangentic_app_traits::Settings for AppSettings {
     fn load(&self) -> AppConfig {
         app_config(&self.configs.load())
     }
@@ -482,7 +482,7 @@ impl Announcer {
     }
 }
 
-impl kangentic_app_access::Announcements for Announcer {
+impl kangentic_app_traits::Announcements for Announcer {
     fn send_to_renderer(&self, channel: &str, arguments: &[Value]) {
         self.pushes.send_on(channel, arguments);
     }

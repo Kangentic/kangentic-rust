@@ -19,7 +19,7 @@ use kangentic_agent_launch::launch::{
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::design_agent::{
     DesignAgentParts, DesignAgentStarter, DesignAgents, StartWaits,
 };

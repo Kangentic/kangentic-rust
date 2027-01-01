@@ -46,7 +46,7 @@ use super::design_agent_usage::DesignAgentUsage;
 use super::design_guide_delivery::DesignGuideDeliveries;
 use super::outside::{DesignAgentHost, DesignerSessions, Designers, ServedBuilds, SpawnPlaces};
 use crate::lock;
-use kangentic_app_access::{PartError, ProjectDatabases, Projects, Settings};
+use kangentic_app_traits::{PartError, ProjectDatabases, Projects, Settings};
 
 /// How often the agents that nobody needs are looked for.
 pub const CLOSED_CHECK: Duration = Duration::from_secs(60);

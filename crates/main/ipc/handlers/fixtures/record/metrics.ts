@@ -8,8 +8,8 @@ import { retrievalClient } from '../../../../../../src/main/retrieval/retrieval-
 import type { SessionManager } from '../../../../../../src/main/pty/session-manager';
 import { forgetWorkflowAgentEffort, recordWorkflowAgentEffort } from '../../../../../../src/main/workflows/workflow-agent-effort';
 import type { Session } from '../../../../../../src/shared/types';
-import { session } from '../../../lifecycle/fixtures/record/small';
-import { contextOf, Fake, openDatabases, type World } from '../../../lifecycle/fixtures/record/world';
+import { session } from '../../../task-lifecycle/fixtures/record/small';
+import { contextOf, Fake, openDatabases, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { row, session as sessionRow, task as taskRow } from '../../../../db/repositories/fixtures/record/harness';
 

@@ -16,11 +16,11 @@ use kangentic_config::config::ConfigManager;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::BacklogRepository;
-use kangentic_ipc_lifecycle::agents::agent_spawn::{AgentSpawns, SpawnRequest};
-use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{CleanupOptions, ProjectOfTask};
-use kangentic_ipc_lifecycle::cleanup::task_delete::TaskDeletion;
-use kangentic_ipc_lifecycle::worktrees::task_git::{
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::{AgentSpawns, SpawnRequest};
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{CleanupOptions, ProjectOfTask};
+use kangentic_ipc_task_lifecycle::cleanup::task_delete::TaskDeletion;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::{
     CheckoutOptions, EnsureOptions, SharedTask, TaskGit,
 };
 use kangentic_pr::linking::{LinkPrOptions, PrLinks};

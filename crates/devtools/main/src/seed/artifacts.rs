@@ -5,7 +5,7 @@ use std::sync::Arc;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::error::Result as ArtifactResult;
 use kangentic_artifacts::files::source_files::read_local_source;
 use kangentic_artifacts::originals::brought::{FileTransfer, original_from_path};

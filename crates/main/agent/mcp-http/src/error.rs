@@ -1,7 +1,7 @@
 //! Why a tool could not answer.
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_database::DatabaseError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};

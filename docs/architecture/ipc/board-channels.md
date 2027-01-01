@@ -8,7 +8,7 @@ sources:
     title: IPC channel constants
   - resource: crates/shared/window-api/src/messages/table.rs
     title: Every message with its kind, parameters and answer
-  - resource: crates/main/ipc/lifecycle/src/cleanup/task_delete.rs
+  - resource: crates/main/ipc/task-lifecycle/src/cleanup/task_delete.rs
     title: The task delete TASK_DELETE and a workflow delete share
   - resource: crates/main/artifacts/src/publish.rs
     title: Each window's Publish buttons, which artifacts:showPublishButtons reports and artifacts:publishEnded reads
@@ -18,9 +18,9 @@ sources:
     title: Answers project:pausedTasks and pushes project:pausedTasksChanged
   - resource: crates/main/config/src/paused_tasks.rs
     title: Builds each project's paused cards from the session registry and its rows
-  - resource: crates/main/ipc/lifecycle/src/projects/project_create.rs
+  - resource: crates/main/ipc/task-lifecycle/src/projects/project_create.rs
     title: The create steps behind project:create and a folder opened for the first time
-  - resource: crates/main/ipc/lifecycle/src/projects/project_list_changed.rs
+  - resource: crates/main/ipc/task-lifecycle/src/projects/project_list_changed.rs
     title: What pushes project:listChanged
   - resource: crates/main/ipc/task-handlers/src/local_artifacts.rs
     title: The local artifact channels

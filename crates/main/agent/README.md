@@ -8,7 +8,7 @@ Everything about the command line programs that do the work: Claude Code, Codex,
 - `core` has the list of agents, their conversations, the server that agents connect to, and `agent-hook`, the small program that an agent's hooks call.
 - `mcp-http` describes the tools an agent can call, and `commands` does what they say.
 - `bridge` hands one adapter to the terminals, the starts and the messages, each in the form it asks for.
-- `preview` picks the agent that a preview starts, and `absent` stands in for the agents where none may start.
+- `preview-limits` picks the agent that a preview starts, and `no-agents` stands in for the agents where none may start.
 
 Only `adapters`, `bridge`, `common`, `core` and `launch` may know an agent by its name. All other code, `mcp-http` and `commands` included, asks an adapter what it can do. A test
 holds that (`crates/app/tests/rules.rs`).

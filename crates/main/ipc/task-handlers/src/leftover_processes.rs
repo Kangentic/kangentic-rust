@@ -9,10 +9,10 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_git_worktrees::removal::worktree_removal::WorktreeRemovalCaller;
-use kangentic_ipc_lifecycle::cleanup::leftover_process_reports::{
+use kangentic_ipc_task_lifecycle::cleanup::leftover_process_reports::{
     LeftoverProcessReports, RETAINED_PROCESS_IDS, ReportedIdentity,
 };
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{DoneRetry, TaskCleanup};
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{DoneRetry, TaskCleanup};
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessReport, LeftoverStopOutcome, LeftoverStopSettled, Number,

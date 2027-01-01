@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_automations::AbortController;
-use kangentic_ipc_lifecycle::agents::agent_spawn::ResumeControllers;
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::ResumeControllers;
 
 #[derive(Debug, Default)]
 struct Running {

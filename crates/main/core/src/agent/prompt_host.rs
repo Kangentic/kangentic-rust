@@ -23,7 +23,7 @@ use crate::outside::Log;
 use crate::remote::hosts::HostsLater;
 use crate::shared::{AppProjects, AppSettings};
 use crate::workflows::WorkflowsLater;
-use kangentic_pty_live::typing::Later;
+use kangentic_pty_session_access::typing::Later;
 
 /// See the module.
 #[derive(Clone)]

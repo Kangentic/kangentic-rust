@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use jiff::Timestamp;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::originals::pane::CallerBrowser;
 use kangentic_artifacts::page::browser::{AgentBrowser, HiddenPages};
 use kangentic_artifacts::page::live_page::{

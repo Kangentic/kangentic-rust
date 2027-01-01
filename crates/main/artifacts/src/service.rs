@@ -25,7 +25,7 @@ use crate::files::local::{LocalArtifactFs, LocalDisk};
 use crate::listeners::Listeners;
 use crate::lock;
 use crate::store::{LocalArtifactStore, WriteTurns};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// Where the files of a project are.
 #[derive(Clone)]

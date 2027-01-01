@@ -7,7 +7,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::logs::project_log::carry_project_log;

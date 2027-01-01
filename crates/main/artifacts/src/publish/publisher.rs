@@ -30,7 +30,7 @@ use crate::delivery::messages::build_publish_message;
 use crate::error::{Result, refused};
 use crate::lock;
 use crate::store::LocalArtifactStore;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// With no link and no turn end by then, the agent is stuck, or it answered where nobody reads.
 pub const PUBLISH_DEADLINE: Duration = Duration::from_mins(10);

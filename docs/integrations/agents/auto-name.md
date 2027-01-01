@@ -49,7 +49,7 @@ Implementations live next to each adapter. The run's `cwd` is the shared answer 
 
 ## Configuration knobs
 
-- `autoNameAskedTaskIds` (a list of task ids) - persisted "don't re-ask" set, drained when a task is deleted (`drain_auto_name_asked_ids` in `crates/main/ipc/lifecycle/src/cleanup/task_delete.rs`, reached from the single delete, a workflow delete's never-started deletions, and the bulk delete handler in `task_crud.rs`).
+- `autoNameAskedTaskIds` (a list of task ids) - persisted "don't re-ask" set, drained when a task is deleted (`drain_auto_name_asked_ids` in `crates/main/ipc/task-lifecycle/src/cleanup/task_delete.rs`, reached from the single delete, a workflow delete's never-started deletions, and the bulk delete handler in `task_crud.rs`).
 - `autoNameRateLimitPerHour` (default 60, 0 disables) - sliding-window cap on summarize CLI calls per hour. One window is shared by task titles (`agent:summarize`) and Command Terminal names (`crates/main/agent/launch/src/launch/summarize_slots.rs`).
 
 ## Verification

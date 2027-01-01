@@ -16,7 +16,7 @@ use kangentic_agent_core::project_context::{
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::request::context::{CallFacts, CommandResponse};
-use kangentic_app_access::{Announcements, PartError, Projects, Settings};
+use kangentic_app_traits::{Announcements, PartError, Projects, Settings};
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PrunedReferences, Values};

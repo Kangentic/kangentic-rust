@@ -10,7 +10,7 @@ use kangentic_agent_launch::running_work::{
     APPROVAL_READ_WAIT, ConversationAgent, ConversationFacts, ConversationSessions,
 };
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::design_guide_delivery::{
     DesignGuideDeliveries, GuideConversation, configured_design_guide,
 };
@@ -56,7 +56,7 @@ impl Rig {
         );
         let asked = sessions.clone();
         let conversation_of = move |session_id: &str| {
-            use kangentic_app_access::Sessions as _;
+            use kangentic_app_traits::Sessions as _;
             let session = asked.get(session_id);
             let session = session.ok_or_else(|| Caught::named("Error", "no adapter"))?;
             Ok(conversation(session.agent_session_id.as_deref(), true))

@@ -32,7 +32,7 @@ use kangentic_git_worktrees::git::remote_worktree::{
 use kangentic_git_worktrees::state::task_changes::{
     TASK_CHANGES_MAX_COMMITS, TaskChangesResolution, TaskChangesResolveInput,
 };
-use kangentic_ipc_lifecycle::tasks::task_report::{KnowledgeLimits, ReadTaskKnowledge};
+use kangentic_ipc_task_lifecycle::tasks::task_report::{KnowledgeLimits, ReadTaskKnowledge};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_retrieval_index::worker::calls::{CallTimeout, RetrievalCalls, call};
 use kangentic_shared_types::{

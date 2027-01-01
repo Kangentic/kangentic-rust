@@ -88,9 +88,9 @@ import { registerWorkflowEngine } from '../../../../../../src/main/workflows/wor
 import { isRunningWorkflowStepTask, workflowOfTask } from '../../../../../../src/main/workflows/workflow-home';
 import { IPC } from '../../../../../../src/shared/ipc-channels';
 import { DEFAULT_CONFIG } from '../../../../../../src/shared/types';
-import { Fake, replace, reportsTo, type World } from '../../../lifecycle/fixtures/record/world';
+import { Fake, replace, reportsTo, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
-import { session } from '../../../lifecycle/fixtures/record/small';
+import { session } from '../../../task-lifecycle/fixtures/record/small';
 import { task as card } from '../../../../automations/fixtures/record/values';
 import { provideElectron } from './electron';
 

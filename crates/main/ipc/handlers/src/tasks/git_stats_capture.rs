@@ -22,9 +22,9 @@ use kangentic_git_core::process::git_command_error::{GitCommandError, GitFailure
 use kangentic_git_core::process::git_read_queue::GitReadPriority;
 use kangentic_git_core::process::remote_git::RemoteGitUnavailableError;
 use kangentic_git_core::{Git, GitError};
-use kangentic_ipc_lifecycle::agents::agent_spawn::OpenBoard;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::ChurnReads;
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::OpenBoard;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::ChurnReads;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, PRState, SessionRecord, Task};
 use kangentic_workflows::agent::agent_app::Settings;

@@ -1,6 +1,6 @@
 //! `handleArtifactKit`: the app's styles and markup, for a drawing that looks like it.
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::drawing_folder::agent_run_folder_for;
 use kangentic_artifacts::design_kit::{
     FRAGMENT_NAME, KitBuild, KitCapture, KitKey, KitPick, KitSource, choose_kit_to_copy,

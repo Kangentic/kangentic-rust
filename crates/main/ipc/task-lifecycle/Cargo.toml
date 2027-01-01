@@ -1,5 +1,5 @@
 [package]
-name = "kangentic-ipc-lifecycle"
+name = "kangentic-ipc-task-lifecycle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -84,7 +84,7 @@ kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-agent-mcp-http.workspace = true
 kangentic-analytics.workspace = true
-kangentic-app-access.workspace = true
+kangentic-app-traits.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
 kangentic-browser-sessions.workspace = true

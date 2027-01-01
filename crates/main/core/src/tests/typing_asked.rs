@@ -28,7 +28,7 @@ use tokio::task::LocalSet;
 use tokio_util::sync::CancellationToken;
 
 use super::*;
-use kangentic_pty_live::typing::LiveKeys;
+use kangentic_pty_session_access::typing::LiveKeys;
 
 /// Every session runs and is in the middle of a turn, but for the one named `gone`.
 struct BusySessions;

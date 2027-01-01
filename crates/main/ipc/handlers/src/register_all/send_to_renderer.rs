@@ -1,7 +1,7 @@
 //! `send-to-renderer.ts`: tells a window something, and writes that down in the log of messages.
 
 use kangentic_diagnostics::logs::ipc_recorder::IpcRecorder;
-use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::app::Failure;
 use serde_json::Value;
 
 /// A window that messages are sent to.

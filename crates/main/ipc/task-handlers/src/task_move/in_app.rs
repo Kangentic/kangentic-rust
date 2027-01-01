@@ -1,4 +1,4 @@
-//! What a move asks of `kangentic-ipc-lifecycle` and of the worktrees, behind the traits of `outside.rs`.
+//! What a move asks of `kangentic-ipc-task-lifecycle` and of the worktrees, behind the traits of `outside.rs`.
 
 use std::time::Duration;
 
@@ -11,22 +11,24 @@ use kangentic_git_worktrees::git::remote_worktree::WorktreeOwner;
 use kangentic_git_worktrees::removal::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
 };
-use kangentic_ipc_lifecycle::agents::agent_spawn::{
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::{
     EarlyLauncher, RowOptions, SettingsLane, SpawnRequest, resolve_init_script_mode,
     setup_still_running_for,
 };
-use kangentic_ipc_lifecycle::agents::spawn_failure::report_move_spawn_failure;
-use kangentic_ipc_lifecycle::cleanup::reap_verdict::ReapVerdict;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::ReapCaller;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::report_move_spawn_failure;
+use kangentic_ipc_task_lifecycle::cleanup::reap_verdict::ReapVerdict;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{
     CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, ProjectOfTask, ReapOptions, TaskCleanup,
     WorktreeDeletion,
 };
-use kangentic_ipc_lifecycle::messages::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
-use kangentic_ipc_lifecycle::worktrees::task_git::outside::{
+use kangentic_ipc_task_lifecycle::messages::auto_command_outcome::{
+    AutoCommandOutcomes, MessagedTask,
+};
+use kangentic_ipc_task_lifecycle::worktrees::task_git::outside::{
     EarlyStart, LockRequest, TaskWorktrees,
 };
-use kangentic_ipc_lifecycle::worktrees::task_git::{
+use kangentic_ipc_task_lifecycle::worktrees::task_git::{
     CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask,
 };
 use kangentic_shared_types::{LaunchStartPath, Swimlane, Task};

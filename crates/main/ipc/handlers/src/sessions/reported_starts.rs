@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_lifecycle::agents::spawn_failure::spawn_failure_of;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::spawn_failure_of;
 use kangentic_workflows::WorkflowError;
 
 use crate::register_all::messages::caught;
@@ -96,8 +96,8 @@ impl ReportedStarts {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_ipc_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
     use kangentic_ipc_task_handlers::task_move::workflow_error_of;
+    use kangentic_ipc_task_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
 
     use super::*;
     use crate::app::Failure;

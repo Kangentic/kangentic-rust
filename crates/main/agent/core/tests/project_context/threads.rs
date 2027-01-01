@@ -16,7 +16,7 @@ use kangentic_agent_mcp_http::request::context::{
     Answering, CallFacts, CommandContext, CommandResponse,
 };
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::{PartError, Projects};
+use kangentic_app_traits::{PartError, Projects};
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;

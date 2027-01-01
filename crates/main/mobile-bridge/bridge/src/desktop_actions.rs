@@ -20,14 +20,14 @@ use kangentic_analytics::outside::BoxError;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use kangentic_git_worktrees::git::local_only_commits::LocalBranch;
 use kangentic_ipc_handlers::command_terminals::{CommandTerminals, StartCommandTerminalInput};
-use kangentic_ipc_lifecycle::app::OpenProject;
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_history::CommandTerminalHistory;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_ipc_task_handlers::app::Failure;
 use kangentic_ipc_task_handlers::git::git_diff::{GitDiffMessages, ProbeOptions};
 use kangentic_ipc_task_handlers::sessions::session_pause::{PauseOptions, SessionPauses};
 use kangentic_ipc_task_handlers::sessions::session_start::{self, SessionStarts, TaskOpen};
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
+use kangentic_ipc_task_lifecycle::app::OpenProject;
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_history::CommandTerminalHistory;
 use kangentic_mobile_bridge_relay::uploads::paste::{
     PastePlace, PasteSessions, Pasting, SessionPathContext,
 };

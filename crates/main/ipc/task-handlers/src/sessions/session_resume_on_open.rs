@@ -6,7 +6,9 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_ipc_lifecycle::agents::idle_pause_lift::{WorkflowHolds, is_liftable_idle_pause};
+use kangentic_ipc_task_lifecycle::agents::idle_pause_lift::{
+    WorkflowHolds, is_liftable_idle_pause,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{LaunchStartPath, Task};
 

@@ -4,7 +4,7 @@ title: Board basics
 description: "First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar, announcements, the status bar and the npx kangentic CLI."
 tags: [board, sidebar, search, columns]
 sources:
-  - resource: crates/main/ipc/lifecycle/src/projects/project_setup.rs
+  - resource: crates/main/ipc/task-lifecycle/src/projects/project_setup.rs
   - resource: crates/renderer/components/conversation/src/layout/welcome_screen.rs
   - resource: crates/renderer/components/conversation/src/layout/welcome_readiness.rs
   - resource: crates/renderer/components/workflows/src/search_palette.rs

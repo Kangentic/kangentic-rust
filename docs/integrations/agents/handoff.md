@@ -6,7 +6,7 @@ tags: [handoff, agents, session-history, transcripts]
 sources:
   - resource: crates/main/agent/adapters/codex/src/handoff/session_history_reference.rs
   - resource: crates/main/agent/adapters/codex/src/handoff/transcript_cleanup.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/agent_spawn/handoff.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/agent_spawn/handoff.rs
   - resource: crates/main/db/repositories/src/handoffs.rs
   - resource: crates/main/db/database/src/schema.rs
     title: handoffs table

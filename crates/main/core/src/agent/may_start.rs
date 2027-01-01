@@ -10,8 +10,8 @@ use kangentic_pty_lifecycle::spawn::start_gate::StartGate;
 use kangentic_run_guard::{NotInAPreview, NotTheTestBox, PreviewJob, RunGuard, TestBox};
 
 use super::agents::home_folder;
-use kangentic_agent_preview::agents::{PreviewAgents, mock_agent};
-use kangentic_agent_preview::programs::PreviewGate;
+use kangentic_agent_preview_limits::agents::{PreviewAgents, mock_agent};
+use kangentic_agent_preview_limits::programs::PreviewGate;
 
 /// See the module. A copy is the same one.
 #[derive(Debug, Clone, Copy)]

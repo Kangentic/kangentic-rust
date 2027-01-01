@@ -48,7 +48,7 @@ const OF_THE_WINDOW: [&str; 14] = [
     "crates/shared/app-link/src/window_arguments",
     "crates/main/window-link/",
     // The folder of the browser, and the panes of a window that WebKit draws.
-    "crates/main/browser/shown-panes/src/without_windows",
+    "crates/main/browser/window-panes/src/without_windows",
     // And `windows.rs`.
     "crates/main/startup/src/windows",
     "crates/main/browser/app-window/",
@@ -254,7 +254,7 @@ mod tests {
             ("crates/main/core/src/startup/quit.rs", Core),
             ("crates/main/core/src/lib.rs", Core),
             (
-                "crates/main/browser/shown-panes/src/without_windows.rs",
+                "crates/main/browser/window-panes/src/without_windows.rs",
                 Window,
             ),
             ("crates/app/src/tooling/preview.rs", Preview),

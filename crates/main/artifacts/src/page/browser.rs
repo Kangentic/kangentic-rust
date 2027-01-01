@@ -16,7 +16,7 @@ use crate::page::live_page::{
     StillPage, StillPages, StillWork,
 };
 use crate::pictures::picture_size::{PictureCrop, PictureSize};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 pub use caller::AgentBrowser;
 pub use files::DriverFiles;

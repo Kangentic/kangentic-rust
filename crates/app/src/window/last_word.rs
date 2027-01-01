@@ -5,7 +5,7 @@
 //! the page, and the window goes when the core has read what the page then sent.
 //!
 //! The browser pages in the window would go with it too. They are brought to the main window first, out of sight, where
-//! the core gives one to its owner's next pane or closes it (`crates/main/browser/shown-panes/src/shown.rs`).
+//! the core gives one to its owner's next pane or closes it (`crates/main/browser/window-panes/src/shown.rs`).
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};

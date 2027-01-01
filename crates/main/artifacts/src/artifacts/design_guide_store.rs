@@ -14,7 +14,7 @@ use kangentic_shared_types::{
 use serde_json::{Value, json};
 
 use crate::lock;
-use kangentic_app_access::{Announcements, PartError, Settings};
+use kangentic_app_traits::{Announcements, PartError, Settings};
 
 /// A list of changes, or `None` when one of them is none.
 fn changes_in(edit: &Value, member: &str) -> Option<Vec<DesignGuideChange>> {

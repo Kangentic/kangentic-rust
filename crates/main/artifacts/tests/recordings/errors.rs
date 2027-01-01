@@ -3,7 +3,7 @@
 
 use std::io;
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_error_reporting::handled_error_copy::ErrorCode;
 use kangentic_error_reporting::refusal::RefusalError;

@@ -1,19 +1,21 @@
-//! What this crate asks of the rest of the app. What `kangentic-ipc-lifecycle` and the crates below it already ask
+//! What this crate asks of the rest of the app. What `kangentic-ipc-task-lifecycle` and the crates below it already ask
 //! of the same parts is taken from there, so this is the one place that names it.
 
 use futures_util::StreamExt as _;
 use futures_util::future::{LocalBoxFuture, ready};
 use futures_util::stream::FuturesUnordered;
 pub use kangentic_activity_tracking::Timers;
-pub use kangentic_ipc_lifecycle::app::{
+pub use kangentic_ipc_task_lifecycle::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, McpConnection, OpenProject, Reports,
     SessionPathContext, Sessions, ToolServer,
 };
-// The stand-ins of a start, which the tests take from `kangentic-ipc-lifecycle`, name these here.
+// The stand-ins of a start, which the tests take from `kangentic-ipc-task-lifecycle`, name these here.
 #[cfg(test)]
-pub(crate) use kangentic_ipc_lifecycle::app::{Agents, BackgroundStopper, ServiceAgent};
-pub use kangentic_ipc_lifecycle::projects::project_repos::{ProjectContext, ProjectRepos, Repos};
-pub use kangentic_ipc_lifecycle::tasks::task_write_announce::{
+pub(crate) use kangentic_ipc_task_lifecycle::app::{Agents, BackgroundStopper, ServiceAgent};
+pub use kangentic_ipc_task_lifecycle::projects::project_repos::{
+    ProjectContext, ProjectRepos, Repos,
+};
+pub use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_shared_types::{Project, Session, SuspendedBy, Task};

@@ -10,10 +10,12 @@ use kangentic_git_worktrees::git::remote_worktree::worktree_owner_of;
 use kangentic_git_worktrees::removal::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
 };
-use kangentic_ipc_lifecycle::cleanup::session_folders::remove_session_folders;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{ReapCaller, WorktreeRemover};
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{ReapOptions, TaskCleanup};
-use kangentic_ipc_lifecycle::worktrees::task_git::outside::{Held, LockRequest, TaskWorktrees};
+use kangentic_ipc_task_lifecycle::cleanup::session_folders::remove_session_folders;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::{ReapCaller, WorktreeRemover};
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{ReapOptions, TaskCleanup};
+use kangentic_ipc_task_lifecycle::worktrees::task_git::outside::{
+    Held, LockRequest, TaskWorktrees,
+};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Task;

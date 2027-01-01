@@ -6,7 +6,7 @@ use kangentic_accounts::report::caught_of as caught_of_app;
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_config::config::BoardFileError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_git_core::GitError;

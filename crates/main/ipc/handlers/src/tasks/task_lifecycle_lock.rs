@@ -14,7 +14,7 @@ use std::task::{Context, Poll};
 
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
-use kangentic_ipc_lifecycle::app::{TaskLock, TaskLocks};
+use kangentic_ipc_task_lifecycle::app::{TaskLock, TaskLocks};
 use tokio::sync::oneshot;
 
 /// Those who wait for each task that is held, first in line first.

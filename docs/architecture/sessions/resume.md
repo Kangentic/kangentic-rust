@@ -12,13 +12,13 @@ sources:
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/resume_transcript.rs
     title: the two report-only facts about a transcript on disk
   - resource: crates/main/agent/launch/src/folders.rs
-  - resource: crates/main/ipc/lifecycle/src/projects/pending_conversation_expired.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/resume_miss.rs
+  - resource: crates/main/ipc/task-lifecycle/src/projects/pending_conversation_expired.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/resume_miss.rs
   - resource: crates/main/ipc/task-handlers/src/sessions/session_resume.rs
   - resource: crates/main/ipc/task-handlers/src/sessions/session_transcript_path.rs
     title: the two writers of the row's transcript path
   - resource: crates/main/ipc/task-handlers/src/sessions/session_resume_on_open.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/idle_pause_lift.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/idle_pause_lift.rs
     title: whether the owner's open or move lifts an idle pause
   - resource: crates/renderer/window-manager/src/persistence/restore_workspace.rs
     title: a switch back to a project resumes the tasks whose windows it restores
@@ -34,7 +34,7 @@ sources:
   - resource: crates/main/ipc/handlers/src/sessions/session_reconcile.rs
   - resource: crates/main/transition-engine/engine/src/spawn/spawn_progress.rs
   - resource: crates/main/automations/src/turn_end/recap.rs
-  - resource: crates/main/ipc/lifecycle/src/agents/idle_restart.rs
+  - resource: crates/main/ipc/task-lifecycle/src/agents/idle_restart.rs
     title: an idle settings restart keeps a recap's waiting message
   - resource: crates/main/transition-engine/engine/src/resume/resume_prompt_delivery.rs
   - resource: crates/main/transition-engine/engine/src/resume/return_recap.rs
@@ -46,7 +46,7 @@ sources:
     title: a queued record's promotion takes the never-ran mark off
   - resource: crates/main/transition-engine/engine/src/messages/owed_messages.rs
     title: the messages a queued start still has to type
-  - resource: crates/main/ipc/lifecycle/src/messages/owed_message_delivery.rs
+  - resource: crates/main/ipc/task-lifecycle/src/messages/owed_message_delivery.rs
     title: keeps them on the record, and types them at the next session
 ---
 # Resume
@@ -125,7 +125,7 @@ Resume, or a quit, lost it. Now the queued record keeps it too, in `owed_message
 message with its mode and its run log row. Held messages are left out, since they have rows of their
 own.
 
-`OwedMessages::owe_while_queued` (`crates/main/ipc/lifecycle/src/messages/owed_message_delivery.rs`) writes it
+`OwedMessages::owe_while_queued` (`crates/main/ipc/task-lifecycle/src/messages/owed_message_delivery.rs`) writes it
 when the message is sent, and the promotion clears it (`clear_queued_marks`). A Pause, a quit and a
 crash leave it. While the task is still in that column (`owed_messages_of`):
 
@@ -182,7 +182,7 @@ unlocked first, where most opens end with no log line, and again under the task 
 - No workflow recovery is armed or running, the same check the idle pause makes.
 
 The record, launch, workflow and recovery checks are `is_liftable_idle_pause`
-(`crates/main/ipc/lifecycle/src/agents/idle_pause_lift.rs`), which the owner's move shares (below). The
+(`crates/main/ipc/task-lifecycle/src/agents/idle_pause_lift.rs`), which the owner's move shares (below). The
 column check is the open's own, because a move IS the entry.
 
 **The owner's move resumes it too.** A move into a column that starts an agent ends an idle pause
@@ -602,7 +602,7 @@ tasks pays that wait once.
   for the recap's header and pointer gets no recap, and the pass runs on its own prompt.
 
 Once the new session exists, the core queues a notice for the task's project
-(`crates/main/ipc/lifecycle/src/projects/pending_conversation_expired.rs`) and pushes
+(`crates/main/ipc/task-lifecycle/src/projects/pending_conversation_expired.rs`) and pushes
 `task:conversationExpired`. Startup recovery does the same. The page never shows a toast from the
 push's own content. It takes the project's queue (`task:takeConversationExpired`), and it does so on
 the push when the push names the project on screen and whenever a project becomes current
@@ -925,7 +925,7 @@ cannot type past.
 
 Every caller types what comes back once the agent is ready:
 
-- `AgentSpawns::spawn` (`crates/main/ipc/lifecycle/src/agents/agent_spawn.rs`): the column's message or the
+- `AgentSpawns::spawn` (`crates/main/ipc/task-lifecycle/src/agents/agent_spawn.rs`): the column's message or the
   task's own command, a plan continuation, and a handoff pointer, with any held messages in the same
   delivery.
 - `SessionResumes::resume` (`crates/main/ipc/task-handlers/src/sessions/session_resume.rs`): the Resume

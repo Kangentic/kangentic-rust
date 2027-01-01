@@ -1,7 +1,7 @@
 //! The process that has the terminals. The core starts it, and it ends when the core does.
 //!
 //! It starts agents and ends processes, so it runs only where `core/src/agent/may_start.rs` lets it. The core has every program started
-//! here, so in a preview the list of what may start (`crates/main/agent/preview/src/programs.rs`) stands here too.
+//! here, so in a preview the list of what may start (`crates/main/agent/preview-limits/src/programs.rs`) stands here too.
 
 use std::process::ExitCode;
 

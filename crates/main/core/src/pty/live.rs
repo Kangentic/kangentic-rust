@@ -16,12 +16,12 @@ use kangentic_i18n::language;
 use kangentic_ipc_handlers::browser::captures::Captures;
 use kangentic_ipc_handlers::sessions::session_metrics::{TranscriptAgents, TranscriptReads};
 use kangentic_ipc_handlers::sessions::sessions_in_app::AppSessionManager;
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::{
-    BackgroundMessages, MessagesInBackground,
-};
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_ipc_session_handlers::sessions::in_app::AppTerminals;
 use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::{
+    BackgroundMessages, MessagesInBackground,
+};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_retrieval_index::shell_pane_service::ShellPaneService;
@@ -41,8 +41,10 @@ use crate::git::GitSide;
 use crate::log::Records;
 use crate::projects::NothingRuns;
 use crate::shared::{AppProjects, AppSettings};
-use kangentic_pty_live::sessions::{LiveSessions, SessionsAfar, stop_by_identity};
-use kangentic_pty_live::typing::{Later, LiveKeys, LivePasteErrors, LiveTyping, TypingParts};
+use kangentic_pty_session_access::sessions::{LiveSessions, SessionsAfar, stop_by_identity};
+use kangentic_pty_session_access::typing::{
+    Later, LiveKeys, LivePasteErrors, LiveTyping, TypingParts,
+};
 
 /// See the module.
 pub struct LiveAgents {

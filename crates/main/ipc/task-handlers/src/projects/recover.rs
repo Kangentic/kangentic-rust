@@ -10,8 +10,8 @@ use kangentic_db_repositories::SessionRepository;
 use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_diagnostics::logs::project_log::with_project_log;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::OwedDelivery;
-use kangentic_ipc_lifecycle::projects::recovery_report::RecoveryPass;
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::OwedDelivery;
+use kangentic_ipc_task_lifecycle::projects::recovery_report::RecoveryPass;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ConversationExpiredNotice, LaunchStartPath, Project};
 use kangentic_transition_engine_session_startup::{
