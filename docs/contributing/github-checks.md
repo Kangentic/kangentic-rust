@@ -13,6 +13,10 @@ sources:
   - resource: scripts/port-moves/watched.mjs
   - resource: scripts/port-moves/mac.mjs
   - resource: scripts/port-moves/old-app.mjs
+  - resource: scripts/port-moves/installed.mjs
+  - resource: scripts/port-moves/starts.mjs
+  - resource: scripts/port-moves/start-pictures.mjs
+  - resource: scripts/port-moves/file-cache.mjs
   - resource: .github/actions/rust-setup/action.yml
   - resource: scripts/port-ci.mjs
   - resource: scripts/port-ci/steps.mjs
@@ -188,7 +192,7 @@ mend a script that updates: it answers in about ten minutes, and a build takes o
 
 A trial with `-f starts=all` measures how long the installed app takes from its start to its board, beside 0.74.0, and updates nothing. Each program
 gets eight new computers with Windows, because only a computer that never ran the app shows its first start. The scripts switch on the virus scanner of Windows, which people have and GitHub switches off.
-`-f starts=pilot` takes two for each program, one with the scanner and one without. Give it `packages_of` too, or it builds all packages first. One job fills a board of 100 tasks, and the others open it: after the install, again, with nothing of it in the
+`-f starts=pilot` takes two for each program, one with the scanner and one without, and each of the two gets tables of its own. The system has to be `all` or `windows`. Give it `packages_of` too, or it builds all packages first. One job fills a board of 100 tasks, and the others open it: after the install, again, with nothing of it in the
 memory of Windows, after an install over it, and with a new data folder of its browser. No installed app says when its board shows, so the clock is the screen. The computers have no graphics card. So the
 numbers compare the two programs, and say nothing of how long a person waits. `gh run download` gets the numbers and the pictures, and
 `node scripts/port-moves/starts.mjs table <folder>` makes the tables.

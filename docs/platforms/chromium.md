@@ -50,7 +50,7 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
 - **The debugging protocol listens nowhere.** The feature `driven` of `crates/main/browser/chromium` can open a port for tests. The browser of a
   checkout has it, and `package` refuses such a browser.
 - **It asks for nothing by itself.** `SWITCHES` and `FEATURES_OFF` of `crates/main/browser/chromium/src/helper.rs` turn off what Chromium
-  sends without a page, and `QuietProfile` of `helper/page.rs` the look-up of a password. After a new version of Chromium play
+  sends without a page, and `ask_nothing_about_passwords` of `helper/page.rs` the look-up of a password, in each profile. After a new version of Chromium play
   `chromium_pane_check quiet`, because Chromium ignores a name it no longer knows.
 - **The app's page has the first profile,** `Default` in the folder `panes` of the data folder. Chromium makes that one at each start whether it is used or not, and a
   second one would make the start longer. No Browser pane has it, and it keeps no cookies. In a preview the page has the profile `kng-app`, which keeps them, because the server of the preview learns

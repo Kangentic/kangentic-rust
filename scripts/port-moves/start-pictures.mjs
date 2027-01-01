@@ -18,6 +18,8 @@ const MOST = 0.5;
 const STEP = 0.005;
 /** The screen went back when so much more than before was still to come. */
 const BACK = 0.05;
+/** Two starts of one program end on the same picture. More than this is another screen. */
+const OTHER_SCREEN = 0.1;
 
 /** The share of the pixels in `area` that two pictures do not have in common. The pictures are `width` pixels wide. */
 export function shareOfChange(one, other, width, { left, top, right, bottom }) {
@@ -96,16 +98,25 @@ export const KINDS = [
 ];
 export const PROGRAMS = [{ id: 'port', name: 'Rust app' }, { id: 'old', name: '0.74.0' }];
 
+/** Whether a start ended on the board that the others of its computer ended on. Any other one has no time. */
+export const hasTime = ({ failed, fromFirst = 0 }) => !failed && fromFirst <= OTHER_SCREEN;
+
 const whole = (value) => (value === null ? '' : String(Math.round(value)));
 
 /**
  * The tables of a run. `computers` are the results of `starts.mjs measure`, one for each computer. A computer that made one kind of start
- * several times counts with its middle one, so each computer has one voice.
+ * several times counts with its middle one, so each computer has one voice. Those with the virus scanner and those without it have tables
+ * of their own.
  */
 export function startTables(computers) {
+  const settings = [...new Set(computers.map(({ scannerIs }) => scannerIs))].sort();
+  return settings.flatMap((setting) => tablesOf(computers.filter(({ scannerIs }) => scannerIs === setting), settings.length > 1 ? `, scanner ${setting}` : ''));
+}
+
+function tablesOf(computers, which) {
   const of = (program) => computers.filter((one) => one.program === program);
   const middleOf = ({ starts }, kind, field) => {
-    const values = starts.filter((start) => start.kind === kind).map((start) => start[field]).filter(Number.isFinite);
+    const values = starts.filter((start) => start.kind === kind && hasTime(start)).map((start) => start[field]).filter(Number.isFinite);
     return median(values);
   };
   const cell = (program, kind, field) => {
@@ -114,7 +125,7 @@ export function startTables(computers) {
     return `**${whole(median(values))}** (${values.map(whole).join(', ')})`;
   };
   const table = (title, field) => [
-    `| ${title} | ${PROGRAMS.map(({ name }) => name).join(' | ')} |`, `|---|${PROGRAMS.map(() => '---|').join('')}`,
+    `| ${title}${which} | ${PROGRAMS.map(({ name }) => name).join(' | ')} |`, `|---|${PROGRAMS.map(() => '---|').join('')}`,
     ...KINDS.map(({ id, name }) => `| ${name} | ${PROGRAMS.map((program) => cell(program.id, id, field)).join(' | ')} |`), '',
   ];
   return [...table('The board shows, ms', 'board'), ...table('The window shows, ms', 'window'), ...table('Read from the disk until the board, MB', 'megabytes')];

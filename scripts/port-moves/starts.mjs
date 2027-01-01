@@ -32,7 +32,7 @@ import { tellLogs } from './feed.mjs';
 import { forgetFiles } from './file-cache.mjs';
 import { installedApp, only } from './installed.mjs';
 import { OLD_VERSION } from './old-app.mjs';
-import { areaOf, KINDS, pngOf, readStart, shareOfChange, startTables } from './start-pictures.mjs';
+import { areaOf, hasTime, KINDS, pngOf, readStart, shareOfChange, startTables } from './start-pictures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RESULTS = path.join(ROOT, 'dist', 'port-moves', 'starts');
@@ -44,8 +44,6 @@ const BETWEEN_LOOKS_MS = 15;
 /** The board is settled when so little changed for so long, and never before the first of these. */
 const [LEAST_MS, STILL_MS, LONGEST_MS] = [12_000, 5_000, 90_000];
 const STILL = 0.002;
-/** Two starts of one program end on the same picture. More than this is another screen. */
-const OTHER_SCREEN = 0.1;
 const QUIET_PERCENT = 10;
 const LATER_STARTS = 2;
 const COLD_STARTS = 3;
@@ -92,7 +90,13 @@ function tellWhy({ place }) {
 async function setScanner(isOn) {
   const before = scanner();
   say(`the scanner before: ${JSON.stringify(before)}`);
-  if (!isOn) return { before, after: before };
+  const after = isOn ? await switchScannerOn() : before;
+  // Its numbers would stand in the table of the other setting.
+  assert.ok([after.realTime, after.onAccess].every((is) => is === isOn), `the scanner is not ${isOn ? 'on' : 'off'}`);
+  return { before, after };
+}
+
+async function switchScannerOn() {
   try {
     powershell(`$left = @((Get-MpPreference).ExclusionPath | Where-Object { $_ }); if ($left.Count -gt 0) { Remove-MpPreference -ExclusionPath $left }
       Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false`);
@@ -102,7 +106,7 @@ async function setScanner(isOn) {
   }
   const after = scanner();
   say(`the scanner now: ${JSON.stringify(after)}`);
-  return { before, after };
+  return after;
 }
 
 /** How often the app has written that it gave up on its board. */
@@ -264,8 +268,11 @@ async function measure(program, scannerIs, board, folder, nextFolder) {
     throw error;
   }
   fs.writeFileSync(path.join(RESULTS, 'starts.json'), `${JSON.stringify(result, null, 2)}\n`);
-  const wrong = result.starts.filter(({ failed, fromFirst }) => failed || fromFirst > OTHER_SCREEN);
+  const wrong = result.starts.filter((start) => !hasTime(start));
   assert.deepEqual(wrong.map(({ name, failed, fromFirst }) => ({ name, failed, fromFirst })), [], 'these starts have no time');
+  // All of them could end on one screen that is no board. Each program says once by itself that its board was there.
+  if (isPort) assert.ok(result.starts.some(({ gaveUp, marks }) => gaveUp === 0 && 'core-services-start' in marks), 'no start said that its board can be used');
+  else assert.deepEqual(result.starts.filter(({ kind, page }) => kind === 'asked' && !Number.isFinite(page)).map(({ page }) => page), [], 'the page has no board');
   say(`all ${result.starts.length} starts are there`);
 }
 
@@ -275,7 +282,7 @@ function table(folder) {
   const computers = files.map((name) => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')));
   assert.ok(computers.length > 0, `no starts.json below ${folder}`);
   for (const { program, starts } of computers) {
-    const missing = KINDS.filter(({ id }) => !starts.some(({ kind }) => kind === id));
+    const missing = KINDS.filter(({ id }) => !starts.some((start) => start.kind === id && hasTime(start)));
     if (missing.length > 0) console.log(`A computer with ${program} has no ${missing.map(({ id }) => id).join(', ')}`);
   }
   console.log(startTables(computers).join('\n'));

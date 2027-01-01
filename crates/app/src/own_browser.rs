@@ -26,7 +26,8 @@ use crate::window_messages::Place;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-/// The profile of the app's own pages. It is the jar of no project, so nothing that cleans those up takes it.
+/// The profile of the app's own pages in a preview. An installed app's page has Chromium's first
+/// one. It is the jar of no project, so nothing that cleans those up takes it.
 const PROFILE: &str = "kng-app";
 
 /// The quality that the original asks for.
