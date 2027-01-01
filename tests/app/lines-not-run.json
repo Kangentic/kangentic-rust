@@ -434,6 +434,13 @@
     "reason": "The trait asks for it. Only `ArtifactLinks::link` asks this, and the core gives that one the sessions themselves (`of_links`) and not the part of the Design agent."
   },
   {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "Pulled::push_for_spawn",
+    "kind": "container",
+    "most": 9,
+    "reason": "It brings the files of a Design agent to a host before its start. Only a core that may start agents has such a start. The open line there is for files that an earlier step of the same start already gave up."
+  },
+  {
     "file": "crates/main/core/src/artifacts/design_store.rs",
     "function": "DesignApp::deliver",
     "kind": "container",
@@ -584,14 +591,14 @@
     "file": "crates/main/agent/no-agents/src/no_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
-    "most": 365,
+    "most": 389,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
     "file": "crates/main/agent/no-agents/src/no_design_agent.rs",
     "function": "*",
     "kind": "cannot-happen",
-    "most": 28,
+    "most": 41,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
@@ -621,6 +628,13 @@
     "kind": "library",
     "most": 13,
     "reason": "Only a window with a real browser hears these. What a crash of its page tells is Pushes::page_failed, which has a test."
+  },
+  {
+    "file": "crates/main/browser/window-panes/src/popups.rs",
+    "function": "Popups::open_outside",
+    "kind": "library",
+    "most": 7,
+    "reason": "Only a page in a real browser asks for it, from a pane that is out of sight. Which addresses may open, and what becomes of a failure, is open_external_window, which has tests in crates/main/startup."
   },
   {
     "file": "crates/main/browser/window-panes/src/shown.rs",
@@ -899,7 +913,7 @@
     "file": "crates/main/core/src/lib.rs",
     "function": "run",
     "kind": "container",
-    "most": 36,
+    "most": 40,
     "reason": "It is the whole life of the core's process, and takes the log and the panics of that process. running-agent starts the program and with it this. What it serves has tests here, which call serve. A second core on one folder is started there too. The open lines are for Windows, and for a core whose thread of the databases is gone."
   },
   {
@@ -6667,7 +6681,7 @@
     "file": "crates/main/window/src/waiting_window.rs",
     "function": "WaitingWindow::new",
     "kind": "other-system",
-    "most": 8,
+    "most": 14,
     "reason": "It starts the program of the app again for a window that waits. Only Windows has such windows, and that needs a real window on a screen. What it decides is tested with a stand-in for Outside."
   },
   {
@@ -7049,6 +7063,20 @@
     "reason": "Only the end of a removal that waited for a program calls it. What it makes of each end has a test here."
   },
   {
+    "file": "crates/main/pty/session-access/src/sessions.rs",
+    "function": "SessionsAfar::raw_scrollback",
+    "kind": "container",
+    "most": 12,
+    "reason": "It reads the text of a running terminal, and only a core that has terminals gets here. The open lines there are for a host of the terminals that fails while it is asked. What is read from sessions that are gone has a test here."
+  },
+  {
+    "file": "crates/main/pty/session-access/src/sessions.rs",
+    "function": "LiveSessions::read_pending_draft",
+    "kind": "container",
+    "most": 7,
+    "reason": "It asks a running terminal for the text that is typed and not sent. The update of a host program asks for it, and that needs a host and an agent."
+  },
+  {
     "file": "crates/main/pty/session-access/src/typing.rs",
     "function": "LiveTyping::write",
     "kind": "cannot-happen",
@@ -7114,9 +7142,9 @@
   {
     "file": "crates/main/core/src/artifacts/design_adapters.rs",
     "function": "Designer::create_session_id",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "The three lines are for an agent that makes no session of its own. `resolve_fresh_agent_session_id` asks only one that says it can, and that is read from the same agent."
+    "kind": "container",
+    "most": 11,
+    "reason": "Only a core that may start agents makes a session for a Design agent. Three lines are open there too, for an agent that makes no session of its own: `resolve_fresh_agent_session_id` asks only one that says it can, and that is read from the same agent."
   },
   {
     "file": "crates/main/core/src/artifacts/design_adapters.rs",
@@ -7299,5 +7327,26 @@
     "kind": "cannot-happen",
     "most": 3,
     "reason": "Windows has just said that the signature is whole, and such a one has an answer, a signer and a certificate. Without one the update has no signer and is refused."
+  },
+  {
+    "file": "crates/main/agent/commands/src/app/artifacts.rs",
+    "function": "NotesRelay::relay",
+    "kind": "container",
+    "most": 8,
+    "reason": "It hands the notes of a tool call to the relay, which has tests in crates/main/artifacts. Only a core that may start agents has a Design agent that takes them."
+  },
+  {
+    "file": "crates/main/ipc/task-lifecycle/src/projects/project_create.rs",
+    "function": "ProgramsOn::has",
+    "kind": "container",
+    "most": 2,
+    "reason": "It asks a connected host for a program. Only a core that may reach other computers has one, and no test there makes the first project on a host. What is chosen from the answer has tests in crates/main/artifacts/tests/design/artifact_links.rs, and the question to the host in crates/main/remote/hosts."
+  },
+  {
+    "file": "crates/renderer/artifact-page/src/main.rs",
+    "function": "main",
+    "kind": "page",
+    "most": 4,
+    "reason": "The program is for the browser. Started anywhere else it only says how to build it."
   }
 ]

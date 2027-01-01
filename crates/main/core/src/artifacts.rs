@@ -598,6 +598,16 @@ impl HeldOnTheDesk {
     }
 }
 
+/// The row that holds the message, or why none does. `None` is a desk that is gone.
+fn held_row(held: Option<Result<HoldOutcome>>) -> Result<String> {
+    match held {
+        Some(Ok(HoldOutcome::Held { row_id, .. })) => Ok(row_id),
+        Some(Ok(HoldOutcome::Refused { error })) => Err(PartError::Refused(error)),
+        Some(Err(error)) => Err(error),
+        None => Err(PartError::Refused("Kangentic is closing.".to_owned())),
+    }
+}
+
 impl store::HeldMessages for HeldOnTheDesk {
     fn hold(&self, held_for: &HeldFor, message: &str) -> Result<String> {
         let message = HoldTaskMessage {
@@ -611,12 +621,7 @@ impl store::HeldMessages for HeldOnTheDesk {
             let held = held.hold(&message, None);
             held.map_err(|error| PartError::from(caught(&*error)))
         });
-        match held {
-            Some(Ok(HoldOutcome::Held { row_id, .. })) => Ok(row_id),
-            Some(Ok(HoldOutcome::Refused { error })) => Err(PartError::Refused(error)),
-            Some(Err(error)) => Err(error),
-            None => Err(PartError::Refused("Kangentic is closing.".to_owned())),
-        }
+        held_row(held)
     }
 
     fn hand_over(&self, held_for: &HeldFor) {
@@ -711,6 +716,20 @@ mod tests {
         let refused = store::HeldMessages::hold(&held, &held_for, "Go on");
         assert_eq!(refused.unwrap_err().to_string(), "Kangentic is closing.");
         assert!(!store::HeldMessages::is_claimed(&held, "task", "row"));
+    }
+
+    /// Whoever sent the note reads why it was not kept.
+    #[test]
+    fn a_message_that_is_not_held_says_why() {
+        let refusal = "The task is in Done.";
+        let refused = HoldOutcome::Refused {
+            error: refusal.to_owned(),
+        };
+        let failure = PartError::Refused(refusal.to_owned());
+        for outcome in [Ok(refused), Err(failure)] {
+            let told = held_row(Some(outcome)).unwrap_err();
+            assert_eq!(told.to_string(), refusal);
+        }
     }
 
     #[tokio::test(start_paused = true)]
