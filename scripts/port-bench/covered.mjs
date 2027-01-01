@@ -26,7 +26,7 @@ import { bringUp, bringUpUnder, openCover, sendUnder } from './cover.mjs';
 import { BLOCK_COLORS, framesInASecond, turnMarks, waitForBoard } from './page-probes.mjs';
 import { playAgents } from './played-agents.mjs';
 import { preparePlayed } from './played-window.mjs';
-import { describeProgram, DRAWS_COVERED, homeFolders, KEEP_DRAWING, startProgram } from './programs.mjs';
+import { asUsersHaveIt, describeProgram, DRAWS_COVERED, homeFolders, startProgram } from './programs.mjs';
 import { DRAG_LANES } from './seed.mjs';
 import { stopCore } from './start.mjs';
 import { minimizeWindows, pictureOf, startWindow, windowStatesOf } from './system.mjs';
@@ -51,10 +51,6 @@ const UNTIL_REST_AGAIN_MS = 4000;
 const SETTLE_MS = 2500;
 const MOST_TRIES = 5;
 
-/** As a user starts it: without the switches that keep a covered window drawing. */
-const asUsersHaveIt = (program) => ({
-  ...program, argumentsFor: (home, port) => program.argumentsFor(home, port).filter((word) => !KEEP_DRAWING.includes(word)),
-});
 const variants = options.program.map(describeProgram).flatMap((program) => (program.kind === 'port'
   ? [{ label: 'Rust, draws on', program, draws: '1' }, { label: 'Rust', program, draws: '0' }]
   : [{ label: 'Electron 0.74.0, draws on', program, draws: null }, { label: 'Electron 0.74.0', program: asUsersHaveIt(program), draws: null }]));

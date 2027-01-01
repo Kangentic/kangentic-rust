@@ -10,7 +10,7 @@ import { sleep } from './cdp.mjs';
 import { gesturesOn } from './gestures.mjs';
 import { BLOCK_COLORS, installProbes, waitForBoard } from './page-probes.mjs';
 import { playAgents } from './played-agents.mjs';
-import { allowAgents, withPlayedTerminals } from './played-electron.mjs';
+import { allowAgents, FIRST_AGENT_MS, withPlayedTerminals } from './played-electron.mjs';
 import { startPlayedHost } from './played-host.mjs';
 import { describeProgram, homeFolders, liveDataFolders, refuseLiveFolder, startProgram } from './programs.mjs';
 import { copyHome, DRAG_LANES, seedHome } from './seed.mjs';
@@ -66,11 +66,6 @@ export async function inTurns(programs, rounds, run) {
   }
 }
 
-/** The most agents that one start of Electron gets here. */
-const MOST_AGENTS = 80;
-/** The first agent of a start has the app look for every kind of agent, and for some 20 s it answers late. */
-const FIRST_AGENT_MS = 20_000;
-
 /** Runs in the page: counts what the terminals print, as the script of the port's page does. */
 function countOutput() {
   window.__played = { pieces: [], bytes: 0 };
@@ -84,19 +79,20 @@ function countOutput() {
 async function inPlayedElectron({ program, home, seeded, logFile }, work) {
   const refreshMs = 1000 / displayRefreshRate();
   const { modeFile } = homeFolders(home);
-  allowAgents(home, MOST_AGENTS, { isPlayed: true });
+  const [homeLane, away] = DRAG_LANES;
+  const [dragged, , ...taskIds] = seeded.cards[homeLane];
+  allowAgents(home, taskIds.length, { isPlayed: true });
   fs.writeFileSync(modeFile, 'busy');
   const running = await startProgram(withPlayedTerminals(program), home, { logFile });
   const { page } = running;
   const { screen } = program;
   try {
     await page.evaluateWhenReady(waitForBoard, { card: screen.card, count: seeded.count, timeoutMs: 60_000 }, 90_000);
+    if (running.tookForeground()) throw new Error('its window took the keyboard');
     running.sendToBack();
     await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await page.evaluate(installProbes, { terminal: screen.terminal, colors: BLOCK_COLORS, refreshMs });
     await page.evaluate(countOutput);
-    const [homeLane, away] = DRAG_LANES;
-    const [dragged, , ...taskIds] = seeded.cards[homeLane];
     const openWindow = () => startWindow(() => running.root, running.options);
     const gestures = gesturesOn({ page, screen, refreshMs, openWindow });
     let started = 0;
@@ -150,7 +146,7 @@ export async function inPlayedWindow(opened, work) {
     // What the page still asks for once its board is there.
     await sleep(5000);
     // The terminal host of the app would be one of its processes, and this one stands for it.
-    const openWindow = () => startWindow(() => running.root, { ...running.options, alsoRoot: host?.pid ?? null });
+    const openWindow = () => startWindow(() => running.root, host ? { ...running.options, alsoRoot: host.pid } : running.options);
     const startAgents = async (count) => {
       await page.evaluate((total) => window.__played.start(total), count);
       await page.waitFor(({ tab, total }) => document.querySelectorAll(tab).length >= total, { tab: screen.terminalTab, total: count }, { what: `${count} terminals` });

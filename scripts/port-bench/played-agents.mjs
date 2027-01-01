@@ -125,12 +125,13 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
     }, 500);
   };
 
+  /** 120 by 30 is the size at which both apps start a terminal, and one that nobody looks at keeps it. */
   played.start = (count) => {
     while (agents.length < count) {
       const place = agents.length;
       const agent = {
         taskId: taskIds[place], sessionId: `00000000-0000-4000-8000-${String(place).padStart(12, '0')}`, terminal: FIRST_NUMBER + place,
-        color: 0, typed: '', step: 0, rows: 40, columns: 120, waiting: '', isDrawn: true, isSending: false, updates: null, number: null,
+        color: 0, typed: '', step: 0, rows: 30, columns: 120, waiting: '', isDrawn: true, isSending: false, updates: null, number: null,
       };
       agents.push(agent);
       byTerminal.set(agent.terminal, agent);

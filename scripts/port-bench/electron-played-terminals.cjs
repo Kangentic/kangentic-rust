@@ -16,7 +16,7 @@ const TOOL_CALL_MS = 5000;
 const TOOL_RUNS_MS = 500;
 const FLOOD_BYTES = 20 * 1024 * 1024;
 const PIECE_BYTES = 64 * 1024;
-/** Nobody's: no process of Windows has a number this high. */
+/** Nobody's: Windows gives out multiples of four, and these are none. */
 const FIRST_PID = 4_242_421;
 
 function readBusy() {

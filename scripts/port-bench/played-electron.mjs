@@ -9,6 +9,9 @@ import { homeFolders } from './programs.mjs';
 
 const PARTS = path.dirname(fileURLToPath(import.meta.url));
 
+/** The first agent of a start has the app look for every kind of agent, and for some 20 s it answers late. */
+export const FIRST_AGENT_MS = 20_000;
+
 /** The program that `describeProgram('electron-build')` gives, with such terminals. */
 export const withPlayedTerminals = (program) => ({
   ...program,
