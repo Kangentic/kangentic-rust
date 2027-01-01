@@ -154,6 +154,7 @@ const { values: { check, original: cloneArgument }, positionals: [recordArgument
   options: { check: { type: 'boolean', default: false }, original: { type: 'string' } },
 });
 if (!recordArgument) fail('name a record.ts file');
+if (cloneArgument === '') fail('--original names no folder');
 const recordFile = path.resolve(recordArgument);
 if (!fs.existsSync(recordFile)) fail(`${recordArgument} does not exist`);
 
@@ -190,6 +191,14 @@ const workFolder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 
 process.on('exit', () => fs.rmSync(workFolder, { recursive: true, force: true }));
 const bundle = path.join(workFolder, 'bundle.cjs');
 
+/** The file of the clone that an import means. The bundler's own `resolve` takes two seconds for each. */
+function fileOf(place) {
+  const [, name, suffix] = /^(.*?)(\?.*)?$/.exec(place);
+  const file = ['', '.tsx', '.ts', '.js', '.json', '/index.tsx', '/index.ts', '/index.js'].map((end) => path.join(original, name + end))
+    .find((one) => fs.statSync(one, { throwIfNoEntry: false })?.isFile());
+  return file ? { path: file, suffix } : { errors: [{ text: `${clone} has no ${name.replaceAll('\\', '/')}` }] };
+}
+
 const standInFolders = [path.dirname(recordFile), path.dirname(path.dirname(recordFile))].map((folder) => path.join(folder, 'stand-ins'));
 const replaced = new Set();
 const build = await esbuild.build({
@@ -206,9 +215,9 @@ const build = await esbuild.build({
     setup(builder) {
       // record.ts and its stand-ins name the original by its place in this repo, also when it is not in it any more.
       if (original !== root) {
-        builder.onResolve({ filter: /^(\.\.?[\\/]|\/|[A-Za-z]:[\\/])/ }, ({ path: name, resolveDir, kind }) => {
+        builder.onResolve({ filter: /^(\.\.?[\\/]|\/|[A-Za-z]:[\\/])/ }, ({ path: name, resolveDir }) => {
           const place = path.relative(root, path.resolve(resolveDir, name));
-          return isOriginal(place) ? builder.resolve(path.join(original, place).replaceAll('\\', '/'), { kind, resolveDir }) : undefined;
+          return isOriginal(place) ? fileOf(place) : undefined;
         });
       }
       // Vite reads `x.svg?raw` as the text of the file, and `x?worker` as a class that starts it.
@@ -236,7 +245,12 @@ const build = await esbuild.build({
     },
   }],
 }).catch((error) => fail(`cannot bundle ${recordArgument}: ${error.message}`));
-const sources = Object.keys(build.metafile.inputs).map((file) => path.relative(original, path.resolve(root, file)).replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file) && !replaced.has(file)).sort();
+const inputs = Object.keys(build.metafile.inputs).map((file) => path.resolve(root, file));
+// A clone that somebody works in has libraries too, maybe in other versions, and the bundler looks there first.
+const libraries = clone && fs.realpathSync.native(path.join(root, 'node_modules')) + path.sep;
+const foreign = clone && inputs.find((file) => /[\\/]node_modules[\\/]/.test(file) && !file.startsWith(libraries));
+if (foreign) fail(`${foreign} is no library of this repo. Take a clone with no node_modules in it or above it`);
+const sources = inputs.map((file) => path.relative(original, file).replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file) && !replaced.has(file)).sort();
 
 // Windows works out a path like `/Users/dev` or `C:` from the current folder. So that is one folder for every checkout, also for one
 // on another drive. It is the folder of Windows, because the recordings need one on C: that is not its root.
