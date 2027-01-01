@@ -35,6 +35,7 @@ pub const FILE: File = File::free(&[
         "the line of the edge is thicker over a light board than over a dark one",
         edge_over_boards,
     ),
+    ("a PDF has the edge over it, and no dots", edge_over_a_pdf),
 ]);
 
 const ORIGIN: &str = "http://artifact-host.invalid";
@@ -61,7 +62,8 @@ fn answer(folder: &Path, board: &str, route: Route) {
         (kind, std::fs::read(folder.join(name)).ok())
     } else if path.ends_with("/canvas.json") {
         ("application/json", Some(MANIFEST.into()))
-    } else if path.ends_with(".html") {
+    } else if path.ends_with(".html") || path.ends_with("/Brief.pdf") {
+        // A page stands in for the PDF, because Chromium's own viewer of one is not what is looked at.
         ("text/html; charset=utf-8", Some(board.into()))
     } else {
         ("text/plain", None)
@@ -361,6 +363,24 @@ fn edge_over_boards() {
     assert!(dark[1] > 60.0, "{dark:?}");
     assert!(dark[2] < dark[1] - 25.0, "{dark:?}");
     assert!((dark[2] - dark[3]).abs() < 8.0, "{dark:?}");
+}
+
+fn edge_over_a_pdf() {
+    let white = "<!doctype html><html><body style=\"margin:0;background:white\"></body></html>";
+    let page = open_page_of("", white);
+    call(&page, "setTheme", &json!(["dark", { "accent": "#3b82f6" }]));
+    let pdf = json!([{ "version": "original", "kind": "page", "pdf": "Brief.pdf" }]);
+    let shown = call(&page, "show", &pdf);
+    assert_eq!(shown["ok"], true, "{shown}");
+    tell(&page, true, true);
+    let points = || -> Vec<f64> { page.read(LEFT_POINTS, page.locator("#document").screenshot()) };
+    poll(points).to_be(vec![255.0; 6]);
+    ask_for_edge(&page, true);
+    let edge = points();
+    assert!(edge[1] < 110.0 && edge[2] < 110.0, "{edge:?}");
+    assert!(edge[3] > edge[2] + 60.0, "{edge:?}");
+    // They belong to the canvas, which is not there.
+    assert!(page.locator(DOTS).try_bounding_box().is_none());
 }
 
 fn dots_without_motion() {
