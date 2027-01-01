@@ -181,6 +181,7 @@ pub fn CommandTerminalPane(
                 }
             })),
             on_cleanup: None,
+            steps_back: false,
         },
     );
     let was_ready = use_hook(|| Rc::new(Cell::new(ready)));

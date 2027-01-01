@@ -111,6 +111,100 @@ fn a_terminal_takes_the_first_gap_between_two_keys() {
     assert_eq!(log.take(), ["second"]);
 }
 
+/// A queue, and what it has built by name.
+struct Builds {
+    timers: Rc<FakeTimers>,
+    typing: Rc<TerminalTyping>,
+    queue: Rc<TerminalInitQueue>,
+    log: Log,
+}
+
+impl Builds {
+    fn new() -> Self {
+        let timers = FakeTimers::new();
+        let typing = Rc::new(TerminalTyping::default());
+        let queue = queue_of(&timers, &typing);
+        Self {
+            timers,
+            typing,
+            queue,
+            log: Log::default(),
+        }
+    }
+
+    fn note(&self, name: &str) -> impl FnOnce() + 'static {
+        let (log, name) = (self.log.clone(), name.to_owned());
+        move || log.add(name)
+    }
+
+    fn after_frame(&self) -> Vec<String> {
+        self.timers.draw_frame();
+        self.log.take()
+    }
+}
+
+#[test]
+fn the_panels_next_terminal_is_built_after_the_one_the_user_opened() {
+    let builds = Builds::new();
+    // The panel asks first, as it does when a window takes the terminal it showed.
+    let _panel = builds.queue.enqueue_behind(builds.note("panel"));
+    let shows = builds.queue.arriving();
+    let _window = builds.queue.enqueue(builds.note("window"));
+    assert_eq!(builds.after_frame(), ["window"]);
+    // The window's is built, and waits for what its program printed.
+    builds.timers.advance(50.0);
+    assert!(builds.after_frame().is_empty());
+    drop(shows);
+    // This frame shows the window's terminal, and the next one has time for the other.
+    assert!(builds.after_frame().is_empty());
+    assert_eq!(builds.after_frame(), ["panel"]);
+}
+
+#[test]
+fn the_panels_next_terminal_waits_for_one_that_is_not_asked_for_yet() {
+    let builds = Builds::new();
+    let _panel = builds.queue.enqueue_behind(builds.note("panel"));
+    let _shows = builds.queue.arriving();
+    assert!(builds.after_frame().is_empty());
+    let _window = builds.queue.enqueue(builds.note("window"));
+    assert_eq!(builds.after_frame(), ["window"]);
+}
+
+#[test]
+fn a_terminal_that_steps_back_is_built_at_once_when_no_other_one_comes() {
+    let builds = Builds::new();
+    let _panel = builds.queue.enqueue_behind(builds.note("panel"));
+    assert_eq!(builds.after_frame(), ["panel"]);
+}
+
+#[test]
+fn a_terminal_that_never_shows_holds_the_panels_for_a_quarter_of_a_second() {
+    let builds = Builds::new();
+    let _shows = builds.queue.arriving();
+    let _panel = builds.queue.enqueue_behind(builds.note("panel"));
+    assert!(builds.after_frame().is_empty());
+    builds.timers.advance(249.0);
+    assert!(builds.after_frame().is_empty());
+    builds.timers.advance(1.0);
+    assert_eq!(builds.after_frame(), ["panel"]);
+}
+
+#[test]
+fn the_wait_of_the_panel_does_not_lengthen_the_wait_for_a_key() {
+    let builds = Builds::new();
+    let _shows = builds.queue.arriving();
+    let _panel = builds.queue.enqueue_behind(builds.note("panel"));
+    assert!(builds.after_frame().is_empty());
+    let key = serde_json::from_value(json!({ "key": "a" })).unwrap();
+    builds
+        .typing
+        .note_terminal_keydown(&key, builds.timers.now());
+    let _window = builds.queue.enqueue(builds.note("window"));
+    assert!(builds.after_frame().is_empty());
+    builds.timers.advance(40.0);
+    assert_eq!(builds.after_frame(), ["window"]);
+}
+
 #[test]
 fn builds_one_terminal_a_frame() {
     let recording: Value =

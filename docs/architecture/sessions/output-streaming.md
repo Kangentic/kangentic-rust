@@ -92,7 +92,7 @@ There is no terminal without this program. 0.74.0 ran the terminals inside its m
 **The page's own work between keys.** A key and the drawing of its echo wait for the page's one thread, so a redraw or a new terminal between two keys holds the second. Two things keep that short:
 
 - A board that loads again keeps the lists that did not change (`keep_if_unchanged()` in `crates/renderer/stores/board/src/board/structural_sharing.rs`), so an agent's update draws its card and lane and not the whole app.
-- A new terminal is built between keys: one per frame, none during a card drag, 40 ms after the last key and at most 500 ms late (`terminal_init_queue.rs`). 0.74.0 waited for a pause of 500 ms, up to 3 s, because its terminal took 21 to 130 ms to build. The app's takes about 10 ms.
+- A new terminal is built between keys: one per frame, none during a card drag, 40 ms after the last key and at most 500 ms late (`terminal_init_queue.rs`). 0.74.0 waited for a pause of 500 ms, up to 3 s, because its terminal took 21 to 130 ms to build. The app's takes about 10 ms. When a window takes the terminal that the bottom panel showed, the panel falls back to another one. That one steps back: it is built when the opened one shows, or after 250 ms.
 
 Measured on one computer, a key while three other terminals print is on the screen after 9.75 ms, against 25.8 ms in 0.74.0. Four terminals that print without a break are drawn at 104.8 frames a second, against 27.0.
 

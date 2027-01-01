@@ -303,6 +303,7 @@ pub fn TerminalPanel(
                                 session_id: session.id.clone(),
                                 task_id: session.task_id.clone(),
                                 active: true,
+                                steps_back: true,
                             }
                         }
                     }

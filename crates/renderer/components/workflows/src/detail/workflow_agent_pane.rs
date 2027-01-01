@@ -903,6 +903,7 @@ fn WorkflowAgentTerminal(session_id: String, shell: String, agent_name: Option<S
         TerminalInitCallbacks {
             on_init: Some(Rc::new(on_init)),
             on_cleanup: None,
+            steps_back: false,
         },
     );
     app.others.use_terminal_refit(TerminalRefit {
