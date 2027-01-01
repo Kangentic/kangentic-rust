@@ -46,6 +46,11 @@ pub const fn free_space(_folder: &Path) -> Option<u64> {
     None
 }
 
+/// As above.
+pub const fn glibc() -> Option<String> {
+    None
+}
+
 pub fn is_program(place: &Path) -> bool {
     place.is_file()
 }

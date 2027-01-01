@@ -111,7 +111,7 @@ impl Computer {
         let [inside, name] = MANIFEST;
         fs::create_dir_all(folder.join(inside)).unwrap();
         fs::write(folder.join(KIND_FILE), "deb").unwrap();
-        let manifest = crate::home::base::manifest(version);
+        let manifest = crate::home::base::manifest(version, "2.35");
         fs::write(folder.join(inside).join(name), manifest).unwrap();
         fs::write(&self.program, version).unwrap();
     }

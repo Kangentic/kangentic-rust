@@ -177,6 +177,8 @@ does so too. [Versions in the home folder on Linux](../platforms/packaging-and-s
 - **An unpack that was cut off is tried again** at the next check: after five minutes, by a signal, or when the computer was short of memory or files. The third time the version goes to the package manager.
 - **Some versions go to the package manager.** One that asks for a newer package than is installed, one that cannot be unpacked, and one that never showed its board. Then the next points hold, and Restart to update has the lock.
   An rpm system has no use for the deb then, so it downloads the rpm at the next start of the app.
+- **A version that this Linux is too old for goes nowhere.** `linux-base.json` names the glibc that the version needs. When the system has an older one, the app deletes what it unpacked, writes it into the log and shows nothing. It
+  does not ask the package manager, which would want the password and then refuse. It tries that version again after its next start.
 
 What the package manager installs, and every update of an app without `resources/linux-base.json`:
 

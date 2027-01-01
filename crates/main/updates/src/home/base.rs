@@ -18,10 +18,24 @@ pub const MANIFEST: [&str; 2] = ["resources", "linux-base.json"];
 /// The Electron app has 1. Its package starts another program than ours does, so neither starts a version of the other.
 pub const REVISION: u64 = 2;
 
-/// The manifest that a package of this version carries.
+/// The manifest that a package of this version carries. `glibc` is the oldest C library that it runs on.
 #[must_use]
-pub fn manifest(version: &str) -> String {
-    format!("{}\n", json!({ "version": version, "revision": REVISION }))
+pub fn manifest(version: &str, glibc: &str) -> String {
+    let manifest = json!({ "version": version, "revision": REVISION, "glibc": glibc });
+    format!("{manifest}\n")
+}
+
+/// The oldest C library that the release in this folder runs on. `None` for one that does not say so, which nobody refuses for it.
+pub(super) fn needs_glibc(folder: &Path) -> Option<String> {
+    let manifest = read(folder)?;
+    manifest["glibc"].as_str().map(str::to_owned)
+}
+
+fn read(folder: &Path) -> Option<Value> {
+    let [inside, name] = MANIFEST;
+    // A release that has none goes through the package manager.
+    let text = fs::read(folder.join(inside).join(name)).ok()?;
+    serde_json::from_slice(&text).ok()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -33,10 +47,7 @@ pub(super) struct Manifest {
 impl Manifest {
     /// `None` for a build that cannot be a version in the home folder.
     pub(super) fn read(folder: &Path) -> Option<Self> {
-        let [inside, name] = MANIFEST;
-        // A release that has none goes through the package manager.
-        let text = fs::read(folder.join(inside).join(name)).ok()?;
-        let manifest: Value = serde_json::from_slice(&text).ok()?;
+        let manifest = read(folder)?;
         Some(Self {
             version: manifest["version"].as_str()?.to_owned(),
             revision: manifest["revision"].as_u64()?,
@@ -76,7 +87,7 @@ mod tests {
         let kind_file = folder.path().join(KIND_FILE);
         fs::write(&program, "app").unwrap();
         assert_eq!(base_of(&program), None);
-        fs::write(&manifest_file, manifest("1.2.3")).unwrap();
+        fs::write(&manifest_file, manifest("1.2.3", "2.35")).unwrap();
         assert_eq!(base_of(&program), None, "no package manager installed it");
         fs::write(&kind_file, "rpm\n").unwrap();
         let base = base_of(&program).unwrap();

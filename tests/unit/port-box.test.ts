@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, PLACES, WAITING, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
+import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, PLACES, REFUSED_BASES, WAITING, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
-import { builtPages, builtPrograms, containers, DRIVEN_BY, freeNeeded, imageOf, insideCommand, installContainers, isMeasurement, keptImage, MOVED_BY, pageNamesOf, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
+import { builtPages, builtPrograms, containers, DRIVEN_BY, freeNeeded, imageOf, insideCommand, installContainers, isMeasurement, keptImage, MOVED_BY, pageNamesOf, readArguments, refuseContainer, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
   EVERY_TEST, failedTests, featuresOfStep, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, programArguments, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
@@ -238,6 +238,18 @@ describe('the container of port-box', () => {
       expect(words[words.indexOf('--network') + 1]).toBe('none');
     }
     for (const { base } of Object.values(INSTALL_BASES)) expect(base).toMatch(/^[a-z]+@sha256:[0-9a-f]{64}$/);
+  });
+
+  it('has a system that is too old refuse a package, and tells it what the launcher asks for', () => {
+    const asked = refuseContainer({ kind: 'deb', files: { script: 'script', package: 'app.deb' }, launcher: '2.35' });
+    const args = createArguments(asked);
+    expect(args.slice(-5)).toEqual(['bash', '/refuse.sh', 'deb', '/package.deb', '2.35']);
+    expect(args).not.toContain('--mount');
+    expect(asked.takes).toEqual([['script', '/refuse.sh'], ['app.deb', '/package.deb']]);
+    for (const { base } of Object.values(REFUSED_BASES)) expect(base).toMatch(/^[a-z]+@sha256:[0-9a-f]{64}$/);
+    expect(readArguments(['refuse'])).toEqual({ what: 'refuse', inside: ['deb', 'rpm'] });
+    expect(readArguments(['refuse', 'rpm']).inside).toEqual(['rpm']);
+    expect(() => readArguments(['refuse', 'fedora'])).toThrow('port-box: use');
   });
 
   it('builds the packages on the oldest system they are installed on, in an image of their own', () => {

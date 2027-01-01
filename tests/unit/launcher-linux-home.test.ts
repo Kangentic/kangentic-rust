@@ -22,6 +22,9 @@ interface Case {
   opens: string;
 }
 interface Launcher {
+  MINIMUM_GLIBC: string;
+  isUnsupportedGlibc(platform: string, glibcVersion: string | null): boolean;
+  readGlibcVersion(): string | null;
   compareVersions(left: string, right: string): number;
   getHomeVersionsRoot(): string;
   leaveDiscardNote(): boolean;
@@ -136,12 +139,44 @@ describe('what the launcher shares with the app', () => {
   });
 });
 
+describe('the oldest Linux', () => {
+  it('is told apart by number, and nothing that cannot be read is refused', () => {
+    for (const tooOld of ['2.31', '2.9', '1.99']) expect(launcher.isUnsupportedGlibc('linux', tooOld)).toBe(true);
+    for (const known of [launcher.MINIMUM_GLIBC, '2.100', '3.0', null, '', 'unknown']) expect(launcher.isUnsupportedGlibc('linux', known)).toBe(false);
+    for (const platform of ['darwin', 'win32']) expect(launcher.isUnsupportedGlibc(platform, '2.31')).toBe(false);
+  });
+
+  it('is read without a look at the network, which can block', () => {
+    const report = process.report as NodeJS.ProcessReport & { excludeNetwork: boolean };
+    const before = report.excludeNetwork;
+    const answers = [(): object => ({ header: { glibcVersionRuntime: '2.31' } }), (): object => ({ header: {} }), (): object => { throw new Error('no report'); }];
+    const seen: boolean[] = [];
+    const read = answers.map((answer) => {
+      report.excludeNetwork = false;
+      vi.spyOn(report, 'getReport').mockImplementation(() => {
+        seen.push(report.excludeNetwork);
+        return answer() as ReturnType<typeof report.getReport>;
+      });
+      return launcher.readGlibcVersion();
+    });
+    report.excludeNetwork = before;
+    expect(read).toEqual(['2.31', null, null]);
+    expect(seen).toEqual([true, true, true]);
+  });
+
+  // `node scripts/port-box.mjs refuse` compares the launcher with what the built packages ask for.
+  it.each(['packages/launcher/README.md', 'docs/user-guide/installation.md'])('is the one that %s names', (file) => {
+    const text = fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf-8');
+    expect([...text.matchAll(/glibc (\d+\.\d+) or later/g)].map((match) => match[1])).toEqual([launcher.MINIMUM_GLIBC]);
+  });
+});
+
 describe('a run of the launcher', () => {
   /**
    * The launcher's own main(), as node runs it on Linux. It is not exported, so the file is evaluated with its modules
    * stood in for: nothing is downloaded, installed or started, and every file it writes is in the sandbox.
    */
-  async function run(argumentList: string[], packageVersion = '1.0.0', arrange: (base: PackageIdentity) => void = () => {}): Promise<{ commands: string[]; downloads: number; launched: number }> {
+  async function run(argumentList: string[], packageVersion = '1.0.0', arrange: (base: PackageIdentity) => void = () => {}, glibc?: string): Promise<{ commands: string[]; downloads: number; launched: number; errors?: string[] }> {
     const base = installed(packageVersion);
     arrange(base);
     const inSandbox = (target: string): string => (target === '/usr/bin/kangentic' ? base.executable : target);
@@ -177,19 +212,28 @@ describe('a run of the launcher', () => {
     };
     const launcherModule = { exports: {} };
     const load = Object.assign((name: string) => modules[name], { main: launcherModule });
+    const errors: string[] = [];
+    let hasExited = false;
     const fakeProcess = {
       platform: 'linux',
       arch: 'x64',
       argv: ['node', 'kangentic.js', ...argumentList],
       env: { XDG_DATA_HOME: sandbox, XDG_CONFIG_HOME: path.join(sandbox, 'config') },
       stdout: { write: () => true },
-      exit: (code: number) => { throw new Error(`the launcher exited with ${code}`); },
+      report: glibc === undefined ? undefined : { getReport: () => ({ header: { glibcVersionRuntime: glibc } }) },
+      // The first one throws, to stop main(). Its catch exits once more, and that one must not throw.
+      exit: (code: number) => {
+        if (glibc !== undefined && hasExited) return;
+        hasExited = true;
+        throw new Error(`the launcher exited with ${code}`);
+      },
     };
     const source = fs.readFileSync(launcherFile, 'utf-8');
     new Function('require', 'module', 'process', 'console', source.replace(/^#!.*/, ''))(
-      load, launcherModule, fakeProcess, { log: () => {}, warn: () => {}, error: () => {} });
-    await vi.waitFor(() => expect(launch).toHaveBeenCalled());
-    return { commands, downloads, launched: launch.mock.calls.length };
+      load, launcherModule, fakeProcess, { log: () => {}, warn: () => {}, error: (message: string) => { errors.push(message); } });
+    // A launch ends the wait too, so a launcher that refuses nothing fails on what it did.
+    await vi.waitFor(() => expect(launch.mock.calls.length > 0 || (glibc !== undefined && hasExited)).toBe(true));
+    return { commands, downloads, launched: launch.mock.calls.length, ...(glibc === undefined ? {} : { errors }) };
   }
 
   it('opens the app, and installs nothing, for a release the app installs itself', async () => {
@@ -216,6 +260,19 @@ describe('a run of the launcher', () => {
       fs.writeFileSync(marker, '1.2.0\n');
     });
     expect(outcome).toEqual({ commands: ['apt install'], downloads: 1, launched: 1 });
+  });
+
+  it.each([
+    ['a plain run', []],
+    ['--force', ['--force']],
+  ])('refuses a system that is too old before it downloads, installs or opens anything: %s', async (_name, argumentList) => {
+    const outcome = await run(argumentList, '1.0.0', () => {}, '2.31');
+    expect(outcome).toMatchObject({ commands: [], downloads: 0, launched: 0 });
+    expect(outcome.errors).toContain(`Kangentic requires Linux with glibc ${launcher.MINIMUM_GLIBC} or later. This system has 2.31.`);
+  });
+
+  it('opens on the oldest system it takes', async () => {
+    expect(await run([], '1.0.0', () => {}, launcher.MINIMUM_GLIBC)).toMatchObject({ launched: 1, errors: [] });
   });
 
   it('orders versions as releases do', () => {

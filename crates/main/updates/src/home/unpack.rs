@@ -11,10 +11,11 @@ use std::time::Duration;
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_shared_domain::missing_file::is_not_found;
+use kangentic_shared_domain::release::compare_versions;
 use kangentic_startup::updater::Unpacked;
 use thiserror::Error;
 
-use super::base::Manifest;
+use super::base::{Manifest, needs_glibc};
 use super::install::{UNFINISHED, remove_unfinished};
 use super::record::Base;
 use crate::fault::Fault;
@@ -138,6 +139,13 @@ fn put_in_place(
     extract(programs, deb, unfinished)?;
     let (folder, name) = place_of(base).ok_or(UnpackError::NoProgram)?;
     let app = unfinished.join(folder);
+    // Before the question for a newer package: that one would ask for the password, and then refuse this system.
+    if let Some((needs, has)) = needs_glibc(&app).zip(programs.glibc())
+        && compare_versions(&has, &needs).is_lt()
+    {
+        tracing::warn!("[UPDATER] {version} needs glibc {needs}, and this system has {has}");
+        return Ok(Unpacked::UnsupportedSystem);
+    }
     let Some(manifest) = Manifest::read(&app).filter(|new| new.revision <= base.revision) else {
         return Ok(Unpacked::NeedsPackage);
     };

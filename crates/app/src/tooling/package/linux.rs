@@ -12,6 +12,7 @@ use kangentic_program::identity::{COMMAND, PRODUCT, PUBLISHER, TITLE};
 use kangentic_updates::home::base;
 use serde_json::Value;
 
+use super::oldest_system::OldestSystem;
 use super::{Contents, contents, empty_folder};
 use crate::error::AppError;
 use crate::shipped::CHROMIUM_FOLDER;
@@ -72,13 +73,29 @@ impl Package {
 
     /// Makes both in `bundles`, out of `tree`, which has every file where it is installed.
     pub fn make(&self, tree: &Path, bundles: &Path, processor: &str) -> Result<(), AppError> {
+        let failed = || AppError::io("cannot write what the package can start");
+        let files = contents(tree).map_err(failed())?;
+        let oldest = OldestSystem::of(tree, &files)?;
+        println!("The packages need glibc {} or later.", oldest.glibc);
+        let manifest = tree.join(manifest_place());
+        manifest
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| fs::write(&manifest, base::manifest(self.version, &oldest.glibc)))
+            .map_err(failed())?;
         say_kind(tree, "rpm")?;
-        self.make_rpm(tree, &bundles.join("rpm"), processor)?;
+        self.make_rpm(tree, &bundles.join("rpm"), processor, &oldest)?;
         say_kind(tree, "deb")?;
-        self.make_deb(tree, &bundles.join("deb"), processor)
+        self.make_deb(tree, &bundles.join("deb"), processor, &oldest)
     }
 
-    fn make_deb(&self, tree: &Path, folder: &Path, processor: &str) -> Result<(), AppError> {
+    fn make_deb(
+        &self,
+        tree: &Path,
+        folder: &Path,
+        processor: &str,
+        oldest: &OldestSystem,
+    ) -> Result<(), AppError> {
         let failed = || AppError::io("cannot write what the deb says of itself");
         fs::create_dir_all(folder).map_err(failed())?;
         let processor = match processor {
@@ -90,7 +107,8 @@ impl Package {
         let size = size_of(tree, &files).map_err(failed())?;
         let about = tree.join("DEBIAN");
         empty_folder(&about)?;
-        fs::write(about.join("control"), self.control(processor, size)).map_err(failed())?;
+        let control = self.control(processor, size, &oldest.for_deb()?);
+        fs::write(about.join("control"), control).map_err(failed())?;
         fs::write(about.join("postinst"), after_install_of_deb()).map_err(failed())?;
         // `dpkg --verify` finds a file with it that somebody changed. A link is no file to it.
         let mut sums = plain(Path::new("md5sum"), tree);
@@ -110,10 +128,10 @@ impl Package {
         finish(pack, "dpkg-deb")
     }
 
-    fn control(&self, processor: &str, size: u64) -> String {
+    fn control(&self, processor: &str, size: u64, oldest: &str) -> String {
         format!(
             "Package: {COMMAND}\nVersion: {}\nArchitecture: {processor}\nInstalled-Size: {}\nMaintainer: {PUBLISHER}\nSection: {}\n\
-             Priority: optional\nDepends: {}\nDescription: {TITLE}\n",
+             Priority: optional\nPre-Depends: {oldest}\nDepends: {}\nDescription: {TITLE}\n",
             self.version,
             size.div_ceil(1024),
             self.section,
@@ -121,12 +139,18 @@ impl Package {
         )
     }
 
-    fn make_rpm(&self, tree: &Path, folder: &Path, processor: &str) -> Result<(), AppError> {
+    fn make_rpm(
+        &self,
+        tree: &Path,
+        folder: &Path,
+        processor: &str,
+        oldest: &OldestSystem,
+    ) -> Result<(), AppError> {
         empty_folder(folder)?;
         let work = folder.join("work");
         fs::create_dir_all(&work).map_err(AppError::io("cannot make a folder for the rpm"))?;
         let recipe = work.join("app.spec");
-        fs::write(&recipe, self.recipe(tree, processor))
+        fs::write(&recipe, self.recipe(tree, processor, oldest))
             .map_err(AppError::io("cannot write what the rpm says of itself"))?;
         let mut pack = plain(Path::new("rpmbuild"), &work);
         pack.args(["-bb", "--quiet", "--target", processor]);
@@ -140,11 +164,12 @@ impl Package {
     }
 
     /// `rpmbuild` would take the names out of the programs, look for what they need and add links to them. All of that is off:
-    /// the files go in as they are, and the package asks for what the settings name.
-    fn recipe(&self, tree: &Path, processor: &str) -> String {
+    /// the files go in as they are, and the package asks for what the settings name and for the oldest system it runs on.
+    fn recipe(&self, tree: &Path, processor: &str, oldest: &OldestSystem) -> String {
         let asks: String = self
             .for_rpm
             .iter()
+            .chain(&oldest.for_rpm())
             .map(|library| format!("Requires: {library}\n"))
             .collect();
         format!(
@@ -180,12 +205,6 @@ impl Package {
             .map_or(Ok(()), fs::create_dir_all)
             .and_then(|()| fs::write(&menu, menu_entry()))
             .map_err(failed())?;
-        let manifest = tree.join(manifest_place());
-        manifest
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&manifest, base::manifest(env!("CARGO_PKG_VERSION"))))
-            .map_err(failed())?;
         let program = tree.join(program_place());
         link(&command_leads_to(), &tree.join(command_place())).map_err(failed())?;
         let old = format!("../../{}", program_place());
@@ -219,7 +238,7 @@ pub fn kind_place() -> String {
     format!("usr/lib/{PRODUCT}/package-type")
 }
 
-/// The file that says what the package can start from the home folder.
+/// The file that says what the package can start from the home folder, and which system it needs.
 pub fn manifest_place() -> String {
     format!("usr/lib/{PRODUCT}/{}", base::MANIFEST.join("/"))
 }
@@ -379,10 +398,17 @@ mod tests {
         Package::of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
     }
 
+    fn oldest() -> OldestSystem {
+        OldestSystem {
+            glibc: "2.35".to_owned(),
+            glibcxx: None,
+        }
+    }
+
     #[test]
     fn a_package_asks_for_gtk_and_for_no_other_browser() {
         let package = package();
-        let deb = package.control("amd64", 2049);
+        let deb = package.control("amd64", 2049, &oldest().for_deb().unwrap());
         assert!(
             deb.starts_with("Package: kangentic-port\nVersion: "),
             "{deb}"
@@ -393,7 +419,13 @@ mod tests {
         );
         assert!(deb.contains("libgtk-3-0t64 | libgtk-3-0, "), "{deb}");
         assert!(deb.ends_with('\n'), "dpkg-deb refuses it otherwise");
-        let rpm = package.recipe(Path::new("/tree"), "x86_64");
+        // Before it touches the version that is there.
+        assert!(deb.contains("\nPre-Depends: libc6 (>= 2.35)\n"), "{deb}");
+        let rpm = package.recipe(Path::new("/tree"), "x86_64", &oldest());
+        assert!(
+            rpm.contains("\nRequires: libc.so.6(GLIBC_2.35)(64bit)\n"),
+            "{rpm}"
+        );
         assert!(
             rpm.contains("\nRequires: libgtk-3.so.0()(64bit)\n"),
             "{rpm}"
@@ -426,14 +458,11 @@ mod tests {
             [
                 "opt/KangenticPort/kangentic-port",
                 "usr/bin/kangentic-port",
-                "usr/lib/KangenticPort/resources/linux-base.json",
                 "usr/lib/KangenticPort/search/one.so",
                 "usr/share/applications/kangentic-port.desktop",
                 "usr/share/icons/hicolor/512x512/apps/kangentic-port.png",
             ]
         );
-        let manifest = fs::read_to_string(tree.join(manifest_place())).unwrap();
-        assert_eq!(manifest, base::manifest(env!("CARGO_PKG_VERSION")));
         // 0.77.0 unpacks this package into the home folder when it finds `resources/linux-base.json` beside that link, and would
         // never let go of its own package. Without the file it asks the package manager to install this one.
         let of_old_app = places.iter().filter(|place| place.starts_with("opt/"));
@@ -472,7 +501,7 @@ mod tests {
         let deb = after_install_of_deb();
         assert!(deb.starts_with("#!/bin/sh\nset -e\nif [ \"$1\" = configure ]; then\n"));
         // The old removal script of an rpm runs after `%post`, and before `%posttrans`.
-        let rpm = package().recipe(Path::new("/tree"), "x86_64");
+        let rpm = package().recipe(Path::new("/tree"), "x86_64", &oldest());
         let (_, after) = rpm.split_once("\n%posttrans\n").unwrap();
         for script in [&*deb, after] {
             assert!(

@@ -63,7 +63,7 @@ impl Computer {
         let [inside, name] = MANIFEST;
         fs::create_dir_all(lib.join(inside)).unwrap();
         fs::write(lib.join(KIND_FILE), "deb").unwrap();
-        fs::write(lib.join(inside).join(name), manifest("1.0.0")).unwrap();
+        fs::write(lib.join(inside).join(name), manifest("1.0.0", "2.35")).unwrap();
         fs::write(&computer.program, "app").unwrap();
         computer
     }
@@ -119,7 +119,7 @@ impl Computer {
 
     /// The program that unpacks a deb leaves this version in every one.
     fn unpacks(&mut self, version: &str) {
-        let manifest = manifest(version);
+        let manifest = manifest(version, "2.35");
         let app = self
             .program
             .strip_prefix(self.program.ancestors().last().unwrap());
