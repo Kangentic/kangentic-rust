@@ -255,7 +255,7 @@ describe('the workflow file', () => {
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-pages', 'proof-app', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
-    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux', 'moves-windows', 'moves-macos', 'starts-seed', 'starts-windows']);
+    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux', 'home-linux', 'moves-windows', 'moves-macos', 'starts-seed', 'starts-windows']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -984,11 +984,11 @@ describe('an installer for users', () => {
     const updates = (system: string, built: string) => `\${{ ${allowed} && ${areBuilt(built)} && inputs.starts == 'none' && ${either(one(system))} }}`;
     expect(conditions).toEqual({
       pages: builds, linux: `${builds} && ${either(one('linux'))}`, others: `${builds} && ${either(two)}`, 'old-app': builds,
-      'moves-linux': updates('linux', 'linux'), 'moves-windows': updates('windows', 'others'), 'moves-macos': updates('macos', 'others'),
+      'moves-linux': updates('linux', 'linux'), 'home-linux': updates('linux', 'linux'), 'moves-windows': updates('windows', 'others'), 'moves-macos': updates('macos', 'others'),
       'starts-seed': `\${{ ${allowed} && inputs.starts != 'none' && ${areBuilt('others')} }}`, 'starts-windows': `\${{ ${allowed} && needs.starts-seed.result == 'success' }}`,
     });
     // All that a job updates comes from one run.
-    for (const { body } of others.filter(({ id }) => id.startsWith('moves-'))) {
+    for (const { body } of others.filter(({ id }) => /^(moves|home)-/.test(id))) {
       expect(body.match(/run-id: \$\{\{ inputs\.packages_of \|\| github\.run_id \}\}/g)).toHaveLength(body.match(/download-artifact@/g)!.length);
     }
     expect(others.every(({ needs }) => needs.includes('allowed'))).toBe(true);
@@ -1016,8 +1016,8 @@ describe('an installer for users', () => {
       return { all: every - without.length, macs };
     });
     const sum = (of: 'all' | 'macs') => computers.reduce((total, one) => total + one[of], 0);
-    expect([sum('all'), sum('macs')]).toEqual([17, 5]);
-    expect(installerWorkflow).toContain('# It costs seventeen computers, and five of them are Macs, four at once.');
+    expect([sum('all'), sum('macs')]).toEqual([18, 5]);
+    expect(installerWorkflow).toContain('# It costs eighteen computers, and five of them are Macs, four at once.');
   });
 });
 

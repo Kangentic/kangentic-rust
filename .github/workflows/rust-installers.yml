@@ -20,7 +20,9 @@ run-name: ${{ format('Installers for {0} ({1})', inputs.whom, inputs.whom == 'us
 #
 # The packages for Linux on ARM and for a Mac with Intel are only built and opened. A release has them, and each has other libraries.
 #
-# It costs seventeen computers, and five of them are Macs, four at once.
+# One more computer starts a copy of the Linux app from the home folder, and looks whether Chromium still shuts its pages in.
+#
+# It costs eighteen computers, and five of them are Macs, four at once.
 #
 # With `starts` it updates nothing. It measures how long the installed app takes from its start to its board on Windows, beside 0.74.0: each
 # program on eight new computers, or for `pilot` on two, one of them without the virus scanner. Only a computer that never ran the app shows its first start. Take it with
@@ -315,6 +317,33 @@ jobs:
           github-token: ${{ github.token }}
       - name: Update it
         run: node scripts/port-box.mjs moves ${{ matrix.kind }}
+
+  home-linux:
+    name: Start from a home folder (Linux)
+    needs: [allowed, linux, old-app]
+    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.linux.result == 'success' && needs.old-app.result == 'success')) && inputs.starts == 'none' && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'linux') }}
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+      - name: Get the packages of this version
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-ubuntu-24.04-this-${{ inputs.whom }}
+          path: dist/port-moves/this
+          run-id: ${{ inputs.packages_of || github.run_id }}
+          github-token: ${{ github.token }}
+      # As the desktop of Ubuntu has it.
+      - name: Hold programs back
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+      - name: Start a copy
+        run: xvfb-run -a node scripts/port-moves/home-start.mjs dist/port-moves/this
 
   moves-windows:
     name: Update from 0.74.0 and from this version (Windows)
