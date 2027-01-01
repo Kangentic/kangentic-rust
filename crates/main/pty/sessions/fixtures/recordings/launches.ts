@@ -536,6 +536,28 @@ const storiesOnWindows = { call: launchStory, files, platform: 'win32' as const,
 const LONGER_WAIT = [0, 1, 144, 162, 186, 234, 297, 315];
 const LONGER_WAIT_ON_WINDOWS = [45, 111, 123, 150, 225];
 
+/** The report of a launch that stalled also says whether its agent had started. */
+const STALLED = [90, 114, 135, 165, 180, 183, 201, 231, 249, 261, 291, 294, 312];
+const STALLED_ON_WINDOWS = [30, 36, 39, 48, 51, 75, 84, 96, 99, 102, 108, 117, 126, 129, 147, 174, 177, 192, 195, 204, 213, 216, 222, 255];
+
+const loading = 'Last login: Sat Dec  5 16:58:01 on ttys002\r\nloading nvm...\r\n';
+const erased = `${loading}${'\x1b[K\r\n'.repeat(4)}`;
+const ASKED = 'Would you like to update the plugins? [Y/n] ';
+/** No id came, and what the shell shows at the end says whether the agent ever ran. */
+const atCeiling = (text: string, more: Row = {}): Story => [{ a: { ...claude, agentName: 'codex', shell: '/bin/zsh', startPath: 'workflow', ...more } }, [
+  ['opened', 'a'], ['set', 'a', { firstOutputAt: at(900), agentHookObservedAt: at(16_000), agentRanAt: at(16_000), agentRanBy: 'synthetic_event' }], ['wait', 30_000], ['window', 'a', { store: [['absent']], login: [['signed_in']], read: [{ text: loading }, { text }] }], ['wait', 90_000],
+  ['settled', 'a', never(120_000), 'running', { text }], ['wait', 10_000], ['classified', 'a', text],
+], {}];
+const stalledStories: Story[] = [
+  ...[undefined, 2_000].flatMap((started) => [undefined, null, 'environment', 'settings', 'default'].map((rendererFrom): Story => [
+    { a: { ...claude, ...(started === undefined ? {} : { agentStartObservedAt: at(started) }), ...(rendererFrom === undefined ? {} : { rendererFrom }) } as Row }, [['wait', 90_000], ['stalled', 'a', { text: 'an input box nobody knows\r\n' }, false], ['wait', 100]], {},
+  ])),
+  ...['mcp_approval', 'trust_prompt'].map((screen): Story => [{ a: { ...claude, agentParser: { screen } } as Row }, [['stalled', 'a', { text: 'Trust this folder?' }, false], ['wait', 100]], {}]),
+  // A question under rows that were erased, rows with no question after them, and a shell that ran the line.
+  ...[`${erased}${ASKED}`, `${erased}something the agent drew\r\n`, loading, `${loading}${ASKED}`, `${loading}\x1b[H\x1b[2J\x1b[3J${ASKED}`].flatMap((text) => [atCeiling(text), atCeiling(text, { shell: '/bin/bash' })]),
+  ...['', ASKED].map((rest) => atCeiling(`dev@host:~/project$ clear; codex\r\n\x1b[H\x1b[2J\x1b[3J${rest}`, { shell: '/bin/bash' })),
+];
+
 const signs: Row[] = [{}, { agentOutputAt: at(1_000) }, { agentHookObservedAt: at(2_000) }, { agentOutputAt: at(1_000), agentHookObservedAt: at(2_000) }, { agentStartObservedAt: at(2_000) }, { altScreenEnteredAt: at(2_000) }, { agentOwnEventAt: at(2_000) }, { agentRanAt: at(2_000) }];
 const typedLine = 'Clear-Host; claude "the prompt of a task"';
 const waitedStories: Story[] = [
@@ -548,13 +570,13 @@ const waitedStories: Story[] = [
 ];
 
 export const longerWait = {
-  'launch-stories': { ...stories, inputs: [...casesAt(stories, LONGER_WAIT).inputs, ...waitedStories] },
-  'launch-stories-windows': casesAt(storiesOnWindows, LONGER_WAIT_ON_WINDOWS),
+  'launch-stories': { ...stories, inputs: [...casesAt(stories, LONGER_WAIT).inputs, ...waitedStories, ...casesAt(stories, STALLED).inputs, ...stalledStories] },
+  'launch-stories-windows': casesAt(storiesOnWindows, [...LONGER_WAIT_ON_WINDOWS, ...STALLED_ON_WINDOWS]),
 };
 
 export const recordings = {
-  'launch-stories': casesBesides(stories, LONGER_WAIT),
-  'launch-stories-windows': casesBesides(storiesOnWindows, LONGER_WAIT_ON_WINDOWS),
+  'launch-stories': casesBesides(stories, [...LONGER_WAIT, ...STALLED]),
+  'launch-stories-windows': casesBesides(storiesOnWindows, [...LONGER_WAIT_ON_WINDOWS, ...STALLED_ON_WINDOWS]),
   'launch-preflight': { call: launchStory, files, platform: 'linux' as const, inputs: preflightStories },
   'launch-network': { call: launchStory, files, platform: 'linux' as const, inputs: networkStories },
   'launch-words': {

@@ -277,6 +277,7 @@ impl Row {
                 hook_trust: None,
                 folder_trust: None,
                 plugin_major: None,
+                renderer_from: None,
                 node_on_path_at_spawn: HookNodeState::Unknown,
                 agent_name: "agent".to_owned(),
                 account_id: None,

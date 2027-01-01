@@ -470,7 +470,10 @@ const SLOW_START = new Map<Story[], number[]>([
  */
 const SHELL_LOOKED_FOR = new Map<Story[], number[]>([[randomLists, [11, 17, 18, 24, 26, 32, 34]]]);
 
-const MOVED = [PAUSED_WITHOUT_ID, REMOVED_ON_HOST, SLOW_START, SHELL_LOOKED_FOR];
+/** The stories in which a Design agent stalls. Its report says more than that of 0.74.0. */
+const STALLED = new Map<Story[], number[]>([[STORIES.launches, [8]]]);
+
+const MOVED = [PAUSED_WITHOUT_ID, REMOVED_ON_HOST, SLOW_START, SHELL_LOOKED_FOR, STALLED];
 const unchanged = (stories: Story[]) => told(stories.filter((_, index) => !MOVED.some((moved) => moved.get(stories)?.includes(index))));
 const movedOf = (moved: Map<Story[], number[]>, lists: Story[][]) => lists.flatMap((stories) => (moved.get(stories) ?? []).map((index) => stories[index]));
 const paused = (...lists: Story[][]) => told(movedOf(PAUSED_WITHOUT_ID, lists));
@@ -483,6 +486,8 @@ export const pausedWithoutId = {
 };
 
 export const letGoOnHost = { 'manager-let-go': told([...movedOf(REMOVED_ON_HOST, [...REMOVED_ON_HOST.keys()]), ...STORIES.letGo]) };
+
+export const inputReady = { 'manager-input-ready': told([...movedOf(STALLED, [...STALLED.keys()]), ...STORIES.inputReady]) };
 
 /**
  * The newer app tells its engine that the shells of a session live on once a lost link is back. The port does not say so yet,

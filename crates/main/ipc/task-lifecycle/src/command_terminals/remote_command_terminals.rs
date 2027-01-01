@@ -422,6 +422,7 @@ impl RemoteCommandTerminals {
             seed_idle: None,
             hidden_until_adopted: None,
             input_in_alternate_screen: None,
+            renderer_from: None,
         };
         let request = SpawnRequest {
             input,

@@ -38,8 +38,8 @@ use kangentic_artifacts::artifacts::outside::{
     SpawnPlaces, ToolServer, TurnWrite,
 };
 use kangentic_shared_types::{
-    AgentPermissionEntry, AppConfigBrowserAutomation, PermissionMode, ProjectRemote, Secret,
-    Session, SessionIdCreation, SpawnSessionInput, Task,
+    AgentPermissionEntry, AppConfigBrowserAutomation, PermissionMode, ProjectRemote,
+    RendererChoiceSource, Secret, Session, SessionIdCreation, SpawnSessionInput, Task,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -77,6 +77,8 @@ pub struct DesignerFacts {
     /// Why it would not reach the app's tools.
     pub tools_blocked: Option<&'static str>,
     pub publishes: bool,
+    /// Whether it draws in the alternate screen, and where that was chosen.
+    pub renderer: Option<(bool, RendererChoiceSource)>,
 }
 
 impl Default for DesignerFacts {
@@ -95,6 +97,7 @@ impl Default for DesignerFacts {
             session_env: Ok(()),
             tools_blocked: None,
             publishes: false,
+            renderer: None,
         }
     }
 }
@@ -243,6 +246,16 @@ impl DesignAdapter for FakeDesigner {
     fn artifact_publishing(&self) -> Option<Arc<dyn ArtifactPublishing>> {
         let publishes = self.facts.lock().unwrap().publishes;
         publishes.then(|| Arc::new(Publishing) as _)
+    }
+
+    fn first_prompt_may_be_typed(&self, _command: &DesignCommand) -> bool {
+        let renderer = self.facts.lock().unwrap().renderer;
+        renderer.is_some_and(|(draws_fullscreen, _)| draws_fullscreen)
+    }
+
+    fn renderer_choice_source(&self, _command: &DesignCommand) -> Option<RendererChoiceSource> {
+        let renderer = self.facts.lock().unwrap().renderer;
+        renderer.map(|(_, chosen_by)| chosen_by)
     }
 
     fn release_command_hold(&self, cwd: &str, session_id: &str) {

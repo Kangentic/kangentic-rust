@@ -30,7 +30,9 @@ const LOGIN_SENTENCES: [&str; 7] = [
 const ROOT_BYPASS_REFUSED: &str =
     "--dangerously-skip-permissions cannot be used with root/sudo privileges";
 
-const STARTUP_SCREENS: [StartupScreenWords<'static>; 2] = [
+/// Each is drawn before Claude tells of its start, and before it takes the whole screen. At the trust prompt and the
+/// warning a bare Enter ends Claude, and at the question about one MCP server it starts Claude without that server.
+const STARTUP_SCREENS: [StartupScreenWords<'static>; 5] = [
     StartupScreenWords {
         screen: AgentStartupScreen::BypassWarning,
         words: &[
@@ -47,6 +49,34 @@ const STARTUP_SCREENS: [StartupScreenWords<'static>; 2] = [
             "No, exit",
             "Yes, I trust this folder",
             "Enter to confirm · Esc to cancel",
+        ],
+    },
+    // The same since Claude 2.1.358.
+    StartupScreenWords {
+        screen: AgentStartupScreen::TrustPrompt,
+        words: &[
+            "Trust this folder?",
+            "No, exit",
+            "Yes, I trust this folder",
+            "Enter to confirm · Esc to cancel",
+        ],
+    },
+    StartupScreenWords {
+        screen: AgentStartupScreen::McpApproval,
+        words: &[
+            "New MCP server found in this project",
+            "Use this MCP server",
+            "Continue without using this MCP server",
+            "Enter to confirm · Esc to reject",
+        ],
+    },
+    StartupScreenWords {
+        screen: AgentStartupScreen::McpApproval,
+        words: &[
+            "new MCP servers found in this project",
+            "Select any you wish to enable",
+            "Enable selected",
+            "Space to select · Esc to reject all",
         ],
     },
 ];

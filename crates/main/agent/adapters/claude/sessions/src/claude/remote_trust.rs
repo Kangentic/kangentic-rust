@@ -116,13 +116,12 @@ pub async fn ensure_remote_claude_spawn_config(
         pulls.push(copy_of(&root.host, &root.local, "settings.json"));
         pulls.push(copy_of(&root.host, &root.local, "settings.local.json"));
     }
-    // A worktree has its own, where "always allow" is kept.
-    let worktree_local = platform.join(&[&directory, ".claude", "settings.local.json"]);
-    if !pulls
-        .iter()
-        .any(|(_, local_path)| *local_path == worktree_local)
-    {
-        pulls.push((on_host(&worktree_local), worktree_local));
+    // A worktree has its own of both. Claude reads the first there, and "always allow" is kept in the second.
+    for name in ["settings.json", "settings.local.json"] {
+        let own = platform.join(&[&directory, ".claude", name]);
+        if !pulls.iter().any(|(_, local_path)| *local_path == own) {
+            pulls.push((on_host(&own), own));
+        }
     }
     // The first failure is the answer, and the others go on. A patch that fails does not keep the settings from coming
     // here.

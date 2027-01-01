@@ -77,6 +77,7 @@ fn an_agent_starts_as_every_agent_does() {
     // A prompt is typed, a session is resumed with its model, and a conversation is told by its id only when an agent
     // says that it does so.
     assert!(!agent.first_prompt_may_be_typed(&options));
+    assert_eq!(agent.renderer_choice_source(&options), None);
     assert!(!agent.resume_keeps_session_model());
     let launch = FreshLaunch {
         permission_mode: PermissionMode::Default,

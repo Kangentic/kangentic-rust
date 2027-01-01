@@ -927,4 +927,49 @@ const lateIds: Story[] = [
   { agent: { ...hooks, givesId: 'hook' }, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...noId }), host(seen(ONE), line(ONE)), host({ type: 'agentSessionId', sessionId: ONE, capturedId: '../other' }), wait(10_000), look()] },
 ];
 
-export const STORIES = { files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, unrunLine, starts, windows };
+const frame = (text: string): Answer => ({ value: { frame: text, barrierOffset: 0, settleMs: 0, serializeMs: 0 } });
+const BOX = frame('an empty input box');
+const QUESTION = frame('Continue with this account?');
+const asks = { ...hooks, holding: 'account' };
+const expected = (more: Fields = {}): Step => spawn(ONE, { inputInAlternateScreen: true, ...more });
+const ready = (timeout: number, id = ONE): Step => call('awaitInputReady', id, timeout);
+/** Returns at once while the whole screen is still expected, and waits for the drawing once it is not. */
+const drawnYet: Step = ['signalled', 'drawn', 'awaitStartupDrawn', ONE];
+const atBox = (steps: Step[], answers: Story['answers'] = {}, more: Partial<Story> = {}): Story => ({ agent: asks, answers: { getSeedFrame: [BOX], listProcesses: [WITH_AGENT], ...answers }, ...more, steps });
+/** What can happen to the agent while its screen or its programs are being looked at. */
+const meanwhile: Step[][] = [[call('remove', ONE)], [call('kill', ONE)], [exit(ONE, 1)], [host(alt(ONE))], [host(alt(ONE), alt(ONE, false))], [host(stream(ONE, [{ type: 'prompt' }]))], [['abort', 'wait']], [['down']], []];
+
+/** An agent that was expected to take the whole screen, and draws without it. */
+const inputReady: Story[] = [
+  // It may take a text once its start is well past. Each look is just before or after that.
+  ...[4_000, 4_999, 5_000, 5_001, 6_000].map((after) => atBox([expected(), upAndRunning(ONE), wait(after), ready(0), wait(1), drawnYet, wait(6_000), ready(0)])),
+  // The wait begins at the start, and the agent tells of its own start later.
+  atBox([expected(), ready(30_000), wait(1_000), upAndRunning(ONE), wait(4_900), look(), wait(1_200), drawnYet, wait(6_000), look()]),
+  // A question opened after the start. The same wait reads the screen again once a second, and goes on when it is answered.
+  atBox([expected(), ready(30_000), wait(1_000), upAndRunning(ONE), wait(6_500), ['answers', 'getSeedFrame', [BOX]], wait(1_100), drawnYet, wait(6_000)], { getSeedFrame: [QUESTION] }),
+  atBox([expected(), upAndRunning(ONE), wait(6_000), ready(3_000), wait(3_500), drawnYet, wait(6_000)], { getSeedFrame: [QUESTION] }),
+  // It never told of its start, took the whole screen and left it, or is gone while its shell stays.
+  atBox([expected(), host(seen(ONE), line(ONE)), wait(10_000), ready(3_000), wait(3_500)]),
+  atBox([expected(), upAndRunning(ONE), host(alt(ONE), alt(ONE, false)), wait(10_000), ready(3_000), wait(3_500), drawnYet, wait(100)]),
+  atBox([expected(), upAndRunning(ONE), wait(6_000), ready(3_000), wait(3_500), drawnYet, wait(100)], { listProcesses: [SHELL_ONLY] }),
+  // Its screen or the list of programs cannot be read.
+  atBox([expected(), upAndRunning(ONE), wait(6_000), ready(3_000), wait(3_500)], { getSeedFrame: [{ fails: 'timeout' }] }),
+  atBox([expected(), upAndRunning(ONE), wait(6_000), ready(3_000), wait(3_500)], { listProcesses: [{ fails: 'timeout' }] }),
+  // An agent without questions of its own, and two waits at once.
+  atBox([expected(), upAndRunning(ONE), wait(6_000), ready(0), ready(0), wait(10)], {}, { agent: hooks }),
+  // It says that it ends, and starts again or not.
+  ...[false, true].map((isBack) => atBox([
+    expected(FILES), host(seen(ONE), line(ONE)), hookLine({ type: 'session_start' }), wait(6_000), hookLine({ type: 'session_end' }), ...(isBack ? [wait(1_500), hookLine({ type: 'session_start' })] : []), wait(2_000), ready(3_000), wait(3_500), drawnYet, wait(6_000),
+  ], {}, { agent: { ...asks, reads: true, moves: [true] }, files: here })),
+  // Something happens during each of the two looks.
+  ...['getSeedFrame', 'listProcesses'].flatMap((method) => meanwhile.map((steps) => atBox([
+    expected(), upAndRunning(ONE), wait(6_000), ['signalled', 'wait', 'awaitInputReady', ONE, 800], wait(200), ...steps, wait(1_500), look(), drawnYet, wait(100),
+  ], { [method]: [{ ...(method === 'getSeedFrame' ? BOX : WITH_AGENT), after: 500 }] }))),
+  atBox([expected(FILES), host(seen(ONE), line(ONE)), hookLine({ type: 'session_start' }), wait(6_500), ready(800), hookLine({ type: 'session_end' }), wait(3_000), drawnYet, wait(100)], { getSeedFrame: [{ ...BOX, after: 2_000 }] }, { agent: { ...asks, reads: true, moves: [true] }, files: here }),
+  // A stalled Design agent's report says whether the agent had started, and where its screen mode was set.
+  ...[...['environment', 'settings', 'default', null].map((rendererFrom): Fields => ({ rendererFrom })), {}].flatMap((more) => [[], [upAndRunning(ONE)]].map((signs): Story => ({
+    agent: hooks, steps: [spawn(ONE, { designAgentFor: TASKS[0], taskId: 'design-1', ...more }), host(seen(ONE)), ...signs, wait(100), call('noteDesignAgentStalledAtStart', ONE, false), wait(1_000), look()],
+  }))),
+];
+
+export const STORIES = { inputReady, files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, unrunLine, starts, windows };

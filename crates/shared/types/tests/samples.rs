@@ -81,7 +81,7 @@ shapes!(accounts, "accounts"; [AgentAccountsConfig, AgentAccount, AgentUsageWind
 
 shapes!(activity, "activity"; [ActivityReason, ActivityStatsSnapshotRecentTransition, ActivityStatsSnapshotCompensationCounters, ActivityStatsSnapshotRecentPtyChunk, ActivityStatsSnapshot, SessionEvent], [ActivityState, PermissionWaitKind, ActivityStatsSnapshotRecentTransitionReasonKind, EventType, AgentTool, IdleReason, PromptReason, Activity]);
 
-shapes!(agent_runtime, "agent-runtime"; [SubmissionContext, RemoteTranscriptSnapshot, RemoteTranscriptSearch, RemoteTranscriptFile, RemoteResumeSeed, ProgramStatusFacts, SessionStartReport, SessionUsagePatchContextWindow, SessionUsagePatch, ExitSequencePause, ExitSequenceStep, SessionIdCreation, StartupScreenFacts, ResumeEvidenceSummary, ConversationGoneAnswer, ResumeTranscriptFacts, SpawnSessionInputRestoredGrid, SpawnSessionInput], [SubmissionContextCommandInjectionMode, SubmissionContextType, HistoryViewOpenResult, AgentStartupScreen, ProgramStatusState, ProgramStatusFactsWorking, ProgramStatusFactsLastScreen, SessionResumer, LaunchStartPath, OpeningPromptDelivery, SessionIdCreationOutcome, SessionIdStoreEvidence, SessionIdLoginEvidence, SessionIdHookLoadEvidence, SpawnHookTrust, SpawnPluginMajor, SpawnFolderTrust, SessionIdHookLoadPhase, ResumeEvidenceSummaryTurns, ResumeEvidenceSummaryAgentReport, ResumeEvidenceSummaryTranscript, ResumeEvidenceSummaryCwd, ResumedSessionEnd, ConversationGoneRefusal, ResumeTranscriptFactsFolder, ResumeTranscriptFactsMessages, ResumeAccountMatch]);
+shapes!(agent_runtime, "agent-runtime"; [SubmissionContext, RemoteTranscriptSnapshot, RemoteTranscriptSearch, RemoteTranscriptFile, RemoteResumeSeed, ProgramStatusFacts, SessionStartReport, SessionUsagePatchContextWindow, SessionUsagePatch, ExitSequencePause, ExitSequenceStep, SessionIdCreation, StartupScreenFacts, ResumeEvidenceSummary, ConversationGoneAnswer, ResumeTranscriptFacts, SpawnSessionInputRestoredGrid, SpawnSessionInput], [SubmissionContextCommandInjectionMode, SubmissionContextType, HistoryViewOpenResult, ProgramStatusState, ProgramStatusFactsWorking, SessionResumer, LaunchStartPath, OpeningPromptDelivery, SessionIdCreationOutcome, SessionIdStoreEvidence, SessionIdLoginEvidence, SessionIdHookLoadEvidence, SpawnHookTrust, SpawnPluginMajor, SpawnFolderTrust, SessionIdHookLoadPhase, ResumeEvidenceSummaryTurns, ResumeEvidenceSummaryAgentReport, ResumeEvidenceSummaryTranscript, ResumeEvidenceSummaryCwd, ResumedSessionEnd, ConversationGoneRefusal, ResumeTranscriptFactsFolder, ResumeTranscriptFactsMessages, ResumeAccountMatch]);
 
 shapes!(agents, "agents"; [AgentLiveTelemetryUnsupported, AgentCapabilities, ModelAliasOption, AnswerCapabilities, AgentCallUsage, StoredCliTarget, StoredSshCliTargetRoot, StoredSshCliTarget, StoredWslCliTarget, AgentDetectionInfo, PastedImageCapability, AgentLaunchOptionInfo, AgentRemoteExecutionInfo, AgentExecutionServerAuth, AgentExecutionServer, AgentProjectExecution, ResolvedExecutionTarget, RemoteServerStatus, McpConnectionCheck, McpConnectionFailure, AgentSummarizeInput, AgentSummarizeResult, AgentCommand], [StoredSshCliTargetKind, StoredWslCliTargetKind, AgentDetectionInfoHostStatus, AgentDetectionInfoKangenticMcp, AgentRemoteExecutionInfoAuthKind, AgentRemoteExecutionInfoWorkingDirectoryScope, AgentProjectExecutionMode, AgentCommandSource]);
 
@@ -154,3 +154,25 @@ shapes!(transcripts, "transcripts"; [SessionHistoryParseResult, TranscriptTurnUs
 shapes!(usage, "usage"; [RateLimitWindow, SessionUsageContextWindow, SessionUsageCost, SessionUsageModel, SessionUsage, TranscriptUsage, TranscriptToolCounts, UsageStatsScope, UsageDayDrill, UsageCustomWindow, UsageKpis, TokenSeriesPoint, CostSeriesModelSlice, CostSeriesPoint, ModelUsageBreakdown, AgentUsageBreakdown, EffortUsageBreakdown, ProjectUsageSummary, LiveSessionRow, UsageDashboardStatsLiveLedgerBaseline, UsageDashboardStatsSkippedProject, UsageDashboardStats, DesignAgentUsageTotals, DesignAgentModelEffortUsage, DesignAgentUsage, BackgroundModelCount, BackgroundCallTotals, BackgroundJobUsage, BackgroundDayUsage, BackgroundUsage], [RateLimitWindowIconKind, UsageTimePeriod, UsageStatsScopeKind]);
 
 shapes!(workflows, "workflows"; [WorkflowTaskRunSettings, WorkflowDraftTask, WorkflowDraftLink, WorkflowDraft, Workflow, WorkflowReopenedTask, WorkflowReopenNoticeEvent, WorkflowAgentFailure, WorkflowFinishedTakeIn, WorkflowStartReport, WorkflowPauseReport, WorkflowResumeReport, WorkflowDeleteOptions, WorkflowDeleteFailure, WorkflowDeleteReport, WorkflowRouteStep, WorkflowStepWait, WorkflowStepPlan, WorkflowColumnEnd, WorkflowBoardEnds, WorkflowJoinCandidateColumn, WorkflowJoinCandidate, WorkflowViewTask, TaskPlanApprovalColumn, TaskPlanApproval, WorkflowViewLink, WorkflowStartedWaiter, WorkflowDetail, WorkflowAgentStatus, WorkflowSummary, WorkflowPausedTask, ProjectPausedTask, PausedTasksByProject, WorkflowListEntry, WorkflowStalledTask, WorkflowAgentSummary, WorkflowBoardTask, WorkflowTaskInput, WorkflowCanvasPosition, WorkflowSupersession, WorkflowChangedEvent, WorkflowCompletedEvent, WorkflowStalledEvent], [WorkflowState, WorkflowReopenNoticeEventKind, WorkflowRouteStepState, WorkflowStepWaitValue, WorkflowTaskPlace, WorkflowJoinCandidatePlace, WorkflowPausedTaskSuspendedBy, WorkflowAgentSummaryState]);
+
+/// What the desktop app added after 0.74.0.
+#[test]
+fn the_newer_types_are_the_original_s() {
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "newer/samples");
+    assert_eq!(names(&cases), ["SpawnSessionInput", "SessionsSpawnInput"]);
+    check_shape::<SpawnSessionInput>(&cases[0], "SpawnSessionInput");
+    check_shape::<SessionsSpawnInput>(&cases[1], "SessionsSpawnInput");
+
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "newer/values");
+    assert_eq!(
+        names(&cases),
+        [
+            "AgentStartupScreen",
+            "ProgramStatusFactsLastScreen",
+            "RendererChoiceSource",
+        ]
+    );
+    cases[0].assert_returns(&AgentStartupScreen::ALL);
+    cases[1].assert_returns(&ProgramStatusFactsLastScreen::ALL);
+    cases[2].assert_returns(&RendererChoiceSource::ALL);
+}

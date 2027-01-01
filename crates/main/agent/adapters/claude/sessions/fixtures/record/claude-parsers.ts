@@ -3,6 +3,7 @@ import parallelResults from '../../../../../../../../tests/fixtures/claude-paral
 import queuedCommand from '../../../../../../../../tests/fixtures/claude-queued-command.jsonl';
 import realSession from '../../../../../../../../tests/fixtures/claude-real-session.jsonl';
 import launchCaptures from '../../../../../../../../tests/fixtures/launch-output-captures.json';
+import newerCaptures from './claude-new-screens.json';
 import rootRefusal from '../../../../../../../../tests/fixtures/claude-root-bypass-refusal.json';
 import { CLAUDE_HISTORY_VIEW } from '../../../../../../../../src/main/agent/adapters/claude/history-view';
 import { reportRejectedPromptTools } from '../../../../../../../../src/main/agent/adapters/claude/permission-rejection-transcript';
@@ -120,6 +121,18 @@ const reportRejections = onDisk(({ files, toolIds = ['a'], sinceMs = Date.UTC(20
 
 const environments: Record<string, string>[] = [{}, { ANTHROPIC_API_KEY: 'k', Anthropic_Auth_Token: 't', ANTHROPIC_BASE_URL: 'https://example.invalid', CLAUDE_CODE_OAUTH_TOKEN: 'o' }, { ANTHROPIC_API_KEY: '' }, { anthropic_api_key: 'k', ANTHROPIC_API_KEY: 'k' }, { 'anthrop\u0131c_api_key': 'k' }];
 
+const ending = (output: string) => [describeClaudeStartupFailure(output, 1), claudeNamesMissingConversation(output, MISSING_ID), claudeNamesMissingConversation(output, conptyCaptures.resumedId), identifyClaudeUserSetupFailure(output), claudeNamesStartupScreen(output), claudePromptHoldingKeys(output)];
+/** The screens that Claude Code 2.1.358 draws before it starts. The first three are captures of the real program. */
+export const newScreens = {
+  'claude-new-screens': {
+    call: ending,
+    inputs: each([
+      ...Object.values(newerCaptures), 'Trust this folder?\r\n> Yes\r\n', 'Do you trust this folder?', 'New MCP server found in this project: docs\r\n', '2 new MCP servers found in this project\r\n', '12 new MCP servers found in this project',
+      'a new MCP server found in another project', 'Trust this folder?\r\n2 new MCP servers found in this project\r\n', '2 new MCP servers found in this project\r\nTrust this folder?\r\n',
+    ]),
+  },
+};
+
 export default {
   'claude-cleanup': { call: cleanClaudeTranscript, inputs: each(terminalTexts) },
   'claude-history-usage': {
@@ -138,10 +151,7 @@ export default {
     ] as [string[], string][],
   },
   'claude-tool-result-files': { files: toolFiles, call: onDisk(readToolResultsWritten), inputs: [['/s/empty.jsonl', 'a'], ['/s/gone.jsonl', 'a'], ['/s/done.jsonl', 'a'], ['/s/done.jsonl', 'b'], ['/s/open.jsonl', 'a'], ['/s/far.jsonl', 'a'], ['/s/far.jsonl', 'c']] as [string, string][] },
-  'claude-endings': {
-    call: (output: string) => [describeClaudeStartupFailure(output, 1), claudeNamesMissingConversation(output, MISSING_ID), claudeNamesMissingConversation(output, conptyCaptures.resumedId), identifyClaudeUserSetupFailure(output), claudeNamesStartupScreen(output), claudePromptHoldingKeys(output)],
-    inputs: each(outputs),
-  },
+  'claude-endings': { call: ending, inputs: each(outputs) },
   'claude-history-view': { call: (rows: string[]) => CLAUDE_HISTORY_VIEW.isShowing(rows), inputs: each(screens) },
   'claude-rejections': { platform: 'linux', now: '2026-01-01T00:01:00.000Z', files: { '/kept': '' }, call: reportRejections, inputs: each(rejections) },
   'claude-credentials': {

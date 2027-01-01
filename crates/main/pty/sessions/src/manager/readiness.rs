@@ -13,10 +13,15 @@ use tokio_util::sync::CancellationToken;
 
 use super::SessionManager;
 use crate::events::{EventKind, ManagerEvent};
+use crate::registry::ManagedSession;
 use crate::turns::{Answer, begin, settled};
 use crate::typing::output_settle::{SettleOptions, wait_for_output_settle};
 
 const ALT_SCREEN_POLL: Duration = Duration::from_millis(100);
+/// How long after it told of its start an agent may still take the whole screen. Claude took 560 ms at most.
+const LATE_ALT_SCREEN_MS: f64 = 5_000.0;
+/// How often the screen is read of an agent that started without the whole screen.
+const CLASSIC_SCREEN_READ_MS: f64 = 1_000.0;
 const STARTUP_DRAWN_IDLE: Duration = Duration::from_millis(600);
 const STARTUP_DRAWN_CAP: Duration = Duration::from_secs(5);
 
@@ -170,8 +175,38 @@ impl SessionManager {
         })
     }
 
+    /// Whether the agent told of its start long enough ago to have the whole screen by now, never took it, and has not
+    /// said that it ended. One that took it and is out of it again has likely ended, and its shell would run a text.
+    fn started_outside_alt_screen(&self, session: &ManagedSession) -> bool {
+        let started_at = session.agent_start_observed_at.get();
+        started_at.is_some_and(|started_at| self.now() - started_at >= LATE_ALT_SCREEN_MS)
+            && session.alt_screen_entered_at.get().is_none()
+            && session.agent_announced_end_at.get().is_none()
+    }
+
+    /// Whether an agent that was expected to take the whole screen waits at its input box without it. No question is
+    /// open on its screen, and its program is there.
+    async fn is_at_classic_input_box(self: &Rc<Self>, session: &ManagedSession) -> bool {
+        let is_free = self
+            .automated_keys_screen_blocker(&session.id)
+            .await
+            .is_none()
+            && !self.has_agent_left(&session.id).await;
+        // It can have ended or taken the whole screen during those looks.
+        let current = self.registry.get(&session.id);
+        is_free
+            && current.is_some_and(|current| {
+                current.pty.borrow().is_some() && self.started_outside_alt_screen(&current)
+            })
+    }
+
     /// `awaitInputReady(sessionId, timeoutMs, signal)`: some agents take keys only once they have the whole
-    /// screen. As in [`Self::await_alt_screen`], the news ends the wait.
+    /// screen. Until then any screen on show is a question that a text would answer. As in
+    /// [`Self::await_alt_screen`], the news ends the wait.
+    ///
+    /// Such an agent can still draw without the whole screen, when a variable of the user's shell says so. That
+    /// its start was told parts the two: no agent tells of it before its first questions are answered. An agent that
+    /// has ended looks the same from here, so [`Self::is_at_classic_input_box`] looks for its program too.
     pub fn await_input_ready(
         self: &Rc<Self>,
         session_id: &str,
@@ -186,6 +221,7 @@ impl SessionManager {
         begin(&self.parts.main, async move {
             let is_ready =
                 || manager.has_alt_screen(&id) || manager.took_prompt.borrow().contains(&id);
+            let mut next_screen_read = 0.0;
             loop {
                 if is_ready() {
                     return true;
@@ -195,6 +231,15 @@ impl SessionManager {
                 };
                 if session.status.get() != SessionStatus::Queued && session.pty.borrow().is_none() {
                     return false;
+                }
+                let now = manager.now();
+                if now >= next_screen_read && manager.started_outside_alt_screen(&session) {
+                    next_screen_read = now + CLASSIC_SCREEN_READ_MS;
+                    if manager.is_at_classic_input_box(&session).await {
+                        // So `await_startup_drawn` waits for its drawing from now on.
+                        manager.input_in_alternate_screen.borrow_mut().remove(&id);
+                        return true;
+                    }
                 }
                 if is_cancelled(signal.as_ref()) || manager.now() >= deadline {
                     return false;

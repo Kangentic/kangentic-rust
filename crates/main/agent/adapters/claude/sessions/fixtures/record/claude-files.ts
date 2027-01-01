@@ -147,10 +147,23 @@ const remote = onDisk(async ({ path, result = { applied: true, changed: true }, 
 const hostSettings = { '/host/home/dev/.claude/settings.json': '{"u":1}', '/host/srv/api/.claude/settings.json': '{"é":"🚀"}', '/host/srv/api/.claude/settings.local.json': '{"l":1}', '/host/srv/api/.kangentic/worktrees/t/.claude/settings.local.json': '{"t":1}' };
 const oldCopies = { '/mirror/home/.claude/settings.json': '{"u":1}', '/mirror/api/.claude/settings.json': 'old', '/mirror/api/.claude/settings.local.json': 'old' };
 const hostCases: Host[] = [
-  { files: {}, path: '/mirror/api' }, { files: { ...hostSettings, ...oldCopies }, path: '/mirror/api' }, { files: oldCopies, path: '/mirror/api/' }, { files: hostSettings, path: '/mirror/api/.kangentic/worktrees/t' }, { files: hostSettings, path: '/mirror/api', result: { applied: false, changed: false, reason: 'locked' } },
+  { files: {}, path: '/mirror/api' }, { files: { ...hostSettings, ...oldCopies }, path: '/mirror/api' }, { files: oldCopies, path: '/mirror/api/' }, { files: hostSettings, path: '/mirror/api', result: { applied: false, changed: false, reason: 'locked' } },
   { files: {}, path: '/mirror/api', result: { applied: false, changed: false, reason: 'bad-patch' } }, { files: {}, path: '/mirror/api', failure: 'The host dropped' }, { files: {}, path: '/mirror/api', withoutConnection: true },
 ];
+/** A worktree, whose own settings.json the newer app copies too. Recorded in `newer/`. */
+const TREE = '/mirror/api/.kangentic/worktrees/t';
+const treeCases: Host[] = [
+  { files: hostSettings, path: TREE },
+  { files: { ...hostSettings, '/host/srv/api/.kangentic/worktrees/t/.claude/settings.json': '{"w":1}' }, path: TREE },
+  // The branch dropped the file, so the copy of it goes too.
+  { files: { ...hostSettings, [`${TREE}/.claude/settings.json`]: 'old', [`${TREE}/.claude/settings.local.json`]: 'old' }, path: TREE },
+];
 const onWindows = (files: Files): Files => Object.fromEntries(Object.entries(files).map(([file, text]) => [file.startsWith('/mirror/') ? `C:${file}` : file, text]));
+const inWindows = (input: Host): Host => ({ ...input, files: onWindows(input.files), path: `C:${input.path.replaceAll('/', '\\')}` });
+export const treesOnHost = {
+  'claude-host-tree': { platform: 'linux', files: (input: Host) => input.files, call: remote, inputs: each(treeCases) },
+  'claude-host-tree-windows': { platform: 'win32', files: (input: Host) => input.files, call: remote, inputs: each(treeCases.map(inWindows)) },
+};
 const answerOnHost = async (id: string, reportedHostPaths: string[], answer: object | null) => {
   const requests: unknown[] = [];
   const place = host();
@@ -172,7 +185,7 @@ export default {
   'claude-resume-long': { platform: 'linux', files: { '/s/x': '' }, call: longResume, inputs: [[HEAD - 1, ''], [HEAD, ''], [HEAD + 1, ''], [HEAD - message.length, message], [HEAD - message.length + 1, message]] as [number, string][] },
   'claude-host-patch': { call: remoteClaudeSpawnPatch, inputs: [['/srv/api', '/home/dev'], ['/home/dev', '/home/dev'], ...['/srv/api', '/home/dev', '/home', '', '/home/de', '/home/dev2'].flatMap((root) => ['/home/dev', '/home/dev//'].map((home) => [`${root}/.kangentic/worktrees/fix`, home])), ['/a/.kangentic/worktrees/b/.kangentic/worktrees/c', ''], ['/.kangentic/worktrees/c', '/']] as [string, string][] },
   'claude-host-config': { platform: 'linux', files: (input: Host) => input.files, call: remote, inputs: each(hostCases) },
-  'claude-host-config-windows': { platform: 'win32', files: (input: Host) => input.files, call: remote, inputs: each(hostCases.slice(0, 5).map((input) => ({ ...input, files: onWindows(input.files), path: `C:${input.path.replaceAll('/', '\\')}` }))) },
+  'claude-host-config-windows': { platform: 'win32', files: (input: Host) => input.files, call: remote, inputs: each(hostCases.slice(0, 4).map(inWindows)) },
   'claude-host-gone': {
     call: answerOnHost,
     inputs: [

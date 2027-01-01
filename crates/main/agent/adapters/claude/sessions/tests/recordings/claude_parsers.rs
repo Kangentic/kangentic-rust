@@ -97,7 +97,8 @@ fn knows_whether_every_result_is_written() {
 fn names_why_claude_did_not_start() {
     let captures = include_str!("../../../../../../../../tests/fixtures/conpty-cmd-failures.json");
     let captures: Value = serde_json::from_str(captures).unwrap();
-    for case in load("claude-endings") {
+    let cases = [load("claude-endings"), load("newer/claude-new-screens")];
+    for case in cases.iter().flatten() {
         let output: String = case.argument(0);
         case.assert_returns(&(
             describe_claude_startup_failure(&output),

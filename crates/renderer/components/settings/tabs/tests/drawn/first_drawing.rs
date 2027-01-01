@@ -241,6 +241,7 @@ fn the_tabs_that_only_show_settings_are_drawn_the_same() {
 #[test]
 fn the_tabs_that_ask_for_something_are_drawn_the_same() {
     assert_drawn_alike("config-tabs");
+    assert_drawn_alike("newer/privacy-tab");
 }
 
 #[test]

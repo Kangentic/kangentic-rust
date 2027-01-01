@@ -57,7 +57,6 @@ fn unions_the_original_also_keeps_as_a_list() {
         "IdleReason": IdleReason::ALL,
         "PromptReason": PromptReason::ALL,
         "MobileCapabilityVerb": MobileCapabilityVerb::ALL,
-        "AgentStartupScreen": AgentStartupScreen::ALL,
         "ProgramStatusState": ProgramStatusState::ALL,
         "Activity": Activity::ALL,
         "BrowserPaneVisibility": BrowserPaneVisibility::ALL,

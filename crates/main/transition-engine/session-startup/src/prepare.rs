@@ -679,6 +679,7 @@ impl PreparedSpawn {
             cli_target: Some(self.cli_target.clone()),
             remote: self.remote.clone(),
             input_in_alternate_screen: Some(self.input_in_alternate_screen),
+            renderer_from: None,
             resuming: None,
             resumed_by: None,
             seed_idle: None,

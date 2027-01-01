@@ -6,9 +6,9 @@ use indexmap::IndexMap;
 use kangentic_agent_launch::hooks::HookNodeState;
 use kangentic_shared_types::{
     AgentAccountKind, ExitSequenceStep, LaunchStartPath, Number, OpeningPromptDelivery, OrUnknown,
-    PermissionMode, ResumeEvidenceSummary, Secret, SessionIdCreationOutcome, SessionStatus,
-    ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartBlockedReason,
-    StoredCliTarget,
+    PermissionMode, RendererChoiceSource, ResumeEvidenceSummary, Secret, SessionIdCreationOutcome,
+    SessionStatus, ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor,
+    StartBlockedReason, StoredCliTarget,
 };
 use serde::Serialize;
 
@@ -90,6 +90,7 @@ pub struct RunningSession {
     pub hook_trust: Option<SpawnHookTrust>,
     pub folder_trust: Option<SpawnFolderTrust>,
     pub plugin_major: Option<SpawnPluginMajor>,
+    pub renderer_from: Option<RendererChoiceSource>,
     pub node_on_path_at_spawn: HookNodeState,
     pub agent_name: String,
     pub account_id: Option<String>,

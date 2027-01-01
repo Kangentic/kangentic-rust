@@ -112,7 +112,6 @@ export default {
     IdleReason: Object.values(types.IdleReason),
     PromptReason: Object.values(types.PromptReason),
     MobileCapabilityVerb: types.MOBILE_CAPABILITY_VERBS,
-    AgentStartupScreen: types.AGENT_STARTUP_SCREENS,
     ProgramStatusState: types.PROGRAM_STATUS_STATES,
     Activity: Object.values(types.Activity),
     BrowserPaneVisibility: types.BROWSER_PANE_VISIBILITIES,

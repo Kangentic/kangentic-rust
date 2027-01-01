@@ -168,6 +168,7 @@ impl ResolvedLaunch {
             seed_idle: None,
             hidden_until_adopted: None,
             input_in_alternate_screen: Some(self.input_in_alternate_screen),
+            renderer_from: None,
         }
     }
 }
