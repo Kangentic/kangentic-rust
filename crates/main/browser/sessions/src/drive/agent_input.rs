@@ -34,12 +34,15 @@ impl ArmWait {
     }
 }
 
+type AfterBurst = Box<dyn FnOnce() + Send>;
+
 /// A burst the pane was told about, and not yet that it ended.
 #[derive(Default)]
 struct Burst {
     calls: usize,
     ending: Option<AbortHandle>,
     waiting_for_answer: Option<oneshot::Sender<()>>,
+    after: Option<AfterBurst>,
 }
 
 #[derive(Default)]
@@ -140,18 +143,33 @@ impl AgentInputSignal {
         let shared = Arc::clone(&self.state);
         let ending = self.runtime.spawn(async move {
             tokio::time::sleep(AGENT_INPUT_BURST_QUIET).await;
-            {
+            let after = {
                 let mut state = lock(&shared);
                 // A call that began just now came too late to stop this, and owns the burst.
                 if state.bursts.get(&guest).is_none_or(|burst| burst.calls > 0) {
                     return;
                 }
-                state.bursts.remove(&guest);
+                let ended = state.bursts.remove(&guest);
                 state.news.push_back((guest, false));
-            }
+                ended.and_then(|burst| burst.after)
+            };
             send_news(&shared);
+            if let Some(after) = after {
+                after();
+            }
         });
         burst.ending = Some(ending.abort_handle());
+    }
+
+    /// Runs `after` once the page's burst is over, and the pane knows it. `false` when none is open, and then it
+    /// never runs. The last one asked for takes the place of the one before.
+    pub fn after_burst(&self, guest: GuestId, after: impl FnOnce() + Send + 'static) -> bool {
+        let mut state = lock(&self.state);
+        let Some(burst) = state.bursts.get_mut(&guest) else {
+            return false;
+        };
+        burst.after = Some(Box::new(after));
+        true
     }
 
     /// True for the whole burst, its quiet end included. A key that arrives then is the user's.

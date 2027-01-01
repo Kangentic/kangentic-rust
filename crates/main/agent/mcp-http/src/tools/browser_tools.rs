@@ -5,8 +5,8 @@
 //! and get no resolver that could find another one.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -38,7 +38,9 @@ use kangentic_browser_sessions::drive::throttle::{
 use kangentic_browser_sessions::drive::viewport::{
     MAX_VIEWPORT_DIMENSION, MIN_VIEWPORT_DIMENSION, ViewportRequest, Viewports, WindowAnchor,
 };
-use kangentic_browser_sessions::pane::pane_detach::{DetachPaneInput, PaneDetacher};
+use kangentic_browser_sessions::pane::pane_detach::{
+    DetachPaneData, DetachPaneInput, PaneDetacher,
+};
 use kangentic_browser_sessions::pane::pane_opener::{
     ClosePaneInput, OpenPaneInput, PaneCaller, PaneOpener,
 };
@@ -133,7 +135,11 @@ pub struct BrowserToolParts {
 }
 
 #[derive(Clone)]
-pub struct BrowserTools(Arc<BrowserToolParts>);
+pub struct BrowserTools(Arc<BrowserToolParts>, DriverNote);
+
+/// What the driver says to the agent beside the answer of one call. A call that drives the page more than once says
+/// it once.
+type DriverNote = Arc<OnceLock<&'static str>>;
 
 /// The page a call names. Naming none means the caller's own.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -590,7 +596,20 @@ struct Evaluate {
 impl BrowserTools {
     #[must_use]
     pub fn new(parts: BrowserToolParts) -> Self {
-        Self(Arc::new(parts))
+        Self(Arc::new(parts), DriverNote::default())
+    }
+
+    /// The tools with a note of their own, for one call.
+    fn for_one_call(&self) -> (Self, DriverNote) {
+        let note = DriverNote::default();
+        (Self(Arc::clone(&self.0), Arc::clone(&note)), note)
+    }
+
+    fn tell(&self, note: Option<&'static str>) {
+        if let Some(note) = note {
+            // The driver has one note, so a second one says the same.
+            let _ = self.1.set(note);
+        }
     }
 
     fn config(&self) -> ResolvedBrowserAutomationConfig {
@@ -646,7 +665,9 @@ impl BrowserTools {
                 }
             }
         };
-        self.0.driver.with_guest(request, work).await?
+        let driven = self.0.driver.with_guest(request, work).await?;
+        self.tell(driven.note);
+        driven.data
     }
 
     fn pane_caller(&self) -> PaneCaller {
@@ -713,6 +734,7 @@ impl BrowserTools {
             for_capture: false,
         });
         Ok(local_answer(opened.await.map(|opened| {
+            self.tell(opened.driver_note);
             let mut opened = as_json(&opened);
             opened["engine"] = json!((self.0.engine)());
             opened
@@ -1007,7 +1029,12 @@ impl BrowserTools {
             body,
         );
         match polled.await {
-            Err(refusal) if refusal.kind == "pane-busy" && has_started.load(Ordering::SeqCst) => {
+            // The queue times the work too, so at its end it says so of the very read that got no answer. A page too
+            // busy to be made ready for the read is the same thing one step earlier.
+            Err(refusal)
+                if refusal.kind == "page-not-answering"
+                    || (refusal.kind == "pane-busy" && has_started.load(Ordering::SeqCst)) =>
+            {
                 Ok(None)
             }
             polled => polled,
@@ -1430,11 +1457,18 @@ impl BrowserTools {
             maximized: input.maximized == Some(true),
             position: input.position,
         });
-        Ok(answer(moved.await))
+        Ok(self.moved(moved.await))
     }
 
     async fn dock(self, _call: ToolCall) -> Answer {
-        Ok(answer(self.0.detacher.dock(&self.pane_caller()).await))
+        Ok(self.moved(self.0.detacher.dock(&self.pane_caller()).await))
+    }
+
+    fn moved(&self, moved: Result<DetachPaneData, DriveRefusal>) -> ToolResult {
+        if let Ok(moved) = &moved {
+            self.tell(moved.driver_note);
+        }
+        answer(moved)
     }
 
     async fn evaluate(self, call: ToolCall) -> Answer {

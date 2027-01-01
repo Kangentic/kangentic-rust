@@ -13,7 +13,7 @@ use kangentic_shared_domain::browser::{
 use kangentic_shared_types::{BrowserPaneOpenPurpose, BrowserPaneVisibility};
 use serde::Serialize;
 
-use crate::drive::pane_driver::{DriveRefusal, capability_gate};
+use crate::drive::pane_driver::{DriveRefusal, Driven, capability_gate};
 use crate::drive::viewport::{ViewportRequest, Viewports, WindowAnchor, display_for_window};
 use crate::host::app_windows::AppWindow;
 use crate::pane::pane_opener::{OpenPaneInput, PANE_OPEN_TIMEOUT, PaneCaller, PaneOpener};
@@ -85,6 +85,9 @@ pub struct DetachPaneData {
     pub viewport: Option<ViewportSize>,
     pub display: Option<ViewportSize>,
     pub note: &'static str,
+    /// The note of the calls that proved and sized the page ([`Driven::note`]), which the tool says beside this.
+    #[serde(skip)]
+    pub driver_note: Option<&'static str>,
 }
 
 fn refusal(kind: &'static str, detail: impl Into<String>) -> DriveRefusal {
@@ -129,7 +132,7 @@ impl PaneDetacher {
         previous: Vec<(GuestId, u32)>,
         limit: Duration,
         timed_out: String,
-    ) -> Result<BrowserPaneStatus, DriveRefusal> {
+    ) -> Result<Driven<BrowserPaneStatus>, DriveRefusal> {
         let awaited = AwaitedPane {
             task_id: owner.to_owned(),
             project_id: caller.project_id.clone(),
@@ -142,13 +145,14 @@ impl PaneDetacher {
             .wait_for_live_pane(&awaited, limit)
             .await;
         let entry = registered.ok_or_else(|| refusal("detach-timeout", timed_out))?;
-        let pane = self.opener.prove(caller, &entry.session_id).await?;
-        pane.ok_or_else(|| {
+        let Driven { data, note } = self.opener.prove(caller, &entry.session_id).await?;
+        let data = data.ok_or_else(|| {
             refusal(
                 "pane-destroyed",
                 "The Browser pane closed immediately after moving. Retry.",
             )
-        })
+        })?;
+        Ok(Driven { data, note })
     }
 
     /// Takes the window down again and says where the pane is now.
@@ -191,7 +195,8 @@ impl PaneDetacher {
         let closed = format!("{} The detached window was closed", cause.detail);
         let timed_out = "The pane did not come back into the task window.".to_owned();
         let returned = self.successor(caller, owner, gone, PANE_OPEN_TIMEOUT, timed_out);
-        if let Ok(pane) = returned.await {
+        // This answer is a refusal, and its words have no place for the note.
+        if let Ok(Driven { data: pane, .. }) = returned.await {
             if is_previous(&pane) {
                 let handle = if pane.session_id == previous.session_id {
                     "and its surface handle stays the same.".to_owned()
@@ -302,6 +307,10 @@ impl PaneDetacher {
                      to close it and bring the pane back into the task window, then retry.",
                 )
             })?;
+            let pane = Driven {
+                data: pane,
+                note: None,
+            };
             return self.size(&input, &window_owner, pane).await;
         }
         let previous = pane.ok_or_else(|| {
@@ -362,7 +371,7 @@ impl PaneDetacher {
         &self,
         input: &DetachPaneInput,
         window: &PopOutOwner,
-        pane: BrowserPaneStatus,
+        Driven { data: pane, note }: Driven<BrowserPaneStatus>,
     ) -> Result<DetachPaneData, DriveRefusal> {
         let window = self.opener.parts.pop_outs.window_for(window);
         let mut data = DetachPaneData {
@@ -373,6 +382,7 @@ impl PaneDetacher {
             display: window
                 .and_then(|window| display_for_window(window.as_ref() as &dyn AppWindow)),
             note: "A detached Browser window was already open for this task.",
+            driver_note: note,
         };
         if input.width.is_none() && input.height.is_none() && input.position.is_none() {
             return Ok(data);
@@ -393,7 +403,9 @@ impl PaneDetacher {
                 Ok(sized.viewport)
             },
         );
-        data.viewport = Some(sizing.await?);
+        let sized = sizing.await?;
+        data.viewport = Some(sized.data);
+        data.driver_note = data.driver_note.or(sized.note);
         Ok(data)
     }
 
@@ -433,7 +445,10 @@ impl PaneDetacher {
             DETACH_TIMEOUT.as_secs()
         );
         let previous = detached.as_ref().map(as_it_is).into_iter().collect();
-        let pane = self
+        let Driven {
+            data: pane,
+            note: driver_note,
+        } = self
             .successor(caller, owner, previous, DETACH_TIMEOUT, timed_out)
             .await?;
         let notes = [DOCKED_WHOLE_NOTE, DOCKED_RENAMED_NOTE, DOCKED_NOTE];
@@ -445,6 +460,7 @@ impl PaneDetacher {
             viewport: None,
             display: None,
             note,
+            driver_note,
         })
     }
 }

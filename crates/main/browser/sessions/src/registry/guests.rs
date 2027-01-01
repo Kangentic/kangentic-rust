@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
@@ -104,10 +104,8 @@ pub struct Guest {
     pub jar: String,
     pub page: Arc<dyn GuestPage>,
     pub driver: PageDriver,
-    /// Held while a call waits for the driver, so that calls go on in the order they came.
-    pub(crate) entering: tokio::sync::Mutex<()>,
-    /// The same for the calls that wait for the stand-in for passkeys. One that only watches does not.
-    pub(crate) arming: tokio::sync::Mutex<()>,
+    /// The driver let go of it, and no agent was told yet what went with that.
+    pub(crate) was_let_go: AtomicBool,
     /// None for a page that is no pane's, such as a hidden one or the artifact viewer's.
     owner: Mutex<Option<GuestOwner>>,
     machine: Arc<dyn Machine>,
@@ -192,8 +190,7 @@ impl Guests {
                 self.runtime.clone(),
             ),
             page,
-            entering: tokio::sync::Mutex::default(),
-            arming: tokio::sync::Mutex::default(),
+            was_let_go: AtomicBool::new(false),
             owner: Mutex::default(),
             machine: Arc::clone(&self.machine),
             kept: Mutex::default(),

@@ -17,7 +17,7 @@ use serde::Serialize;
 
 use crate::drive::navigation::{navigate_guest, validate_navigation_url};
 use crate::drive::pane_driver::{
-    DriveRefusal, DriveRequest, DriveTier, PaneDriver, capability_gate,
+    DriveRefusal, DriveRequest, DriveTier, Driven, PaneDriver, capability_gate,
 };
 use crate::drive::passkeys::PasskeyGuard;
 use crate::drive::targets::TargetSelector;
@@ -158,6 +158,9 @@ pub struct OpenPaneData {
     pub offscreen: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<&'static str>,
+    /// The note of the call that went to the page ([`Driven::note`]), which the tool says beside this.
+    #[serde(skip)]
+    pub driver_note: Option<&'static str>,
 }
 
 impl OpenPaneData {
@@ -170,6 +173,7 @@ impl OpenPaneData {
             lane_id: None,
             offscreen: false,
             note: None,
+            driver_note: None,
         }
     }
 
@@ -328,18 +332,19 @@ impl PaneOpener {
         handle: &str,
         url: &str,
         what: &str,
-    ) -> Result<(String, BrowserPaneStatus), DriveRefusal> {
+    ) -> Result<(String, Driven<BrowserPaneStatus>), DriveRefusal> {
         let url = validate_navigation_url(url, &caller.config)?;
         let address = url.clone();
-        self.parts
+        let Driven { data: (), note } = self
+            .parts
             .driver
             .with_guest(caller.drive(handle), move |guest, _| async move {
                 navigate_guest(&guest, &address).await
             })
             .await?;
         let pane = self.parts.registry.status(handle);
-        let pane = pane.ok_or_else(|| gone(&format!("{what} closed while navigating.")))?;
-        Ok((url, pane))
+        let data = pane.ok_or_else(|| gone(&format!("{what} closed while navigating.")))?;
+        Ok((url, Driven { data, note }))
     }
 
     /// Drives a pane that just registered, which proves an agent can. `None` when it went meanwhile.
@@ -347,7 +352,7 @@ impl PaneOpener {
         &self,
         caller: &PaneCaller,
         handle: &str,
-    ) -> Result<Option<BrowserPaneStatus>, DriveRefusal> {
+    ) -> Result<Driven<Option<BrowserPaneStatus>>, DriveRefusal> {
         let (registry, asked) = (Arc::clone(&self.parts.registry), handle.to_owned());
         self.parts
             .driver
@@ -370,7 +375,10 @@ impl PaneOpener {
             if let Some(url) = given(url) {
                 let navigated = self.navigate(caller, handle, url, "The browser surface");
                 let (url, pane) = navigated.await?;
-                return Ok(OpenPaneData::hidden(false, true, url, pane));
+                return Ok(OpenPaneData {
+                    driver_note: pane.note,
+                    ..OpenPaneData::hidden(false, true, url, pane.data)
+                });
             }
             let pane = registry.status(handle);
             let pane = pane.ok_or_else(|| gone("The browser surface closed while opening."))?;
@@ -559,7 +567,10 @@ impl PaneOpener {
                     .navigate(caller, handle, url, "The Browser pane")
                     .await?;
                 show();
-                return Ok(OpenPaneData::shown(false, true, url, pane));
+                return Ok(OpenPaneData {
+                    driver_note: pane.note,
+                    ..OpenPaneData::shown(false, true, url, pane.data)
+                });
             }
             let pane = registry.status(handle);
             let pane = pane.ok_or_else(|| gone("The Browser pane closed while opening."))?;
@@ -671,10 +682,12 @@ impl PaneOpener {
                 format!("{cause} Retry, or call kangentic_browser_list_panes to see what is open."),
             );
         };
-        let pane = self.prove(caller, &entry.session_id).await?;
-        let pane =
-            pane.ok_or_else(|| gone("The Browser pane closed immediately after opening."))?;
-        Ok(OpenPaneData::shown(true, true, url, pane))
+        let proved = self.prove(caller, &entry.session_id).await?;
+        let closed = || gone("The Browser pane closed immediately after opening.");
+        Ok(OpenPaneData {
+            driver_note: proved.note,
+            ..OpenPaneData::shown(true, true, url, proved.data.ok_or_else(closed)?)
+        })
     }
 
     /// The owner's page is closed, so the next one it opens is the user's.

@@ -7,7 +7,8 @@ use std::time::Instant;
 
 use kangentic_browser_cdp::selector::SelectorMatch;
 use kangentic_browser_cdp::{
-    ClickButton, DialogResponse, NO_NETWORK_CONDITIONS, NetworkConditions, Page, Surface,
+    ClickButton, DeviceMetrics, DialogResponse, NO_NETWORK_CONDITIONS, NetworkConditions, Page,
+    RequestHoldRule, Surface,
 };
 use kangentic_browser_sessions::cookies::jar_seeder::{CookieJars, JarSeeder};
 use kangentic_browser_sessions::cookies::pane_jars::PaneCookieJars;
@@ -44,6 +45,7 @@ pub async fn run(rig: &Rig) -> Outcome {
     cookies(rig, &page).await?;
     hidden(rig).await?;
     slowed(rig).await?;
+    let_go(rig).await?;
     middle_click(rig).await?;
     side_buttons(rig).await?;
     downloads(rig, page).await?;
@@ -615,6 +617,139 @@ async fn slowed(rig: &Rig) -> Outcome {
         (usual, slowed, after),
     );
     page.close();
+    Ok(())
+}
+
+/// A page an agent slowed, sized and held requests of is as it was before, all at once, when its user takes it back.
+async fn let_go(rig: &Rig) -> Outcome {
+    let page = rig.open().await?;
+    let inputs = Arc::new(AtomicUsize::new(0));
+    let counts = Arc::clone(&inputs);
+    let hears = tokio::spawn(hear_page_input(page.pane(), move |_| {
+        counts.fetch_add(1, Ordering::SeqCst);
+        true
+    }));
+    load(&page, &rig.pages.at("/under-a-frame")).await?;
+    let ask = async |code: &str| -> Outcome<Value> {
+        let params = json!({ "expression": code, "returnByValue": true, "awaitPromise": true });
+        let answer = within(page.pane().send(None, "Runtime.evaluate", params)).await??;
+        Ok(answer["result"]["value"].clone())
+    };
+    let state = "[innerWidth, innerHeight, document.hasFocus()]";
+    let before = ask(state).await?;
+
+    let guest = rig.drive(Arc::clone(&page) as Arc<dyn GuestPage>).await?;
+    let driver = &guest.driver;
+    driver.ensure_focus_emulation();
+    let slow = NetworkConditions {
+        latency_ms: 2000.0,
+        ..NO_NETWORK_CONDITIONS
+    };
+    let size = DeviceMetrics {
+        width: 900.0,
+        height: 700.0,
+        device_scale_factor: 1.0,
+    };
+    let held = RequestHoldRule {
+        url_contains: "held".to_owned(),
+        delay_ms: 30_000.0,
+    };
+    let is_on = [
+        within(driver.ensure_virtual_authenticator()).await?,
+        within(driver.set_device_metrics(size)).await?,
+        within(driver.set_cpu_throttling_rate(4.0)).await?,
+        within(driver.set_network_conditions(Some(slow))).await?,
+        within(driver.set_request_holds(vec![held])).await?,
+    ];
+    let during = ask(state).await?;
+    rig.check(
+        "a page can be held in every way at once",
+        is_on == [true; 5] && during == json!([900, 700, true]),
+        (is_on, &during),
+    );
+    // One request of the page and one that loads a frame of another site. Both wait.
+    ask(
+        "window.came = []; fetch('/held').then(() => came.push('request'));
+         const frame = document.createElement('iframe');
+         frame.src = location.origin.replace('127.0.0.1', 'localhost') + '/held-frame';
+         frame.onload = () => came.push('frame');
+         document.body.append(frame); 0",
+    )
+    .await?;
+    pause(1000).await;
+    let waits = ask("came").await?;
+    let began = Instant::now();
+    driver.let_go();
+    let after = ask(state).await?;
+    let mut came = Value::Null;
+    while began.elapsed().as_secs() < 5 && came.as_array().is_none_or(|came| came.len() < 2) {
+        pause(20).await;
+        came = ask("came").await?;
+    }
+    let took = began.elapsed();
+    rig.check(
+        "let go, it has its size and its focus back",
+        after == before,
+        (&before, &after),
+    );
+    rig.check(
+        "and what was held goes on at once",
+        waits == json!([]) && came.as_array().is_some_and(|came| came.len() == 2),
+        (waits, came, took),
+    );
+
+    let mut events = page
+        .pane()
+        .events(&[
+            "Runtime.consoleAPICalled",
+            "Network.requestWillBeSent",
+            "DOM.documentUpdated",
+            "Fetch.requestPaused",
+            "Target.attachedToTarget",
+        ])
+        .await?;
+    let loaded = "new Promise((done) => {
+        const start = performance.now();
+        console.log('unheard');
+        const frame = document.createElement('iframe');
+        frame.src = location.origin.replace('127.0.0.1', 'localhost') + '/held-again';
+        frame.onload = async () => { await fetch('/held'); done(performance.now() - start); };
+        document.body.append(frame);
+    })";
+    let usual = ask(loaded).await?;
+    let heard = tokio::time::timeout(std::time::Duration::from_millis(300), events.recv()).await;
+    rig.check(
+        "nobody listens to it, and nothing is slow",
+        heard.is_err() && usual.as_f64().is_some_and(|time| time < 1500.0),
+        (usual, heard.ok().flatten().map(|event| event.method)),
+    );
+    load(&page, &rig.pages.at("/green")).await?;
+    // A page gets no mouse before it has drawn once.
+    pause(500).await;
+    let pressed = inputs.load(Ordering::SeqCst);
+    for kind in ["mousePressed", "mouseReleased"] {
+        let click = json!({ "type": kind, "x": 50, "y": 50, "button": "left", "clickCount": 1 });
+        within(page.pane().send(None, "Input.dispatchMouseEvent", click)).await??;
+    }
+    let is_heard = until(|| inputs.load(Ordering::SeqCst) == pressed + 1).await;
+    rig.check("the user's press is still heard", is_heard, ());
+
+    let is_back = driver.attach();
+    within(driver.wait_for_dialog_interception()).await?;
+    let answers = eval(&guest, "console.log('heard'), confirm('again')").await?;
+    let is_listed = until(|| driver.console_entries().len() == 1).await;
+    let is_slowed = driver.throttle_state().is_none_or(|state| {
+        state.network.is_some()
+            || state.cpu_throttling_rate > 1.0
+            || !state.request_hold_rules.is_empty()
+    });
+    rig.check(
+        "and the next agent finds a page to work on",
+        is_back && answers == false && is_listed && !is_slowed,
+        (answers, driver.console_entries().len(), is_slowed),
+    );
+    page.close();
+    within(hears).await??;
     Ok(())
 }
 

@@ -76,21 +76,36 @@ pub struct GuestDriveQueues {
 }
 
 /// A call's place in the queue. It leaves when this drops, a panic included.
-struct Place {
+struct Place<Idle: FnOnce()> {
     queues: Queues,
     guest: GuestId,
+    /// Runs when the page has no call left after this one.
+    on_idle: Option<Idle>,
     /// Dropped after `drop` has counted the depth down.
     _done: oneshot::Sender<()>,
 }
 
-impl Drop for Place {
-    fn drop(&mut self) {
+impl<Idle: FnOnce()> Place<Idle> {
+    /// Whether the page has no call left.
+    fn leave(&self) -> bool {
         let mut queues = lock(&self.queues);
-        if let Some(queue) = queues.get_mut(&self.guest) {
+        let is_last = queues.get_mut(&self.guest).is_none_or(|queue| {
             queue.depth -= 1;
-            if queue.depth == 0 {
-                queues.remove(&self.guest);
-            }
+            queue.depth == 0
+        });
+        if is_last {
+            queues.remove(&self.guest);
+        }
+        is_last
+    }
+}
+
+impl<Idle: FnOnce()> Drop for Place<Idle> {
+    fn drop(&mut self) {
+        if self.leave()
+            && let Some(on_idle) = self.on_idle.take()
+        {
+            on_idle();
         }
     }
 }
@@ -104,11 +119,16 @@ impl GuestDriveQueues {
         }
     }
 
-    fn join(&self, guest: GuestId) -> (Place, Option<oneshot::Receiver<()>>) {
+    fn join<Idle: FnOnce()>(
+        &self,
+        guest: GuestId,
+        on_idle: Idle,
+    ) -> (Place<Idle>, Option<oneshot::Receiver<()>>) {
         let (done, last) = oneshot::channel();
         let place = Place {
             queues: Arc::clone(&self.queues),
             guest,
+            on_idle: Some(on_idle),
             _done: done,
         };
         let mut queues = lock(&self.queues);
@@ -124,6 +144,8 @@ impl GuestDriveQueues {
     /// is dropped when its turn comes, also when its caller went away. One that has started always runs to its end, whatever its caller was
     /// told and even when its caller went away: half a click would leave the page torn.
     ///
+    /// `on_idle` runs after it when no other call is left for the page. It follows the work, not the answer.
+    ///
     /// # Errors
     /// When the call is not done within `timeout`.
     pub async fn run<Body>(
@@ -131,6 +153,7 @@ impl GuestDriveQueues {
         guest: GuestId,
         timeout: Duration,
         body: Body,
+        on_idle: impl FnOnce() + Send + 'static,
     ) -> Result<Body::Output, GuestBusyError>
     where
         Body: Future + Send + 'static,
@@ -138,7 +161,7 @@ impl GuestDriveQueues {
     {
         let started_waiting = Instant::now();
         let stage = Arc::new(AtomicU8::new(QUEUED));
-        let (place, before) = self.join(guest);
+        let (place, before) = self.join(guest, on_idle);
         let mut call = self.runtime.spawn({
             let stage = Arc::clone(&stage);
             async move {
@@ -172,6 +195,17 @@ impl GuestDriveQueues {
                 Err(busy())
             }
         }
+    }
+
+    /// Runs `work` when the page has no call waiting or running, and lets none join before it is done. So it must
+    /// not wait. `None` when there is one.
+    pub fn while_idle<Output>(
+        &self,
+        guest: GuestId,
+        work: impl FnOnce() -> Output,
+    ) -> Option<Output> {
+        let queues = lock(&self.queues);
+        (!queues.contains_key(&guest)).then(work)
     }
 
     /// Calls waiting and running on this page.

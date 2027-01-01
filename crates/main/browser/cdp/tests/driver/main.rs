@@ -5,6 +5,7 @@
 
 mod capture;
 mod fake_page;
+mod letting_go;
 mod scenario;
 mod screenshot;
 

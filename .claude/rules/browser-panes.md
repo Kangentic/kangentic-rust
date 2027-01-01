@@ -29,6 +29,14 @@ something that has one place, and no test sees a second way.
   That is what keeps a call that only watches from clicking, typing or scrolling. The app itself also sends messages of the debugging protocol elsewhere, for the user's
   clicks and for the pane.
 - **Work that a call starts on the side goes through `start` of that crate.** It keeps what the call may do. A plain `tokio::spawn` loses it.
+- **A page only its user has is driven by nobody** (decision 58 in `docs/architecture/embedded-browser/decision-log.md`). `passkeys.rs` knows who has a page, by project and owner
+  and never by cookie jar. Five things hold it:
+  - What a new command leaves on a page is switched off in `Session::switch_off` (`crates/main/browser/cdp/src/let_go.rs`), or the table of that decision says why it stays.
+    Nothing is reset by itself, because the pane's own parts go on with the same connection.
+  - A call connects and arms inside `with_guest`, in its own turn. Before that the call ahead may let go, or the user may press.
+  - After each new wait in `with_guest` the page is asked again whether it is still there (`still_there`). A page that closed is `surface-gone`, and never a report.
+  - Each way a page ends drops the mark, and so does an open that brought no page. Only a pane that takes a lane's place keeps it.
+  - `Driven::note` reaches the agent from every caller of `with_guest`, beside an error too. It is told once, so who drops it leaves the agent untold.
 - **No call takes the keyboard or raises a window.** `rust-agents.md` has the rule.
 
 **Sign-ins.**
@@ -64,7 +72,9 @@ something that has one place, and no test sees a second way.
   cookies are copied.
 - **Test:** `browser_pane_park_on_close.rs`, `browser_pane_agent_input_focus.rs` and `agent_open_pane_focus.rs` of `crates/port-tools/screen-tests/` hold
   that a page stays, and that an agent takes no focus.
-- **Gap:** nothing sees a tool that goes around `with_guest`, a second reader of a jar, a second reporter of open tasks, a window made elsewhere, or a new handle
+- **Test:** `passkeys.rs` and `turns.rs` beside it hold when a page is let go, `crates/main/browser/cdp/tests/driver/letting_go.rs` what is switched off, and the example
+  `chromium_session_check` both with a real page.
+- **Gap:** nothing sees a command whose effect `switch_off` does not know, a tool that goes around `with_guest`, a second reader of a jar, a second reporter of open tasks, a window made elsewhere, or a new handle
   without `data-no-dismiss`. `/code-review` reads for these.
 
 ## Scope

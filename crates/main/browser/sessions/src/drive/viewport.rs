@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::drive::pane_driver::BodyError;
+use crate::drive::passkeys::PasskeyGuard;
 use crate::host::app_windows::{AppWindow, Display, PanePlaces, ScreenRect};
 use crate::lanes::hidden_pages::HiddenPage;
 use crate::lanes::{DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, LaneManager};
@@ -445,6 +446,7 @@ pub struct ViewportsParts {
     pub lanes: Arc<LaneManager>,
     pub pop_outs: Arc<dyn PopOutWindows>,
     pub places: Arc<dyn PanePlaces>,
+    pub passkeys: Arc<PasskeyGuard>,
 }
 
 pub struct Viewports {
@@ -453,6 +455,7 @@ pub struct Viewports {
     lanes: Arc<LaneManager>,
     pop_outs: Arc<dyn PopOutWindows>,
     places: Arc<dyn PanePlaces>,
+    passkeys: Arc<PasskeyGuard>,
 }
 
 /// What one mechanism gave a page.
@@ -470,6 +473,7 @@ impl Viewports {
             lanes,
             pop_outs,
             places,
+            passkeys,
         } = parts;
         Self {
             guests,
@@ -477,6 +481,7 @@ impl Viewports {
             lanes,
             pop_outs,
             places,
+            passkeys,
         }
     }
 
@@ -882,7 +887,7 @@ impl Viewports {
     }
 
     /// Takes an agent's size off a page, for the user's own button or because the agent's session ended.
-    pub async fn release(&self, guest: &Guest) {
+    pub async fn release(&self, guest: &Arc<Guest>) {
         if guest.is_destroyed() {
             self.overrides.forget(guest.id);
             return;
@@ -893,6 +898,8 @@ impl Viewports {
         if self.overrides.forget(guest.id) {
             self.overrides.push(guest.id, None);
         }
+        // The size may be all that kept the driver on a page its user took back.
+        self.passkeys.let_go_of_users_page(guest);
     }
 
     /// A pane outlives the agent that sized it.

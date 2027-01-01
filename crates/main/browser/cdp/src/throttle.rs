@@ -44,6 +44,9 @@ pub const NO_NETWORK_CONDITIONS: NetworkConditions = NetworkConditions {
     upload_bytes_per_second: -1.0,
 };
 
+/// A processor that is not slowed.
+pub(crate) const FULL_CPU_RATE: f64 = 1.0;
+
 /// Hold each request whose URL contains `url_contains` for `delay_ms`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -82,7 +85,7 @@ pub fn fetch_pattern_for_substring(text: &str) -> String {
     pattern
 }
 
-fn network_params(conditions: Option<NetworkConditions>) -> Value {
+pub(crate) fn network_params(conditions: Option<NetworkConditions>) -> Value {
     let conditions = conditions.unwrap_or(NO_NETWORK_CONDITIONS);
     json!({
         "offline": conditions.offline,
@@ -92,7 +95,7 @@ fn network_params(conditions: Option<NetworkConditions>) -> Value {
     })
 }
 
-fn cpu_params(rate: f64) -> Value {
+pub(crate) fn cpu_params(rate: f64) -> Value {
     json!({ "rate": js::number(rate) })
 }
 
@@ -117,6 +120,10 @@ fn attach_frames_params() -> Value {
         "flatten": true,
         "filter": [{ "type": "iframe", "exclude": false }],
     })
+}
+
+pub(crate) fn no_frames_params() -> Value {
+    json!({ "autoAttach": false, "waitForDebuggerOnStart": false, "flatten": true })
 }
 
 impl PageDriver {
@@ -272,7 +279,7 @@ impl PageDriver {
                 attach_frames_params()
             } else {
                 state.frame_auto_attach = false;
-                json!({ "autoAttach": false, "waitForDebuggerOnStart": false, "flatten": true })
+                no_frames_params()
             };
             (wanted, self.send(METHOD, Some(params)))
         };

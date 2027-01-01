@@ -1202,6 +1202,7 @@ fn shows(url: &str, page: Value) -> std::result::Result<PaneAnswer, DriveRefusal
         evaluated: Ok(page),
         url: url.to_owned(),
         files: Arc::new(Site::of("abc")),
+        note: None,
     })
 }
 
@@ -1245,6 +1246,7 @@ async fn a_page_that_cannot_be_captured_says_what_to_do() {
         evaluated: Err("did not settle".to_owned()),
         url: PRICING.to_owned(),
         files: Arc::new(Site::of("")),
+        note: None,
     };
     let blank = || shows("about:blank", saved_page("", ""));
     let off = Err(DriveRefusal::new(
@@ -1338,6 +1340,52 @@ async fn a_design_agent_with_no_page_has_one_opened() {
         "no-url"
     );
     assert_eq!(refused.scripts.lock().unwrap().len(), 1);
+}
+
+const LET_GO: &str = "The user has this page.";
+
+/// The page as it is read after its user took it back.
+fn with_a_note(read: std::result::Result<PaneAnswer, DriveRefusal>) -> PaneAnswer {
+    PaneAnswer {
+        note: Some(LET_GO),
+        ..read.ok().unwrap()
+    }
+}
+
+/// The driver says it once, so an answer without it would leave the agent with a history that it takes for whole.
+#[tokio::test]
+async fn a_capture_says_what_the_driver_said_of_the_page() {
+    let page = || with_a_note(shows(PRICING, saved_page("<h1>Plans</h1>", "")));
+    let original = original_from_pane(&task(Ok(page()))).await.unwrap();
+    assert_eq!(original.note.as_deref(), Some(LET_GO));
+    let kit = kit_from_pane(&task(Ok(page())), &[]).await.unwrap();
+    assert_eq!(kit.note.as_deref(), Some(LET_GO));
+
+    let opener_note = "This is the last page.";
+    let reads = vec![no_pane(), Ok(page())];
+    let designer = Browser::new(design_agent_browser_owner("t1"), reads);
+    let opened = original_from_pane(&designer.opening(Ok(Some(opener_note)))).await;
+    assert_eq!(
+        opened.unwrap().note.unwrap(),
+        format!("{CAPTURE_OPENED_PAGE_NOTE} {opener_note} {LET_GO}")
+    );
+
+    // A page that is not one to save takes the place of the capture, and has the note too.
+    let broken = PaneAnswer {
+        evaluated: Err("did not settle".to_owned()),
+        ..page()
+    };
+    let large = saved_page(&"x".repeat(26 * 1024 * 1024), "");
+    for unfit in [
+        broken,
+        with_a_note(shows("about:blank", saved_page("", ""))),
+        with_a_note(shows(PRICING, large)),
+    ] {
+        let refusal = original_from_pane(&task(Ok(unfit))).await.err().unwrap();
+        assert_eq!(refusal.kind, "page-not-saved");
+        let ending = format!(" {LET_GO}");
+        assert!(refusal.detail.ends_with(&ending), "{}", refusal.detail);
+    }
 }
 
 #[test]

@@ -674,9 +674,8 @@ async fn leaves_a_page_with_work_on_it() {
     opened(&world, 2, "driven", BrowserPaneVisibility::Offscreen);
     sleep(IDLE_BROWSER_LIMIT).await;
     let _ = world.input.begin(2, false);
-    let working = world
-        .queues
-        .run(1, Duration::from_secs(1), sleep(Duration::from_millis(500)));
+    let work = sleep(Duration::from_millis(500));
+    let working = world.queues.run(1, Duration::from_secs(1), work, || {});
     let (_, swept) = tokio::join!(working, async {
         settle().await;
         sweep.sweep()

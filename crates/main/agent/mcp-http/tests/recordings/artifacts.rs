@@ -67,6 +67,7 @@ impl CallerBrowser for OnePage {
             })),
             url: self.page["url"].as_str().unwrap().to_owned(),
             files: Arc::new(NoFiles),
+            note: None,
         })
     }
 

@@ -49,6 +49,20 @@ pub fn error_tool_result(refusal: &DriveRefusal) -> ToolResult {
     }
 }
 
+/// Adds what the driver says to the agent, to the text and to the data, so that whoever reads either one sees it. It
+/// has a name of its own, because several tools answer with a `note` about what they found.
+#[must_use]
+pub fn with_driver_note(mut result: ToolResult, note: Option<&str>) -> ToolResult {
+    let Some(note) = note else {
+        return result;
+    };
+    result.content.push(Content::Text(note.to_owned()));
+    if let Some(structured) = &mut result.structured {
+        structured.insert("pageControlNote".to_owned(), note.into());
+    }
+    result
+}
+
 /// What a call found or did.
 #[must_use]
 pub fn driver_tool_result(data: &impl Serialize) -> ToolResult {
@@ -221,6 +235,28 @@ mod tests {
         let listed = driver_tool_result(&[1, 2]);
         assert_eq!(text_of(&listed), "[\n  1,\n  2\n]");
         assert_eq!(json!(listed.structured), json!({ "items": [1, 2] }));
+    }
+
+    #[test]
+    fn says_the_drivers_note_in_the_text_and_in_the_data() {
+        const NOTE: &str = "The user has this page.";
+        let found = json!({ "requests": [], "note": "about the data" });
+        let told = with_driver_note(driver_tool_result(&found), Some(NOTE));
+        assert_eq!(text_of(&told), NOTE);
+        assert_eq!(
+            json!(told.structured),
+            json!({ "requests": [], "note": "about the data", "pageControlNote": NOTE })
+        );
+        let plain = with_driver_note(driver_tool_result(&"plain"), Some(NOTE));
+        assert_eq!((plain.content.len(), text_of(&plain)), (2, NOTE));
+        assert!(plain.structured.is_none());
+        let refused = error_tool_result(&DriveRefusal::new("no-history", "Nothing there."));
+        let refused = with_driver_note(refused, Some(NOTE));
+        assert_eq!(text_of(&refused), NOTE);
+        assert_eq!(refused.is_error, Some(true));
+        let untold = with_driver_note(driver_tool_result(&found), None);
+        assert_eq!(json!(untold.structured), found);
+        assert_eq!(untold.content.len(), 1);
     }
 
     /// Why a picture is smaller than the page reaches the agent, and an empty note does not.

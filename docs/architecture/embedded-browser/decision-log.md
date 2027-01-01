@@ -1,7 +1,7 @@
 ---
 type: Design
 title: Embedded browser decision log
-description: "Decisions 1 to 57 behind the Browser pane, cited as decision N from source comments: task-keyed and identity cookie jars, popups, downloads and permissions, agent focus and drive rules, dictation into the pane, offscreen lanes, viewport mechanisms, the user agent, the deny hook that makes it the only browser an agent drives, the Command Terminal's pane, annotations drawn into the page, why an agent opens the pane, passkeys on an agent's page, a page that stops or closes itself, a tool that only reads leaving the pane to the user, a passkey autofill request kept silent, a Design agent's hidden page of its own, and closing a page nobody sees after 30 idle minutes."
+description: "Decisions 1 to 58 behind the Browser pane, cited as decision N from source comments: task-keyed and identity cookie jars, popups, downloads and permissions, agent focus and drive rules, dictation into the pane, offscreen lanes, viewport mechanisms, the user agent, the deny hook that makes it the only browser an agent drives, the Command Terminal's pane, annotations drawn into the page, why an agent opens the pane, passkeys on an agent's page, a page that stops or closes itself, a tool that only reads leaving the pane to the user, a passkey autofill request kept silent, a Design agent's hidden page of its own, closing a page nobody sees after 30 idle minutes, and no driver on a page only a person uses."
 tags: [browser, decisions, cookies, focus, lanes]
 sources:
   - resource: crates/main/startup/src/windows/guest.rs
@@ -16,6 +16,7 @@ sources:
   - resource: crates/main/browser/sessions/src/lanes/design_browser.rs
   - resource: crates/main/browser/sessions/src/drive/dev_server_error.rs
   - resource: crates/main/browser/sessions/src/pane/downloads.rs
+  - resource: crates/main/browser/sessions/src/drive/drive_failures.rs
   - resource: crates/main/browser/sessions/src/drive/drive_queue.rs
   - resource: crates/main/browser/sessions/src/pane/guest_policy.rs
   - resource: crates/main/browser/sessions/src/lanes/idle_sweep.rs
@@ -447,7 +448,7 @@ An agent was asked to scroll 600px and could not (#697). So the tools were compa
 
 Some web application firewalls take any user agent with an Electron token for a bot. Such a firewall answers a stylesheet with an HTML page, Chromium throws it away (`net::ERR_BLOCKED_BY_ORB`), and the page shows without styles while Chrome shows it right. Measured on 2026-09-22 with curl, changing only the user agent: 0.74.0's default was refused, and the same one without the token got the CSS.
 
-So a pane never sends that token. In the app there is none to drop: the bundled Chromium sends a user agent of its own, for a pane, its popups and a hidden page alike. `crates/main/browser/sessions/src/pane/user_agent.rs` keeps the rule for one that would come with it.
+So a pane never sends that token. In the app there is none to drop: the bundled Chromium sends a user agent of its own, for a pane, its popups and a hidden page alike. `crates/main/browser/sessions/src/pane/user_agent.rs` keeps the rule for one that would come with it. Never set a user agent for one page alone: its shared and service workers would still send the other one, and a check for machines refuses a browser with two. `pane_check own` compares the page, its requests and its three kinds of worker.
 
 *This reverses decision 15, which gave three reasons.* No product is misrepresented, because nothing is added. There is no list of tokens to look after. Google's reason against embedded browsers stands, and it is accepted knowingly: a pane that an agent drives looks less like a bot. The detector of a refusal and its message box stay for whatever Google still refuses.
 
@@ -491,6 +492,7 @@ Three tasks each opened an Agent Browser while their windows were closed, and ea
 - **A new document in the middle loses the picture.** When the page goes to another document while a capture waits, that capture never comes. So it is asked for again at each new document, four times at most (`MAX_CAPTURE_RESTARTS`), inside the same five seconds. On 0.74.0 the first form timed out 10 of 10 times, and with the second request 14 of 14 came in 126 to 181 ms.
 - **Reading the page before the capture has five seconds of its own** (`PAGE_READ_TIMEOUT`). A page that blocks its own main thread used to hold a call for 13 s with no word on why. It now answers `page-not-answering`.
 - The answer names the reason in this order: the page does not answer, the page is still loading, or it kept going to new documents. The first two send the agent to `kangentic_browser_wait`, which limits each look to the time it has left. A call that ran too long says that it had not finished, and does not blame another agent.
+- **A page that was still loading is counted, not reported** (`page_loading` of `browser_capture_unavailable`), after the two counts that name the computer. Measured on Electron 45.8.2: a page held by its stylesheet gave no picture in 11 of 11 tries, and drew in 19 to 46 ms once it arrived. It is still reported when a hold was armed and our own window never answered, because no page can stop that.
 
 *History.* On 0.74.0 a capture hung on a covered or minimized window, because Electron's compositor stopped drawing there. The app held the page and the window drawing with overlapping one-pixel captures, which brought it under 200 ms. Reports still came from Windows computers with Intel graphics, from Linux and from one Mac that did not run a background app. None could be reproduced, so 0.74.0 counted a capture that fails under a processor limit below half, or in a background app on macOS, and did not report it.
 
@@ -530,7 +532,7 @@ Task #1184. A sign-in page can ask for a passkey, and Windows then draws "Choose
 
 *When it goes on is the design.* A request the browser has handed to the system never comes back, so the authenticator has to be there before the page's FIRST load, which is earlier than any tool call reaches it. `PasskeyGuard` (`crates/main/browser/sessions/src/drive/passkeys.rs`) puts it in place at three points: a hidden page before its first load, a call that takes the pane, and a new page whose owner is marked. The mark names an owner, a project and a task or Command Terminal. A pane says whose page it shows when it opens, before its page loads, so the mark follows the owner from a lane to a pane to a window of its own. Its key was the cookie jar before. The Command Terminals of a project share one (decision 43), so an agent in one terminal took the passkeys from every pane of the others.
 
-*It comes off when the person takes the pane back.* Their first real press or key in the page outside a drive removes it and clears the mark, in the same step and ahead of the click that may ask for a passkey. So their own sign-ins reach Windows Hello and the phone. The agent's next call puts it back. The mark also goes with the page: when the person or an agent closes it, when it closes itself or for being idle, when the session that owned a lane or the Command Terminal ends, when the task's work does, and when an agent's open brought no page. A pane that takes a lane's place keeps it, because the same agent goes on there. A timer was rejected, because a page can go to a sign-in between two calls of an agent. A pane only a person used never has one.
+*It comes off when the person takes the pane back.* Their first real press or key in the page outside a drive removes it and clears the mark, in the same step and ahead of the click that may ask for a passkey. The rest of the driver goes with it (decision 58). So their own sign-ins reach Windows Hello and the phone. The agent's next call puts it back. The mark also goes with the page: when the person or an agent closes it, when it closes itself or for being idle, when the session that owned a lane or the Command Terminal ends, when the task's work does, and when an agent's open brought no page. A pane that takes a lane's place keeps it, because the same agent goes on there. A timer was rejected, because a page can go to a sign-in between two calls of an agent. A pane only a person used never has one.
 
 *An agent may create a passkey (owner's choice),* so it can test a dev app's passkeys. The key lives only in the authenticator and goes with it. The alternative makes every request fail and keeps dead passkeys off real accounts, and the owner preferred the working test.
 
@@ -640,7 +642,7 @@ Task #1490, 2026-12-17. A scene of the web demo failed in an ordinary Chrome and
 
 *It reaches frames of other sites.* The first build slowed only the page itself, and the case that started this runs in such a frame. While anything is slowed the page's frames are attached as sessions of their own, each with all limits, and their requests and messages are in the page's lists. A new frame waits for the debugger and is always let go, in the same go as its limits. A later change waits at most 2 s for a frame's answer. The frames are let go when nothing is slowed.
 
-*Where the state lives.* The limits belong to the connection to the page, so they end when it does. `crates/main/browser/sessions/src/drive/throttle.rs` remembers which session set them, and the end of that session lifts them.
+*Where the state lives.* The limits belong to the connection to the page, so they end when the driver leaves it, which the user's own press does (decision 58). `crates/main/browser/sessions/src/drive/throttle.rs` remembers which session set them, and the end of that session lifts them.
 
 *No mark in the pane.* The owner's call: this is for agents. The answer and `kangentic_browser_network` say what is in force.
 
@@ -690,3 +692,41 @@ Task #1518, 2026-12-22. Decisions 35 and 36 keep a page running out of sight, at
 *One switch, on by default* (Settings > Performance > Idle browsers, `closeIdleBrowsers`). Off means that no page closes for being idle. The 30 minutes is not a setting.
 
 *Rejected.* Freezing the page in place: its process is the memory, and a page that is thrown away loses the same state. A shorter limit: an agent that paused comes back to an error. A notice when a page closes: the badge goes away, and the page comes back with the next click.
+
+## 58. A page only a person uses has no driver on it
+
+Task #1549, 2026-12-29. The driver stayed on a page for the rest of its life once it had been there, also on a page that no agent had ever used: a closed window gave any pane to a lane, and a lane marked the cookie jar, which the Command Terminals of a project share. A page with the driver on it has its console, its requests and its elements watched, and may have a size, a throttle or an authenticator the person never asked for.
+
+*The decision.* The pane is just a browser, also one that an agent opened or used before.
+
+- **Control belongs to the page's owner, never to its jar** (decision 47), and only a page an agent controls goes on as a lane (decision 29).
+- **The person's press or key in the page takes the driver off,** inside the same step. So does the end of the last call on a page the person has: a call that only watches connects, reads and lets go.
+- **A call connects and arms in its own turn,** after it has announced itself. The call before it may let go at its end, and a press before that moment is the person's.
+
+*Nothing is reset by itself.* On 0.74.0 the driver's connection was its own, and Chromium put everything back when it closed. In the app a pane has one connection, which the driver shares with the pane's own parts, so each thing is switched off by name (`PageDriver::let_go` in `crates/main/browser/cdp/src/let_go.rs`). Only what is on is switched off. Whatever a new command leaves on a page gets its line here and there:
+
+| What is on | When the driver lets go |
+|---|---|
+| Held requests (`Fetch.enable`) | Each is sent on, then `Fetch.disable` |
+| Network limits | `Network.emulateNetworkConditions` with no limit |
+| Processor limit | `Emulation.setCPUThrottlingRate` of 1 |
+| Frames attached for a throttle (`Target.setAutoAttach`) | Switched off. A frame that still waits is let run, and each is detached |
+| Virtual authenticator | `WebAuthn.disable` |
+| Focus emulation | Switched off |
+| A size (`Emulation.setDeviceMetricsOverride`) | Cleared. A page under an agent's size is not let go before that, see below |
+| `CSS`, `DOM`, `Console`, `Network`, `Runtime` | Disabled, and the lists the driver kept go with them |
+| `Page.enable` | Stays. The pane hears of documents and dialogs through it |
+| `Runtime.addBinding` and `Page.addScriptToEvaluateOnNewDocument` (`side_buttons.rs`) | Stay. They are how the person's own press is heard. Measured: `Runtime.disable` takes neither from a page |
+| Background color, ignored input and user agent of a pane | Stay. The window sets them for the pane, and no agent does |
+
+*A call that only watches moves no focus on a person's page.* Focus emulation goes on with each connection, and gave the page a `focus` and a `blur` each time: on Electron 45.8.2, 20 looks sent it 21 and 20 of them. So such a call sends none. Connecting and letting go cost about 1 ms there, so no connection is held between two looks. The first answer of a page comes when its own code is done (1.6 ms on an idle page, 2.9 s on one that worked for 3 s), so that wait ends with the call's time, as `page-not-answering`.
+
+*What an agent loses, and how it hears of it.* The console and network history, a throttle, a request delay and an armed dialog answer. Its next call says so once, as `pageControlNote` beside the result or beside the tool's own error. Without that, an agent reads an empty list of requests as "there were none".
+
+*Accepted.* Once the person has taken a page back, closing its pane ends it, and the agent opens it again when it needs it.
+
+*Known limits.* A pane under an agent's size keeps the driver until Reset. The size would go with the driver, between the person's press and their release, and the page would move under the click. Only the authenticator goes at the press. A window of its own is sized for real and does not wait. A press during a running call waits for that call's end, and `kangentic_browser_wait` runs up to 45 s. A press inside a frame of another site is not heard in the app, so it gives nothing back. The desktop app hears it.
+
+*Measured with a real page* (`session_check`): a page with a size, a slow processor, 2 s of latency, an authenticator and two requests held for 30 s, one of them a frame of another site, had its own size and focus back at once. Both requests were answered within 31 ms. No message of `Runtime`, `Network`, `DOM`, `Fetch` or `Target` came after that, and the next press was heard.
+
+*Rejected.* Letting go after a time, for decision 47's reason: a page that goes to a sign-in between two calls would load with nothing in the system's way.

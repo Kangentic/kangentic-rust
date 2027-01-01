@@ -18,7 +18,7 @@ use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::drive::drive_failures::FailureSources;
 use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
 use kangentic_browser_sessions::drive::pane_driver::{PaneDriver, PaneDriverParts};
-use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::drive::passkeys::{PasskeyGuard, PasskeyGuardParts};
 use kangentic_browser_sessions::drive::throttle::Throttles;
 use kangentic_browser_sessions::drive::viewport::{Viewports, ViewportsParts};
 use kangentic_browser_sessions::host::display_server::DisplayServer;
@@ -541,7 +541,14 @@ impl World {
         ));
         let input = Arc::new(AgentInputSignal::new(runtime.clone()));
         let crashes = Arc::new(GuestCrashes::default());
-        let passkeys = Arc::new(PasskeyGuard::new(Arc::clone(&input), Arc::clone(&reports)));
+        let queues = Arc::new(GuestDriveQueues::new(runtime.clone()));
+        let passkeys = Arc::new(PasskeyGuard::new(PasskeyGuardParts {
+            input: Arc::clone(&input),
+            queues: Arc::clone(&queues),
+            throttles: Arc::clone(&throttles),
+            sizes: Arc::clone(&viewports),
+            reports: Arc::clone(&reports),
+        }));
         let schedule = Arc::new(FakeSchedule(Mutex::new(HostSays {
             gap: HostGap::Unknown,
             can_change: false,
@@ -549,7 +556,6 @@ impl World {
         })));
         let pop_outs = Arc::new(FakePopOuts::default());
         let wake = Arc::new(WakeClock::default());
-        let queues = Arc::new(GuestDriveQueues::new(runtime.clone()));
         let driver = Arc::new(PaneDriver::new(PaneDriverParts {
             guests: Arc::clone(&guests),
             registry: Arc::clone(&registry),
@@ -593,6 +599,7 @@ impl World {
             lanes: Arc::clone(&lanes),
             pop_outs: Arc::clone(&pop_outs) as Arc<dyn PopOutWindows>,
             places: Arc::clone(&places) as _,
+            passkeys: Arc::clone(&passkeys),
         }));
         Self {
             slowing: Throttles::new(Arc::clone(&guests), Arc::clone(&throttles)),

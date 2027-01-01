@@ -112,18 +112,29 @@ impl CaptureHoldDiagnostics {
                 || self.hold == CaptureHoldOutcome::NoHost)
     }
 
+    /// A page that had not finished loading, and answered. It draws nothing while it waits for a stylesheet.
+    ///
+    /// Not behind a window hidden outright, where no page can draw. A page that did not answer is told apart
+    /// first, because its own code is the likelier cause.
+    #[must_use]
+    pub fn is_loading_page(&self) -> bool {
+        self.host_state != CaptureHostState::Hidden
+            && self.page_answered != CapturePageFact::No
+            && self.page_loading == CapturePageFact::Yes
+    }
+
     /// What the agent reads. The page's own state comes ahead of its navigations, its window and the
     /// processor, because a page still waiting for a stylesheet draws nothing in a window that is on
     /// screen. Not behind a window hidden outright, where no page can draw.
     fn message(&self) -> String {
         let seconds = SCREENSHOT_TIMEOUT.as_secs();
-        let page_can_draw = self.host_state != CaptureHostState::Hidden;
-        if page_can_draw && self.page_answered == CapturePageFact::No {
+        if self.host_state != CaptureHostState::Hidden && self.page_answered == CapturePageFact::No
+        {
             // Names no tool as still working: each one that reads the page waits for it too.
             format!(
                 "The page did not answer while the screenshot waited, so its own code is probably still running, and no frame came within {seconds}s. {WAIT_THEN_RETRY}"
             )
-        } else if page_can_draw && self.page_loading == CapturePageFact::Yes {
+        } else if self.is_loading_page() {
             format!(
                 "The page was still loading, and no frame came within {seconds}s. {WAIT_THEN_RETRY} {NON_PIXEL_TOOLS}"
             )

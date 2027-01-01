@@ -54,9 +54,14 @@ impl CallerBrowser for AgentBrowser {
                 evaluated: evaluated.map_err(|error| error.0),
                 url,
                 files: Arc::new(DriverFiles::new(Arc::<dyn GuestPage>::clone(&guest.page))),
+                note: None,
             })
         });
-        read.await
+        let read = read.await?;
+        Ok(PaneAnswer {
+            note: read.note,
+            ..read.data
+        })
     }
 
     async fn open(&self) -> Result<Option<&'static str>, DriveRefusal> {

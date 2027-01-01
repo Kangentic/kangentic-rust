@@ -22,10 +22,11 @@ use kangentic_agent_mcp_http::tools::browser_tools::{
 use kangentic_agent_mcp_http::{ToolReports, Toolbox};
 use kangentic_browser_cdp::{FileReason, ImageFormat, Screenshot, ScreenshotImage, ShotFiles};
 use kangentic_browser_sessions::drive::engine::browser_engine;
+use kangentic_browser_sessions::drive::pane_driver::USERS_PAGE_NOTE;
 use kangentic_browser_sessions::drive::throttle::Throttles;
 use kangentic_browser_sessions::pane::pane_detach::PaneDetacher;
 use kangentic_browser_sessions::registry::guest_stores::GuestId;
-use kangentic_browser_sessions::registry::guests::{Guest, GuestKind};
+use kangentic_browser_sessions::registry::guests::{Guest, GuestKind, GuestOwner};
 use kangentic_browser_sessions::registry::{BrowserSurfaceKind, RegisterSurface};
 use kangentic_port_fixtures::{Case, load};
 use kangentic_remote_hosts::error::{HostError, Result};
@@ -44,7 +45,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::desk::{APP, Desk, PROJECT, SESSION, TASK};
-use crate::fakes::FakePage;
+use crate::fakes::{Answer, FakePage};
 use crate::memory::MemoryFiles;
 use crate::scripted_page::{Rule, ScriptedPage};
 use crate::world::{Agent, World, lock};
@@ -527,8 +528,7 @@ async fn played(agent: &Agent, case: &Case, platform: Platform) {
         .map(|line| line.replace(" guarded", ""))
         .collect();
     let did: Vec<_> = pages.values().map(ScriptedPage::did).collect();
-    let mut result =
-        json!({ "answer": cut(in_link_order(answer)), "sent": sent, "did": did, "heard": heard });
+    let mut result = json!({ "answer": in_the_words_of_0_74(cut(in_link_order(answer))), "sent": sent, "did": did, "heard": heard });
     if let Some(host) = host {
         result["host"] = host.left();
     }
@@ -540,6 +540,10 @@ async fn played(agent: &Agent, case: &Case, platform: Platform) {
 async fn lists_the_browser_tools_as_the_original_does() {
     let agent = Agent::start().await;
     give(&agent, listed_browser_tools());
+    let listed = json!(agent.list().await).to_string();
+    for (now, _) in &WORDS_OF_A_PRESS[..2] {
+        assert!(listed.contains(now), "no tool says it: {now}");
+    }
     for case in cases("browser-list") {
         case.assert_returns(&with_the_texts_of_a_page_that_reloads(agent.list().await));
     }
@@ -562,7 +566,46 @@ pub fn with_the_texts_of_a_page_that_reloads(listed: Vec<Value>) -> Vec<Value> {
         }
         tool
     };
-    listed.into_iter().map(with_text).collect()
+    let listed: Vec<Value> = listed.into_iter().map(with_text).collect();
+    serde_json::from_value(in_the_words_of_0_74(json!(listed))).unwrap()
+}
+
+/// In 0.74.0 a press of the user ended no throttle and no dialog answer. Each text that says so now, and the one
+/// it had.
+const WORDS_OF_A_PRESS: [(&str, &str); 3] = [
+    (
+        "answer every later dialog this way, until the user clicks or types in the page. Default",
+        "answer every later dialog this way. Default",
+    ),
+    (
+        "when your session ends, when the page moves to a new surface (kangentic_browser_pop_out and \
+         kangentic_browser_dock start one with none), or when the user clicks or types in the page.",
+        "when your session ends, or when the page moves to a new surface (kangentic_browser_pop_out and \
+         kangentic_browser_dock start one with none).",
+    ),
+    (
+        "your session ends, the page moves to a new surface (kangentic_browser_pop_out and kangentic_browser_dock \
+         start one with no throttle), or the user clicks or types in the page.",
+        "your session ends, or the page moves to a new surface (kangentic_browser_pop_out and \
+         kangentic_browser_dock start one with no throttle).",
+    ),
+];
+
+fn in_the_words_of_0_74(value: Value) -> Value {
+    match value {
+        Value::String(text) => {
+            let old = WORDS_OF_A_PRESS
+                .iter()
+                .fold(text, |text, (now, before)| text.replace(now, before));
+            json!(old)
+        }
+        Value::Array(members) => members.into_iter().map(in_the_words_of_0_74).collect(),
+        Value::Object(fields) => fields
+            .into_iter()
+            .map(|(name, value)| (name, in_the_words_of_0_74(value)))
+            .collect(),
+        other => other,
+    }
 }
 
 /// The description of a tool, wherever its list lies in the recording.
@@ -862,4 +905,76 @@ async fn opens_a_pane_where_there_is_none() {
         desk.reasons.get(TASK).map(|given| given.reason).as_deref(),
         Some("measuring the page")
     );
+}
+
+/// The note of an answer, which is in its text and in its data.
+fn note_of(answer: &Value) -> Option<&str> {
+    let told = answer["structuredContent"]["pageControlNote"].as_str();
+    let blocks = answer["content"].as_array().unwrap();
+    let in_text = blocks
+        .iter()
+        .filter(|block| block["text"] == USERS_PAGE_NOTE);
+    assert_eq!(in_text.count(), usize::from(told.is_some()), "{answer}");
+    told
+}
+
+/// The pane in the window or the task is the user's, as the app registers it.
+fn as_users_page(desk: &Desk) -> Arc<Guest> {
+    let entry = desk.registry.by_task(TASK, Some(PROJECT)).remove(0);
+    let guest = desk.registry.resolve_live_guest(&entry).unwrap();
+    guest.bind_owner(GuestOwner::new(PROJECT, TASK));
+    guest
+}
+
+/// The driver says once that it let go of the page. Whatever the answer is, the agent reads it there.
+#[tokio::test]
+async fn says_beside_any_answer_that_the_page_was_let_go() {
+    let agent = Agent::start().await;
+    let (desk, _) = sit(&agent);
+    let guest = as_users_page(&desk);
+    let call = async |tool: &str, arguments: Value| {
+        agent
+            .call(&format!("kangentic_browser_{tool}"), &arguments)
+            .await
+    };
+    assert_eq!(note_of(&call("console", json!({})).await), None);
+    let listed = call("console", json!({})).await;
+    assert_eq!(note_of(&listed), Some(USERS_PAGE_NOTE));
+    assert_eq!(listed["structuredContent"]["items"], json!([]));
+    // An error of the tool's own.
+    let none = call("query_all", json!({ "selector": "#gone" })).await;
+    assert_eq!(none["isError"], true);
+    assert_eq!(note_of(&none), Some(USERS_PAGE_NOTE));
+    // A wait looks several times, and says it once.
+    let wish = json!({ "selector": "#gone", "timeoutMs": 300, "intervalMs": 50 });
+    let missed = call("wait", wish).await;
+    assert_eq!(missed["structuredContent"]["matched"], false);
+    assert_eq!(note_of(&missed), Some(USERS_PAGE_NOTE));
+
+    let wish = json!({ "url": APP, "purpose": "own-work", "reason": "looking" });
+    let opened = call("open_pane", wish.clone()).await;
+    assert_eq!(text_of(&opened)["navigated"], true);
+    assert_eq!(note_of(&opened), Some(USERS_PAGE_NOTE));
+    assert_eq!(note_of(&call("open_pane", wish).await), None);
+    assert!(guest.driver.is_attached(), "the page is the agent's now");
+
+    // A window of its own is sized by a call on its page.
+    assert_eq!(note_of(&call("pop_out", json!({})).await), None);
+    let guest = as_users_page(&desk);
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    desk.passkeys.release_agent_control(&guest);
+    let sized = call("pop_out", json!({ "width": 800, "height": 600 })).await;
+    assert_eq!(text_of(&sized)["moved"], false);
+    assert_eq!(note_of(&sized), Some(USERS_PAGE_NOTE));
+}
+
+/// A page busy in its own code is one that shows nothing yet, and a wait goes on.
+#[tokio::test]
+async fn waits_on_while_the_page_does_not_answer() {
+    let agent = Agent::start().await;
+    let (_desk, page) = sit(&agent);
+    page.answer("Page.enable", Answer::After(1500, Ok(json!({}))));
+    let wish = json!({ "selector": "h1", "timeoutMs": 200 });
+    let missed = text_of(&agent.call("kangentic_browser_wait", &wish).await);
+    assert_eq!(missed, json!({ "matched": false, "timedOutAfterMs": 200 }));
 }
