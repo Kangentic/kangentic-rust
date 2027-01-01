@@ -45,6 +45,8 @@ pub(super) struct BoardFrame<Node> {
     pub painted: Cell<bool>,
     /// Its frame is a pixel too high, so that its page measures itself.
     pub nudged: Cell<bool>,
+    /// It was asked for its height, because it had said none.
+    pub asked: Cell<bool>,
 }
 
 /// What a title row's own style holds, so it is written only when it changes.
@@ -274,6 +276,7 @@ impl<P: Page> Viewer<P> {
             heard: Cell::new(false),
             painted: Cell::new(false),
             nudged: Cell::new(false),
+            asked: Cell::new(false),
         }
     }
 

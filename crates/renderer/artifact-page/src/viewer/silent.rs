@@ -23,12 +23,17 @@ impl<Node> BoardFrame<Node> {
         self.sizing.get().height + self.nudge()
     }
 
-    /// The height a board means with its answer. A page that fills its frame says the frame's height, and the pixel
-    /// that asked is not part of it.
+    /// The height a board means with its first answer. A page that fills its frame says the frame's height, and the
+    /// pixel that asked is not part of it. The frame may have lost that pixel before the answer is here.
+    ///
+    /// Two pages end a pixel off, because one number does not tell them apart: one that really is that high, and
+    /// one that is higher than its frame by a fixed part.
     pub fn said_height(&self, height: Option<f64>) -> Option<f64> {
+        let own = self.sizing.get().height;
+        let answers = self.asked.get() && !self.heard.get();
         height.map(|height| {
-            if height.to_bits() == self.frame_height().to_bits() {
-                height - self.nudge()
+            if answers && height.to_bits() == (own + NUDGE).to_bits() {
+                own
             } else {
                 height
             }
@@ -52,6 +57,7 @@ impl<P: Page> Viewer<P> {
         let mut asks = false;
         for page in self.frames() {
             if !page.heard.get() {
+                page.asked.set(true);
                 self.set_nudged(page, !page.nudged.get());
                 asks = true;
             }
@@ -99,29 +105,39 @@ mod tests {
         json!({ "do": "advance", "wait": milliseconds })
     }
 
+    fn load(nth: u32) -> Value {
+        json!({ "do": "load", "on": "iframe", "nth": nth })
+    }
+
     /// Opens a canvas of two boards, 800 wide. Both load and paint, and only the first says its height. Returns
     /// the heights of the two frames and the state of the page after each of the steps.
     fn after_each(query: &str, steps: &[Value]) -> Vec<(Vec<String>, String)> {
+        let painted = |from: u32| json!({ "do": "message", "from": from, "data": { "kngBoardPainted": true } });
+        let drawn = [load(0), height_of(0, 700), load(1), painted(0), painted(1)];
+        after_each_from(query, &json!({ "version": 1 }), &drawn, steps)
+    }
+
+    /// The same for a canvas that is asked for with `request`, and did `before` once its boards were known.
+    fn after_each_from(
+        query: &str,
+        request: &Value,
+        before: &[Value],
+        steps: &[Value],
+    ) -> Vec<(Vec<String>, String)> {
         let board =
             |name: &str| json!({ "file": format!("{name}.html"), "title": name, "width": 800 });
         let manifest = json!({ "title": "Two", "boards": [board("first"), board("second")] });
-        let painted = |from: u32| json!({ "do": "message", "from": from, "data": { "kngBoardPainted": true } });
-        let load = |nth: u32| json!({ "do": "load", "on": "iframe", "nth": nth });
         // A page whose address names the version opens it by itself.
-        let show = json!({ "do": "call", "command": "show", "with": [{ "version": 1 }] });
+        let show = json!({ "do": "call", "command": "show", "with": [request] });
         let mut played = if query.contains("v=") {
             vec![]
         } else {
             vec![show]
         };
-        played.extend([
+        played.push(
             json!({ "do": "answer", "url": "canvas.json", "status": 200, "text": manifest.to_string() }),
-            load(0),
-            height_of(0, 700),
-            load(1),
-            painted(0),
-            painted(1),
-        ]);
+        );
+        played.extend_from_slice(before);
         for step in steps {
             played.extend([step.clone(), json!({ "do": "page" })]);
         }
@@ -204,6 +220,69 @@ mod tests {
             after_each("", &[wait(200), height_of(1, 501), height_of(1, 500)])[1..],
             [stands("500px", "laid-out"), stands("500px", "laid-out")]
         );
+    }
+
+    /// The frame has lost its pixel by the time the answer arrives.
+    #[test]
+    fn takes_the_asking_pixel_off_an_answer_that_comes_late() {
+        let steps = [wait(200), wait(150), height_of(1, 501), height_of(1, 500)];
+        assert_eq!(
+            after_each("", &steps)[1..],
+            [
+                stands("500px", "loading"),
+                stands("500px", "laid-out"),
+                stands("500px", "laid-out"),
+            ]
+        );
+    }
+
+    #[test]
+    fn keeps_asking_while_another_board_changes_its_height() {
+        let (heights, _) = &after_each("", &[wait(200), height_of(0, 950)])[1];
+        assert_eq!(heights, &["950px", "501px"]);
+    }
+
+    #[test]
+    fn asks_a_silent_original_beside_the_boards() {
+        let request = json!({ "version": 1, "beside": "original" });
+        let before = [
+            load(0),
+            height_of(0, 700),
+            load(1),
+            height_of(1, 600),
+            load(2),
+        ];
+        let steps = [wait(100), wait(300), height_of(0, 950), height_of(2, 1568)];
+        let states = after_each_from("", &request, &before, &steps);
+        let beside = |state: usize| -> f64 {
+            let height = states[state].0[2].trim_end_matches("px");
+            height.parse().unwrap()
+        };
+        assert_eq!(beside(1) - beside(0), 1.0);
+        assert_eq!(beside(2) - beside(0), 1.0);
+        assert_eq!(states[3].0, ["950px", "600px", "1568px"]);
+        assert_eq!(states[3].1, "laid-out");
+    }
+
+    #[test]
+    fn asks_once_the_last_board_has_loaded_late() {
+        let before = [load(0), height_of(0, 700)];
+        let steps = [wait(1600), load(1), wait(400)];
+        assert_eq!(
+            after_each_from("", &json!({ "version": 1 }), &before, &steps),
+            [
+                stands("500px", "timed-out"),
+                stands("500px", "timed-out"),
+                stands("501px", "timed-out"),
+            ]
+        );
+    }
+
+    /// A picture waits for its board in a way of its own.
+    #[test]
+    fn asks_no_board_that_a_picture_is_taken_of() {
+        let states = after_each_from("&v=1&still=1&b=1", &Value::Null, &[load(0)], &[wait(400)]);
+        assert_eq!(states, [(vec!["500px".to_owned()], "loading".to_owned())]);
     }
 
     #[test]
