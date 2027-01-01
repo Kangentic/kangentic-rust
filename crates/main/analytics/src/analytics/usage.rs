@@ -34,6 +34,7 @@ words! {
         ConversationViewer = "conversation_viewer",
         BoardIntegration = "board_integration",
         PullRequest = "pull_request",
+        Workflow = "workflow",
     }
 }
 

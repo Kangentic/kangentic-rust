@@ -9,6 +9,8 @@ sources:
   - resource: src/main/analytics/os-props.ts
   - resource: src/main/analytics/usage.ts
     title: ANALYTICS_FEATURES and ONBOARDING_MILESTONES
+  - resource: crates/main/analytics/src/analytics/usage.rs
+    title: AnalyticsFeature
   - resource: src/main/analytics/run-uptime.ts
   - resource: src/main/analytics/client-id.ts
   - resource: src/main/analytics/settings-snapshot.ts
@@ -151,6 +153,9 @@ rewritten once a minute and a torn write must never blank the lifetime flags. `s
 counts only a search whose query actually embedded (a lexical fallback is not a use),
 `board_integration` counts an import fetch or execute through any provider, and `pull_request`
 counts a PR actually linked to a task, never the automatic sweeps that find nothing.
+
+The list of the app in `crates/` (`AnalyticsFeature` in `crates/main/analytics/src/analytics/usage.rs`) has one more,
+`workflow`. It counts a workflow that started, from the Workflows page or by an agent, and never one only saved.
 
 `first_launch` marks a new install: each install sends it at most once. The analytics dashboard does
 not count new users by it. It counts installs whose first event ever falls in the range, because `first_launch`

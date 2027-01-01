@@ -20,8 +20,9 @@ use super::{FakeApp, Log, TestApp};
 use crate::WorkflowError;
 use crate::error::Result;
 use crate::turn::turn_app::{
-    Branches, ConditionAnswers, ConditionGap, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges,
-    Replies, StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply,
+    Branches, ConditionAnswers, ConditionGap, ConditionGapCause, EndedTaskTurn, Judge,
+    MovedMessage, Nudge, Nudges, Replies, StepQuestions, TaskMove, TaskMoves, UndeliveredNudge,
+    UnreadReply,
 };
 
 /// `Turns` of the recorder: what a call of `set` changes, a member at a time.
@@ -109,6 +110,17 @@ impl FakeApp {
 }
 
 impl Judge for FakeApp {
+    fn gap<'a>(
+        &'a self,
+        project_path: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, Option<ConditionGapCause>> {
+        self.log.push(json!(["judge-gap", project_path]));
+        soon(
+            self.turns
+                .of("judgeGaps", project_path.unwrap_or("no folder")),
+        )
+    }
+
     fn check<'a>(
         &'a self,
         questions: StepQuestions<'a>,

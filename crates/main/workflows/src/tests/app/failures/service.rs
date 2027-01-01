@@ -289,9 +289,11 @@ fn a_start_whose_source_task_does_not_move_still_starts_and_says_so() {
                  json('{\"blocker\":\"ghost\",\"blocked\":\"one\"}'))",
             );
             events(app);
+            assert_eq!(app.fake.counted_starts.get(), 0);
             let started = app
                 .run(app.workflows.start_workflow("a", &id, &[]))
                 .unwrap();
+            assert_eq!(app.fake.counted_starts.get(), 1);
             assert_eq!(started.superseded_source, None);
             assert_eq!(started.link_count, 0);
             assert_eq!(started.created_count, 1);
@@ -331,6 +333,7 @@ fn a_start_that_cannot_be_taken_back_names_the_board_it_stayed_on() {
             logged(|lines| {
                 let started = app.run(app.workflows.start_workflow("a", &id, &[]));
                 assert_eq!(started.unwrap_err().to_string(), "refused");
+                assert_eq!(app.fake.counted_starts.get(), 0);
                 assert_eq!(reports(&events(app), "start_undo"), 1);
                 let line = "Could not undo a failed Start on project a: refused";
                 assert_eq!(lines.count(line), 1);

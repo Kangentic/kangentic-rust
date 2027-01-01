@@ -78,6 +78,21 @@ pub struct NamingCall {
 const DETECTION_TTL_MS: f64 = 5.0 * 60_000.0;
 const FAILED_DISCOVERY_TTL_MS: f64 = 30_000.0;
 
+/// The chosen agent, able to do the job, with its CLI found.
+struct LocatedAgent<'a> {
+    adapter: Rc<dyn AnswerAgent>,
+    agent_name: String,
+    model: Option<&'a str>,
+    effort: Option<&'a str>,
+    cache_key: CliKey,
+    cli_path: String,
+    /// What is known of this CLI. `None` when nothing is, or when it is old.
+    cached: Option<CachedCli>,
+}
+
+/// The agent's name and the path Settings has for it.
+type CliKey = (String, String);
+
 #[derive(Clone)]
 struct CachedCli {
     path: String,
@@ -180,8 +195,7 @@ pub struct AutomationAgent {
     pub(crate) accounts: Rc<dyn BackgroundAccounts>,
     pub(crate) folders: Rc<dyn AnswerFolders>,
     pub(crate) calls: BackgroundCalls,
-    /// The CLI of an agent, by its name and the path Settings has for it.
-    cli_cache: RefCell<HashMap<(String, String), CachedCli>>,
+    cli_cache: RefCell<HashMap<CliKey, CachedCli>>,
 }
 
 impl AutomationAgent {
@@ -210,6 +224,59 @@ impl AutomationAgent {
         config: &AppConfig,
         job: AutomationAgentJob,
     ) -> Result<ResolvedAutomationAgent, AutomationAgentGap> {
+        let located = self.locate(config, job).await?;
+        let cli = match located.cached {
+            Some(cached) => cached,
+            None => {
+                self.discover(&*located.adapter, located.cache_key, located.cli_path)
+                    .await
+            }
+        };
+        let (adapter, agent_name) = (located.adapter, located.agent_name);
+        let capabilities = adapter
+            .answer_capabilities()
+            .filter(|capabilities| capabilities.effort);
+        let effort = capabilities.and_then(|capabilities| {
+            let levels = effort_levels_for_model(Some(&cli.capabilities), located.model);
+            [located.effort, capabilities.default_effort.as_deref()]
+                .into_iter()
+                .flatten()
+                .find(|effort| !effort.is_empty() && levels.iter().any(|level| level == effort))
+                .map(str::to_owned)
+        });
+        let account = if adapter.has_folder_accounts() {
+            self.accounts.for_run(&agent_name, &cli.path).await
+        } else {
+            None
+        };
+        Ok(ResolvedAutomationAgent {
+            adapter,
+            agent_name,
+            cli_path: cli.path,
+            model: located.model.map(str::to_owned),
+            effort,
+            account,
+        })
+    }
+
+    /// What keeps the job from running, or `None` when an agent is ready. It makes the same checks as
+    /// [`resolve`](Self::resolve), so the two never disagree. It does not ask the CLI for its effort levels,
+    /// which starts it and can take seconds.
+    pub async fn gap(
+        &self,
+        config: &AppConfig,
+        job: AutomationAgentJob,
+    ) -> Option<AutomationAgentGap> {
+        self.locate(config, job).await.err()
+    }
+
+    /// The checks that decide whether the job can run at all. A CLI that was looked for here is not kept, because its
+    /// effort levels are not known yet.
+    async fn locate<'a>(
+        &self,
+        config: &'a AppConfig,
+        job: AutomationAgentJob,
+    ) -> Result<LocatedAgent<'a>, AutomationAgentGap> {
         let choice = automation_agent_choice(config.automation.as_ref());
         let candidates: Vec<Candidate> = self.agents.list().into_iter().map(Candidate).collect();
         match answer_setup_gap(&candidates, choice.agent, choice.model, false) {
@@ -230,60 +297,37 @@ impl AutomationAgent {
         };
 
         let override_path = config.agent.cli_paths.get(&agent_name).cloned().flatten();
-        let cli = self.cli_of(&*adapter, override_path).await;
-        let cli = cli.map_err(|error| AutomationAgentGap {
-            reason: job.setup_failed(&error.to_string()),
-            cause: AutomationAgentGapCause::Failed,
-        })?;
-        let Some(cli) = cli else {
-            return Err(unavailable(job.not_found(adapter.display_name())));
-        };
-
-        let capabilities = adapter
-            .answer_capabilities()
-            .filter(|capabilities| capabilities.effort);
-        let effort = capabilities.and_then(|capabilities| {
-            let levels = effort_levels_for_model(Some(&cli.capabilities), choice.model);
-            [choice.effort, capabilities.default_effort.as_deref()]
-                .into_iter()
-                .flatten()
-                .find(|effort| !effort.is_empty() && levels.iter().any(|level| level == effort))
-                .map(str::to_owned)
-        });
-        let account = if adapter.has_folder_accounts() {
-            self.accounts.for_run(&agent_name, &cli.path).await
+        let cache_key = (
+            agent_name.clone(),
+            override_path.clone().unwrap_or_default(),
+        );
+        let cached = self.cli_cache.borrow().get(&cache_key).cloned();
+        let now_ms = self.calls.timers.now_ms();
+        let cached = cached.filter(|cached| now_ms - cached.at_ms <= cached.ttl_ms);
+        let cli_path = if let Some(cached) = &cached {
+            cached.path.clone()
         } else {
-            None
+            let info = adapter.detect(override_path.as_deref()).await;
+            let info = info.map_err(|error| AutomationAgentGap {
+                reason: job.setup_failed(&error.to_string()),
+                cause: AutomationAgentGapCause::Failed,
+            })?;
+            let found = info.path.filter(|path| info.found && !path.is_empty());
+            found.ok_or_else(|| unavailable(job.not_found(adapter.display_name())))?
         };
-        Ok(ResolvedAutomationAgent {
+        Ok(LocatedAgent {
             adapter,
             agent_name,
-            cli_path: cli.path,
-            model: choice.model.map(str::to_owned),
-            effort,
-            account,
+            model: choice.model,
+            effort: choice.effort,
+            cache_key,
+            cli_path,
+            cached,
         })
     }
 
-    /// The agent's CLI, looked for again once the last answer is old. `None` when it is not there.
-    async fn cli_of(
-        &self,
-        adapter: &dyn AnswerAgent,
-        override_path: Option<String>,
-    ) -> Result<Option<CachedCli>, Failure> {
-        let key = (
-            adapter.name().to_owned(),
-            override_path.clone().unwrap_or_default(),
-        );
-        let cached = self.cli_cache.borrow().get(&key).cloned();
-        let now_ms = self.calls.timers.now_ms();
-        if let Some(cached) = cached.filter(|cached| now_ms - cached.at_ms <= cached.ttl_ms) {
-            return Ok(Some(cached));
-        }
-        let info = adapter.detect(override_path.as_deref()).await?;
-        let Some(path) = info.path.filter(|path| info.found && !path.is_empty()) else {
-            return Ok(None);
-        };
+    /// Asks the CLI for its effort levels, and keeps both for the next time.
+    async fn discover(&self, adapter: &dyn AnswerAgent, key: CliKey, path: String) -> CachedCli {
         let takes_effort = adapter
             .answer_capabilities()
             .is_some_and(|capabilities| capabilities.effort);
@@ -309,7 +353,7 @@ impl AutomationAgent {
             ttl_ms,
         };
         self.cli_cache.borrow_mut().insert(key, cached.clone());
-        Ok(Some(cached))
+        cached
     }
 
     /// `noteBackgroundRunFailed`: the account may be out of room, which a run that was stopped does not say.

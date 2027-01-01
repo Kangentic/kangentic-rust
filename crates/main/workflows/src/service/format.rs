@@ -167,7 +167,8 @@ fn user_wait_entries(task: &WorkflowTaskView, with_plan_waits: bool) -> Vec<Stri
         .collect()
 }
 
-/// Where the tasks wait for the user. `listed_board_waits` are columns named once, for every task.
+/// Where the tasks wait for the user. `listed_board_waits` are columns named once, for every task. A task that is in
+/// Done already waits nowhere.
 #[must_use]
 pub fn describe_waits_for_reply(
     tasks: &[WorkflowTaskView],
@@ -176,6 +177,7 @@ pub fn describe_waits_for_reply(
 ) -> String {
     let sentences: Vec<String> = tasks
         .iter()
+        .filter(|task| task.place != WorkflowTaskPlace::Done)
         .flat_map(|task| {
             let name = reply_task_name(task, is_draft);
             let sentence = move |entry| format!("{name} in {entry}.");
@@ -282,7 +284,8 @@ fn plan_approvals(
         .filter_map(|task| Some((task, task.plan_approval.as_ref()?)))
 }
 
-/// How many tasks wait for a plan approval, and which. Empty when no route has a plan column.
+/// How many tasks wait for a plan approval, and which. Empty when no route has a plan column. A task that is in Done
+/// already is counted and never named, because it makes no plan.
 #[must_use]
 pub fn describe_plan_approval_for_reply(view: &WorkflowView) -> String {
     if plan_approvals(view).next().is_none() {
@@ -290,6 +293,7 @@ pub fn describe_plan_approval_for_reply(view: &WorkflowView) -> String {
     }
     let is_draft = is_draft(&view.workflow);
     let waiting: Vec<String> = plan_approvals(view)
+        .filter(|(task, _)| task.place != WorkflowTaskPlace::Done)
         .filter_map(|(task, approval)| {
             let place = if approval.value == PlanApproval::Manual {
                 approval.column.name.clone()

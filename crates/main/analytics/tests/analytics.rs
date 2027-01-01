@@ -81,9 +81,10 @@ fn constants() {
         "url": umami::UMAMI_DEFAULT_URL,
         "host": umami::UMAMI_DESKTOP_HOSTNAME,
         "queue": umami::UMAMI_QUEUE_LIMIT,
-        "features": names(AnalyticsFeature::ALL.iter().map(|feature| feature.as_str()).collect()),
         "milestones": names(OnboardingMilestone::ALL.iter().map(|step| step.as_str()).collect()),
     }));
+    let features = AnalyticsFeature::ALL.iter().map(|feature| feature.as_str());
+    cases("newer/analytics-features")[0].assert_returns(&names(features.collect()));
 }
 
 #[test]

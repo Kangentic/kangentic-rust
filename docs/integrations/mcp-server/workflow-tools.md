@@ -6,6 +6,7 @@ tags: [mcp, workflows]
 sources:
   - resource: crates/main/agent/mcp-http/src/tools/workflow_tools.rs
   - resource: crates/main/agent/commands/src/workflows.rs
+  - resource: crates/main/workflows/src/automation_agent_reply.rs
 ---
 # Workflow tools
 
@@ -239,7 +240,7 @@ reply says it without another read.
 
 A task saved with no `routeStart` and no `skip` has its route left at the default, every column
 between To Do and Done. When such a route reaches a column only a person moves a card out of, and
-that column's board wrote a purpose for it, the reply ends with the purpose, grouped by column and
+that column's board wrote a purpose for it, the reply adds the purpose, grouped by column and
 board, and how to take the column off: `Routes left at their default stop for the user in a column
 only a person moves a card out of: [api] and [ui] in Design. Its purpose: For work whose result a
 visitor looks at. If a task is not that work, put the column in its skip and save again before
@@ -248,6 +249,13 @@ has no closing punctuation of its own. A task on another board names it: `[site]
 `routeStart` or `skip` gets no such clause, and neither does a gate with no purpose, which the Waits
 clause already names. The reply quotes the board's own words and judges nothing: the caller decides
 whether the task is that work.
+
+When no Automation agent can judge a step, the reply then says so and names the setting: `No
+Automation agent is ready to judge steps, so cards may wait for the user to drag them on. Set one up
+in Settings > Workflows > Automation agent.` That covers no agent chosen, no model chosen, an agent
+that cannot answer checks, and a CLI that is not found for one of the projects the tasks are in. It
+runs the setup checks the step's own check starts with (`AutomationAgent::gap`), so the two agree. The
+save goes through either way, and with an Automation agent ready the reply says nothing about it.
 
 ## kangentic_start_workflow
 
@@ -268,19 +276,22 @@ question. If one reset fails, Start stops and names the tasks already reset.
 
 The answer gives the task count and the links written. It names each take-in counted as
 finished: `Already in Done, counted as finished: #1310.` When a task's route has a plan column, it
-ends with the same plan approval clause as the save: the counts, then each task whose plan waits
+adds the same plan approval clause as the save: the counts, then each task whose plan waits
 for a person, named by number, plus the board for a task on another board. A task counted Automatic is named too
 when a plan column on its route runs an agent Kangentic cannot approve plans for, with that agent
 in place of the column. For example: `Plan approval: set per task. 1 task Manual, 4 Automatic. Wait
 for you after their plans: #12 (Planning) and "kangentic-mobile" #3 (Planning).
 kangentic_get_workflow says why.` Start is when a Manual plan column becomes a card that stops in
 its terminal, so this is the reply that has to say so. A workflow with no plan column on any route
-gets no clause.
+gets no clause. A take-in counted as finished is in the counts and is never named as waiting.
 
-It then ends with the save's clause for routes left at their default, naming tasks by number and
+It then adds the save's clause for routes left at their default, naming tasks by number and
 leaving out a gate a task has already reached, with
 `kangentic_set_task_route` as the way to take a column off: `If a task is not that work, skip the
 column with kangentic_set_task_route, which changes any column the task has not reached.`
+
+Last comes the save's sentence about the Automation agent, when none can judge a step of a task not
+yet in Done. Start works without one, and a card may then wait for a person to drag it on.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

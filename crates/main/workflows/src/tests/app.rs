@@ -183,6 +183,7 @@ enum Database {
 
 struct FakeApp {
     log: Rc<Log>,
+    counted_starts: Cell<usize>,
     world: World,
     databases: BTreeMap<String, Database>,
     timers: Rc<Timers>,
@@ -693,6 +694,11 @@ impl Deliveries for FakeApp {
 }
 
 impl Notices for FakeApp {
+    /// The recordings are of 0.74.0, which does not count a start. So it is no event.
+    fn workflow_started(&self) {
+        self.counted_starts.set(self.counted_starts.get() + 1);
+    }
+
     fn board_changed(&self, project_id: &str) -> Result<()> {
         let event = json!({ "change": "task-updated", "ids": [], "projectId": project_id });
         self.log.push(json!(["board", event]));
@@ -965,6 +971,7 @@ impl TestApp {
         folders.0.borrow_mut().extend(world.folders.iter().cloned());
         let fake = Rc::new(FakeApp {
             log: log.clone(),
+            counted_starts: Cell::default(),
             timers: timers.clone(),
             stamps: stamps.clone(),
             sessions: RefCell::new(world.sessions.clone()),

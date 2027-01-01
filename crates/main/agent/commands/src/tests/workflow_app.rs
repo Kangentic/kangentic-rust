@@ -91,6 +91,8 @@ pub(super) struct FakeApp {
     databases: BTreeMap<String, Rc<Connection>>,
     /// What the workflows asked the rest of the app to do.
     log: RefCell<Vec<String>>,
+    /// What keeps steps from being judged, by the folder of the project.
+    gaps: RefCell<BTreeMap<String, ConditionGapCause>>,
 }
 
 fn database(connection: &Rc<Connection>) -> Database {
@@ -118,6 +120,7 @@ impl Boards {
             stamps: stamps.clone(),
             databases: databases.into(),
             log: RefCell::default(),
+            gaps: RefCell::default(),
         });
         let clock = Rc::new(StillClock::default());
         let timers = Rc::new(Timers::new(clock.clone()));
@@ -174,6 +177,12 @@ impl Boards {
     pub(super) fn pass(&self, time: Duration) {
         self.clock.0.set(self.clock.0.get() + time);
         self.timers.run_due();
+    }
+
+    /// Keeps the steps of a project from being judged.
+    pub(super) fn judge_is_missing(&self, project_id: &str, cause: ConditionGapCause) {
+        let path = format!("/{project_id}");
+        self.fake.gaps.borrow_mut().insert(path, cause);
     }
 
     /// What was asked of the rest of the app since the last look.
@@ -460,6 +469,10 @@ impl Deliveries for FakeApp {
 }
 
 impl Notices for FakeApp {
+    fn workflow_started(&self) {
+        self.note("counted a start".to_owned());
+    }
+
     fn board_changed(&self, _: &str) -> Result<()> {
         Ok(())
     }
@@ -741,6 +754,14 @@ impl Messages for FakeApp {
 }
 
 impl Judge for FakeApp {
+    fn gap<'a>(
+        &'a self,
+        project_path: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, Option<ConditionGapCause>> {
+        let gap = project_path.and_then(|path| self.gaps.borrow().get(path).copied());
+        Box::pin(async move { gap })
+    }
+
     fn check<'a>(
         &'a self,
         _: StepQuestions<'a>,

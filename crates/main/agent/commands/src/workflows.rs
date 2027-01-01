@@ -93,6 +93,17 @@ fn clause_after_write(
     })
 }
 
+/// What the reply says when no agent can judge the steps in these projects. Empty when one can.
+async fn automation_agent_clause(
+    context: &CommandContext,
+    command: &'static str,
+    project_ids: Vec<String>,
+) -> String {
+    let calls = &context.app.workflow_calls;
+    let clause = calls.automation_agent_for_reply(&project_ids).await;
+    clause_after_write(context, command, || clause)
+}
+
 /// The parts that are not empty, with a space between them.
 fn joined(parts: [String; 2]) -> String {
     let mut parts = Vec::from(parts);
@@ -265,6 +276,10 @@ async fn save_workflow(params: Params<'_>, context: &CommandContext) -> Result<C
             describe_routes_for_reply(&view.tasks, true, &listed),
         ]))
     });
+    let planned = saved.draft.iter().flat_map(|draft| &draft.tasks);
+    let projects = planned.map(|task| task.project_id.as_ref().unwrap_or(home).clone());
+    let automation_agent = automation_agent_clause(context, "save_workflow", projects.collect());
+    let automation_agent = automation_agent.await;
     let Workflow {
         id,
         title,
@@ -272,10 +287,11 @@ async fn save_workflow(params: Params<'_>, context: &CommandContext) -> Result<C
         ..
     } = &saved;
     let message = format!(
-        "Saved: {}, {}. \"{title}\" (id {id}) is at revision {revision}.{} The user starts the workflow when they are ready.",
+        "Saved: {}, {}. \"{title}\" (id {id}) is at revision {revision}.{}{} The user starts the workflow when they are ready.",
         counted(task_count, "task"),
         counted(link_count, "link"),
-        spaced(&clauses)
+        spaced(&clauses),
+        spaced(&automation_agent)
     );
     let data = json!({ "id": id, "revision": revision });
     Ok(CommandResponse::told(message, data))
@@ -335,12 +351,18 @@ async fn start_workflow(params: Params<'_>, context: &CommandContext) -> Result<
         describe_plan_approval_for_reply(&view),
         describe_routes_for_reply(&view.tasks, false, &[]),
     ]);
+    // A task that counted as finished has no step left to judge.
+    let unfinished = view.tasks.iter();
+    let unfinished = unfinished.filter(|task| task.place != WorkflowTaskPlace::Done);
+    let projects = unfinished.map(|task| task.project_id.clone()).collect();
+    let automation_agent = automation_agent_clause(context, "start_workflow", projects).await;
     let message = format!(
-        "Started \"{}\": {}, {}. Tasks with nothing to wait for start as agent slots allow.{finished}{superseded}{}",
+        "Started \"{}\": {}, {}. Tasks with nothing to wait for start as agent slots allow.{finished}{superseded}{}{}",
         result.workflow.title,
         counted(view.tasks.len(), "task"),
         counted(result.link_count, "link"),
-        spaced(&clauses)
+        spaced(&clauses),
+        spaced(&automation_agent)
     );
     let data = json!({ "id": result.workflow.id });
     Ok(CommandResponse::told(message, data))

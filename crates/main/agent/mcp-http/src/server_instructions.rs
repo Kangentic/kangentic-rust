@@ -28,8 +28,11 @@ const OPEN_THE_PANE: &str = "OPEN THE PANE. If none is open, call kangentic_brow
 const LET_THE_USER_ACT: &str = "LET THE USER ACT. After asking the user to act in the pane, call only tools that say they do not lock it until they finish.";
 
 const LEAD: &str = "Kangentic MCP server. Provides task, column, backlog, and session tools for one or more Kangentic projects on this machine.";
-const LABELS_RULE: &str = "When a kangentic_create_task or kangentic_update_task call carries both a long description (roughly 1KB or more) and labels, the labels can be dropped before they reach the server. Set them in a separate labels-only kangentic_update_task call afterwards. Pass `labels: []` when the task should have no labels.";
-const DESCRIPTION_RULE: &str = "For an incremental change to a long task description, prefer kangentic_update_task's `descriptionEdits` (exact find/replace, like the file Edit tool) or `appendDescription` over resending the whole `description`. They cost far fewer tokens and cannot silently drop or alter untouched sections.";
+const LABELS_RULE: &str = "LABELS WITH A LONG DESCRIPTION: a create or update call with a description of about 1KB or more can lose its labels. Set them in a separate labels-only kangentic_update_task call. Pass `labels: []` for none.";
+const DESCRIPTION_RULE: &str = "EDITING A LONG DESCRIPTION: use kangentic_update_task's `descriptionEdits` (exact find/replace) or `appendDescription`, not the whole `description` again.";
+/// An agent that is shown only the names of tools, and has a workflow feature of its own, takes "put these in a workflow"
+/// for that one.
+const WORKFLOWS_LINE: &str = "WORKFLOWS: when the user asks to put board tasks in a workflow, or to run tasks in order, use kangentic_save_workflow (`existingTask` for a task already on the board), then kangentic_start_workflow once they ask to start. This is not your own multi-agent workflow feature.";
 
 /// What the instructions say of the Kangentic browser.
 #[derive(Debug, Clone, Copy)]
@@ -113,12 +116,22 @@ fn browser_section(
     lines
 }
 
-/// The instructions for one caller. `browser` is `None` when agents may not drive the browser.
+/// Who the instructions are for, and what the server of that caller can do.
+#[derive(Debug, Clone, Copy)]
+pub struct ServerInstructionsOptions<'a> {
+    /// `None` when agents may not drive the browser.
+    pub browser: Option<BrowserInstructions<'a>>,
+    /// Who draws a design for this caller.
+    pub design_role: DesignRole,
+    /// Not for the agent that plans one workflow: its server has no tool to start it.
+    pub can_start_workflows: bool,
+}
+
+/// The instructions for one caller.
 #[must_use]
 pub fn build_server_instructions(
     projects: &[ProjectSummary],
-    browser: Option<BrowserInstructions<'_>>,
-    design_role: DesignRole,
+    options: ServerInstructionsOptions<'_>,
 ) -> String {
     let active = projects.iter().find(|project| project.is_active);
     let active_line = active.map_or_else(
@@ -144,17 +157,18 @@ pub fn build_server_instructions(
         "PROJECT ROUTING RULE (important):",
         &routing_rule,
         "",
-        "LABELS WITH A LONG DESCRIPTION (known limitation):",
         LABELS_RULE,
         "",
-        "EDITING A LONG TASK DESCRIPTION:",
         DESCRIPTION_RULE,
         "",
-        design_instructions_line(design_role),
     ]
     .map(str::to_owned)
     .into();
-    if let Some(browser) = browser {
+    if options.can_start_workflows {
+        lines.extend([WORKFLOWS_LINE.to_owned(), String::new()]);
+    }
+    lines.push(design_instructions_line(options.design_role).to_owned());
+    if let Some(browser) = options.browser {
         lines.push(String::new());
         lines.extend(browser_section(
             active.map(|project| project.id.as_str()),

@@ -329,6 +329,7 @@ impl Workflows {
                 None
             });
         }
+        self.app.notices.workflow_started();
         self.wake_engine(None);
         self.notify_changed(home_project_id, &workflow.id);
         let created = plan.draft.tasks.iter();

@@ -16,6 +16,7 @@
 
 pub mod agent;
 pub mod app;
+mod automation_agent_reply;
 pub mod engine;
 mod error;
 mod landed;

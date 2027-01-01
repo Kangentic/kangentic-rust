@@ -11,13 +11,12 @@ import {
   appendNoticeLine, callHandler, detectCrossProjectMention, makeTaskCounter, sanitizeProjectName, withProject, type McpToolResult,
 } from '../../../../../../src/main/agent/mcp-http/handler-helpers';
 import { findProjectMentions, isCommonWordName, type MentionCandidate } from '../../../../../../src/main/agent/mcp-http/project-mention';
-import { buildServerInstructions } from '../../../../../../src/main/agent/mcp-http/server-instructions';
+// Recorded in fixtures/newer. Named here so that the list of sources stays the same.
+import '../../../../../../src/main/agent/mcp-http/server-instructions';
 import { createToolArgumentNotices, logMcpToolArguments } from '../../../../../../src/main/agent/mcp-http/tool-call-logging';
 import { mcpToolCallerOf, runReportedTool, type McpToolCaller } from '../../../../../../src/main/agent/mcp-http/tool-reporting';
 import { scopeServerToWorkflowAgent, workflowAgentMayUse } from '../../../../../../src/main/agent/mcp-http/workflow-agent-scope';
 import { commandHandlers } from '../../../../../../src/main/agent/commands';
-import { browserPaneRegistry } from '../../../../../../src/main/browser/browser-pane-registry';
-import type { DesignRole } from '../../../../../../src/main/artifacts/design-roles';
 import type { WorktreeBaseRefInput } from '../../../../../../src/main/git/worktree-list';
 import { z } from 'zod/v4';
 import { callTool, collect, open, OTHER, OWN, plain, type World } from './world';
@@ -127,16 +126,6 @@ async function handled(world: World, command: string, selector: string | undefin
 }
 
 const image = { type: 'image' as const, data: 'aGk=', mimeType: 'image/png' };
-
-interface Panes { taskId: string; projectId: string | null; url: string | null; alive: boolean }
-function instructions(world: World, browser: { owner?: string; panes?: Panes[] } | null, role: DesignRole): string {
-  browserPaneRegistry.list = () => (browser?.panes ?? []) as unknown as ReturnType<typeof browserPaneRegistry.list>;
-  return buildServerInstructions(open(world).resolver, browser !== null, role, browser?.owner);
-}
-const pane = (taskId: string, url: string | null, projectId: string | null = OWN, alive = true): Panes => ({ taskId, url, projectId, alive });
-const many = (count: number, name: (index: number) => string): World => ({
-  projects: Array.from({ length: count }, (_, index) => ({ id: index === 1 ? OWN : `id-${index}`, name: name(index) })),
-});
 
 const WORKFLOW_TOOLS: [string, boolean, string[]][] = [
   ['kangentic_save_workflow', false, ['workflow', 'project', 'title']],
@@ -305,23 +294,6 @@ export default {
   'task-counters': {
     call: (limit: number | undefined, count: number) => { const counter = makeTaskCounter(limit); return [Array.from({ length: count }, () => counter.tryReserve()).filter(Boolean).length, counter.limit()]; },
     inputs: [[2, 4], [0, 1], [undefined, 501]],
-  },
-  'server-instructions': {
-    call: instructions,
-    inputs: [
-      [{}, null, 'unset'], [{ projects: [] }, null, 'unset'], [{ projects: [] }, { panes: [pane('t', 'http://a', 'x')] }, 'outside'],
-      [{}, {}, 'drawer'], [{}, {}, 'task_agent'],
-      [{}, { owner: 't1', panes: [pane('t1', 'http://localhost:1'), pane('t2', null, OTHER), pane('t3', 'x', OWN, false)] }, 'unset'],
-      [{}, { panes: [pane('t1', null)] }, 'unset'], [{}, { panes: [pane('t1', `http://a/${'b'.repeat(80)}`), pane('t2', '')] }, 'unset'],
-      [{}, { panes: Array.from({ length: 7 }, (_, index) => pane(`t${index}`, `http://a/${index}`)) }, 'unset'],
-      [{}, { panes: [pane('t1', `${'a'.repeat(76)}\u{1F600}${'b'.repeat(9)}`)] }, 'unset'],
-      [{}, { owner: 't1', panes: [pane('design-agent::t1', 'http://hidden'), pane('t1', 'http://shown')] }, 'unset'],
-      [{}, { owner: 'design-agent::t1', panes: [pane('design-agent::t1', 'http://hidden')] }, 'drawer'],
-      [{ projects: [{ id: OWN, name: 'Remote', path: 'C:\\shell\\r', remote: { hostId: 'h1', path: '/srv/r' } }] }, {}, 'unset'],
-      [many(20, (index) => `Project ${index}`), null, 'unset'], [many(21, (index) => `Project ${index}`), null, 'unset'], [many(25, (index) => `${index} ${'long name '.repeat(8)}`), {}, 'unset'],
-      [many(2, () => 'Bad]\r\nname'), null, 'unset'], [{}, { panes: [pane('t1', `http://a/${'b'.repeat(71)}`)] }, 'unset'],
-      [{ projects: [{ id: OWN, name: 'Remote', path: 'C:\\shell\\r', remote: { hostId: 'h1', path: `/srv/${'r'.repeat(4000)}` } }, { id: OTHER, name: 'Website', path: '/repos/website' }] }, {}, 'unset'],
-    ],
   },
   'workflow-agent-tools': { call: scoped, inputs: [[{}], [{ workflow: ' ', project: 'P', title: 'T' }], [{ workflow: 'mine', project: 'P' }]] },
   'workflow-agent-use': { call: workflowAgentMayUse, inputs: [['kangentic_x', true], ['kangentic_x', false], ['kangentic_save_workflow', false], ['kangentic_browser_x', true]] },
