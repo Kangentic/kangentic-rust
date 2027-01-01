@@ -161,6 +161,8 @@ it starts the newest version that works, and is called the base here.
 - **Else `state.json` decides.** The base writes each start down before it starts the version, and the version says when its board can be used. One that ends before that gives way to the one before it in the same
   start. After three starts without a board it is never tried again. With automatic updates off, only a version that has run or was chosen starts.
 - **A version opens the app again through the base,** after an update and after every other restart, because a version cannot name the helper itself.
+- **Agents get paths through the link `current`.** It lies beside the versions and leads to the one that runs, or to the folder of the base. An agent may keep the path of [`agent-hook`](../integrations/agents/bridge-scripts.md) in a file of the
+  project, and that has to work after the version is deleted (`crates/main/updates/src/home/current.rs`).
 - **The versions belong to one package.** After an update or a downgrade of it through the package manager, all of them are forgotten.
 - **A minute after the board can be used, old ones are deleted.** The running one stays, the last one that worked, one that waits for its first start, and each one that a program still runs from. The
   record forgets a version before its folder goes, so none that is half gone is started.

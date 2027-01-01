@@ -496,3 +496,44 @@ fn a_program_starts_with_the_helper_and_in_a_session_of_its_own() {
         assert!(!ThisSystem.runs_as_root(&file));
     }
 }
+
+/// `npx kangentic` reads the record before it opens the app. Another answer there would undo an update, or install it again.
+#[test]
+fn the_package_opens_the_version_that_the_launcher_expects() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("launcher-cases.json")).unwrap();
+    assert!(cases.len() > 10);
+    for case in cases {
+        let computer = Computer::new();
+        let state_file = computer.root.join("state.json");
+        fs::create_dir_all(&computer.root).unwrap();
+        computer.has(&json!({}));
+        let mut state: Value = serde_json::from_slice(&fs::read(&state_file).unwrap()).unwrap();
+        for (name, value) in case["record"].as_object().unwrap() {
+            match (name.as_str(), value.as_object()) {
+                ("base", Some(other)) => {
+                    for (name, value) in other {
+                        state["base"][name] = value.clone();
+                    }
+                }
+                ("versions", Some(versions)) => {
+                    for version in versions.keys() {
+                        let gone = case["gone"].as_array();
+                        if gone.is_none_or(|gone| !gone.contains(&json!(version))) {
+                            fs::create_dir(computer.root.join(version)).unwrap();
+                        }
+                    }
+                    state["versions"] = value.clone();
+                }
+                _ => state[name] = value.clone(),
+            }
+        }
+        fs::write(&state_file, state.to_string()).unwrap();
+        if case["isDiscarded"] == true {
+            fs::write(computer.root.join(DISCARD_NOTE), "").unwrap();
+        }
+        let base = computer.base();
+        let opens = choose(&computer.root, &base).unwrap();
+        let opens = opens.unwrap_or(base.version);
+        assert_eq!(case["opens"], opens, "{}", case["name"]);
+    }
+}

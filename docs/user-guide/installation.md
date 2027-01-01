@@ -121,7 +121,7 @@ xattr -cr /Applications/<app>.app
 
 - **Windows:** open **Settings > Apps > Installed apps**, find the app and click **Uninstall**.
 - **macOS:** drag the app from Applications to the Trash.
-- **Linux:** remove the package with `apt`, `dnf` or `zypper`.
+- **Linux:** remove the package with `apt`, `dnf` or `zypper`. Updates lie in your home folder, so delete `~/.local/share/<command>/` too, where `<command>` is what you type to start the app.
 
 To go back to an app of 0.74.0 on Windows, uninstall this one first. The installer of 0.74.0 does not remove it.
 

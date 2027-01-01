@@ -196,6 +196,14 @@ Install the older version's installer over the newer one. From this app to the E
 which does no harm. The databases need no step back, because the app changes no table ([Migrations](../database/migrations.md)). The
 `npx kangentic@X.Y.Z` launcher takes the files of a release by their names, which a release of this app has too.
 
+On Linux an older package drops every version in the home folder at its first start, so it opens itself. The npm launcher reads `state.json` there before it does anything:
+
+- **A newer launcher only opens the app,** which updates itself. So `npx kangentic@latest` asks for no password. When the app gave an update up, the launcher installs the package.
+- **An older one goes back.** When the package already is that version, the launcher leaves the empty file `discard` beside the versions, and the next start drops them. Else it installs the older package.
+- **The launcher that ran last only opens the app,** because npx keeps it, and a second run must not take an update back. `--force` installs its version all the same.
+
+`crates/main/updates/src/home/entry/launcher-cases.json` holds the cases in which the launcher and the package have to name the same version. The tests of both play it.
+
 ## What a release has to get right
 
 The steps are those of `release.yml`, which releases the Electron app from the desktop repo, each with the reason it is there. None runs in this repository. Points 1 to 5 hold for the

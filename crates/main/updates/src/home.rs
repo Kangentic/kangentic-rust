@@ -6,11 +6,13 @@
 //!
 //! - [`entry`] is how the package starts one, and `record` what this computer knows of each.
 //! - [`base`] is what a package says of itself.
+//! - [`current`] is the path that agents get, which outlives a version.
 //! - [`install`] is what the app that runs does for them, and [`unpack`] how a new one gets there.
 
 use std::path::{Path, PathBuf};
 
 pub mod base;
+pub mod current;
 pub mod entry;
 pub mod install;
 mod record;
