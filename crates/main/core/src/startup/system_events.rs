@@ -4,7 +4,7 @@
 //! In the original the main window hears the first. Here the core outlives its window and writes the end of the run, so it
 //! hears Windows itself, through a window of its own that nobody sees. A window for messages alone would not be told.
 
-use crate::window_messages::SystemEvent;
+use kangentic_window_link::SystemEvent;
 
 /// Hears them until this is dropped.
 pub struct SystemEvents {

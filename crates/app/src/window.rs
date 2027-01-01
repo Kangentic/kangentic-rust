@@ -60,8 +60,7 @@ use crate::window::shell::{
     WindowEvent, Wry,
 };
 use crate::window::unpacked::unpack_early;
-use crate::window_arguments::locale_argument;
-use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
+use kangentic_window_link::{Happened, KeepOneReady, OpenKind, OpenWaiting, locale_argument};
 
 pub mod bridge;
 pub mod calls;
@@ -678,7 +677,7 @@ struct AtOnce {
 #[cfg(windows)]
 fn at_once(
     app: &App,
-    saved: crate::window_messages::Place,
+    saved: kangentic_window_link::Place,
     maximize: bool,
 ) -> tauri::Result<Option<AtOnce>> {
     // A window that grows from its old place would be seen doing it. So it begins as large as it will be.
@@ -698,7 +697,7 @@ fn at_once(
     clippy::unnecessary_wraps,
     reason = "the one of Windows asks the system"
 )]
-fn at_once(_: &App, _: crate::window_messages::Place, _: bool) -> tauri::Result<Option<AtOnce>> {
+fn at_once(_: &App, _: kangentic_window_link::Place, _: bool) -> tauri::Result<Option<AtOnce>> {
     Ok(None)
 }
 

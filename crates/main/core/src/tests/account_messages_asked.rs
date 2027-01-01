@@ -7,7 +7,7 @@ use kangentic_shared_types::AgentAccount;
 use kangentic_window_api::messages::accounts;
 
 use super::*;
-use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowCall, WindowStands};
+use kangentic_window_link::{Standing, WindowAnswer, WindowAsks, WindowCall, WindowStands};
 
 impl Desktop {
     async fn add_account(&self, email: &str) -> AgentAccount {

@@ -70,10 +70,10 @@ use super::window::desktop_side::{BadgeLater, NoticesLater, NotifierLater};
 use super::window::pop_outs;
 use super::window::window_place::keep_the_place;
 use super::workflows::WorkflowsLater;
-use crate::window_messages::{WindowAct, WindowCall};
 use kangentic_window::desktop::{Desktop, PageNumbers};
 use kangentic_window::link::WindowLink;
 use kangentic_window::pushes::Pushes;
+use kangentic_window_link::{WindowAct, WindowCall};
 
 /// The project the main window shows: `currentProjectId` and `currentProjectPath`. A copy is the same one.
 #[derive(Clone, Default)]

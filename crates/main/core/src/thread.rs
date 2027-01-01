@@ -78,13 +78,13 @@ use super::transition_engine::parts::{PartsOfCore, Started};
 use crate::messages::{FirstBoard, PageFailed, PageHears};
 use crate::page_logged::PageLogged;
 use crate::page_logged::{take_seen_by_core, take_window_kind};
-use crate::window_messages::{ClaimPage, Happened, SecondStart};
 use kangentic_agent_absent::no_agents::NoAgents;
 use kangentic_window::desktop::PageNumbers;
 use kangentic_window::link::WindowLink;
 use kangentic_window::pushes::{Pushes, values_of};
 #[cfg(windows)]
 use kangentic_window::waiting_window::WaitingWindow;
+use kangentic_window_link::{ClaimPage, Happened, SecondStart};
 
 /// The settings, in the data folder.
 const SETTINGS_FILE: &str = "config.json";

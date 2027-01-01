@@ -20,6 +20,7 @@ kangentic-core-link.workspace = true
 kangentic-crash-reports.workspace = true
 kangentic-pop-out.workspace = true
 kangentic-run-guard.workspace = true
+kangentic-window-link.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 

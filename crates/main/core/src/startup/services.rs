@@ -340,6 +340,7 @@ mod tests {
             "main/pty/live/src/",
             "main/remote/live/src/",
             "main/window/src/",
+            "main/window-link/src/",
             "shared/app-link/src/",
         ] {
             count_starts(&crates.join(folder), folder, &mut found);

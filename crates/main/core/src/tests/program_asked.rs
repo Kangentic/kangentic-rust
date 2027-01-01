@@ -14,7 +14,7 @@ use crate::page_logged::{
     PageLogged, give_seen_by_core, give_window_kind, take_seen_by_core, take_window_kind,
 };
 use crate::startup::app_program::app_here;
-use crate::window_messages::{
+use kangentic_window_link::{
     BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct,
     WindowAnswer, WindowAsks, WindowCall, WindowStands,
 };

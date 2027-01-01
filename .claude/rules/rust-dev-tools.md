@@ -42,7 +42,7 @@ feature `devtools` does, and a preview is nothing without it.
 ## Enforcement (self-maintaining)
 
 - **Test:** `crates/app/tests/rules.rs` fails on a file of the app that uses the tools' crates without the switch, on a new use
-  of `debug_assertions`, on a crate that has `devtools` on by default, and on a new crate that is built on one of the four that are
+  of `debug_assertions`, on a crate that has `devtools` on by default, and on a new crate that is built on one of the five that are
   compiled twice.
 - **Test:** `crates/main/core/src/tests/developer_asked.rs` asks a build with and one without the feature for the tools and for
   each `dev:*` message. A pull request plays both.

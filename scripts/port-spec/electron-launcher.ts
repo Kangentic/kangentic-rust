@@ -266,7 +266,7 @@ function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<ty
   });
 }
 
-/** The language of the settings, which the real window reads too before its page loads (`crates/shared/app-link/src/window_arguments.rs`). */
+/** The language of the settings, which the real window reads too before its page loads (`crates/main/window-link/src/arguments.rs`). */
 function languageOf({ data }: Home): string[] {
   const file = path.join(data, 'config.json');
   const saved: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).displayLanguage : null;

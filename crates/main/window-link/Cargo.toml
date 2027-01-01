@@ -1,0 +1,36 @@
+[package]
+name = "kangentic-window-link"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What the core and the window's program say to each other"
+
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[features]
+# The tools for developers. `crates/app` turns it on together with its own.
+devtools = []
+
+[dependencies]
+kangentic-app-link.workspace = true
+kangentic-browser-pane-link.workspace = true
+kangentic-core-link.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-protocol.workspace = true
+kangentic-run-guard.workspace = true
+kangentic-shared-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
+tempfile.workspace = true

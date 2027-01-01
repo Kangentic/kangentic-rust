@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::window::pages::Pages;
 use crate::window::shell::WebviewWindow;
-use crate::window_messages::{BrowserProcess, ProcessGone};
+use kangentic_window_link::{BrowserProcess, ProcessGone};
 
 /// How long a window that shows nothing any more waits for the core.
 #[cfg(not(webkit))]

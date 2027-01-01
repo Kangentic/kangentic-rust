@@ -16,9 +16,9 @@ use tokio::runtime::Handle;
 use tokio::sync::watch;
 
 use crate::shared::OpenNow;
-use crate::window_messages::Happened;
 use kangentic_window::desktop::Desktop;
 use kangentic_window::link::WindowLink;
+use kangentic_window_link::Happened;
 
 /// The window's program answers at once. In the test container its browser has to start first.
 const PATIENCE: Duration = Duration::from_secs(10);

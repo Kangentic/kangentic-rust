@@ -15,7 +15,7 @@ use kangentic_run_guard::RunGuard;
 use super::app_program::CARRIES_ON;
 use crate::messages::{AskBuild, StopCore};
 use crate::place::{COPIED_FROM, DATA_DIR, folder_in, original_program, runs_from_copies};
-use crate::window_messages::OpenNamed;
+use kangentic_window_link::OpenNamed;
 
 /// How long a core may take to answer after it was started, and to end after it was asked to.
 const PATIENCE: Duration = Duration::from_secs(15);

@@ -3,11 +3,17 @@
 //!
 //! The core puts each question on one line, [`WindowAsks`], and the answer comes back as a message. In the test
 //! container `crates/port-tools/box-window` stands at the other end.
+//!
+//! [`with_computer`], [`script_with`] and [`locale_argument`] make what a window's page is told when it opens.
+
+mod arguments;
 
 use kangentic_browser_pane_link::{Decision, PaneAsked, PaneNews};
 use kangentic_core_link::{Request, Topic};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+pub use arguments::{locale_argument, script_with, with_computer};
 
 /// The line of questions, in their order.
 pub struct WindowAsks;

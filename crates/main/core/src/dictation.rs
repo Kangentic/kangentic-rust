@@ -64,9 +64,9 @@ use super::pty::live::LiveAgents;
 use super::shared::{OnTheDesk, Shared};
 use crate::messages::MAIN_PAGE;
 use crate::shipped::{SPEECH_FOLDER, libraries};
-use crate::window_messages::{BrowserProcess, Happened};
 use kangentic_window::desktop::Desktop;
 use kangentic_window::pushes::Pushes;
+use kangentic_window_link::{BrowserProcess, Happened};
 
 const SERVICE_NAME: &str = "kangentic-dictation";
 

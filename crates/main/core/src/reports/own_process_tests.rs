@@ -756,7 +756,7 @@ async fn a_report_has_the_number_of_the_page_that_the_app_handed_in() {
 
 #[test]
 fn a_window_that_is_minimized_is_not_visible() {
-    use crate::window_messages::Standing;
+    use kangentic_window_link::Standing;
 
     for minimized in [false, true] {
         let reading = reading_of(Standing {

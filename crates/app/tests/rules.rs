@@ -817,21 +817,23 @@ fn no_crate_has_the_tools_for_developers_by_default() {
 
 /// Every crate that depends on one of these is built once for a preview and once for the tests. This is about the program. In
 /// the page `kangentic-ui-settings-panel` has the feature too, and what is built on it is not looked at.
-const BUILT_TWICE: [&str; 4] = [
+const BUILT_TWICE: [&str; 5] = [
     "kangentic-app",
     "kangentic-app-link",
     "kangentic-core",
     "kangentic-program",
+    "kangentic-window-link",
 ];
 
 /// Those that may: the program, its core, the two parts of the core that talk with the window, and the pages that show the app to a
 /// browser.
-const ON_TOP_OF_THEM: [&str; 7] = [
+const ON_TOP_OF_THEM: [&str; 8] = [
     "app",
     "main/browser/shown-panes",
     "main/core",
     "main/program",
     "main/window",
+    "main/window-link",
     "port-tools/demo-page",
     "port-tools/spec-page",
 ];

@@ -24,9 +24,9 @@ use super::database_reports::DatabaseReports;
 use crate::desk::Desk;
 use crate::shared::AppProjects;
 use crate::startup::app_program::is_played;
-use crate::window_messages::{ShownMessage, WindowAct, WindowCall};
 use kangentic_window::link::{WindowError, WindowLink};
 use kangentic_window::pushes::Pushes;
+use kangentic_window_link::{ShownMessage, WindowAct, WindowCall};
 
 /// How long the core waits for the window to close before it ends without it.
 const CLOSES_WITHIN: Duration = Duration::from_secs(5);
@@ -254,7 +254,7 @@ mod tests {
     use tokio::task::LocalSet;
 
     use super::*;
-    use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowStands};
+    use kangentic_window_link::{Standing, WindowAnswer, WindowAsks, WindowStands};
 
     /// A window that hears what the core asks through this link.
     async fn window_of(guard: &RunGuard, link: &WindowLink) -> (Window, Follower<WindowAsks>) {

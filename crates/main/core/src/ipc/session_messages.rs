@@ -62,8 +62,8 @@ use crate::outside::Log;
 use crate::pty::live::LiveAgents;
 use crate::shared::{MainPage, OnTheDesk, Shared};
 use crate::transition_engine::parts::Sides;
-use crate::window_messages::WindowCall;
 use crate::workflows::WorkflowsLater;
+use kangentic_window_link::WindowCall;
 
 /// What [`SessionMessagesSide::new`] is made of.
 pub struct SessionsFrom<'a> {

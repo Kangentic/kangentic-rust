@@ -35,6 +35,7 @@ kangentic-program.workspace = true
 kangentic-run-guard.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-window-api.workspace = true
+kangentic-window-link.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

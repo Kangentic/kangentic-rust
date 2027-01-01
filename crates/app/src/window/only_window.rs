@@ -13,7 +13,7 @@ use kangentic_run_guard::RunGuard;
 
 use crate::held_file::HeldFile;
 use crate::window::calls::let_another_program_come_to_the_front;
-use crate::window_messages::{OpenWaiting, SecondStart};
+use kangentic_window_link::{OpenWaiting, SecondStart};
 
 const LOCK_FILE: &str = "window.lock";
 
@@ -95,8 +95,8 @@ pub async fn start(guard: &RunGuard, waiting: Option<&OpenWaiting>) -> io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::window_messages::OpenKind;
     use kangentic_core_link::{Failure, Services};
+    use kangentic_window_link::OpenKind;
 
     #[test]
     fn one_program_holds_the_window_until_it_ends() {

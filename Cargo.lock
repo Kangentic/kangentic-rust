@@ -5086,6 +5086,7 @@ dependencies = [
  "kangentic-ui-workflows",
  "kangentic-updates",
  "kangentic-window-api",
+ "kangentic-window-link",
  "libc",
  "notify",
  "notify-rust",
@@ -5143,19 +5144,14 @@ dependencies = [
  "base64 0.23.1",
  "indexmap",
  "js-sys",
- "kangentic-browser-pane-link",
  "kangentic-core-link",
- "kangentic-diagnostics",
  "kangentic-error-reporting",
  "kangentic-library-features",
- "kangentic-protocol",
- "kangentic-run-guard",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-window-api",
  "serde",
  "serde_json",
- "tempfile",
  "web-sys",
 ]
 
@@ -5712,6 +5708,7 @@ dependencies = [
  "kangentic-shared-types",
  "kangentic-startup",
  "kangentic-window",
+ "kangentic-window-link",
  "serde_json",
  "tempfile",
  "tokio",
@@ -5919,6 +5916,7 @@ dependencies = [
  "kangentic-usage-stats",
  "kangentic-window",
  "kangentic-window-api",
+ "kangentic-window-link",
  "kangentic-workflows",
  "rusqlite",
  "serde",
@@ -7091,6 +7089,7 @@ dependencies = [
  "kangentic-pop-out",
  "kangentic-run-guard",
  "kangentic-startup",
+ "kangentic-window-link",
  "serde_json",
  "sha2",
  "tempfile",
@@ -9003,6 +9002,7 @@ dependencies = [
  "kangentic-run-guard",
  "kangentic-shared-types",
  "kangentic-window-api",
+ "kangentic-window-link",
  "serde",
  "serde_json",
  "tempfile",
@@ -9031,6 +9031,23 @@ dependencies = [
  "thiserror 2.0.24",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "kangentic-window-link"
+version = "0.74.0"
+dependencies = [
+ "kangentic-app-link",
+ "kangentic-browser-pane-link",
+ "kangentic-core-link",
+ "kangentic-diagnostics",
+ "kangentic-library-features",
+ "kangentic-protocol",
+ "kangentic-run-guard",
+ "kangentic-shared-domain",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

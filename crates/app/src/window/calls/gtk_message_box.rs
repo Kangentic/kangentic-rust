@@ -5,7 +5,7 @@ use std::cell::Cell;
 use gtk::prelude::*;
 use gtk::{ApplicationWindow, ButtonsType, DialogFlags, MessageDialog, MessageType, ResponseType};
 
-use crate::window_messages::ShownMessage;
+use kangentic_window_link::ShownMessage;
 
 fn kind_of(message: &ShownMessage) -> MessageType {
     if message.is_error {

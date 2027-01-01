@@ -1,7 +1,7 @@
 //! The windows the core opens, each a page in the browser of `scripts/port-spec/electron-launcher.ts`.
 //!
 //! The core asks the window's program for all it wants of a desktop, on the topic `window.asks`
-//! (`crates/shared/app-link/src/window_messages.rs`). Here there is none: a window opens, closes and takes what is done to it, the
+//! (`crates/main/window-link/src/lib.rs`). Here there is none: a window opens, closes and takes what is done to it, the
 //! display is as large as the page, the tools for developers get the main page (`own_page.rs`), and everything else is
 //! refused.
 

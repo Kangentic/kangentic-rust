@@ -1,7 +1,7 @@
 //! The windows beside the main one: `pop-out-window-manager.ts` over the window's program.
 //!
 //! The core decides which windows there are, and gives each page its number. The window's program makes them
-//! (`window_messages.rs`), and says what happens to them.
+//! (`window-link`), and says what happens to them.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -32,10 +32,10 @@ use crate::reports;
 use crate::shared::Shared;
 use crate::startup::app_program::facts;
 use crate::window_arguments::PAGE_ARGUMENT_PREFIX;
-use crate::window_messages::{
+use kangentic_window::desktop::Desktop;
+use kangentic_window_link::{
     BrowserProcess, Desks, Happened, OpenedWindow, Place, WindowAct, WindowCall,
 };
-use kangentic_window::desktop::Desktop;
 
 /// `popOutWindowManager`, before the main window told it anything.
 pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {

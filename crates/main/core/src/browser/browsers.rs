@@ -67,7 +67,6 @@ use crate::outside::Log;
 use crate::reports;
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::thread::Registry;
-use crate::window_messages::Happened;
 use kangentic_browser_shown_panes::messages::{PaneMessages, answer};
 use kangentic_browser_shown_panes::outside::{BrowserFiles, Downloads, HiddenInMain};
 use kangentic_browser_shown_panes::popups::Popups;
@@ -75,6 +74,7 @@ use kangentic_browser_shown_panes::shown::{
     NewsOfGuests, PanesAhead, PartsOfPanes, ShownPanes, ViewersInWindows,
 };
 use kangentic_browser_shown_panes::windows::{Places, WindowsOfBrowser};
+use kangentic_window_link::Happened;
 
 /// The one set of browser parts of the app.
 pub struct BrowserSide {

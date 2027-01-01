@@ -1,4 +1,4 @@
-//! The core's end of the line to the window's program (`window_messages.rs`).
+//! The core's end of the line to the window's program (`window-link`).
 //!
 //! A question goes out in the order of the calls. Without a window it fails at once, and one that gets no answer fails
 //! after a while, so nothing in the core waits for a window that is gone.
@@ -17,7 +17,7 @@ use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
-use kangentic_app_link::window_messages::{
+use kangentic_window_link::{
     Happened, OpenAsks, OpenedWindow, PanesSaid, Place, ProcessGone, Standing, SystemEvent,
     SystemTold, WindowAnswer, WindowAsk, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
@@ -504,7 +504,7 @@ mod tests {
     use kangentic_core_link::{Role, Update, Window, claim};
     use kangentic_run_guard::RunGuard;
 
-    use kangentic_app_link::window_messages::PickPath;
+    use kangentic_window_link::PickPath;
 
     fn new_link() -> (WindowLink, UnboundedReceiver<News>) {
         WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes))

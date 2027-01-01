@@ -13,7 +13,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
 use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDCLOSE, IDNO, IDOK, IDRETRY, IDYES};
 use windows::core::{HRESULT, HSTRING, PCWSTR};
 
-use crate::window_messages::ShownMessage;
+use kangentic_window_link::ShownMessage;
 
 /// Windows has the small numbers for its own buttons.
 const FIRST_OWN: i32 = 100;

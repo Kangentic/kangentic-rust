@@ -34,7 +34,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use super::link::{News, WindowError, WindowLink};
 use crate::pushes::Pushes;
 use kangentic_app_link::messages::MAIN_PAGE;
-use kangentic_app_link::window_messages::{
+use kangentic_window_link::{
     Happened, NoticeEnd, Overlay, PickPath, Place, ProcessGone, ShownNotice, Standing, SystemEvent,
     WindowAct, WindowCall, WindowHappened, WindowStands,
 };

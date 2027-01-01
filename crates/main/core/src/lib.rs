@@ -34,9 +34,7 @@ mod window;
 mod workflows;
 
 // What the page, the window and the core share, and what each program knows of itself.
-use kangentic_app_link::{
-    dev, messages, page_logged, start_list, window_arguments, window_messages,
-};
+use kangentic_app_link::{dev, messages, page_logged, start_list, window_arguments};
 use kangentic_program::{failures, marks, place, shipped};
 
 use std::process::ExitCode;

@@ -31,9 +31,9 @@ mod opened_later;
 use kangentic_app_link::page_logged;
 #[cfg(any(target_family = "wasm", test))]
 use kangentic_app_link::start_list;
-#[cfg(not(target_family = "wasm"))]
-use kangentic_app_link::window_messages;
-use kangentic_app_link::{dev, messages, pane_messages, window_arguments};
+#[cfg(target_family = "wasm")]
+use kangentic_app_link::window_arguments;
+use kangentic_app_link::{dev, messages, pane_messages};
 #[cfg(not(target_family = "wasm"))]
 use kangentic_program::{failures, marks, place, shipped};
 

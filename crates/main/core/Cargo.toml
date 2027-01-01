@@ -23,6 +23,7 @@ doctest = false
 # The tools for developers: the inspection server and its tools for agents. `crates/app` turns it on together with its own.
 devtools = [
     "kangentic-app-link/devtools",
+    "kangentic-window-link/devtools",
     # A preview then takes the libraries and crates that the tests have compiled.
     "kangentic-library-features/tests",
 ]
@@ -126,6 +127,7 @@ kangentic-transition-engine-session-startup.workspace = true
 kangentic-transition-engine.workspace = true
 kangentic-updates.workspace = true
 kangentic-usage-stats.workspace = true
+kangentic-window-link.workspace = true
 kangentic-window.workspace = true
 kangentic-window-api.workspace = true
 kangentic-workflows.workspace = true
