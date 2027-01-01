@@ -102,7 +102,7 @@ fn a_start_from_the_board_that_failed_is_told_on_the_card_of_its_project() {
         expired: Rc::new(PendingConversationExpired::default()),
         warned: RefCell::default(),
     };
-    let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../lifecycle");
+    let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../task-lifecycle");
     let task: Task = kangentic_port_fixtures::load(recorded, "running-work")[0].argument(0);
 
     StartNotices::blocked(

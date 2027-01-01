@@ -3,12 +3,14 @@
 //! feature is off there.
 #![cfg(all(target_family = "wasm", feature = "element-panes"))]
 
+#[cfg(feature = "spec-page")]
+mod for_specs;
 mod menu_click;
 mod page;
 mod screen;
 
 #[cfg(feature = "spec-page")]
-pub use page::for_specs::{PageTerminals, use_page_stores, use_page_terminals};
+pub use for_specs::{PageTerminals, use_page_stores, use_page_terminals};
 pub use page::root::{Root, launch};
 pub use window_arguments::{COMPUTER_ARGUMENT_PREFIX, WINDOW_ARGUMENTS};
 
