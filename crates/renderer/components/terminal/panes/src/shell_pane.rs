@@ -170,6 +170,7 @@ fn ShellTerminal(session_id: String) -> Element {
                 }
             })),
             on_cleanup: None,
+            steps_back: false,
         },
     );
     others.use_terminal_refit(TerminalRefit {

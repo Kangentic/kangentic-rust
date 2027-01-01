@@ -1,6 +1,6 @@
 //! The terminal of one agent, with what covers it until the agent shows.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -18,6 +18,7 @@ use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_effect_on, use_show
 use kangentic_ui_stores_board::sessions::SessionState;
 use kangentic_ui_utils_board::board::task_progress::{TaskSessions, terminal_overlay_label};
 use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal::terminal_init_queue::TerminalInitQueue;
 use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 
 use crate::file_drop_overlay::FileDropOverlay;
@@ -99,6 +100,9 @@ pub fn TerminalTab(
     #[props(default)] release_escape_when_pointer_outside: bool,
     #[props(default)] defer_container_resize: bool,
     #[props(default)] immediate_panel_resize: bool,
+    /// Whether nobody asked for this terminal, so that one the user opened is built and shown before it.
+    #[props(default)]
+    steps_back: bool,
     #[props(default)] link_browser: Option<LinkBrowser>,
 ) -> Element {
     let page = use_terminals_page();
@@ -136,7 +140,16 @@ pub fn TerminalTab(
     let mut replay_settled = use_signal(|| false);
     let may_focus = use_may_focus_on_arrival(&session_id);
     let pane = use_pane_element();
-    let on_scrollback_settled = use_callback(move |()| replay_settled.set(true));
+    let inits = use_context::<Rc<TerminalInitQueue>>();
+    let arriving = use_hook(|| {
+        let arriving = (!steps_back).then(|| inits.arriving());
+        Rc::new(RefCell::new(arriving))
+    });
+    let on_scrollback_settled = use_callback(move |()| {
+        replay_settled.set(true);
+        let shown = arriving.take();
+        drop(shown);
+    });
     let UsedTerminal {
         terminal,
         made_with,
@@ -169,7 +182,10 @@ pub fn TerminalTab(
                 }
             }
         },
-        TerminalInitCallbacks::default(),
+        TerminalInitCallbacks {
+            steps_back,
+            ..TerminalInitCallbacks::default()
+        },
     );
 
     let was_ready = use_hook(|| Rc::new(Cell::new(is_ready)));

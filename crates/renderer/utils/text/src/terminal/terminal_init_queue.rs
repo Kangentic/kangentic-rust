@@ -6,6 +6,9 @@
 //! Terminals are built in the order they were asked for. The first is built on the next frame. After a drag
 //! the next one waits for the frame after the drop's. While keys come, it takes the next gap between two of them.
 //! 0.74.0 waits for a pause of 500 ms first, for up to 3 seconds, because its terminal takes 21 to 130 ms to build.
+//!
+//! One kind steps back: the terminal that the bottom panel falls back to when a window takes the one it showed. Nobody
+//! asked for it, and building it first holds up the terminal that the user opened. So it waits until that one shows.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -19,11 +22,14 @@ use crate::terminal::terminal_typing::TerminalTyping;
 pub const ECHO_SETTLE_MS: f64 = 40.0;
 /// It is built here whatever the keys do: a key that is held down repeats faster than the echo's time.
 pub const TYPING_HOLD_CAP_MS: f64 = 500.0;
+/// A terminal that steps back is built here at the latest: one in a pane without room never shows.
+pub const STEP_BACK_CAP_MS: f64 = 250.0;
 
 struct PendingInit {
     key: u64,
     init: Box<dyn FnOnce()>,
     enqueued_at: f64,
+    steps_back: bool,
 }
 
 /// The terminals of one window that wait to be built.
@@ -37,7 +43,9 @@ pub struct TerminalInitQueue {
     pending: RefCell<VecDeque<PendingInit>>,
     last_key: Cell<u64>,
     is_pump_scheduled: Cell<bool>,
-    typing_pause: Cell<Option<TimerId>>,
+    next_look: Cell<Option<TimerId>>,
+    /// How many terminals that the user opened do not show yet.
+    arriving: Cell<usize>,
 }
 
 impl TerminalInitQueue {
@@ -55,18 +63,45 @@ impl TerminalInitQueue {
             pending: RefCell::default(),
             last_key: Cell::new(0),
             is_pump_scheduled: Cell::new(false),
-            typing_pause: Cell::new(None),
+            next_look: Cell::new(None),
+            arriving: Cell::new(0),
         })
     }
 
     /// Runs `init` on a frame that builds no other terminal. Dropping the answer before then takes it back.
     pub fn enqueue(self: &Rc<Self>, init: impl FnOnce() + 'static) -> Registration {
+        self.enqueue_as(false, init)
+    }
+
+    /// The same for a terminal that nobody asked for. It lets every other one go first, until that one shows.
+    pub fn enqueue_behind(self: &Rc<Self>, init: impl FnOnce() + 'static) -> Registration {
+        self.enqueue_as(true, init)
+    }
+
+    /// Says that a terminal the user opened is on its way. Drop the answer when it shows.
+    pub fn arriving(self: &Rc<Self>) -> Registration {
+        self.arriving.set(self.arriving.get() + 1);
+        let queue = Rc::downgrade(self);
+        Registration::new(move || {
+            if let Some(queue) = queue.upgrade() {
+                queue.arriving.set(queue.arriving.get() - 1);
+                queue.pump_after_this_frame();
+            }
+        })
+    }
+
+    fn enqueue_as(
+        self: &Rc<Self>,
+        steps_back: bool,
+        init: impl FnOnce() + 'static,
+    ) -> Registration {
         let key = self.last_key.get() + 1;
         self.last_key.set(key);
         self.pending.borrow_mut().push_back(PendingInit {
             key,
             init: Box::new(init),
             enqueued_at: self.timers.now(),
+            steps_back,
         });
         self.schedule_pump();
         let queue = Rc::downgrade(self);
@@ -86,10 +121,14 @@ impl TerminalInitQueue {
     /// Goes on after a drag. Call it for each drag that ends (`onBoardDragEnd` in
     /// `src/renderer/lib/session-update-coalescer.ts`).
     pub fn board_drag_ended(self: &Rc<Self>) {
+        self.pump_after_this_frame();
+    }
+
+    /// A frame asked for now is the one that shows the drop or the terminal, which has enough to do.
+    fn pump_after_this_frame(self: &Rc<Self>) {
         if self.pending.borrow().is_empty() {
             return;
         }
-        // A frame asked for now is the drop's own, which has enough to do.
         let queue = Rc::clone(self);
         self.frames
             .request_frame(Box::new(move |_| queue.schedule_pump()));
@@ -111,12 +150,19 @@ impl TerminalInitQueue {
         if self.pending.borrow().is_empty() || (self.is_board_drag_active)() {
             return;
         }
-        let hold_ms = self.typing_hold_remaining_ms(self.timers.now());
+        let now = self.timers.now();
+        let hold_ms = self
+            .typing_hold_remaining_ms(now)
+            .max(self.step_back_remaining_ms(now));
         if hold_ms > 0.0 {
-            self.retry_after_typing_pause(hold_ms);
+            self.retry_after(hold_ms);
             return;
         }
-        let next = self.pending.borrow_mut().pop_front();
+        let next = {
+            let mut pending = self.pending.borrow_mut();
+            let asked_for = pending.iter().position(|waiting| !waiting.steps_back);
+            pending.remove(asked_for.unwrap_or(0))
+        };
         if let Some(next) = next {
             (next.init)();
         }
@@ -142,17 +188,29 @@ impl TerminalInitQueue {
             .max(0.0)
     }
 
-    fn retry_after_typing_pause(self: &Rc<Self>, delay_ms: f64) {
-        if self.typing_pause.get().is_some() {
-            return;
+    /// How much longer a terminal that steps back waits, when no other one is left to build.
+    fn step_back_remaining_ms(&self, now: f64) -> f64 {
+        let pending = self.pending.borrow();
+        if self.arriving.get() == 0 || pending.iter().any(|waiting| !waiting.steps_back) {
+            return 0.0;
+        }
+        pending.front().map_or(0.0, |oldest| {
+            (STEP_BACK_CAP_MS - (now - oldest.enqueued_at)).max(0.0)
+        })
+    }
+
+    fn retry_after(self: &Rc<Self>, delay_ms: f64) {
+        // What holds the queue now can be another thing than before, and can end sooner.
+        if let Some(earlier) = self.next_look.take() {
+            self.timers.clear_timeout(earlier);
         }
         let queue = Rc::clone(self);
         let look_again = move || {
-            queue.typing_pause.set(None);
+            queue.next_look.set(None);
             queue.schedule_pump();
         };
         let timer = self.timers.set_timeout(delay_ms, Box::new(look_again));
-        self.typing_pause.set(Some(timer));
+        self.next_look.set(Some(timer));
     }
 
     /// How many terminals still wait.

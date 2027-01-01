@@ -356,6 +356,7 @@ impl Pane {
         let callbacks = TerminalInitCallbacks {
             on_init: noted("built"),
             on_cleanup: noted("cleaned"),
+            steps_back: false,
         };
         let (builds, name, made) = (Rc::clone(window), name.to_owned(), self.made.clone());
         let is_built = Rc::clone(&self.is_built);

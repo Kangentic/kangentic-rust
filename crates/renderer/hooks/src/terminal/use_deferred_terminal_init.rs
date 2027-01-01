@@ -22,6 +22,8 @@ pub struct TerminalInitCallbacks {
     pub on_init: Option<Rc<dyn Fn()>>,
     /// Runs when the pane goes away or its terminal is built anew. No build waits any more then.
     pub on_cleanup: Option<Rc<dyn Fn()>>,
+    /// Whether a terminal that the user opened goes first, as nobody asked for this one.
+    pub steps_back: bool,
 }
 
 struct Waiting<Pane> {
@@ -30,6 +32,7 @@ struct Waiting<Pane> {
     is_initialized: Rc<Cell<bool>>,
     build: Box<dyn Fn()>,
     on_init: Box<dyn Fn()>,
+    steps_back: bool,
     turn: RefCell<Option<Subscription>>,
     resizes: RefCell<Option<Subscription>>,
 }
@@ -45,11 +48,16 @@ impl<Pane: SizedElement> Waiting<Pane> {
             return;
         }
         let waits = Rc::downgrade(self);
-        let turn = self.queue.enqueue(move || {
+        let take_turn = move || {
             if let Some(waiting) = waits.upgrade() {
                 waiting.take_turn();
             }
-        });
+        };
+        let turn = if self.steps_back {
+            self.queue.enqueue_behind(take_turn)
+        } else {
+            self.queue.enqueue(take_turn)
+        };
         self.turn
             .replace(Some(Subscription::new(move || drop(turn))));
     }
@@ -77,6 +85,7 @@ pub fn run_deferred_terminal_init(
     is_initialized: &Rc<Cell<bool>>,
     build: Box<dyn Fn()>,
     on_init: Box<dyn Fn()>,
+    steps_back: bool,
 ) -> Subscription {
     let waiting = Rc::new(Waiting {
         pane,
@@ -84,6 +93,7 @@ pub fn run_deferred_terminal_init(
         is_initialized: Rc::clone(is_initialized),
         build,
         on_init,
+        steps_back,
         turn: RefCell::default(),
         resizes: RefCell::default(),
     });
@@ -142,6 +152,7 @@ impl<Pane: SizedElement, MadeWith: PartialEq> DeferredTerminalInit<Pane, MadeWit
         build: Box<dyn Fn()>,
         callbacks: TerminalInitCallbacks,
     ) {
+        let steps_back = callbacks.steps_back;
         self.callbacks.replace(callbacks);
         let (queue, is_initialized) = (&self.queue, &self.is_initialized);
         let newest = &self.callbacks;
@@ -154,7 +165,8 @@ impl<Pane: SizedElement, MadeWith: PartialEq> DeferredTerminalInit<Pane, MadeWit
                     on_init();
                 }
             });
-            let waiting = run_deferred_terminal_init(queue, pane, is_initialized, build, on_init);
+            let waiting =
+                run_deferred_terminal_init(queue, pane, is_initialized, build, on_init, steps_back);
             Some(Subscription::new(move || {
                 drop(waiting);
                 let on_cleanup = cleans.borrow().on_cleanup.clone();
