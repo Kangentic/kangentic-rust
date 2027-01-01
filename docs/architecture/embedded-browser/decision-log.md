@@ -248,7 +248,7 @@ A password field refuses, and the chip says so beside the field. **Dictation nev
 
 Dictation and going back both live on `Mouse:Back`, and both were dead while the mouse was over the page. Measured with a real mouse, one press gave 31 events in the page and ZERO in the app around it.
 
-The browsers of the app tell nothing about a mouse button. So a script in a world of its own tells the core, which the page can neither see nor call (`crates/main/browser/sessions/src/pane/side_buttons.rs`). Only a real press counts, so no page can start a dictation. It tells down and up apart, which is what makes push-to-HOLD possible. A button that is held counts as released when the pointer leaves the page, or the microphone would stay open.
+The browsers of the app tell nothing about a mouse button. So a script in a world of its own tells the core, which the page can neither see nor call (`crates/main/browser/sessions/src/pane/side_buttons.rs`). Only a real press counts, so no page can start a dictation. The browser gives a new document the function to tell with only while an agent's driver is connected, so the core gives it to each document as it comes. It tells down and up apart, which is what makes push-to-HOLD possible. A button that is held counts as released when the pointer leaves the page, or the microphone would stay open.
 
 The core passes the press on over `browser:guestMouseButton` with its OWN time, because the page's clock runs late while a press starts the microphone (a timer of 80 ms took 414 on 0.74.0), and a tap would then count as a hold. It goes to the window that HOSTS the pane. Both buttons are always sent, and the page reads the user's binding (`push_to_talk_mouse_buttons`), so a rebound push-to-talk leaves them to navigation.
 

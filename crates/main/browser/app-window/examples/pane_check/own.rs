@@ -11,6 +11,7 @@ use kangentic_browser_pane::{
     NavigationError, Pane, PaneClient, PaneError, PaneEvent, PaneSetup, PermissionKind,
     PopupRequest, ProfileName, Rect, Reply, still_picture,
 };
+use kangentic_browser_sessions::pane::side_buttons::{PageInput, hear_page_input};
 use serde_json::{Value, json};
 
 use crate::rig::{LIMIT, Outcome, Rig, Tab, Watcher, evaluate, lock, pause, timed};
@@ -72,6 +73,8 @@ pub async fn run(rig: &Rig) -> Outcome {
     cookie_with_no_end(rig, &one).await?;
     deep_value(rig, &one).await?;
     formats(rig, &one).await?;
+    one_user_agent(rig, &one).await?;
+    hears_the_person(rig).await?;
     let (ended, milliseconds) = timed(tokio::time::timeout(LIMIT, rig.panes.shut_down())).await;
     // The helper waits 5 s for a page that never lets go.
     rig.check(
@@ -80,6 +83,95 @@ pub async fn run(rig: &Rig) -> Outcome {
         format!("{ended:?} in {milliseconds:.0} ms"),
     );
     ends_before_the_page_is_there(rig).await
+}
+
+/// A site that sees two user agents from one browser takes it for a machine. So nothing may set one for a page alone, which its
+/// workers would not have.
+async fn one_user_agent(rig: &Rig, tab: &Tab) -> Outcome {
+    tab.go(&rig.pages.here("/green")).await?;
+    let code = "(async () => {
+        const answer = (send) => new Promise((done) => {
+            const { port1, port2 } = new MessageChannel();
+            port1.onmessage = (event) => done(event.data);
+            send(port2);
+        });
+        const page = [navigator.userAgent, await (await fetch('/agent')).text()];
+        const dedicated = await answer((port) => new Worker('/worker.js').postMessage('', [port]));
+        const shared = await new Promise((done) => {
+            new SharedWorker('/worker.js').port.onmessage = (event) => done(event.data);
+        });
+        await navigator.serviceWorker.register('/worker.js');
+        const { active } = await navigator.serviceWorker.ready;
+        const service = await answer((port) => active.postMessage('', [port]));
+        return [...page, ...dedicated, ...shared, ...service];
+    })()";
+    let told = tab.eval(code).await?;
+    let agents = told.as_array().cloned().unwrap_or_default();
+    rig.check(
+        "a page and its workers have one user agent",
+        agents.len() == 11
+            && agents.iter().all(|agent| {
+                *agent == agents[0]
+                    && agent
+                        .as_str()
+                        .is_some_and(|agent| agent.contains("Chrome/"))
+            }),
+        told,
+    );
+    Ok(())
+}
+
+/// A press and a key in the page give it back to the person. What an agent's look switched on and off again must not end that.
+async fn hears_the_person(rig: &Rig) -> Outcome {
+    let tab = rig
+        .create("kng-pressed", Rect::new(20, 60, 400, 300))
+        .await?;
+    let heard = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&heard);
+    tokio::spawn(hear_page_input(&tab.pane, move |input| {
+        if input == PageInput::Any {
+            *lock(&count) += 1;
+        }
+        true
+    }));
+    let press = async |x: i32, y: i32| -> Outcome<i32> {
+        *lock(&heard) = 0;
+        tab.click(x, y, "left").await?;
+        pause(200).await;
+        Ok(*lock(&heard))
+    };
+    tab.go(&rig.pages.here("/green")).await?;
+    let alone = press(40, 30).await?;
+    tab.send(None, "Runtime.enable", json!({})).await?;
+    tab.go(&rig.pages.here("/blue")).await?;
+    let with_an_agent = press(40, 30).await?;
+    tab.send(None, "Runtime.disable", json!({})).await?;
+    let after_it = press(40, 30).await?;
+    let from = tab.client.heard();
+    tab.pane.reload().await?;
+    tab.loaded(from, LIMIT).await?;
+    let reloaded = press(40, 30).await?;
+    let from = tab.client.heard();
+    tab.pane.go_back().await?;
+    tab.loaded(from, LIMIT).await?;
+    let back = press(40, 30).await?;
+    tab.eval("document.body.innerHTML = '<iframe src=/green style=\"width:200px;height:100px;border:0\">'")
+        .await?;
+    pause(500).await;
+    let in_a_frame = press(40, 30).await?;
+    let heard = [alone, with_an_agent, after_it, reloaded, back, in_a_frame];
+    rig.check(
+        "a press is heard once in every document, before an agent, with one and after it",
+        heard == [1; 6],
+        format!("{heard:?}"),
+    );
+    tab.go(&rig.pages.here("/holder")).await?;
+    pause(500).await;
+    rig.note(
+        "presses heard in a frame of another site",
+        press(110, 85).await?,
+    );
+    Ok(())
 }
 
 /// Every command `browser-cdp` and `browser-sessions` send, in an order in which each can work.
