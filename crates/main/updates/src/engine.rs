@@ -60,10 +60,10 @@ pub type AppEnd = Rc<dyn Fn(After)>;
 
 /// What a package knows of itself. It is read when the first check needs it.
 #[derive(Debug, Clone)]
-struct Own {
-    updates: Updates,
-    installer: Installer,
-    cache: Cache,
+pub(crate) struct Own {
+    pub updates: Updates,
+    pub installer: Installer,
+    pub cache: Cache,
 }
 
 struct Downloaded {
@@ -195,12 +195,10 @@ impl Engine {
         read_own(&self.parts.here)
     }
 
-    /// Another word for each question, so that no server between here and there answers with an old feed.
     fn mark(&self) -> String {
         let question = self.questions.get();
         self.questions.set(question + 1);
-        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-        format!("{:x}{question:x}", since.unwrap_or_default().as_millis())
+        mark(question)
     }
 
     fn look(&self) -> JoinHandle<Result<Option<Latest>, Fault>> {
@@ -427,7 +425,13 @@ fn no_download_now() -> String {
     "An update is being installed".to_owned()
 }
 
-fn read_own(here: &Here) -> Result<Own, Fault> {
+/// Another word for each question, so that no server between here and there answers with an old feed.
+pub(crate) fn mark(question: u64) -> String {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    format!("{:x}{question:x}", since.unwrap_or_default().as_millis())
+}
+
+pub(crate) fn read_own(here: &Here) -> Result<Own, Fault> {
     let read = |name: &str| {
         std::fs::read_to_string(here.resources.join(name))
             .map_err(|error| Fault::of_system(&format!("Cannot read {name}"), &error))

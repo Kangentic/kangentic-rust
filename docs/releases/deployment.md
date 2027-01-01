@@ -19,6 +19,9 @@ sources:
   - resource: crates/main/updates/src/net.rs
   - resource: crates/main/updates/src/download.rs
   - resource: crates/main/updates/src/install.rs
+  - resource: crates/main/updates/src/launch_install.rs
+    title: The install on Windows before the app opens
+  - resource: crates/app/src/window/launch_install.rs
   - resource: crates/main/startup/src/updater/app_updater.rs
   - resource: crates/main/startup/src/updater/restart_waiter.rs
   - resource: crates/main/startup/src/updater/release_history.rs
@@ -95,7 +98,17 @@ What follows is what an app with that file does:
 
 **Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and so does closing the window when no agent runs or starts and no terminal runs, because the app would otherwise go on without a window for days. On a Mac whose window is closed before macOS has unpacked the update, the app ends as soon as that is done, unless a window is open again. Off: it still checks and downloads, and installs only on Restart to update. Turning the setting on also takes in a version that was downloaded while it was off. The updater announces the package it has once more, and a quit installs it. The app never restarts by itself for an update. 0.74.0 did, after 15 minutes without input.
 
-**What began an install** is written to `update-install.json` in the data folder before it runs: `quit` or `restart`, with the version. The next start can then say how people get their updates. The desktop app keeps the same file, so each of the two leaves alone what it does not know in it.
+**An install as the app opens (Windows).** An end does not always install: the computer shuts down, or the app is killed. So a start that finds a downloaded update installs it first (`crates/main/updates/src/launch_install.rs`), before the window and the core. It asks the feed once and computes the hash and the signature of the package, with 4 seconds for all of that, and downloads nothing. While it looks, nothing shows. Then the installer's own window says "Updating Kangentic..." and opens the new version at its end.
+
+- **Each version is tried once.** The try is in `update-install.json` before the installer starts, and a try that cannot be saved does not run. So an installer that fails costs one start that opens nothing. A quit or Restart to update can still install that version.
+- **Nothing is installed while a part of the app runs.** After the window is closed the core can go on with the agents, and an installer would end them. Such a start opens the window again.
+- **A feed that is offline, slow or already on a newer version opens the app** with no notice, and the normal check goes on from there.
+- **Opening the app again while an installer runs** ends quietly for 2 minutes, because the installer ends each copy of the app it finds and the new version opens by itself. Only the installer of a quit opens nothing, so the start leaves the empty file `reopen-after-update` beside it ([Packaging](../platforms/packaging-and-security.md#in-the-place-of-the-electron-app-on-windows)). An installer that still runs after those 2 minutes hangs. The app opens then, and starts no second one.
+- It is left out for a start that names a project or a data folder, in a build for developers, with Automatic updates off, and for a package that needs an administrator.
+
+A start with no newer version on the disk reads that one small file for this, which takes less than 0.1 ms.
+
+**What began an install** is written to `update-install.json` in the data folder before it runs: `quit`, `restart` or `launch`, with the version. The next start can then say how people get their updates. The desktop app keeps the same file, so each of the two leaves alone what it does not know in it.
 
 **After an update** the first start of a new version opens on the Updates page, however it was installed. The project, its windows and its agents come back underneath, and Escape, the rail's Projects, another page, the Command Terminal shortcut or opening a task leaves it. The version counts as seen when the user leaves the page (`lastWhatsNewShownVersion`, see [App config keys](../settings/app-config.md#top-level)), so a restart nobody watched opens on it again. A fresh install never does. Until the user leaves, or a check has answered, the header says Updated. Each earlier release newer than the version they came from is marked New to you, for the whole run. The board never shows ahead of the page. The running version's notes come from GitHub's list, or, when that cannot be read, from `RELEASE_NOTES.md`, which is compiled into the page (`crates/renderer/components/workflows/src/updates/baked_release_notes.rs`).
 

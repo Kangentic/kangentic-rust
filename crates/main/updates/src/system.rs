@@ -5,8 +5,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_core_link::start_detached;
 
+use crate::download::is_busy;
 use crate::install::{Ended, NoSigner, Programs};
 
 #[cfg(target_os = "linux")]
@@ -78,7 +81,7 @@ impl Programs for InstallPrograms {
         })
     }
 
-    fn start(&self, program: &Path, arguments: &[String]) -> io::Result<()> {
+    fn start(&self, program: &Path, arguments: &[String]) -> io::Result<u32> {
         // Not in a folder that the installer replaces.
         let mut command = Command::new(program);
         command.args(arguments).current_dir(std::env::temp_dir());
@@ -86,7 +89,16 @@ impl Programs for InstallPrograms {
         if !started.free_of_job {
             tracing::warn!("[UPDATER] The installer may end with the app");
         }
-        Ok(())
+        Ok(started.pid)
+    }
+
+    fn is_running(&self, process: u32) -> bool {
+        is_process_alive(&SystemProcesses, process)
+    }
+
+    fn is_held(&self, file: &Path) -> bool {
+        let opened = std::fs::OpenOptions::new().write(true).open(file);
+        opened.is_err_and(|error| is_busy(&error))
     }
 
     fn has(&self, name: &str) -> bool {
@@ -232,6 +244,28 @@ mod tests {
         assert!(!path.is_empty());
         assert_eq!(InstallPrograms.variable("NO_VARIABLE_HAS_THIS_NAME"), None);
         assert_eq!(InstallPrograms.user(), platform::user());
+    }
+
+    // runs-here: it asks whether this test runs, and holds a file of its own.
+    #[test]
+    fn an_installer_that_runs_is_seen_by_its_process_and_by_its_file() {
+        assert!(InstallPrograms.is_running(std::process::id()));
+        assert!(!InstallPrograms.is_running(0));
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("setup.exe");
+        assert!(!InstallPrograms.is_held(&file), "there is none");
+        std::fs::write(&file, "text").unwrap();
+        assert!(!InstallPrograms.is_held(&file));
+        assert_eq!(std::fs::read(&file).unwrap(), b"text");
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            // Windows holds a program that runs in this way: others may read it, and nobody may write.
+            const SHARES_READING: u32 = 1;
+            let mut options = std::fs::OpenOptions::new();
+            let held = options.read(true).share_mode(SHARES_READING).open(&file);
+            assert!(held.is_ok() && InstallPrograms.is_held(&file));
+        }
     }
 
     #[test]

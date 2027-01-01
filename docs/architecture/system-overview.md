@@ -105,6 +105,9 @@ by one pixel, once.
 A second start of the app shows the window that is open and ends (`crates/app/src/window/only_window.rs`). A start with
 `KANGENTIC_DATA_DIR` takes no part in that and always opens its own.
 
+On Windows a start with an update on the disk and no part of the app running installs that in place of opening the window
+([Updates](../releases/deployment.md#updates)).
+
 ### Renderer crash recovery
 
 When the page's process dies because it crashed or ran out of memory, the window loads the page again. No agent is touched, because

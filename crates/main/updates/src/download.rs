@@ -5,6 +5,7 @@
 
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -16,6 +17,7 @@ use tokio::io::AsyncWriteExt as _;
 
 use crate::choice::Wanted;
 use crate::fault::Fault;
+use crate::feed::is_plain_name;
 use crate::net::Net;
 
 const ABOUT: &str = "update-info.json";
@@ -30,7 +32,8 @@ const OTHER_NAMES: u32 = 3;
 /// How much of a kept package is read at once.
 const PIECE: usize = 256 * 1024;
 
-/// A package on the disk whose hash is the one of the feed. Only [`Cache::get`] makes one, and only one of these is installed.
+/// A package on the disk whose hash is the one of the feed. Only [`Cache::get`] and
+/// [`Waiting::checked`] make one, and only one of these is installed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckedFile(PathBuf);
 
@@ -54,6 +57,23 @@ struct About {
     sha512: String,
     #[serde(default)]
     is_admin_rights_required: bool,
+}
+
+/// An installer of an earlier run that nobody has checked yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiting {
+    pub file: PathBuf,
+    /// What the feed said when it was downloaded.
+    pub sha512: String,
+}
+
+impl Waiting {
+    /// Reads all of it, and stops when nobody wants to know any more.
+    pub fn checked(&self, stop: &AtomicBool) -> Option<CheckedFile> {
+        // A file that cannot be read is downloaded again.
+        let hash = hash_of(&self.file, stop).ok()?;
+        (hash == self.sha512).then(|| CheckedFile(self.file.clone()))
+    }
 }
 
 /// The folder for downloads.
@@ -93,17 +113,34 @@ impl Cache {
         got
     }
 
+    /// The installer for Windows that an earlier run left, this app or the Electron app. One that needs an administrator is none,
+    /// because only the end of the app and Restart to update can ask for one.
+    #[must_use]
+    pub fn waiting(&self) -> Option<Waiting> {
+        let about = std::fs::read(self.folder.join(ABOUT)).ok()?;
+        let about: About = serde_json::from_slice(&about).ok()?;
+        let is_installer = is_plain_name(&about.file_name)
+            && about.file_name.to_ascii_lowercase().ends_with(".exe")
+            && !about.is_admin_rights_required;
+        let file = self.folder.join(&about.file_name);
+        (is_installer && file.is_file()).then_some(Waiting {
+            file,
+            sha512: about.sha512,
+        })
+    }
+
     async fn kept(&self, wanted: &Wanted) -> Option<CheckedFile> {
         let about = tokio::fs::read(self.folder.join(ABOUT)).await.ok()?;
         let about: About = serde_json::from_slice(&about).ok()?;
         if about.file_name != wanted.name || about.sha512 != wanted.sha512 {
             return None;
         }
-        let file = self.folder.join(&wanted.name);
-        let hashed = file.clone();
-        let hash = tokio::task::spawn_blocking(move || hash_of(&hashed)).await;
-        let is_whole = hash.is_ok_and(|hash| hash.is_ok_and(|hash| hash == wanted.sha512));
-        is_whole.then_some(CheckedFile(file))
+        let waiting = Waiting {
+            file: self.folder.join(&wanted.name),
+            sha512: about.sha512,
+        };
+        let reading = move || waiting.checked(&AtomicBool::new(false));
+        tokio::task::spawn_blocking(reading).await.ok()?
     }
 
     async fn empty(&self) -> Result<(), Fault> {
@@ -194,17 +231,20 @@ where
     }
 }
 
-fn is_busy(error: &io::Error) -> bool {
+pub(crate) fn is_busy(error: &io::Error) -> bool {
     const SHARING_VIOLATION: i32 = 32;
     let of_windows = cfg!(windows) && error.raw_os_error() == Some(SHARING_VIOLATION);
     of_windows || error.kind() == io::ErrorKind::ResourceBusy
 }
 
-fn hash_of(file: &Path) -> io::Result<String> {
+fn hash_of(file: &Path, stop: &AtomicBool) -> io::Result<String> {
     let mut hash = Sha512::new();
     let mut file = std::fs::File::open(file)?;
     let mut piece = vec![0; PIECE];
     loop {
+        if stop.load(Ordering::Relaxed) {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
         match file.read(&mut piece)? {
             0 => return Ok(STANDARD.encode(hash.finalize())),
             length => hash.update(piece.get(..length).unwrap_or_default()),
