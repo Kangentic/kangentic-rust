@@ -196,7 +196,8 @@ impl Databases {
         &self.paths
     }
 
-    pub(crate) fn stamps(&self) -> &dyn Stamps {
+    #[must_use]
+    pub fn stamps(&self) -> &dyn Stamps {
         &*self.stamps
     }
 

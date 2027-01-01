@@ -83,6 +83,24 @@ super::messages! {
         }
     }
 
+    pub mod project_boards ("projectBoards") {
+        calls {
+            Invoke List "list" = PROJECT_BOARDS_LIST {} -> BoardsByProject;
+            Invoke Create "create" = PROJECT_BOARDS_CREATE {
+                project_id: String, input: ProjectBoardCreateInput,
+            } -> CreatedProjectBoard;
+            Invoke Rename "rename" = PROJECT_BOARDS_RENAME {
+                project_id: String, board_id: String, name: String,
+            } -> RenamedProjectBoard;
+            Invoke Reorder "reorder" = PROJECT_BOARDS_REORDER {
+                project_id: String, board_ids: Vec<String>,
+            } -> ReorderedProjectBoards;
+        }
+        pushes {
+            OnChanged "onChanged" = PROJECT_BOARDS_CHANGED { boards: BoardsByProject };
+        }
+    }
+
     pub mod project_groups ("projectGroups") {
         calls {
             Invoke List "list" = PROJECT_GROUP_LIST {} -> Vec<ProjectGroup>;

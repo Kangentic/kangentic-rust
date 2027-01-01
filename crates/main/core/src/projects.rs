@@ -29,6 +29,9 @@ use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::git::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
 use kangentic_i18n::Text;
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
+use kangentic_ipc_handlers::project_boards::{
+    AnnouncedBoards, ProjectBoardMessageParts, ProjectBoardMessages,
+};
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_handlers::sessions::sessions_in_app::AppTaskSessions;
@@ -63,6 +66,7 @@ use kangentic_ipc_task_lifecycle::projects::project_folder_removal::{
 };
 use kangentic_ipc_task_lifecycle::worktrees::spare_worktrees::SpareSweeps;
 use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
+use kangentic_project_boards::{ProjectBoardParts, ProjectBoardService, ProjectBoardsTracker};
 use kangentic_retrieval_index::retrieval_service::RetrievalService;
 use kangentic_retrieval_index::worker::calls::{CallTimeout, call};
 use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;
@@ -78,6 +82,7 @@ use kangentic_transition_engine::cleanup::resource_cleanup::{
 };
 use kangentic_workflows::Workflows;
 use serde_json::json;
+use tokio::sync::mpsc;
 
 use super::desk::Desk;
 use super::developer::Developer;
@@ -98,6 +103,7 @@ use super::transition_engine::parts::Sides;
 pub struct ProjectSide {
     pub messages: Rc<ProjectMessages>,
     pub paused: Rc<PausedTaskMessages>,
+    pub boards: Rc<ProjectBoardMessages>,
     pub work: ProjectWorkers,
     /// What the hosts do with the projects on them.
     pub of_hosts: Rc<HostProjects>,
@@ -117,6 +123,7 @@ impl ProjectSide {
         let paused = Rc::new(paused_tasks_of(desk, shared));
         let telling = Rc::clone(&paused);
         shared.board.listen(move |_, _| telling.board_changed());
+        let boards = Rc::new(boards_of(desk, shared));
         let work = ProjectWorkers {
             fetches: GitFetchScheduler::new(
                 sides.git.worktrees.clone(),
@@ -165,6 +172,7 @@ impl ProjectSide {
             }),
             messages: Rc::new(messages),
             paused,
+            boards,
             work,
         }
     }
@@ -182,6 +190,48 @@ fn paused_tasks_of(desk: &Desk, shared: &Shared) -> PausedTaskMessages {
         timers: Rc::clone(&desk.timers),
         reports: shared.reports.clone(),
     })
+}
+
+/// The boards of all projects, and who says that they changed.
+fn boards_of(desk: &Desk, shared: &Shared) -> ProjectBoardMessages {
+    let (projects, pushes) = (shared.projects.clone(), desk.pushes.clone());
+    let boards = ProjectBoardMessages::new(ProjectBoardMessageParts {
+        service: ProjectBoardService::new(ProjectBoardParts {
+            projects: Arc::new(projects.clone()),
+            databases: Arc::clone(&desk.databases),
+            files: desk.board_files.clone(),
+            announcer: Rc::new(AnnouncedBoards(shared.announcer())),
+        }),
+        tracker: Rc::new(ProjectBoardsTracker::new(Arc::clone(&desk.databases))),
+        project_ids: Rc::new(move || {
+            let projects = projects.rows(|projects| projects.list())?;
+            Ok(projects.into_iter().map(|project| project.id).collect())
+        }),
+        sessions: Rc::clone(&shared.agents.sessions),
+        window: Rc::new(shared.window.clone()),
+        app: Rc::new(shared.running.clone()),
+        send: Rc::new(move |boards| pushes.send_on(ipc::PROJECT_BOARDS_CHANGED, &[boards])),
+        timers: Rc::clone(&desk.timers),
+        background: Rc::new(OnTheDesk),
+        reports: Arc::new(Log),
+    });
+    let telling = boards.clone();
+    shared
+        .board
+        .listen(move |project_id, _| telling.boards_changed(project_id));
+    // The files are applied on a thread of their own.
+    let (told, mut applied) = mpsc::unbounded_channel::<String>();
+    desk.board_files.on_applied(Arc::new(move |project_id| {
+        // Fails only while the core ends.
+        let _ = told.send(project_id.to_owned());
+    }));
+    let telling = boards.clone();
+    tokio::task::spawn_local(async move {
+        while let Some(project_id) = applied.recv().await {
+            telling.boards_changed(&project_id);
+        }
+    });
+    boards
 }
 
 impl ProjectSide {

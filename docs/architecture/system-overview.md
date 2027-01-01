@@ -134,7 +134,7 @@ User drags a task to another column
 
 ## IPC Channels
 
-Every message has its name in `crates/shared/types/src/ipc.rs`. The names are those of 0.74.0. A message is a Rust type whose
+Every message has its name in `crates/shared/types/src/ipc.rs`. The names are those of the Electron app. A message is a Rust type whose
 parameters and answer both sides share (`crates/shared/window-api/src/messages/table.rs`), and it crosses the link as
 JSON. Each one is described in [IPC](ipc/index.md).
 

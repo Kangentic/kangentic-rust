@@ -41,6 +41,14 @@ channels! {
     PROJECT_PAUSED_TASKS = "project:pausedTasks";
     PROJECT_PAUSED_TASKS_CHANGED = "project:pausedTasksChanged";
 
+    // Project Boards
+    PROJECT_BOARDS_LIST = "projectBoards:list";
+    /// Every project's boards after a change, to the main window alone.
+    PROJECT_BOARDS_CHANGED = "projectBoards:changed";
+    PROJECT_BOARDS_CREATE = "projectBoards:create";
+    PROJECT_BOARDS_RENAME = "projectBoards:rename";
+    PROJECT_BOARDS_REORDER = "projectBoards:reorder";
+
     // Dev-only
     DEV_CREATE_EPHEMERAL_PROJECT = "dev:createEphemeralProject";
     DEV_SEED_GIT_CHANGES = "dev:seedGitChanges";

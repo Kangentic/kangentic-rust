@@ -41,6 +41,7 @@ mod original;
 mod panes_asked;
 mod phones_asked;
 mod program_asked;
+mod project_boards_asked;
 mod project_messages_asked;
 mod promoted_asked;
 mod pull_request_messages;

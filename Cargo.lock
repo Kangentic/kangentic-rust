@@ -5885,6 +5885,7 @@ dependencies = [
  "kangentic-pop-out",
  "kangentic-pr",
  "kangentic-program",
+ "kangentic-project-boards",
  "kangentic-protocol",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
@@ -6459,6 +6460,7 @@ dependencies = [
  "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
+ "kangentic-project-boards",
  "kangentic-protocol",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
@@ -7114,6 +7116,27 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.24",
+]
+
+[[package]]
+name = "kangentic-project-boards"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-app-traits",
+ "kangentic-config",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-error-reporting",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
 ]
 
 [[package]]

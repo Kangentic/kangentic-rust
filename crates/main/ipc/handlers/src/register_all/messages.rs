@@ -37,7 +37,7 @@ pub use self::system::{
 };
 pub use self::tasks::{
     artifacts, design_guide, git_actions, git_diff, leftover_processes, mcp_server, monitor,
-    paused_tasks, phone_settings, pop_outs, projects, search, task_moves,
+    paused_tasks, phone_settings, pop_outs, project_boards, projects, search, task_moves,
 };
 
 /// What a handler gives back. The work of a handler without an `await` is done before it exists.

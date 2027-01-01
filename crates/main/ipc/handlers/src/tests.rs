@@ -19,6 +19,7 @@ mod files;
 mod metrics;
 mod names;
 mod notices;
+mod project_boards;
 mod session_manager;
 mod settings;
 mod small;

@@ -8,6 +8,7 @@ sources:
   - resource: crates/main/config/src/config/board/manager.rs
   - resource: crates/main/db/repositories/src/boards.rs
   - resource: crates/shared/domain/src/project_boards.rs
+  - resource: crates/main/project-boards/src/service.rs
   - resource: crates/shared/types/src/board_config.rs
     title: BoardConfig, BoardColumnConfig, BoardFirstMessageConfig, BoardAutomationFilter, TaskFilterList, BoardProfile
   - resource: crates/renderer/utils/text/src/tasks/template_vars.rs
@@ -106,7 +107,8 @@ would leave teammates with tasks pointing at an id they cannot resolve. Boards w
 the key entirely. A profile may also carry an optional `description` string.
 
 A project with several boards still has one `profiles` list. An entry is keyed by column id, so one
-profile holds the settings of columns on any of the project's boards.
+profile holds the settings of columns on any of the project's boards. Duplicating a board copies the
+entries of its columns to the new ones.
 
 ```json
 "profiles": [
@@ -218,6 +220,7 @@ occurs.
    shortcut or the Stop script, go with it ([SSH remote](../platforms/ssh-remote.md)).
 4. **Before an agent changes a column, a column's automations or a Board Profile of a project that is not open,**
    and before the Column Manager saves the automations of a project that was left meanwhile, Kangentic applies the file.
+   So it does before a board of such a project is added, duplicated, renamed or moved.
    Nothing watches the file of such a project, so its database has not seen what a pull brought. The change
    exports the board afterwards, and without this apply it would put the old board over the pull. A project
    on an SSH host reads the host's copy first. A board edit that has not reached the host yet is kept, and
@@ -292,6 +295,7 @@ them:
   board was deleted. In a project that has had a second board, Kangentic neither applies it nor
   writes to it, and the board says so. A file with no column ids still goes to the home board.
 - `kangentic.local.json` takes a `boards` list too, with only the id and the columns it overrides.
+  A duplicated board's local values are copied there, never into the team file.
   When the file drops the home board and another takes its place, the dropped board's local columns
   move under its id in that list, so they do not change the board now at the top and apply again if
   theirs comes back. If that write fails, the failure is reported and the board is applied all the same.

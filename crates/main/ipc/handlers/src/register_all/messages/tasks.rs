@@ -26,6 +26,7 @@ use serde_json::json;
 
 use super::{Answers, Has, later, now, retyped};
 use crate::app::Failure;
+use crate::project_boards::ProjectBoardMessages;
 
 /// `registerProjectHandlers`
 pub fn projects(to: &mut impl Answers, part: &impl Has<ProjectMessages>) {
@@ -102,6 +103,25 @@ fn project_groups(to: &mut impl Answers, part: &impl Has<ProjectMessages>) {
 pub fn paused_tasks(to: &mut impl Answers, part: &impl Has<PausedTaskMessages>) {
     now(to, part, |part, _, _: messages::projects::PausedTasks| {
         Ok(part.paused_tasks())
+    });
+}
+
+/// The boards of the projects in the sidebar.
+pub fn project_boards(to: &mut impl Answers, part: &impl Has<ProjectBoardMessages>) {
+    use messages::project_boards::*;
+
+    later(to, part, |part, page, _: List| async move {
+        part.list(page).await
+    });
+    later(to, part, |part, _, asked: Create| async move {
+        part.create(&asked.project_id, asked.input).await
+    });
+    later(to, part, |part, _, asked: Rename| async move {
+        part.rename(&asked.project_id, asked.board_id, asked.name)
+            .await
+    });
+    later(to, part, |part, _, asked: Reorder| async move {
+        part.reorder(&asked.project_id, asked.board_ids).await
     });
 }
 

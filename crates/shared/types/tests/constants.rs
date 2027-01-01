@@ -12,9 +12,23 @@ fn only_case(fixture: &str) -> Case {
     cases.remove(0)
 }
 
+/// The messages of a later version of the original. The recording is of 0.74.0.
+const NEW_SINCE_0_74: [&str; 5] = [
+    "PROJECT_BOARDS_LIST",
+    "PROJECT_BOARDS_CHANGED",
+    "PROJECT_BOARDS_CREATE",
+    "PROJECT_BOARDS_RENAME",
+    "PROJECT_BOARDS_REORDER",
+];
+
 #[test]
 fn message_names() {
-    only_case("ipc-channels").assert_returns(&ipc::ALL);
+    let (new, of_0_74): (Vec<_>, Vec<_>) = ipc::ALL
+        .iter()
+        .partition(|(name, _)| NEW_SINCE_0_74.contains(name));
+    only_case("ipc-channels").assert_returns(&of_0_74);
+    let new: Vec<&str> = new.iter().map(|(name, _)| *name).collect();
+    assert_eq!(new, NEW_SINCE_0_74);
     let texts: HashSet<&str> = ipc::ALL.iter().map(|(_, text)| *text).collect();
     assert_eq!(texts.len(), ipc::ALL.len(), "two messages share a text");
 }

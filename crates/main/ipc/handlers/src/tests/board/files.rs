@@ -55,6 +55,10 @@ impl HostTeamFiles for Plain {
 }
 
 fn manager(root: &Path) -> BoardConfigManager {
+    manager_and_databases(root).0
+}
+
+pub(in crate::tests) fn manager_and_databases(root: &Path) -> (BoardConfigManager, Arc<Databases>) {
     let text = |name: &str| root.join(name).to_string_lossy().into_owned();
     let paths = AppPaths::new(&LaunchEnvironment {
         data_dir: Some(text("data")),
@@ -63,14 +67,14 @@ fn manager(root: &Path) -> BoardConfigManager {
     })
     .unwrap();
     fs::create_dir_all(paths.projects_dir()).unwrap();
-    let databases = Databases::new(
+    let databases = Arc::new(Databases::new(
         paths,
         Arc::new(LocalDisk),
         Arc::new(SystemStamps),
         ProjectAccess::Owner,
-    );
-    BoardConfigManager::new(BoardConfigOutside {
-        databases: Arc::new(databases),
+    ));
+    let manager = BoardConfigManager::new(BoardConfigOutside {
+        databases: Arc::clone(&databases),
         disk: Arc::new(LocalDisk),
         log: Arc::new(Plain),
         reports: Arc::new(Plain),
@@ -82,7 +86,8 @@ fn manager(root: &Path) -> BoardConfigManager {
         user_name: "dev".to_owned(),
         is_ephemeral: false,
         runtime: Handle::current(),
-    })
+    });
+    (manager, databases)
 }
 
 fn prompts_of(file: &Path) -> Value {

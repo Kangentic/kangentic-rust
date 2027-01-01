@@ -142,6 +142,11 @@ msgstr "{state, select, open {PR {number} aperta} draft {PR {number} in bozza} m
 msgid "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it."
 msgstr "{workflowTitle} ha attività su {boards}, il cui host SSH è stato rimosso. Aggiungi di nuovo l'host per riprenderlo."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A board named \"{name}\" already exists."
+msgstr "Esiste già una bacheca denominata \"{name}\"."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."

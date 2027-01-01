@@ -20,9 +20,9 @@ use kangentic_ipc_handlers::register_all::messages::{
     accounts, agent_commands, agents, analytics, artifacts, backlog, board, board_connections,
     clipboard, command_terminals, design_guide, dialogs, git_actions, git_diff, handoffs,
     leftover_processes, mcp_server, monitor, notifications, paused_tasks, phone_settings, pop_outs,
-    project_git, projects, search, sessions, settings, shell, shell_panes, task_archive,
-    task_branch, task_crud, task_details, task_moves, task_settings, transcription, transcripts,
-    usage_stats, windows, workflow_starts, workflows,
+    project_boards, project_git, projects, search, sessions, settings, shell, shell_panes,
+    task_archive, task_branch, task_crud, task_details, task_moves, task_settings, transcription,
+    transcripts, usage_stats, windows, workflow_starts, workflows,
 };
 use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
 use kangentic_ipc_handlers::register_all::{AppParts, Step, start_all};
@@ -612,8 +612,11 @@ impl AppParts for PartsOfCore {
             Step::Projects => projects(to, &self.projects.messages),
             Step::PausedTasks => {
                 paused_tasks(to, &self.projects.paused);
+                // 0.74.0 has no step for the boards, and a later version registers them here.
+                project_boards(to, &self.projects.boards);
                 if let Some(side) = &self.upkeep {
                     to.at_the_end(side.count_paused(&self.projects.paused));
+                    to.at_the_end(side.count_boards(&self.projects.boards));
                 }
             }
             Step::TaskCrud => task_crud(to, &self.tasks.crud),

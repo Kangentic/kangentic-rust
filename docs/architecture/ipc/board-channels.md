@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Board IPC channels
-description: Every project, project group, task, attachment, local artifact, backlog, backlog import, workflow, swimlane, automation and board-config IPC channel with its pattern and purpose, including the quiet board-reload pushes (task:movedByAutomation, task:prLinkChanged), spawn-blocked events and Asana, Jira, Linear, Trello and GitLab auth.
+description: Every project, project board, project group, task, attachment, local artifact, backlog, backlog import, workflow, swimlane, automation and board-config IPC channel with its pattern and purpose, including the quiet board-reload pushes (task:movedByAutomation, task:prLinkChanged), spawn-blocked events and Asana, Jira, Linear, Trello and GitLab auth.
 tags: [ipc, channels, board, tasks]
 sources:
   - resource: crates/shared/types/src/ipc.rs
@@ -18,6 +18,12 @@ sources:
     title: Answers project:pausedTasks and pushes project:pausedTasksChanged
   - resource: crates/main/config/src/paused_tasks.rs
     title: Builds each project's paused cards from the session registry and its rows
+  - resource: crates/main/project-boards/src/service.rs
+    title: Creates, copies, renames and orders the boards of a project
+  - resource: crates/main/project-boards/src/tracker.rs
+    title: Reads every project's boards, those of closed projects too
+  - resource: crates/main/ipc/handlers/src/project_boards.rs
+    title: Answers the projectBoards messages and pushes projectBoards:changed
   - resource: crates/main/ipc/task-lifecycle/src/projects/project_create.rs
     title: The create steps behind project:create and a folder opened for the first time
   - resource: crates/main/ipc/task-lifecycle/src/projects/project_list_changed.rs
@@ -54,6 +60,18 @@ sources:
 | `project:listChanged` | on | Event: the project list changed server-side (a stale project pruned, a recovered global DB, the projects of an SSH host hidden, deleted or shown again, or a project an agent registered with `kangentic_register_project`); tells the page to refetch `project:list` and `project:getCurrent` |
 | `project:pausedTasks` | invoke | Every project's paused cards (`PausedTasksByProject`) for the sidebar's paused count: each card whose latest session is suspended with no `startBlockedReason`, not archived, in board order |
 | `project:pausedTasksChanged` | on | Event: the whole paused-cards map again, pushed 250ms after a session event or a board write changed it, and only when it differs from the last one sent |
+
+## Project Boards (5 channels)
+
+A project's boards. The main window's sidebar reads them for every project, closed ones included. Create, rename and reorder run in `crates/main/project-boards`.
+
+| Channel | Pattern | Purpose |
+|---------|---------|---------|
+| `projectBoards:list` | invoke | Every project's boards (`BoardsByProject`), and the board of each task that has a session, for the sidebar's rows and counts. A closed project's database is only read: it is not repaired, and one from before boards is left out until the project is opened |
+| `projectBoards:changed` | on | Event: the whole map again, pushed 250ms after a session event or a board write changed it, and only when it differs from the last one sent. Nothing is read or pushed before a window asked for the list |
+| `projectBoards:create` | invoke | Create a board with To Do and Done, or duplicate one when `sourceBoardId` is given. Answers `CreatedProjectBoard`: the board, whether the first board got its name by it, notes, and `notSavedReason` when the board is there and the team's file could not be written |
+| `projectBoards:rename` | invoke | Rename a board. A name that another board of the project has, in any case, is refused |
+| `projectBoards:reorder` | invoke | Put a project's boards in the order given, which names each of them once |
 
 ## Project Groups (6 channels)
 | Channel | Pattern | Purpose |

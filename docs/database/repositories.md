@@ -74,7 +74,7 @@ Operates on a per-project DB.
 
 ## BoardRepository
 
-Operates on a per-project DB.
+Operates on a per-project DB. What makes, copies, renames and orders boards is `crates/main/project-boards/`.
 
 | Method | Description |
 |--------|-------------|
