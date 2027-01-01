@@ -3646,7 +3646,8 @@ this".
 
   `blocked_by` says why the entry a removal ended on would not go
   (`crates/main/git/worktrees/src/removal/removal_block.rs`). It is read from the final error, after the
-  retries, and kept out of the latch key. The entry's path is never sent.
+  retries, and kept out of the latch key. The entry's path is never sent. A removal that was refused
+  (`refused: true`) ended on no entry and has no `blocked_by`.
 
   - `no_access`: it cannot be read. Its rights deny this user, or it is marked for deletion while
     another program still has it open. Windows answers the two the same way in every call

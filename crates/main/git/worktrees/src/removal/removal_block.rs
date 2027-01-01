@@ -1,5 +1,4 @@
-//! `removal-block.ts` of the desktop app after 0.74.0: what kept a file or a folder on the disk, as a fixed word for
-//! a report.
+//! What kept a file or a folder on the disk, as a fixed word for a report.
 //!
 //! Windows answers every call the same for a folder whose rights deny this user and for one that is about to go
 //! while a program still has it open. So no word here means that an entry will never go.

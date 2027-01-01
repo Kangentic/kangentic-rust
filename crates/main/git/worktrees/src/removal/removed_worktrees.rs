@@ -700,7 +700,12 @@ impl Worktrees {
             let entry_path = platform.join(&[&root, &name]);
             let watch = While(|| true);
             let deletion = self.delete_removed_worktree(project_path, &entry_path, &watch);
-            if let Err(error) = deletion.await {
+            let Ok(outcome) = AssertUnwindSafe(deletion).catch_unwind().await else {
+                // The hook for panics has reported it. The copies after this one still go.
+                tracing::warn!("[REMOVED-WORKTREES] The delete of {name} ended in a panic");
+                continue;
+            };
+            if let Err(error) = outcome {
                 // The removal of `.kangentic/` tries this one again, and reports as an error what stays then.
                 let blocked_by = self.removal_block_of(&error).await;
                 crate::error::report(
@@ -1331,21 +1336,22 @@ mod tests {
     async fn a_folder_windows_really_denies_stays_alone_with_its_rights() {
         struct Denied(String);
         impl Denied {
-            fn set(&self, rights: &str) {
+            fn set(&self, rights: &str) -> bool {
                 let mut icacls = std::process::Command::new("icacls");
-                let done = icacls.args([&self.0, rights]).output().unwrap();
-                assert!(done.status.success(), "{rights}");
+                let done = icacls.args([&self.0, rights]).output();
+                done.is_ok_and(|done| done.status.success())
             }
         }
         impl Drop for Denied {
             fn drop(&mut self) {
-                self.set("/reset");
+                // A second panic would end every other test too.
+                assert!(self.set("/reset") || std::thread::panicking());
             }
         }
         let project = Project::with_a_folder_to_deny();
         let path = project.folder.at(&format!("{ASIDE}/a/nested/denied"));
         let denied = Denied(path.clone());
-        denied.set("/inheritance:r");
+        assert!(denied.set("/inheritance:r"));
         let error = project.delete_noting(&Noting::endless()).await.unwrap_err();
         // `lstat` still answers, and `readlink` is what says that nobody can tell.
         assert_eq!(
@@ -1427,6 +1433,35 @@ mod tests {
         assert_eq!(project.disk.calls("unlink").len(), 4);
     }
 
+    /// Neither failure is a refusal, so the one that came first is named.
+    #[tokio::test]
+    async fn names_the_first_of_two_that_fail_alike() {
+        let project = Project::new(&[]);
+        for name in ["first.txt", "later/second.txt"] {
+            project.folder.write(&format!("{ASIDE}/a/{name}"), "x");
+        }
+        project
+            .disk
+            .fail_always("unlink", "first.txt", "ENAMETOOLONG");
+        project.disk.fail_always("unlink", "second.txt", "EXDEV");
+        let error = project.delete_noting(&Noting::endless()).await.unwrap_err();
+        let first = project.folder.at(&format!("{ASIDE}/a/first.txt"));
+        assert_eq!((error.code(), &error.path), ("ENAMETOOLONG", &first));
+    }
+
+    /// They failed at once, so a file that is held for a moment after them still gets its tries.
+    #[tokio::test(start_paused = true)]
+    async fn what_fails_without_a_retry_uses_up_none() {
+        let project = Project::new(&[]);
+        for name in ["0.stuck", "1.stuck", "2.stuck", "later/held.txt"] {
+            project.folder.write(&format!("{ASIDE}/a/{name}"), "x");
+        }
+        project.disk.fail_always("unlink", ".stuck", "ENAMETOOLONG");
+        project.disk.fail_times("unlink", "held.txt", "EBUSY", 1);
+        assert_eq!(project.delete("a").await, Err("ENAMETOOLONG".to_owned()));
+        assert!(!project.has("a/later") && project.has("a/0.stuck"));
+    }
+
     /// A fault of ours in one copy, not an answer of the disk.
     #[tokio::test]
     async fn a_panic_in_one_copy_ends_the_delete_of_no_other() {
@@ -1440,6 +1475,31 @@ mod tests {
         assert!(project.left().is_empty());
         // The hook for panics reports it, and nobody does so a second time.
         assert!(project.fake.reports.all().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_panic_in_one_copy_of_a_project_that_goes_keeps_no_other() {
+        let project = Project::new(&["a", "b"]);
+        project.disk.on("unlink", "3.txt", || panic!("a fault"));
+        let folder = project.folder.path();
+        let worktrees = &project.fake.worktrees;
+        worktrees.delete_removed_worktrees_now(&folder).await;
+        assert_eq!(project.left().len(), 1);
+        assert!(project.fake.reports.all().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_project_that_goes_reports_a_copy_nobody_may_read() {
+        let project = Project::new(&["a"]);
+        project.disk.fail_always("scandir", "src", "EACCES");
+        let folder = project.folder.path();
+        let worktrees = &project.fake.worktrees;
+        assert!(worktrees.delete_removed_worktrees_now(&folder).await);
+        let reports = project.fake.reports.all();
+        assert!(
+            reports.len() == 1 && reports[0].contains("blocked_by=no_access "),
+            "{reports:?}"
+        );
     }
 
     #[tokio::test(start_paused = true)]
