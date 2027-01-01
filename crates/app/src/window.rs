@@ -72,6 +72,7 @@ pub mod files;
 #[cfg(windows)]
 pub mod first_look;
 pub mod last_word;
+mod launch_install;
 #[cfg(target_os = "macos")]
 pub mod mac_app;
 pub mod menu;
@@ -372,6 +373,19 @@ pub fn open(
         }
         None
     };
+    // The window's lock is held, so a second click waits here. A start that names a project opens that.
+    let may_install = cfg!(windows)
+        && !cfg!(debug_assertions)
+        && is_alone
+        && matches!(shows, Shows::Inside)
+        && named.project.is_none();
+    if may_install {
+        let settings = settings_of(guard);
+        let replaced = launch_install::is_replaced(guard, settings.as_deref());
+        if tauri::async_runtime::block_on(replaced) {
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
     let how = How {
         unfocused,
         minimized,

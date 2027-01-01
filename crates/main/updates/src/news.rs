@@ -44,6 +44,22 @@ pub struct ThisProgram {
     pub apple_team: &'static str,
 }
 
+impl ThisProgram {
+    pub(crate) fn here(&self) -> Here {
+        let platform = Platform::current();
+        Here {
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            system: platform,
+            processor: processor(),
+            kernel: kernel_version(),
+            program: self.executable.clone(),
+            resources: self.resources.clone(),
+            caches: caches_folder(platform, |name| std::env::var_os(name).map(PathBuf::from)),
+            title: self.title.to_owned(),
+        }
+    }
+}
+
 /// What the news are read with.
 pub struct NewsParts {
     pub program: ThisProgram,
@@ -74,16 +90,7 @@ impl News {
         let program = parts.program;
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let engine = Engine::new(EngineParts {
-            here: Here {
-                version: version.clone(),
-                system: platform,
-                processor: processor(),
-                kernel: kernel_version(),
-                program: program.executable.clone(),
-                resources: program.resources.clone(),
-                caches: caches_folder(platform, |name| std::env::var_os(name).map(PathBuf::from)),
-                title: program.title.to_owned(),
-            },
+            here: program.here(),
             net: Arc::new(SystemNet),
             programs: Arc::new(InstallPrograms),
             runtime: parts.runtime,

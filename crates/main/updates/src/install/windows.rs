@@ -41,9 +41,18 @@ pub(super) fn install(
     if starts_again {
         arguments.push("--force-run".to_owned());
     }
-    programs
-        .start(installer, &arguments)
-        .map_err(|error| Fault::of_system("Cannot start the installer", &error))
+    start(programs, installer, &arguments).map(|_| ())
+}
+
+/// The same without `/S`, which hides the window.
+pub(super) fn install_in_sight(programs: &dyn Programs, installer: &Path) -> Result<u32, Fault> {
+    let arguments = ["--updated", "--force-run"].map(str::to_owned);
+    start(programs, installer, &arguments)
+}
+
+fn start(programs: &dyn Programs, installer: &Path, arguments: &[String]) -> Result<u32, Fault> {
+    let started = programs.start(installer, arguments);
+    started.map_err(|error| Fault::of_system("Cannot start the installer", &error))
 }
 
 #[cfg(test)]

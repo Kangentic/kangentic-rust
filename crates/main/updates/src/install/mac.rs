@@ -112,6 +112,7 @@ pub(super) fn install(
     if is_ours {
         return programs
             .start(Path::new("/bin/sh"), &words(""))
+            .map(|_| ())
             .map_err(|error| Fault::of_system("Cannot start the install", &error));
     }
     // The script goes on by itself, so this returns as soon as the password is there.

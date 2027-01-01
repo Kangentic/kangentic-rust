@@ -122,10 +122,10 @@ The app installs to `%LOCALAPPDATA%\Programs\<command>`, where the Electron app 
 `chromium` or `conpty` there (`crates/app/installer/end-programs.nsh`). That takes the place of Tauri's own check. Tauri's asks the Restart Manager of Windows, which
 ends whatever has a file of the app open, such as a scanner or a backup.
 
-An update starts it with `--updated /S`, and with `--force-run` when the app has to open again. Those are the words of the Electron app. From 0.77.0 on, that app also installs while
-somebody opens it, without `/S`. Then the window of the installer says "Updating Kangentic..." in the language of Windows, for each language the app has.
+An update starts it with `--updated /S`, and with `--force-run` when the app has to open again. Those are the words of the Electron app. This app, and that one from 0.77.0 on, also install while
+somebody opens them, without `/S`. Then the window of the installer says "Updating Kangentic..." in the language of Windows, for each language the app has.
 
-Somebody may open the app while the installer of a quit still runs. The Electron app then writes the empty file `reopen-after-update` beside the installer and ends. The installer
+Somebody may open the app while the installer of a quit still runs. The app then writes the empty file `reopen-after-update` beside the installer and ends. The installer
 deletes that file at its end and opens the new app. With `--force-run` it opens the app once, whether the file is there or not.
 
 **The way back is not another install on top.** The installer of 0.74.0 does not know this app and would leave it listed in Windows. So remove this app first and

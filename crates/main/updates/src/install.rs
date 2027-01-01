@@ -41,11 +41,16 @@ pub trait Programs: Send + Sync {
     /// When it does not start.
     fn run(&self, name: &str, arguments: &[String]) -> io::Result<Ended>;
 
-    /// Starts a program that goes on when the app ends.
+    /// Starts a program that goes on when the app ends, and answers its process.
     ///
     /// # Errors
     /// When it does not start.
-    fn start(&self, program: &Path, arguments: &[String]) -> io::Result<()>;
+    fn start(&self, program: &Path, arguments: &[String]) -> io::Result<u32>;
+
+    fn is_running(&self, process: u32) -> bool;
+
+    /// Whether Windows refuses to open the file for writing, as it does for a program that runs.
+    fn is_held(&self, file: &Path) -> bool;
 
     /// Whether the system finds a program by this name.
     fn has(&self, name: &str) -> bool;
@@ -122,6 +127,21 @@ impl Installer {
         }
     }
 
+    /// Starts the installer of Windows with its window on the screen. It opens the new version at its end.
+    ///
+    /// # Errors
+    /// When it does not start, or this system has no installer.
+    pub fn install_in_sight(
+        &self,
+        programs: &dyn Programs,
+        Prepared(prepared): &Prepared,
+    ) -> Result<u32, Fault> {
+        match self {
+            Self::Windows { .. } => windows::install_in_sight(programs, prepared),
+            _ => Err(Fault::new("No update is installed at a start here")),
+        }
+    }
+
     /// Installs it. On Linux it returns when that is done, and elsewhere once the installer waits for the app to end.
     /// `starts_again` is false when the user has closed the app.
     ///
@@ -156,6 +176,9 @@ pub(crate) mod fake {
 
     use super::*;
 
+    /// The process of each program that starts.
+    pub const INSTALLER: u32 = 4242;
+
     type Leaves = Box<dyn Fn(&str, &[String]) + Send + Sync>;
 
     #[derive(Default)]
@@ -168,6 +191,8 @@ pub(crate) mod fake {
         pub misses: bool,
         /// Whether the system starts nothing that goes on by itself.
         pub starts_nothing: bool,
+        pub is_running: bool,
+        pub is_held: bool,
         pub has: HashSet<&'static str>,
         pub signers: HashMap<PathBuf, String>,
         pub read_only: bool,
@@ -213,12 +238,20 @@ pub(crate) mod fake {
             Ok(self.ends.get(name).cloned().unwrap_or(well))
         }
 
-        fn start(&self, program: &Path, arguments: &[String]) -> io::Result<()> {
+        fn start(&self, program: &Path, arguments: &[String]) -> io::Result<u32> {
             self.note(&format!("start {}", program.display()), arguments);
             if self.starts_nothing {
                 return Err(io::ErrorKind::PermissionDenied.into());
             }
-            Ok(())
+            Ok(INSTALLER)
+        }
+
+        fn is_running(&self, process: u32) -> bool {
+            process == INSTALLER && self.is_running
+        }
+
+        fn is_held(&self, _: &Path) -> bool {
+            self.is_held
         }
 
         fn has(&self, name: &str) -> bool {
