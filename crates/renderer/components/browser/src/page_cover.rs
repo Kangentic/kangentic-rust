@@ -10,7 +10,7 @@
 
 use crate::webview_types::Rect;
 
-/// How wide the edge is that shows the ring of an agent at work: `ring-2`.
+/// How wide the line along the edge is that says an agent is at work: `ring-2`, and the one of `kng-designer-edge`.
 const RING_WIDTH: f64 = 2.0;
 
 /// What the pane has around its page.
@@ -26,6 +26,8 @@ pub struct CoverState {
     pub is_marking: bool,
     /// An agent has the page: the user's mouse does not reach it, and a ring shows that.
     pub is_blocking: bool,
+    /// The app has a line along the page's edge, and the page takes the mouse all the same.
+    pub has_edge: bool,
     /// The pane changed its place a moment ago.
     pub is_moving: bool,
 }
@@ -88,7 +90,7 @@ pub fn cover(state: CoverState, places: &CoverPlaces) -> Cover {
     if state.is_marking || state.is_moving || is_covered {
         return Cover::Picture;
     }
-    let sides = if state.is_blocking {
+    let sides = if state.is_blocking || state.has_edge {
         ring(&page).to_vec()
     } else {
         Vec::new()
@@ -113,6 +115,7 @@ mod tests {
         is_there: true,
         is_marking: false,
         is_blocking: false,
+        has_edge: false,
         is_moving: false,
     };
 
@@ -198,11 +201,27 @@ mod tests {
     }
 
     #[test]
+    fn a_line_of_the_app_along_the_page_shows() {
+        let edged = CoverState {
+            has_edge: true,
+            ..THERE
+        };
+        let cuts = vec![
+            Rect::new(100.0, 50.0, 400.0, 2.0),
+            Rect::new(100.0, 348.0, 400.0, 2.0),
+            Rect::new(100.0, 50.0, 2.0, 300.0),
+            Rect::new(498.0, 50.0, 2.0, 300.0),
+        ];
+        assert_eq!(cover(edged, &with(Vec::new())), Cover::Page { cuts });
+    }
+
+    #[test]
     fn a_page_that_is_not_there_stays_away_whatever_is_over_it() {
         let hidden = CoverState {
             is_there: false,
             is_marking: true,
             is_blocking: true,
+            has_edge: true,
             is_moving: true,
         };
         assert_eq!(cover(hidden, &with(Vec::new())), Cover::Nothing);

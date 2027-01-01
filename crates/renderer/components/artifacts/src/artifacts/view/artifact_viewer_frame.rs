@@ -83,6 +83,8 @@ pub enum ViewerSays {
     ToggleView,
     ViewClick,
     ViewKey(ViewerViewKey),
+    /// The page draws the edge that says the Designer works, because the app's own would be under it.
+    DrawsEdge,
 }
 
 /// The app's colors, which the viewer's page cannot read for itself.
@@ -238,9 +240,18 @@ impl Viewer {
     /// The picture of the canvas with every mark in it, without the start of its data URL.
     async fn capture(self: Rc<Self>) -> Option<String> {
         let guest = self.guest()?;
+        // The sign that the Designer works is no part of the canvas. Where the page draws the edge of it, it goes first.
+        let draws_edge = guest.is_own_window();
+        if draws_edge {
+            // With a page that does not answer the picture fails too, and that is told below.
+            let _ = command::<bool>(&*guest, "setDesignerEdge", &["false".to_owned()]).await;
+        }
         // One that cannot move is pictured as it is.
         let moved = command::<bool>(&*guest, "showMarks", &[]).await;
         let captured = guest.capture().await;
+        if draws_edge {
+            self.tell("setDesignerEdge", &["true".to_owned()]);
+        }
         if let Ok(Some(true)) = moved {
             let back = command::<ViewerViewState>(&*guest, "returnFromMarks", &[]);
             let this = Rc::clone(&self);
@@ -908,6 +919,16 @@ pub fn ArtifactViewerFrame(
     // Also when Animations is turned on or off, which the page cannot see for itself.
     let animations_enabled =
         use_store(app.configs.store(), |state| state.config.animations_enabled);
+    use_effect_on(load, {
+        let viewer = Rc::clone(&viewer);
+        move |load| {
+            let guest = viewer.guest().filter(|_| *load != 0);
+            if guest.is_some_and(|guest| guest.is_own_window()) {
+                viewer.tell("setDesignerEdge", &["true".to_owned()]);
+                viewer.say(ViewerSays::DrawsEdge);
+            }
+        }
+    });
     use_effect_on((load, designer_working, animations_enabled), {
         let viewer = Rc::clone(&viewer);
         move |(load, designer_working, _)| {
@@ -1000,6 +1021,7 @@ pub fn ArtifactViewerFrame(
             partition: ARTIFACT_VIEWER_PARTITION.to_owned(),
             plugins: true,
             popups: false,
+            shows_edge: false,
             test_id: "artifact-viewer-webview",
             onguest,
             onevent,

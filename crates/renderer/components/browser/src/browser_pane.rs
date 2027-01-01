@@ -291,6 +291,7 @@ fn BrowserPaneActive(
                     && state.crash_kind.is_none(),
                 is_marking: state.mark_mode,
                 is_blocking: veil.blocking,
+                has_edge: false,
                 is_moving: false,
             },
             is_driving: veil.visible,

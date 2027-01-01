@@ -86,6 +86,11 @@ impl Guest for Webview {
         let _ = self.call("focus", &[]);
     }
 
+    /// As the page of the original.
+    fn is_own_window(&self) -> bool {
+        false
+    }
+
     fn run(&self, script: String) -> LocalBoxFuture<'static, Result<Value, CaughtError>> {
         let asked = self.call("executeJavaScript", &[script.into()]);
         Box::pin(async move {
@@ -173,6 +178,7 @@ fn FakeGuest(page: GuestPage) -> Element {
         partition,
         plugins,
         popups,
+        shows_edge: _,
         test_id,
         onguest,
         onevent,

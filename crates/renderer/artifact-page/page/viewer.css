@@ -44,9 +44,9 @@ body {
   background-size: 22px 22px;
 }
 
-/* The dots in the accent while the Designer works (#1526), over the gray ones and behind the boards.
-   The app draws the edge around this page, and its own overview's dots, with the same numbers
-   (`.kng-designer-sign` in index.css). They take the canvas's place, so they pan with it. */
+/* The dots in the accent while the Designer works, over the gray ones and behind the boards. The app
+   draws the edge around its own pages, and its overview's dots, with the same numbers
+   (`.kng-designer-sign` in app.css). They take the canvas's place, so they pan with it. */
 .designer-dots {
   position: absolute;
   inset: 0;
@@ -83,10 +83,70 @@ body {
   50% { opacity: 0.65; }
 }
 
+/* The edge around the canvas, where this page is a window over the app's own (`setDesignerEdge`). The app's edge would be
+   under it. The look is `.kng-designer-edge` of app.css, number for number. `display: contents` gives the two lines no box
+   around them: in one, the blend would find nothing of the canvas to compare itself with. */
+.designer-edge {
+  --designer-edge-accent: var(--viewer-working, var(--viewer-accent));
+  --designer-edge-deep: color-mix(in srgb, var(--designer-edge-accent) 62%, black);
+  display: contents;
+}
+
+.designer-edge[hidden] {
+  display: none;
+}
+
+.designer-edge > div {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease-out;
+}
+
+.designer-edge[data-working] > div {
+  opacity: 1;
+  transition-duration: 200ms;
+}
+
+.designer-edge[data-at-once] > div {
+  transition: none;
+}
+
+.designer-edge > div::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.designer-edge[data-breathes] > div::before {
+  animation: designer-breathe 5000ms ease-in-out infinite;
+}
+
+.designer-edge > .designer-edge-line::before {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--designer-edge-accent) 55%, transparent),
+    inset 0 0 0 2px var(--designer-edge-deep),
+    inset 0 0 28px color-mix(in srgb, var(--designer-edge-accent) 42%, transparent);
+}
+
+.designer-edge > .designer-edge-over-light {
+  mix-blend-mode: darken;
+}
+
+.designer-edge > .designer-edge-over-light::before {
+  inset: 2px;
+  box-shadow:
+    inset 0 0 0 1px var(--designer-edge-deep),
+    inset 0 0 26px color-mix(in srgb, var(--designer-edge-accent) 31%, transparent);
+}
+
 /* The web build's switch, which can change while the page is open. The app sends its own as `data-at-once`. */
 @media (prefers-reduced-motion: reduce) {
-  .designer-dots { transition: none; }
-  .designer-dots[data-breathes]::before { animation: none; }
+  .designer-dots,
+  .designer-edge > div { transition: none; }
+  .designer-dots[data-breathes]::before,
+  .designer-edge[data-breathes] > div::before { animation: none; }
 }
 
 /* A card's picture is its page and nothing else. */

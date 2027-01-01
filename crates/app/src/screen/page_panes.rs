@@ -593,6 +593,11 @@ impl PagePane {
         self.act(PageAct::Focus);
     }
 
+    #[expect(clippy::unused_self, reason = "the page that is an element asks it")]
+    pub const fn is_own_window(&self) -> bool {
+        true
+    }
+
     pub fn id(&self) -> Option<i64> {
         self.opened.get().map(|opened| opened.guest.into())
     }

@@ -13,6 +13,11 @@ sources:
   - resource: crates/renderer/components/common/src/badges/icon_slot.rs
   - resource: crates/renderer/components/board/src/activity/activity_cell_content.rs
   - resource: crates/renderer/components/workflows/src/progress/workflow_progress_pill.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/view/agent/artifact_agent_drawer.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/view/designer_sign.rs
+  - resource: crates/renderer/artifact-page/src/viewer/designer.rs
+  - resource: crates/renderer/components/browser/src/page_cover.rs
+  - resource: crates/shared/content/src/artifacts/designer_sign.rs
   - resource: crates/renderer/utils/text/src/look/icon_registry.rs
   - resource: crates/app/src/window/pages.rs
     title: What the app starts its browser with on Windows
@@ -223,7 +228,7 @@ reach. Those render every branch through `IconSlot` (`crates/renderer/components
 width with `grow`) all branches share: the one span stays in place across the swap, so the node under the
 pointer survives, and the span absorbs the pointer on the glyph's behalf.
 
-Adopted by `StopButtonIcon`, `PauseButtonIcon`, `MonitorCard`'s `StateGlyph`,
+Adopted by `StopButtonIcon`, `PauseButtonIcon`, the mark in the Designer's bar (`ArtifactAgentDrawer`), `MonitorCard`'s `StateGlyph`,
 `ActivityCellContent` (the Activity cell of the Agent Monitor's table and a Workflows row), and the Command Terminal
 control, whose glyph turns into a spinner while the panel waits to open. The
 Workflows tab in `ViewToggle` was one until #1351 moved Workflows to the app rail, whose item is
@@ -242,13 +247,29 @@ the shared 1400ms period, so it never beats against a working mark in the same r
 `PrLink` does for its pulse, so every dot in the app breathes in phase and a project switch never
 restarts it. `.no-motion` and `prefers-reduced-motion` stop it with the dot at full strength.
 
+The sign of a Designer at work is no mark either: an edge around the canvas of the Artifacts view and dots in
+the accent color (`.kng-designer-sign` in `crates/renderer/kit/styles/app.css`). One breath takes 5000ms, between full strength
+and 65%, because the sign is on screen for minutes beside what the person reads.
+
+Which page draws it depends on what is open. The overview is the app's page and has both. An open canvas is a window
+of the system that lies over the app's page, so its own page draws both (`crates/renderer/artifact-page/src/viewer/designer.rs`).
+The app asks that page for the edge (`setDesignerEdge`), and draws none of its own while it has one. In the web demo a canvas is an
+element, so there the app draws the edge over it. A live page of a link is a window too, and the app puts nothing into it. Of the
+edge only the line shows there, through holes along the page's sides (`has_edge` in `page_cover.rs`), and its glow does not. The
+picture of the canvas that goes to an agent with a message is taken without the edge.
+
+The timelines of two pages begin at different moments. So each breath starts at a
+whole number of breaths on the wall clock (`designer_breath_start`), and not at 0. It is set again when
+Animations are turned on, since a breath that was not drawn has no start. The breath runs on for the 500ms of the fade out,
+and a hidden window does not draw the sign at all.
+
 ## Geometry and sizing
 
 The set's grid is a width keyline, not a square ink box: each mark fills its slot's width and
 takes the height its form needs. Width is the advance that shifts a row; height is absorbed by
 `align-items: center`. Two keylines, one per role: 18 for indicators, 20 for controls. Size
 floors are 12 for indicators and 16 for controls. Indicators render at 16 beside 14px text (the
-board card's title row, the sidebar) and at 14 in the bottom panel's session tabs, beside 12px
+board card's title row, the sidebar) and at 14 in the bottom panel's session tabs and the Designer's bar, beside 12px
 text. A 16px mark there read as bigger than its label: the ring is 12px across against 9px
 capitals, where 14 gives 10.5px, about the Activity tab's lucide glyph beside it. Both sizes keep
 the 28px tab at its height; 18 grows it to 30px (measured in a live tab, #1135).

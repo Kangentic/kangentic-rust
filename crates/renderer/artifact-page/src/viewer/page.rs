@@ -18,6 +18,8 @@ pub enum Part {
     Layer,
     /// The dots of the canvas in the accent, over its gray ones and behind the boards.
     DesignerDots,
+    /// The edge in the accent around everything, for a page that is a window over the app's.
+    DesignerEdge,
     /// The frame a PDF is shown in.
     Document,
 }
@@ -240,6 +242,7 @@ pub enum Command {
     SetToolKeys,
     SetViewOnly,
     SetDesignerWorking,
+    SetDesignerEdge,
     ShowPicture,
     SetMarks,
     MarkPlaces,
@@ -249,7 +252,7 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Show,
         Self::Next,
         Self::GetView,
@@ -266,6 +269,7 @@ impl Command {
         Self::SetToolKeys,
         Self::SetViewOnly,
         Self::SetDesignerWorking,
+        Self::SetDesignerEdge,
         Self::ShowPicture,
         Self::SetMarks,
         Self::MarkPlaces,
@@ -294,6 +298,7 @@ impl Command {
             Self::SetToolKeys => "setToolKeys",
             Self::SetViewOnly => "setViewOnly",
             Self::SetDesignerWorking => "setDesignerWorking",
+            Self::SetDesignerEdge => "setDesignerEdge",
             Self::ShowPicture => "showPicture",
             Self::SetMarks => "setMarks",
             Self::MarkPlaces => "markPlaces",
@@ -306,7 +311,10 @@ impl Command {
     /// Whether it answers with a promise.
     #[must_use]
     pub const fn answers_later(self) -> bool {
-        matches!(self, Self::Show | Self::Next | Self::ShowMarks)
+        matches!(
+            self,
+            Self::Show | Self::Next | Self::ShowMarks | Self::SetDesignerEdge
+        )
     }
 }
 

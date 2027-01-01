@@ -307,6 +307,7 @@ impl Page for Browser {
             Part::Canvas => Some(self.by_id("canvas")),
             Part::Layer => Some(self.by_id("layer")),
             Part::DesignerDots => Some(self.by_id("designer-dots")),
+            Part::DesignerEdge => Some(self.by_id("designer-edge")),
             Part::Document => Some(self.by_id("document")),
         }
         .unwrap_or_else(|| self.create("div"))

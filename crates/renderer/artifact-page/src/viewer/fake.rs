@@ -25,6 +25,8 @@ const CANVAS: Node = 2;
 const PDF: Node = 3;
 const LAYER: Node = 4;
 const DESIGNER_DOTS: Node = 5;
+/// In no place, because the original has none. So nothing that is recorded from it can see this one.
+const DESIGNER_EDGE: Node = 6;
 /// `performance.timeOrigin`.
 const TIME_ORIGIN: f64 = 1_798_000_001_234.5;
 
@@ -305,6 +307,7 @@ impl FakePage {
             ("iframe", Some(BODY), Some("document")),
             ("div", Some(CANVAS), Some("layer")),
             ("div", Some(CANVAS), Some("designer-dots")),
+            ("div", None, Some("designer-edge")),
         ] {
             let node = page.create(tag);
             if let Some(parent) = parent {
@@ -339,6 +342,7 @@ impl Page for FakePage {
             Part::Canvas => CANVAS,
             Part::Layer => LAYER,
             Part::DesignerDots => DESIGNER_DOTS,
+            Part::DesignerEdge => DESIGNER_EDGE,
             Part::Document => PDF,
         }
     }

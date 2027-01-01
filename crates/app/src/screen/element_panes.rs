@@ -169,6 +169,11 @@ impl ElementPane {
         self.tell("focus", &[]);
     }
 
+    /// Only a test gives the element this, to see what the app does where the page is one.
+    pub fn is_own_window(&self) -> bool {
+        self.is_so("isOwnWindow")
+    }
+
     pub fn id(&self) -> Option<i64> {
         let id = self.call("getWebContentsId", &[]).ok()?.as_f64()?;
         #[expect(clippy::cast_possible_truncation, reason = "a small whole number")]

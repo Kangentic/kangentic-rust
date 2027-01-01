@@ -68,7 +68,7 @@ svg[data-out-of-view] :is(.kng-march, .kng-spin, .kng-blink) {
    dots, in the accent color. 0.74.0 has none, so its rules stand here, in the order the desktop app after it has them. The
    element fades the sign in and out, and its ::before breathes, so both are opacity and composited. It is on the screen for
    minutes beside what the person reads, so the breath is slow and never under 65%. `viewer.css` of the artifact page draws
-   the open canvas's own dots the same way. */
+   the dots of an open canvas and the edge around it the same way, because that page lies over this one. */
 .kng-designer-sign {
   position: absolute;
   inset: 0;

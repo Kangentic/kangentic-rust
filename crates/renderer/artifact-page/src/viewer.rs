@@ -111,6 +111,7 @@ pub struct Viewer<P: Page> {
     canvas: P::Node,
     layer: P::Node,
     designer_dots: P::Node,
+    designer_edge: P::Node,
     document: P::Node,
 
     base_url: Option<String>,
@@ -124,6 +125,8 @@ pub struct Viewer<P: Page> {
     page_showing: bool,
     /// The app has said since this page loaded whether the Designer works.
     heard_designer: bool,
+    /// This page draws the edge of the sign too, because the app's own is under it.
+    draws_edge: bool,
 
     // Where the canvas stands.
     view: ViewerViewState,
@@ -220,6 +223,7 @@ impl<P: Page> Viewer<P> {
             canvas: page.part(Part::Canvas),
             layer: page.part(Part::Layer),
             designer_dots: page.part(Part::DesignerDots),
+            designer_edge: page.part(Part::DesignerEdge),
             document: page.part(Part::Document),
             base_url,
             token,
@@ -229,6 +233,7 @@ impl<P: Page> Viewer<P> {
             still_board: None,
             page_showing: false,
             heard_designer: false,
+            draws_edge: false,
             view: view_at(0.0, 0.0, 1.0),
             glide: None,
             reduce_motion: page.prefers_reduced_motion(),
@@ -295,7 +300,9 @@ impl<P: Page> Viewer<P> {
     /// Runs a command that answers at once. The others go to [`Viewer::run_later`].
     pub fn run(&mut self, command: Command, first: &Loose, second: &Loose) -> Reply {
         match command {
-            Command::Show | Command::Next | Command::ShowMarks => return None,
+            Command::Show | Command::Next | Command::ShowMarks | Command::SetDesignerEdge => {
+                return None;
+            }
             Command::GetView => return Some(json(&self.shown_view())),
             Command::SetView => {
                 return Some(json(&(!self.page_showing && self.restore_view(first))));
@@ -362,6 +369,7 @@ impl<P: Page> Viewer<P> {
             Command::Show => self.show(first, answer),
             Command::Next => self.next(answer),
             Command::ShowMarks => self.show_marks(answer),
+            Command::SetDesignerEdge => self.set_designer_edge(first, answer),
             other => {
                 let reply = self.run(other, first, &Loose::Missing);
                 answer(reply.unwrap_or_default());

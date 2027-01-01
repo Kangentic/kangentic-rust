@@ -65,6 +65,10 @@ impl Guest for AppGuest {
         self.pane.focus_page();
     }
 
+    fn is_own_window(&self) -> bool {
+        self.pane.is_own_window()
+    }
+
     fn run(&self, script: String) -> LocalBoxFuture<'static, Result<Value, CaughtError>> {
         self.pane.run_script(&script)
     }
@@ -150,6 +154,7 @@ pub fn GuestPageView(page: GuestPage) -> Element {
         PlaceInput {
             cover: CoverState {
                 is_there: has_document(),
+                has_edge: page.shows_edge,
                 ..CoverState::default()
             },
             is_driving: false,
