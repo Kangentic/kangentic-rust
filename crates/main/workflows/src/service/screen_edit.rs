@@ -129,6 +129,7 @@ fn planned_task(
         title,
         description: String::new(),
         project_id: None,
+        board_id: None,
         existing_task_id: None,
         route_start_swimlane_id: None,
         route_last_swimlane_id: None,
@@ -385,6 +386,8 @@ impl Workflows {
                         return refused("A task already on a board stays on its board.");
                     }
                     planned.project_id = stored;
+                    // A board belongs to one project, and a plan that names one of another is refused at its start.
+                    planned.board_id = None;
                     planned.route_start_swimlane_id = None;
                     planned.route_last_swimlane_id = None;
                     planned.skipped_swimlane_ids.clear();

@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::sync::{Arc, Mutex};
 
-use kangentic_database::{DatabaseKind, Stamps, global_in_memory, project_in_memory};
+use kangentic_database::{
+    DatabaseKind, Stamps, global_in_memory, project_in_memory, project_in_memory_of_0_74_0,
+};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, RepositoryError, SoftAccess};
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::Number;
@@ -89,15 +91,22 @@ pub struct World {
     pub disk: Disk,
 }
 
+/// What a database in memory fails with, or the database.
+type Opened = Result<Connection, kangentic_database::DatabaseError>;
+
 impl World {
     pub fn new(kind: DatabaseKind) -> Self {
+        Self::with(kind, |stamps| project_in_memory(stamps))
+    }
+
+    fn with(kind: DatabaseKind, project: impl FnOnce(&TestStamps) -> Opened) -> Self {
         let stamps = TestStamps {
             now: RefCell::new("2026-12-23T09:08:07.654Z".to_owned()),
             ids: Cell::new(0),
         };
         let connection = match kind {
             DatabaseKind::Global => global_in_memory(&stamps),
-            DatabaseKind::Project => project_in_memory(&stamps),
+            DatabaseKind::Project => project(&stamps),
         };
         Self {
             connection: connection.unwrap(),
@@ -145,13 +154,19 @@ pub fn sure<T: Serialize>(value: T) -> Answer {
 }
 
 /// Repeats every list of calls of a recording. `call` makes one call.
+///
+/// A recording of 0.74.0 is one of a project without boards. Those in `newer/` have them.
 pub fn replay(
     fixture: &str,
     kind: DatabaseKind,
     mut call: impl FnMut(&World, &str, &Values<'_>) -> Answer,
 ) {
     for case in load(CRATE, fixture) {
-        let world = World::new(kind);
+        let world = if fixture.starts_with("newer/") {
+            World::new(kind)
+        } else {
+            World::with(kind, |stamps| project_in_memory_of_0_74_0(stamps))
+        };
         let mut before = tables(&world.connection);
         let mut left = Vec::new();
         for step in case.argument::<Vec<Vec<Value>>>(0) {

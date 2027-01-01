@@ -46,9 +46,25 @@ string_enum! {
     }
 }
 
+/// One board of a project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProjectBoard {
+    pub id: String,
+    /// Null until the project has a second board, since a lone board shows no name.
+    #[serde(deserialize_with = "required")]
+    pub name: Option<String>,
+    pub position: Number,
+    /// The board a column with no board of its own is on, whatever its position. Exactly one per project.
+    pub is_home: bool,
+    pub created_at: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Swimlane {
     pub id: String,
+    /// The board the column is on. Empty only for a column that no database gave, such as one of an example page.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub board_id: String,
     pub name: String,
     /// Free-form description of the column's purpose.
     #[serde(deserialize_with = "required")]
@@ -223,6 +239,9 @@ pub struct SwimlaneTransition {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SwimlaneCreateInput {
+    /// The board to put the column on. The project's home board when it is left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_id: Option<String>,
     pub name: String,
     #[serde(
         default,

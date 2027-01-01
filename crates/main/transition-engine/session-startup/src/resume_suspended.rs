@@ -178,7 +178,7 @@ pub async fn resume_suspended_sessions(
         return Ok(());
     }
     let (lanes, tasks) = parts.rows.read(|connection, stamps| {
-        let lanes = SwimlaneRepository::new(connection, stamps).list()?;
+        let lanes = SwimlaneRepository::new(connection, stamps).list_all()?;
         let tasks = TaskRepository::new(connection, stamps).list(None)?;
         Ok((lanes, tasks))
     })?;
@@ -243,7 +243,7 @@ async fn take_back(
     }
     let lanes = parts
         .rows
-        .read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list())?;
+        .read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list_all())?;
     let may_adopt = |record: &SessionRecord| -> Result<bool, RepositoryError> {
         let task = parts.rows.read(|connection, stamps| {
             TaskRepository::new(connection, stamps).get_by_id(&record.task_id)

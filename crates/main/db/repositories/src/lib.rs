@@ -25,6 +25,7 @@ mod automation_runs;
 mod automations;
 mod background_calls;
 mod backlog;
+mod boards;
 mod command_terminal_history;
 mod design_agent_usage;
 mod design_guide_deliveries;
@@ -78,6 +79,7 @@ pub use background_calls::{
     TaskBackgroundCallRow,
 };
 pub use backlog::{BacklogRepository, ExternalOrigin};
+pub use boards::BoardRepository;
 pub use command_terminal_history::{
     CommandTerminalHistoryRepository, CommandTerminalHistoryRow, RecordConversationInput,
     TerminalGrid,

@@ -7,11 +7,12 @@ use kangentic_database::DatabaseKind::Project;
 use kangentic_database::{SystemStamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{
     DevPortListeners, DevPortRepository, ExclusiveFields, NewWorktree, RequestedExclusiveFields,
-    TaskOverrides, TaskRepository, WorkflowHomeLinks, apply_profile_exclusivity,
+    SwimlaneRepository, TaskOverrides, TaskRepository, WorkflowHomeLinks,
+    apply_profile_exclusivity,
 };
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{
-    LocalArtifactSummary, Number, TaskCreateInput, TaskWorkflowMembership,
+    LocalArtifactSummary, Number, TaskCreateInput, TaskUpdateInput, TaskWorkflowMembership,
 };
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -275,4 +276,103 @@ fn gives_two_tasks_made_at_once_a_number_each() {
     );
     drop(first);
     std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// A task made and then changed with every field it can have, in the database a project has. A value that SQLite
+/// cannot store, or one the statement leaves out, would lose what the user set.
+#[test]
+fn keeps_every_field_a_task_can_have() {
+    let board = project_in_memory(&SystemStamps).unwrap();
+    let columns = SwimlaneRepository::new(&board, &SystemStamps)
+        .list_home()
+        .unwrap();
+    let tasks = TaskRepository::new(&board, &SystemStamps);
+    let made = json!({
+        "title": "Farbe wählen", "description": "two\nlines", "swimlane_id": columns[0].id,
+        "labels": ["ui", "später"], "priority": 3, "externalId": "42", "externalSource": "github_issues",
+        "externalRepository": "owner/name", "externalUrl": "https://example.com/42",
+        "baseBranch": "develop", "useWorktree": false, "customBranchName": "feature/paint",
+        "model_override": "opus", "effort_override": "low", "agent_override": "claude",
+        "permission_mode": "acceptEdits", "auto_command": "/plan",
+        "run_mode": "agent_override", "automations_disabled": true,
+        "createdAt": "2026-12-01T10:00:00.000Z",
+        "workflow": {
+            "workflow_id": "flow", "workflow_project_id": "project",
+            "route_start_swimlane_id": columns[0].id, "route_last_swimlane_id": columns[1].id,
+            "skipped_swimlane_ids": [columns[2].id], "wait_swimlane_ids": [columns[1].id],
+            "canvas_x": 10.5, "canvas_y": -3, "plan_approval": "automatic",
+        },
+    });
+    let task = tasks
+        .create(serde_json::from_value(made.clone()).unwrap())
+        .unwrap();
+    let stored = serde_json::to_value(tasks.get_by_id(&task.id).unwrap().unwrap()).unwrap();
+    let workflow = made["workflow"].as_object().unwrap();
+    let fields = made.as_object().unwrap().iter().chain(workflow);
+    for (name, value) in fields.filter(|(name, _)| *name != "workflow") {
+        let column = match name.as_str() {
+            "externalId" => "external_id",
+            "externalSource" => "external_source",
+            "externalRepository" => "external_repository",
+            "externalUrl" => "external_url",
+            "baseBranch" => "base_branch",
+            "useWorktree" => "use_worktree",
+            "customBranchName" => "branch_name",
+            "createdAt" => "created_at",
+            name => name,
+        };
+        let expected = if name == "useWorktree" {
+            &json!(0)
+        } else {
+            value
+        };
+        assert_same(&stored[column], expected, name);
+    }
+
+    let issue = json!({
+        "url": "https://github.com/owner/name/issues/5", "tracker": "github", "issue_id": "5",
+        "display_id": "#5", "repository": "owner/name", "title": "An issue",
+    });
+    // A profile takes the place of the task's own settings, so those go at the same time.
+    let changed = json!({
+        "id": task.id, "agent_override": null, "model_override": null, "effort_override": null,
+        "permission_mode": null, "title": "塗る", "description": "", "swimlane_id": columns[1].id,
+        "position": 4, "agent": "codex", "session_id": "session", "worktree_path": "/work/tree",
+        "branch_name": "other", "pr_number": 7, "pr_url": "https://example.com/7", "pr_state": "open",
+        "pr_merge_readiness": "blocked", "pr_head_sha": "abc", "pr_head_branch": "fork-branch",
+        "pr_head_repository": "fork/name", "pr_maintainer_can_push": true, "pr_head_local_sha": "def",
+        "head_sha": "0123", "pushed_branch": "pushed", "base_branch": "main",
+        "resolved_base_branch": "origin/main", "use_worktree": 1, "labels": [], "priority": 0,
+        "profile_id": "day", "run_mode": "column_settings", "automations_disabled": false,
+        "artifactChanges": { "add": [{ "url": "https://example.com/page", "name": "A page" }] },
+        "issueLinkChanges": { "add": [issue] },
+    });
+    let input: TaskUpdateInput = serde_json::from_value(changed.clone()).unwrap();
+    let every = format!("{:?}", TaskUpdateInput::no_change("id"));
+    let given = serde_json::to_value(&input).unwrap();
+    assert_eq!(
+        given.as_object().unwrap().len(),
+        every.matches(": None").count() + 1
+    );
+    tasks.update(input).unwrap();
+    let stored = serde_json::to_value(tasks.get_by_id(&task.id).unwrap().unwrap()).unwrap();
+    for (name, value) in changed.as_object().unwrap() {
+        match name.as_str() {
+            "artifactChanges" => assert_eq!(stored["artifacts"][0]["name"], "A page"),
+            "issueLinkChanges" => {
+                let links = stored["issue_links"].as_array().unwrap();
+                assert!(links.contains(&value["add"][0]), "{links:?}");
+            }
+            name => assert_same(&stored[name], value, name),
+        }
+    }
+}
+
+/// A number is the same whether it is whole or not.
+fn assert_same(stored: &serde_json::Value, expected: &serde_json::Value, name: &str) {
+    let is_same = match (stored.as_f64(), expected.as_f64()) {
+        (Some(stored), Some(expected)) => stored.to_bits() == (expected + 0.0).to_bits(),
+        _ => stored == expected,
+    };
+    assert!(is_same, "{name}: {stored} is not {expected}");
 }

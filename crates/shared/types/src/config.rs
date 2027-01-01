@@ -870,6 +870,13 @@ pub struct AppConfig {
     /// The board columns this user collapsed to a strip, by project id (the columns' ids).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub collapsed_columns_by_project: Option<IndexMap<String, Vec<String>>>,
+    /// The board each project was last left on, by project id. A project with no entry, or one naming a
+    /// deleted board, opens on its home board.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_board_by_project: Option<IndexMap<String, String>>,
+    /// The projects whose boards are folded away in the left panel, by project id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folded_projects: Option<Vec<String>>,
     /// GLOBAL in-app layout for the Command Terminal window layer: the open command terminal
     /// window(s) + their tiling, shared across ALL projects (one blob, not keyed by project) so the
     /// arrangement is consistent everywhere.
@@ -1341,6 +1348,8 @@ impl Default for AppConfig {
             last_active_task_by_project: IndexMap::new(),
             workspace_by_project: IndexMap::new(),
             collapsed_columns_by_project: Some(IndexMap::new()),
+            open_board_by_project: Some(IndexMap::new()),
+            folded_projects: Some(Vec::new()),
             command_terminal_workspace: None,
             command_terminal_panel: None,
             command_terminal_panel_by_shape: IndexMap::new(),
@@ -1401,8 +1410,14 @@ mod tests {
 
     #[test]
     fn has_the_same_defaults_as_the_original() {
+        // 0.74.0 has no boards, and the text it wrote names neither setting.
+        let of_0_74_0 = AppConfig {
+            open_board_by_project: None,
+            folded_projects: None,
+            ..AppConfig::default()
+        };
         for case in load(env!("CARGO_MANIFEST_DIR"), "default-config") {
-            case.assert_returns(&serde_json::to_string(&AppConfig::default()).unwrap());
+            case.assert_returns(&serde_json::to_string(&of_0_74_0).unwrap());
         }
         for case in load(env!("CARGO_MANIFEST_DIR"), "previous-terminal-defaults") {
             case.assert_returns(&PREVIOUS_TERMINAL_DEFAULTS);

@@ -65,6 +65,13 @@ fn workflows() {
 
 #[test]
 fn stored_plans() {
+    for case in load(CRATE, "newer/draft-board") {
+        let stored: serde_json::Value = case.argument(0);
+        let plan =
+            json!({ "tasks": [{ "key": "a", "title": "A", "board_id": stored }], "links": [] });
+        let draft = parse_draft(Some(&plan.to_string()), &Asked::default()).unwrap();
+        case.assert_returns(&draft.tasks[0].board_id);
+    }
     for case in load(CRATE, "parse-draft") {
         let asked = Asked::default();
         let draft = parse_draft(case.argument::<Option<String>>(0).as_deref(), &asked);

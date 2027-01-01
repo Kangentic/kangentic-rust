@@ -342,6 +342,9 @@ New projects are seeded with 7 default swimlanes, and so is a board that has no 
 6. **Merge**
 7. **Done** (role: `done`, seeded `is_archived = 1`)
 
+They are on the project's first board, its home board. That one gets its row in the `boards` table on the same open, see
+[Board tables](board-tables.md).
+
 Planning through Merge are seeded `auto_spawn = 1`, so a task moved into any of them starts an
 agent; To Do and Done are seeded `auto_spawn = 0`. Every lane seeds `auto_command` as null and no
 automations (`DEFAULT_SWIMLANES` in `crates/main/db/database/src/upkeep.rs`).

@@ -60,6 +60,10 @@ pub struct WorkflowDraftTask {
     /// The project the task is created in; null is the workflow's home project.
     #[serde(deserialize_with = "required")]
     pub project_id: Option<String>,
+    /// The board of that project the task is created on. Without one it is the home board, as in every plan
+    /// saved before a project could have several.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_id: Option<String>,
     /// A task already on the board that the workflow takes in at Start, instead of creating one.
     #[serde(deserialize_with = "required")]
     pub existing_task_id: Option<String>,

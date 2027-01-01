@@ -31,7 +31,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ChokepointReporter, RanForBucket};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::UsageEvents;
-use kangentic_database::{Stamps, project_in_memory};
+use kangentic_database::{Stamps, project_in_memory_of_0_74_0};
 use kangentic_db_repositories::{
     FailureLog, RepositoryError, SessionRepository, SoftAccess, SwimlaneRepository, TaskRepository,
     WorkflowRepository,
@@ -328,6 +328,21 @@ fn resumes_the_sessions_of_a_project_as_the_original() {
 #[test]
 fn starts_sessions_on_a_host_as_the_original() {
     each_case("newer/startup-hosts", compare);
+}
+
+/// Whether a column starts agents is asked of the column a task is in, whichever board that is on.
+#[test]
+fn resumes_the_sessions_of_another_board_like_those_of_the_first() {
+    for fixture in ["startup-resume", "startup-hosts"] {
+        each_case(fixture, |case| {
+            let startup = Startup::new(case);
+            let other_board = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't'); \
+                UPDATE swimlanes SET board_id = 'bugs'";
+            startup.rows.connection.execute_batch(other_board).unwrap();
+            let answered = on_one_thread(async { run_startup(Rc::new(startup), case).await });
+            case.assert_returns(&answered.0);
+        });
+    }
 }
 
 #[test]
@@ -1293,7 +1308,7 @@ impl Startup {
         let world = World::of(case);
         let is_shutting_down = Rc::new(Cell::new(false));
         let stamps = Rc::new(CountedIds::default());
-        let connection = project_in_memory(&*stamps).unwrap();
+        let connection = project_in_memory_of_0_74_0(&*stamps).unwrap();
         connection
             .execute_batch(&case.argument::<String>(0))
             .unwrap();

@@ -4,12 +4,12 @@ use std::collections::HashSet;
 
 use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
-    AutomationRepository, BacklogRepository, ExternalOrigin, IssueLinkOwner, IssueLinkRepository,
-    RemoteItemCacheRepository, SessionTypedMessageRepository, SwimlaneRepository,
-    TYPED_MESSAGES_KEPT_PER_SESSION, column_name_key, delete_swimlane_row_with_references,
-    is_whole_max_runs, normalize_condition, normalize_final_line, normalize_max_runs,
-    parse_issue_links_column, parse_string_list, rename_automation_column_references,
-    typed_message_key,
+    AutomationRepository, BacklogRepository, BoardRepository, ExternalOrigin, IssueLinkOwner,
+    IssueLinkRepository, RemoteItemCacheRepository, SessionTypedMessageRepository,
+    SwimlaneRepository, TYPED_MESSAGES_KEPT_PER_SESSION, column_name_key,
+    delete_swimlane_row_with_references, is_whole_max_runs, normalize_condition,
+    normalize_final_line, normalize_max_runs, parse_issue_links_column, parse_string_list,
+    rename_automation_column_references, typed_message_key,
 };
 use kangentic_port_fixtures::load;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
@@ -166,11 +166,65 @@ fn automations() {
             "remapFilterPriorities" => {
                 answer(automations.remap_filter_priorities(values.new_levels(0)))
             }
-            "renameColumn" => answer(rename_automation_column_references(
-                &world.connection,
-                &values.text(0),
-                &values.text(1),
-            )),
+            // Without boards every column is on the one of the renamed column.
+            "renameColumn" => {
+                let columns = SwimlaneRepository::new(&world.connection, &world.stamps).list_all();
+                let columns = columns.unwrap();
+                let on_board: Vec<&str> = columns.iter().map(|column| column.id.as_str()).collect();
+                answer(rename_automation_column_references(
+                    &world.connection,
+                    &values.text(0),
+                    &values.text(1),
+                    &on_board,
+                ))
+            }
+            other => panic!("{other}"),
+        }
+    });
+}
+
+/// A change marks a board other than the home board, and a new name stays on the board of its column.
+#[test]
+fn automations_of_two_boards() {
+    replay(
+        "newer/automations-of-boards",
+        Project,
+        |world, method, values| {
+            let automations =
+                AutomationRepository::new(&world.connection, &world.stamps, &world.asked);
+            match method {
+                "replaceForColumn" => {
+                    let rows: Vec<AutomationWriteInput> = values.get(1);
+                    answer(automations.replace_for_column(&values.text(0), &rows))
+                }
+                "renameColumn" => {
+                    let on_board: Vec<String> = values.get(2);
+                    let on_board: Vec<&str> = on_board.iter().map(String::as_str).collect();
+                    answer(rename_automation_column_references(
+                        &world.connection,
+                        &values.text(0),
+                        &values.text(1),
+                        &on_board,
+                    ))
+                }
+                other => panic!("{other}"),
+            }
+        },
+    );
+}
+
+#[test]
+fn boards() {
+    replay("newer/boards", Project, |world, method, values| {
+        let boards = BoardRepository::new(&world.connection, &world.stamps);
+        match method {
+            "list" => answer(boards.list()),
+            "home" => answer(boards.home()),
+            "getById" => answer(boards.get_by_id(&values.text(0))),
+            "create" => answer(boards.create(values.text(0), values.optional_text(1))),
+            "rename" => answer(boards.rename(&values.text(0), &values.text(1))),
+            "reorder" => answer(boards.reorder(&values.get::<Vec<_>>(0))),
+            "setHome" => answer(boards.set_home(&values.text(0))),
             other => panic!("{other}"),
         }
     });
@@ -183,7 +237,7 @@ fn a_trigger_that_is_not_known_changes_nothing() {
     let world = World::new(Project);
     let automations = AutomationRepository::new(&world.connection, &world.stamps, &world.asked);
     let columns = SwimlaneRepository::new(&world.connection, &world.stamps);
-    let column = columns.list().unwrap().remove(0).id;
+    let column = columns.list_home().unwrap().remove(0).id;
     let automation = |name: &str, trigger: &str| -> AutomationWriteInput {
         serde_json::from_value(json!({
             "name": name, "type": "send_message", "trigger": trigger, "enabled": true, "config": {},
@@ -234,10 +288,15 @@ fn what_an_automation_is_stored_as() {
 
 #[test]
 fn swimlanes() {
-    replay("swimlanes", Project, |world, method, values| {
+    replay("newer/swimlanes", Project, |world, method, values| {
         let swimlanes = SwimlaneRepository::new(&world.connection, &world.stamps);
         match method {
-            "list" => answer(swimlanes.list()),
+            "listAll" => answer(swimlanes.list_all()),
+            "listHome" => answer(swimlanes.list_home()),
+            "listForBoard" => answer(swimlanes.list_for_board(&values.text(0))),
+            "listForBoardOf" => answer(swimlanes.list_for_board_of(&values.text(0))),
+            "openSlot" => answer(swimlanes.open_slot(&values.text(0), values.get(1))),
+            "setBoard" => answer(swimlanes.set_board(&values.text(0), &values.text(1))),
             "getById" => answer(swimlanes.get_by_id(&values.text(0))),
             "create" => answer(swimlanes.create(values.get(0), values.get(0))),
             "update" => answer(swimlanes.update(values.get(0))),

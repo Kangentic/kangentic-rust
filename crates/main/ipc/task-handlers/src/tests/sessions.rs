@@ -344,6 +344,7 @@ struct App {
     paused_tasks: PausedTaskMessages,
     /// The databases of the paused tasks, which are files.
     files: Arc<AppDatabases>,
+    ids: Arc<CountedIds>,
     has_files: Cell<bool>,
     _folder: tempfile::TempDir,
 }
@@ -361,10 +362,11 @@ fn app(bench: &Rc<Bench>, world: Value) -> App {
         app_data: Some(in_folder("settings")),
         home: in_folder("home"),
     });
+    let ids = Arc::new(CountedIds::default());
     let files = Arc::new(AppDatabases::new(
         paths.unwrap(),
         Arc::new(LocalDisk),
-        Arc::new(CountedIds::default()),
+        Arc::<CountedIds>::clone(&ids),
         ProjectAccess::Owner,
     ));
     let mut failing = fake.repos();
@@ -433,6 +435,7 @@ fn app(bench: &Rc<Bench>, world: Value) -> App {
         listeners,
         fake,
         files,
+        ids,
         has_files: Cell::new(false),
         _folder: folder,
     }
@@ -443,11 +446,10 @@ fn app_with_files(bench: &Rc<Bench>, world: Value) -> App {
     let rows: IndexMap<String, Vec<String>> = serde_json::from_value(world["sql"].clone()).unwrap();
     let app = app(bench, world);
     for (project, statements) in rows {
-        app.files
-            .project(&project)
-            .unwrap()
-            .execute_batch(&statements.join(";"))
-            .unwrap();
+        let database = app.files.project(&project).unwrap();
+        // 0.74.0 made no home board, so the next project's columns have the ids after this one's.
+        app.ids.0.fetch_sub(1, Ordering::Relaxed);
+        database.execute_batch(&statements.join(";")).unwrap();
     }
     app.has_files.set(true);
     app

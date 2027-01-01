@@ -3,7 +3,7 @@
 use super::*;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::run_uptime::QuitBy;
-use kangentic_database::project_in_memory;
+use kangentic_database::project_in_memory_of_0_74_0;
 use kangentic_port_fixtures::load;
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::Database;
@@ -209,7 +209,7 @@ fn run(quit: Quit) -> Value {
     let stamps = Rc::new(CountedStamps::default());
     let mut databases = IndexMap::new();
     for (project, statements) in &quit.sql {
-        let database = project_in_memory(&*stamps).unwrap();
+        let database = project_in_memory_of_0_74_0(&*stamps).unwrap();
         for statement in statements {
             database.execute_batch(statement).unwrap();
         }

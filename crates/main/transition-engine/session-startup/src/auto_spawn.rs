@@ -156,7 +156,7 @@ impl Pass<'_> {
     fn look(&self, starts_first_agents: bool) -> Result<Option<Found>, StartupError> {
         let rows = &self.parts.rows;
         let lanes =
-            rows.read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list())?;
+            rows.read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list_all())?;
         let some_profile_enables = |lane: &Swimlane| {
             let entry =
                 |columns: &indexmap::IndexMap<_, kangentic_shared_types::BoardProfileEntry>| {

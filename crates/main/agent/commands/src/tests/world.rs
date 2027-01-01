@@ -26,7 +26,7 @@ use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::{
     PriorityLevel, PriorityLevelLookup, PrunedReferences, board_priority_levels,
 };
-use kangentic_database::{Stamps, global_in_memory, project_in_memory};
+use kangentic_database::{Stamps, global_in_memory, project_in_memory_of_0_74_0};
 use kangentic_db_repositories::{FailureLog, SoftAccess};
 use kangentic_dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_i18n::Locale;
@@ -744,7 +744,7 @@ impl TestApp {
     fn new(state: Map<String, Value>) -> Self {
         let stamps = Rc::new(TestStamps::default());
         let databases = ["a", "b"].map(|id| {
-            let connection = project_in_memory(&*stamps).unwrap();
+            let connection = project_in_memory_of_0_74_0(&*stamps).unwrap();
             for statement in state
                 .get("rows")
                 .and_then(|rows| rows.get(id)?.as_array())

@@ -21,7 +21,7 @@ use kangentic_activity_tracking::{Clock, OpenWork, Timers};
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::plan_approval::AgentChoice;
-use kangentic_database::{Stamps, project_in_memory};
+use kangentic_database::{Stamps, project_in_memory_of_0_74_0};
 use kangentic_db_repositories::{AutomationRunRepository, FailureLog, RepositoryError, SoftAccess};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next_on_route};
@@ -942,7 +942,7 @@ impl TestApp {
             if entry.at.as_deref() == Some("gone") {
                 continue;
             }
-            let connection = project_in_memory(&*stamps).unwrap();
+            let connection = project_in_memory_of_0_74_0(&*stamps).unwrap();
             for statement in world.rows.get(&entry.id).into_iter().flatten() {
                 connection.execute_batch(statement).unwrap();
             }

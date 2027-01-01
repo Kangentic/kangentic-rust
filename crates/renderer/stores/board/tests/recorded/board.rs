@@ -210,6 +210,24 @@ fn unchanged_columns_stay_the_same_rows() {
     }
 }
 
+/// Its other fields are the same, so a list compared without this one would leave the column on its old board.
+#[test]
+fn a_column_that_changed_its_board_is_another_row() {
+    let case = cases("shared-swimlanes").remove(0);
+    let before: Rows<Swimlane> = grown(&case, 0);
+    let mut next: Vec<Shared<Swimlane>> = before.to_vec();
+    next[0] = Shared::new(Swimlane {
+        board_id: "bugs".to_owned(),
+        ..Swimlane::clone(&before[0])
+    });
+    let now = share_swimlanes(&before, next);
+    assert!(now.len() > 1);
+    assert_eq!(now[0].board_id, "bugs");
+    let mut expected = vec![true; now.len()];
+    expected[0] = false;
+    assert_eq!(kept(&before, &now), expected);
+}
+
 #[test]
 fn a_fresh_list_settles_the_pins() {
     for case in cases("settled-pins") {

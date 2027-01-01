@@ -327,6 +327,21 @@ impl Projects {
                 config.collapsed_columns_by_project = Some(columns.clone());
             });
         }
+        let boards = configs.get().global_config.open_board_by_project.clone();
+        let mut boards = boards.unwrap_or_default();
+        if boards.shift_remove(id).is_some() {
+            configs.save_both("openBoardByProject", json!(boards), |config| {
+                config.open_board_by_project = Some(boards.clone());
+            });
+        }
+        let folded = configs.get().global_config.folded_projects.clone();
+        let mut folded = folded.unwrap_or_default();
+        if folded.iter().any(|project| project == id) {
+            folded.retain(|project| project != id);
+            configs.save_both("foldedProjects", json!(folded), |config| {
+                config.folded_projects = Some(folded.clone());
+            });
+        }
     }
 
     /// Opens a project. Every way it can fail ends in a toast or, for a folder that is gone, in a dialog.

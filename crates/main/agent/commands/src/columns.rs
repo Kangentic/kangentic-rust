@@ -12,7 +12,7 @@ use kangentic_automations::{
 };
 use kangentic_config::config::PriorityLevel;
 use kangentic_database::write_transaction;
-use kangentic_db_repositories::SwimlanePlacement;
+use kangentic_db_repositories::{BoardRepository, SwimlanePlacement};
 use kangentic_shared_content::automations::filter::{
     task_filter_from_board, task_filter_read_problem, task_filter_to_board,
 };
@@ -513,6 +513,7 @@ pub(crate) fn create_column(
     let plan_approval = word(params, "planApproval")?;
     let position = position_param(params, &existing)?;
     let input = SwimlaneCreateInput {
+        board_id: None,
         name,
         description: text("description", DESCRIPTION_MAX).map(Some),
         color: text("color", usize::MAX),
@@ -539,8 +540,10 @@ pub(crate) fn create_column(
 
     let created = write_transaction(&database, |connection| {
         if let Some(position) = position {
-            let sql = "UPDATE swimlanes SET position = position + 1 WHERE position >= ?";
-            connection.execute(sql, [position.get()])?;
+            let home = BoardRepository::new(connection, &*context.app.stamps).home()?;
+            context
+                .swimlanes(connection)
+                .open_slot(&home.id, position)?;
         }
         let placement = SwimlanePlacement {
             position,

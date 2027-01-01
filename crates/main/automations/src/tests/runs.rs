@@ -19,7 +19,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_database::project_in_memory;
+use kangentic_database::project_in_memory_of_0_74_0;
 use kangentic_db_repositories::{AutomationRunRepository, RepositoryError};
 use kangentic_remote_hosts::files::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_remote_link::protocol::messages::HostCommandResult;
@@ -451,7 +451,7 @@ pub(super) fn database(
     stamps: &dyn kangentic_database::Stamps,
     statements: &[String],
 ) -> Rc<Connection> {
-    let connection = project_in_memory(stamps).unwrap();
+    let connection = project_in_memory_of_0_74_0(stamps).unwrap();
     connection.execute_batch(TASK).unwrap();
     for statement in statements {
         connection.execute_batch(statement).unwrap();

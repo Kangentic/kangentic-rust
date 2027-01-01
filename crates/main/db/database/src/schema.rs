@@ -1,8 +1,9 @@
-//! The tables, indexes and triggers of 0.74.0, and whether a file holds them.
+//! The tables, indexes and triggers of 0.77.0, and whether a file holds them.
 //!
-//! `schema/global.sql` and `schema/project.sql` are what `src/main/db/migrations/` leaves in an empty
-//! database, word for word. A database that was updated to 0.74.0 has the same columns in another
-//! order, so a file is compared by what its tables hold, not by its text.
+//! `schema/global.sql` and `schema/project.sql` are what the Electron app leaves in an empty database,
+//! word for word. A database that was updated has the same columns in another order, so a file is
+//! compared by what its tables hold, not by its text. A file of 0.74.0 lacks what came later
+//! ([`Schema::added_tables`] and [`Schema::added_columns`]), and gets it when it is opened.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -18,9 +19,22 @@ pub enum DatabaseKind {
     Project,
 }
 
-/// One database as 0.74.0 leaves it.
+/// A column that a version after 0.74.0 added to a table.
+#[derive(Debug)]
+pub(crate) struct AddedColumn {
+    table: &'static str,
+    name: &'static str,
+    /// The `ALTER TABLE` of the version that added it, so that the file holds the same text.
+    sql: &'static str,
+}
+
+/// One database as 0.77.0 leaves it.
 pub(crate) struct Schema {
     script: &'static str,
+    /// Tables that came after 0.74.0. A file without one gets it.
+    added_tables: &'static [&'static str],
+    /// Columns that came after 0.74.0. Each may be empty, so 0.74.0 still adds rows to such a file.
+    added_columns: &'static [AddedColumn],
     /// Indexes the original makes together with their table and never again. A file without one was
     /// not made by 0.74.0.
     made_once: &'static [&'static str],
@@ -37,6 +51,8 @@ pub(crate) struct Schema {
 
 static GLOBAL: Schema = Schema {
     script: include_str!("schema/global.sql"),
+    added_tables: &[],
+    added_columns: &[],
     made_once: &[],
     obsolete: "",
     changes_made: &[],
@@ -46,6 +62,12 @@ static GLOBAL: Schema = Schema {
 
 static PROJECT: Schema = Schema {
     script: include_str!("schema/project.sql"),
+    added_tables: &["boards"],
+    added_columns: &[AddedColumn {
+        table: "swimlanes",
+        name: "board_id",
+        sql: "ALTER TABLE swimlanes ADD COLUMN board_id TEXT DEFAULT NULL",
+    }],
     made_once: &[
         "idx_task_attachments_task_id",
         "idx_backlog_position",
@@ -106,12 +128,26 @@ struct Stored {
     sql: String,
 }
 
+/// What a file of 0.74.0 or later lacks, and gets when it is opened.
+#[derive(Default)]
+pub(crate) struct Missing {
+    columns: Vec<&'static AddedColumn>,
+    /// Indexes and triggers, which the original makes again on each open, and the tables that came later.
+    statements: Vec<&'static Statement>,
+}
+
+impl Missing {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.columns.is_empty() && self.statements.is_empty()
+    }
+}
+
 /// How a file compares with the schema.
 pub(crate) enum Contents {
     /// No table yet.
     Empty,
-    /// The tables of 0.74.0, without these indexes and triggers. 0.74.0 makes them again on each open.
-    Current(Vec<&'static Statement>),
+    /// The tables of 0.74.0 or later, without these parts.
+    Current(Missing),
     /// Something else.
     Other(Vec<String>),
 }
@@ -146,7 +182,7 @@ impl Schema {
             return Ok(Contents::Empty);
         }
         let mut differences = Vec::new();
-        let mut missing = Vec::new();
+        let mut missing = Missing::default();
         let mut updated_tables = Vec::new();
         for statement in self.statements() {
             let kind = statement.kind.word();
@@ -158,6 +194,9 @@ impl Schema {
                 Some(_) if statement.is_plain_table() => updated_tables.push(statement.name),
                 Some(_) => {
                     differences.push(format!("the {kind} {} is another one", statement.name))
+                }
+                None if self.added_tables.contains(&statement.name) => {
+                    missing.statements.push(statement);
                 }
                 None if statement.kind == ObjectKind::Table => {
                     differences.push(format!("there is no table {}", statement.name));
@@ -172,14 +211,23 @@ impl Schema {
                         differences.push(format!("there is no index {}", statement.name));
                     }
                 }
-                None => missing.push(statement),
+                None => missing.statements.push(statement),
             }
         }
         if !updated_tables.is_empty() {
             let tables = self.expected_tables()?;
             for table in updated_tables {
                 if let Some(expected) = tables.get(table) {
-                    expected.compare(&Table::read(connection, table)?, table, &mut differences);
+                    let found = Table::read(connection, table)?;
+                    let added: Vec<&AddedColumn> = self
+                        .added_columns
+                        .iter()
+                        .filter(|column| {
+                            column.table == table && !found.columns.contains_key(column.name)
+                        })
+                        .collect();
+                    expected.compare(&found, table, &added, &mut differences);
+                    missing.columns.extend(added);
                 }
             }
         }
@@ -223,14 +271,18 @@ impl Schema {
         Ok(not_made)
     }
 
-    /// Drop what older versions made, and make the indexes and triggers a file is missing.
+    /// Drop what older versions made, and make what a file is missing. The columns come first, because an
+    /// index can be on one.
     pub(crate) fn restore(
         &self,
         connection: &Connection,
-        missing: &[&'static Statement],
+        missing: &Missing,
     ) -> rusqlite::Result<()> {
         connection.execute_batch(self.obsolete)?;
-        for statement in missing {
+        for column in &missing.columns {
+            connection.execute_batch(column.sql)?;
+        }
+        for statement in &missing.statements {
             connection.execute_batch(statement.sql)?;
         }
         Ok(())
@@ -371,11 +423,18 @@ impl Table {
         })
     }
 
-    /// Add what `found` lacks or has otherwise. A column 0.74.0 does not know is no difference, and
-    /// neither are its rules. 0.74.0 reads such a file too, and a later version adds columns this way.
-    /// One that every new row must fill is a difference, because 0.74.0 could add no row.
-    fn compare(&self, found: &Self, table: &str, differences: &mut Vec<String>) {
-        for (name, expected) in &self.columns {
+    /// Add what `found` lacks or has otherwise, but for the columns in `added`, which it gets. A column
+    /// that is unknown here is no difference, and neither are its rules, because a later version adds
+    /// columns this way. One that every new row must fill is a difference, because no row could be added.
+    fn compare(
+        &self,
+        found: &Self,
+        table: &str,
+        added: &[&AddedColumn],
+        differences: &mut Vec<String>,
+    ) {
+        let is_added = |name: &String| added.iter().any(|column| column.name == name);
+        for (name, expected) in self.columns.iter().filter(|(name, _)| !is_added(name)) {
             match found.columns.get(name) {
                 Some(column) if column.description == expected.description => {}
                 Some(column) => differences.push(format!(
@@ -422,7 +481,7 @@ mod tests {
 
     #[test]
     fn every_statement_of_a_script_is_read() {
-        for (schema, tables, indexes, triggers) in [(&GLOBAL, 7, 3, 0), (&PROJECT, 39, 52, 5)] {
+        for (schema, tables, indexes, triggers) in [(&GLOBAL, 7, 3, 0), (&PROJECT, 40, 54, 5)] {
             let count = |kind| {
                 schema
                     .statements()

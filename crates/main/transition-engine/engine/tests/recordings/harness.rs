@@ -9,7 +9,7 @@ use futures_executor::LocalPool;
 use futures_util::task::LocalSpawnExt;
 use kangentic_activity_tracking::local_time::iso_text;
 use kangentic_activity_tracking::{Clock, Timers};
-use kangentic_database::{Stamps, project_in_memory};
+use kangentic_database::{Stamps, project_in_memory_of_0_74_0};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_types::Number;
 use kangentic_transition_engine::main_thread::{Listening, MainThread};
@@ -180,7 +180,7 @@ pub struct TestRows {
 impl TestRows {
     pub fn with_rows(statements: &[String]) -> Rc<Self> {
         let stamps = CountedStamps::default();
-        let connection = project_in_memory(&stamps).unwrap();
+        let connection = project_in_memory_of_0_74_0(&stamps).unwrap();
         let rows = Self { connection, stamps };
         for statement in statements {
             rows.execute(statement);

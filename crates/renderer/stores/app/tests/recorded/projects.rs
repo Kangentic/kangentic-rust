@@ -131,6 +131,7 @@ fn act_on_hosts(Stage { ssh, .. }: &Stage, name: &str, given: &Arguments) -> Opt
 
 recorded! {
     projects "projects",
+    a_deleted_project_leaves_nothing_of_its_boards "newer/deleted-project",
     ssh "ssh",
 }
 

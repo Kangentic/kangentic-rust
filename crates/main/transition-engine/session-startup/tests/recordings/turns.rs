@@ -12,7 +12,7 @@ use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{Failure, FixedTags, Reports};
 use kangentic_automations::turn_end::turn_app::{AgentSessions, TurnQuery, TurnTranscripts};
 use kangentic_automations::turn_end::{CarriedTurns, RecapTurns, TurnReader, TypedMessages};
-use kangentic_database::project_in_memory;
+use kangentic_database::project_in_memory_of_0_74_0;
 use kangentic_db_repositories::{SessionRepository, typed_message_key};
 use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_types::Session;
@@ -162,7 +162,7 @@ impl Reports for NoAgents {
 #[test]
 fn a_start_writes_down_what_it_typed_marks_a_recap_and_hands_the_cut_off_turn_on() {
     let stamps = Rc::new(CountingStamps::default());
-    let connection = Rc::new(project_in_memory(&*stamps).unwrap());
+    let connection = Rc::new(project_in_memory_of_0_74_0(&*stamps).unwrap());
     connection
         .execute_batch(
             r#"PRAGMA foreign_keys = OFF;
