@@ -184,6 +184,11 @@ msgstr "Přesunout dolů"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "Přesunout do"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "Přesunout do skupiny"
 
@@ -238,6 +243,11 @@ msgstr "Pozastaveno při nečinnosti"
 #, fuzzy
 msgid "Project deleted"
 msgstr "Projekt odstraněn"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Nastavení projektu"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

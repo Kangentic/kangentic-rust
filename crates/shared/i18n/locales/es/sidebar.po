@@ -184,6 +184,11 @@ msgstr "Bajar"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "Mover a"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "Mover al grupo"
 
@@ -238,6 +243,11 @@ msgstr "En pausa por inactividad"
 #, fuzzy
 msgid "Project deleted"
 msgstr "Proyecto eliminado"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Configuración del proyecto"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

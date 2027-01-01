@@ -159,6 +159,10 @@ msgid "Move down"
 msgstr "下移"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+msgid "Move to"
+msgstr "移至"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
 msgid "Move to group"
 msgstr "移至群組"
@@ -206,6 +210,10 @@ msgstr "閒置時已暫停"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Project deleted"
 msgstr "專案已刪除"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+msgid "Project Settings"
+msgstr "專案設定"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

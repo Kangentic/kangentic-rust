@@ -184,6 +184,11 @@ msgstr "Aşağı taşı"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "Taşı"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "Gruba taşı"
 
@@ -238,6 +243,11 @@ msgstr "Boştayken duraklatıldı"
 #, fuzzy
 msgid "Project deleted"
 msgstr "Proje silindi"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Proje ayarları"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

@@ -4,7 +4,7 @@
 
 * [Product overview](overview.md) - What Kangentic is and is not, the problem it solves, each feature in a paragraph (multi-agent handoff, backlog import, search palette, worktrees, session persistence, themes), the six-step board workflow, the tech stack and the target audience.
 * [Installation](installation.md) - Installing the app from an installer you build yourself (NSIS, DMG, deb, rpm), since it has no release yet, with the prerequisites, the Intel Mac Knowledge Graph gap, SmartScreen, macOS Gatekeeper, running from source, uninstalling, and KANGENTIC_DATA_DIR.
-* [Board basics](board-basics.md) - First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar, announcements, the status bar and the npx kangentic CLI.
+* [Board basics](board-basics.md) - First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar with its groups, announcements, the status bar and the npx kangentic CLI.
 
 ## Working with tasks
 

@@ -184,6 +184,11 @@ msgstr "Переместить вниз"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "Переместить в"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "Переместить в группу"
 
@@ -238,6 +243,11 @@ msgstr "Приостановлен при простое"
 #, fuzzy
 msgid "Project deleted"
 msgstr "Проект удалён"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Настройки проекта"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

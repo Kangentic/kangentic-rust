@@ -184,6 +184,11 @@ msgstr "Nach unten verschieben"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "Verschieben nach"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "In Gruppe verschieben"
 
@@ -238,6 +243,11 @@ msgstr "Bei Inaktivität pausiert"
 #, fuzzy
 msgid "Project deleted"
 msgstr "Projekt gelöscht"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Projekteinstellungen"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
