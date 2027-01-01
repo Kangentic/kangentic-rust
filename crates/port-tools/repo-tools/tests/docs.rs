@@ -479,6 +479,11 @@ fn platforms_wants_a_row_for_each_and_the_right_ones_without_a_logo() {
         &with("Of these 1", "Of these 2"),
         &["say that 1 platforms have one"],
     );
+    // A page without the sentence says no number at all.
+    finds(
+        &with(" 1\nplatforms have one.", "."),
+        &["say that 1 platforms have one"],
+    );
     finds(&with("Bolt and\n", ""), &["Bolt has no logo, and the list"]);
     finds(
         &with("Bolt and", "Bolt, Figma and"),
