@@ -5,8 +5,6 @@ use std::cell::Cell;
 #[derive(Debug, Default)]
 pub struct RebindCapture(Cell<bool>);
 
-page_wide!(RebindCapture);
-
 impl RebindCapture {
     pub fn set_active(&self, is_active: bool) {
         self.0.set(is_active);

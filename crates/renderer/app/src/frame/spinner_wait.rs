@@ -4,7 +4,6 @@
 //! Every time here is in milliseconds on one clock, which the caller reads.
 
 use std::cell::Cell;
-use std::rc::Rc;
 
 pub const SPINNER_WAIT_MS: f64 = 200.0;
 /// The longest pause between two waits of one streak.
@@ -18,15 +17,6 @@ pub struct SpinnerWaits {
 }
 
 impl SpinnerWaits {
-    /// The one the page shares.
-    #[must_use]
-    pub fn page() -> Rc<Self> {
-        thread_local! {
-            static PAGE: Rc<SpinnerWaits> = Rc::default();
-        }
-        PAGE.with(Rc::clone)
-    }
-
     fn joinable_streak_start_ms(&self, now_ms: f64) -> Option<f64> {
         let is_joinable = self.active_count.get() > 0
             || now_ms - self.last_ended_at_ms.get() <= SPINNER_STREAK_GAP_MS;

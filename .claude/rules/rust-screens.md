@@ -140,8 +140,9 @@ measures in a real window.
 - **Lint:** the job `Lint UI` of a pull request runs clippy for `wasm32-unknown-unknown` on every crate the branch
   touches that uses `dioxus`, `ui-kit` or `wasm-bindgen`, its examples included.
 - **Test:** `crates/renderer/kit/tests/styles.rs` fails when the styles are not the original's.
+- **Test:** `crates/app/tests/rules.rs` fails on a `thread_local!` in a screen crate or the app's screens.
 - **Review:** `/code-review` reads for state outside a `GlobalSignal`, a class put together from parts, and
-  text that is not in `crates/shared/i18n`. Nothing checks those by itself.
+  text that is not in `crates/shared/i18n`. Nothing else checks those.
 
 ## Scope
 

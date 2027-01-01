@@ -6,9 +6,8 @@ use kangentic_ui_kit::icon::{
     ACTIVITY, BRAIN, CHART_COLUMN, FILE_DIFF, GIT_BRANCH, GLOBE, SQUARE_TERMINAL, STICKY_NOTE,
     TERMINAL, WORKFLOW,
 };
-use kangentic_ui_utils_text::window_closing::WindowClosing;
 
-use super::app::use_pop_out_app;
+use super::app::{use_pop_out_app, window_closing};
 use super::pop_out_title_bar::PopOutTitleBar;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_after_children, use_effect_on};
 
@@ -69,7 +68,8 @@ pub fn PopOutWindowFrame(
     });
     let page = app.page.clone();
     use_effect_on((), move |()| {
-        page.on_before_unload(Box::new(|| WindowClosing::page().mark()))
+        let closing = window_closing();
+        page.on_before_unload(Box::new(move || closing.mark()))
     });
     rsx! {
         div { class: "h-screen flex flex-col bg-surface",

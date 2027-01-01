@@ -124,8 +124,16 @@ impl PopOutApp {
 
     /// `closeThisWindow`
     pub fn close_this_window(&self) {
-        WindowClosing::page().close_this_window(|| drop(self.ask(window::Close {})));
+        window_closing().close_this_window(|| drop(self.ask(window::Close {})));
     }
+}
+
+static CLOSING: GlobalSignal<Rc<WindowClosing>> = Signal::global(Rc::default);
+
+/// Whether this window is on its way out. A component or one of its events asks for it, and whatever acts later keeps it.
+#[must_use]
+pub fn window_closing() -> Rc<WindowClosing> {
+    Rc::clone(&CLOSING.peek())
 }
 
 /// Hears what the main process tells a window by itself. `channel` is [`Push::CHANNEL`].
