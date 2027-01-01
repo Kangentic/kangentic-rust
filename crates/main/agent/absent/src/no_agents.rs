@@ -54,7 +54,7 @@ use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
-use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
+use kangentic_app_access::PartError;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{
     AnswerAgent, AnswerAgents, BackgroundAccounts, BackgroundRunAccount, Failure, InjectionOutcome,
@@ -323,7 +323,7 @@ impl GitActionSessions for NoAgents {
 }
 
 #[async_trait]
-impl artifacts::Sessions for NoAgents {
+impl kangentic_app_access::Sessions for NoAgents {
     fn get(&self, _session_id: &str) -> Option<Session> {
         None
     }
@@ -344,7 +344,7 @@ impl artifacts::Sessions for NoAgents {
         None
     }
 
-    async fn raw_scrollback(&self, _: &str, _: Option<usize>) -> Result<String, ArtifactError> {
+    async fn raw_scrollback(&self, _: &str, _: Option<usize>) -> Result<String, PartError> {
         Ok(String::new())
     }
 }

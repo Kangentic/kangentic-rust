@@ -27,7 +27,7 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_config::config::BoardFileError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
@@ -59,7 +59,7 @@ pub enum ContextError {
     #[error(transparent)]
     BoardFile(#[from] BoardFileError),
     #[error(transparent)]
-    Artifact(#[from] ArtifactError),
+    Artifact(#[from] PartError),
     #[error(transparent)]
     Index(#[from] CallError),
     /// Another part of the app failed.

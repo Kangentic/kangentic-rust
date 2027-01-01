@@ -1,0 +1,32 @@
+[package]
+name = "kangentic-app-access"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What any part of the app asks of the app itself"
+
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+async-trait.workspace = true
+kangentic-analytics.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-error-reporting.workspace = true
+kangentic-mobile-bridge-relay.workspace = true
+kangentic-shared-types.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }

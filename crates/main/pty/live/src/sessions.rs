@@ -17,7 +17,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::AgentSlotSessions;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
+use kangentic_app_access::PartError;
 use kangentic_automations::app::{StoppedTasks, TaskStop};
 use kangentic_config::outside::Later;
 use kangentic_git_core::error::Cause;
@@ -640,7 +640,7 @@ impl GitActionSessions for SessionsAfar {
 }
 
 #[async_trait]
-impl artifacts::Sessions for SessionsAfar {
+impl kangentic_app_access::Sessions for SessionsAfar {
     fn get(&self, session_id: &str) -> Option<Session> {
         self.of(session_id, |manager, id| manager.sessions().session(id))
     }
@@ -671,7 +671,7 @@ impl artifacts::Sessions for SessionsAfar {
         &self,
         session_id: &str,
         tail_chars: Option<usize>,
-    ) -> Result<String, ArtifactError> {
+    ) -> Result<String, PartError> {
         let (answer, answered) = tokio::sync::oneshot::channel();
         let id = session_id.to_owned();
         self.0.tell(move |manager| {
@@ -681,7 +681,7 @@ impl artifacts::Sessions for SessionsAfar {
             tokio::task::spawn_local(async move {
                 let read = asked.await.map_err(|error| {
                     let error: &(dyn std::error::Error + 'static) = &error;
-                    ArtifactError::from(kangentic_ipc_handlers::register_all::messages::caught(
+                    PartError::from(kangentic_ipc_handlers::register_all::messages::caught(
                         error,
                     ))
                 });
@@ -872,7 +872,7 @@ impl HostedSessions for LiveSessions {
 mod tests {
     use std::cell::RefCell;
 
-    use kangentic_artifacts::artifacts::outside::Sessions as _;
+    use kangentic_app_access::Sessions as _;
     use kangentic_git_core::zombie_reaper::StopTarget;
     use kangentic_ipc_session_handlers::app_thread::app_thread;
     use tokio::task::LocalSet;
@@ -946,7 +946,7 @@ mod tests {
         assert_eq!(gone.command_cwd("s"), None);
         assert_eq!(gone.live_session_of_task("t"), None);
         assert!(!gone.has_live_session_in("/work"));
-        assert_eq!(artifacts::Sessions::get(&gone, "s"), None);
+        assert_eq!(kangentic_app_access::Sessions::get(&gone, "s"), None);
         let named = [
             gone.agent_name("s"),
             gone.project_id("s"),

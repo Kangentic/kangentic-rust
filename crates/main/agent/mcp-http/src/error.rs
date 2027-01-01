@@ -1,7 +1,7 @@
 //! Why a tool could not answer.
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_database::DatabaseError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
@@ -35,7 +35,7 @@ impl ToolError {
     #[must_use]
     #[track_caller]
     pub fn refused(message: String) -> Self {
-        ArtifactError::Refused(message).into()
+        PartError::Refused(message).into()
     }
 
     #[must_use]
@@ -44,9 +44,9 @@ impl ToolError {
     }
 }
 
-impl From<ArtifactError> for ToolError {
+impl From<PartError> for ToolError {
     #[track_caller]
-    fn from(error: ArtifactError) -> Self {
+    fn from(error: PartError) -> Self {
         Self(error.caught())
     }
 }
@@ -54,7 +54,7 @@ impl From<ArtifactError> for ToolError {
 impl From<RepositoryError> for ToolError {
     #[track_caller]
     fn from(error: RepositoryError) -> Self {
-        ArtifactError::from(error).into()
+        PartError::from(error).into()
     }
 }
 

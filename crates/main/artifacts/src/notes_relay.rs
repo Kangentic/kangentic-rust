@@ -6,19 +6,19 @@ use std::sync::Arc;
 use crate::artifacts::design_agent::send::DesignAgentGateway;
 use crate::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
 use crate::artifacts::drawing_folder::drawing_folder_for;
-use crate::artifacts::outside::{ProjectDatabases, Projects};
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
+use kangentic_app_access::{PartError, ProjectDatabases, Projects};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_types::{ArtifactNoteSender, Number, Task};
 use serde_json::json;
 
 use crate::delivery::{ArtifactDeliveries, DeliveryScope};
-use crate::error::{ArtifactError, Result, refused};
+use crate::error::{Result, refused};
 use crate::outside::in_project;
 use crate::service::LocalArtifacts;
 
@@ -116,7 +116,7 @@ impl NotesRelay {
         input: RelayedNotes,
     ) -> Result<RelayOutcome> {
         if let Some(refusal) = self.designer.refusal(project_id, &task.id)? {
-            return Err(ArtifactError::Refused(refusal));
+            return Err(PartError::Refused(refusal));
         }
         let Some(project) = self.projects.get(project_id)? else {
             return refused("That project is no longer open.");

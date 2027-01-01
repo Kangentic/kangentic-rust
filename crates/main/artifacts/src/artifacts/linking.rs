@@ -15,9 +15,8 @@ use kangentic_shared_types::{
 };
 use rusqlite::Connection;
 
-use super::ArtifactError;
 use super::domain_report::ArtifactDomainReports;
-use super::outside::{Announcements, ProjectDatabases, Projects, Sessions};
+use kangentic_app_access::{Announcements, PartError, ProjectDatabases, Projects, Sessions};
 
 /// `LinkArtifactsOptions`: the task is named, or found by the session.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +35,7 @@ pub type IsPublishLink = Box<dyn Fn(&str, &str) -> bool + Send + Sync>;
 /// What a write left.
 struct Linked {
     /// Read again after the write. A failure counts only once the board has heard of the write.
-    task: Result<Option<Task>, ArtifactError>,
+    task: Result<Option<Task>, PartError>,
     task_id: String,
     added: Vec<TaskArtifact>,
 }
@@ -54,12 +53,12 @@ impl Target {
         &self,
         connection: &Connection,
         offered: &[TaskArtifactInput],
-    ) -> Result<Option<Linked>, ArtifactError> {
+    ) -> Result<Option<Linked>, PartError> {
         let tasks = TaskRepository::new(connection, &SystemStamps);
         let by_session = || {
             let session_id = self.session_id.as_deref();
             let found = session_id.map(|session_id| tasks.get_by_session_id(session_id));
-            Ok::<_, ArtifactError>(found.transpose()?.flatten().map(|task| task.id))
+            Ok::<_, PartError>(found.transpose()?.flatten().map(|task| task.id))
         };
         let task_id = match &self.task_id {
             Some(task_id) => Some(task_id.clone()),
@@ -135,7 +134,7 @@ impl ArtifactLinks {
     ///
     /// When the task cannot be read or written. A database that does not open is reported instead, and
     /// answers `None`.
-    pub fn link(&self, options: LinkArtifacts) -> Result<Option<Task>, ArtifactError> {
+    pub fn link(&self, options: LinkArtifacts) -> Result<Option<Task>, PartError> {
         let LinkArtifacts {
             task_id,
             session_id,

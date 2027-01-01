@@ -18,6 +18,7 @@ use kangentic_agent_commands::app::{ArtifactTools, ViewerPictures};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::ArtifactActions;
 use kangentic_artifacts::answer_turns::AnswerTurns;
 use kangentic_artifacts::artifacts::design_agent::send::DesignAgentGateway;
@@ -33,7 +34,7 @@ use kangentic_artifacts::builds::ArtifactBuilds;
 use kangentic_artifacts::delivery::{ArtifactDeliveries, DeliveryParts};
 use kangentic_artifacts::delivery_order::DeliveryOrder;
 use kangentic_artifacts::design_kit::KitLocks;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::local::{LocalDisk, PatientDisk};
 use kangentic_artifacts::notes_relay::{AppDesigner, NotesRelay, RelayDesigner, relay_reporter};
 use kangentic_artifacts::originals::claude::ClaudeLayoutReports;
@@ -606,13 +607,13 @@ impl store::HeldMessages for HeldOnTheDesk {
         };
         let held = self.0.ask(move |held| {
             let held = held.hold(&message, None);
-            held.map_err(|error| ArtifactError::from(caught(&*error)))
+            held.map_err(|error| PartError::from(caught(&*error)))
         });
         match held {
             Some(Ok(HoldOutcome::Held { row_id, .. })) => Ok(row_id),
-            Some(Ok(HoldOutcome::Refused { error })) => Err(ArtifactError::Refused(error)),
+            Some(Ok(HoldOutcome::Refused { error })) => Err(PartError::Refused(error)),
             Some(Err(error)) => Err(error),
-            None => Err(ArtifactError::Refused("Kangentic is closing.".to_owned())),
+            None => Err(PartError::Refused("Kangentic is closing.".to_owned())),
         }
     }
 

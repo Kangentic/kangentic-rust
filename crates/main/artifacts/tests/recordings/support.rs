@@ -8,7 +8,8 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_app_access::PartError;
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::{
     ArtifactCopySource, ArtifactDirEntry, ArtifactFileHash, ArtifactFs, ArtifactReadHandle,
 };
@@ -59,8 +60,8 @@ pub fn machine() -> Machine {
     machine_at(NOW_MS)
 }
 
-pub fn plain_error(message: &str) -> ArtifactError {
-    ArtifactError::Failed(Caught::named("Error", message))
+pub fn plain_error(message: &str) -> PartError {
+    PartError::Failed(Caught::named("Error", message))
 }
 
 pub const ROOT: &str = "/p/.kangentic/artifacts";

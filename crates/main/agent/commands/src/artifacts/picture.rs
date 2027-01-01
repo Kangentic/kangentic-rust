@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::{ArtifactScope, OneOffFiles};
 use kangentic_artifacts::artifacts::design_roles::routes_designs;
 use kangentic_artifacts::canvas_manifest_file::listed_boards;
 use kangentic_artifacts::canvas_sheet::with_canvas_sheet;
 use kangentic_artifacts::design_kit::without_unused_kit;
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::motion_steps::{MotionStep, motion_steps_of};
 use kangentic_artifacts::picture_size::PictureCrop;
 use kangentic_artifacts::pictures::talk::PictureTarget;
@@ -172,7 +172,7 @@ struct DraftFiles {
 #[async_trait]
 impl OneOffFiles for DraftFiles {
     /// `draftFileBytes`. A file that went away, or is larger than a version, is not there.
-    async fn read(&self, file: &str) -> Result<Option<Vec<u8>>, ArtifactError> {
+    async fn read(&self, file: &str) -> Result<Option<Vec<u8>>, PartError> {
         if let Some(manifest) = self
             .manifest
             .as_ref()
@@ -206,8 +206,8 @@ impl OneOffFiles for DraftFiles {
 }
 
 /// A read of the host that failed. The viewer answers it as a file that failed to load.
-fn host_failure(error: &kangentic_remote_hosts::error::HostError) -> ArtifactError {
-    ArtifactError::Refused(error.message().to_owned())
+fn host_failure(error: &kangentic_remote_hosts::error::HostError) -> PartError {
+    PartError::Refused(error.message().to_owned())
 }
 
 /// The files of a saved version with a `canvas.json` of its own.
@@ -221,7 +221,7 @@ struct SavedFiles {
 
 #[async_trait]
 impl OneOffFiles for SavedFiles {
-    async fn read(&self, file: &str) -> Result<Option<Vec<u8>>, ArtifactError> {
+    async fn read(&self, file: &str) -> Result<Option<Vec<u8>>, PartError> {
         if file == CANVAS_MANIFEST_FILE {
             return Ok(Some(self.manifest.clone()));
         }
@@ -658,7 +658,7 @@ mod host_failure_tests {
     fn a_read_of_the_host_that_failed_is_a_refusal_with_the_hosts_words() {
         let failed = host_failure(&HostError::new("The host went away."));
         assert!(
-            matches!(&failed, ArtifactError::Refused(message) if message == "The host went away."),
+            matches!(&failed, PartError::Refused(message) if message == "The host went away."),
             "{failed:?}"
         );
     }

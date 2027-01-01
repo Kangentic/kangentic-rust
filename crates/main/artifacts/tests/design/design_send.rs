@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_agent::send::{
     DesignAgentDelivery, DesignAgentGateway, DesignSend,
 };
@@ -109,7 +109,7 @@ impl DesignDeliveries for FakeDeliveries {
         &self,
         project: &Project,
         _task_id: &str,
-    ) -> Result<Vec<WireframeBoard>, ArtifactError> {
+    ) -> Result<Vec<WireframeBoard>, PartError> {
         assert_eq!(project.path, ROOT);
         let boards = self.boards.clone();
         boards.ok_or_else(|| Caught::named("Error", "gone").into())
@@ -143,13 +143,13 @@ fn send_to(task: &str, message: &str) -> DesignSend {
 }
 
 /// Pastes a message, which goes in.
-async fn takes(delivery: DesignAgentDelivery) -> Result<String, ArtifactError> {
+async fn takes(delivery: DesignAgentDelivery) -> Result<String, PartError> {
     delivery.landed();
     Ok(delivery.text)
 }
 
 /// Pastes a message, which does not go in.
-async fn refuses(delivery: DesignAgentDelivery) -> Result<String, ArtifactError> {
+async fn refuses(delivery: DesignAgentDelivery) -> Result<String, PartError> {
     Ok(delivery.text)
 }
 
@@ -217,7 +217,7 @@ async fn closes_the_builds_of_the_task_before_the_paste() {
     let task = rig.databases.add_task();
     let (gateway, deliveries) = gateway(&rig, FakeDeliveries::default());
     let log = deliveries.log.clone();
-    let paste = |_delivery| async move { Ok::<_, ArtifactError>(log.lock().unwrap().clone()) };
+    let paste = |_delivery| async move { Ok::<_, PartError>(log.lock().unwrap().clone()) };
     let at_paste = gateway.deliver(send_to(&task, "Change both."), paste).await;
     let closed = format!("close {PROJECT} {task}");
     assert_eq!(at_paste.unwrap().last(), Some(&closed));

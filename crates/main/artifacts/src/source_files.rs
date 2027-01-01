@@ -17,7 +17,7 @@ use kangentic_shared_content::artifacts::local_artifacts::{
 use kangentic_shared_types::ValueLocation;
 
 use crate::blocking;
-use crate::error::{ArtifactError, Result, disk_failed, host_failed, refused};
+use crate::error::{Result, disk_failed, host_failed, refused};
 use crate::files::host::{run_host_script, transfer_failed};
 use crate::files::local::sorted_names;
 use crate::files::{ArtifactCopySource, map_in_batches};
@@ -25,6 +25,7 @@ use crate::kit_folders::{KIT_ASSETS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_MARKUP_FO
 use crate::originals::conversions::FileConversions;
 use crate::originals::file::FileAtPath;
 use crate::store::ArtifactFileInput;
+use kangentic_app_access::PartError;
 
 mod list_script;
 pub use list_script::LIST_SOURCE_SCRIPT;
@@ -39,20 +40,20 @@ fn is_kit_asset(relative: &str) -> bool {
         .starts_with(&format!("{KIT_FOLDER_FROM_BOARD}/{KIT_ASSETS_FOLDER}/"))
 }
 
-fn too_many() -> ArtifactError {
-    ArtifactError::Refused(format!(
+fn too_many() -> PartError {
+    PartError::Refused(format!(
         "The folder holds more than {MAX_ARTIFACT_FILES} files. Save only the artifact's own files."
     ))
 }
 
-fn too_large() -> ArtifactError {
-    ArtifactError::Refused(format!(
+fn too_large() -> PartError {
+    PartError::Refused(format!(
         "The folder holds more than {MAX_ARTIFACT_VERSION_BYTES} bytes. Save only the artifact's own files."
     ))
 }
 
-fn gone(host_path: &str) -> ArtifactError {
-    ArtifactError::Refused(format!("{host_path} went away while it was being saved."))
+fn gone(host_path: &str) -> PartError {
+    PartError::Refused(format!("{host_path} went away while it was being saved."))
 }
 
 /// The name after the last slash of either kind, for a path of any system.

@@ -11,9 +11,8 @@ use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
 use kangentic_analytics::outside::{Clock as AnalyticsClock, SystemFiles};
-use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::outside::{
-    Announcements, ProjectDatabases, Projects, Sessions, Settings,
+use kangentic_app_access::{
+    Announcements, PartError, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_automations::app::{
     AnswerAgent, AnswerAgents, AnswerFolders, BackgroundAccounts, BackgroundRunAccount,
@@ -55,21 +54,21 @@ use crate::git_actions::{AppTargetActions, TargetActions};
 struct Unlinked;
 
 impl ProjectDatabases for Unlinked {
-    fn with_existing(&self, _: &str, _: &mut dyn FnMut(&Connection)) -> Result<(), ArtifactError> {
+    fn with_existing(&self, _: &str, _: &mut dyn FnMut(&Connection)) -> Result<(), PartError> {
         unreachable!()
     }
 
-    fn with_project(&self, _: &str, _: &mut dyn FnMut(&Connection)) -> Result<(), ArtifactError> {
+    fn with_project(&self, _: &str, _: &mut dyn FnMut(&Connection)) -> Result<(), PartError> {
         unreachable!()
     }
 }
 
 impl Projects for Unlinked {
-    fn get(&self, _: &str) -> Result<Option<Project>, ArtifactError> {
+    fn get(&self, _: &str) -> Result<Option<Project>, PartError> {
         unreachable!()
     }
 
-    fn has_any(&self) -> Result<bool, ArtifactError> {
+    fn has_any(&self) -> Result<bool, PartError> {
         unreachable!()
     }
 
@@ -114,7 +113,7 @@ impl Sessions for Unlinked {
         unreachable!()
     }
 
-    async fn raw_scrollback(&self, _: &str, _: Option<usize>) -> Result<String, ArtifactError> {
+    async fn raw_scrollback(&self, _: &str, _: Option<usize>) -> Result<String, PartError> {
         unreachable!()
     }
 }
@@ -253,7 +252,7 @@ fn links_of(
         clock: Arc::new(TokioClock::new()),
         databases: Arc::new(Unlinked),
         projects,
-        project_context: Arc::new(|_: Option<&str>| -> Result<ProjectContext, ArtifactError> {
+        project_context: Arc::new(|_: Option<&str>| -> Result<ProjectContext, PartError> {
             unreachable!()
         }),
         settings,
@@ -512,11 +511,11 @@ async fn a_draft_with_no_agent_to_write_it_is_the_title_of_the_task() {
 struct Looks(AtomicUsize);
 
 impl Projects for Looks {
-    fn get(&self, _: &str) -> Result<Option<Project>, ArtifactError> {
+    fn get(&self, _: &str) -> Result<Option<Project>, PartError> {
         unreachable!()
     }
 
-    fn has_any(&self) -> Result<bool, ArtifactError> {
+    fn has_any(&self) -> Result<bool, PartError> {
         unreachable!()
     }
 

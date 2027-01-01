@@ -1,12 +1,12 @@
 //! `handleArtifactKit`: the app's styles and markup, for a drawing that looks like it.
 
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::drawing_folder::agent_run_folder_for;
 use kangentic_artifacts::design_kit::{
     FRAGMENT_NAME, KitBuild, KitCapture, KitKey, KitPick, KitSource, choose_kit_to_copy,
     copied_kit_answer, copy_kit_into, kit_answer, kit_styles_bytes, list_kit_records,
     origin_kit_key, write_design_kit,
 };
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::page_copy::MAX_KIT_FRAGMENTS;
 use kangentic_artifacts::service::TaskDrawings;
 use kangentic_design_serve::{NO_SERVE_LINE, ServeState, ServedBuild};
@@ -120,7 +120,7 @@ pub(crate) async fn take_kit(
                 let written = write_design_kit(kit_files, &capture, &key, now_ms).await?;
                 let drawn = artifacts.task_drawings(&place, &task)?;
                 copy_kit_into(kit_files, &key.key, &*drawn.drawings, &drawn.folder).await?;
-                Ok::<_, ArtifactError>((written, drawn))
+                Ok::<_, PartError>((written, drawn))
             };
             let (written, sheet) = tokio::join!(
                 tools.kit_locks.with(kit_files, write),
@@ -166,7 +166,7 @@ pub(crate) async fn take_kit(
         let key = &choice.record.key;
         copy_kit_into(kit_files, key, &*drawn.drawings, &drawn.folder).await?;
         let styles_bytes = kit_styles_bytes(kit_files, key).await;
-        Ok::<_, ArtifactError>(Some((choice, drawn, styles_bytes)))
+        Ok::<_, PartError>(Some((choice, drawn, styles_bytes)))
     };
     let Some((choice, drawn, styles_bytes)) = tools.kit_locks.with(kit_files, copy).await? else {
         let serves = tools

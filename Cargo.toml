@@ -36,6 +36,7 @@ members = [
     "crates/main/agent/mcp-http",
     "crates/main/agent/preview",
     "crates/main/analytics",
+    "crates/main/app-access",
     "crates/main/artifacts",
     "crates/main/automations",
     "crates/main/boards/adapters/*",
@@ -141,6 +142,7 @@ kangentic-agent-qwen-code = { path = "crates/main/agent/adapters/qwen-code" }
 kangentic-agent-warp = { path = "crates/main/agent/adapters/warp" }
 kangentic-analytics = { path = "crates/main/analytics" }
 kangentic-app = { path = "crates/app" }
+kangentic-app-access = { path = "crates/main/app-access" }
 kangentic-app-link = { path = "crates/shared/app-link" }
 kangentic-app-window = { path = "crates/main/browser/app-window" }
 kangentic-artifact-page = { path = "crates/renderer/artifact-page" }

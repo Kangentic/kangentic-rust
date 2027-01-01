@@ -12,11 +12,11 @@ use std::sync::Arc;
 
 use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
 use crate::artifacts::domain_report::MessageReports;
-use crate::artifacts::outside::{ProjectDatabases, Sessions};
 use async_trait::async_trait;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
+use kangentic_app_access::{PartError, ProjectDatabases, Sessions};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_content::artifacts::local_artifacts::publish_button_key;
@@ -28,7 +28,7 @@ use kangentic_shared_types::{
 use super::buttons::PublishButtonsShown;
 use super::publisher::{BoundPublish, PublishHost};
 use super::report::{PublishReports, PublishToolOutcome};
-use crate::error::{ArtifactError, Result, refused};
+use crate::error::{Result, refused};
 use crate::outside::{
     AgentPaste, AgentTerminals, Machine, ProjectArtifactIndex, ViewWindows, in_project,
     paste_failed,
@@ -184,7 +184,7 @@ impl PublishHost for AppPublishHost {
         }
     }
 
-    fn report(&self, error: &ArtifactError, stage: &str) {
+    fn report(&self, error: &PartError, stage: &str) {
         let details = ChokepointDetails {
             tags: [("stage".to_owned(), stage.to_owned())].into(),
             ..ChokepointDetails::default()

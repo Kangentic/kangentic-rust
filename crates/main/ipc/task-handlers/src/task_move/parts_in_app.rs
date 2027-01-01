@@ -12,7 +12,7 @@ use kangentic_agent_launch::prompt::{
 };
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{OnboardingMilestone, UsageAnalytics, UsageEvents};
-use kangentic_artifacts::artifacts::outside::ProjectDatabases;
+use kangentic_app_access::ProjectDatabases;
 use kangentic_artifacts::artifacts::view_state::close_artifacts_view;
 use kangentic_artifacts::outside::ProjectArtifactIndex;
 use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};

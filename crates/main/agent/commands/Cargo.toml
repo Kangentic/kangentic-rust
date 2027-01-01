@@ -60,6 +60,7 @@ kangentic-accounts.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
+kangentic-app-access.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
 kangentic-config.workspace = true

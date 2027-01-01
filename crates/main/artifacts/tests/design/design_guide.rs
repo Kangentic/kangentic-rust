@@ -10,7 +10,7 @@ use kangentic_agent_launch::running_work::{
     APPROVAL_READ_WAIT, ConversationAgent, ConversationFacts, ConversationSessions,
 };
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_guide_delivery::{
     DesignGuideDeliveries, GuideConversation, configured_design_guide,
 };
@@ -56,7 +56,7 @@ impl Rig {
         );
         let asked = sessions.clone();
         let conversation_of = move |session_id: &str| {
-            use kangentic_artifacts::artifacts::outside::Sessions as _;
+            use kangentic_app_access::Sessions as _;
             let session = asked.get(session_id);
             let session = session.ok_or_else(|| Caught::named("Error", "no adapter"))?;
             Ok(conversation(session.agent_session_id.as_deref(), true))
@@ -389,7 +389,7 @@ impl TerminalConversations for Conversation {
     async fn latest_turn_messages(
         &self,
         facts: &ConversationFacts<()>,
-    ) -> Result<Option<Vec<String>>, ArtifactError> {
+    ) -> Result<Option<Vec<String>>, PartError> {
         assert_eq!(facts.agent_session_id, "conversation-1");
         *self.reads.lock().unwrap() += 1;
         if self.is_broken {
@@ -403,7 +403,7 @@ impl TerminalConversations for Conversation {
         &self,
         _session: &Session,
         messages: &[String],
-    ) -> Result<Option<Vec<bool>>, ArtifactError> {
+    ) -> Result<Option<Vec<bool>>, PartError> {
         let is_owners = |message: &String| !self.typed_by_app.contains(&message.as_str());
         Ok((!self.is_ledger_incomplete).then(|| messages.iter().map(is_owners).collect()))
     }

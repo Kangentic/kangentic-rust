@@ -26,10 +26,11 @@ use tokio::time::sleep;
 use super::build::{PublishBuild, UnfinishedPage};
 use super::report::PublishToolOutcome;
 use crate::delivery_order::DeliveryOrder;
-use crate::error::{ArtifactError, Result, refused};
+use crate::error::{Result, refused};
 use crate::lock;
 use crate::messages::build_publish_message;
 use crate::store::LocalArtifactStore;
+use kangentic_app_access::PartError;
 
 /// With no link and no turn end by then, the agent is stuck, or it answered where nobody reads.
 pub const PUBLISH_DEADLINE: Duration = Duration::from_mins(10);
@@ -103,7 +104,7 @@ pub trait PublishHost: Send + Sync {
     /// Writes the link to the artifact's record and says so.
     async fn bind(&self, publish: BoundPublish) -> Result<()>;
     fn ended(&self, event: ArtifactPublishEndedEvent);
-    fn report(&self, error: &ArtifactError, stage: &str);
+    fn report(&self, error: &PartError, stage: &str);
     /// A Publish that waited for the publish tool ended with no link.
     fn report_no_link(
         &self,
@@ -192,7 +193,7 @@ pub fn is_published_page_link(url: &str) -> bool {
 }
 
 /// Notes a Publish whose end nobody was told of.
-fn untold(error: &ArtifactError) {
+fn untold(error: &PartError) {
     tracing::error!(%error, "the end of a publish was not announced");
 }
 

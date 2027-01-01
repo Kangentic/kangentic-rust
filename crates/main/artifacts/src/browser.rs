@@ -10,12 +10,13 @@ use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::{Guest, GuestPage};
 use kangentic_browser_sessions::lanes::{self, ArtifactStill, LaneManager, OneShotError};
 
-use crate::error::{ArtifactError, Result, failed};
+use crate::error::{Result, failed};
 use crate::live_page::{
     LivePage, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork,
     StillPage, StillPages, StillWork,
 };
 use crate::picture_size::{PictureCrop, PictureSize};
+use kangentic_app_access::PartError;
 
 pub use caller::AgentBrowser;
 pub use files::DriverFiles;
@@ -38,12 +39,12 @@ impl HiddenPages {
 }
 
 /// Why a page was not used. The work on it hands its own answer to its caller.
-struct NotOpened(ArtifactError);
+struct NotOpened(PartError);
 
 impl From<OneShotError> for NotOpened {
     fn from(error: OneShotError) -> Self {
         Self(match error {
-            OneShotError::Refused(refusal) => ArtifactError::Refused(refusal.to_string()),
+            OneShotError::Refused(refusal) => PartError::Refused(refusal.to_string()),
             OneShotError::Failed(error) => failed(&error.message),
         })
     }

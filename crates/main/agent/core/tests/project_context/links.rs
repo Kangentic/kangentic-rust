@@ -7,7 +7,7 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::{PullRequestLookup, PullRequests};
 use kangentic_agent_core::project_context::{ContextApp, ProjectContext, PullRequestLinks};
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_pr::linking::PrLinkRequest;
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_shared_types::{PRLinkStatus, PrLinkResult, Task};
@@ -26,13 +26,13 @@ impl PullRequestLinks for Links {
         &'a self,
         task_id: &'a str,
         request: &'a PrLinkRequest,
-    ) -> LocalBoxFuture<'a, Result<PrLinkResult, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, PartError>> {
         Box::pin(async move {
             self.0.borrow_mut().push(request.clone());
             let linked = task(&json!({ "id": task_id }));
             (request.on_linked)(&linked);
             if task_id == "fails" {
-                return Err(ArtifactError::Refused("The database is busy.".to_owned()));
+                return Err(PartError::Refused("The database is busy.".to_owned()));
             }
             Ok(PrLinkResult {
                 status: PRLinkStatus::Linked,
@@ -48,7 +48,7 @@ impl PullRequestLinks for Links {
         task_id: &'a str,
         external_url: &'a str,
         project_path: &'a str,
-    ) -> LocalBoxFuture<'a, Result<Option<Task>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Option<Task>, PartError>> {
         let title = [project_id, external_url, project_path].join(" ");
         Box::pin(async move { Ok(Some(task(&json!({ "id": task_id, "title": title })))) })
     }

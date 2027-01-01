@@ -16,7 +16,7 @@ use kangentic_agent_mcp_http::reports::ToolReports;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use serde_json::{Map, Value};
 
 use super::ProjectContext;
@@ -172,7 +172,7 @@ impl PictureFolder for CallersFolder {
             // The commands tell the agent why a picture did not reach its host, by the class of the error.
             let saved = saving
                 .await
-                .map_err(|ToolError(error)| ArtifactError::Failed(error))?;
+                .map_err(|ToolError(error)| PartError::Failed(error))?;
             Ok(DeliveredPicture {
                 file_path: saved.file_path,
                 location: saved.location,

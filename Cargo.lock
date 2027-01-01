@@ -4251,6 +4251,7 @@ dependencies = [
  "kangentic-agent-core",
  "kangentic-agent-launch",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-shared",
@@ -4477,6 +4478,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-config",
@@ -4596,6 +4598,7 @@ dependencies = [
  "kangentic-agent-qwen-code",
  "kangentic-agent-warp",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-shared",
@@ -4833,6 +4836,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-browser-cdp",
@@ -5116,6 +5120,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-app-access"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "kangentic-analytics",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-error-reporting",
+ "kangentic-library-features",
+ "kangentic-mobile-bridge-relay",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "kangentic-app-link"
 version = "0.74.0"
 dependencies = [
@@ -5211,6 +5232,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-browser-cdp",
  "kangentic-browser-sessions",
  "kangentic-database",
@@ -5824,6 +5846,7 @@ dependencies = [
  "kangentic-agent-preview",
  "kangentic-agent-warp",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-app-link",
  "kangentic-artifacts",
  "kangentic-automations",
@@ -6068,6 +6091,7 @@ dependencies = [
  "kangentic-agent-claude",
  "kangentic-agent-common",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-browser-cdp",
  "kangentic-browser-sessions",
@@ -6413,6 +6437,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-asana",
@@ -6487,6 +6512,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-browser-sessions",
@@ -6598,6 +6624,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-analytics",
+ "kangentic-app-access",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-azure-devops",
@@ -7015,7 +7042,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-artifacts",
+ "kangentic-app-access",
  "kangentic-automations",
  "kangentic-boards-azure-devops",
  "kangentic-boards-bitbucket",
@@ -7182,7 +7209,7 @@ dependencies = [
  "kangentic-agent-core",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-artifacts",
+ "kangentic-app-access",
  "kangentic-automations",
  "kangentic-boards-import-script",
  "kangentic-boards-shared",

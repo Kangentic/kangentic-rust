@@ -11,8 +11,9 @@ use kangentic_agent_common::Platform;
 use kangentic_shared_types::ValueLocation;
 use regex::Regex;
 
-use crate::error::{ArtifactError, Result, failed};
+use crate::error::{Result, failed};
 use crate::outside::Machine;
+use kangentic_app_access::PartError;
 
 pub mod host;
 pub mod local;
@@ -26,17 +27,17 @@ pub struct ArtifactDirEntry {
 
 /// Tells a copy to stop: `AbortSignal`.
 #[derive(Debug, Clone, Default)]
-pub struct CopyStop(Arc<Mutex<Option<ArtifactError>>>);
+pub struct CopyStop(Arc<Mutex<Option<PartError>>>);
 
 impl CopyStop {
     /// Stops the copies that were given it. The first reason stays.
-    pub fn stop(&self, reason: ArtifactError) {
+    pub fn stop(&self, reason: PartError) {
         crate::lock(&self.0).get_or_insert(reason);
     }
 
     /// Why the copy has to stop, or `None` while it may go on.
     #[must_use]
-    pub fn reason(&self) -> Option<ArtifactError> {
+    pub fn reason(&self) -> Option<PartError> {
         crate::lock(&self.0).clone()
     }
 }
@@ -205,7 +206,7 @@ pub fn is_inside_root(platform: Platform, root: &str, candidate: &str) -> bool {
 
 /// `Refused a path outside the artifacts folder: <name>`
 #[track_caller]
-pub(crate) fn outside_folder(folder: &str, name: &str) -> ArtifactError {
+pub(crate) fn outside_folder(folder: &str, name: &str) -> PartError {
     failed(&format!(
         "Refused a path outside the {folder} folder: {name}"
     ))

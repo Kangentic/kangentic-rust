@@ -10,8 +10,7 @@ use kangentic_agent_mcp_http::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::reports::ToolReports;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_artifacts::artifacts::outside::Projects;
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::{PartError, Projects};
 use kangentic_port_fixtures::load;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{AppConfig, Project};
@@ -25,7 +24,7 @@ use super::threads::contexts_of;
 struct States(Mutex<VecDeque<Value>>);
 
 impl Projects for States {
-    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+    fn get(&self, project_id: &str) -> Result<Option<Project>, PartError> {
         let mut states = self.0.lock().unwrap();
         let state = if states.len() > 1 {
             states.pop_front()
@@ -36,7 +35,7 @@ impl Projects for States {
         Ok(row.map(|row| project(project_id, &row)))
     }
 
-    fn has_any(&self) -> Result<bool, ArtifactError> {
+    fn has_any(&self) -> Result<bool, PartError> {
         panic!("only one project is asked for")
     }
 

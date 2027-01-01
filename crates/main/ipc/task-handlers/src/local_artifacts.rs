@@ -1,7 +1,7 @@
 //! `local-artifacts.ts`: the Artifacts view of a task.
 //!
 //! The parts that keep, draw and publish artifacts run on every thread, so what is asked of them here is `Send`, and
-//! an error is theirs: [`ArtifactError::Refused`] is the original's `RefusalError`.
+//! an error is theirs: [`PartError::Refused`] is the original's `RefusalError`.
 //!
 //! Registering the original's handlers also connects the Design agent and its guide to the app's events. Those are
 //! methods of `DesignAgents` and `DesignGuideDeliveries`, which the app calls. `IPC.ARTIFACTS_SAVE_DESIGN_GUIDE` goes
@@ -19,14 +19,14 @@ use futures_util::future::{BoxFuture, Shared};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_common::clock::Clock;
+use kangentic_app_access::{Announcements, PartError, ProjectDatabases, Projects};
 use kangentic_artifacts::actions::ArtifactRemoval;
 use kangentic_artifacts::artifacts::drawing_folder::{agent_run_folder_for, drawing_folder_for};
-use kangentic_artifacts::artifacts::outside::{Announcements, ProjectDatabases, Projects};
 use kangentic_artifacts::blank_canvas::{BLANK_CANVAS_NAME, blank_canvas_files};
 use kangentic_artifacts::board_pick::{PickInput, ViewerPages, pick_board_element};
 use kangentic_artifacts::delivery::{DesignSession, DrawingFolder};
 use kangentic_artifacts::delivery_order::DeliveryOrder;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::{CopyProgress, CopyStop};
 use kangentic_artifacts::listeners::{Listeners, Listening};
 use kangentic_artifacts::live_link_guests::LiveLinkGuests;
@@ -282,7 +282,7 @@ pub struct LocalArtifactMessages {
 
 /// `new RefusalError(message)`
 fn refused<T>(message: &str) -> Result<T> {
-    Err(ArtifactError::Refused(message.to_owned()))
+    Err(PartError::Refused(message.to_owned()))
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -911,7 +911,7 @@ impl LocalArtifactMessages {
     pub fn cancel_import(&self, import_id: &str, project_id: &str) {
         let key = format!("{project_id}:{import_id}");
         if let Some(stop) = lock(&self.shelf.imports).get(&key) {
-            stop.stop(ArtifactError::Refused(
+            stop.stop(PartError::Refused(
                 "Bringing the file in was canceled.".to_owned(),
             ));
         }

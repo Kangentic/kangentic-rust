@@ -11,12 +11,12 @@ use kangentic_agent_common::agent::artifact_publishing::{
 };
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_app_access::{Announcements, PartError, ProjectDatabases, Projects};
 use kangentic_artifacts::actions::ArtifactRemoval;
-use kangentic_artifacts::artifacts::outside::{Announcements, ProjectDatabases, Projects};
 use kangentic_artifacts::board_pick::{PickInput, ViewerPages};
 use kangentic_artifacts::delivery::{DesignSession, DrawingFolder};
 use kangentic_artifacts::delivery_order::DeliveryOrder;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::listeners::Listeners;
 use kangentic_artifacts::live_link_guests::LiveLinkGuests;
 use kangentic_artifacts::live_page::PageFrame;
@@ -54,7 +54,7 @@ use crate::local_artifacts::{
 const GUESTS: [u32; 2] = [7, 8];
 
 /// `new Error(message)`
-fn failed(message: &str) -> ArtifactError {
+fn failed(message: &str) -> PartError {
     Caught::named("Error", message).into()
 }
 

@@ -21,9 +21,8 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
 use kangentic_analytics::outside::{self as analytics_outside, SystemFiles};
-use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::outside::{
-    Announcements, ProjectDatabases, Projects, Sessions, Settings,
+use kangentic_app_access::{
+    Announcements, PartError, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_boards_shared::error::{BoardError, DefectKind};
 use kangentic_database::{SystemStamps, project_in_memory};
@@ -713,7 +712,7 @@ impl ProjectDatabases for BoardWorld {
         &self,
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         if let Some(database) = self.database(project_id) {
             work(&database.lock());
         }
@@ -724,7 +723,7 @@ impl ProjectDatabases for BoardWorld {
         &self,
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         if project_id == "broken" {
             return Err(Caught::named("Error", "no database").into());
         }
@@ -733,7 +732,7 @@ impl ProjectDatabases for BoardWorld {
 }
 
 impl Projects for BoardWorld {
-    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+    fn get(&self, project_id: &str) -> Result<Option<Project>, PartError> {
         let name = match project_id {
             "p" => "App",
             "q" => "Other",
@@ -755,7 +754,7 @@ impl Projects for BoardWorld {
         }))
     }
 
-    fn has_any(&self) -> Result<bool, ArtifactError> {
+    fn has_any(&self) -> Result<bool, PartError> {
         Ok(true)
     }
 
@@ -900,7 +899,7 @@ impl Sessions for BoardWorld {
         &self,
         _session_id: &str,
         _tail_characters: Option<usize>,
-    ) -> Result<String, ArtifactError> {
+    ) -> Result<String, PartError> {
         panic!("nothing here reads a terminal")
     }
 }
@@ -1025,7 +1024,7 @@ struct Player {
 
 impl BoardWorld {
     /// `resolveProjectContext`
-    fn project_context(&self, project_id: Option<&str>) -> Result<ProjectContext, ArtifactError> {
+    fn project_context(&self, project_id: Option<&str>) -> Result<ProjectContext, PartError> {
         let current = Projects::current(self);
         let project_id = project_id.map(str::to_owned).or_else(|| current.clone());
         let Some(project_id) = project_id.filter(|project_id| !project_id.is_empty()) else {

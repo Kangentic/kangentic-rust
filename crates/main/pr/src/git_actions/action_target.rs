@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_error_reporting::refusal::RefusalError;
@@ -37,7 +37,7 @@ pub enum GitActionError {
     Git(#[from] GitError),
     /// The board could not be read or written.
     #[error(transparent)]
-    Board(#[from] ArtifactError),
+    Board(#[from] PartError),
     /// The platform failed in a way nobody expects.
     #[error(transparent)]
     Platform(#[from] PrError),

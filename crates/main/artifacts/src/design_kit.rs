@@ -16,7 +16,7 @@ use kangentic_shared_content::artifacts::local_artifacts::MAX_ARTIFACT_FILE_BYTE
 use kangentic_shared_domain::js::{length, to_iso_string};
 use sha2::{Digest, Sha256};
 
-use crate::error::{ArtifactError, Result, failed, refused};
+use crate::error::{Result, failed, refused};
 use crate::files::{ArtifactDirEntry, ArtifactFs, map_in_batches};
 use crate::js::in_object_order;
 use crate::kit_folders::{
@@ -25,6 +25,7 @@ use crate::kit_folders::{
 };
 use crate::service::LocalArtifacts;
 use crate::store::{ArtifactFileInput, by_locale};
+use kangentic_app_access::PartError;
 
 mod answers;
 mod record;
@@ -502,7 +503,7 @@ pub async fn copy_kit_into(
             let target = [&[task_folder, folder], parts.as_slice()].concat();
             drawings.write_file(&drawings.join(&target), &bytes).await?;
         }
-        Ok::<_, ArtifactError>(())
+        Ok::<_, PartError>(())
     })
     .await?;
     Ok(())

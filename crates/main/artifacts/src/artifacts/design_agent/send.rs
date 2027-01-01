@@ -6,11 +6,11 @@ use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_e
 use kangentic_shared_types::SwimlaneRole;
 
 use super::{DesignAgentStarter, DesignAgents, TaskRow, refused};
-use crate::artifacts::ArtifactError;
 use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
 use crate::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideDelivery};
 use crate::artifacts::design_roles::DesignSendRefusal;
 use crate::artifacts::outside::{BriefAbout, DesignDeliveries};
+use kangentic_app_access::PartError;
 
 /// Whom a message is for, and what it says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,7 +55,7 @@ impl DesignAgentGateway {
     /// # Errors
     ///
     /// When the project cannot be read.
-    pub fn is_set(&self, project_id: &str) -> Result<bool, ArtifactError> {
+    pub fn is_set(&self, project_id: &str) -> Result<bool, PartError> {
         self.agents.is_set(project_id)
     }
 
@@ -68,7 +68,7 @@ impl DesignAgentGateway {
         &self,
         project_id: &str,
         task_id: &str,
-    ) -> Result<Option<DesignSendRefusal>, ArtifactError> {
+    ) -> Result<Option<DesignSendRefusal>, PartError> {
         if !self.is_set(project_id)? {
             return Ok(Some(DesignSendRefusal::NoneSet));
         }
@@ -114,7 +114,7 @@ impl DesignAgentGateway {
     where
         Paste: FnOnce(DesignAgentDelivery) -> Pasting + Send,
         T: Send,
-        Failure: From<ArtifactError> + Send,
+        Failure: From<PartError> + Send,
         Pasting: Future<Output = Result<T, Failure>> + Send,
     {
         let gateway = self.clone();
@@ -132,7 +132,7 @@ impl DesignAgentGateway {
     }
 
     /// Gets the agent, and writes the message with what goes ahead of it.
-    async fn write(&self, send: &DesignSend) -> Result<DesignAgentDelivery, ArtifactError> {
+    async fn write(&self, send: &DesignSend) -> Result<DesignAgentDelivery, PartError> {
         let DesignSend {
             project_id,
             task_id,

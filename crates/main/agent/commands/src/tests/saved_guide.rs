@@ -10,12 +10,11 @@ use kangentic_agent_launch::running_work::{
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_app_access::{Announcements, PartError, Settings};
 use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSource, DesignGuideSources, TerminalConversations,
 };
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_artifacts::artifacts::outside::{Announcements, Settings};
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{AppConfig, ArtifactsConfig, DesignGuideChange, Session};
@@ -94,11 +93,11 @@ impl TerminalConversations for NoConversations {
     async fn latest_turn_messages(
         &self,
         _: &ConversationFacts<()>,
-    ) -> Result<Option<Vec<String>>, ArtifactError> {
+    ) -> Result<Option<Vec<String>>, PartError> {
         Ok(None)
     }
 
-    fn are_owners(&self, _: &Session, _: &[String]) -> Result<Option<Vec<bool>>, ArtifactError> {
+    fn are_owners(&self, _: &Session, _: &[String]) -> Result<Option<Vec<bool>>, PartError> {
         Ok(None)
     }
 }

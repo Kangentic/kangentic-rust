@@ -3,7 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_app_access::PartError;
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::host::HostArtifactFs;
 use kangentic_artifacts::files::{ArtifactCopySource, ArtifactFs, CopyStop};
 use kangentic_remote_hosts::error::HostError;
@@ -83,10 +84,10 @@ async fn call(files: &HostArtifactFs, name: &str, path: &str, second: &Value) ->
     })
 }
 
-fn name_of(error: &ArtifactError) -> Value {
+fn name_of(error: &PartError) -> Value {
     match error {
-        ArtifactError::Refused(_) => json!("RefusalError"),
-        ArtifactError::Failed(caught) => json!(caught.error().name),
+        PartError::Refused(_) => json!("RefusalError"),
+        PartError::Failed(caught) => json!(caught.error().name),
     }
 }
 

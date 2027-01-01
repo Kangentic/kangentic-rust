@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::outside::{Agents, ArtifactAgent};
 use kangentic_db_repositories::{AttachmentFiles, WorkflowRepository};
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
@@ -75,7 +75,7 @@ impl ArtifactAgent for KnownAgent {
         panic!("not asked")
     }
 
-    async fn is_installed(&self, _: Option<&str>) -> Result<bool, ArtifactError> {
+    async fn is_installed(&self, _: Option<&str>) -> Result<bool, PartError> {
         panic!("not asked")
     }
 }

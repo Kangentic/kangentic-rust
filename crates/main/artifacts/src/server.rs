@@ -25,8 +25,9 @@ use tokio::sync::OnceCell;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
-use crate::error::{ArtifactError, Result, disk_failed, failed};
+use crate::error::{Result, disk_failed, failed};
 use crate::outside::Machine;
+use kangentic_app_access::PartError;
 
 pub mod request;
 pub mod site;
@@ -166,7 +167,7 @@ async fn serve_connection(stream: TcpStream, site: Arc<ArtifactSite>, closed: Ca
     }
 }
 
-type HttpBody = UnsyncBoxBody<Bytes, ArtifactError>;
+type HttpBody = UnsyncBoxBody<Bytes, PartError>;
 
 async fn respond(site: &ArtifactSite, request: &Request<Incoming>) -> Response<HttpBody> {
     let headers = request.headers();
@@ -259,7 +260,7 @@ impl ArtifactServers {
                 let (viewer, machine) = (self.viewer.clone(), self.machine.clone());
                 let server = ArtifactServer::start(viewer, machine, self.reports.clone()).await?;
                 tracing::info!(origin = server.origin(), "the artifact server listens");
-                Ok::<_, ArtifactError>(Arc::new(server))
+                Ok::<_, PartError>(Arc::new(server))
             })
             .await?;
         if Arc::ptr_eq(&attempt, &crate::lock(&self.current)) {

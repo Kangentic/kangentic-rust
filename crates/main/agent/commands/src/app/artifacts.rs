@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
 use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSource, DesignGuideSources, TerminalConversations,
@@ -11,7 +12,6 @@ use kangentic_artifacts::artifacts::design_guide_source::{
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::builds::ArtifactBuilds;
 use kangentic_artifacts::design_kit::KitLocks;
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::motion_steps::MotionStep;
 use kangentic_artifacts::notes_relay::{NotesRelay, RelayOutcome, RelayedNotes};
 use kangentic_artifacts::originals::conversions::FileConversions;
@@ -88,7 +88,7 @@ pub trait Pictures {
         &'a self,
         picture: &'a Arc<RgbaPicture>,
         purpose: PicturePurpose,
-    ) -> LocalBoxFuture<'a, Result<Vec<u8>, ArtifactError>>;
+    ) -> LocalBoxFuture<'a, Result<Vec<u8>, PartError>>;
 
     /// `shownPicture`: the picture as an answer holds it. `png` is that of the whole picture.
     ///
@@ -99,7 +99,7 @@ pub trait Pictures {
         picture: &'a Arc<RgbaPicture>,
         png: &'a [u8],
         over_link: bool,
-    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>>;
+    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, PartError>>;
 
     /// The same for `motionStrip`: the pictures of a motion check side by side.
     ///
@@ -109,7 +109,7 @@ pub trait Pictures {
         &'a self,
         frames: &'a [LabeledFrame],
         over_link: bool,
-    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>>;
+    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, PartError>>;
 
     /// `runningArtifactServer()?.forgetVersion`: the files of a version are others now.
     fn forget_version(&self, project_id: &str, task_id: &str, artifact_id: &str, version: u32);
@@ -174,7 +174,7 @@ impl Pictures for ViewerPictures {
         &'a self,
         picture: &'a Arc<RgbaPicture>,
         purpose: PicturePurpose,
-    ) -> LocalBoxFuture<'a, Result<Vec<u8>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Vec<u8>, PartError>> {
         Box::pin(self.pngs.png(picture, purpose))
     }
 
@@ -183,7 +183,7 @@ impl Pictures for ViewerPictures {
         picture: &'a Arc<RgbaPicture>,
         png: &'a [u8],
         over_link: bool,
-    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, PartError>> {
         let full = || async { Ok(png.to_vec()) };
         let sized =
             move |sized| async move { self.pngs.png(&sized, PicturePurpose::AgentSized).await };
@@ -194,7 +194,7 @@ impl Pictures for ViewerPictures {
         &'a self,
         frames: &'a [LabeledFrame],
         over_link: bool,
-    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, PartError>> {
         Box::pin(async move {
             let frames = frames.to_vec();
             let strip = tokio::task::spawn_blocking(move || motion_strip(&frames)).await;
@@ -256,7 +256,7 @@ pub trait NoteRelay {
         project_id: &'a str,
         task: &'a Task,
         notes: RelayedNotes,
-    ) -> LocalBoxFuture<'a, Result<RelayOutcome, ArtifactError>>;
+    ) -> LocalBoxFuture<'a, Result<RelayOutcome, PartError>>;
 }
 
 impl NoteRelay for NotesRelay {
@@ -265,7 +265,7 @@ impl NoteRelay for NotesRelay {
         project_id: &'a str,
         task: &'a Task,
         notes: RelayedNotes,
-    ) -> LocalBoxFuture<'a, Result<RelayOutcome, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<RelayOutcome, PartError>> {
         Box::pin(Self::relay(self, project_id, task, notes))
     }
 }
@@ -287,7 +287,7 @@ pub trait PictureFolder {
     ///
     /// # Errors
     /// When the file cannot be written. The agent reads the original's message when it did not reach the host, so
-    /// that one has to be [`CommandError::Declined`]. An `ArtifactError` becomes one by itself.
+    /// that one has to be [`CommandError::Declined`]. An `PartError` becomes one by itself.
     fn save(&self, png: Vec<u8>) -> LocalBoxFuture<'_, Result<DeliveredPicture, CommandError>>;
 }
 

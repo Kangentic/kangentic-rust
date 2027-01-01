@@ -3,14 +3,14 @@
 use async_trait::async_trait;
 use kangentic_shared_types::{ArtifactsConfig, DesignAgentConfig};
 
-use super::ArtifactError;
-use super::outside::{Agents, Projects, Settings};
+use super::outside::Agents;
+use kangentic_app_access::{PartError, Projects, Settings};
 
 /// The host of a first project that is not on this computer.
 #[async_trait]
 pub trait HostPrograms: Send + Sync {
     /// Whether a program is installed there.
-    async fn has(&self, program: &str) -> Result<bool, ArtifactError>;
+    async fn has(&self, program: &str) -> Result<bool, PartError>;
 }
 
 /// Whether anyone chose a Design agent, "none" included.
@@ -29,7 +29,7 @@ pub async fn choose_first_design_agent(
     settings: &dyn Settings,
     agents: &dyn Agents,
     host: Option<&dyn HostPrograms>,
-) -> Result<(), ArtifactError> {
+) -> Result<(), PartError> {
     if projects.has_any()? {
         return Ok(());
     }

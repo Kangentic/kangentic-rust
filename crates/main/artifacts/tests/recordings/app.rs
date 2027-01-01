@@ -9,10 +9,9 @@ use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_artifacts::artifacts::ArtifactError as DesignError;
+use kangentic_app_access::{PartError as DesignError, PartError, ProjectDatabases, Sessions};
 use kangentic_artifacts::artifacts::domain_report::MessageReports;
-use kangentic_artifacts::artifacts::outside::{ProjectDatabases, Sessions};
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::outside::{AgentPaste, AgentTerminals, TaskAgents, ViewWindows};
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_database::{SystemStamps, project_in_memory};
@@ -137,7 +136,7 @@ pub struct Pasted {
 /// How a paste comes out: whether its Enter went in, and the failure after that.
 pub struct PasteEnd {
     pub is_entered: bool,
-    pub failure: Option<PasteFailure<ArtifactError>>,
+    pub failure: Option<PasteFailure<PartError>>,
 }
 
 /// What runs while a paste is on its way.
@@ -155,7 +154,7 @@ pub struct FakeTerminals {
 
 #[async_trait]
 impl AgentTerminals for FakeTerminals {
-    async fn paste(&self, paste: AgentPaste) -> Result<(), PasteFailure<ArtifactError>> {
+    async fn paste(&self, paste: AgentPaste) -> Result<(), PasteFailure<PartError>> {
         let pasted = Pasted {
             session_id: paste.session_id,
             text: paste.text,

@@ -6,7 +6,7 @@ use kangentic_accounts::report::caught_of as caught_of_app;
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_config::config::BoardFileError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_git_core::GitError;
@@ -70,7 +70,7 @@ pub(super) fn caught_of(error: &(dyn Error + 'static)) -> Caught {
     if let Some(ToolError(caught)) = error.downcast_ref() {
         return caught.clone();
     }
-    if let Some(error) = error.downcast_ref::<ArtifactError>() {
+    if let Some(error) = error.downcast_ref::<PartError>() {
         return error.caught();
     }
     if let Some(error) = error.downcast_ref::<CallError>() {
@@ -84,7 +84,7 @@ pub(super) fn caught_of(error: &(dyn Error + 'static)) -> Caught {
 
 #[track_caller]
 fn refused(message: &str) -> Caught {
-    ArtifactError::Refused(message.to_owned()).caught()
+    PartError::Refused(message.to_owned()).caught()
 }
 
 #[cfg(test)]
@@ -116,7 +116,7 @@ mod tests {
                 "WorkflowRequestError",
             ),
             (
-                WorkflowError::App(Box::new(ArtifactError::Refused(no()))).into(),
+                WorkflowError::App(Box::new(PartError::Refused(no()))).into(),
                 "RefusalError",
             ),
             (
@@ -224,7 +224,7 @@ mod tests {
         let failed = CommandError::from(ContextError::from(unwritten));
         assert!(matches!(failed, CommandError::App(_)), "{failed:?}");
 
-        let artifact = ArtifactError::Refused("No.".to_owned());
+        let artifact = PartError::Refused("No.".to_owned());
         let declined = CommandError::from(ContextError::from(artifact));
         assert!(matches!(&declined, CommandError::Declined(message) if message == "No."));
     }

@@ -23,13 +23,14 @@ use kangentic_shared_types::{
 use serde_json::json;
 
 use crate::canvas_manifest_file::to_pretty_json;
-use crate::error::{ArtifactError, Result, refused};
+use crate::error::{Result, refused};
 use crate::files::{
     ArtifactCopySource, ArtifactFileHash, ArtifactFs, ArtifactReadHandle, is_abandoned_staging,
     map_in_batches, staging_name,
 };
 use crate::js::encode_uri;
 use crate::outside::Machine;
+use kangentic_app_access::PartError;
 
 mod record;
 mod turns;
@@ -165,7 +166,7 @@ pub fn check_version_files(files: &[ArtifactFileInput]) -> Result<LocalArtifactK
             ));
         };
         let manifest = parse_canvas_manifest(&String::from_utf8_lossy(bytes))
-            .map_err(|error| ArtifactError::Refused(error.to_string()))?;
+            .map_err(|error| PartError::Refused(error.to_string()))?;
         let missing: Vec<&str> = manifest
             .boards
             .iter()
@@ -541,7 +542,7 @@ impl LocalArtifactStore {
             let found = map_in_batches(plain, IO_CONCURRENCY, async |entry| {
                 let path = self.files.join(&[&folder, &entry.name]);
                 let handle = self.files.open_read(&path).await?;
-                Ok::<_, ArtifactError>(handle.map(|handle| VersionFile {
+                Ok::<_, PartError>(handle.map(|handle| VersionFile {
                     path: format!("{prefix}{}", entry.name),
                     source: ArtifactCopySource::new(self.files.location(), path, handle.size()),
                 }))
@@ -721,7 +722,7 @@ impl LocalArtifactStore {
                     return Ok(false);
                 }
             }
-            Ok::<_, ArtifactError>(true)
+            Ok::<_, PartError>(true)
         };
         compared.await.unwrap_or(false)
     }

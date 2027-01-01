@@ -15,9 +15,8 @@ use kangentic_db_repositories::{DesignGuideDeliveryRepository, RepositoryError};
 use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_effect;
 use kangentic_shared_types::{EventType, SessionEvent};
 
-use super::ArtifactError;
-use super::outside::{ProjectDatabases, Sessions, Settings};
 use crate::lock;
+use kangentic_app_access::{PartError, ProjectDatabases, Sessions, Settings};
 use kangentic_shared_content::artifacts::design_guide_block::guide_in_text;
 
 const MAX_REMEMBERED: usize = 200;
@@ -78,7 +77,7 @@ fn remember<T>(entries: &mut IndexMap<String, T>, session_id: &str, entry: T) {
 
 /// Finds the conversation of a session: `guideConversationOf`.
 pub type GuideConversationLookup =
-    Box<dyn Fn(&str) -> Result<GuideConversation, ArtifactError> + Send + Sync>;
+    Box<dyn Fn(&str) -> Result<GuideConversation, PartError> + Send + Sync>;
 
 pub struct DesignGuideDeliveries {
     databases: Arc<dyn ProjectDatabases>,
@@ -110,14 +109,11 @@ impl DesignGuideDeliveries {
     }
 
     /// `guideConversationOf(context, sessionId)`
-    pub(super) fn conversation(
-        &self,
-        session_id: &str,
-    ) -> Result<GuideConversation, ArtifactError> {
+    pub(super) fn conversation(&self, session_id: &str) -> Result<GuideConversation, PartError> {
         (self.conversation_of)(session_id)
     }
 
-    fn report(&self, error: &ArtifactError, stage: &str) {
+    fn report(&self, error: &PartError, stage: &str) {
         let details = ChokepointDetails {
             tags: [("stage".to_owned(), stage.to_owned())].into(),
             ..ChokepointDetails::default()

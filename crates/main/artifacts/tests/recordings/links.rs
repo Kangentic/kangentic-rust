@@ -10,8 +10,9 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::domain_report::MessageReports;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::live_link_guests::LiveLinkGuests;
 use kangentic_artifacts::live_page::{
     LivePage, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork,
@@ -95,7 +96,7 @@ fn outcome(result: Result<Value>) -> Value {
     match result {
         Ok(value) => json!({ "ok": value }),
         Err(error) => json!({
-            "refused": matches!(error, ArtifactError::Refused(_)), "error": error.to_string(),
+            "refused": matches!(error, PartError::Refused(_)), "error": error.to_string(),
         }),
     }
 }
@@ -836,7 +837,7 @@ impl Read {
 
     fn refusal(&self) -> String {
         let message = match &self.result {
-            Err(ArtifactError::Refused(message)) => Some(message.clone()),
+            Err(PartError::Refused(message)) => Some(message.clone()),
             _ => None,
         };
         message.unwrap()

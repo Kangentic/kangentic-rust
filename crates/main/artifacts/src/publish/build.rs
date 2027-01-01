@@ -20,7 +20,7 @@ use kangentic_shared_types::{
 };
 
 use crate::drawn_boards::{ReadBoard, read_boards};
-use crate::error::{ArtifactError, Result, refused};
+use crate::error::{Result, refused};
 use crate::files::{ArtifactFs, map_in_batches};
 use crate::flat_board::{BoardSource, FlatBoardInput, flat_board};
 use crate::live_page::{StillPages, on_still_page};
@@ -29,6 +29,7 @@ use crate::picture_size::PictureSize;
 use crate::pictures::{CaptureOrder, ViewerUrl};
 use crate::stacked_page::{STACKED_BOARDS_FOLDER, StackedBoard, stacked_page};
 use crate::store::{ArtifactFileInput, Content, FileContent, LocalArtifactStore};
+use kangentic_app_access::PartError;
 
 pub const BOARDS_NOT_DRAWN: &str = "The boards could not be drawn. Try Publish again.";
 
@@ -225,7 +226,7 @@ impl PublishBuilder {
             } else {
                 None
             };
-            Ok::<_, ArtifactError>(match html {
+            Ok::<_, PartError>(match html {
                 Some(html) => {
                     let reporter = board_height_reporter("*", false);
                     let html = before_body_end(&String::from_utf8_lossy(&html), &reporter);

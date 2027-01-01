@@ -13,12 +13,12 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
 use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_artifacts::builds::ArtifactBuilds;
 use kangentic_artifacts::design_kit::{KitLocks, PageKit};
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::files::local::LocalDisk;
 use kangentic_artifacts::motion_steps::{MotionStep, MotionStepMiss, StepMissReason};
 use kangentic_artifacts::notes_relay::{RelayOutcome, RelayedNotes};
@@ -102,8 +102,8 @@ impl TaskLocks for NoLocks {
     }
 }
 
-fn plain_error(message: &str) -> ArtifactError {
-    ArtifactError::Failed(Caught::named("Error", message))
+fn plain_error(message: &str) -> PartError {
+    PartError::Failed(Caught::named("Error", message))
 }
 
 /// An index to write, and where the answer goes.
@@ -122,7 +122,7 @@ impl TaskArtifactIndex for TestIndex {
         &self,
         task_id: &str,
         summaries: &[LocalArtifactSummary],
-    ) -> Result<bool, ArtifactError> {
+    ) -> Result<bool, PartError> {
         let (answer, written) = mpsc::channel();
         let write = (self.0, task_id.to_owned(), summaries.to_vec(), answer);
         self.1.send(write).unwrap();
@@ -363,7 +363,7 @@ fn draw_error(fails: &Value) -> DrawError {
     match miss {
         Some("invalid") => DrawError::Selector(SelectorMiss::Invalid),
         Some(_) => DrawError::Selector(SelectorMiss::Missing),
-        None if fails["capture"].is_string() => DrawError::Capture(ArtifactError::Failed(
+        None if fails["capture"].is_string() => DrawError::Capture(PartError::Failed(
             Caught::named("PictureCaptureFailed", "The picture could not be drawn."),
         )),
         None => DrawError::Other(plain_error(fails["other"].as_str().unwrap())),
@@ -457,7 +457,7 @@ impl Pictures for World {
         &'a self,
         picture: &'a Arc<RgbaPicture>,
         purpose: PicturePurpose,
-    ) -> LocalBoxFuture<'a, Result<Vec<u8>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Vec<u8>, PartError>> {
         Box::pin(async move {
             let RgbaPicture { width, height, .. } = **picture;
             let purpose = match purpose {
@@ -475,7 +475,7 @@ impl Pictures for World {
         _: &'a Arc<RgbaPicture>,
         png: &'a [u8],
         over_link: bool,
-    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, PartError>> {
         Box::pin(async move {
             let png = String::from_utf8_lossy(png);
             self.note_wait(json!(["shown", png, over_link])).await;
@@ -487,7 +487,7 @@ impl Pictures for World {
         &'a self,
         frames: &'a [LabeledFrame],
         over_link: bool,
-    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, PartError>> {
         Box::pin(async move {
             let labels: Vec<&str> = frames.iter().map(|frame| frame.label.as_str()).collect();
             self.note_wait(json!(["shown-strip", labels, over_link]))
@@ -551,7 +551,7 @@ impl NoteRelay for World {
         _: &'a str,
         task: &'a Task,
         notes: RelayedNotes,
-    ) -> LocalBoxFuture<'a, Result<RelayOutcome, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<RelayOutcome, PartError>> {
         Box::pin(async move {
             let RelayedNotes {
                 artifact_id,
@@ -562,7 +562,7 @@ impl NoteRelay for World {
             self.note_wait(json!(["relay", task.id, relayed])).await;
             let answer: Value = self.part("relay");
             if let Some(refusal) = answer["refused"].as_str() {
-                return Err(ArtifactError::Refused(refusal.to_owned()));
+                return Err(PartError::Refused(refusal.to_owned()));
             }
             if let Some(error) = answer["failed"].as_str() {
                 return Err(plain_error(error));

@@ -10,9 +10,7 @@ use std::sync::Arc;
 use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
 use crate::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
 use crate::artifacts::design_note_id::note_id_of;
-use crate::artifacts::outside::{
-    BriefAbout, DesignDeliveries, ProjectDatabases, Sessions, Settings, WireframeBoard,
-};
+use crate::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};
 use async_trait::async_trait;
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, OptionFuture, join_all};
@@ -20,6 +18,7 @@ use kangentic_agent_launch::board_prompts::TaskSendTarget;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
+use kangentic_app_access::{PartError, ProjectDatabases, Sessions, Settings};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SentSessionMessageRepository;
 use kangentic_design_serve::join_design_lines;
@@ -38,7 +37,7 @@ use crate::answer_turns::{AnswerSend, AnswerTurns};
 use crate::builds::ArtifactBuilds;
 use crate::canvas_manifest_file::{listed_boards, newest_canvas_boards, wireframe_boards_of};
 use crate::delivery_order::DeliveryOrder;
-use crate::error::{ArtifactError, Result, refused};
+use crate::error::{Result, refused};
 use crate::messages::{
     MessageBrief, MessageFiles, MessageImage, OwnersInput, build_brief_message, build_edit_message,
     build_notes_message,
@@ -757,7 +756,7 @@ impl DesignDeliveries for ArtifactDeliveries {
         &self,
         project: &Project,
         task_id: &str,
-    ) -> Result<Vec<WireframeBoard>, ArtifactError> {
+    ) -> Result<Vec<WireframeBoard>, PartError> {
         let artifacts = &self.parts.artifacts;
         let store = artifacts.store(&artifacts.place_of(project))?;
         Ok(wireframe_boards_of(

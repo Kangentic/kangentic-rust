@@ -9,13 +9,14 @@ use futures_util::FutureExt;
 use futures_util::future::{join, ready};
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::board_prompts::PasteFailure;
+use kangentic_app_access::{PartError, Settings};
 use kangentic_artifacts::answer_turns::{AgentTurnEvent, AnswerTurns};
 use kangentic_artifacts::artifacts::design_agent_prompt::{
     DESIGN_AGENT_REMINDER, DesignAgentBriefs,
 };
 use kangentic_artifacts::artifacts::design_guide_delivery::DesignGuideDeliveries;
 use kangentic_artifacts::artifacts::design_note_id::note_id_of;
-use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, Settings};
+use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries};
 use kangentic_artifacts::builds::{ArtifactBuilds, BuildTurn};
 use kangentic_artifacts::canvas_manifest_file::canvas_manifest_file;
 use kangentic_artifacts::delivery::{
@@ -23,7 +24,7 @@ use kangentic_artifacts::delivery::{
 };
 use kangentic_artifacts::delivery_order::DeliveryOrder;
 use kangentic_artifacts::design_kit::{KitCapture, KitKey, PageKit, write_design_kit};
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::outside::{
     DeliveredFile, HeldFor, HeldMessages, PastedImages, ServeLines, SessionFile, SessionFileTarget,
     SessionFiles,
@@ -91,7 +92,7 @@ struct FakeHeld {
 impl HeldMessages for FakeHeld {
     fn hold(&self, held_for: &HeldFor, message: &str) -> Result<String> {
         if let Some(refusal) = *self.refusal.lock().unwrap() {
-            return Err(ArtifactError::Refused(refusal.to_owned()));
+            return Err(PartError::Refused(refusal.to_owned()));
         }
         let held = (held_for.clone(), message.to_owned());
         self.held.lock().unwrap().push(held);
@@ -1018,7 +1019,7 @@ async fn says_why_the_agent_did_not_take_a_paste() {
         .send(scope, notes("lost"), ArtifactNoteSender::Owner);
     let error = sending.await.unwrap_err();
     assert!(
-        matches!(&error, ArtifactError::Refused(text) if text == refusal),
+        matches!(&error, PartError::Refused(text) if text == refusal),
         "{error}"
     );
 }

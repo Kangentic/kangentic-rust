@@ -10,7 +10,7 @@ use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_automations::AutomationError;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_browser_sessions::lanes::OneShotError;
@@ -190,7 +190,7 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
             error.clone().into()
         } else if let Some(error) = error.downcast_ref::<PrError>() {
             caught_of_pull_request(error)
-        } else if let Some(error) = error.downcast_ref::<ArtifactError>() {
+        } else if let Some(error) = error.downcast_ref::<PartError>() {
             error.caught()
         } else if let Some(error) = error.downcast_ref::<CallError>() {
             ToolError::from(error.clone()).0

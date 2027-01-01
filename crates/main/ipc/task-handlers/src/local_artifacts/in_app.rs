@@ -7,13 +7,13 @@ use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_app_access::{PartError, ProjectDatabases};
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactRemoval, ArtifactScope};
 use kangentic_artifacts::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
-use kangentic_artifacts::artifacts::outside::ProjectDatabases;
 use kangentic_artifacts::delivery::{
     ArtifactDeliveries, DeliveryScope, DesignSession, DrawingFolder,
 };
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::originals::brought::{
     FileTransfer, OriginalInput, original_from_file, original_from_path,
 };
@@ -72,7 +72,7 @@ struct Staged {
 }
 
 /// The error as the original throws it.
-fn not_drawn(error: DrawError) -> ArtifactError {
+fn not_drawn(error: DrawError) -> PartError {
     match error {
         DrawError::Other(error) => error,
         DrawError::Capture(ref cause) => {
@@ -86,7 +86,7 @@ fn not_drawn(error: DrawError) -> ArtifactError {
             };
             Caught::new(facts, Some(cause.caught())).into()
         }
-        DrawError::Step(_) | DrawError::Selector(_) => ArtifactError::Refused(error.to_string()),
+        DrawError::Step(_) | DrawError::Selector(_) => PartError::Refused(error.to_string()),
     }
 }
 
