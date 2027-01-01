@@ -33,6 +33,8 @@ pub trait Guest {
     /// The id the core knows the page by, or `None` before it has one.
     fn id(&self) -> Option<i64>;
     fn focus(&self);
+    /// It is a window that lies over the app's page, so what the app draws over it is not seen.
+    fn is_own_window(&self) -> bool;
     /// Runs a script in the page, and answers with what it gives.
     fn run(&self, script: String) -> LocalBoxFuture<'static, Result<Value, CaughtError>>;
     /// What the page shows, as a PNG data URL: `captureGuestFrame`.
@@ -55,6 +57,8 @@ pub struct GuestPage {
     pub plugins: bool,
     /// `ALLOW_POPUPS_ATTRIBUTE`: it may ask for a window of its own.
     pub popups: bool,
+    /// Where it is a window over the app's page, the line of the Designer's sign shows through along its edge.
+    pub shows_edge: bool,
     pub test_id: &'static str,
     /// It is drawn. This comes before any event.
     pub onguest: Callback<Rc<dyn Guest>>,

@@ -290,6 +290,7 @@ pub fn LiveLinkPage(
             partition,
             plugins: false,
             popups: true,
+            shows_edge: designer_sign == Some(true),
             test_id: "artifact-live-link-webview",
             onguest,
             onevent,

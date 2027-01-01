@@ -381,6 +381,9 @@ pub trait ViewerCommands {
     fn set_view_only(&self, on: bool);
     /// Whether the Designer works, which the dots of the canvas say. The first after a load shows at once. Later ones fade.
     fn set_designer_working(&self, on: bool, reduce_motion: bool);
+    /// Whether the page draws the edge of that sign too. The app asks for it where the page is a window over the app's
+    /// own. It takes it away for the time of a picture, and the answer comes when it is off the screen.
+    fn set_designer_edge(&self, on: bool) -> impl Future<Output = bool>;
     /// A saved picture over the first board until the next version is drawn, or `None` to take it away.
     fn show_picture(&self, data_url: Option<String>);
     fn mark_places(&self) -> ViewerMarkPlaces;

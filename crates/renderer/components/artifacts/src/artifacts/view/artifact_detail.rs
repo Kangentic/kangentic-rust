@@ -132,6 +132,8 @@ struct DetailState {
     fit: Signal<Option<ViewerFit>>,
     places: Signal<Option<ViewerMarkPlaces>>,
     moving: Signal<bool>,
+    /// The canvas's page draws the edge of the Designer's sign.
+    page_draws_edge: Signal<bool>,
     mark_text: Signal<String>,
     editing: Signal<Option<EditedNote>>,
     /// Counts the marks, and each new one takes the keyboard to the note field.
@@ -466,6 +468,7 @@ impl Detail {
             ViewerSays::ToggleView => self.onshowagent.call(()),
             ViewerSays::ViewClick => self.timeline.keep(),
             ViewerSays::ViewKey(key) => self.timeline.on_key(key),
+            ViewerSays::DrawsEdge => put(self.state.page_draws_edge, true),
         }
     }
 
@@ -1065,6 +1068,7 @@ pub(super) fn ArtifactDetail(
         fit,
         places: use_signal(|| None),
         moving: use_signal(|| false),
+        page_draws_edge: use_signal(|| false),
         mark_text,
         editing,
         mark_count: use_signal(|| 0),
@@ -1336,6 +1340,7 @@ pub(super) fn ArtifactDetail(
         ThemeBase::Dark => ViewerTheme::Dark,
         ThemeBase::Light => ViewerTheme::Light,
     };
+    let has_canvas = shown.is_some();
     let canvas = match shown.clone() {
         None => rsx! {
             div { class: "flex flex-1 items-center justify-center px-6 text-center text-sm text-fg-muted",
@@ -1561,7 +1566,8 @@ pub(super) fn ArtifactDetail(
             onmounted: move |event| detail_element.keep(&event),
             class: "@container relative flex min-h-0 flex-1 flex-col",
             "data-artifact-detail": "true",
-            if showing {
+            // With no version there is no page, and then the edge is the app's again.
+            if showing && !(has_canvas && (state.page_draws_edge)()) {
                 DesignerEdge { working: designer_working }
             }
             FloatingRow { left: pill, right: corner }

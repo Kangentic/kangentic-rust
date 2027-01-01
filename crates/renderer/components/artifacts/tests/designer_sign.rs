@@ -13,9 +13,10 @@ use kangentic_ui_artifacts::artifacts::view::overview::canvas_dots::CANVAS_DOTS;
 const APP: &str = "../../kit/styles/app.css";
 const CANVAS_PAGE: &str = "../../artifact-page/page/viewer.css";
 
-/// The path of a `@source` holds the two letters that begin a comment.
+/// The path of a `@source` holds the two letters that begin a comment, so those lines go too.
 fn without_comments(css: &str) -> String {
-    let css = css.replace("**/*", "**");
+    let lines = css.lines().filter(|line| !line.starts_with("@source"));
+    let css = lines.collect::<Vec<_>>().join("\n");
     let mut parts = css.split("/*");
     let first = parts.next().unwrap_or_default().to_owned();
     parts.fold(first, |text, part| {
@@ -83,16 +84,75 @@ fn the_sign_breathes_and_fades_alike_on_both_pages() {
     let breathes = format!("designer-breathe {DESIGNER_BREATH_MS}ms ease-in-out infinite");
     let in_app = ".kng-designer-sign[data-breathes='true']::before";
     assert_eq!(declared(&app, in_app, "animation"), breathes);
-    let in_canvas = ".designer-dots[data-breathes]::before";
-    assert_eq!(declared(&canvas, in_canvas, "animation"), breathes);
+    for in_canvas in [
+        ".designer-dots[data-breathes]::before",
+        ".designer-edge[data-breathes] > div::before",
+    ] {
+        assert_eq!(declared(&canvas, in_canvas, "animation"), breathes);
+    }
 
     // That of the rule itself is the fade out. `[data-working]` makes it shorter for the fade in.
     let fades = format!("opacity {DESIGNER_FADE_OUT_MS}ms ease-out");
     assert_eq!(declared(&app, ".kng-designer-sign", "transition"), fades);
-    assert_eq!(declared(&canvas, ".designer-dots", "transition"), fades);
+    for in_canvas in [".designer-dots", ".designer-edge > div"] {
+        assert_eq!(declared(&canvas, in_canvas, "transition"), fades);
+    }
+    let faster = declared(
+        &app,
+        ".kng-designer-sign[data-working='true']",
+        "transition-duration",
+    );
+    for in_canvas in [
+        ".designer-dots[data-working]",
+        ".designer-edge[data-working] > div",
+    ] {
+        assert_eq!(declared(&canvas, in_canvas, "transition-duration"), faster);
+    }
 
     assert_eq!(breath_low(&app), "0.65");
     assert_eq!(breath_low(&canvas), "0.65");
+}
+
+/// An open canvas has the edge in its own page, and the overview has the app's. Somebody goes from one to the other in a turn.
+#[test]
+fn the_edge_looks_alike_on_both_pages() {
+    let (app, canvas) = (stylesheet(APP), stylesheet(CANVAS_PAGE));
+    let in_canvas = |selector: &str, property: &str| {
+        declared(&canvas, selector, property).replace("--designer-edge-accent", "--color-accent")
+    };
+    for (of_app, of_canvas, property) in [
+        (
+            ".kng-designer-edge",
+            ".designer-edge",
+            "--designer-edge-deep",
+        ),
+        (
+            ".kng-designer-edge::before",
+            ".designer-edge > .designer-edge-line::before",
+            "box-shadow",
+        ),
+        (
+            ".kng-designer-edge-over-light",
+            ".designer-edge > .designer-edge-over-light",
+            "mix-blend-mode",
+        ),
+        (
+            ".kng-designer-edge-over-light::before",
+            ".designer-edge > .designer-edge-over-light::before",
+            "inset",
+        ),
+        (
+            ".kng-designer-edge-over-light::before",
+            ".designer-edge > .designer-edge-over-light::before",
+            "box-shadow",
+        ),
+    ] {
+        assert_eq!(
+            in_canvas(of_canvas, property),
+            declared(&app, of_app, property),
+            "{of_canvas} {{ {property} }}"
+        );
+    }
 }
 
 #[test]

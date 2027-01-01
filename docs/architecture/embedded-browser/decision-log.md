@@ -652,7 +652,7 @@ Task #1517, 2026-12-22. A task's Design agent (the Designer) drove the task's on
 
 *The decision.* The Designer's page has a key of its own, `design-agent::<taskId>` (`crates/shared/domain/src/browser/owner.rs`). It is always hidden, never a pane. So the user, the task's agent and the Designer can each use a browser at once, and the Browser button and the globe mean the task's own.
 
-*This is the exception decision 39 said not to make, with its two objections answered.* *Shown:* the Artifacts badge already says that a Designer works on the task, so there is no second sign. *Closed:* the page closes itself. It is open only while a turn uses it, and no caller can ask for it, because the key comes from the session that calls.
+*This is the exception decision 39 said not to make, with its two objections answered.* *Shown:* the Artifacts badge already says that a Designer works on the task, so there is no second sign. The badge shows while the Artifacts view is closed. In an open view the canvas's edge in the accent color and the mark in the Designer's bar say it. *Closed:* the page closes itself. It is open only while a turn uses it, and no caller can ask for it, because the key comes from the session that calls.
 
 *Who reaches what.* `caller_may_reach_surface` (`crates/main/browser/sessions/src/registry/surface_reach.rs`) is one rule: a Designer's page answers only its Designer, and a Designer reaches only its own page. A call across it is refused as `foreign-surface`. `list_panes` hides a Designer's page from every other caller. A Designer's `close_pane` with `all` closes only its own page, and everyone else's skips it.
 

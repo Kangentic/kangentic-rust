@@ -1,6 +1,9 @@
 //! The sign on the canvas that the Designer works: an edge around it, and its dots in the accent color. 0.74.0 has
 //! none. It is `DesignerSign.tsx` of the desktop app after it.
 //!
+//! A canvas that is open is a window over this page, and its own page then draws both (`ViewerSays::DrawsEdge`).
+//! What is here is for the overview, for a page that has not come yet, and for the web demo, where a page is an element.
+//!
 //! Both change only their opacity, take no pointer and lie under the floating controls. One that is drawn while the
 //! Designer works already is there at once, because a transition does not run for what was not there before.
 
