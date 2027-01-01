@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{create_project, launch_page, run_id, settle_frames};
-use crate::board::create_task;
+use crate::board::{create_task, paste_picture};
 use crate::expect::{expect, poll};
 use crate::locator::{Click, Find, Locator, Role, pattern};
 use crate::page::Page;
@@ -130,20 +130,6 @@ fn is_taken(target: &Locator, more: &Value) -> bool {
 
 fn has(titles: &[String], wanted: &str) -> bool {
     titles.iter().any(|title| title == wanted)
-}
-
-/// Pastes a picture of one pixel into a description.
-#[track_caller]
-fn paste_picture(text: &Locator) {
-    text.evaluate(
-        "(field) => {
-          const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
-          const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
-          const clipboardData = new DataTransfer();
-          clipboardData.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
-          field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-        }",
-    );
 }
 
 impl App {

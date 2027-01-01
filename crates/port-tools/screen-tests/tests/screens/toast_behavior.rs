@@ -3,13 +3,13 @@
 //!
 //! One with a time has a line that runs down, and the pointer on it stops the time. One that stays has a button. A card about one thing
 //! opens it on a click. While a dialog, the settings or the search are open, only its X and Copy take a click, and the keyboard stays
-//! where it was. A press on a notice never closes what lies under it.
+//! where it was. A press on a notice closes no dialog, panel, window or picture under it.
 use serde_json::{Value, json};
 
 use crate::app::{
     create_project, launch_page, launch_seeded, open_app, open_settings, run_id, settle_frames,
 };
-use crate::board::{create_task, let_any_close_finish, toast_count_right_now};
+use crate::board::{create_task, let_any_close_finish, paste_picture, toast_count_right_now};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
 use crate::page::{Open, Page};
@@ -581,15 +581,7 @@ fn text_over_a_backdrop() {
 /// Pastes a picture of one pixel into a description and opens it at full size.
 #[track_caller]
 fn open_picture(page: &Page, description: &str) -> Locator {
-    page.get_by_test_id(description).evaluate(
-        "(element) => {
-          const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
-          const bytes = Uint8Array.from(atob(picture), (character) => character.charCodeAt(0));
-          const clipboardData = new DataTransfer();
-          clipboardData.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
-          element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-        }",
-    );
+    paste_picture(&page.get_by_test_id(description));
     page.get_by_test_id("attachment-open").click();
     let picture = page.get_by_test_id("attachment-preview-overlay");
     expect(&picture).to_be_visible();
@@ -620,6 +612,11 @@ fn text_over_a_picture() {
         page.mouse_up();
         settle_frames(&page, 2);
         assert!(picture.is_visible(), "a press that slipped off closed it");
+
+        // Only what lies around the picture closes it.
+        picture.locator("img").click();
+        settle_frames(&page, 2);
+        assert!(picture.is_visible(), "a click on the picture closed it");
 
         page.mouse_click(x, 200.0);
         expect(&picture).to_have_count(0);

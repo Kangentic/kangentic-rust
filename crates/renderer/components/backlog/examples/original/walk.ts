@@ -208,7 +208,14 @@ const settle = async () => {
 };
 
 const act = (stage: Stage, step: Step) => {
-  if ('click' in step) find(step.click).click();
+  if ('click' in step) {
+    const clicked = find(step.click);
+    // 0.74.0 closes a picture on the click, and the port on a press and a release, as the desktop app does since.
+    if (step.click === 'attachment-preview-overlay') {
+      for (const what of ['mousedown', 'mouseup']) clicked.dispatchEvent(new MouseEvent(what, { bubbles: true, cancelable: true }));
+    }
+    clicked.click();
+  }
   else if ('doubleClick' in step) find(step.doubleClick).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
   else if ('contextMenu' in step) {
     const { x, y, width, height } = find(step.contextMenu).getBoundingClientRect();
