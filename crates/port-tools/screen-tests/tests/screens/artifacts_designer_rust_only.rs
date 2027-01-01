@@ -6,9 +6,10 @@ use kangentic_browser_page::Media;
 use serde_json::{Value, json};
 
 use super::artifacts_view::{
-    AGENT_BAR, AGENT_BODY, BACK, CARD, FIELD, FIT_WIDTH, SENDING, SHOW_TIMELINE, SLIDER, TIMELINE,
-    TITLE_BAR, TOGGLE, VIEW, VIEWER, WINDOW, click, expect_attribute, expect_gone, expect_pressed,
-    expect_shown, expect_view_stands, expect_words, press_in_view, send_message,
+    AGENT_BAR, AGENT_BODY, BACK, CARD, FIELD, FIRST, FIT_WIDTH, LINKS, LIVE, LIVE_PAGE, OPENING,
+    SECOND, SENDING, SHOW_TIMELINE, SLIDER, TIMELINE, TITLE_BAR, TOGGLE, VIEW, VIEWER, WINDOW,
+    click, expect_attribute, expect_gone, expect_pressed, expect_shown, expect_view_stands,
+    expect_words, hold, link_card, live_page_says, plan, press_in_view, send_message,
 };
 use crate::app::fill;
 use crate::artifacts::{
@@ -31,6 +32,10 @@ pub const FILE: File = File::free(&[
         sign_of_the_designer,
     ),
     ("a task in a window of its own has the sign too", own_window),
+    (
+        "a link that opens has the sign, and the line of its live page is cut out of that page while the Designer works",
+        edge_on_a_link,
+    ),
     (
         "a project switched away from and back to mid-turn has the sign at once, and never fades it in",
         another_project_and_back,
@@ -885,6 +890,61 @@ fn own_window() {
     expect_attribute(&page, EDGE, "data-working", "true");
     expect(&bar_mark(&page)).to_have_attribute("data-mark", "agent-working");
     expect_gone(&page, BADGE);
+}
+
+/// A live page covers the canvas and the edge on it. It is another site's, so the app draws a line of its own and cuts the place of it
+/// out of that page's window.
+fn edge_on_a_link() {
+    let page = open_task(&json!({}), &[LINKS, &a_designer("thinking", true)]);
+    click(&page, TOGGLE);
+    hold(&page, FIRST);
+    link_card(&page, FIRST).click();
+    let opening = page.get_by_test_id(OPENING);
+    for part in [EDGE, DOTS] {
+        expect(&opening.get_by_test_id(part)).to_have_attribute("data-working", "true");
+    }
+    click(&page, BACK);
+
+    // The copy that is held back never ends. The other link cannot be opened, so its live page comes.
+    plan(&page, SECOND, &json!({ "unopened": true }));
+    link_card(&page, SECOND).click();
+    let edge = page.get_by_test_id(LIVE).get_by_test_id(EDGE);
+    expect(&edge).to_have_attribute("data-working", "true");
+    page.get_by_test_id(LIVE_PAGE)
+        .evaluate("(element) => { element.placed = (place) => { window.__livePlace = place; }; }");
+    live_page_says(
+        &page,
+        &json!([{ "name": "did-navigate" }, { "name": "dom-ready" }, { "name": "did-stop-loading" }]),
+    );
+    // Each side of the page that has a cut as thin as the line along all of it.
+    let sides = || {
+        page.evaluate_with(
+            "(live) => {
+              const place = window.__livePlace;
+              if (!place?.isShown) return 'hidden';
+              const box = document.querySelector(`[data-testid=\"${live}\"]`).getBoundingClientRect();
+              const near = (one, other) => Math.abs(one - other) < 1;
+              const across = place.cuts.filter(([x, , width, height]) => near(height, 2) && near(x, box.left) && near(width, box.width));
+              const down = place.cuts.filter(([, , width, height]) => near(width, 2) && height > box.height - 6);
+              return {
+                top: across.some(([, y]) => near(y, box.top)),
+                bottom: across.some(([, y]) => near(y + 2, box.bottom)),
+                left: down.some(([x]) => near(x, box.left)),
+                right: down.some(([x]) => near(x + 2, box.right)),
+              };
+            }",
+            LIVE_PAGE,
+        )
+    };
+    let all =
+        |is_cut: bool| json!({ "top": is_cut, "bottom": is_cut, "left": is_cut, "right": is_cut });
+    poll(sides).to_be(all(true));
+    // Once nobody works, the page is whole again.
+    set_activity(&page, DESIGNER, "idle");
+    expect(&edge).to_have_attribute("data-working", "false");
+    poll(sides).to_be(all(false));
+    set_activity(&page, DESIGNER, "thinking");
+    poll(sides).to_be(all(true));
 }
 
 /// What the app draws over a page that is a window is not seen. The app's page cannot tell that by itself, so a test says it.
