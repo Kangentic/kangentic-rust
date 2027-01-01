@@ -1025,6 +1025,7 @@ const REFUSE_UPDATES_OF: &str = "CREATE TRIGGER refuse BEFORE UPDATE OF";
 
 /// The Done that a task leaves is found before anything is waited for, so a project that closes meanwhile does not keep the
 /// start from being asked for. The clone opens the database again there, which its recorder refuses.
+// runs-here: every agent and terminal is a stand-in that writes down what it was asked.
 #[test]
 fn a_restore_names_the_done_it_found_before_the_worktree_was_made() {
     const DONE: &str = "00000000-0000-4000-8000-000000000007";
