@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures_util::future::BoxFuture;
+use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
@@ -37,6 +37,8 @@ use kangentic_git_worktrees::git::remote_worktree::{
     RemotePendingChanges, RemoteWorktreeAnswer, RemoteWorktreeBackend, RemoteWorktreeOwnership,
     RemoteWorktreeRemoval, WorktreeOwner,
 };
+use kangentic_git_worktrees::removal::removal_block::RemovalBlock;
+use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_git_worktrees::removal::worktree_removal::{
     WorktreeProcesses, WorktreeRemovalOptions,
 };
@@ -51,13 +53,18 @@ use kangentic_git_worktrees::worktree_manager::{
 };
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_shared_types::{PRState, Task, WorktreeSkipReason};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
+use super::bench::Bench;
 use super::cases;
+use super::world::FakeApp;
 use crate::agents::agent_spawn::CommitReads;
+use crate::app::Failure;
 use crate::cleanup::task_cleanup::outside::RemovableWorktrees;
-use crate::projects::project_folder_removal::{ProjectFolders, WorktreeFolders};
+use crate::projects::project_folder_removal::{
+    ProjectFolderRemoval, ProjectFolderRemover, ProjectFolders, WorktreeFolders,
+};
 use crate::worktrees::task_git::outside::{
     BranchPlace, LockRequest, SpareClaims, TaskWorktrees, Told, place_one_by_one,
 };
@@ -83,8 +90,10 @@ impl Telemetry for NoTelemetry {
 struct NoReports;
 
 impl ErrorReports for NoReports {
-    fn report_handled_error(&self, error: &Caught, _: ReportDetails) -> bool {
-        unreachable!("{error}")
+    fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
+        // A copy that stays is told at once, and the removal of the whole folder comes after it.
+        assert_eq!(details.tags["stage"], "removed_delete", "{error}");
+        true
     }
     fn is_shutting_down(&self) -> bool {
         false
@@ -855,6 +864,201 @@ fn the_folder_of_a_removed_project_is_there_until_it_is_deleted() {
     run(async { folders.remove(&folder, None).await }).unwrap();
     assert!(!folders.exists(&folder));
     assert_eq!(std::fs::read_to_string(&own).unwrap(), "mine");
+}
+
+/// The app's own folders, and nobody looks for a program that holds one.
+struct WithoutHolders(WorktreeFolders);
+
+impl ProjectFolders for WithoutHolders {
+    fn delete_removed_worktrees<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, bool> {
+        self.0.delete_removed_worktrees(project_path)
+    }
+
+    fn clear_links<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        tries: &'a RemoveWithRetryOptions,
+    ) -> LocalBoxFuture<'a, bool> {
+        self.0.clear_links(worktree_path, tries)
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        self.0.exists(path)
+    }
+
+    fn remove<'a>(
+        &'a self,
+        folder: &'a str,
+        signal: Option<&'a CancellationToken>,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        self.0.remove(folder, signal)
+    }
+
+    fn holder_tree<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, &'static str> {
+        Box::pin(async { "none" })
+    }
+
+    fn blocked_by<'a>(&'a self, error: &'a Failure) -> LocalBoxFuture<'a, RemovalBlock> {
+        self.0.blocked_by(error)
+    }
+}
+
+/// Takes every right to a folder away, and gives them back at the end, or the temp folder would stay.
+struct Denied(String);
+
+impl Denied {
+    fn new(folder: &str) -> Self {
+        let denied = Self(folder.to_owned());
+        denied.set(if cfg!(windows) {
+            "/inheritance:r"
+        } else {
+            "000"
+        });
+        denied
+    }
+
+    fn set(&self, rights: &str) {
+        let mut command = if cfg!(windows) {
+            let mut icacls = Command::new("icacls");
+            icacls.args([&self.0, rights]);
+            icacls
+        } else {
+            let mut chmod = Command::new("chmod");
+            chmod.args([rights, &self.0]);
+            chmod
+        };
+        assert!(command.output().unwrap().status.success(), "{rights}");
+    }
+}
+
+impl Drop for Denied {
+    fn drop(&mut self) {
+        self.set(if cfg!(windows) { "/reset" } else { "700" });
+    }
+}
+
+fn folders_of(project: &Project) -> WorktreeFolders {
+    let reaper = kangentic_git_core::process::zombie_reaper::ZombieReaper::new(
+        project.worktrees.git(),
+        std::process::id(),
+    );
+    WorktreeFolders {
+        worktrees: project.worktrees.clone(),
+        reaper: Arc::new(reaper),
+    }
+}
+
+/// Removes `.kangentic` of the project as the app does, and passes over the 30 seconds of tries. Whether the folder was
+/// left, and what was reported.
+fn remove_kangentic(project: &Project, worktree_paths: Vec<String>) -> (bool, Vec<Value>) {
+    let bench = Bench::new();
+    let fake = FakeApp::new(&bench, serde_json::from_value(json!({})).unwrap());
+    let remover = ProjectFolderRemover {
+        folders: Rc::new(WithoutHolders(folders_of(project))),
+        reports: fake.clone(),
+        app: fake,
+        timers: bench.timers.clone(),
+        platform: Platform::current(),
+    };
+    let removal = ProjectFolderRemoval {
+        project_path: project.path.clone(),
+        worktree_paths,
+        worktree_paths_listed: true,
+        reap_left_running: false,
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let left = runtime.block_on(remover.remove(&removal, None));
+    (left.is_some(), bench.events())
+}
+
+fn names_in(folder: &str) -> Vec<String> {
+    let mut names = SystemFiles.names_in(folder).unwrap();
+    names.sort_unstable();
+    names
+}
+
+/// One folder that nobody may enter used to keep the whole `.kangentic` of a deleted project.
+// runs-here: the only processes are git and the system's tool for rights, in a temp folder
+#[test]
+fn a_denied_folder_of_a_removed_project_keeps_nothing_beside_it() {
+    let project = Project::new();
+    let kangentic = Platform::current().join(&[&project.path, ".kangentic"]);
+    let at = |relative: &str| {
+        let parts = std::iter::once(kangentic.as_str()).chain(relative.split('/'));
+        Platform::current().join(&parts.collect::<Vec<_>>())
+    };
+    let write = |folder: &str, count: usize| {
+        std::fs::create_dir_all(at(folder)).unwrap();
+        for number in 0..count {
+            std::fs::write(at(&format!("{folder}/{number}.txt")), "x").unwrap();
+        }
+    };
+    let copy = "removed-worktrees/42-mabc123-0a1b2c";
+    write(&format!("{copy}/cache"), 1);
+    write(copy, 20);
+    write(&format!("{copy}/src"), 3);
+    write("worktrees/43/src", 12);
+    write("sessions", 12);
+    let denied = Denied::new(&at(&format!("{copy}/cache")));
+    if std::fs::read_dir(at(&format!("{copy}/cache"))).is_ok() {
+        // The administrator may read everything.
+        return;
+    }
+
+    let (is_left, events) = remove_kangentic(&project, vec![at("worktrees/43")]);
+
+    assert!(is_left);
+    assert_eq!(names_in(&kangentic), ["removed-worktrees"]);
+    assert_eq!(names_in(&at("removed-worktrees")), ["42-mabc123-0a1b2c"]);
+    assert_eq!(names_in(&at(copy)), ["cache"]);
+    let [report] = events.as_slice() else {
+        panic!("{events:?}");
+    };
+    assert_eq!(report[3]["step"], "delete_kangentic_folder");
+    assert_eq!(report[4]["blocked_by"], "no_access");
+    assert_eq!(report[4]["links_cleared"], "no");
+    drop(denied);
+    assert_eq!(names_in(&at(&format!("{copy}/cache"))), ["0.txt"]);
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn an_error_that_is_not_of_the_removal_says_nothing_of_what_kept_the_folder() {
+    let folders = folders_of(&Project::new());
+    let error: Failure = std::io::Error::other("another").into();
+    assert_eq!(folders.blocked_by(&error).await, RemovalBlock::Other);
+}
+
+/// A program works in the folder itself. All in it goes.
+// runs-here: the only process is git, in a temp folder
+#[cfg(windows)]
+#[test]
+fn a_held_folder_of_a_removed_project_is_left_empty() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const ALL_BUT_DELETE: u32 = 0x3;
+    let project = Project::new();
+    let kangentic = Platform::current().join(&[&project.path, ".kangentic"]);
+    std::fs::create_dir_all(format!(r"{kangentic}\sessions")).unwrap();
+    std::fs::write(format!(r"{kangentic}\sessions\1.txt"), "x").unwrap();
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(ALL_BUT_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(&kangentic)
+        .unwrap();
+
+    let (is_left, events) = remove_kangentic(&project, Vec::new());
+
+    assert!(is_left);
+    drop(held);
+    assert_eq!(names_in(&kangentic), [""; 0]);
+    assert_eq!(events[0][4]["blocked_by"], "held");
+    assert_eq!(events[0][4]["links_cleared"], "yes");
 }
 
 /// `readCommitsSince` for the recap of a start: the newest commits since a session ended, and how many older ones

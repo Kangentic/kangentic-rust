@@ -5,14 +5,17 @@
 //! disk from an install. Nothing is kept of it but the folder. The next open of the project goes on with it.
 //!
 //! [`Worktrees::delete_tree_without_following_links`] never enters a link. What a link in a removed worktree
-//! names can be the live code of a task that came back.
+//! names can be the live code of a task that came back. An entry that will not go keeps only itself and the folders
+//! around it. All else is deleted first.
 
 use std::collections::{HashMap, HashSet};
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, join_all};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::EntryKind;
@@ -23,9 +26,10 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::create::worktree_creation_registry::path_key;
-use crate::disk::{DiskResult, WorktreeDisk};
+use crate::disk::{DiskError, DiskResult, WorktreeDisk};
 use crate::error::WorktreeError;
 use crate::removal::link_check::is_link_entry;
+use crate::removal::removal_block::is_access_refusal;
 use crate::worktrees::{Worktrees, lock, random_hex};
 
 /// `REMOVED_WORKTREES_FOLDER`
@@ -39,6 +43,11 @@ const TRANSIENT_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_millis(200),
     Duration::from_millis(400),
 ];
+
+/// How many entries of one tree may use up their retries before each other one gets a single try. Else a folder of a
+/// thousand held files would take 700 ms for each. The entries of a batch go together, so the last one can be passed by
+/// seven.
+const MAX_LASTING_FAILURES_RETRIED: usize = 3;
 
 /// 2026-01-01. A name with an older "time" has a word there.
 const EARLIEST_ASIDE_TIME_MS: i64 = 1_767_225_600_000;
@@ -205,6 +214,45 @@ impl<Goes: Fn() -> bool + Send + Sync> DeletionWatch for While<Goes> {
     }
 }
 
+/// The delete of one tree: what it asks, and what it could not remove so far.
+struct Walk<'a> {
+    watch: &'a dyn DeletionWatch,
+    failure: Mutex<Option<DiskError>>,
+    /// The entries that failed through every retry.
+    lasting_failures: AtomicUsize,
+}
+
+impl Walk<'_> {
+    /// `recordFailure`: notes an entry that stays, and the rest still goes. The first one that is refused counts, or else
+    /// the first. A program lets go of what it holds, and a refusal does not end by itself.
+    fn record(&self, error: DiskError) {
+        let mut failure = lock(&self.failure);
+        let counts_more = failure.as_ref().is_none_or(|known| {
+            !is_access_refusal(known.code()) && is_access_refusal(error.code())
+        });
+        if counts_more {
+            *failure = Some(error);
+        }
+    }
+
+    /// The waits before each further try of an entry.
+    fn retry_delays(&self) -> &'static [Duration] {
+        if self.lasting_failures.load(Ordering::Relaxed) >= MAX_LASTING_FAILURES_RETRIED {
+            &[]
+        } else {
+            &TRANSIENT_RETRY_DELAYS
+        }
+    }
+}
+
+/// What came of emptying a folder.
+enum Emptied {
+    Whole,
+    /// Something in it would not go.
+    Partly,
+    Stopped,
+}
+
 /// `RemovedWorktreeDeletionPhase`
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -309,7 +357,11 @@ impl RunningDrain {
         let deletion = self
             .worktrees
             .delete_removed_worktree(project_path, &entry_path, &watch);
-        let outcome = deletion.await;
+        // A panic ends the delete of this copy, never of the ones after it. What it said is in the log already.
+        let outcome = AssertUnwindSafe(deletion)
+            .catch_unwind()
+            .await
+            .unwrap_or_else(|_| Err(WorktreeError::plain("The delete ended in a panic")));
         match &outcome {
             Ok(TreeDeletion::Deleted) => tracing::info!(
                 "[REMOVED-WORKTREES] Deleted {name}: {} entries in {}ms (waited {}ms for init scripts)",
@@ -319,9 +371,16 @@ impl RunningDrain {
             ),
             Ok(TreeDeletion::Stopped) => {}
             Err(error) => tracing::warn!(
-                "[REMOVED-WORKTREES] Could not delete {name} (code={}), will retry on next project open: {error}",
+                "[REMOVED-WORKTREES] Could not delete {name} (code={}), will try again later: {error}",
                 error.disk_code()
             ),
+        }
+        // No answer of the disk, so a later try ends the same.
+        if let Err(error) = &outcome
+            && error.disk_error().is_none()
+        {
+            self.worktrees
+                .report(error, "removed_entry", ReportLevel::Warning);
         }
         outcome.is_ok()
     }
@@ -407,9 +466,15 @@ impl Worktrees {
     }
 
     /// Removes one entry, again while another program holds it for a moment. One that is gone is removed.
-    async fn remove_entry(&self, path: &str, position: Position, remove: Remove) -> DiskResult<()> {
+    async fn remove_entry(
+        &self,
+        walk: &Walk<'_>,
+        path: &str,
+        position: Position,
+        remove: Remove,
+    ) -> DiskResult<()> {
         let platform = self.platform();
-        let mut delays = TRANSIENT_RETRY_DELAYS.iter();
+        let mut delays = walk.retry_delays().iter();
         loop {
             let target = path.to_owned();
             let removed = self
@@ -426,13 +491,21 @@ impl Worktrees {
             }
             match delays.next() {
                 Some(delay) => sleep(*delay).await,
-                None => return Err(error),
+                None => {
+                    walk.lasting_failures.fetch_add(1, Ordering::Relaxed);
+                    return Err(error);
+                }
             }
         }
     }
 
     /// `removeUnlessDirectory(entryPath, position)`: whether it was removed. A folder is not.
-    async fn remove_unless_directory(&self, path: &str, position: Position) -> DiskResult<bool> {
+    async fn remove_unless_directory(
+        &self,
+        walk: &Walk<'_>,
+        path: &str,
+        position: Position,
+    ) -> DiskResult<bool> {
         let platform = self.platform();
         let target = path.to_owned();
         let way = self
@@ -441,7 +514,7 @@ impl Worktrees {
         match way {
             Ok(None) => Ok(false),
             Ok(Some(remove)) => self
-                .remove_entry(path, position, remove)
+                .remove_entry(walk, path, position, remove)
                 .await
                 .map(|()| true),
             Err(error) if error.is("ENOENT") => Ok(true),
@@ -453,25 +526,21 @@ impl Worktrees {
     /// Deletes an entry of a folder. One that is a folder itself stays, and its path comes back.
     async fn delete_or_give_back(
         &self,
+        walk: &Walk<'_>,
         path: String,
-        watch: &dyn DeletionWatch,
     ) -> DiskResult<Option<String>> {
         if !self
-            .remove_unless_directory(&path, Position::Inside)
+            .remove_unless_directory(walk, &path, Position::Inside)
             .await?
         {
             return Ok(Some(path));
         }
-        watch.on_removed();
+        walk.watch.on_removed();
         Ok(None)
     }
 
-    /// `deleteDirectoryContents(directoryPath, deletion)`: false when it was told to stop.
-    fn delete_contents<'a>(
-        &'a self,
-        folder: String,
-        watch: &'a dyn DeletionWatch,
-    ) -> BoxFuture<'a, DiskResult<bool>> {
+    /// `deleteDirectoryContents(directoryPath, walk)`. An entry that will not go is noted, and the rest still goes.
+    fn delete_contents<'a>(&'a self, walk: &'a Walk<'_>, folder: String) -> BoxFuture<'a, Emptied> {
         Box::pin(async move {
             let platform = self.platform();
             let path = folder.clone();
@@ -480,44 +549,85 @@ impl Worktrees {
                 .await
             {
                 Ok(names) => names,
-                Err(error) if error.is("ENOENT") => return Ok(true),
-                Err(error) => return Err(error),
-            };
-            for batch in names.chunks(DELETE_BATCH_SIZE) {
-                if !watch.before_batch().await {
-                    return Ok(false);
+                Err(error) if error.is("ENOENT") => return Emptied::Whole,
+                Err(error) => {
+                    walk.record(error);
+                    return Emptied::Partly;
                 }
-                // Each one is waited for, so nothing of the batch still runs when this ends with an error.
+            };
+            let mut emptied = Emptied::Whole;
+            for batch in names.chunks(DELETE_BATCH_SIZE) {
+                if !walk.watch.before_batch().await {
+                    return Emptied::Stopped;
+                }
+                // Each one is waited for, so nothing of the batch still runs when this stops.
                 let entries = batch.iter().map(|name| platform.join(&[&folder, name]));
-                let outcomes = join_all(entries.map(|path| self.delete_or_give_back(path, watch)));
-                let folders: Vec<Option<String>> =
-                    outcomes.await.into_iter().collect::<DiskResult<_>>()?;
-                for folder in folders.into_iter().flatten() {
-                    if !self.delete_contents(folder.clone(), watch).await? {
-                        return Ok(false);
+                let outcomes = join_all(entries.map(|path| self.delete_or_give_back(walk, path)));
+                let mut folders = Vec::new();
+                for outcome in outcomes.await {
+                    match outcome {
+                        Ok(folder) => folders.extend(folder),
+                        Err(error) => {
+                            walk.record(error);
+                            emptied = Emptied::Partly;
+                        }
                     }
-                    self.remove_entry(&folder, Position::Inside, remove_directory)
-                        .await?;
-                    watch.on_removed();
+                }
+                for folder in folders {
+                    match self.delete_contents(walk, folder.clone()).await {
+                        Emptied::Stopped => return Emptied::Stopped,
+                        // It cannot go while something is in it, so nothing spends its retries on that.
+                        Emptied::Partly => emptied = Emptied::Partly,
+                        Emptied::Whole => {
+                            let removed = self
+                                .remove_entry(walk, &folder, Position::Inside, remove_directory)
+                                .await;
+                            match removed {
+                                Ok(()) => walk.watch.on_removed(),
+                                Err(error) => {
+                                    walk.record(error);
+                                    emptied = Emptied::Partly;
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            Ok(true)
+            emptied
         })
     }
 
     /// `deleteTreeWithoutFollowingLinks(rootPath, deletion)`: a folder and all in it. A link goes as a link.
+    ///
+    /// What will not go keeps only itself and the folders around it. Then this fails with the error of one such entry,
+    /// which names it: the first one that is refused, or else the first.
     pub(crate) async fn delete_tree_without_following_links(
         &self,
         root: &str,
         watch: &dyn DeletionWatch,
     ) -> DiskResult<TreeDeletion> {
-        if self.remove_unless_directory(root, Position::Root).await? {
+        let walk = Walk {
+            watch,
+            failure: Mutex::default(),
+            lasting_failures: AtomicUsize::new(0),
+        };
+        if self
+            .remove_unless_directory(&walk, root, Position::Root)
+            .await?
+        {
             return Ok(TreeDeletion::Deleted);
         }
-        if !self.delete_contents(root.to_owned(), watch).await? {
+        if matches!(
+            self.delete_contents(&walk, root.to_owned()).await,
+            Emptied::Stopped
+        ) {
             return Ok(TreeDeletion::Stopped);
         }
-        self.remove_entry(root, Position::Root, remove_directory)
+        let failure = lock(&walk.failure).take();
+        if let Some(error) = failure {
+            return Err(error);
+        }
+        self.remove_entry(&walk, root, Position::Root, remove_directory)
             .await?;
         Ok(TreeDeletion::Deleted)
     }
@@ -587,8 +697,8 @@ impl Worktrees {
         }
     }
 
-    /// `deleteRemovedWorktreesNow(projectPath)`, for a project that is deleted. True when something is left
-    /// that may hold a link, and then `.kangentic/` has to stay.
+    /// `deleteRemovedWorktreesNow(projectPath)`, for a project that is deleted, whose whole `.kangentic/` goes
+    /// next. True when something is left that may hold a link.
     pub async fn delete_removed_worktrees_now(&self, project_path: &str) -> bool {
         self.stop_removed_worktree_deletion(project_path).await;
         let platform = self.platform();
@@ -598,8 +708,15 @@ impl Worktrees {
             let watch = While(|| true);
             let deletion = self.delete_removed_worktree(project_path, &entry_path, &watch);
             if let Err(error) = deletion.await {
-                // Nothing tries this one again.
-                self.report(&error, "removed_delete", ReportLevel::Error);
+                // The removal of `.kangentic/` tries this one again, and reports as an error what stays then.
+                let blocked_by = self.removal_block_of(&error).await;
+                crate::error::report(
+                    self.git().worktree_reporter(),
+                    &error,
+                    &[("stage", "removed_delete")],
+                    &[("blocked_by", blocked_by.as_str())],
+                    ReportLevel::Warning,
+                );
                 tracing::warn!(
                     "[REMOVED-WORKTREES] Could not delete {name} (code={}): {error}",
                     error.disk_code()
@@ -771,6 +888,72 @@ mod tests {
         fn has(&self, name: &str) -> bool {
             self.folder.exists(&format!("{ASIDE}/{name}"))
         }
+
+        /// A copy `a` with a folder `denied`, a link, and more beside it than two batches hold.
+        fn with_a_folder_to_deny() -> Self {
+            let project = Self::new(&[]);
+            let write = |name: &str| project.folder.write(&format!("{ASIDE}/a/{name}"), "x");
+            write("nested/denied/inner.txt");
+            for number in 0..20 {
+                write(&format!("nested/{number}.txt"));
+            }
+            write("nested/later/deeper/last.txt");
+            write("after.txt");
+            let link = format!("{ASIDE}/a/nested/link");
+            make_link(&project.folder, "live", &link, LinkKind::Junction);
+            project
+        }
+
+        fn assert_only_the_denied_folder_is_left(&self) {
+            assert_eq!(self.folder.names_in(&format!("{ASIDE}/a")), ["nested"]);
+            assert_eq!(
+                self.folder.names_in(&format!("{ASIDE}/a/nested")),
+                ["denied"]
+            );
+        }
+
+        /// Deletes the copy `a`, and gives the error itself.
+        async fn delete_noting(&self, watch: &Noting) -> DiskResult<TreeDeletion> {
+            let path = self.folder.at(&format!("{ASIDE}/a"));
+            let worktrees = &self.fake.worktrees;
+            worktrees
+                .delete_tree_without_following_links(&path, watch)
+                .await
+        }
+    }
+
+    /// Counts what went, and stops after so many batches.
+    struct Noting {
+        removed: AtomicUsize,
+        batches_left: AtomicUsize,
+    }
+
+    impl Noting {
+        fn stopping_after(batches: usize) -> Self {
+            Self {
+                removed: AtomicUsize::new(0),
+                batches_left: AtomicUsize::new(batches),
+            }
+        }
+
+        fn endless() -> Self {
+            Self::stopping_after(usize::MAX)
+        }
+    }
+
+    impl DeletionWatch for Noting {
+        fn before_batch(&self) -> BoxFuture<'_, bool> {
+            let take_one = |left: usize| left.checked_sub(1);
+            let may_go = self
+                .batches_left
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, take_one)
+                .is_ok();
+            Box::pin(async move { may_go })
+        }
+
+        fn on_removed(&self) {
+            self.removed.fetch_add(1, Ordering::SeqCst);
+        }
     }
 
     impl Drop for Project {
@@ -864,7 +1047,7 @@ mod tests {
                 "INFO [REMOVED-WORKTREES] Waiting for init scripts to finish before deleting more of a",
                 deleted,
                 &format!(
-                    "WARN [REMOVED-WORKTREES] Could not delete b (code=ENAMETOOLONG), will retry on next project open: {refusal}"
+                    "WARN [REMOVED-WORKTREES] Could not delete b (code=ENAMETOOLONG), will try again later: {refusal}"
                 ),
             ]
         );
@@ -1043,8 +1226,12 @@ mod tests {
         });
         project.schedule();
         project.idle().await;
-        // The first is not walked again, though it would go now.
+        // The first is not walked again, though it would go now. Only the one file of it stayed.
         assert_eq!(project.left(), ["a"]);
+        assert_eq!(
+            project.folder.names_in(&format!("{ASIDE}/a/src")),
+            ["4.txt"]
+        );
         project.schedule();
         project.idle().await;
         assert_eq!(project.left(), [""; 0]);
@@ -1094,12 +1281,178 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn waits_for_the_whole_batch_before_it_fails() {
+    async fn a_file_that_stays_keeps_nothing_beside_it() {
         let project = Project::new(&["a"]);
         project.disk.fail_always("unlink", "0.txt", "ENAMETOOLONG");
         project.disk.fail_times("unlink", "1.txt", "EBUSY", 2);
         assert_eq!(project.delete("a").await, Err("ENAMETOOLONG".to_owned()));
-        assert!(!project.has("a/src/1.txt") && project.has("a/src/0.txt"));
+        assert_eq!(
+            project.folder.names_in(&format!("{ASIDE}/a/src")),
+            ["0.txt"]
+        );
+    }
+
+    /// On Windows it may be a link into the project, so nothing of it is touched.
+    #[tokio::test]
+    async fn a_denied_folder_stays_alone_and_is_named() {
+        let project = Project::with_a_folder_to_deny();
+        let (call, code) = if cfg!(windows) {
+            ("readlink", "EPERM")
+        } else {
+            ("scandir", "EACCES")
+        };
+        project.disk.fail_always(call, "denied", code);
+        let watch = Noting::endless();
+        let error = project.delete_noting(&watch).await.unwrap_err();
+        let denied = project.folder.at(&format!("{ASIDE}/a/nested/denied"));
+        assert_eq!(
+            (error.code(), error.syscall, &error.path),
+            (code, call, &denied)
+        );
+        project.assert_only_the_denied_folder_is_left();
+        assert!(project.has("a/nested/denied/inner.txt"));
+        for call in ["unlink", "chmod", "rmdir"] {
+            let calls = project.disk.calls(call);
+            assert!(
+                !calls.iter().any(|path| path.starts_with(&denied)),
+                "{call}"
+            );
+        }
+        assert_eq!(
+            project.disk.calls("scandir").contains(&denied),
+            !cfg!(windows)
+        );
+        // The folders around it cannot go, so nobody asks.
+        for around in ["a", "a/nested"] {
+            let path = project.folder.at(&format!("{ASIDE}/{around}"));
+            assert!(!project.disk.calls("rmdir").contains(&path), "{around}");
+        }
+        // The link, 22 files, and the folders `later` and `deeper`.
+        assert_eq!(watch.removed.load(Ordering::SeqCst), 25);
+    }
+
+    /// A folder without any right, as a user's computer had it. Its rights are not ours to change.
+    // runs-here: the only program is `icacls`, for a folder of its own.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_folder_windows_really_denies_stays_alone_with_its_rights() {
+        struct Denied(String);
+        impl Denied {
+            fn set(&self, rights: &str) {
+                let mut icacls = std::process::Command::new("icacls");
+                let done = icacls.args([&self.0, rights]).output().unwrap();
+                assert!(done.status.success(), "{rights}");
+            }
+        }
+        impl Drop for Denied {
+            fn drop(&mut self) {
+                self.set("/reset");
+            }
+        }
+        let project = Project::with_a_folder_to_deny();
+        let path = project.folder.at(&format!("{ASIDE}/a/nested/denied"));
+        let denied = Denied(path.clone());
+        denied.set("/inheritance:r");
+        let error = project.delete_noting(&Noting::endless()).await.unwrap_err();
+        // `lstat` still answers, and `readlink` is what says that nobody can tell.
+        assert_eq!(
+            (error.code(), error.syscall, &error.path),
+            ("EPERM", "readlink", &path)
+        );
+        project.assert_only_the_denied_folder_is_left();
+        assert!(std::fs::read_dir(&path).is_err());
+        drop(denied);
+        assert!(project.has("a/nested/denied/inner.txt"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_folder_that_will_not_go_keeps_no_later_one() {
+        let project = Project::new(&[]);
+        for number in 0..11 {
+            let name = format!("{ASIDE}/a/folder-{number}/inner.txt");
+            project.folder.write(&name, "x");
+        }
+        project.disk.fail_always("rmdir", "folder-0", "ENOTEMPTY");
+        assert_eq!(project.delete("a").await, Err("ENOTEMPTY".to_owned()));
+        assert_eq!(project.folder.names_in(&format!("{ASIDE}/a")), ["folder-0"]);
+    }
+
+    #[tokio::test]
+    async fn a_stop_after_a_failure_is_still_a_stop() {
+        let project = Project::new(&[]);
+        for number in 0..20 {
+            project
+                .folder
+                .write(&format!("{ASIDE}/a/{number}.txt"), "x");
+        }
+        project.disk.fail_times("unlink", ".txt", "ENAMETOOLONG", 1);
+        let stopped = project.delete_noting(&Noting::stopping_after(1)).await;
+        assert!(matches!(stopped, Ok(TreeDeletion::Stopped)));
+        assert_eq!(project.folder.names_in(&format!("{ASIDE}/a")).len(), 13);
+    }
+
+    /// A folder full of held files would take minutes.
+    #[tokio::test(start_paused = true)]
+    async fn a_held_file_gets_one_try_after_three_that_used_up_theirs() {
+        let project = Project::new(&[]);
+        for folder in ["a", "b", "c", "d", "e"] {
+            let name = format!("{ASIDE}/a/{folder}/held.txt");
+            project.folder.write(&name, "x");
+        }
+        project.disk.fail_always("unlink", "held.txt", "EBUSY");
+        assert_eq!(project.delete("a").await, Err("EBUSY".to_owned()));
+        let calls = project.disk.calls("unlink");
+        let tries: Vec<usize> = calls
+            .chunk_by(|one, next| one == next)
+            .map(<[String]>::len)
+            .collect();
+        assert_eq!(tries, [4, 4, 4, 1, 1]);
+    }
+
+    /// A program lets go of a held file. The refusal is what somebody has to hear of.
+    #[tokio::test(start_paused = true)]
+    async fn names_what_is_refused_before_what_is_held() {
+        let project = Project::new(&[]);
+        for name in [
+            "held.txt",
+            "deeper/refused-1/b.txt",
+            "deeper/last/refused-2/c.txt",
+        ] {
+            project.folder.write(&format!("{ASIDE}/a/{name}"), "x");
+        }
+        project.disk.fail_always("unlink", "held.txt", "EBUSY");
+        project.disk.fail_always("scandir", "refused-1", "EACCES");
+        project.disk.fail_always("scandir", "refused-2", "EACCES");
+        let first = project
+            .delete_noting(&Noting::endless())
+            .await
+            .unwrap_err()
+            .path;
+        let refused = project.disk.calls("scandir");
+        let refused = refused.iter().find(|path| path.contains("refused"));
+        assert_eq!(Some(&first), refused);
+        assert_eq!(project.disk.calls("unlink").len(), 4);
+    }
+
+    /// A fault of ours in one copy, not an answer of the disk.
+    #[tokio::test]
+    async fn a_panic_in_one_copy_is_reported_and_the_next_one_goes() {
+        let project = Project::new(&["a", "b"]);
+        project.disk.on("unlink", "3.txt", || panic!("a fault"));
+        project.schedule();
+        project.idle().await;
+        assert_eq!(project.left().len(), 1);
+        let reports = project.fake.reports.all();
+        assert!(
+            reports.len() == 1
+                && reports[0].starts_with("stage=removed_entry source=git_worktree")
+                && reports[0].ends_with(" warning"),
+            "{reports:?}"
+        );
+        project.schedule();
+        project.idle().await;
+        assert!(project.left().is_empty());
+        assert_eq!(project.fake.reports.all().len(), 1);
     }
 
     #[tokio::test(start_paused = true)]
@@ -1163,7 +1516,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_project_that_goes_keeps_its_folder_while_a_link_is_left() {
+    async fn a_project_that_goes_hears_of_a_link_that_is_left() {
         let project = Project::new(&["a", "b"]);
         let folder = project.folder.path();
         let now = || project.fake.worktrees.delete_removed_worktrees_now(&folder);
@@ -1175,7 +1528,15 @@ mod tests {
         assert!(now().await);
         assert_eq!(project.left(), ["a", "b"]);
         let reports = project.fake.reports.all();
-        assert!(reports[0].starts_with("stage=removed_delete source=git_worktree"));
+        // The same failure of both copies is one report.
+        assert_eq!(reports.len(), 1);
+        assert!(reports[0].contains("stage=removed_delete source=git_worktree"));
+        // The removal of the whole folder comes next, and reports what stays then.
+        assert!(reports[0].contains("blocked_by=other ") && reports[0].ends_with(" warning"));
+        for copy in ["a", "b"] {
+            let left = project.folder.names_in(&format!("{ASIDE}/{copy}/src"));
+            assert_eq!(left, ["link"]);
+        }
         project.disk.heal();
         // A file that stays leads nowhere.
         project.folder.write(&format!("{ASIDE}/c/held.txt"), "x");
@@ -1207,9 +1568,9 @@ mod tests {
         assert!(project.fake.reports.all().is_empty());
     }
 
-    /// What cannot be listed may hold a link.
+    /// What cannot be listed may hold a link. Nothing in it is known, so nothing in it goes.
     #[tokio::test]
-    async fn a_folder_that_cannot_be_listed_is_left_whole() {
+    async fn a_folder_of_copies_that_cannot_be_listed_may_hold_a_link() {
         let project = Project::new(&["a"]);
         let folder = project.folder.path();
         project

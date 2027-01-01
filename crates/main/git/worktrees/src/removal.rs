@@ -2,6 +2,7 @@
 
 pub(super) mod link_check;
 pub mod project_ownership;
+pub mod removal_block;
 pub(super) mod remove_folder_within_budget;
 pub mod removed_worktrees;
 pub mod rm_with_retry;

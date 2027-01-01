@@ -447,6 +447,36 @@ async fn a_link_that_will_not_come_out_stops_the_removal_before_anything_goes() 
     );
 }
 
+/// Git would go through it into the packages of the project.
+#[cfg(windows)]
+#[tokio::test]
+async fn git_is_never_asked_while_windows_will_not_say_what_node_modules_is() {
+    let project = Scripted::playing(|_| Said::Prints(String::new())).await;
+    let packages = project.fake.host_folder("project/node_modules/left-pad");
+    let link = format!(r"{}\node_modules", project.tree());
+    let modules = format!(r"{}\node_modules", project.project);
+    kangentic_agent_common::files::SystemFiles
+        .make_link(&modules, &link, LinkKind::Junction)
+        .unwrap();
+    project.disk.call_a_link_a_folder(true);
+    project
+        .disk
+        .fail_always("readlink", "node_modules", "EPERM");
+    assert!(!project.remove(&fast()).await);
+    let asked = project.remote.asked();
+    assert!(
+        asked.iter().all(|line| !line.contains("worktree remove")),
+        "{asked:?}"
+    );
+    assert!(project.is_there() && std::fs::symlink_metadata(&link).is_ok());
+    assert!(std::fs::exists(&packages).unwrap());
+    let reports = project.fake.reports.all();
+    assert!(
+        reports.iter().any(|report| report.contains("refused=true")),
+        "{reports:?}"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn what_git_refuses_is_removed_by_hand_and_pruned() {
     let project = Scripted::new().await;
@@ -604,8 +634,7 @@ async fn reports_what_would_not_go_who_asked_and_who_holds_it() {
         "caller=done_retry_final",
         "path_class=root",
         " syscall=rmdir",
-        "reaped=none",
-        "stayed_for=5-30m",
+        "reaped=none blocked_by=no_delete stayed_for=5-30m",
         &format!("platform={}", platform.as_str()),
     ] {
         assert!(report.contains(part), "{part} is not in {report}");
@@ -663,6 +692,8 @@ async fn a_busy_folder_nobody_holds_is_counted_while_another_try_follows() {
         ),
         (WorktreeRemovalCaller::StartupRetry, Vec::new(), is_windows),
         (WorktreeRemovalCaller::DoneRetryFinal, Vec::new(), false),
+        // The rest of the delete tries this folder again, and reports as an error what stays then.
+        (WorktreeRemovalCaller::ProjectDelete, Vec::new(), false),
         (
             WorktreeRemovalCaller::DoneFallback,
             vec![holder(false)],
@@ -677,7 +708,11 @@ async fn a_busy_folder_nobody_holds_is_counted_while_another_try_follows() {
         assert_eq!(counted.len(), usize::from(is_counted), "{caller:?}");
         let reports = project.fake.reports.all();
         assert_eq!(reports.len(), usize::from(!is_counted), "{caller:?}");
-        assert!(reports.iter().all(|report| report.ends_with(" warning")));
+        assert!(
+            reports
+                .iter()
+                .all(|report| report.contains(" blocked_by=held") && report.ends_with(" warning"))
+        );
         assert!(
             counted
                 .iter()
