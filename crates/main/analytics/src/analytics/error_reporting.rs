@@ -185,6 +185,8 @@ pub struct ReportedApp {
     pub executable_path: String,
     pub version: String,
     pub is_packaged: bool,
+    /// Whether this build reports when no switch is set. Only a release does.
+    pub on_by_default: bool,
     pub home_directory: String,
     /// `HARD_SHUTDOWN_DEADLINE_MS`
     pub hard_shutdown_deadline_ms: i64,
@@ -317,7 +319,7 @@ impl ErrorReporting {
     ) {
         let Inner { app, sink, .. } = &*self.0;
         self.state().previous_run = previous_run;
-        let is_on = resolve_error_reporting_enabled(telemetry, error_reporting, app.is_packaged);
+        let is_on = resolve_error_reporting_enabled(telemetry, error_reporting, app.on_by_default);
         if !sink.has_destination() || !is_on {
             return;
         }

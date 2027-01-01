@@ -4,7 +4,7 @@ use std::error::Error;
 use std::rc::Rc;
 use std::time::Duration;
 
-use kangentic_database::is_busy;
+use kangentic_database::is_busy_below;
 use kangentic_ipc_task_lifecycle::agents::plan_exit_target::plan_exit_target_for;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 
@@ -38,18 +38,6 @@ enum Verdict {
     Superseded,
 }
 
-/// `isSqliteBusy`: another connection had the database, somewhere below what failed.
-fn is_sqlite_busy(error: &(dyn Error + 'static)) -> bool {
-    let mut cause = Some(error);
-    while let Some(error) = cause {
-        if error.downcast_ref().is_some_and(is_busy) {
-            return true;
-        }
-        cause = error.source();
-    }
-    false
-}
-
 impl AppSessions {
     /// `plan-exit`
     pub(super) fn plan_exited(self: &Rc<Self>, session_id: &str) {
@@ -72,7 +60,7 @@ impl AppSessions {
                     let (title, target) = (&planned.task_title, &planned.target_name);
                     tracing::info!("[plan-exit] Auto-moved \"{title}\" -> \"{target}\"");
                 }
-                Err(error) if is_sqlite_busy(&*error) => {
+                Err(error) if is_busy_below(&*error) => {
                     tracing::warn!("[plan-exit] Auto-move found the database busy, retrying once");
                     app.retry_plan_exit_later(planned, error);
                 }

@@ -23,7 +23,8 @@ pub struct AnalyticsEnvironment {
     pub telemetry: Option<String>,
     /// `KANGENTIC_UMAMI_URL`.
     pub umami_url: Option<String>,
-    pub is_packaged: bool,
+    /// Whether this build counts when nothing is set. Only a release does.
+    pub on_by_default: bool,
 }
 
 /// What is known about the app once its window system is up.
@@ -82,7 +83,7 @@ impl Analytics {
         match self.environment.telemetry.as_deref() {
             Some("0" | "false") => false,
             Some("1" | "true") => true,
-            _ => self.environment.is_packaged,
+            _ => self.environment.on_by_default,
         }
     }
 

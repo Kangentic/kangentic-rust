@@ -106,6 +106,15 @@ fingerprint ends in `warning`, so the two never share a group.
 - **The library for vectors that came late.** When it was loaded in the end, search by meaning works and the report is a warning. Each code is sent once in a
   run for this and once for a load that failed for good. Otherwise the first would silence the second after a restart of the worker. The library is part of
   the program here, so it never comes late and the worker of this app sends no such report. The app would take one.
+- **The size of a terminal.** The app keeps it for the next start of the session. A write that finds the database busy is tried once more after 750 ms, and that try
+  waits 100 ms for the lock. A newer size takes the place of the one that waits. A second failure is one warning with the code `SQLITE_BUSY`. Any other failure of the machine is a
+  warning at once, and wrong SQL an error (`level_of_background_write` in `crates/main/ipc/task-handlers/src/app.rs`).
+- **What a running session has used.** It is written every 45 seconds, so the next one has the same figures. In 0.74.0 each failure that came from the
+  database was a warning. Here wrong SQL is an error, because it fails every time.
+
+**An answer with nothing in it is no report at all.** When `gh` or `az` ends well and prints nothing where JSON should be, the app says that it answered with nothing
+and keeps the link to the pull request. Text that is there and cannot be read is still reported (`is_empty_cli_answer` in
+`crates/main/boards/shared/src/shared/unclassified_defect.rs`).
 
 A project's database that would not open adds the tag `db_file_exists`. `no` means that the file was gone, or in a folder the worker may not read. `yes` means that it was there, and
 it or a file beside it would not open. The worker only looks whether it is there. To open and close it once more would drop the worker's locks on macOS and Linux.
@@ -164,8 +173,9 @@ A run sends 100 reports. After them comes one that says how many more there were
 ## Switches
 
 Nothing is sent, and no hook, folder or dump is made, unless the build was given an address. `KANGENTIC_TELEMETRY=0` and
-`KANGENTIC_ERROR_REPORTING=0` turn all of it off, and what already waited is deleted. As in 0.74.0 a build that is no release reports only with
-`KANGENTIC_ERROR_REPORTING=1`.
+`KANGENTIC_ERROR_REPORTING=0` turn all of it off, and what already waited is deleted. A build that is no release reports only with
+`KANGENTIC_ERROR_REPORTING=1`. A release is what the release workflow built with the released names (`is_release` in `crates/main/crash-reports/src/release.rs`).
+In 0.74.0 every packaged copy was one, also one that somebody built for themselves. The same answer puts `production` or `development` on a report.
 
 Whoever builds a release gives the address in `KANGENTIC_ERROR_REPORT_ADDRESS`. `package` adds the commit by itself. An empty address is none. With a
 wrong one `package` fails before it builds. With an address it also fails when the page was built without its number, because nobody could find the

@@ -162,6 +162,18 @@ pub trait Reports {
         tags: FixedTags<'_>,
         detail_tags: FixedTags<'_>,
     );
+
+    /// The same as a warning, for what the machine refused and the app makes good by itself. Whoever knows no levels takes it
+    /// as any other failure.
+    fn report_warning(
+        &self,
+        source: &'static str,
+        error: &(dyn Error + 'static),
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    ) {
+        self.report(source, error, tags, detail_tags);
+    }
 }
 
 /// What a report says of an error that another part of the app gave.

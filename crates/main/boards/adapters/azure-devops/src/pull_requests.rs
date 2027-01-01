@@ -12,7 +12,7 @@ use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::outside::CommandOutput;
 use kangentic_boards_shared::shared::unclassified_defect::{
     PrLookupCaller, PrReadProvider, PrReadRun, exec_failure_without_command_line,
-    report_unclassified_defect, start_pr_read_run,
+    is_empty_cli_answer, report_unclassified_defect, start_pr_read_run,
 };
 use kangentic_shared_domain::js::{encode_uri_component, is_digits, trim};
 use regex::Regex;
@@ -247,6 +247,9 @@ impl AzureDevOpsClient {
         output: Option<&str>,
         run: PrReadRun,
     ) -> Result<(), BoardError> {
+        if is_empty_cli_answer(error, output) {
+            return Err(failures::transient(failures::OUTPUT_EMPTY));
+        }
         let reports = &*self.parts.reports;
         if report_unclassified_defect(
             reports,

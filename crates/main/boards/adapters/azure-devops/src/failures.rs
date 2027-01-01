@@ -11,6 +11,7 @@ use crate::js::{ANY, pattern};
 
 pub(super) const OUTPUT_UNREADABLE: &str =
     "The Azure DevOps CLI answered with output Kangentic could not read. Try again.";
+pub(super) const OUTPUT_EMPTY: &str = "The Azure DevOps CLI answered with nothing. Try again.";
 /// The code of a work item that is not there.
 const WORK_ITEM_NOT_FOUND: &str = "TF401232";
 /// The code of a project that is not there.

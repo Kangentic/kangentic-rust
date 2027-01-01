@@ -62,7 +62,7 @@ use crate::desk::Desk;
 use crate::git::NoUsage;
 use crate::outside::Log;
 use crate::pty::live::LiveAgents;
-use crate::shared::{MainPage, OnTheDesk, Shared};
+use crate::shared::{Facts, MainPage, OnTheDesk, Shared};
 use crate::transition_engine::parts::Sides;
 use crate::workflows::WorkflowsLater;
 use kangentic_window_link::WindowCall;
@@ -222,7 +222,9 @@ fn session_parts(
                     history.record_grid(session_id, grid);
                 }),
                 reports: shared.reports.clone(),
+                facts: Rc::new(Facts),
                 background: Rc::new(OnTheDesk),
+                timers: Rc::clone(&desk.timers),
             }),
             paths: Rc::new(TranscriptPaths::new(
                 running.clone(),

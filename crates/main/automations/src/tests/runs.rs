@@ -18,7 +18,7 @@ use kangentic_agent_common::shared::abort_utils::{AbortError, is_abort_error};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
 use kangentic_database::project_in_memory_of_0_74_0;
 use kangentic_db_repositories::{AutomationRunRepository, RepositoryError};
 use kangentic_remote_hosts::files::host_script::{HostScriptResult, HostScriptRun};
@@ -1055,11 +1055,12 @@ fn a_notice_goes_to_the_desktop_and_then_to_the_phones() {
 }
 
 #[derive(Default)]
-struct SentReports(Mutex<Vec<(String, Value)>>);
+struct SentReports(Mutex<Vec<(String, Value)>>, Mutex<Vec<ReportLevel>>);
 
 impl ErrorReports for SentReports {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
         let report = (error.to_string(), json!(details.tags));
+        self.1.lock().unwrap().push(details.level);
         self.0.lock().unwrap().push(report);
         true
     }
@@ -1075,6 +1076,18 @@ impl ErrorFacts for PlainFacts {
     fn caught(&self, error: &(dyn Error + 'static)) -> Caught {
         Caught::named("Error", &error.to_string())
     }
+}
+
+#[test]
+fn what_the_machine_refused_goes_out_as_a_warning() {
+    let sent = Arc::new(SentReports::default());
+    let reports = ChokepointReports::new(sent.clone(), Rc::new(PlainFacts));
+    let tags = [("step", "pty_grid_write")];
+    reports.report_warning("handler_step", &*Failure::from("busy"), &tags, &[]);
+    let tags = [("step", "another")];
+    reports.report("handler_step", &*Failure::from("busy"), &tags, &[]);
+    let levels = [ReportLevel::Warning, ReportLevel::Error];
+    assert_eq!(*sent.1.lock().unwrap(), levels);
 }
 
 /// The titles are those of `automation-runner-report-behavior.test.ts`: only a defect is sent, and once.

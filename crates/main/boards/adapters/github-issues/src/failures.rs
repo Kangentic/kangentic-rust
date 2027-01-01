@@ -10,6 +10,7 @@ use crate::js::{NOT_SPACE, pattern, trim};
 pub(super) const NOT_INSTALLED: &str = "gh CLI not found. Install it from https://cli.github.com";
 pub(super) const OUTPUT_UNREADABLE: &str =
     "The GitHub CLI answered with output Kangentic could not read. Try again.";
+pub(super) const OUTPUT_EMPTY: &str = "The GitHub CLI answered with nothing. Try again.";
 
 /// `GhUnavailableError`: `gh` is missing, not signed in, or cannot be used here.
 pub(super) fn unavailable(message: impl Into<String>) -> BoardError {

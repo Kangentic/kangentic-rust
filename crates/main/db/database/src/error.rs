@@ -1,6 +1,7 @@
 //! What can go wrong with a database, in the words and codes the app uses.
 
 use std::borrow::Cow;
+use std::error::Error;
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -84,6 +85,19 @@ impl fmt::Display for Differences {
 #[must_use]
 pub fn is_busy(error: &rusqlite::Error) -> bool {
     extended_code(error) == Some(ffi::SQLITE_BUSY)
+}
+
+/// [`is_busy`] for an error that may only have it as its cause, or as the cause of that one.
+#[must_use]
+pub fn is_busy_below(error: &(dyn Error + 'static)) -> bool {
+    let mut cause = Some(error);
+    while let Some(error) = cause {
+        if error.downcast_ref().is_some_and(is_busy) {
+            return true;
+        }
+        cause = error.source();
+    }
+    false
 }
 
 /// Whether a code of [`sqlite_code`] says that our statement was wrong: SQL that is, or a row a constraint
@@ -196,6 +210,18 @@ mod tests {
         assert!(!is_busy(&failure(517)));
         assert!(!is_busy(&failure(261)));
         assert!(!is_busy(&failure(6)));
+    }
+
+    #[test]
+    fn a_lock_is_found_below_the_error_that_tells_of_it() {
+        let told = |code| DatabaseError::Folder {
+            path: PathBuf::from("data"),
+            source: io::Error::other(DatabaseError::from(failure(code))),
+        };
+        assert!(is_busy_below(&failure(5)));
+        assert!(is_busy_below(&DatabaseError::from(failure(5))));
+        assert!(!is_busy_below(&DatabaseError::from(failure(517))));
+        assert!(!is_busy_below(&told(10)));
     }
 
     #[test]

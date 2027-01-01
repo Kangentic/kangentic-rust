@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_analytics::analytics::handled_report::{
-    ChokepointDetails, ChokepointReporter, ErrorReports,
+    ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
 use kangentic_analytics::analytics::{caught::Caught, run_state::Tags};
 
@@ -48,15 +48,13 @@ impl ChokepointReports {
             None => self.facts.caught(error),
         }
     }
-}
 
-impl Reports for ChokepointReports {
-    fn report(
+    fn report_at(
         &self,
+        level: ReportLevel,
         source: &'static str,
         error: &(dyn Error + 'static),
-        tags: FixedTags<'_>,
-        detail_tags: FixedTags<'_>,
+        [tags, detail_tags]: [FixedTags<'_>; 2],
     ) {
         let reporter = {
             let mut reporters = self.reporters.borrow_mut();
@@ -71,9 +69,32 @@ impl Reports for ChokepointReports {
         let details = ChokepointDetails {
             tags: owned(tags),
             detail_tags: owned(detail_tags),
+            level,
             ..ChokepointDetails::default()
         };
         reporter.report(&self.caught(error), details);
+    }
+}
+
+impl Reports for ChokepointReports {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &(dyn Error + 'static),
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    ) {
+        self.report_at(ReportLevel::Error, source, error, [tags, detail_tags]);
+    }
+
+    fn report_warning(
+        &self,
+        source: &'static str,
+        error: &(dyn Error + 'static),
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    ) {
+        self.report_at(ReportLevel::Warning, source, error, [tags, detail_tags]);
     }
 }
 

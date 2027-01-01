@@ -95,7 +95,8 @@ pub struct Setup {
     pub address: String,
     pub app_name: String,
     pub build: Build,
-    pub is_packaged: bool,
+    /// A build that somebody else made is `development`, so its failures do not stand beside those of a release.
+    pub is_release: bool,
     pub system: System,
     /// When this run started, in milliseconds since 1970.
     pub started_at: i64,
@@ -225,7 +226,7 @@ impl Sender {
     fn try_start(&self) -> Result<(), SenderError> {
         let Inner { setup, address, .. } = &*self.0;
         let (queue, work) = mpsc::sync_channel(MOST_WAITING);
-        let environment = if setup.is_packaged {
+        let environment = if setup.is_release {
             "production"
         } else {
             "development"

@@ -161,6 +161,7 @@ struct App {
     platform: Platform,
     executable_path: String,
     is_packaged: bool,
+    on_by_default: bool,
     home_directory: &'static str,
     surroundings: FakeSurroundings,
     has_destination: bool,
@@ -172,6 +173,7 @@ impl Default for App {
             platform: Platform::Windows,
             executable_path: "C:\\Programs\\Kangentic\\Kangentic.exe".to_owned(),
             is_packaged: true,
+            on_by_default: true,
             home_directory: "C:\\Users\\dev",
             surroundings: FakeSurroundings::default(),
             has_destination: true,
@@ -210,6 +212,7 @@ impl App {
             executable_path: self.executable_path,
             version: "0.39.0".to_owned(),
             is_packaged: self.is_packaged,
+            on_by_default: self.on_by_default,
             home_directory: self.home_directory.to_owned(),
             hard_shutdown_deadline_ms: DEADLINE,
             sqlite_busy_report_delay: Duration::from_millis(
@@ -311,8 +314,9 @@ async fn nothing_leaves_when_reporting_is_off() {
         has_destination: false,
         ..App::default()
     };
+    // Packaged, as a copy is that somebody built for themselves.
     let from_source = App {
-        is_packaged: false,
+        on_by_default: false,
         ..App::default()
     };
     for (app, telemetry, reporting) in [

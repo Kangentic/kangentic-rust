@@ -1,8 +1,11 @@
 //! The real parts behind the messages about sessions that have more to do than to hand a call on.
 
+use std::error::Error;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_automations::app::ErrorFacts;
 use kangentic_ipc_task_handlers::app::{SessionManager, TaskSessions};
 use kangentic_ipc_task_handlers::sessions::session_grid_persistence::{
     TerminalGridParts, TerminalGrids,
@@ -65,6 +68,15 @@ impl SessionManager for FakeApp {
 
     fn end_ready_shells(&self, _: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         unreachable!()
+    }
+}
+
+/// No size is written here, so none fails.
+struct NoFailures;
+
+impl ErrorFacts for NoFailures {
+    fn caught(&self, error: &(dyn Error + 'static)) -> Caught {
+        unreachable!("{error}")
     }
 }
 
@@ -131,7 +143,9 @@ fn the_conversation_path_a_hook_tells_is_written_for_its_session() {
                 repos: fake.repos(),
                 record_command_terminal: Rc::new(|_: &str, _| {}),
                 reports: fake.clone(),
+                facts: Rc::new(NoFailures),
                 background: bench.clone(),
+                timers: bench.timers.clone(),
             }),
             paths: Rc::new(TranscriptPaths::new(
                 fake.clone(),

@@ -49,6 +49,7 @@ mod stale_worktrees;
 mod start_world;
 mod target_actions;
 mod task_move;
+mod terminal_sizes;
 mod windows;
 #[expect(dead_code, reason = "the tests of the agents' tools use more of it")]
 #[path = "../../../agent/commands/src/tests/workflow_app.rs"]

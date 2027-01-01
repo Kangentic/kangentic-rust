@@ -12,6 +12,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 /** What reads the switch, what tells of it, and this file. */
 const MAY_NAME_IT = [
   RELEASE_WORKFLOW_PATH,
+  'crates/main/crash-reports/src/release.rs',
   'crates/main/program/build.rs',
   'crates/main/program/src/identity/choice.rs',
   'docs/releases/releasing.md',

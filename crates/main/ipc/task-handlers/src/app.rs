@@ -5,6 +5,10 @@ use futures_util::StreamExt as _;
 use futures_util::future::{LocalBoxFuture, ready};
 use futures_util::stream::FuturesUnordered;
 pub use kangentic_activity_tracking::Timers;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::handled_report::{ReportLevel, is_environment_failure};
+use kangentic_database::is_statement_defect;
+use kangentic_error_reporting::handled_error_copy::error_code_of;
 pub use kangentic_ipc_task_lifecycle::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, McpConnection, OpenProject, Reports,
     SessionPathContext, Sessions, ToolServer,
@@ -28,6 +32,17 @@ pub use kangentic_workflows::service::service_app::{Held, PauseOutcome};
 /// `if (value)`, for a text: one that is there and not empty.
 pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
+}
+
+/// How much a write in the background matters that failed. Nobody sees one that the machine refused, and the next one writes the
+/// same. Wrong SQL is refused each time.
+pub(crate) fn level_of_background_write(error: &Caught) -> ReportLevel {
+    let is_ours = error_code_of(error.error()).is_some_and(is_statement_defect);
+    if is_environment_failure(error) && !is_ours {
+        ReportLevel::Warning
+    } else {
+        ReportLevel::Error
+    }
 }
 
 /// What a project gives its agents, as a start reads it.
