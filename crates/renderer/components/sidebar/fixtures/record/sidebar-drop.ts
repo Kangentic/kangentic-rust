@@ -34,7 +34,7 @@ const grouped = (list: List) => {
 };
 const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
 
-const usual: List = {
+export const usual: List = {
   projects: [['a1', 'A', 0], ['a2', 'A', 1], ['b1', 'B', 2], ['b2', 'B', 3], ['u1', null, 4], ['u2', null, 5]],
   groups: [['A', 0], ['B', 1], ['E', 2]],
 };
@@ -60,34 +60,41 @@ const targets: SidebarDropTarget[] = [
   ...(['before', 'after'] as const).flatMap((side) => all.flatMap((anchorId) => ['A', 'B', 'ungrouped'].map((container): SidebarDropTarget => ({ container, anchorId, side })))),
 ];
 
+/** What can be dropped on: its top, or its top and its height. */
+type Places = Record<string, number | [number, number]>;
 /** The rect of a row of 200 by 40, or of another height. */
 const rect = (top: number, height = 40) => ({ top, bottom: top + height, height, left: 0, right: 200, width: 200 });
-type Step =
+export type Step =
   | ['start', string]
   /** The row, its top when it was picked up, its top now, and the row it is over with that one's top. */
   | ['move' | 'end', string, number | null, number | null, string | null, number]
-  /** The top of the dragged row, and the top of each target. */
-  | ['collide', number, Record<string, number>]
+  /** The top of what is dragged, each target, and its height where its block is higher than its row. */
+  | ['collide', number, Places, number?]
   | ['cancel'];
 
 const settle = async () => { for (let turn = 0; turn < 10; turn += 1) await Promise.resolve(); };
 
-/** What the hook shows and asked for after each step. */
-async function playDrag(list: List, steps: Step[]): Promise<unknown[]> {
+/** What the hook shows and asked for after each step. In `newer/record.ts`: a group can be dragged too since 0.74.0. */
+export async function playDrag(list: List, steps: Step[]): Promise<unknown[]> {
   let lines: unknown[] = [];
   const reorder = (order: string[]) => { lines.push(['order', order]); };
   const setGroup = (projectId: string, groupId: string | null) => { lines.push(['group', projectId, groupId]); };
+  const reorderGroups = (order: string[]) => { lines.push(['groups', order]); };
   const [projects, groups] = rowsOf(list);
-  const mounted = mount(() => useSidebarDragDrop(projects, groups, reorder, setGroup), undefined);
+  const drag = useSidebarDragDrop as unknown as (...given: unknown[]) => ReturnType<typeof useSidebarDragDrop>;
+  const mounted = mount(() => drag(projects, groups, reorder, setGroup, reorderGroups), undefined);
+  // Its own row is 40 high, whatever lies under it.
+  const data = { current: { rowHeight: () => 40 } };
   const answers: unknown[] = [];
   for (const step of steps) {
     const hook = mounted.result();
     if (step[0] === 'start') hook.handleDragStart({ active: { id: step[1] } } as never);
     else if (step[0] === 'cancel') hook.handleDragCancel();
     else if (step[0] === 'collide') {
-      const rects = Object.entries(step[2]).map(([id, top]) => [id, rect(top)] as const);
+      const rects = Object.entries(step[2]).map(([id, place]) => [id, Array.isArray(place) ? rect(...place) : rect(place)] as const);
       const found = hook.collisionDetection({
-        collisionRect: rect(step[1]),
+        active: { id: hook.activeId, data, rect: { current: { initial: null, translated: null } } },
+        collisionRect: rect(step[1], step[3]),
         droppableRects: new Map(rects),
         droppableContainers: rects.map(([id, known]) => ({ id, rect: { current: known } })),
       } as never);
@@ -95,7 +102,7 @@ async function playDrag(list: List, steps: Step[]): Promise<unknown[]> {
     } else {
       const [name, id, pickedUp, now, over, overTop] = step;
       const event = {
-        active: { id, rect: { current: { initial: pickedUp === null ? null : rect(pickedUp), translated: now === null ? null : rect(now) } } },
+        active: { id, data, rect: { current: { initial: pickedUp === null ? null : rect(pickedUp), translated: now === null ? null : rect(now) } } },
         over: over === null ? null : { id: over, rect: rect(overTop) },
       } as never;
       if (name === 'move') hook.handleDragMove(event);
@@ -111,15 +118,15 @@ async function playDrag(list: List, steps: Step[]): Promise<unknown[]> {
 }
 
 /** The rows and headers of `usual`, each 40 high with nothing between them. */
-const tops = (scrolled = 0): Record<string, number> => Object.fromEntries(
+export const tops = (scrolled = 0): Record<string, number> => Object.fromEntries(
   ['group:A', 'a1', 'a2', 'group:B', 'b1', 'b2', 'group:E', 'u1', 'u2'].map((id, index) => [id, index * 40 - scrolled]),
 );
-const sweep = (from: number, to: number, by: number): Step[] => {
+export const sweep = (from: number, to: number, by: number, places: Places = tops(), height?: number): Step[] => {
   const steps: Step[] = [];
-  for (let top = from; by > 0 ? top <= to : top >= to; top += by) steps.push(['collide', top, tops()]);
+  for (let top = from; by > 0 ? top <= to : top >= to; top += by) steps.push(['collide', top, places, ...(height === undefined ? [] : [height] as const)]);
   return steps;
 };
-const scenes: Array<[List, Step[]]> = [
+export const scenes: Array<[List, Step[]]> = [
   // Up out of a group: into the slot after the last row above it, on the slot, below it, and dropped there.
   [usual, [['start', 'b1'], ['move', 'b1', 160, 150, 'b1', 160], ['move', 'b1', 160, 90, 'a2', 80], ...sweep(160, 0, -20), ['move', 'b1', 160, 125, 'a2', 80], ['move', 'b1', 160, 165, 'group:B', 120], ['end', 'b1', 160, 125, 'a2', 80]]],
   // The slot opens at the top of a row, and the drop is on a header.
@@ -194,5 +201,4 @@ export default {
     call: (points: number[]) => points.map((point) => isInHeaderHold(point, span(120), { headerId: 'group:B', extendPx: 40 })),
     inputs: [[[119, 120, 159, 160, 199, 199.9, 200, 300]]],
   },
-  'sidebar-drag': { call: playDrag, inputs: scenes },
 };

@@ -7,15 +7,16 @@ use kangentic_shared_types::{Project, ProjectGroup};
 use kangentic_ui_kit::drag::collision::Target;
 use kangentic_ui_kit::drag::{CollisionInput, Rect};
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_drop::{
-    DropSide, OpenSlotAnchor, SidebarContainers, SidebarDropTarget, VerticalSpan,
-    current_open_slot, is_cross_container_target, is_in_header_hold, open_slot_for,
-    resolve_sidebar_drop, sidebar_containers, sidebar_drop_writes, to_static_y,
+    DropSide, OpenSlotAnchor, SidebarContainers, SidebarDropTarget, UNGROUPED_SPOT_ID,
+    VerticalSpan, current_open_slot, group_block_at, group_order_after_drop,
+    is_cross_container_target, is_in_header_hold, open_slot_for, resolve_sidebar_drop,
+    sidebar_containers, sidebar_drop_writes, span_at, to_static_y,
 };
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_project_order::{
     MoveStep, group_sidebar_projects, move_project_by_step, sibling_projects, sidebar_visual_order,
 };
 use kangentic_ui_sidebar::sidebar::project_sidebar::use_sidebar_drag_drop::{
-    DragSpot, SidebarDrag, SidebarGrouping,
+    DragSpot, SidebarDrag, SidebarGrouping, SidebarSave,
 };
 use kangentic_ui_stores_board::Shared;
 use serde::Deserialize;
@@ -180,12 +181,111 @@ fn a_header_keeps_the_drop_where_the_empty_row_was() {
     }
 }
 
-fn rect(top: f64) -> Rect {
+#[test]
+fn the_top_of_the_list_takes_a_project_out_of_its_group() {
+    for case in load("newer/sidebar-drop-spot") {
+        let (grouping, containers) = grouped(&case.argument(0));
+        let active_id: String = case.argument(1);
+        let spot = VerticalSpan {
+            top: 0.0,
+            height: 0.0,
+        };
+        let target = resolve_sidebar_drop(
+            &active_id,
+            UNGROUPED_SPOT_ID,
+            Some(0.0),
+            Some(spot),
+            &containers,
+        );
+        let writes = target
+            .as_ref()
+            .and_then(|target| sidebar_drop_writes(&grouping, &containers, &active_id, target));
+        case.assert_returns(&json!({
+            "target": target,
+            "opensSlot": is_cross_container_target(target.as_ref(), &active_id, &containers),
+            "writes": writes,
+        }));
+    }
+}
+
+#[derive(Deserialize)]
+struct Block {
+    id: String,
+    top: f64,
+    height: f64,
+}
+
+fn spans(blocks: &[Block]) -> Vec<(&str, VerticalSpan)> {
+    let span = |block: &Block| VerticalSpan {
+        top: block.top,
+        height: block.height,
+    };
+    blocks
+        .iter()
+        .map(|block| (block.id.as_str(), span(block)))
+        .collect()
+}
+
+#[test]
+fn a_group_takes_a_place_once_its_header_has_passed_the_middle_there() {
+    for case in load("newer/sidebar-group-at") {
+        let (centers, active_id): (Vec<f64>, String) = (case.argument(0), case.argument(1));
+        let blocks: Vec<Block> = case.argument(2);
+        let found: Vec<_> = centers
+            .iter()
+            .map(|center| group_block_at(*center, &active_id, spans(&blocks)))
+            .collect();
+        case.assert_returns(&found);
+    }
+}
+
+#[test]
+fn a_dropped_group_keeps_every_other_one() {
+    let ids = ["A", "B", "C", "D"].map(str::to_owned);
+    for case in load("newer/sidebar-group-order") {
+        let (active, over): (String, String) = (case.argument(0), case.argument(1));
+        case.assert_returns(&group_order_after_drop(&ids, &active, &over));
+    }
+}
+
+#[test]
+fn a_point_belongs_to_what_it_is_in_however_far_the_middle_is() {
+    for case in load("newer/sidebar-span-at") {
+        let (centers, blocks): (Vec<f64>, Vec<Block>) = (case.argument(0), case.argument(1));
+        let found: Vec<_> = centers
+            .iter()
+            .map(|center| span_at(*center, spans(&blocks)))
+            .collect();
+        case.assert_returns(&found);
+    }
+}
+
+fn rect(top: f64, height: f64) -> Rect {
     Rect {
         left: 0.0,
         top,
         width: 200.0,
-        height: 40.0,
+        height,
+    }
+}
+
+/// The height of a row, and of what the recording gives no height for.
+const ROW: f64 = 40.0;
+
+/// A target's top, or its top and its height.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Place {
+    Top(f64),
+    Span(f64, f64),
+}
+
+impl Place {
+    fn rect(&self) -> Rect {
+        match self {
+            Self::Top(top) => rect(*top, ROW),
+            Self::Span(top, height) => rect(*top, *height),
+        }
     }
 }
 
@@ -210,40 +310,47 @@ fn play(
         "start" => drag.start(step[1].as_str().unwrap()),
         "cancel" => drag.cancel(),
         "collide" => {
-            let tops: IndexMap<String, f64> = serde_json::from_value(step[2].clone()).unwrap();
-            let target = |(id, top): (String, f64)| Target {
+            let places: IndexMap<String, Place> = serde_json::from_value(step[2].clone()).unwrap();
+            let target = |(id, place): (String, Place)| Target {
                 id: id.into(),
-                rect: rect(top),
+                rect: place.rect(),
             };
+            let height = step.get(3).and_then(Value::as_f64).unwrap_or(ROW);
             let input = CollisionInput {
-                active: "".into(),
-                dragged: rect(step[1].as_f64().unwrap()),
-                targets: tops.into_iter().map(target).collect(),
+                active: drag.active_id().unwrap_or_default().into(),
+                dragged: rect(step[1].as_f64().unwrap(), height),
+                targets: places.into_iter().map(target).collect(),
                 pointer: None,
             };
-            let found = drag.collide(&input, containers);
+            let found = drag.collide(&input, ROW, containers);
             let found: Vec<&str> = found.iter().map(|collision| &*collision.id).collect();
             lines.push(json!(["found", found]));
         }
         name => {
-            let (_, active_id, picked_up, now, over, over_top): Moved =
+            let (_, active_id, _, top, over, over_top): Moved =
                 serde_json::from_value(step.clone()).unwrap();
             let spot = DragSpot {
                 active_id,
-                picked_up: picked_up.map(|top| rect(top).into()),
-                now: now.map(|top| rect(top).into()),
-                over: over.map(|id| (id, rect(over_top).into())),
+                row_height: ROW,
+                top,
+                over: over.map(|id| (id, rect(over_top, ROW).into())),
             };
             if name == "move" {
                 drag.move_to(&spot, containers);
-            } else if let Some(writes) = drag.end(&spot, grouping, containers) {
-                let saved = RefCell::new(Vec::new());
-                writes.save(
-                    &spot.active_id,
-                    |id, group_id| saved.borrow_mut().push(json!(["group", id, group_id])),
-                    |order| saved.borrow_mut().push(json!(["order", order])),
-                );
-                lines.append(&mut saved.into_inner());
+            } else {
+                match drag.end(&spot, grouping, containers) {
+                    Some(SidebarSave::Project(writes)) => {
+                        let saved = RefCell::new(Vec::new());
+                        writes.save(
+                            &spot.active_id,
+                            |id, group_id| saved.borrow_mut().push(json!(["group", id, group_id])),
+                            |order| saved.borrow_mut().push(json!(["order", order])),
+                        );
+                        lines.append(&mut saved.into_inner());
+                    }
+                    Some(SidebarSave::Groups(order)) => lines.push(json!(["groups", order])),
+                    None => {}
+                }
             }
         }
     }
@@ -253,12 +360,7 @@ fn play(
 
 #[test]
 fn a_drag_shows_and_saves_the_same_at_every_step() {
-    // These save an order, and the projects in no group stand first in it since 0.74.0.
-    let with_old_order = [0, 1, 3, 4, 9, 10, 11, 12, 13];
-    for (index, case) in load("sidebar-drag").iter().enumerate() {
-        if with_old_order.contains(&index) {
-            continue;
-        }
+    for case in load("newer/sidebar-drag") {
         let lists = grouped(&case.argument(0));
         let mut drag = SidebarDrag::default();
         let steps: Vec<Value> = case.argument(1);

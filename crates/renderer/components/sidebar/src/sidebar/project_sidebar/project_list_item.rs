@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::Project;
+use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_hooks::projects::sidebar_app::use_sidebar_app;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::drag::{DragItemOptions, MoveStyle, use_drag_item};
@@ -15,6 +16,7 @@ use super::sidebar_row::{
 };
 use super::sidebar_row_counts::{RowTerminals, SidebarRowCounts};
 use super::sidebar_row_menu_button::SidebarRowMenuButton;
+use super::use_sidebar_drag_drop::RowElements;
 
 /// A project's row. The block around it is what a drag moves, and the row is what starts the drag.
 #[component]
@@ -32,29 +34,22 @@ pub fn ProjectListItem(
     oncancelrename: EventHandler<()>,
     onopencommandterminals: EventHandler<String>,
 ) -> Element {
-    let app = use_sidebar_app();
-    let (agents, terminals) = use_store(&app.sessions, {
-        let id = project.id.clone();
-        move |sessions| {
-            let terminals = select_command_terminal_summary(
-                &sessions.sessions,
-                &sessions.session_activity,
-                Some(&id),
-            );
-            let agents = count_running_agents(sessions, |session| session.project_id == id);
-            (agents, terminals)
+    let row = use_element_ref();
+    let rows = use_hook(try_consume_context::<RowElements>);
+    use_drop({
+        let (id, row) = (project.id.clone(), row.clone());
+        move || {
+            if let Some(rows) = rows {
+                rows.remove(&id, &row);
+            }
         }
-    });
-    let paused_tasks = use_store(app.projects.store(), {
-        let id = project.id.clone();
-        move |projects| projects.paused_tasks_by_project.get(&id).cloned()
     });
     let mut options = DragItemOptions::sortable(project.id.as_str());
     options.move_style = MoveStyle::RestsStill;
     let item = use_drag_item(options);
     // No key picks a project up, and the row has a use of its own for Enter and Space.
     let mut handle = item.handle();
-    handle.retain(|attribute| attribute.name != "onkeydown");
+    handle.retain(|attribute| !matches!(attribute.name, "onkeydown" | "onmounted"));
     let indent = project_row_indent(is_grouped);
     let look = if is_active {
         "bg-surface-hover text-fg"
@@ -71,6 +66,15 @@ pub fn ProjectListItem(
             opacity: if item.is_dragging() { "0.4" } else { "1" },
             ..item.node(),
             div {
+                onmounted: {
+                    let id = project_id.clone();
+                    move |event| {
+                        row.keep(&event);
+                        if let Some(rows) = rows {
+                            rows.add(&id, &row);
+                        }
+                    }
+                },
                 onclick: move |_| onselect.call(clicked.clone()),
                 onkeydown: move |event| activate_row_on_key(&event, || onselect.call(keyed.clone())),
                 oncontextmenu: move |event| onmenu.call((event, pressed.clone())),
@@ -98,17 +102,7 @@ pub fn ProjectListItem(
                             }
                         }
                     }
-                    SidebarRowCounts {
-                        agents,
-                        terminals: RowTerminals {
-                            project_id: project_id.clone(),
-                            owner_name: project.name.clone(),
-                            count: terminals.count,
-                            tone: terminals.tone,
-                            onopen: onopencommandterminals,
-                        },
-                        paused_tasks: paused_tasks.unwrap_or_default(),
-                    }
+                    ProjectCounts { project: project.clone(), onopencommandterminals }
                     SidebarRowMenuButton {
                         is_selected: is_active,
                         label: t!("Open menu for {projectName}", projectName = &project.name),
@@ -117,6 +111,44 @@ pub fn ProjectListItem(
                     }
                 }
             }
+        }
+    }
+}
+
+/// What goes on in a project: its agents, its Command Terminals and its paused tasks.
+#[component]
+pub fn ProjectCounts(
+    project: Shared<Project>,
+    onopencommandterminals: EventHandler<String>,
+) -> Element {
+    let app = use_sidebar_app();
+    let (agents, terminals) = use_store(&app.sessions, {
+        let id = project.id.clone();
+        move |sessions| {
+            let terminals = select_command_terminal_summary(
+                &sessions.sessions,
+                &sessions.session_activity,
+                Some(&id),
+            );
+            let agents = count_running_agents(sessions, |session| session.project_id == id);
+            (agents, terminals)
+        }
+    });
+    let paused_tasks = use_store(app.projects.store(), {
+        let id = project.id.clone();
+        move |projects| projects.paused_tasks_by_project.get(&id).cloned()
+    });
+    rsx! {
+        SidebarRowCounts {
+            agents,
+            terminals: RowTerminals {
+                project_id: project.id.clone(),
+                owner_name: project.name.clone(),
+                count: terminals.count,
+                tone: terminals.tone,
+                onopen: onopencommandterminals,
+            },
+            paused_tasks: paused_tasks.unwrap_or_default(),
         }
     }
 }

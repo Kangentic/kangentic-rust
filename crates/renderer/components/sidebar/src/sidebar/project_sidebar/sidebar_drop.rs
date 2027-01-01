@@ -10,6 +10,7 @@ use std::ops::Deref;
 use indexmap::IndexMap;
 use kangentic_shared_types::{Project, ProjectGroup};
 use kangentic_ui_kit::drag::Rect;
+use kangentic_ui_kit::drag::sorting::array_move;
 use serde::{Deserialize, Serialize};
 
 use super::sidebar_project_order::{SidebarProjectGrouping, sidebar_visual_order};
@@ -22,6 +23,58 @@ pub const GROUP_HEADER_PREFIX: &str = "group:";
 #[must_use]
 pub fn group_header_id(group_id: &str) -> String {
     format!("{GROUP_HEADER_PREFIX}{group_id}")
+}
+
+/// The place above the first group while no row without a group shows. As the anchor of a drop it stands for the top of
+/// those rows.
+pub const UNGROUPED_SPOT_ID: &str = "ungrouped-spot";
+
+/// What the id of a whole group starts with, which a drag of the group moves. It is another one than its header's,
+/// because a project can still be dropped on that.
+const GROUP_BLOCK_PREFIX: &str = "group-block:";
+
+#[must_use]
+pub fn group_block_id(group_id: &str) -> String {
+    format!("{GROUP_BLOCK_PREFIX}{group_id}")
+}
+
+/// The group that is dragged or dropped on, or `None` for the id of anything else.
+#[must_use]
+pub fn group_id_of_block(item_id: &str) -> Option<&str> {
+    item_id.strip_prefix(GROUP_BLOCK_PREFIX)
+}
+
+/// The block whose place a dragged group takes: one further down for each other group whose middle its header has passed.
+///
+/// The nearest middle would be wrong. That of a tall open group is far below its header, so a small group above it
+/// would give way as soon as the header is picked up.
+#[must_use]
+pub fn group_block_at<Id: AsRef<str>>(
+    header_center_y: f64,
+    active_id: &str,
+    mut blocks: Vec<(Id, VerticalSpan)>,
+) -> Option<Id> {
+    blocks.sort_by(|(_, one), (_, other)| one.top.total_cmp(&other.top));
+    let has_passed = |(id, span): &&(Id, VerticalSpan)| {
+        id.as_ref() != active_id && span.center() < header_center_y
+    };
+    let passed = blocks.iter().filter(has_passed).count();
+    blocks.into_iter().nth(passed).map(|(id, _)| id)
+}
+
+/// The groups in the order a drop leaves them, or `None` when it moves nothing.
+#[must_use]
+pub fn group_order_after_drop(
+    group_ids: &[String],
+    active_id: &str,
+    over_id: &str,
+) -> Option<Vec<String>> {
+    let place = |block_id: &str| {
+        let dropped = group_id_of_block(block_id)?;
+        group_ids.iter().position(|id| id == dropped)
+    };
+    let (from, to) = (place(active_id)?, place(over_id)?);
+    (from != to).then(|| array_move(group_ids, from, to))
 }
 
 /// The groups, and the rows with no group, as lists of project ids.
@@ -88,12 +141,12 @@ pub enum DropSide {
 #[serde(rename_all = "camelCase")]
 pub struct SidebarDropTarget {
     pub container: String,
-    /// The row it goes beside. `None` is the top of the container.
+    /// The row it goes beside, or [`UNGROUPED_SPOT_ID`]. `None` is the top of a group, for a drop on its header.
     pub anchor_id: Option<String>,
     pub side: DropSide,
 }
 
-/// Whether the target is a row of another group, which is where an empty row opens. Within its own group
+/// Whether the target is a row of another group or the spot above the first one, which is where an empty row opens. Within its own group
 /// the rows make room by themselves.
 #[must_use]
 pub fn is_cross_container_target(
@@ -146,6 +199,13 @@ pub fn resolve_sidebar_drop(
             side: DropSide::Before,
         });
     }
+    if over_id == UNGROUPED_SPOT_ID {
+        return Some(SidebarDropTarget {
+            container: UNGROUPED_CONTAINER.to_owned(),
+            anchor_id: Some(over_id.to_owned()),
+            side: DropSide::After,
+        });
+    }
     if over_id == active_id {
         return None;
     }
@@ -169,6 +229,33 @@ pub fn resolve_sidebar_drop(
             DropSide::Before
         },
     })
+}
+
+/// What a point is in, or what has the nearest edge when it is between two.
+///
+/// The nearest middle would be wrong here too. A point just inside a tall row can be nearer the middle of the header above.
+/// The empty row that opens there moves the point to that header, which closes it, and so on without end.
+#[must_use]
+pub fn span_at<Id>(
+    center_y: f64,
+    spans: impl IntoIterator<Item = (Id, VerticalSpan)>,
+) -> Option<Id> {
+    let mut nearest: Option<(Id, f64)> = None;
+    for (id, span) in spans {
+        let distance = if center_y < span.top {
+            span.top - center_y
+        } else {
+            (center_y - (span.top + span.height)).max(0.0)
+        };
+        let is_nearer = nearest.as_ref().is_none_or(|(_, least)| distance < *least);
+        // An edge that two of them share belongs to the lower one, as in [`to_static_y`].
+        #[expect(clippy::float_cmp, reason = "the original compares them this way")]
+        let is_on_top_edge = center_y == span.top;
+        if is_nearer || is_on_top_edge {
+            nearest = Some((id, distance));
+        }
+    }
+    nearest.map(|(id, _)| id)
 }
 
 /// Where the empty row starts, beside the row it belongs to.
@@ -243,7 +330,8 @@ where
         .filter(|project_id| project_id != active_id)
         .collect();
     let place = |id: &str| remaining.iter().position(|known| known == id);
-    let insert_at = if let Some(anchor_id) = &target.anchor_id {
+    let row = target.anchor_id.as_deref();
+    let insert_at = if let Some(anchor_id) = row.filter(|id| *id != UNGROUPED_SPOT_ID) {
         place(anchor_id)? + usize::from(target.side == DropSide::After)
     } else {
         let in_target = containers.ids_by_container.get(&target.container);

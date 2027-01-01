@@ -129,6 +129,11 @@ fn every_walk_starts_as_in_the_original() {
     check_starts("markup");
 }
 
+#[test]
+fn every_walk_of_the_sidebar_starts_as_in_the_original() {
+    check_starts("newer/sidebar-markup");
+}
+
 /// An app that writes down when the icons outside the program's own few are asked for.
 struct Counted {
     app: FakeApp,

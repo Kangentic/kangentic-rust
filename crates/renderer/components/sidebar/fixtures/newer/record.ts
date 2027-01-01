@@ -6,18 +6,48 @@ import type { ActivityState, Session } from '../../../../../../src/shared/types'
 import { pieces } from '../../../dialogs/forms/fixtures/record/pieces';
 import { fill, startOver } from '../../examples/original/draws';
 import { markup, starts } from '../record/markup';
-import { lists, ordered, rowsOf, type List } from '../record/sidebar-drop';
+import { lists, ordered, playDrag, rowsOf, scenes, sweep, usual, type List, type Step } from '../record/sidebar-drop';
 import { DndContext } from '@dnd-kit/core';
 import { GroupContextMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/GroupContextMenu';
 import { GroupHeader } from '../../../../../../src/renderer/components/sidebar/project-sidebar/GroupHeader';
 import { ProjectContextMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/ProjectContextMenu';
 import { SidebarBackgroundMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu';
+import { GroupDragGhost, ProjectDragGhost } from '../../../../../../src/renderer/components/sidebar/project-sidebar/SidebarDragGhost';
+import {
+  UNGROUPED_SPOT_ID, groupBlockAt, groupBlockId, groupOrderAfterDrop, isCrossContainerTarget, resolveSidebarDrop, sidebarContainers, sidebarDropWrites, spanAt,
+} from '../../../../../../src/renderer/components/sidebar/project-sidebar/sidebar-drop';
 import { SidebarNameDialog } from '../../../../../../src/renderer/components/sidebar/project-sidebar/SidebarNameDialog';
 import { countRunningAgents, pausedCountFits, rollUpCommandTerminals } from '../../../../../../src/renderer/components/sidebar/project-sidebar/sidebar-counts';
 import { groupSidebarProjects, moveProjectByStep, siblingProjects } from '../../../../../../src/renderer/components/sidebar/project-sidebar/sidebar-project-order';
 import type { State } from '../../../../../../scripts/port-walk';
 
 const nothing = () => {};
+type Block = { id: string; top: number; height: number };
+/** A folded group, a tall open one and another folded one, under two projects without a group. */
+const blocks: Block[] = [{ id: 'low', top: 480, height: 40 }, { id: 'high', top: 80, height: 40 }, { id: 'tall', top: 120, height: 360 }];
+/** A group's header, a project that is four rows high, and one of a single row. */
+const spans: Block[] = [{ id: 'header', top: 0, height: 40 }, { id: 'tall', top: 42, height: 160 }, { id: 'next', top: 202, height: 40 }];
+
+/** `usual` with every project in a group: the spot above the first header, and each group's block under its header and rows. */
+const allGrouped: List = { ...usual, projects: usual.projects.map(([id, group, position]) => [id, group ?? 'B', position]) };
+const grid = {
+  'ungrouped-spot': [0, 0], 'group-block:A': [0, 120], 'group:A': 0, a1: 40, a2: 80, 'group-block:B': [120, 200], 'group:B': 120, b1: 160, b2: 200, u1: 240, u2: 280, 'group-block:E': [320, 40], 'group:E': 320,
+} satisfies Record<string, number | [number, number]>;
+const groupScenes: Array<[List, Step[]]> = [
+  // A group over the others, each way. A move of it opens nothing.
+  [allGrouped, [['start', 'group-block:A'], ...sweep(0, 360, 20, grid, 120), ['move', 'group-block:A', 0, 130, 'group-block:B', 120], ['end', 'group-block:A', 0, 230, 'group-block:B', 120]]],
+  [allGrouped, [['start', 'group-block:E'], ...sweep(320, -40, -20, grid), ['end', 'group-block:E', 320, 10, 'group-block:A', 0]]],
+  [allGrouped, [['start', 'group-block:B'], ['collide', 120, {}], ['end', 'group-block:B', 120, 120, 'group-block:B', 120]]],
+  [allGrouped, [['start', 'group-block:B'], ['end', 'group-block:B', 120, 120, null, 0], ['start', 'group-block:B'], ['cancel']]],
+  // A project to the top of the list, back onto the rows, and dropped at the top.
+  [allGrouped, [['start', 'a1'], ...sweep(40, -40, -10, grid), ['move', 'a1', 40, -25, 'ungrouped-spot', 0], ...sweep(-40, 120, 10, grid), ['move', 'a1', 40, 100, 'a2', 80], ...sweep(60, 0, -20, grid), ['move', 'a1', 40, -25, 'ungrouped-spot', 0], ['end', 'a1', 40, -25, 'ungrouped-spot', 0]]],
+  [allGrouped, [['start', 'b1'], ...sweep(160, -20, -15, grid), ['end', 'b1', 160, -20, 'ungrouped-spot', 0]]],
+  // A search hides the projects without a group, and the one that leaves its group goes above them.
+  [usual, [['start', 'b1'], ['collide', -20, grid], ['end', 'b1', 160, -20, 'ungrouped-spot', 0]]],
+  // Rows that are several rows high, and a dragged one that is.
+  [usual, [['start', 'u1'], ...sweep(-20, 260, 10, { 'group:A': 0, a1: [40, 160], a2: 200, 'group:B': 240 })]],
+  [usual, [['start', 'a1'], ...sweep(0, 260, 10, { 'group:A': 0, a1: [40, 120], a2: 160, 'group:B': 200 }, 120)]],
+];
 const position = { x: 40, y: 60 };
 const project = (id: string, group_id: string | null = null) => ({ id, name: `Project ${id}`, path: `/work/${id}`, group_id, position: 0 });
 const group = (id: string, is_collapsed = false) => ({ id, name: `Group ${id}`, position: 0, is_collapsed });
@@ -37,6 +67,7 @@ const PARTS: Record<string, [ComponentType<never>, Given]> = {
   groupMenu: [GroupContextMenu, { position, onRename: nothing, onAddProject: nothing, onMoveUp: nothing, onMoveDown: nothing, onDelete: nothing, onClose: nothing }],
   backgroundMenu: [SidebarBackgroundMenu, { position, openProjectName: null, onAddGroup: nothing, onAddProject: nothing, onAddBoard: nothing, onClose: nothing }],
   nameDialog: [SidebarNameDialog, { subject: { kind: 'group' }, boards: [], onCreate: async () => true, onClose: nothing }],
+  projectGhost: [ProjectDragGhost, {}], groupGhost: [GroupDragGhost, {}],
   groupHeader: [GroupHeader, {
     onToggleCollapsed: nothing, onRename: nothing, onContextMenu: nothing, onCancelRename: nothing, onOpenCommandTerminals: nothing, dragHandle: { ref: nothing, listeners: undefined },
   }],
@@ -78,6 +109,28 @@ export default {
     },
     inputs: lists.flatMap((list) => [...list.projects.map(([id]) => id), 'none'].map((id): [List, string] => [list, id])),
   },
+  'sidebar-drag': { call: playDrag, inputs: [...scenes, ...groupScenes] },
+  'sidebar-drop-spot': {
+    call: (list: List, activeId: string) => {
+      const grouping = groupSidebarProjects(...rowsOf(list));
+      const containers = sidebarContainers(grouping);
+      const target = resolveSidebarDrop({ activeId, overId: UNGROUPED_SPOT_ID, ghostCenterY: 0, overRect: { top: 0, height: 0 }, containers });
+      return { target, opensSlot: isCrossContainerTarget(target, activeId, containers), writes: target && sidebarDropWrites(grouping, containers, activeId, target) };
+    },
+    inputs: [[usual, 'b1'], [usual, 'u1'], [usual, 'u2'], [allGrouped, 'a1'], [allGrouped, 'b2']] as [List, string][],
+  },
+  'sidebar-group-at': {
+    call: (centers: number[], activeId: string, given: Block[]) => centers.map((center) => groupBlockAt(center, activeId, given)?.id ?? null),
+    inputs: [...['high', 'tall', 'low', 'none'].map((id): [number[], string, Block[]] => [[0, 99, 100, 101, 140, 290, 300, 310, 470, 500, 501, 2000], id, blocks]), [[10], 'high', []]] as [number[], string, Block[]][],
+  },
+  'sidebar-group-order': {
+    call: (active: string, over: string) => groupOrderAfterDrop(['A', 'B', 'C', 'D'], active, over),
+    inputs: [['A', 'C'], ['D', 'B'], ['A', 'A'], ['A', 'gone'], ['gone', 'A']].map(([active, over]): [string, string] => [groupBlockId(active), groupBlockId(over)]).concat([['a1', 'group-block:B'], ['group-block:B', 'group:A']]),
+  },
+  'sidebar-span-at': {
+    call: (centers: number[], given: Block[]) => centers.map((center) => spanAt(center, given)?.id ?? null),
+    inputs: [spans, [...spans].reverse(), []].map((given): [number[], Block[]] => [[-50, 0, 39, 40, 40.5, 41, 41.5, 42, 45, 200, 202, 242, 900], given]),
+  },
   'sidebar-counts': {
     call: (state: Running, projectIds: string[]) => ({
       agents: countRunningAgents(state as never, (one) => projectIds.includes(one.projectId)),
@@ -102,6 +155,9 @@ export default {
       ['groupHeader', inGroup], ['groupHeader', { ...inGroup, isFirstRow: true, isRenaming: true }], ['groupHeader', { ...inGroup, isExpanded: false, projects: [] }],
       ['groupHeader', { ...inGroup, isExpanded: false }, busy], ['groupHeader', inGroup, busy],
       ['groupHeader', { ...inGroup, isExpanded: false }, { ...busy, sessions: (busy.sessions as unknown[]).slice(1) }],
+      ...[true, false].flatMap((is): [string, Given, State][] => [
+        ['projectGhost', { project: project('one', 'a'), isActive: is, isGrouped: is }, busy], ['groupGhost', { group: group('a'), projects: inGroup.projects, isExpanded: is }, busy],
+      ]),
     ] as [string, Given, State?][],
   },
 };
