@@ -8,21 +8,23 @@ use std::collections::HashMap;
 use common::{RecordedStamps, Shared, no_timer, query};
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::corpora::IndexCorpus;
-use kangentic_retrieval_index::index_builds::{build_retrieval_index, missing_retrieval_indexes};
-use kangentic_retrieval_index::index_counts::{
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
+use kangentic_retrieval_index::search::task_knowledge::{
+    TaskKnowledgeLimits, TaskRecords, TaskSummary, read_task_knowledge,
+};
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::store::index_builds::{
+    build_retrieval_index, missing_retrieval_indexes,
+};
+use kangentic_retrieval_index::store::index_counts::{
     IndexCountsOptions, SummaryCountSource, read_index_counts,
 };
+use kangentic_retrieval_index::store::vec::{mark_vec_capable, vec_layout};
 use kangentic_retrieval_index::store::{
     DocSumWrite, EmbeddingWrite, RetrievalStore, delete_doc_sums, purge_corpora,
     reconcile_vec_orphans,
 };
-use kangentic_retrieval_index::task_knowledge::{
-    TaskKnowledgeLimits, TaskRecords, TaskSummary, read_task_knowledge,
-};
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef, IndexStateRow};
-use kangentic_retrieval_index::vec::{mark_vec_capable, vec_layout};
 use kangentic_shared_types::{Number, SummaryChoiceCount};
 use rusqlite::Connection;
 use serde::Serialize;

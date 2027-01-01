@@ -7,7 +7,7 @@
 //! - A program behind a `.cmd` gets its arguments through cmd, whatever the shell. Past cmd's limit, or with
 //!   a character cmd acts on, the program behind it is started directly.
 
-use kangentic_agent_common::agent::npm_shim_target::{
+use kangentic_agent_common::agent::cli::npm_shim_target::{
     BatchShimGiveUp, BatchShimGiveUpDetail, BatchShimLaunch, is_windows_batch_shim,
 };
 use kangentic_agent_common::shared::child_env::Environment;
@@ -734,7 +734,7 @@ mod tests {
 
         /// The recorder fills in `node_path` where a case says nothing.
         fn give_up(&self, says_nothing: bool) -> Option<BatchShimGiveUpDetail> {
-            use kangentic_agent_common::agent::npm_shim_target::{
+            use kangentic_agent_common::agent::cli::npm_shim_target::{
                 BatchShimPs1Refusal, BatchShimShape,
             };
             let mut detail = gave_up(BatchShimGiveUp::NodePath);

@@ -4,13 +4,13 @@
 //! text in single quotes and reaches Codex through the user's shell, so a hook's command has no quotes.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::directive_builders::{
+use kangentic_agent_common::agent::hooks::hook_utils::{
+    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookScript, safely_update_settings_file,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
     Directive, PermissionWaitForToolRule, append_permission_wait_for_tool,
     capture_hook_context_fields, extract_detail, extract_subagent_id, extract_tool,
     extract_tool_id, set_detail, set_wait_kind,
-};
-use kangentic_agent_common::agent::hook_utils::{
-    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookScript, safely_update_settings_file,
 };
 use kangentic_agent_common::files::is_not_found;
 use kangentic_shared_domain::js;

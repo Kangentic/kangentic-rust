@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use futures_util::future::join_all;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::js_regex::JsRegex;
-pub use kangentic_git_worktrees::work_state::{
+pub use kangentic_git_worktrees::state::work_state::{
     CreatePullRequestAvailability, PullRequestHeadLocation,
 };
 use kangentic_shared_domain::js;

@@ -8,19 +8,23 @@ use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::Later;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, call};
-use kangentic_retrieval_index::checkpoint_driver::{
+use kangentic_retrieval_index::store::checkpoint_driver::{
     CHECKPOINT_INTERVAL, CheckpointDriver, CheckpointProjects,
 };
-use kangentic_retrieval_index::connection::{IndexDatabase, ProjectDatabases};
-use kangentic_retrieval_index::index_builds::{
+use kangentic_retrieval_index::store::connection::{IndexDatabase, ProjectDatabases};
+use kangentic_retrieval_index::store::index_builds::{
     QuietGateTiming, QuietWait, missing_retrieval_indexes, wait_for_quiet_database,
 };
-use kangentic_retrieval_index::retrieval_client::{
+use kangentic_retrieval_index::store::vec::{
+    has_vec_support, load_vec_extension, mark_vec_capable,
+};
+use kangentic_retrieval_index::store::write_budget::{
+    WorkClock, await_write_turn, record_write_hold,
+};
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls, call};
+use kangentic_retrieval_index::worker::retrieval_client::{
     RetrievalEvent, RetrievalEvents, RetrievalListener,
 };
-use kangentic_retrieval_index::vec::{has_vec_support, load_vec_extension, mark_vec_capable};
-use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn, record_write_hold};
 use rusqlite::Connection;
 use rusqlite::functions::FunctionFlags;
 use serde_json::{Value, json};

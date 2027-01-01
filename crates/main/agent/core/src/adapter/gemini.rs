@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_gemini as shared;
 use kangentic_agent_gemini::AgentServices;
 use kangentic_agent_gemini::gemini::GeminiAdapter;

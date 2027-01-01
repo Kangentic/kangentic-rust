@@ -7,23 +7,25 @@ use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, poll_fn, ready};
 use kangentic_db_repositories::TerminalGrid;
 use kangentic_ipc_task_handlers::app::{SessionManager, TaskSessions};
-use kangentic_ipc_task_handlers::own_call_turn_wait;
 use kangentic_ipc_task_handlers::projects::ProjectSessions;
-use kangentic_ipc_task_handlers::session_grid_persistence::TerminalGrids;
-use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
-use kangentic_ipc_task_handlers::session_resume::{
+use kangentic_ipc_task_handlers::sessions::own_call_turn_wait;
+use kangentic_ipc_task_handlers::sessions::session_grid_persistence::TerminalGrids;
+use kangentic_ipc_task_handlers::sessions::session_pause::{PauseOptions, SessionPauses};
+use kangentic_ipc_task_handlers::sessions::session_resume::{
     ResumeOptions, ResumeWithoutStart, SessionResumes,
 };
-use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
-use kangentic_ipc_task_handlers::session_resume_on_open::{ResumeOnOpenOptions, ResumesOnOpen};
-use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
+use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_handlers::sessions::session_resume_on_open::{
+    ResumeOnOpenOptions, ResumesOnOpen,
+};
+use kangentic_ipc_task_handlers::sessions::session_transcript_path::TranscriptPaths;
 use kangentic_ipc_task_handlers::task_move::outside::MoveSessions;
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_shared_types::{
     Number, PtyResizeOrigin, Session, SessionUsage, SuspendedBy, TaskMoveInput,
 };
-use kangentic_workflows::service_app::PauseOutcome;
+use kangentic_workflows::service::service_app::PauseOutcome;
 
 use super::in_app::AppTerminals;
 use super::parts::{
@@ -280,9 +282,9 @@ mod tests {
 
     use futures_util::FutureExt as _;
     use kangentic_agent_common::shared::abort_utils::AbortError;
-    use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-    use kangentic_ipc_task_handlers::session_resume::ResumeWithoutStart;
-    use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
+    use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+    use kangentic_ipc_task_handlers::sessions::session_resume::ResumeWithoutStart;
+    use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
     use kangentic_shared_types::{LaunchStartPath, Task};
 
     use super::super::parts::{NothingStarted, ResumeRequest, RunningResumes};

@@ -15,9 +15,9 @@ use kangentic_workflows::app::Databases;
 use kangentic_workflows::needs_owner_question;
 
 use crate::app::Failure;
-use crate::condition_check::{ConditionCheckGapCause, ConditionCheckOutcome};
-use crate::condition_prompt::ConditionAnswer;
-use crate::row_guards::{
+use crate::conditions::condition_check::{ConditionCheckGapCause, ConditionCheckOutcome};
+use crate::conditions::condition_prompt::ConditionAnswer;
+use crate::runner::row_guards::{
     final_line_of, frequency_limit_reason, has_condition, has_user_text_match, text_match_source_of,
 };
 

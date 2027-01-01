@@ -7,7 +7,7 @@ use kangentic_artifacts::design_kit::{
     copied_kit_answer, copy_kit_into, kit_answer, kit_styles_bytes, list_kit_records,
     origin_kit_key, write_design_kit,
 };
-use kangentic_artifacts::page_copy::MAX_KIT_FRAGMENTS;
+use kangentic_artifacts::page::page_copy::MAX_KIT_FRAGMENTS;
 use kangentic_artifacts::service::TaskDrawings;
 use kangentic_design_serve::{NO_SERVE_LINE, ServeState, ServedBuild};
 use serde_json::{Value, json};

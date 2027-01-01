@@ -185,7 +185,7 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
   by hand made the same 25 per task with no stall, because their lifecycles did not overlap: the
   workflow adds no git work, it runs up to 8 lifecycles at once. So the fix went into the git layer,
   not into workflows. The app starts git in the terminal host
-  (`crates/main/git/core/src/git_client.rs`), away from the core's thread.
+  (`crates/main/git/core/src/process/git_client.rs`), away from the core's thread.
 - **A start** is a task move (`move_task` in `crates/main/ipc/task-handlers/src/task_move.rs`) with origin
   `workflow`, into the first column of the task's route, after `forget_recent_fetches` so the worktree is cut from the blockers' merged code. Starts go in To
   Do order, up to `SessionManager`'s `free_agent_slots()`.
@@ -453,7 +453,7 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
   - **One at a time, and never into low memory.** Every nudge waits its turn in the workflow's
     memory gate (`memory_gate.rs`), one first-in, first-out queue. Nothing goes while
     memory reads low, on the gate's own latch (`LowMemoryLatch`,
-    `crates/main/diagnostics/src/host_memory.rs`): on below the smaller of 2 GB and 5% of the limit, off
+    `crates/main/diagnostics/src/memory/host_memory.rs`): on below the smaller of 2 GB and 5% of the limit, off
     at twice that. Each platform has its own reading (`memory_headroom`): commit headroom on
     Windows, RAM plus swap on Linux, and on macOS the kernel's pressure level, with its free
     percentage deciding at warn. The sampler feeds the gate every 60 s. A reading older than 3
@@ -488,7 +488,7 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
     past the focus gate), on the phone as `input-required`, and as the `workflow:stalled` toast.
     Its `workflow_stalled` row is the latch and what the card's mark reads, so a restart keeps
     both. A card waiting on its owner wears `agent-stopped` in the title row
-    (`crates/main/automations/src/stopped_mark.rs`). A stalled card wears it while its agent is not running
+    (`crates/main/automations/src/runner/stopped_mark.rs`). A stalled card wears it while its agent is not running
     (paused, exited or never started; `is_stall_flagged`, `crates/renderer/components/board/src/agent_wait.rs`), and keeps
     its working ring while its agent reads as running. A spent row alone does not, because
     recovery can still clear it, and the turn-end runner's `Needs a person` check never runs for a
@@ -580,7 +580,7 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
   judging a card while a person works with it, so a turn that ends on the column's exit line moves
   it on. Only Pause stops that.
 - `plan_pass` takes an optional `column_room` reader, which the engine builds from
-  `column_room` (`crates/main/transition-engine/engine/src/column_capacity.rs`). A start whose column has no room
+  `column_room` (`crates/main/transition-engine/engine/src/spawn/column_capacity.rs`). A start whose column has no room
   for another agent (see [a column's agent limit](../sessions/spawn-flow.md#a-columns-agent-limit))
   is skipped in that pass and takes no global slot, so the task stays in To Do, the workflow's
   durable queue, instead of piling into the in-memory one. One pass fills a column only up to its
@@ -689,7 +689,7 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
   stop an agent raises a toast naming its task, the MCP reply's counts, and the phone's board-tool
   result. Start answers a `WorkflowStartReport` the same way: its `counted_finished` take-ins raise
   a toast naming them.
-- **MCP:** fifteen workflow tools in their own category (`crates/main/agent/mcp-http/src/workflow_tools.rs`,
+- **MCP:** fifteen workflow tools in their own category (`crates/main/agent/mcp-http/src/tools/workflow_tools.rs`,
   `crates/main/agent/commands/src/workflows.rs`). Only list, get, pause and resume reach the phone's board-tool path.
   `kangentic_remove_from_workflow`'s reply names the To Do tasks the removal freed and the ones
   that still wait on another blocker (`WorkflowRemoval`).

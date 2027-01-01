@@ -2,10 +2,10 @@
 
 use kangentic_db_repositories::NewAttachment;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::task_git::SharedTask;
-use kangentic_ipc_helpers::task_write_announce::TaskBoardChange;
+use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::tasks::task_write_announce::TaskBoardChange;
+use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -17,9 +17,9 @@ use serde_json::json;
 use super::outside::PromotedStart;
 use super::{BacklogMessages, Copied, ProjectOf};
 use crate::app::{Failure, KeptRepos as _};
-use crate::called_off::is_abort;
-use crate::detached::detach;
-use crate::send_to_renderer::send_to_renderer;
+use crate::register_all::called_off::is_abort;
+use crate::register_all::detached::detach;
+use crate::register_all::send_to_renderer::send_to_renderer;
 
 /// What a promote has done so far. It counts also when the rest of it fails.
 #[derive(Default)]

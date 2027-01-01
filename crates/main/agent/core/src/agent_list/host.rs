@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use kangentic_agent_common::shared::map_with_concurrency::map_with_concurrency;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_remote_hosts::host_agent_probe::{HostAgentProbe, HostAgentStatus};
+use kangentic_remote_hosts::sessions::host_agent_probe::{HostAgentProbe, HostAgentStatus};
 use kangentic_shared_types::{AgentDetectionInfo, AgentDetectionInfoHostStatus};
 
 use super::{AgentList, Inventory, InventoryCache, entry};

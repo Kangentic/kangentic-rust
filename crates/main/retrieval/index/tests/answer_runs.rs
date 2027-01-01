@@ -11,21 +11,21 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
-use kangentic_agent_common::agent::answer_session::stdin_json_session::AnswerSessionError;
-use kangentic_agent_common::agent::answer_session::{AnswerSession, OnAnswerEvent};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectories;
+use kangentic_agent_common::agent::prompt::answer_session::stdin_json_session::AnswerSessionError;
+use kangentic_agent_common::agent::prompt::answer_session::{AnswerSession, OnAnswerEvent};
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::{Platform, SharedAnswer};
 use kangentic_config::outside::Later;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_retrieval_index::answer_run::{
+use kangentic_retrieval_index::answer::answer_run::{
     AnswerAgent, AnswerRequest, AnswerRun, AnswerRunFor, AnswerRuns, AnswerSearch,
     AnswerSessionInput, BackgroundRunAccount, NoAnswerRun,
 };
-use kangentic_retrieval_index::answer_session_pool::{
+use kangentic_retrieval_index::answer::answer_session_pool::{
     AnswerSessionPool, PooledAnswerSession, RunDirectories, TempRunDirectories,
 };
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};

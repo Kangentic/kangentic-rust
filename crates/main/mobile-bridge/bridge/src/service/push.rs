@@ -29,7 +29,7 @@ use kangentic_shared_domain::sessions::{
     is_workflow_agent_session,
 };
 use kangentic_shared_types::Session;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 
 use super::MobileBridge;
 use crate::app::{PhoneApp, PhoneBoards};

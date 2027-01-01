@@ -15,10 +15,10 @@ use kangentic_shared_types::{
 };
 
 use crate::error::{Result, WorkflowError};
-use crate::home::is_archived;
-use crate::service_app::PauseOutcome;
-use crate::step_condition::{has_role, role_of};
+use crate::service::home::is_archived;
+use crate::service::service_app::PauseOutcome;
 use crate::tasks::{WorkflowTask, hidden_boards_of};
+use crate::turn::step_condition::{has_role, role_of};
 use crate::workflows::Workflows;
 
 #[derive(Debug, Clone, Copy, Default)]

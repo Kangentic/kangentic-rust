@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_automations::turn_app::{PasteOptions, TerminalPaste};
+use kangentic_automations::turn_end::turn_app::{PasteOptions, TerminalPaste};
 use kangentic_shared_types::{
     Bytes, DictationAudioChunk, DictationConfig, DictationInfo, DictationStartOptions,
     DictationStartResult, Number,

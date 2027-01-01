@@ -7,13 +7,13 @@
 use std::io;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::directive_builders::{
+use kangentic_agent_common::agent::hooks::hook_utils::{
+    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookScript, safely_update_settings_file,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
     DirectiveError, PermissionWaitForToolRule, append_background_hold,
     append_permission_wait_for_tool, capture_hook_context_fields, drop_when_fields_differ,
     extract_detail_path, extract_tool_id, extract_tool_path, reply_json,
-};
-use kangentic_agent_common::agent::hook_utils::{
-    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookScript, safely_update_settings_file,
 };
 use kangentic_agent_common::files::{EntryKind, Files, is_not_found};
 use kangentic_agent_common::shared::paths::to_forward_slash;

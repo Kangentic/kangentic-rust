@@ -29,13 +29,13 @@ use uuid::Uuid;
 
 use kangentic_git_core::error::Cause;
 use kangentic_git_core::git::blocking;
-use kangentic_git_core::git_worktree_report::report;
+use kangentic_git_core::worktree::git_worktree_report::report;
 use kangentic_shared_types::text_enum;
 
 pub mod app_deps;
 // The tests share stand-ins with kangentic-git-core, which look for its modules here.
 #[cfg(test)]
-use kangentic_git_core::{error, git, git_object_reader, line_count, remote_git, spawn_with_abort};
+use kangentic_git_core::{diff, error, git, history, process};
 #[cfg(test)]
 #[path = "../../git/core/src/test_support.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]

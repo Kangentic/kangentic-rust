@@ -12,28 +12,30 @@ use kangentic_browser_cdp::{
     FrameOptions, FrameReply, Host, HostGapMark, Machine, Page, PageEvent, Reply, ShotFolder,
     Subscription, Surface, WindowState,
 };
-use kangentic_browser_sessions::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::cookies::jar_seeder::{CookieJars, JarSeeder};
 use kangentic_browser_sessions::cookies::{Cookie, CookieDetails, CookieJar, JarReply};
-use kangentic_browser_sessions::display_server::DisplayServer;
-use kangentic_browser_sessions::drive_failures::FailureSources;
-use kangentic_browser_sessions::drive_queue::GuestDriveQueues;
-use kangentic_browser_sessions::guest_stores::{
-    GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides, ViewportSize,
-};
-use kangentic_browser_sessions::guests::{Guest, GuestKind, GuestPage, Guests, LoadReply};
-use kangentic_browser_sessions::hidden_pages::{
+use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::drive::drive_failures::FailureSources;
+use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
+use kangentic_browser_sessions::drive::pane_driver::{PaneDriver, PaneDriverParts};
+use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::drive::throttle::Throttles;
+use kangentic_browser_sessions::drive::viewport::{Viewports, ViewportsParts};
+use kangentic_browser_sessions::host::display_server::DisplayServer;
+use kangentic_browser_sessions::host::machine_state::WakeClock;
+use kangentic_browser_sessions::host::outside::{HandledFailure, HostGap, HostSchedule, Reports};
+use kangentic_browser_sessions::lanes::hidden_pages::{
     FailedFrame, HiddenPage, HiddenPageReply, HiddenPageRequest, HiddenPageUse, HiddenPages,
 };
-use kangentic_browser_sessions::jar_seeder::{CookieJars, JarSeeder};
 use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
-use kangentic_browser_sessions::machine_state::WakeClock;
-use kangentic_browser_sessions::outside::{HandledFailure, HostGap, HostSchedule, Reports};
-use kangentic_browser_sessions::pane_driver::{PaneDriver, PaneDriverParts};
-use kangentic_browser_sessions::passkeys::PasskeyGuard;
-use kangentic_browser_sessions::pop_out::PopOutWindows;
+use kangentic_browser_sessions::pane::pop_out::PopOutWindows;
 use kangentic_browser_sessions::registry::PaneRegistry;
-use kangentic_browser_sessions::throttle::Throttles;
-use kangentic_browser_sessions::viewport::{Viewports, ViewportsParts};
+use kangentic_browser_sessions::registry::guest_stores::{
+    GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides, ViewportSize,
+};
+use kangentic_browser_sessions::registry::guests::{
+    Guest, GuestKind, GuestPage, Guests, LoadReply,
+};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::time::{Instant, sleep};

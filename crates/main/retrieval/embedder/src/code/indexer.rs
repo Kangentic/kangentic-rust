@@ -11,11 +11,11 @@ use indexmap::IndexSet;
 use kangentic_retrieval_index::branch_git::{
     IndexedBranchHead, TreeEntry, read_indexed_head, write_indexed_head,
 };
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::corpora::IndexCorpus;
 use kangentic_retrieval_index::retrieval_service::CodeSweepResult;
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::write_budget::await_write_turn;
 use kangentic_retrieval_index::store::{RetrievalStore, purge_corpora};
-use kangentic_retrieval_index::write_budget::await_write_turn;
 use kangentic_shared_types::Number;
 use rusqlite::Connection;
 

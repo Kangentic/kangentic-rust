@@ -27,8 +27,8 @@ use super::bench::{Bench, hold};
 use crate::app::{
     AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, SessionPathContext, Sessions,
 };
-use crate::project_repos::ProjectRepos;
-use crate::task_cleanup::outside::ReapRequest;
+use crate::cleanup::task_cleanup::outside::ReapRequest;
+use crate::projects::project_repos::ProjectRepos;
 
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]

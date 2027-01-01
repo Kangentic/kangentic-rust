@@ -104,7 +104,7 @@ What surrounds it is in `crates/main/activity-engine/tracking/src/`:
 | `user_interrupt_coordinator.rs` | The 3 second timer for Ctrl+C. It makes up an Interrupted event if the engine still thinks, unless a newer prompt ends the window first |
 | `usage_accumulator.rs` | Usage per tool (calls, run time paired by tool id, calls that waited on the user, cost, tokens) and each session's last usage report. It stamps each reported rate-limit window with its reset generation, and brings the reports of other sessions up when a reset opens. A report that leaves a window out keeps the last value for it. An idle Claude status carried only the seven-day window (measured), and a page that loads again builds its rate limits from here |
 | `rate_limit_ledger.rs` | Rate-limit history that gives each window's resets a `generation`, so a free usage reset (usage falls, `resetsAt` stays) replaces stale reports of other sessions. `with_rate_limit_agent` stamps each window with the agent whose session reported it, so each agent's pill draws only its own |
-| `command_detectors.rs` | Finds the PR commands. It also remembers the branch a `git push` named when the tool call starts, and reports it at that call's end as the task's `pushed_branch` PR anchor. The parser is `crates/main/git/core/src/push_command.rs` |
+| `command_detectors.rs` | Finds the PR commands. It also remembers the branch a `git push` named when the tool call starts, and reports it at that call's end as the task's `pushed_branch` PR anchor. The parser is `crates/main/git/core/src/process/push_command.rs` |
 | `pty_activity_tracker.rs` | Reads activity from terminal output, for agents without hooks |
 | `background_shell/watcher.rs` | Notices from the process tree that a background shell ended |
 | `background_shell/process_tree.rs` | The descendants of a process, from one list of all processes per cycle |
@@ -115,8 +115,8 @@ Elsewhere:
 
 | File | Role |
 |------|------|
-| `crates/main/agent/core/src/hook/event.rs` | What the `agent-hook` program does with a hook call: it writes a line to `events.jsonl`. It decodes typed `<kind>:<base64(JSON)>` directives (`extractTool`, `setTypeWhen`, `markSubagentLaunch` and others), which `crates/main/agent/common/src/agent/directive_builders.rs` builds. The path of the file is either written out or the word `env:<NAME>`, read from the hook's environment when it runs. Agents without settings per session (Grok) use the second form: one hook file per folder serves every session, and a session without the variable, such as the user's own run of the CLI, writes nothing |
-| `crates/main/agent/adapters/claude/adapter/src/claude/hook_manager.rs` | Claude Code's hooks |
+| `crates/main/agent/core/src/hook/event.rs` | What the `agent-hook` program does with a hook call: it writes a line to `events.jsonl`. It decodes typed `<kind>:<base64(JSON)>` directives (`extractTool`, `setTypeWhen`, `markSubagentLaunch` and others), which `crates/main/agent/common/src/agent/prompt/directive_builders.rs` builds. The path of the file is either written out or the word `env:<NAME>`, read from the hook's environment when it runs. Agents without settings per session (Grok) use the second form: one hook file per folder serves every session, and a session without the variable, such as the user's own run of the CLI, writes nothing |
+| `crates/main/agent/adapters/claude/adapter/src/claude/launch/hook_manager.rs` | Claude Code's hooks |
 | `crates/main/agent/adapters/claude/sessions/src/claude/permission_rejection_transcript.rs` | Notices a denial (task #640): it reads a failed `tool_result` for the awaited tool id from the session's transcript and those of its subagents, once it is 2.5 s old, whatever its wording. It covers a user's denial and the CLI's own, which no hook can report |
 | `crates/shared/domain/src/activity_engine.rs` | The one place that says which states are busy and which wait for the user (`is_active`, `requires_user_interaction`, `disposition_of`) |
 | `crates/shared/types/src/activity.rs` | `ActivityState`, `ActivityReason`, `EventType`, `SessionEvent` |
@@ -188,7 +188,7 @@ three are in `crates/renderer/components/board/src/`.
 
 `stopped` is not the engine's either. The session manager adds it to an idle reason while the board
 has stopped the task (`set_task_stopped`, called from the run log through
-`crates/main/automations/src/stopped_mark.rs`), in every push and every read of the reason, so the
+`crates/main/automations/src/runner/stopped_mark.rs`), in every push and every read of the reason, so the
 card draws `agent-stopped`. The turn-end rows run after the idle's own push, so a stop goes out as a
 refresh of the reason, and a card's toast and desktop notice stay on the one idle. The phone's
 reason leaves it out.
@@ -290,7 +290,7 @@ counts. This ledger covers fewer sessions than `usage_history` does, because it 
 averages are never over the Sessions count.
 
 The completed task view reads the same ledger for one task (`for_task`, from
-`crates/main/ipc/helpers/src/task_report.rs`), its own agent's rows only. `assemble_task_report` clips
+`crates/main/ipc/helpers/src/tasks/task_report.rs`), its own agent's rows only. `assemble_task_report` clips
 the closed intervals to the task's span and cuts them at each move, so every band names the column it
 ran in. Active is an `active` interval and waiting an `idle` one.
 An approval is an idle interval whose `state` is `permission`. Because a `permission` to `idle`
@@ -309,7 +309,7 @@ agent's time reaches neither the Usage page nor the task report. `kangentic_get_
 reads it with `agent: "design"`. A Design agent's end removes its session before its exit lands, so
 the removal is what closes its open interval.
 
-`kangentic_wait_for_turn` (`crates/main/agent/mcp-http/src/turn_wait.rs`) reads the live engine rather
+`kangentic_wait_for_turn` (`crates/main/agent/mcp-http/src/tools/turn_wait.rs`) reads the live engine rather
 than this ledger: the state, and the list of recent transitions for when the last turn ended. An agent
 idle since before the caller's message therefore does not read as finished. See
 [Session tools](../../integrations/mcp-server/session-tools.md#kangentic_wait_for_turn).

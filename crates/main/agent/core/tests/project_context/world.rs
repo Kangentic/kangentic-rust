@@ -14,28 +14,28 @@ use kangentic_agent_core::project_context::{
     TaskWork, ToolCommands,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
-use kangentic_agent_mcp_http::context::{CallFacts, CommandResponse};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::request::context::{CallFacts, CommandResponse};
 use kangentic_app_access::{Announcements, PartError, Projects, Settings};
 use kangentic_artifacts::outside::TaskLocks;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PrunedReferences, Values};
 use kangentic_config::outside::Later;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_pr::linking::PrLinkRequest;
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostCommandAccess};
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AppConfig, ArtifactsConfig, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles,
     GitTaskChangesResult, PrLinkResult, Project, Swimlane, SwimlaneRole, Task,
     TaskSetRuntimeOverrideResult,
 };
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use serde_json::{Map, Value, json};
 
 use super::bench::Log;

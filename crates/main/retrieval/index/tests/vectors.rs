@@ -9,13 +9,13 @@ use std::collections::BTreeMap;
 use std::future::ready;
 
 use common::{RecordedStamps, Shared};
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::corpora::CONVERSATION_CORPUS;
+use kangentic_retrieval_index::search::corpora::CONVERSATION_CORPUS;
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::store::vec::{VecLayout, load_vec_extension, vec_layout};
 use kangentic_retrieval_index::store::{
     EmbeddingWrite, RetrievalStore, UpsertedDocument, reconcile_vec_orphans, reset_vec,
 };
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef};
-use kangentic_retrieval_index::vec::{VecLayout, load_vec_extension, vec_layout};
 use rusqlite::{Connection, params};
 
 const DIMENSIONS: usize = 4;
@@ -355,7 +355,7 @@ async fn vectors_of_another_model_are_never_searched() {
 
 #[test]
 fn the_hits_of_several_corpora_are_ranked_by_their_distance() {
-    use kangentic_retrieval_index::corpora::IndexCorpus::{Conversation, Task};
+    use kangentic_retrieval_index::search::corpora::IndexCorpus::{Conversation, Task};
     let database = project();
     database.on(|connection| {
         let store = RetrievalStore::new(connection);

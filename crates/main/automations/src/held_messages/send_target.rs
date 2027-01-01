@@ -2,7 +2,7 @@
 
 use kangentic_shared_types::ChangesCommentResultOutcome;
 
-use crate::turn_app::AgentSessions;
+use crate::turn_end::turn_app::AgentSessions;
 
 pub const AGENT_STARTING_REFUSAL: &str = "The agent is still starting. Try again in a moment.";
 

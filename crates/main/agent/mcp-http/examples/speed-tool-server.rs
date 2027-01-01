@@ -43,23 +43,23 @@ mod world;
 use std::sync::Arc;
 
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_mcp_http::artifact_tools::ArtifactTools;
-use kangentic_agent_mcp_http::browser_tools::BrowserTools;
-use kangentic_agent_mcp_http::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::search_tools::SearchTools;
+use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::server_instructions::{
     BrowserInstructions, build_server_instructions,
 };
-use kangentic_agent_mcp_http::steering_tools::SteeringTools;
+use kangentic_agent_mcp_http::tools::artifact_tools::ArtifactTools;
+use kangentic_agent_mcp_http::tools::browser_tools::BrowserTools;
+use kangentic_agent_mcp_http::tools::search_tools::SearchTools;
+use kangentic_agent_mcp_http::tools::steering_tools::SteeringTools;
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_speed_kit::{Counted, Speed};
 
-use kangentic_agent_mcp_http::{
-    RequestResolver, Toolbox, artifact_tools, browser_tools, search_tools, steering_tools,
-    turn_wait_tools,
+use kangentic_agent_mcp_http::tools::{
+    artifact_tools, browser_tools, search_tools, steering_tools, turn_wait_tools,
 };
+use kangentic_agent_mcp_http::{RequestResolver, Toolbox};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};

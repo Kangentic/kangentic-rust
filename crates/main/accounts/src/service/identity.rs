@@ -17,7 +17,7 @@ use serde_json::json;
 
 use super::{HostGapStreak, Inner, REPORTED_REPEATS, SchedulingGap, after_caller, facts, new_row};
 use crate::error::AccountError;
-use crate::identity::{
+use crate::login::identity::{
     IdentityDecision, LoginIdentity, NO_LOGIN, decide_identity, duplicate_login_rows, filled,
     login_from_read, login_of, same_login,
 };

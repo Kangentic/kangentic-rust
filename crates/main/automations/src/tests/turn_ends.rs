@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::agent_reply::TurnUserMessages;
+use kangentic_agent_common::agent::prompt::agent_reply::TurnUserMessages;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     CarriedOwnerTurn, SessionRepository, StoredTurnPosition, SwimlaneRepository, TaskRepository,
@@ -25,11 +25,13 @@ use super::terminal::{Terminal, anchor_of};
 use super::workflow::TestWorkflow;
 use crate::MoveRequest;
 use crate::app::Failure;
-use crate::condition_check::{
+use crate::conditions::condition_check::{
     ConditionAnswers, ConditionCheckGap, ConditionCheckGapCause, ConditionCheckOutcome,
 };
-use crate::move_message_outcome::MoveMessageOutcome;
-use crate::turn_app::{AgentMessage, AgentSessions, InjectionVerifiers, RowMove, RowMoves};
+use crate::held_messages::move_message_outcome::MoveMessageOutcome;
+use crate::turn_end::turn_app::{
+    AgentMessage, AgentSessions, InjectionVerifiers, RowMove, RowMoves,
+};
 use crate::turn_end::{
     CarriedTurns, ColumnStopJudgment, MessageToSession, MoveFromRow, MoveParts, MovesFromRows,
     OwnerTurns, StoppedTurn, TextObserver, TurnAnchored, TurnOfSession, TurnReader, TypedMessages,
@@ -630,7 +632,7 @@ fn says_in_the_log_what_became_of_a_message_that_did_not_follow() {
 fn finish<T: 'static>(bench: &Rc<Bench>, work: impl Future<Output = T> + 'static) -> T {
     let answer = Rc::new(RefCell::new(None));
     let slot = answer.clone();
-    kangentic_workflows::agent_app::Background::spawn(
+    kangentic_workflows::agent::agent_app::Background::spawn(
         &**bench,
         Box::pin(async move {
             *slot.borrow_mut() = Some(work.await);

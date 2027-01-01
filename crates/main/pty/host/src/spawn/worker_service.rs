@@ -14,7 +14,7 @@ use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::process::CliStopMode;
 use kangentic_agent_common::shared::child_tree_stop::{ChildTrees, Unpin};
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::event_loop_lag::{LagMonitor, SpanRelay};
+use kangentic_diagnostics::lag::event_loop_lag::{LagMonitor, SpanRelay};
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::node_error::code_of;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};

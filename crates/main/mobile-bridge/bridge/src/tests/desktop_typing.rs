@@ -22,7 +22,7 @@ use kangentic_analytics::analytics::handled_report::{
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{Failure, FixedTags, PasteErrors, Reports};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
     PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
@@ -39,7 +39,7 @@ use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::typing::paste_engine::PasteEngine;
 use kangentic_quiet_sessions::{QuietSessions, play, settle};
 use kangentic_shared_types::{Session, SessionRecord, SwimlaneRole, Task};
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use serde_json::{Value, json};
 
 use super::desktop_boards::{Desk, desk};

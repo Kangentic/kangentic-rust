@@ -189,7 +189,7 @@ string_enum! {
     }
 }
 
-/// A local artifact's page on the web (#1370 [85]).
+/// A local artifact's page on the web.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalArtifactPublished {
@@ -413,7 +413,7 @@ pub struct LocalArtifactsChangedEvent {
     pub shows: Option<LocalArtifactsChangedEventShows>,
 }
 
-/// A Publish the Design agent is working on (#1370 [85]): main holds it, so a reopened view still
+/// A Publish the Design agent is working on: main holds it, so a reopened view still
 /// shows it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

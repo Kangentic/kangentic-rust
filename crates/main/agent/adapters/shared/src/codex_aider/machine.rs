@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
 use kangentic_agent_common::clock::{Clock, SystemClock};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::child_env::process_environment;

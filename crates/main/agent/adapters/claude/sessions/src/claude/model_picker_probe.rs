@@ -15,13 +15,13 @@ use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, Shared};
 use indexmap::IndexMap;
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::model_display_name::{claude_alias_word, is_claude_model_id};
-use kangentic_agent_claude::claude::safe_mode::{
+use kangentic_agent_claude::claude::launch::safe_mode::{
     ClaudeCliVersions, SAFE_MODE_FLAG, SAFE_MODE_SINCE,
 };
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, RunVariables};
-use kangentic_agent_common::agent::npm_shim_target::is_windows_batch_shim;
+use kangentic_agent_claude::claude::model_display_name::{claude_alias_word, is_claude_model_id};
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, CliTargets, RunVariables};
+use kangentic_agent_common::agent::cli::npm_shim_target::is_windows_batch_shim;
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_pty::{

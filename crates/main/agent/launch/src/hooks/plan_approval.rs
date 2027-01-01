@@ -3,7 +3,7 @@
 //! setting changed while the agent plans counts.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::hook_utils::{
+use kangentic_agent_common::agent::hooks::hook_utils::{
     AgentHook, HookCommandError, HookScript, HookShell, encode_hook_spec,
 };
 use kangentic_shared_types::PermissionMode;

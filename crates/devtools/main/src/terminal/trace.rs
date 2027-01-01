@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_diagnostics::append_queue::AppendQueue;
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
 use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

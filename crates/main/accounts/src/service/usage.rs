@@ -20,8 +20,8 @@ use serde_json::json;
 use super::plan::{DoubtCause, DoubtCheckOutcome};
 use super::{HostGapStreak, Inner, REPORTED_REPEATS, SchedulingGap, facts};
 use crate::error::AccountError;
-use crate::identity::{filled, login_of, same_login};
-use crate::order::keep_full_windows;
+use crate::login::identity::{filled, login_of, same_login};
+use crate::moves::order::keep_full_windows;
 use crate::report::{AccountProblem, AccountProblemCountReason, caught_of};
 
 /// How long a stale read waits for the check turn it asked for, to report both together.

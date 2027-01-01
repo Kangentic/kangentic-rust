@@ -10,11 +10,11 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::parse_wsl_cli_path;
-use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistros, describe_wsl_failure};
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::cli::cli_target::parse_wsl_cli_path;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, prepare_wsl_hook_transport,
 };
+use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistros, describe_wsl_failure};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env};
 use kangentic_agent_common::shared::paths::to_wsl_path;

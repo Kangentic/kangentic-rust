@@ -3,7 +3,7 @@
 use kangentic_artifacts::artifacts::design_roles::{
     DesignRole, DesignSendRefusal, notes_relay_reply,
 };
-use kangentic_artifacts::notes_relay::{RelayOutcome, RelayedNotes};
+use kangentic_artifacts::delivery::notes_relay::{RelayOutcome, RelayedNotes};
 use kangentic_shared_content::artifacts::local_artifacts::latest_version;
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::Number;

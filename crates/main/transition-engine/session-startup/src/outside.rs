@@ -23,10 +23,10 @@ use kangentic_shared_types::{
     AppConfig, BoardProfile, OrUnknown, Secret, SessionStatus, StartBlockedReason, SuspendedBy,
     Task, Workflow,
 };
-use kangentic_transition_engine::cleanup_outside::TaskLock;
+use kangentic_transition_engine::cleanup::cleanup_outside::TaskLock;
 use kangentic_transition_engine::project_rows::ProjectRows;
-use kangentic_transition_engine::session_disk::SessionDisk;
-use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
+use kangentic_transition_engine::spawn::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transition_engine::transition_engine::{FindAgent, StartAccounts, StartHosts};
 use std::cell::RefCell;
 

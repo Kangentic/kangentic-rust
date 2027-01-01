@@ -5,7 +5,7 @@ use kangentic_shared_types::{TaskArtifact, TaskArtifactInput};
 use serde_json::{Value, json};
 
 use crate::CommandError;
-use crate::artifact_params::{
+use crate::artifacts::artifact_params::{
     already_linked_notes, check_artifact_room, format_artifact_lines, parse_artifact_inputs,
     parse_artifact_renames, parse_artifact_urls, unknown_artifact_urls,
 };
@@ -43,12 +43,13 @@ fn the_links_a_tool_sends_are_checked() {
     for case in cases("parse-artifact-renames") {
         let list = list_of(&case);
         let renames = parse_artifact_renames(list.as_ref(), &case.argument::<String>(1));
-        let as_json = |renames: Vec<crate::artifact_params::ArtifactRename>| -> Vec<Value> {
-            let renames = renames.into_iter();
-            renames
-                .map(|rename| json!({ "url": rename.url, "name": rename.name }))
-                .collect()
-        };
+        let as_json =
+            |renames: Vec<crate::artifacts::artifact_params::ArtifactRename>| -> Vec<Value> {
+                let renames = renames.into_iter();
+                renames
+                    .map(|rename| json!({ "url": rename.url, "name": rename.name }))
+                    .collect()
+            };
         case.assert_returns(&or_error(renames.map(|renames| renames.map(as_json))));
     }
 }

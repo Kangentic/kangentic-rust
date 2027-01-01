@@ -9,7 +9,7 @@ use kangentic_analytics::analytics::run_uptime::{PreviousRun, RunExit};
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::js::iso_time;
 use kangentic_config::config::Values;
-use kangentic_diagnostics::gpu_health::{
+use kangentic_diagnostics::gpu::gpu_health::{
     EscalationReportContext, GpuEscalationRecord, GpuReportFacts, build_gpu_process_context,
     gpu_ended_previous_run, is_escalation_from_current_run, should_report_escalation,
     summarize_gpu_faults,

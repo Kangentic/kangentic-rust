@@ -5,33 +5,33 @@ description: The per-project git queue with USER and BACKGROUND priorities, remo
 tags: [worktrees, git-queue, sparse-checkout, init-script]
 sources:
   - resource: crates/main/git/worktrees/src/worktree_manager.rs
-  - resource: crates/main/git/worktrees/src/worktree_add.rs
-  - resource: crates/main/git/worktrees/src/worktree_porcelain.rs
-  - resource: crates/main/git/core/src/base_ref.rs
-  - resource: crates/main/git/worktrees/src/worktree_creation_registry.rs
-  - resource: crates/main/git/worktrees/src/run_init_script.rs
-  - resource: crates/main/git/core/src/spawn_with_abort.rs
-  - resource: crates/main/git/worktrees/src/node_modules_link.rs
-  - resource: crates/main/git/worktrees/src/worktree_links.rs
+  - resource: crates/main/git/worktrees/src/create/worktree_add.rs
+  - resource: crates/main/git/worktrees/src/state/worktree_porcelain.rs
+  - resource: crates/main/git/core/src/history/base_ref.rs
+  - resource: crates/main/git/worktrees/src/create/worktree_creation_registry.rs
+  - resource: crates/main/git/worktrees/src/create/run_init_script.rs
+  - resource: crates/main/git/core/src/process/spawn_with_abort.rs
+  - resource: crates/main/git/worktrees/src/create/node_modules_link.rs
+  - resource: crates/main/git/worktrees/src/create/worktree_links.rs
   - resource: crates/main/git/worktrees/src/worktree_copy/copy_entries.rs
   - resource: crates/main/git/worktrees/src/worktree_copy/entry_path.rs
   - resource: crates/main/git/worktrees/src/worktree_copy/worktree_copy_client.rs
   - resource: crates/main/git/worktrees/src/worktree_copy/worktree_copy_worker.rs
-  - resource: crates/main/git/worktrees/src/sparse_exclusion.rs
-  - resource: crates/main/git/core/src/git_version.rs
-  - resource: crates/main/git/worktrees/src/rm_with_retry.rs
-  - resource: crates/main/git/core/src/git_client.rs
-  - resource: crates/main/ipc/helpers/src/task_git.rs
-  - resource: crates/main/transition-engine/engine/src/early_agent.rs
-  - resource: crates/main/git/worktrees/src/spare_worktree.rs
-  - resource: crates/main/ipc/helpers/src/spare_worktrees.rs
+  - resource: crates/main/git/worktrees/src/create/sparse_exclusion.rs
+  - resource: crates/main/git/core/src/process/git_version.rs
+  - resource: crates/main/git/worktrees/src/removal/rm_with_retry.rs
+  - resource: crates/main/git/core/src/process/git_client.rs
+  - resource: crates/main/ipc/helpers/src/worktrees/task_git.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/early_agent.rs
+  - resource: crates/main/git/worktrees/src/create/spare_worktree.rs
+  - resource: crates/main/ipc/helpers/src/worktrees/spare_worktrees.rs
 ---
 # Worktree creation
 
 ## Concurrency
 
 Each git command a worktree lifecycle runs (create, fetch, checkout, removal) goes through
-`crates/main/git/core/src/git_client.rs` (`git_at`). The terminal host starts it, so a workflow running
+`crates/main/git/core/src/process/git_client.rs` (`git_at`). The terminal host starts it, so a workflow running
 several task lifecycles at once does not hold up the core's thread.
 
 A worktree sits inside the project's own checkout, so git run in one whose `.git` file is gone (partway
@@ -41,7 +41,7 @@ run at the root of a Kangentic worktree, the client sets `GIT_CEILING_DIRECTORIE
 folder, so git reads the worktree's own `.git` or fails `not a git repository`. An SSH project's git runs
 on its host without that ceiling.
 
-All git-mutating operations (create, remove, branch delete, prune, checkout, rename) are serialized per project via a priority-aware queue (`with_git_lock` and `WorktreeManager::with_lock`, `crates/main/git/worktrees/src/git_queue.rs`). Exactly one operation runs at a time per project (preserving the `.git` lock-contention guarantee), but waiting operations are ordered by `GitQueuePriority` - `USER` (0, the default) runs ahead of `BACKGROUND` (10, e.g. retry cleanups and background prune), with FIFO order within a priority band. This keeps a user-initiated spawn from head-of-line-blocking behind a slow or failing background cleanup. Different projects run independently. On a local project, a start that runs in the project folder itself does not wait in this queue, unless a job that runs or waits there can change a file in that folder, such as a branch switch. 0.74.0 made it wait behind every job. `remove_worktree`'s timeout and removal profile options bound how hard a removal retries so one stuck delete cannot hold the queue: The removal profile is one of `thorough` (full backoff under a 30s wall clock; the default, used where a failure surfaces an error to the user such as worktree create or project delete), `moderate` (a pinned path fails in a few seconds; used on the user-facing Done-move and cleanup paths so a held handle never holds the queue for minutes), or `fast` (a single attempt; used by the background startup retry pass). Two more options reach only a failure's report: `caller`, which path asked (`done_fallback`, `cleanup`, `startup_retry` and the rest), and `reap_left_running`, set when the task's leftover reap just before it left a process working in the worktree, which makes the failure counted rather than reported (see [Process reaping](process-reaping.md)). A `done_fallback`, `done_retry_delayed` or `startup_retry` failure on Windows that is `EBUSY` on the folder itself or on the `rmdir` of a folder inside it, with no holder seen, no timeout and no refusal, is counted too (`no_holder_seen`), since no probe can name what held it. `clear_queue` (on project close) rejects any still-waiting jobs so their callers do not hang.
+All git-mutating operations (create, remove, branch delete, prune, checkout, rename) are serialized per project via a priority-aware queue (`with_git_lock` and `WorktreeManager::with_lock`, `crates/main/git/worktrees/src/git/git_queue.rs`). Exactly one operation runs at a time per project (preserving the `.git` lock-contention guarantee), but waiting operations are ordered by `GitQueuePriority` - `USER` (0, the default) runs ahead of `BACKGROUND` (10, e.g. retry cleanups and background prune), with FIFO order within a priority band. This keeps a user-initiated spawn from head-of-line-blocking behind a slow or failing background cleanup. Different projects run independently. On a local project, a start that runs in the project folder itself does not wait in this queue, unless a job that runs or waits there can change a file in that folder, such as a branch switch. 0.74.0 made it wait behind every job. `remove_worktree`'s timeout and removal profile options bound how hard a removal retries so one stuck delete cannot hold the queue: The removal profile is one of `thorough` (full backoff under a 30s wall clock; the default, used where a failure surfaces an error to the user such as worktree create or project delete), `moderate` (a pinned path fails in a few seconds; used on the user-facing Done-move and cleanup paths so a held handle never holds the queue for minutes), or `fast` (a single attempt; used by the background startup retry pass). Two more options reach only a failure's report: `caller`, which path asked (`done_fallback`, `cleanup`, `startup_retry` and the rest), and `reap_left_running`, set when the task's leftover reap just before it left a process working in the worktree, which makes the failure counted rather than reported (see [Process reaping](process-reaping.md)). A `done_fallback`, `done_retry_delayed` or `startup_retry` failure on Windows that is `EBUSY` on the folder itself or on the `rmdir` of a folder inside it, with no holder seen, no timeout and no refusal, is counted too (`no_holder_seen`), since no probe can name what held it. `clear_queue` (on project close) rejects any still-waiting jobs so their callers do not hang.
 
 `thorough` is the only profile with a clock, because it was the only one whose budget was otherwise unbounded. Its retry ladder looks bounded but is not: it applies per locked path and compounds through the recursion, so the ceiling scales with the tree rather than with time. 0.74.0 saw one create-worktree grind for 402716ms on a directory pinned by a live process, holding the queue the whole time, and measured 668215ms for an unbudgeted call against 29832ms budgeted on a two-directory tree pinned by a live process's cwd on Windows. Under a budget, `rm_with_retry.rs` turns the per-path retry off and drives every retry itself until the deadline, which caps the worst case at one fast tree walk past it. The budget covers a whole removal attempt (node_modules, `git worktree remove`, manual rm), and the retry that follows a successful reap gets a shorter 10s one, since a removal that is still stuck after the holder is dead will not be fixed by grinding. The node_modules step is capped again at the smaller of 10s and half the remaining budget: it runs first and `remove_node_modules_path` swallows its own errors, so a locked node_modules would otherwise grind to the deadline, return normally, and leave the two steps that matter running on the 1s floor with git's real verdict replaced by a timeout abort. A job past 60s logs its `[GIT_QUEUE] ... still running` heartbeat at `warn` rather than `log`, so it survives into the log.
 
@@ -53,11 +53,11 @@ The stale cleanup removes only what the failed attempt left. A worktree folder t
 
 ### Creation holds the queue for its git phase only
 
-A worktree creation (`ensure_worktree` of `crates/main/ipc/helpers/src/task_git/worktree.rs`, the one entry point every spawn path uses) runs in two phases. The git phase (fetch, the stale-directory clear, `worktree add`, sparse-checkout, the config writes) is one `create-worktree:<id8>` job on the queue. The job ends sooner, before the sparse-checkout, when what is left only writes the new worktree's own settings: with git 2.36 or newer, once the repository has `extensions.worktreeConfig` on, which its first worktree does. The setup phase (copy files, the `node_modules` link, the Post-Worktree Script) runs after that job ends, still before the agent spawns. The script used to run inside the job, so one `pnpm install` held every other git operation in the project: another task's creation, a Done move's removal, auto-fetch. In one project's logs a second task waited 11 s for the first task's 9.8 s install, and a 21.6 s install held the queue alone. N tasks starting together ran N scripts back to back.
+A worktree creation (`ensure_worktree` of `crates/main/ipc/helpers/src/worktrees/task_git/worktree.rs`, the one entry point every spawn path uses) runs in two phases. The git phase (fetch, the stale-directory clear, `worktree add`, sparse-checkout, the config writes) is one `create-worktree:<id8>` job on the queue. The job ends sooner, before the sparse-checkout, when what is left only writes the new worktree's own settings: with git 2.36 or newer, once the repository has `extensions.worktreeConfig` on, which its first worktree does. The setup phase (copy files, the `node_modules` link, the Post-Worktree Script) runs after that job ends, still before the agent spawns. The script used to run inside the job, so one `pnpm install` held every other git operation in the project: another task's creation, a Done move's removal, auto-fetch. In one project's logs a second task waited 11 s for the first task's 9.8 s install, and a 21.6 s install held the queue alone. N tasks starting together ran N scripts back to back.
 
 Two things now do what the queue used to do for the setup phase.
 
-- **The creation registry** (`crates/main/git/worktrees/src/worktree_creation_registry.rs`) holds a task's worktree path from the start of the creation until the setup ends. A second creation for the same task waits for the first, then re-reads the task row, so it reuses the worktree the first one recorded instead of clearing it as a stale directory. A removal that runs outside the queue (`prepare_worktree_for_removal`: the To Do move, a delete from the board, an MCP delete, a project delete; the Done move's own `wait_for_worktree_creation` ahead of its move aside) waits for the hold to end. It runs only for a worktree its task has recorded, so a Done or To Do move during a first creation's script waits for nothing. When that creation came from an earlier move, the new move aborts it, and the next creation at the path clears the unrecorded directory it leaves. A removal inside the queue (`remove_worktree`: the move-failure stale cleanup, the startup retry; `move_worktree_aside`, with a `move aside skipped` line) refuses a held path with a `remove skipped` line and never waits (the waiting removal logs `remove step=creation-wait done in <n>ms`), so it cannot hold the queue for a script's run. The move-failure stale cleanup and the backlog pass each skip a task whole, branch and row included, when a creation holds one of its candidate paths. The orphan-directory sweep skips a held path, and asks again just before it deletes. The task lock could not do this: four callers already hold it across the creation, and it is not reentrant.
+- **The creation registry** (`crates/main/git/worktrees/src/create/worktree_creation_registry.rs`) holds a task's worktree path from the start of the creation until the setup ends. A second creation for the same task waits for the first, then re-reads the task row, so it reuses the worktree the first one recorded instead of clearing it as a stale directory. A removal that runs outside the queue (`prepare_worktree_for_removal`: the To Do move, a delete from the board, an MCP delete, a project delete; the Done move's own `wait_for_worktree_creation` ahead of its move aside) waits for the hold to end. It runs only for a worktree its task has recorded, so a Done or To Do move during a first creation's script waits for nothing. When that creation came from an earlier move, the new move aborts it, and the next creation at the path clears the unrecorded directory it leaves. A removal inside the queue (`remove_worktree`: the move-failure stale cleanup, the startup retry; `move_worktree_aside`, with a `move aside skipped` line) refuses a held path with a `remove skipped` line and never waits (the waiting removal logs `remove step=creation-wait done in <n>ms`), so it cannot hold the queue for a script's run. The move-failure stale cleanup and the backlog pass each skip a task whole, branch and row included, when a creation holds one of its candidate paths. The orphan-directory sweep skips a held path, and asks again just before it deletes. The task lock could not do this: four callers already hold it across the creation, and it is not reentrant.
 - **An aborted script settles only once its tree is gone.** `spawn_with_abort` kills the tree and then waits for the shell's `close` (every holder of its output pipes has exited), at most `TREE_EXIT_WAIT_MS` (5 s), before it rejects. Until then the creation, and so the registry hold, has not ended. A removal or a new creation at the path never starts while the script is still writing there. The script starts in the terminal host, and the kill and the wait are the same there. A quit leaves a running script alone. A terminal host lost under a running script fails the creation and ends what the script left by pid.
 - **A script that runs after its worktree was recorded has a stop of its own.** In the background mode (below) the move that started the script has returned, so no move's signal reaches it. The creation registers a stop for it (`register_background_setup`), and `prepare_worktree_for_removal` calls `abort_worktree_setup` before it waits, so a Done move, a To Do move, a delete or a project delete stops the install and waits only for its tree to die.
 
@@ -107,7 +107,7 @@ The git phase, steps 1 to 9 (1 to 7 when the job ends sooner, as above), is one 
 
    git runs the repository's `post-checkout` hook last and exits with the hook's code, so a hook
    that fails makes a finished `worktree add` look failed. The exit code cannot tell the two apart,
-   so `add_worktree` (`crates/main/git/worktrees/src/worktree_add.rs`) reads the disk after a non-zero exit. It keeps
+   so `add_worktree` (`crates/main/git/worktrees/src/create/worktree_add.rs`) reads the disk after a non-zero exit. It keeps
    the worktree when the path was free before the add, git lists it unlocked on the expected branch
    (or the start commit, for a spare), and `git status` there is clean. The hook's output goes to
    the local log. Any doubt leaves it a failure, so a hook that changes files still fails the
@@ -168,7 +168,7 @@ The list expands whole before the first byte moves. Over 20,000 files or 2 GiB a
 
 **A removal never walks into a link.** Measured on Windows 11 with a sentinel in a junction's target: `git worktree remove --force` deleted the target's contents, and so did the recursive delete of the Node version 0.74.0 ran on. So `clear_worktree_links` runs ahead of every removal: `remove_worktree`'s attempts, `prepare_worktree_for_removal`, the stale-directory clear, the startup retry and the orphan sweep, and a project delete's pass over `.kangentic/worktrees` before it removes `.kangentic/`, which also reaches an archived task's worktree. A Done move clears the links of the copy it moved aside. A link that will not come out refuses the removal and leaves the worktree where it is. So does a record that cannot be read: a read error, a file that is not a list, or a `.git` file naming a git folder that is gone, which leaves a repository moved by hand or created again in place until `git worktree repair` runs. A removal a locked file stopped is not that case: measured on Windows, git takes the git folder and the `.git` file, so the leftover has no `.git`, reads as having no links, and is cleared.
 
-What it clears comes from `kangentic-links.json` in the worktree's private git folder (`.git/worktrees/<id>/`), written before the link is made, never from the current setting: an entry taken out of Settings still has its link in every worktree made before. It ends with the worktree. It is not in the worktree's own `.kangentic/`, which a preview or a UI test run wipes. Linux has no junctions, and git there does not follow a symlink, so run the tests of `crates/main/git/worktrees/src/worktree_links.rs` on Windows after touching removal.
+What it clears comes from `kangentic-links.json` in the worktree's private git folder (`.git/worktrees/<id>/`), written before the link is made, never from the current setting: an entry taken out of Settings still has its link in every worktree made before. It ends with the worktree. It is not in the worktree's own `.kangentic/`, which a preview or a UI test run wipes. Linux has no junctions, and git there does not follow a symlink, so run the tests of `crates/main/git/worktrees/src/create/worktree_links.rs` on Windows after touching removal.
 
 A project relocate leaves a task worktree's links naming the old path, as it does its `node_modules` link. They dangle, and a removal still clears them.
 
@@ -218,7 +218,7 @@ On abort or timeout the script's whole process tree is killed, not only the shel
 
 ## The spare worktree
 
-Every project that uses worktrees keeps one spare worktree, with its Post-Worktree Script, if it has one, already run. The next eligible task adopts it instead of creating and installing its own. 0.74.0 kept a spare only for a project with a script. The cost is one more checkout on disk for each project. The pool is `crates/main/git/worktrees/src/spare_worktree.rs`; the project side (settings, eligibility, task rows) is `crates/main/ipc/helpers/src/spare_worktrees.rs`. The first decision and its numbers are in the [spare worktree audit](../../audits/spare-worktree-audit.md): on the pnpm workspace measured, a served start ran a claim of about 5 s instead of a 25 to 30 s install. There is no setting.
+Every project that uses worktrees keeps one spare worktree, with its Post-Worktree Script, if it has one, already run. The next eligible task adopts it instead of creating and installing its own. 0.74.0 kept a spare only for a project with a script. The cost is one more checkout on disk for each project. The pool is `crates/main/git/worktrees/src/create/spare_worktree.rs`; the project side (settings, eligibility, task rows) is `crates/main/ipc/helpers/src/worktrees/spare_worktrees.rs`. The first decision and its numbers are in the [spare worktree audit](../../audits/spare-worktree-audit.md): on the pnpm workspace measured, a served start ran a claim of about 5 s instead of a 25 to 30 s install. There is no setting.
 
 **Which tasks take one.** A task that has never had a worktree (`worktree_folder` still empty, which rules out a restore out of Done, a To Do reset and a legacy task), with no custom branch and no `base_branch` of its own, worktrees on for it, a plain repo (`worktree_skip_before_base`), and an agent that is not remote. Every other task creates its worktree as before.
 
@@ -264,7 +264,7 @@ The two-step form is slow on large repos. `init` first applies git's own default
 all back. On a 3,388-file repo on Windows that pair took about 2.4 s of a 4.1 s creation; the
 single `set --no-cone` takes about 0.24 s. The version gate is required: before 2.35, `set` does
 not reject `--no-cone` but stores it as an extra pattern. `get_installed_git_version`
-(`crates/main/git/core/src/git_version.rs`) reads the version once per process.
+(`crates/main/git/core/src/process/git_version.rs`) reads the version once per process.
 
 **Why only commands are excluded:** Claude Code's discovery behavior differs by artifact type:
 
@@ -275,7 +275,7 @@ Worktrees get all files including `.claude/settings.json` (a branch's permission
 
 Sparse-checkout was chosen over `skip-worktree` because skip-worktree flags get lost during rebase and merge operations. Sparse-checkout survives all git operations.
 
-Two features account for the excluded folder (`WORKTREE_EXCLUDED_DIRECTORY` in `crates/main/git/worktrees/src/sparse_exclusion.rs`):
+Two features account for the excluded folder (`WORKTREE_EXCLUDED_DIRECTORY` in `crates/main/git/worktrees/src/create/sparse_exclusion.rs`):
 - **Switching a task to worktree mode.** The carry of uncommitted changes leaves `.claude/commands/` out (`task_branch.rs`). Without that, `git apply --3way` would write the excluded file back into the new worktree. A command-file edit made in the main checkout stays there.
 - **The `@` file search.** It lists files with `git ls-files -t` and drops a skip-worktree (`S`) entry only when its file is missing on disk (`project_entry_search.rs`). That covers a worktree's `.claude/commands/` without hiding a file a developer marked skip-worktree to keep local edits.
 

@@ -10,7 +10,7 @@ use kangentic_agent_commands::{
     render_structured_transcript,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::place_from_stored;
+use kangentic_agent_common::agent::cli::cli_target::place_from_stored;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_core::adapter::{AgentAdapter, Asked, Conversation, Feature, RunTranscript};
@@ -21,9 +21,9 @@ use kangentic_agent_core::transcripts::{
 use kangentic_agent_launch::conversation::{CallWindow, format_conversation_tail};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_remote_link::Later;
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::connection::IndexDatabase;
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, adopt_remote_targets};
+use kangentic_retrieval_index::store::connection::IndexDatabase;
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_shared_types::{
     ConversationExtent, ConversationSessionMeta, Number, OrUnknown, SessionRecordStatus,
     TranscriptLocateResponse, TranscriptPageDirection, TranscriptPageResponse,

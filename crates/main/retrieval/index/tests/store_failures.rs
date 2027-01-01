@@ -6,13 +6,13 @@ use crate::common;
 use std::future::ready;
 
 use common::{RecordedStamps, Shared};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
-use kangentic_retrieval_index::corpora::IndexCorpus;
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::vec::{load_vec_extension, vec_layout};
 use kangentic_retrieval_index::store::{
     DocSumWrite, EmbeddingWrite, RetrievalStore, purge_corpora, reconcile_vec_orphans, reset_vec,
 };
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef};
-use kangentic_retrieval_index::vec::{load_vec_extension, vec_layout};
 use rusqlite::Connection;
 
 const CORPUS: IndexCorpus = IndexCorpus::Conversation;

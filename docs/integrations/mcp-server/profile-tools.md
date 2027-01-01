@@ -4,8 +4,8 @@ title: Board profile tools
 description: "Board Profiles over MCP: named per-column agent, model and effort presets stored in kangentic.json and keyed by column name, the omit, null and value three-state rule, merge versus replaceColumns, and the live-session effects of editing or deleting a profile."
 tags: [mcp, profiles, board]
 sources:
-  - resource: crates/main/agent/mcp-http/src/profile_tools.rs
-  - resource: crates/main/agent/commands/src/profiles.rs
+  - resource: crates/main/agent/mcp-http/src/tools/profile_tools.rs
+  - resource: crates/main/agent/commands/src/columns/profiles.rs
 ---
 # Board profile tools
 

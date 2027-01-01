@@ -5,17 +5,17 @@ use std::sync::Arc;
 
 use kangentic_config::databases::ConnectionClosed;
 use kangentic_config::outside::{Later, SyncWorkTimer};
-use kangentic_retrieval_index::calls::{
-    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
-};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::vec::has_vec_support;
+use kangentic_retrieval_index::store::write_budget::{WorkClock, await_write_turn};
 use kangentic_retrieval_index::store::{
     EmbeddingWrite, RetrievalStore, VEC_DIMENSIONS_KEY, VEC_MODEL_KEY, reset_vec,
 };
-use kangentic_retrieval_index::timed_slices::time_sync_work;
 use kangentic_retrieval_index::types::StoredChunk;
-use kangentic_retrieval_index::vec::has_vec_support;
-use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
+};
 use serde::{Deserialize, Serialize};
 
 /// The next passages of a project that have no vector of this model. The answer is None for a project that

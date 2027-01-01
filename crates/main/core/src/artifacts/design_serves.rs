@@ -17,7 +17,7 @@ use kangentic_design_serve::{Answer, DesignServes, ReleaseOutput};
 use kangentic_dev_ports::{DevPortRange, LoopbackProbe};
 use kangentic_git_core::error::Cause;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
-use kangentic_remote_hosts::host_transfer::{HostAccess as _, ServiceAccess};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess as _, ServiceAccess};
 use kangentic_shared_types::{
     AppConfigDevServer, BoardServeConfig, SpawnRemote, SpawnSessionInput,
 };

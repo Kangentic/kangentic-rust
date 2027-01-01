@@ -5,12 +5,12 @@ pub use kangentic_ipc_helpers::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports,
     SessionPathContext, Sessions, TaskLocks,
 };
-pub use kangentic_ipc_helpers::project_repos::{ProjectContext, ProjectRepos, Repos};
-pub use kangentic_ipc_helpers::task_write_announce::{
+pub use kangentic_ipc_helpers::projects::project_repos::{ProjectContext, ProjectRepos, Repos};
+pub use kangentic_ipc_helpers::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_workflows::WorkflowError;
-pub use kangentic_workflows::agent_app::Background;
+pub use kangentic_workflows::agent::agent_app::Background;
 
 /// The tables that the original keeps from before a wait.
 pub(crate) trait KeptRepos {

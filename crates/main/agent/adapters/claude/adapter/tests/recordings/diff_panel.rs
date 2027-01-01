@@ -3,8 +3,10 @@
 
 use std::io::ErrorKind;
 
-use kangentic_agent_claude::claude::claude_json_lock::{ClaudeJsonLock, claude_json_lock_path};
 use kangentic_agent_claude::claude::diff_panel::ensure_diff_panel_closed;
+use kangentic_agent_claude::claude::launch::claude_json_lock::{
+    ClaudeJsonLock, claude_json_lock_path,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 

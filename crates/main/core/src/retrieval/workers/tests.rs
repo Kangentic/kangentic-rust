@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use kangentic_config::config::AppPaths;
 use kangentic_retrieval_embedder::embedder::StartedEmbedWorker;
-use kangentic_retrieval_index::retrieval_client::{
+use kangentic_retrieval_index::worker::retrieval_client::{
     RetrievalWorkerEvent, RetrievalWorkerProcess, StartedRetrievalWorker,
 };
-use kangentic_retrieval_index::worker_messages::ToWorkerMessage;
+use kangentic_retrieval_index::worker::worker_messages::ToWorkerMessage;
 use kangentic_retrieval_worker::worker::process::serve;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::LocalSet;

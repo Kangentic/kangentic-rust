@@ -11,8 +11,8 @@ use kangentic_ipc_task_handlers::app::{
     Failure, FixedTags, Held, OpenProject, Reports, SessionManager, SessionPathContext, Sessions,
     TaskSessions,
 };
-use kangentic_ipc_task_handlers::session_pause::SessionPauses;
-use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_handlers::sessions::session_pause::SessionPauses;
+use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
 use kangentic_quiet_sessions::{QuietSessions, play};
 use kangentic_shared_types::{Session, StoredCliTarget, SuspendedBy, Task};
 

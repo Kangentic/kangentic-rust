@@ -13,8 +13,8 @@ use kangentic_analytics::js::iso_time;
 use kangentic_config::databases::OpenStep;
 use kangentic_database::DatabaseKind;
 use kangentic_devtools::server::app::NativeMenuKind;
-use kangentic_diagnostics::crash_capture::MainFailure;
-use kangentic_diagnostics::gpu_health::{
+use kangentic_diagnostics::crashes::crash_capture::MainFailure;
+use kangentic_diagnostics::gpu::gpu_health::{
     FeatureStatus, GpuEscalationRecord, read_pending_gpu_escalation,
 };
 use kangentic_pop_out::{MessageTarget, Rect, SavedBounds};
@@ -1080,7 +1080,7 @@ async fn compare_runs(platform: Platform) {
         let facts = facts(&world, platform);
         let runs = Runs::new(app, facts);
         // The recorder's windows may load again once.
-        for _ in 1..kangentic_diagnostics::renderer_recovery::RENDERER_RELOAD_MAX {
+        for _ in 1..kangentic_diagnostics::crashes::renderer_recovery::RENDERER_RELOAD_MAX {
             assert!(runs.program.reload_gate.try_reload(NOW));
         }
         runs.program.graphics.set(GraphicsMode {
@@ -2012,7 +2012,7 @@ fn a_dialog_about_a_dead_page_that_cannot_be_shown_is_written_to_the_log() {
         ..World::default()
     });
     runs.start();
-    for _ in 0..=kangentic_diagnostics::renderer_recovery::RENDERER_RELOAD_MAX {
+    for _ in 0..=kangentic_diagnostics::crashes::renderer_recovery::RENDERER_RELOAD_MAX {
         crashed(&runs);
     }
     let lines = lines.lock().unwrap();

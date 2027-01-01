@@ -10,7 +10,7 @@ use std::sync::mpsc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliTargets;
+use kangentic_agent_common::agent::cli::cli_target::CliTargets;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::node_path::ProcessDirectory;
@@ -31,27 +31,29 @@ use kangentic_automations::{
     AutomationRunner, BackgroundCalls, ConditionCheckLimits, ConditionCheckResult, ConditionChecks,
     SentMessageRuns,
 };
-use kangentic_git_core::base_ref::BaseRef;
-use kangentic_git_core::fetch_throttle::FetchedBranch;
+use kangentic_git_core::history::base_ref::BaseRef;
+use kangentic_git_core::process::fetch_throttle::FetchedBranch;
 use kangentic_i18n::Locale;
+use kangentic_ipc_helpers::agents::spawn_failure::{
+    LaunchReports, PreflightFailure, SpawnFailureStep,
+};
 use kangentic_ipc_helpers::app::{TaskLock, TaskLocks};
-use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::background_call_sink::BackgroundCallSink;
-use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure, SpawnFailureStep};
-use kangentic_ipc_helpers::task_git::TaskGit;
-use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
-use kangentic_ipc_helpers::task_git::outside::{
+use kangentic_ipc_helpers::automations::background_call_sink::BackgroundCallSink;
+use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_helpers::worktrees::task_git::TaskGit;
+use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_helpers::worktrees::task_git::outside::{
     Creation, EarlyStart, Held, LockRequest, OnProgress, ProjectWorktrees, TaskWorktrees, Work,
 };
-use kangentic_ipc_helpers::task_profile::BoardProfileList;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_shared_types::{
     AutomationTrigger, BoardProfile, ColumnAutomation, LaunchStartPath, Swimlane, Task,
 };
-use kangentic_transition_engine::cleanup_outside::SessionEnds;
-use kangentic_transition_engine::session_disk::SessionDisk;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::cleanup::cleanup_outside::SessionEnds;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_transition_engine_session_startup::StartupWorktrees;
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
@@ -64,13 +66,13 @@ use super::start_world::{
     is_slash_command,
 };
 use super::world::{FakeApp, World};
-use crate::agent_spawn::{
+use crate::agents::agent_spawn::{
     AgentSpawns, AppStarts, AutoSpawns, ProjectEngines, ProjectVerifiers, StartServices,
 };
 use crate::app::{Background, Failure, McpConnection, ToolServer};
-use crate::launches::{AgentLaunches, EntryStart, StartFailures, TaskProject};
-use crate::launches_in_app::AppLaunches;
-use crate::owed_message_delivery::OwedMessages;
+use crate::messages::owed_message_delivery::OwedMessages;
+use crate::sessions::launches::{AgentLaunches, EntryStart, StartFailures, TaskProject};
+use crate::sessions::launches_in_app::AppLaunches;
 
 const TASK: &str = "task-1234567890";
 const TO_DO: &str = "00000000-0000-4000-8000-000000000001";

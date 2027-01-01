@@ -7,16 +7,16 @@ use std::rc::Rc;
 
 use futures_util::future::{Either, LocalBoxFuture, select};
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_reply::AgentReply;
+use kangentic_agent_common::agent::prompt::agent_reply::AgentReply;
 use kangentic_db_repositories::AutomationRunRepository;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
     ActivityState, AutoCommandMode, AutomationTrigger, ColumnAutomation, SessionResumer, Swimlane,
     Task,
 };
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use kangentic_workflows::app::{AutomationRules, Deliveries};
-use kangentic_workflows::turn_app::{
+use kangentic_workflows::turn::turn_app::{
     ConditionAnswer as StepAnswer, ConditionAnswers as StepAnswers, ConditionGap,
     ConditionGapCause, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges, Replies, StepQuestions,
     UndeliveredNudge, UnreadReply,
@@ -27,18 +27,20 @@ use kangentic_workflows::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::abort::{AbortController, AbortSignal, TokenOf};
 use crate::app::Failure;
-use crate::condition_check::{
+use crate::conditions::condition_check::{
     ConditionCheckCall, ConditionCheckGapCause, ConditionCheckJob, ConditionCheckLimits,
     ConditionChecks,
 };
-use crate::condition_prompt::{ConditionAnswer, ConditionPromptInput, ConditionPromptRow};
+use crate::conditions::condition_prompt::{
+    ConditionAnswer, ConditionPromptInput, ConditionPromptRow,
+};
 use crate::held_messages::HeldMessages;
-use crate::move_message_outcome::MoveMessageOutcome;
-use crate::move_target::resolve_move_target;
-use crate::row_guards::{frequency_limit_reason, has_condition, has_final_line};
-use crate::turn_app::{AgentMessage, InjectionVerifiers};
+use crate::held_messages::move_message_outcome::MoveMessageOutcome;
+use crate::runner::abort::{AbortController, AbortSignal, TokenOf};
+use crate::runner::row_guards::{frequency_limit_reason, has_condition, has_final_line};
+use crate::turn_end::move_target::resolve_move_target;
+use crate::turn_end::turn_app::{AgentMessage, InjectionVerifiers};
 use crate::turn_end::{
     AGENT_REPLY_TIMEOUT_MS, AgentMessages, MessageToSession, MoveFollowUp, MovesFromRows,
     TurnEndRunner, TurnEndWorkflow, TurnReader, TurnStep,

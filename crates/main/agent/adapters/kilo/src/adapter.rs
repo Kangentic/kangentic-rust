@@ -17,10 +17,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, title_from_answer};
-use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::agent_detector::{AgentDetector, AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_print::{CliStart, RunCliPrintOptions};
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::prompt::auto_name::{build_summarize_prompt, title_from_answer};
 use kangentic_agent_launch::answer::{
     ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer,
 };

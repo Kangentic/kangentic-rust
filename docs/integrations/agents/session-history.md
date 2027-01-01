@@ -10,16 +10,16 @@ sources:
   - resource: crates/main/activity-engine/tracking/src/conversation_switch_gate.rs
   - resource: crates/main/agent/launch/src/conversation/session_start.rs
   - resource: crates/main/agent/common/src/agent/agent_session_id.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/background_sessions.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/background/background_sessions.rs
     title: claude_background_session_of, resolve_claude_resumable_session_id, stopping a background session
-  - resource: crates/main/ipc/helpers/src/command_terminal_background_session.rs
+  - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_background_session.rs
   - resource: crates/main/agent/adapters/codex/src/codex/session_history_parser.rs
   - resource: crates/main/agent/adapters/gemini/src/gemini/session_history.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/session_history_parser.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript_locator.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript/transcript_locator.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/physical_path.rs
   - resource: crates/main/agent/launch/src/conversation/run_transcript.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript_parser.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript/transcript_parser.rs
     title: claude_project_slug, locate_claude_transcript_file
   - resource: crates/main/agent/adapters/codex/src/codex/transcript_parser.rs
     title: locate_codex_transcript_file, FoundCodexRollouts
@@ -28,9 +28,9 @@ sources:
   - resource: crates/main/agent/adapters/grok/src/session_history.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/history.rs
   - resource: crates/main/agent/adapters/aider/src/session_history_parser.rs
-  - resource: crates/main/transition-engine/engine/src/resume_id_reconcile.rs
-  - resource: crates/main/transition-engine/engine/src/resume_cwd_migration.rs
-  - resource: crates/main/transition-engine/engine/src/resume_conversation_guard.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_id_reconcile.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_cwd_migration.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_conversation_guard.rs
   - resource: crates/main/agent/bridge/src/runtime.rs
     title: AgentRuntime
 ---
@@ -422,7 +422,7 @@ it is over the 6,000-character cap. See [How the resume prompt arrives](../../ar
 ### Why there is no `canResumeSession` transcript-presence guard
 
 > Not to be confused with `assess_resume_conversation_with_evidence`
-> (`crates/main/transition-engine/engine/src/resume_conversation_guard.rs`), which DOES start a resume fresh, on
+> (`crates/main/transition-engine/engine/src/resume/resume_conversation_guard.rs`), which DOES start a resume fresh, on
 > both chokepoints, when it can prove the conversation never started or that the agent deleted it.
 > It is deliberately narrower than the guard rejected here, and that narrowness is what makes it
 > safe. It never derives a transcript path: the AGENT must have reported one (its status file, the
@@ -481,10 +481,10 @@ when a task's branch was renamed, its worktree directory was later recreated at 
 folder followed the renamed branch). The re-spawned agent then runs with the new worktree as cwd, so
 `--resume <id>` looks under the new cwd's slug and finds nothing - the transcript is intact, just
 orphaned under the old slug. Today a worktree folder is chosen once, as the task's number, and never
-moves (`task_worktree_folder_for` in `crates/main/git/core/src/task_worktree_folder.rs`), so only a worktree made
+moves (`task_worktree_folder_for` in `crates/main/git/core/src/worktree/task_worktree_folder.rs`), so only a worktree made
 by an older install reaches this path. A worktree rename is a per-cwd relocation, so
 `migrate_resume_cwd_if_renamed`
-(`crates/main/transition-engine/engine/src/resume_cwd_migration.rs`) reuses the same `on_project_relocated`
+(`crates/main/transition-engine/engine/src/resume/resume_cwd_migration.rs`) reuses the same `on_project_relocated`
 hook the project-move path uses to move the history to the new slug on the first resume,
 before any empty transcript is written.
 
@@ -584,7 +584,7 @@ follows every status id change, as before.
    as long as the session runs. Until that prompt the card keeps the old conversation's usage,
    while the id, and so the next resume, already follow the move.
 2. **Resume-time reconcile.** `reconcile_resume_agent_session_id`
-   (`crates/main/transition-engine/engine/src/resume_id_reconcile.rs`), run at both resume chokepoints
+   (`crates/main/transition-engine/engine/src/resume/resume_id_reconcile.rs`), run at both resume chokepoints
    (the transition engine's start before `migrate_resume_cwd_if_renamed`, and `prepare_agent_spawn` for startup
    recovery), reads the retiring record's own `.kangentic/sessions/<recordId>/status.json` and
    swaps the resumed id when the agent's last report disagrees with the DB. This covers the
@@ -675,7 +675,7 @@ Kangentic handles a `/bg` move with three more optional adapter members, all imp
    otherwise kill it with no exit of its own. It is not gated on "Stop leftover processes",
    because it ends the task's own agent rather than something the agent left running. Measured
    with a Done move after `/bg`: the background session's SessionEnd ran and its process was gone.
-3. **For a Command Terminal** (`crates/main/ipc/helpers/src/command_terminal_background_session.rs`), which has
+3. **For a Command Terminal** (`crates/main/ipc/helpers/src/command_terminals/command_terminal_background_session.rs`), which has
    no session record, and whose events file is deleted with its session directory.
    `background_session_of` reads the agent's own transcripts instead, with no CLI, and names the
    background session from either side of the move. Claude's names the session the

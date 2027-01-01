@@ -9,7 +9,7 @@ use kangentic_activity_tracking::{
     ActivitySource, AgentSessionIdReport, EndedTurn, SessionIdCaptureSource, TelemetryHost,
     TurnStartCause, mark_rate_limits, with_rate_limit_agent,
 };
-use kangentic_agent_common::agent::cli_target::is_plain_id_name;
+use kangentic_agent_common::agent::cli::cli_target::is_plain_id_name;
 use kangentic_agent_launch::launch::headless_cli_path;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_host::client::{RawScrollbackOptions, SessionsLifecycle};

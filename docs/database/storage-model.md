@@ -13,7 +13,7 @@ sources:
   - resource: crates/main/db/database/src/connection.rs
   - resource: crates/main/db/database/src/schema/global.sql
   - resource: crates/main/db/database/src/upkeep.rs
-  - resource: crates/main/retrieval/index/src/checkpoint_driver.rs
+  - resource: crates/main/retrieval/index/src/store/checkpoint_driver.rs
   - resource: crates/main/retrieval/worker/src/worker/checkpoints.rs
 ---
 # Storage model
@@ -27,7 +27,7 @@ Kangentic uses a two-database design:
 
 This separation keeps project data isolated. Deleting a project removes its database file. First it
 takes its tasks out of the workflows other databases hold (`detach_project` in
-`crates/main/workflows/src/project_removal.rs`): links in other homes that name its tasks go, tasks on
+`crates/main/workflows/src/service/project_removal.rs`): links in other homes that name its tasks go, tasks on
 other boards in a workflow it was home to become ordinary tasks, and a running or paused workflow
 homed elsewhere that is left with no task is deleted from its home database (only when every board
 could be read). Nothing else in another project's database changes.
@@ -79,7 +79,7 @@ SQLite runs an auto-checkpoint on the connection whose commit crosses the limit 
 default), so that commit waits for the copy and its sync. The terminal host's connection sets the limit
 to 0. While the search worker runs, the worker and the core do too, and the core asks the worker for a PASSIVE
 checkpoint of every project database it has open every 5 s (`db.checkpoint`,
-`crates/main/retrieval/index/src/checkpoint_driver.rs`). It skips a round while the last one is still
+`crates/main/retrieval/index/src/store/checkpoint_driver.rs`). It skips a round while the last one is still
 running. PASSIVE never waits for or blocks a writer, which is why it is the only mode used: FULL,
 RESTART and TRUNCATE wait on writers. When the worker goes down, the core sets 1,000 back at once, so
 no WAL grows unchecked.

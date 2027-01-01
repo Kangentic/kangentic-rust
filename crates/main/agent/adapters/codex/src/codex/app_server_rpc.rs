@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_print::parse_json_line;
-use kangentic_agent_common::agent::cli_target::CliRunError;
+use kangentic_agent_common::agent::cli::cli_print::parse_json_line;
+use kangentic_agent_common::agent::cli::cli_target::CliRunError;
 use kangentic_agent_common::process::{ChildEvent, NodeError};
 use kangentic_agent_common::utility_process::off_main_cli::OffMainChild;
 use kangentic_shared_domain::js;

@@ -9,17 +9,17 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliTarget, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, place_from_stored};
 use kangentic_db_repositories::RemoteCommandTerminalRecord;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::program_update::{
+use kangentic_remote_hosts::hosting::program_update::{
     HeldRemoteSession, HeldSessionKind, Restartability, SessionsByProject, SuspendOutcome,
 };
-use kangentic_remote_hosts::remote_launch::{LaunchAgent, RemoteLaunch};
+use kangentic_remote_hosts::sessions::remote_launch::{LaunchAgent, RemoteLaunch};
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{Project, Session, SpawnRemote, SpawnSessionInput, StoredCliTarget};
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Runtime;
@@ -30,16 +30,16 @@ use super::task_cleanup::asks_disk;
 use super::task_git::GitWorld;
 use super::terminals::{Events, FakeAgents, history_of};
 use super::world::FakeApp;
-use crate::app::{AgentSessionReport, Failure};
-use crate::program_update_sessions::{
+use crate::agents::program_update_sessions::{
     EndedRestart, EndedTerminal, HostedSessions, PendingWork, ProgramUpdateSessions, RestartEnd,
     SessionRestarts, StillEligible, SystemPause, TerminalEnd,
 };
-use crate::remote_command_terminals::{
+use crate::agents::resume_miss::{FailedResume, LaunchOutputs, ResumeMissOutcome, ResumeMisses};
+use crate::app::{AgentSessionReport, Failure};
+use crate::command_terminals::remote_command_terminals::{
     RemoteCommandTerminalParts, RemoteCommandTerminals, TerminalHosts, TerminalLaunch,
     TerminalSessions,
 };
-use crate::resume_miss::{FailedResume, LaunchOutputs, ResumeMissOutcome, ResumeMisses};
 
 const TASK: &str = "task-1234567890";
 

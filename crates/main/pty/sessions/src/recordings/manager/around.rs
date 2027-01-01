@@ -12,7 +12,7 @@ use kangentic_pty_lifecycle::remote_sessions::{
     LiveRefusalInput, LiveRefusals, RemoteRegistration, RemoteSessions, SiblingHostRemoval,
 };
 use kangentic_pty_lifecycle::spawn::start_error::{LiveRefusal, StartError};
-use kangentic_remote_hosts::live_spawn_refusal::sibling_host_removal;
+use kangentic_remote_hosts::sessions::live_spawn_refusal::sibling_host_removal;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_types::Session;
 use kangentic_usage_stats::ToolCallTotals;

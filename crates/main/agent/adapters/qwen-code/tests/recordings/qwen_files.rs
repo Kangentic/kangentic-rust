@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, SshCliPlace};
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead};
 use kangentic_agent_qwen_code::QwenAdapter;

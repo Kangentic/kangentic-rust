@@ -10,7 +10,7 @@ use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{Failure, FixedTags, PasteErrors, Reports};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
     PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };

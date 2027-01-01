@@ -7,12 +7,12 @@ sources:
   - resource: crates/main/git/worktrees/src/worktree_manager_tests.rs
   - resource: crates/main/git/worktrees/src/spare_worktree_tests.rs
   - resource: crates/main/git/worktrees/src/worktree_removal_tests.rs
-  - resource: crates/main/git/worktrees/src/removed_worktrees.rs
-  - resource: crates/main/git/worktrees/src/git_queue.rs
-  - resource: crates/main/git/worktrees/src/git_fetch_scheduler.rs
-  - resource: crates/main/git/core/src/base_branch.rs
-  - resource: crates/main/git/core/src/fetch_throttle.rs
-  - resource: crates/main/git/core/src/spawn_with_abort.rs
+  - resource: crates/main/git/worktrees/src/removal/removed_worktrees.rs
+  - resource: crates/main/git/worktrees/src/git/git_queue.rs
+  - resource: crates/main/git/worktrees/src/git/git_fetch_scheduler.rs
+  - resource: crates/main/git/core/src/history/base_branch.rs
+  - resource: crates/main/git/core/src/process/fetch_throttle.rs
+  - resource: crates/main/git/core/src/process/spawn_with_abort.rs
   - resource: crates/main/git/core/src/zombie_reaper_tests.rs
   - resource: crates/main/agent/adapters/claude/sessions/tests/recordings/claude_files.rs
   - resource: crates/main/agent/adapters/claude/adapter/tests/recordings/hooks.rs
@@ -67,7 +67,7 @@ In `crates/main/git/worktrees/src/worktree_manager_tests.rs`.
 - `worktree_copy_client.rs`: `copies_in_a_worker_and_ends_it_on_the_answer`, `the_app_copies_itself_when_no_worker_can`
 - `worktree_links.rs`: `shares_a_folder_that_git_never_sees`, `takes_every_link_out_and_only_links`,
   `refuses_while_a_link_stays`
-- `crates/main/git/core/src/spawn_with_abort.rs`: `ends_a_script_with_all_it_started_and_waits_for_that`,
+- `crates/main/git/core/src/process/spawn_with_abort.rs`: `ends_a_script_with_all_it_started_and_waits_for_that`,
   `stops_waiting_for_a_script_that_does_not_end`, `ends_what_a_script_left_when_its_host_is_lost`
 
 **Leftovers and branches:**
@@ -143,7 +143,7 @@ included (`replays_the_end_of_a_task`).
 
 ## Base branch resolution
 
-In `crates/main/git/core/src/base_branch.rs`: `tries_only_the_tasks_own_base_or_else_the_usual_names`,
+In `crates/main/git/core/src/history/base_branch.rs`: `tries_only_the_tasks_own_base_or_else_the_usual_names`,
 `fetches_a_base_that_only_origin_has`, `asks_for_a_tag_only_when_origin_answered`,
 `says_what_was_tried`.
 

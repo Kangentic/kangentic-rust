@@ -10,13 +10,15 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTargets};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTargets};
 use kangentic_agent_core::project_context::AppFiles;
 use kangentic_agent_launch::board_prompts::{
     BOARD_PROMPT_SUBMIT_SOURCE, interpolate_prompt_without_task, resolve_saved_prompt_message,
 };
 use kangentic_automations::app::PasteErrors;
-use kangentic_automations::turn_app::{AgentMessage, AgentSessions, PasteOptions, TerminalPaste};
+use kangentic_automations::turn_end::turn_app::{
+    AgentMessage, AgentSessions, PasteOptions, TerminalPaste,
+};
 use kangentic_automations::turn_end::{AgentMessages, OpeningPrompt};
 use kangentic_automations::{AbortController, ChokepointReports};
 use kangentic_database::SystemStamps;
@@ -27,35 +29,35 @@ use kangentic_ipc_handlers::command_terminals::{
     AppGit, CliSearch, CommandTerminalParts, CommandTerminalSlots, CommandTerminals,
     LostCommandTerminal, OpeningPrompts, SavedPrompts, TerminalClis,
 };
-use kangentic_ipc_handlers::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::answers::{
     HistoryAnswers, HistoryPlaces, LeftoverAnswers, TaskReaps, TerminalIndex, TerminalReaps,
 };
+use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::listeners::{
     HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows, RowsOfHosts,
 };
-use kangentic_ipc_handlers::sessions_in_app::{AppSessionManager, AppTerminalRestores};
+use kangentic_ipc_handlers::sessions::sessions_in_app::{AppSessionManager, AppTerminalRestores};
+use kangentic_ipc_helpers::agents::spawn_failure::LaunchReports;
 use kangentic_ipc_helpers::app::SessionListener;
 use kangentic_ipc_helpers::app::{
     AgentSessionReport, EventListener, Failure, SessionEvents, UsageListener,
 };
-use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerminals;
-use kangentic_ipc_helpers::command_terminal_browser::{
+use kangentic_ipc_helpers::cleanup::task_cleanup::AccountStops;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::EndedCommandTerminals;
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::{
     CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, SlotBrowsers,
 };
-use kangentic_ipc_helpers::command_terminal_history::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::{
     CommandTerminalHistory, CommandTerminalHistoryParts,
 };
-use kangentic_ipc_helpers::command_terminal_leftovers::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, ReapReportHold,
 };
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::remote_command_terminals::{
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::{
     RemoteCommandTerminalParts, RemoteCommandTerminals,
 };
-use kangentic_ipc_helpers::spawn_failure::LaunchReports;
-use kangentic_ipc_helpers::task_cleanup::AccountStops;
-use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
 use kangentic_ipc_task_handlers::projects::{HostedTerminals, ProjectMessages, TerminalRestores};
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
@@ -68,7 +70,7 @@ use kangentic_shared_types::{
 };
 use kangentic_transition_engine::main_thread::Listening;
 use kangentic_transition_engine::transition_engine::{StartCli, StartHosts};
-use kangentic_workflows::agent_app::Background as _;
+use kangentic_workflows::agent::agent_app::Background as _;
 
 use super::live::LiveAgents;
 use crate::agent::agents::AgentSide;
@@ -692,7 +694,7 @@ mod tests {
     use kangentic_agent_launch::board_prompts::PromptFilesHost as _;
     use kangentic_agent_launch::conversation::TranscriptAnchor;
     use kangentic_automations::AbortSignal;
-    use kangentic_automations::turn_app::{TurnCompletion, TurnWait, TurnWaits};
+    use kangentic_automations::turn_end::turn_app::{TurnCompletion, TurnWait, TurnWaits};
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::{BoardPromptEntry, BoardPromptScope, OwnPromptEntry};
     use serde_json::json;

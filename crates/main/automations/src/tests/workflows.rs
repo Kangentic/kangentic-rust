@@ -6,9 +6,9 @@ use std::rc::Rc;
 
 use kangentic_db_repositories::{AutomationRunRepository, SwimlaneRepository};
 use kangentic_shared_types::{AppConfig, ColumnAutomation};
-use kangentic_workflows::agent_app::{Background, Settings};
+use kangentic_workflows::agent::agent_app::{Background, Settings};
 use kangentic_workflows::app::{AutomationRules, Deliveries};
-use kangentic_workflows::turn_app::{
+use kangentic_workflows::turn::turn_app::{
     ConditionAnswers, ConditionGap, ConditionGapCause, ConditionQuestion, Judge, Nudge, Nudges,
     Replies, StepQuestions, UndeliveredNudge, UnreadReply,
 };
@@ -21,7 +21,7 @@ use super::messages::World;
 use super::runs::query;
 use super::turn_ends::App;
 use crate::MoveMessageOutcome;
-use crate::abort::AbortController;
+use crate::runner::abort::AbortController;
 use crate::turn_end::{MoveFollowUp, Tracked};
 use crate::workflows::{AgentDeliveries, RecoveryMessages, RowRules, StepJudge};
 

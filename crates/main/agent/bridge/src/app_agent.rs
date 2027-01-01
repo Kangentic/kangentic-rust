@@ -4,8 +4,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_core::adapter as core;
 use kangentic_agent_core::adapter::{AgentAdapter, Feature};

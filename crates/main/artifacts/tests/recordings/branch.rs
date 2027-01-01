@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::SystemProcesses;
@@ -16,10 +16,10 @@ use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolic
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_artifacts::design_kit::is_ancestor_of_head;
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::PlainError;
 use kangentic_git_core::git::{Git, GitParts};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
 use serde_json::{Map, Value};
 
 struct Silent;

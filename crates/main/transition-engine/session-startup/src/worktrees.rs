@@ -3,7 +3,7 @@
 use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_git_worktrees::Worktrees;
-use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeOwnership, worktree_owner_of};
+use kangentic_git_worktrees::git::remote_worktree::{RemoteWorktreeOwnership, worktree_owner_of};
 use kangentic_shared_types::Task;
 
 use super::missing_worktree::StartupWorktrees;

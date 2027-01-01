@@ -14,8 +14,8 @@ use kangentic_pr::linking::{
     pr_repoll_in_flight_from_git_config, pr_resolve_options_from_git_config,
 };
 use kangentic_pr::shared::connector::PrResolveOptions;
-use kangentic_remote_hosts::host_transfer::HostAccess;
-use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
+use kangentic_remote_hosts::files::host_transfer::HostAccess;
+use kangentic_remote_hosts::hosting::port_forward_plan::PortForwardPlan;
 use kangentic_shared_domain::agent::agent_session_cap;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::ipc::BOARD_CONFIG_BOARD_PROFILES_CHANGED;

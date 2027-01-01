@@ -5,8 +5,8 @@ use std::io::ErrorKind;
 use std::sync::Barrier;
 use std::thread;
 
-use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_cursor::SpawnCommandOptions;
 use kangentic_agent_cursor::*;
 use kangentic_agent_launch::launch::{FreshLaunch, FreshSessionAgent};

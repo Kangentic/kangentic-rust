@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::error::PlainError;
-use crate::remote_git::RemoteGitResult;
+use crate::process::remote_git::RemoteGitResult;
 use crate::test_support::{
     FakeGit, FakeRemote, Repository, ScriptedFiles, fake_git, fake_git_over, printed, real_git,
 };
@@ -838,7 +838,7 @@ impl FakeHost {
 }
 
 impl RemoteGitRunner for FakeHost {
-    fn fingerprint(&self) -> crate::remote_git::RemoteAnswer<'_, String> {
+    fn fingerprint(&self) -> crate::process::remote_git::RemoteAnswer<'_, String> {
         self.asked.fetch_add(1, Ordering::SeqCst);
         let mut says = lock(&self.says);
         let answer = if says.len() > 1 {
@@ -858,15 +858,18 @@ impl RemoteGitRunner for FakeHost {
         &'a self,
         _: &'a [String],
         _: Option<Duration>,
-    ) -> crate::remote_git::RemoteAnswer<'a, RemoteGitResult> {
+    ) -> crate::process::remote_git::RemoteAnswer<'a, RemoteGitResult> {
         unreachable!("a watcher only asks for the fingerprint")
     }
 
     fn read_object<'a>(
         &'a self,
         _: &'a str,
-        _: &'a crate::git_object_reader::GitObjectReadOptions,
-    ) -> crate::remote_git::RemoteAnswer<'a, crate::git_object_reader::GitObjectRead> {
+        _: &'a crate::history::git_object_reader::GitObjectReadOptions,
+    ) -> crate::process::remote_git::RemoteAnswer<
+        'a,
+        crate::history::git_object_reader::GitObjectRead,
+    > {
         unreachable!("a watcher only asks for the fingerprint")
     }
 
@@ -874,14 +877,18 @@ impl RemoteGitRunner for FakeHost {
         &'a self,
         _: &'a str,
         _: u64,
-    ) -> crate::remote_git::RemoteAnswer<'a, crate::remote_git::RemoteWorkingFile> {
+    ) -> crate::process::remote_git::RemoteAnswer<'a, crate::process::remote_git::RemoteWorkingFile>
+    {
         unreachable!("a watcher only asks for the fingerprint")
     }
 
     fn count_untracked<'a>(
         &'a self,
         _: &'a [String],
-    ) -> crate::remote_git::RemoteAnswer<'a, Vec<crate::remote_git::RemoteLineCount>> {
+    ) -> crate::process::remote_git::RemoteAnswer<
+        'a,
+        Vec<crate::process::remote_git::RemoteLineCount>,
+    > {
         unreachable!("a watcher only asks for the fingerprint")
     }
 }

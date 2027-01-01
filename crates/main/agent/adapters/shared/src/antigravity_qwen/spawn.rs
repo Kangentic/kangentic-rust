@@ -4,11 +4,11 @@ use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_session::OnAnswerEvent;
-use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns, PrintError};
-use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ReadEnvironment};
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_print::{CliPrintError, CliRuns, PrintError};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, CliTargets, ReadEnvironment};
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::prompt::answer_session::OnAnswerEvent;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_agent_launch::disk::Disk;

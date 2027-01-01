@@ -4,15 +4,15 @@ title: Browser actions
 description: "The kangentic_browser_* tools that act on the loaded page: navigate, screenshot, DOM queries, console, network, click, type, keypress, drag, scroll, file drop, dialogs and eval, with their parameters, capability tiers and error kinds."
 tags: [mcp, browser, automation]
 sources:
-  - resource: crates/main/agent/mcp-http/src/browser_tools.rs
-  - resource: crates/main/browser/sessions/src/pane_driver.rs
+  - resource: crates/main/agent/mcp-http/src/tools/browser_tools.rs
+  - resource: crates/main/browser/sessions/src/drive/pane_driver.rs
   - resource: crates/main/browser/cdp/src/ambiguous_selector.rs
   - resource: crates/main/browser/cdp/src/capture.rs
   - resource: crates/main/browser/cdp/src/capture_bounds.rs
-  - resource: crates/main/browser/sessions/src/drive_queue.rs
+  - resource: crates/main/browser/sessions/src/drive/drive_queue.rs
   - resource: crates/shared/domain/src/browser.rs
-  - resource: crates/main/browser/sessions/src/dev_server_error.rs
-  - resource: crates/main/agent/mcp-http/src/browser_capture_file.rs
+  - resource: crates/main/browser/sessions/src/drive/dev_server_error.rs
+  - resource: crates/main/agent/mcp-http/src/tools/browser_capture_file.rs
   - resource: crates/main/browser/cdp/src/input.rs
 ---
 # Browser actions
@@ -44,7 +44,7 @@ midway through verifying. There is no longer a way to take a separate surface, d
 separate-surface answer was worse than the problem. Concurrent workers on one task share the queue
 and should coordinate rather than assume exclusive control.
 
-The capability gate (`capability_gate` in `crates/main/browser/sessions/src/pane_driver.rs`, the single source of the tier rules) adds four more: `automation-disabled` when the master switch is off, and `interaction-disabled` / `navigation-disabled` / `eval-disabled` for the tool's own tier. `automation-disabled` is reachable even though the family is not registered while the master switch is off, because the policy is read live per request: a switch flipped mid-session refuses the next call rather than waiting for a reconnect.
+The capability gate (`capability_gate` in `crates/main/browser/sessions/src/drive/pane_driver.rs`, the single source of the tier rules) adds four more: `automation-disabled` when the master switch is off, and `interaction-disabled` / `navigation-disabled` / `eval-disabled` for the tool's own tier. `automation-disabled` is reachable even though the family is not registered while the master switch is off, because the policy is read live per request: a switch flipped mid-session refuses the next call rather than waiting for a reconnect.
 
 ## Selector strictness
 

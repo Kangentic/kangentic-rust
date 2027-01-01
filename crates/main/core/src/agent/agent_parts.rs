@@ -6,38 +6,40 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_accounts::accounts::AccountsOfApp;
+use kangentic_accounts::service::accounts::AccountsOfApp;
 use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
 use kangentic_automations::app::{AnswerAgents, BackgroundAccounts, PasteErrors, StoppedTasks};
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentSessions, CommentHost, KeyScheduler, MessageRules, PromptVariables, TerminalPaste,
     TurnWaits,
 };
 use kangentic_config::config::RuntimeSettings;
 use kangentic_ipc_handlers::app::RestartedSessions;
-use kangentic_ipc_handlers::auto_spawn_reconcile::{TaskStarts, TypedMessages};
 use kangentic_ipc_handlers::board::{AutomationReruns, PlanApprovals};
 use kangentic_ipc_handlers::browser::PaneSessions;
-use kangentic_ipc_handlers::session_metrics::{MeteredSessions, TranscriptAgents};
-use kangentic_ipc_handlers::session_reconcile::Resumes;
+use kangentic_ipc_handlers::sessions::auto_spawn_reconcile::{TaskStarts, TypedMessages};
+use kangentic_ipc_handlers::sessions::session_metrics::{MeteredSessions, TranscriptAgents};
+use kangentic_ipc_handlers::sessions::session_reconcile::Resumes;
 use kangentic_ipc_helpers::app::{Agents, ColumnSlots, Sessions};
-use kangentic_ipc_helpers::owed_message_delivery::BackgroundMessages;
-use kangentic_ipc_helpers::task_cleanup::outside::{DesignAgentEnds, TaskSessions, TerminalStops};
-use kangentic_ipc_helpers::task_windows::TaskBrowsers;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
+    DesignAgentEnds, TaskSessions, TerminalStops,
+};
+use kangentic_ipc_helpers::messages::owed_message_delivery::BackgroundMessages;
+use kangentic_ipc_helpers::tasks::task_windows::TaskBrowsers;
 use kangentic_ipc_session_handlers::task_parts::TaskAgents;
 use kangentic_ipc_session_handlers::usage_stats::LiveUsage;
 use kangentic_ipc_task_handlers::leftover_processes::ReportedProcesses;
-use kangentic_ipc_task_handlers::own_call_turn_wait::OwnCalls;
 use kangentic_ipc_task_handlers::projects::{
     AgentPasses, HostedTerminals, ProjectSessions, TerminalRestores,
 };
+use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;
 use kangentic_ipc_task_handlers::task_move::outside::{Keystrokes, MoveSessions};
 use kangentic_monitor::MonitorSessions;
 use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_retrieval_index::retrieval_service::IndexedSessions;
-use kangentic_transition_engine::injection_plan::EffortReports;
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_transition_engine::turn_completion::TurnSessions;
+use kangentic_transition_engine::messages::injection_plan::EffortReports;
+use kangentic_transition_engine::messages::turn_completion::TurnSessions;
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
 use kangentic_workflows::app as workflows;
 
 use crate::projects::NothingRuns;

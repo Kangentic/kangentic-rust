@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::task_write_announce::TaskWriteAnnouncer;
-use kangentic_ipc_task_handlers::git_actions::{GitActionMessages, TargetActions};
+use kangentic_ipc_helpers::tasks::task_write_announce::TaskWriteAnnouncer;
+use kangentic_ipc_task_handlers::git::git_actions::{GitActionMessages, TargetActions};
 use kangentic_pr::git_actions::action_target::{GitActionError, ResolvedGitTarget};
 use kangentic_shared_types::{
     GitActionResult, GitActionTarget, GitCommitInput, GitCreatePullRequestInput,

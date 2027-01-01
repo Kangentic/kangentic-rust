@@ -15,7 +15,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_pty_host::client::transport::HostTransport;
 use kangentic_pty_sessions::events::Subscription;
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_retrieval_index::retrieval_client::RetrievalClient;
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;
 use kangentic_startup::running::sessions::SessionMirror;
 use tokio::runtime::Handle;
 

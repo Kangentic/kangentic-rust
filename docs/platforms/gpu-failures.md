@@ -4,8 +4,8 @@ title: GPU process failures
 description: What happens in the Rust app when the graphics process of its browser dies, why the core and the agents go on, how the setting graphicsAccelerationEnabled draws without the card on each system, when a terminal goes without WebGL, and what 0.74.0 taught about Chromium's fallback ladder and why --disable-gpu alone does not help.
 tags: [gpu, chromium, recovery, linux]
 sources:
-  - resource: crates/main/diagnostics/src/gpu_health.rs
-  - resource: crates/main/diagnostics/src/webgl_availability.rs
+  - resource: crates/main/diagnostics/src/gpu/gpu_health.rs
+  - resource: crates/main/diagnostics/src/gpu/webgl_availability.rs
   - resource: crates/main/startup/src/program/graphics.rs
   - resource: crates/app/src/window.rs
   - resource: crates/app/src/window/crashes.rs
@@ -30,7 +30,7 @@ graphics process that crashes ends the window at most. The agents go on, and the
 | Windows and Linux | [Chromium in a program of its own](chromium.md), one browser for the app's pages and the Browser panes | Chromium starts that process again by itself and tells nobody. On Windows the app watches the process and hears with which code it ended (`app_side/graphics.rs`). On Linux nobody hears of it. When the browser itself ends, the window's program waits at most 2 seconds until the core has heard of it, and ends. |
 | macOS | In a package a Chromium inside the app, for the app's pages and the Browser panes. Without a package WebKit for the app's pages, and no pane | Chromium starts that process again by itself. It is in the window's own process, so its fatal ends the window. WebKit tells only of a page. Nobody has tried it on a Mac. |
 
-The core keeps each death in `gpu-health.json` in the data folder (`crates/main/diagnostics/src/gpu_health.rs`), and the next
+The core keeps each death in `gpu-health.json` in the data folder (`crates/main/diagnostics/src/gpu/gpu_health.rs`), and the next
 start of the core reads it. Which deaths count is decided when the record is read:
 
 - **A fault** is a death whose reason names a failure of the process itself. Kills and a lack of memory never count.
@@ -155,7 +155,7 @@ the GPU process alone, with the zygote alive, walks the same ladder by crashes
 instead: six SIGKILLs produced five `child-process-gone` events, the fallback's `gpu-info-update`
 arrived 1 ms after the third, and the sixth kill, the fatal one, was never announced.
 
-The Rust app has no such probe in use. `crates/main/diagnostics/src/linux_gpu_zygote.rs` holds it, and the core starts without one. The
+The Rust app has no such probe in use. `crates/main/diagnostics/src/gpu/linux_gpu_zygote.rs` holds it, and the core starts without one. The
 Chromium that draws the app on Linux has a zygote, so the probe could be connected.
 
 ### The switch that works

@@ -12,11 +12,11 @@ use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_pty_output::process_tag::tag::TASK_PROCESS_TAG_ENV;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::StopScriptFailure;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 
 use super::{ScriptRun, StopScriptHost};
-use crate::abort::{AbortController, AbortSignal};
-use crate::started::{Started, timer_delay};
+use crate::runner::abort::{AbortController, AbortSignal};
+use crate::runner::started::{Started, timer_delay};
 use crate::turn_end::short;
 
 const LABEL: &str = "stop script";

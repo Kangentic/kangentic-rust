@@ -8,9 +8,9 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_accounts::accounts::AccountsOfApp;
+use kangentic_accounts::service::accounts::AccountsOfApp;
 use kangentic_accounts::service::note_launch_not_signed_in;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_common::terminal_links::link_path_service::{
     LinkPathDependencies, present_link_paths, reveal_link_path,
 };
@@ -19,12 +19,12 @@ use kangentic_agent_core::adapter::{AgentAdapter, Conversation, Feature};
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_artifacts::artifacts::detection::{ArtifactDetection, PublishedArtifactLinks};
+use kangentic_ipc_helpers::agents::queue_snapshot::read_queue_snapshot;
+use kangentic_ipc_helpers::agents::resume_miss::{FailedResume, ResumeMissOutcome, ResumeMisses};
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_helpers::app::ColumnSlots;
-use kangentic_ipc_helpers::project_create::AppUsageCounts;
-use kangentic_ipc_helpers::queue_snapshot::read_queue_snapshot;
-use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome, ResumeMisses};
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
+use kangentic_ipc_helpers::projects::project_create::AppUsageCounts;
+use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
 use kangentic_pr::linking::{LinkPrOptions, PrLinks};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;

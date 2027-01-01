@@ -5,6 +5,13 @@
 //! The view's picture and the owner's images are put where the agent opens them, and are named by path. A held
 //! message is text only, because it has no session to keep a file beside.
 
+pub mod answer_turns;
+pub mod builds;
+pub mod delivery_order;
+pub mod messages;
+pub mod note_input;
+pub mod notes_relay;
+
 use std::sync::Arc;
 
 use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
@@ -33,16 +40,18 @@ use kangentic_shared_types::{
 };
 use serde_json::Value;
 
-use crate::answer_turns::{AnswerSend, AnswerTurns};
-use crate::builds::ArtifactBuilds;
-use crate::canvas_manifest_file::{listed_boards, newest_canvas_boards, wireframe_boards_of};
-use crate::delivery_order::DeliveryOrder;
-use crate::error::{Result, refused};
-use crate::messages::{
+use crate::canvas::canvas_manifest_file::{
+    listed_boards, newest_canvas_boards, wireframe_boards_of,
+};
+use crate::delivery::answer_turns::{AnswerSend, AnswerTurns};
+use crate::delivery::builds::ArtifactBuilds;
+use crate::delivery::delivery_order::DeliveryOrder;
+use crate::delivery::messages::{
     MessageBrief, MessageFiles, MessageImage, OwnersInput, build_brief_message, build_edit_message,
     build_notes_message,
 };
-use crate::note_input::{checked_notes, checked_version};
+use crate::delivery::note_input::{checked_notes, checked_version};
+use crate::error::{Result, refused};
 use crate::originals::brought::from_base64;
 use crate::outside::{
     AgentPaste, AgentTerminals, DeliveredFile, HeldFor, HeldMessages, Machine, PastedImages,

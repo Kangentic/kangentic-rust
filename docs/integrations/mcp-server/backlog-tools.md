@@ -4,9 +4,9 @@ title: Backlog tools
 description: "MCP tools for the backlog staging area: list_backlog filters, promote_backlog into a board column with attachment copying, the replace-versus-additive rules for labels and attachments in update_backlog_item, and delete_backlog_item."
 tags: [mcp, backlog]
 sources:
-  - resource: crates/main/agent/mcp-http/src/session_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/session_tools.rs
     title: Backlog tool registrations
-  - resource: crates/main/agent/commands/src/backlog.rs
+  - resource: crates/main/agent/commands/src/board/backlog.rs
 ---
 # Backlog tools
 

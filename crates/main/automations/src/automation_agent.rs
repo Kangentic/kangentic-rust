@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_agent_common::agent::agent_cli_not_found::agent_cli_not_found_message;
+use kangentic_agent_common::agent::cli::agent_cli_not_found::agent_cli_not_found_message;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_shared_content::retrieval::answer_agent::{
     AnswerAgentCandidate, answer_setup_gap, automation_agent_choice, resolve_answer_agent,

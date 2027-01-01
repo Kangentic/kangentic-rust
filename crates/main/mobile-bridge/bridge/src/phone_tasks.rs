@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::{CommandResponse, StagedAttachment};
-use kangentic_git_worktrees::local_only_commits::LocalBranch;
-use kangentic_git_worktrees::remote_worktree::WorktreeOwner;
+use kangentic_git_worktrees::git::local_only_commits::LocalBranch;
+use kangentic_git_worktrees::git::remote_worktree::WorktreeOwner;
 use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
 use kangentic_mobile_bridge_relay::uploads::paste::PasteSessions;
 use kangentic_mobile_bridge_relay::uploads::store::UploadStore;

@@ -6,7 +6,7 @@ use std::future::ready;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use bytes::Bytes;
-use kangentic_remote_hosts::host_routes::ROUTES;
+use kangentic_remote_hosts::hosting::host_routes::ROUTES;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::{Clock, Connect, Connection, StreamEvent};
 use kangentic_remote_link::error::RemoteError;

@@ -2,15 +2,15 @@
 
 use std::sync::{Arc, Mutex, Weak};
 
-use kangentic_agent_common::agent::cli_target::place_of_record;
+use kangentic_agent_common::agent::cli::cli_target::place_of_record;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_launch::conversation::{
     JsonlCursor, TruncatedHistory, prepend_truncation_marker,
 };
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SessionRepository;
-use kangentic_retrieval_index::connection::IndexDatabase;
 use kangentic_retrieval_index::store::RetrievalStore;
+use kangentic_retrieval_index::store::connection::IndexDatabase;
 use kangentic_retrieval_index::types::StoredChunk;
 use kangentic_shared_types::{
     ConversationExtent, Number, SessionRecord, TranscriptBlock, TranscriptEarlierHistory,

@@ -6,7 +6,7 @@ use kangentic_agent_launch::accounts::AnyError;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::RepositoryError;
 
-use crate::folder::FolderError;
+use crate::homes::folder::FolderError;
 
 /// Each has the text of what failed, as the original throws that on. [`caught_of`](crate::report::caught_of) reads its
 /// name and code.

@@ -6,11 +6,11 @@ tags: [workflows, agent, planning, mcp]
 sources:
   - resource: crates/main/workflows/src/agent.rs
   - resource: crates/main/workflows/src/agent/start.rs
-  - resource: crates/main/workflows/src/agent_prompt.rs
+  - resource: crates/main/workflows/src/agent/agent_prompt.rs
   - resource: crates/shared/domain/src/workflows/prompt.rs
     title: DEFAULT_WORKFLOW_AGENT_PROMPT
-  - resource: crates/main/workflows/src/agent_record.rs
-  - resource: crates/main/workflows/src/agent_effort.rs
+  - resource: crates/main/workflows/src/agent/agent_record.rs
+  - resource: crates/main/workflows/src/agent/agent_effort.rs
   - resource: crates/shared/domain/src/workflows.rs
     title: workflow_agent_setup_gap and awaits_first_agent
 ---
@@ -88,7 +88,7 @@ collapse, and to keep its setup state from promising a start when Settings close
 
 The first message's default is `DEFAULT_WORKFLOW_AGENT_PROMPT` (`crates/shared/domain/src/workflows/prompt.rs`),
 which a user can replace with `workflows.agentPrompt`. Its `{{columns}}` keyword
-(`describe_columns_for_planning`, `crates/main/workflows/src/agent_prompt.rs`) prints one line per
+(`describe_columns_for_planning`, `crates/main/workflows/src/agent/agent_prompt.rs`) prints one line per
 column between To Do and Done. Each line ends with a Wait clause (#1333), read from the column's
 enabled turn-end rows on the board's order, since no task has a route yet:
 

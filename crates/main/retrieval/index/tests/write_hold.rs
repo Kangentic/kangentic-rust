@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use common::{Shared, Timeline};
 use kangentic_database::set_write_hold_observer;
 use kangentic_retrieval_index::store::RetrievalStore;
-use kangentic_retrieval_index::write_budget::{await_write_turn, install_write_budget};
+use kangentic_retrieval_index::store::write_budget::{await_write_turn, install_write_budget};
 
 #[tokio::test]
 async fn a_write_is_counted_and_told_once() {

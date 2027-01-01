@@ -12,7 +12,7 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_automations::app::{InjectionReport, PasteErrors};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts, HoldOutcome, HoldTaskMessage};
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, InjectionVerifiers, KeyScheduler, KeysIdle, MessageRules,
     OnReport, PasteOptions, PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
@@ -21,16 +21,16 @@ use kangentic_automations::turn_end::{
 };
 use kangentic_automations::{AbortSignal, CheckConditions, ConditionAnswer, ConditionsUnchecked};
 use kangentic_db_repositories::{OwedMessage, TaskRepository};
-use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::owed_message_delivery::OwedDelivery;
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::messages::owed_message_delivery::OwedDelivery;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, Project, Session, SessionRecord, SessionStatus, SuspendedBy,
     Swimlane, SwimlaneRole, Task,
 };
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
 use kangentic_workflows::app::Databases;
 use serde_json::{Value, json};
@@ -40,18 +40,20 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::sessions::{FakeTasks, Signals};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Held, MainWindow, Sessions, TaskSessions};
-use crate::launches::{
+use crate::sessions::launches::{
     AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject,
 };
-use crate::session_resume::{
+use crate::sessions::session_resume::{
     PlainResume, ResumeAcceptance, ResumeOptions, ResumeWithoutStart, SessionResumes,
 };
-use crate::session_resume_controllers::ResumesInFlight;
-use crate::session_resume_for_agent::{
+use crate::sessions::session_resume_controllers::ResumesInFlight;
+use crate::sessions::session_resume_for_agent::{
     AgentResumeParts, OwnersCalls, ResumeForAgent, ResumesForAgents,
 };
-use crate::session_resume_on_open::{OpenResumeOutcome, ResumeOnOpenOptions, ResumesOnOpen};
-use crate::session_start::{SessionStarts, TaskOpen, TaskStart};
+use crate::sessions::session_resume_on_open::{
+    OpenResumeOutcome, ResumeOnOpenOptions, ResumesOnOpen,
+};
+use crate::sessions::session_start::{SessionStarts, TaskOpen, TaskStart};
 
 /// The tasks' lock, with the task as its row has it.
 pub(super) struct RowTasks(pub(super) FakeTasks);
@@ -740,7 +742,7 @@ fn hold(app: &App, task_id: &str, message: &str) -> HoldOutcome {
 
 /// Writes down how a start that goes on by itself ended.
 fn note_end(bench: &Rc<Bench>, settled: LocalBoxFuture<'static, Result<(), Failure>>) {
-    use kangentic_workflows::agent_app::Background as _;
+    use kangentic_workflows::agent::agent_app::Background as _;
     let log = bench.clone();
     bench.spawn(Box::pin(async move {
         log.log(match settled.await {

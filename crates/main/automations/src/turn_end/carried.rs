@@ -13,7 +13,7 @@ use kangentic_shared_types::Number;
 
 use super::{AGENT_REPLY_TIMEOUT_MS, TurnOfSession, TurnReader, short};
 use crate::app::{Failure, Reports};
-use crate::errors::database_not_open;
+use crate::runner::errors::database_not_open;
 
 const SOURCE: &str = "carried_owner_turn";
 

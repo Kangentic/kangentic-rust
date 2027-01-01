@@ -1,12 +1,19 @@
 //! `projects.ts`: the projects in the sidebar, and how one is opened, brought back and deleted.
 
 mod delete;
+pub mod directory_move;
 mod open;
 mod outside;
 mod parts_in_app;
 mod passes_in_app;
+pub mod project_paused_tasks;
+pub mod project_relocate;
 mod recover;
 mod recover_in_app;
+
+// The tests share stand-ins with this crate, which look for it here.
+#[cfg(test)]
+pub(crate) use kangentic_ipc_helpers::projects::project_repos;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -17,21 +24,21 @@ use std::sync::Arc;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_automations::held_messages::HeldMessages;
-use kangentic_automations::turn_app::InjectionVerifiers;
+use kangentic_automations::turn_end::turn_app::InjectionVerifiers;
 use kangentic_config::config::Translate;
 use kangentic_config::databases::{SoftDatabase, SoftlyOptions};
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_git_core::git_checks::EnsureGitRepoResult;
-use kangentic_ipc_helpers::hide_project::{ProjectWork, PullRequestRefresh};
-use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::project_create::{
+use kangentic_git_core::process::git_checks::EnsureGitRepoResult;
+use kangentic_ipc_helpers::projects::hide_project::{ProjectWork, PullRequestRefresh};
+use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_helpers::projects::project_create::{
     ProjectCreation, ProjectMcpConfig, find_project_at_path,
 };
-use kangentic_ipc_helpers::project_entry_search::ProjectEntrySearch;
-use kangentic_ipc_helpers::project_folder_removal::{
+use kangentic_ipc_helpers::projects::project_entry_search::ProjectEntrySearch;
+use kangentic_ipc_helpers::projects::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, SentReports,
 };
-use kangentic_ipc_helpers::task_windows::TaskWindows;
+use kangentic_ipc_helpers::tasks::task_windows::TaskWindows;
 use kangentic_shared_types::{
     Project, ProjectCreateInput, ProjectEnsureGitResult, ProjectGroup, ProjectPathProbe,
     ProjectRelocateOptions, ProjectRelocateResult, ProjectSearchEntriesInput,
@@ -39,8 +46,8 @@ use kangentic_shared_types::{
 };
 
 use crate::app::{AppState, Background, Failure, ProjectRepos, Reports, TaskWriteAnnouncer};
-use crate::launches::OwedToAgents;
-use crate::project_relocate::ProjectRelocation;
+use crate::projects::project_relocate::ProjectRelocation;
+use crate::sessions::launches::OwedToAgents;
 
 pub use delete::FolderRemoval;
 pub use outside::{

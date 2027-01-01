@@ -864,7 +864,7 @@ sample install's.
 
 `workflow-create`'s agent is recorded the other way a user makes a workflow: New workflow, with no
 card and so no brief. A manifest entry with no `backlog` creates its workflow that way, and the
-agent's first turn asks what to build (`crates/main/workflows/src/agent_prompt.rs`). The rig types the entry's
+agent's first turn asks what to build (`crates/main/workflows/src/agent/agent_prompt.rs`). The rig types the entry's
 `followUp` once that turn goes quiet, 30 ms a key, and records when it typed (`atMs`), the key gap
 (`keyMs`) and when it pressed Enter (`enterAtMs`), so chunk times map to typed characters. The
 agent then plans on that request and saves `workflow-plans/wf-cw-dark-mode.json`. The request names

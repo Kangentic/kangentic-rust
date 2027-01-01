@@ -19,7 +19,7 @@ use kangentic_devtools::terminal::trace::{
     TERMINAL_TRACE_MAX_BYTES, TerminalTraceListener, persist_terminal_trace,
     terminal_trace_file_path,
 };
-use kangentic_diagnostics::append_queue::AppendQueue;
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
 use serde_json::{Map, Value};
 use tokio::runtime::Handle;
 

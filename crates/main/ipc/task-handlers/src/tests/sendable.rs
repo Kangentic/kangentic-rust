@@ -5,7 +5,9 @@ use std::rc::Rc;
 
 use futures_util::future::BoxFuture;
 use kangentic_config::outside::Later;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 

@@ -13,7 +13,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::{
     Child, ChildEvent, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
-use kangentic_git_core::git_command_error::GitCommandError;
+use kangentic_git_core::process::git_command_error::GitCommandError;
 use std::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
@@ -551,7 +551,7 @@ async fn a_worktree_that_cannot_be_made_again_leaves_the_branch_at_the_right_com
     let project = Project::of(clone).await;
     let error = project.ensure(&task(5)).await.unwrap_err();
     assert!(
-        crate::remote_worktree::is_worktree_not_ours(&error),
+        crate::git::remote_worktree::is_worktree_not_ours(&error),
         "{error}"
     );
     let tip = project.repository.git(&["rev-parse", BRANCH]);
@@ -787,7 +787,7 @@ async fn a_folder_marked_for_another_task_is_never_cleared() {
     let mut other = task(5);
     other.title = "Another".to_owned();
     let error = project.ensure(&other).await.unwrap_err();
-    assert!(crate::remote_worktree::is_worktree_not_ours(&error));
+    assert!(crate::git::remote_worktree::is_worktree_not_ours(&error));
     assert_eq!(
         error.to_string(),
         "Worktree folder 5 is marked as another task's, or its mark could not be read, so it was left alone and \

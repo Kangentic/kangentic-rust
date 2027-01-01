@@ -2,8 +2,8 @@
 
 use std::rc::Rc;
 
-use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_cli_not_found::AgentCliNotFoundError;
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, cli_path_for_target, serialize_cli_target,
 };
 use kangentic_agent_launch::launch::FreshAgentSessionId;
@@ -28,16 +28,18 @@ use super::{
     StartOverReason, has_text, throw_if_called_off,
 };
 use crate::StoredMode;
-use crate::agent_cwd::agent_cwd_for;
-use crate::resume_conversation_guard::{
+use crate::resume::resume_conversation_guard::{
     ResumeConversation, ResumeConversationVerdict, assess_resume_conversation_with_evidence,
     owed_prompt_of, resolve_resume_lineage,
 };
-use crate::resume_cwd_migration::{ResumeFolders, migrate_resume_cwd_if_renamed};
-use crate::resume_id_reconcile::{ResumeTarget, reconcile_resume_agent_session_id};
-use crate::session_lifecycle::SessionRows;
-use crate::spawn_intent::{SpawnIntent, SpawnIntentOptions, SpawnMode, resolve_spawn_intent};
-use crate::spawn_preamble::resolve_effective_permission_mode;
+use crate::resume::resume_cwd_migration::{ResumeFolders, migrate_resume_cwd_if_renamed};
+use crate::resume::resume_id_reconcile::{ResumeTarget, reconcile_resume_agent_session_id};
+use crate::sessions::session_lifecycle::SessionRows;
+use crate::spawn::agent_cwd::agent_cwd_for;
+use crate::spawn::spawn_intent::{
+    SpawnIntent, SpawnIntentOptions, SpawnMode, resolve_spawn_intent,
+};
+use crate::spawn::spawn_preamble::resolve_effective_permission_mode;
 use crate::{given, short};
 
 /// A new session, as its row says it.

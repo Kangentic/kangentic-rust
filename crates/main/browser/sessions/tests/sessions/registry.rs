@@ -5,12 +5,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_browser_cdp::DeviceMetrics;
-use kangentic_browser_sessions::guest_stores::{ViewportMechanism, ViewportOverride, ViewportSize};
+use kangentic_browser_sessions::drive::targets::{TargetRefusal, TargetSelector};
+use kangentic_browser_sessions::registry::guest_stores::{
+    ViewportMechanism, ViewportOverride, ViewportSize,
+};
 use kangentic_browser_sessions::registry::{
     AwaitedPane, BrowserPaneEntry, BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason,
     RegisterSurface,
 };
-use kangentic_browser_sessions::targets::{TargetRefusal, TargetSelector};
 use kangentic_shared_types::BrowserPaneVisibility;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

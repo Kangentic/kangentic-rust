@@ -14,7 +14,7 @@ mod definitions;
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use kangentic_agent_mcp_http::browser_capture_file::{CapturePrefix, Captures};
+use kangentic_agent_mcp_http::tools::browser_capture_file::{CapturePrefix, Captures};
 use kangentic_agent_mcp_http::{ToolError, Toolbox};
 use kangentic_browser_cdp::{FileReason, ImageFormat, Screenshot, ScreenshotImage};
 use kangentic_devtools::preview::instances::{Previews, ProjectWorktrees};

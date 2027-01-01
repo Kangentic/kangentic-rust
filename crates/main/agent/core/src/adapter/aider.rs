@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use kangentic_agent_aider::launch;
 use kangentic_agent_aider::{AiderAdapter, AiderServices};
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{AgentCapabilities, SubmissionContextType, TranscriptUsage};

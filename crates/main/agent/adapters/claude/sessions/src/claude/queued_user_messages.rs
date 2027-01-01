@@ -2,8 +2,8 @@
 //! turn of the user.
 
 use jiff::tz::TimeZone;
-use kangentic_agent_claude::claude::pasted_content::unwrap_pasted_content;
-use kangentic_agent_common::agent::agent_reply::is_task_notification_text;
+use kangentic_agent_claude::claude::transcript::pasted_content::unwrap_pasted_content;
+use kangentic_agent_common::agent::prompt::agent_reply::is_task_notification_text;
 use kangentic_agent_launch::conversation::{JsonlWindowOptions, read_jsonl_window};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_domain::js;

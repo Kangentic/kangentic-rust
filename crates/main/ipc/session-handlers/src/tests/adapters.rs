@@ -7,15 +7,15 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::abort_utils::AbortError;
-use kangentic_ipc_helpers::app::{Agents, Failure};
-use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::resume_miss::{
+use kangentic_ipc_helpers::agents::resume_miss::{
     FailedResume, LaunchOutputs, ResumeMissOutcome, ResumeMisses,
 };
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::app::{Agents, Failure};
+use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
 use kangentic_shared_types::{LaunchStartPath, Task};
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use serde_json::json;
 
 use super::bench::Bench;

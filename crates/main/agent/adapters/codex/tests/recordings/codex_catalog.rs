@@ -7,7 +7,7 @@ use std::time::Duration;
 use kangentic_agent_codex::codex::app_server_rpc::AppServerError;
 use kangentic_agent_codex::codex::model_catalog::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
 use kangentic_agent_common::process::{ChildEvent, NodeError};
 use serde_json::{Value, json};
 

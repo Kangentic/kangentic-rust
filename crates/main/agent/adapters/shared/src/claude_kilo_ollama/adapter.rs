@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
-pub use kangentic_agent_common::agent::configured_model::ConfiguredModel;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
+pub use kangentic_agent_common::agent::cli::configured_model::ConfiguredModel;
 use kangentic_shared_types::{OrUnknown, PermissionMode, ResolvedExecutionTarget};
 use serde::Deserialize;
 

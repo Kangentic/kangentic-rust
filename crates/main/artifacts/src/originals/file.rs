@@ -1,6 +1,8 @@
 //! A file as an artifact: the file itself, and the page that shows it.
 
-use crate::picture::{MAX_PICTURE_FILE_BYTES, PictureThreadError, PictureThreads, is_heic};
+use crate::pictures::picture::{
+    MAX_PICTURE_FILE_BYTES, PictureThreadError, PictureThreads, is_heic,
+};
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_shared_content::artifacts::canvas_manifest::{

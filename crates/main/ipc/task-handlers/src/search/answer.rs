@@ -4,27 +4,29 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::answer_session::stdin_json_session::AnswerSessionFailure;
-use kangentic_agent_common::agent::answer_session::{AnswerStreamEvent, OnAnswerEvent};
-use kangentic_agent_common::agent::cli_print::run_cli_for_chat;
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_agent_common::agent::cli::cli_print::run_cli_for_chat;
+use kangentic_agent_common::agent::prompt::answer_session::stdin_json_session::AnswerSessionFailure;
+use kangentic_agent_common::agent::prompt::answer_session::{AnswerStreamEvent, OnAnswerEvent};
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_i18n::t;
-use kangentic_retrieval_index::answer_prompt::{
+use kangentic_retrieval_index::answer::answer_prompt::{
     AnswerHistoryTurn, AnswerPromptContext, CodePromptPassage, PromptProjects, RelatedPromptTask,
     build_answer_prompt, build_follow_up_prompt, parse_answer_refs,
 };
-use kangentic_retrieval_index::answer_run::AnswerRun;
-use kangentic_retrieval_index::answer_session_pool::{PooledAnswerSession, PrimedAnswerChat};
-use kangentic_retrieval_index::answer_tasks::{
+use kangentic_retrieval_index::answer::answer_run::AnswerRun;
+use kangentic_retrieval_index::answer::answer_session_pool::{
+    PooledAnswerSession, PrimedAnswerChat,
+};
+use kangentic_retrieval_index::answer::answer_tasks::{
     AnswerTaskRow, AnswerTaskTable, ref_prefix_for, task_ref,
 };
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, call};
-use kangentic_retrieval_index::query_text::{
+use kangentic_retrieval_index::search::query_text::{
     PASSAGES_SHOWN, UNTITLED_CONVERSATION, estimate_tokens, passage_key, related_query_texts,
 };
-use kangentic_retrieval_index::query_vectors::embed_query_texts;
-use kangentic_retrieval_index::related_work::{ProjectRelatedWork, ProjectRelatedWorkTask};
-use kangentic_retrieval_index::retrieval_queries::INDEX_RESTARTING;
+use kangentic_retrieval_index::search::query_vectors::embed_query_texts;
+use kangentic_retrieval_index::search::related_work::{ProjectRelatedWork, ProjectRelatedWorkTask};
+use kangentic_retrieval_index::search::retrieval_queries::INDEX_RESTARTING;
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, call};
 use kangentic_shared_content::retrieval::answer_agent::{code_index_on, task_summaries_on};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -36,8 +38,8 @@ use kangentic_shared_types::{
 use super::requests::{AskedProject, NodeInScope, PrepareAnswer, PreparedAnswer, PreparedStatus};
 use super::{AnswerSessions, Answerers, AskError, GraphWindows, SearchMessages, is_caller_segment};
 use crate::app::filled;
-use kangentic_agent_mcp_http::answer_searches::{ANSWER_SEARCH_BUDGET, search_doc_keys};
-use kangentic_agent_mcp_http::caller_url::ANSWER_CALLER_PREFIX;
+use kangentic_agent_mcp_http::request::caller_url::ANSWER_CALLER_PREFIX;
+use kangentic_agent_mcp_http::tools::answer_searches::{ANSWER_SEARCH_BUDGET, search_doc_keys};
 
 /// How many earlier questions go along.
 const HISTORY_TURNS: usize = 3;

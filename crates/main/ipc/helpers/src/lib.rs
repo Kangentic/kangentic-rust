@@ -5,63 +5,16 @@
 //!
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
 
-pub mod agent_spawn;
+pub mod agents;
 pub mod app;
-pub mod auto_command_outcome;
-pub mod automation_agent_deps;
-pub mod automation_failures;
-pub mod automation_run_again;
-pub mod background_call_sink;
-pub mod clipboard_image;
-pub mod column_run_groups;
-pub mod command_terminal_background_session;
-pub mod command_terminal_browser;
-pub mod command_terminal_history;
-pub mod command_terminal_leftovers;
-pub mod default_base_branch;
-pub mod directory_occupant;
-pub mod exit_message_carry;
-pub mod exit_message_delivery;
-pub mod hide_project;
-pub mod idle_pause_lift;
-pub mod idle_restart;
-pub mod leftover_process_reports;
-pub mod live_session_fate;
-pub mod mcp_connection_watch;
-mod node_errors;
-pub mod open_path;
-pub mod owed_message_delivery;
-pub mod paste_error_message;
-pub mod pending_conversation_expired;
-pub mod plan_exit_target;
-pub mod program_update_sessions;
-pub mod project_create;
-pub mod project_entry_search;
-pub mod project_folder_removal;
-pub mod project_list_changed;
-pub mod project_repos;
-pub mod project_setup;
-pub mod queue_snapshot;
-pub mod reap_verdict;
-pub mod recovery_report;
-pub mod remote_command_terminals;
-pub mod resume_miss;
-pub mod session_captures;
-pub mod session_file_delivery;
-pub mod session_folders;
-pub mod spare_worktrees;
-pub mod spawn_failure;
-pub mod task_cleanup;
-pub mod task_delete;
-pub mod task_git;
-pub mod task_profile;
-pub mod task_report;
-pub mod task_report_assemble;
-pub mod task_running_work;
-pub mod task_windows;
-pub mod task_write_announce;
-pub mod tool_breakdown_repair;
-pub mod worktree_setup_error;
+pub mod automations;
+pub mod cleanup;
+pub mod command_terminals;
+pub mod files;
+pub mod messages;
+pub mod projects;
+pub mod tasks;
+pub mod worktrees;
 
 #[cfg(test)]
 mod tests;
@@ -69,7 +22,7 @@ mod tests;
 use std::task::{Context, Waker};
 
 use futures_util::FutureExt;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 
 /// Runs work that nobody waits for. As with a call of an `async` function, what comes before the first wait
 /// happens now.

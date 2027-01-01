@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use kangentic_agent_adapters_shared::copilot_kimi_cursor::SpawnCommandOptions;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript, HookShell};
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookScript, HookShell};
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{PermissionMode, TranscriptPageDirection};

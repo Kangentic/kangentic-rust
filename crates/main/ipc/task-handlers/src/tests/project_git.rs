@@ -12,16 +12,16 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
-use kangentic_git_core::remote_git::{
+use kangentic_git_core::history::git_object_reader::{GitObjectRead, GitObjectReadOptions};
+use kangentic_git_core::process::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile,
 };
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
-use kangentic_git_worktrees::spare_worktree::{ReferencedFolders, SpareInputs};
+use kangentic_git_worktrees::create::spare_worktree::{ReferencedFolders, SpareInputs};
+use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_ipc_helpers::app::{FixedTags, Reports};
-use kangentic_ipc_helpers::spare_worktrees::{SparePool, SpareSweeps};
-use kangentic_workflows::agent_app::Background;
+use kangentic_ipc_helpers::worktrees::spare_worktrees::{SparePool, SpareSweeps};
+use kangentic_workflows::agent::agent_app::Background;
 
 use super::folders::{FaultyDisk, TempFolder, worktrees_on};
 use crate::projects::{AppProjectGit, ProjectGit};

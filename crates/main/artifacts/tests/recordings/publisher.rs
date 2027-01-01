@@ -11,7 +11,7 @@ use kangentic_agent_common::agent::artifact_publishing::PublishCalls;
 use kangentic_agent_launch::board_prompts::PasteFailure;
 use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
-use kangentic_artifacts::delivery_order::DeliveryOrder;
+use kangentic_artifacts::delivery::delivery_order::DeliveryOrder;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use indexmap::IndexMap;
 use kangentic_agent_core::project_context::{AppFiles, AppTools, SavedFiles};
-use kangentic_agent_mcp_http::project_resolver::ToolApp;
+use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, ConfigManager, FileWatching, HostTeamFile,
     HostTeamFiles, HostTeamRead, HostTeamWrite, LaunchEnvironment, SettingsOutside, Values,

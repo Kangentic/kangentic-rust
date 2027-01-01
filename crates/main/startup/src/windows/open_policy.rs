@@ -5,7 +5,7 @@
 
 use std::sync::LazyLock;
 
-use kangentic_browser_sessions::loopback::is_loopback_host;
+use kangentic_browser_sessions::cookies::loopback::is_loopback_host;
 use kangentic_i18n::t;
 use kangentic_pop_out::Rect;
 use kangentic_shared_domain::browser::{

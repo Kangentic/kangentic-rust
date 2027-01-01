@@ -8,9 +8,11 @@ use std::sync::{Arc, Mutex};
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_git_core::git_detector::GitInfo;
+use kangentic_git_core::process::git_detector::GitInfo;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, PastedImages, Picture};
+use kangentic_ipc_helpers::files::clipboard_image::{
+    Clipboard, ClipboardEntry, PastedImages, Picture,
+};
 use kangentic_ipc_session_handlers::system::clipboard::{ClipboardMessages, ClipboardText};
 use kangentic_ipc_session_handlers::system::dialogs::{DialogMessages, OpenDialog, OpenDialogs};
 use kangentic_ipc_session_handlers::system::git::{GitMessages, ProjectGit};
@@ -32,7 +34,7 @@ use kangentic_shared_types::{
 };
 use kangentic_transcription::owners::{DictationSessions, DictationWindow};
 use kangentic_transcription::service::ServiceEvent;
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use serde_json::{Value, json};
 
 use super::asked::{app, told};

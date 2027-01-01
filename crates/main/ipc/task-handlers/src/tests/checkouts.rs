@@ -21,7 +21,7 @@ use kangentic_boards_shared::outside::{
 use kangentic_boards_shared::programs::Programs;
 use kangentic_boards_shared::shared::secrets::SecretVault;
 use kangentic_boards_shared::shared::service_parts::ServiceParts;
-use kangentic_git_worktrees::local_only_commits::PrMergeContext;
+use kangentic_git_worktrees::git::local_only_commits::PrMergeContext;
 use kangentic_git_worktrees::worktrees::Worktrees;
 use kangentic_pr::adapters::azure_devops::{AzureDevOpsConnector, AzureDevOpsConnectorParts};
 use kangentic_pr::adapters::bitbucket::{BitbucketConnector, BitbucketConnectorParts};
@@ -34,7 +34,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::folders::{FaultyDisk, TempFolder, TokioClock, Unasked, worktrees_on};
-use crate::git_diff::{AppCheckouts, Checkouts};
+use crate::git::git_diff::{AppCheckouts, Checkouts};
 
 /// No test here reaches the network or a secret store.
 struct Offline;

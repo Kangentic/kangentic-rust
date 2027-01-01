@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kangentic_agent_mcp_http::diagnostics_tools::RunningApp as _;
+use kangentic_agent_mcp_http::tools::diagnostics_tools::RunningApp as _;
 use kangentic_config::config::ConfigManager;
 use kangentic_devtools::reply::Unexpected;
 use kangentic_devtools::server::app::{
@@ -17,20 +17,20 @@ use kangentic_devtools::terminal::trace::{TerminalTraceEvent, TerminalTraceListe
 use kangentic_devtools_screens::install::TerminalTrace as TraceForTools;
 use kangentic_devtools_screens::worker::SyncWork;
 use kangentic_ipc_handlers::app::OpenProject as _;
-use kangentic_ipc_handlers::task_detail_ownership::TaskDetails;
+use kangentic_ipc_handlers::tasks::task_detail_ownership::TaskDetails;
 use kangentic_ipc_helpers::app::ToolServer;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_pty_sessions::terminal_trace::{
     TerminalTrace, TerminalTraceProcess, TraceSubscription,
 };
-use kangentic_retrieval_index::calls::{CallTimeout, call};
-use kangentic_retrieval_index::retrieval_client::RetrievalClient;
+use kangentic_retrieval_index::worker::calls::{CallTimeout, call};
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;
 use kangentic_shared_types::{Number, ProcessMetrics};
 use kangentic_startup::program::ProgramFacts;
 use kangentic_startup::running::tool_server::AgentToolServer;
 use kangentic_startup::start::DeveloperFlagKey;
 use kangentic_workflows::Workflows;
-use kangentic_workflows::agent_app::McpConnection;
+use kangentic_workflows::agent::agent_app::McpConnection;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;

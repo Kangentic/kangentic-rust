@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentDetectorConfig, DetectionServices,
 };
 use kangentic_agent_common::js_regex::JsRegex;

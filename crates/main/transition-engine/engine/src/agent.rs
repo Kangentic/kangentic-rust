@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, SshCliPlace};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
     ConversationGoneRefusal, ResumeTranscriptFacts, SessionStartReport, SessionUsage,

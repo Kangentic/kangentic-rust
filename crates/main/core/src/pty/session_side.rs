@@ -17,8 +17,8 @@ use kangentic_activity_tracking::{
     CommandReader, DebugSnapshots, SHELL_WATCHER_VARIABLE, watches_background_shells,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_identity::CliIdentities;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::cli_identity::CliIdentities;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Processes, SystemProcesses};
@@ -33,9 +33,9 @@ use kangentic_analytics::analytics::handled_report::{ChokepointDetails, Chokepoi
 use kangentic_config::config::atomic_write_json;
 use kangentic_config::disk::LocalDisk;
 use kangentic_core_link::{Detached, Ending, start_watched};
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::process_metrics::node_arch;
-use kangentic_git_core::push_command::{HOOK_DETAIL_CAP, parse_pushed_branch};
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::memory::process_metrics::node_arch;
+use kangentic_git_core::process::push_command::{HOOK_DETAIL_CAP, parse_pushed_branch};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_pty_host::client::PtyHostClient;
 use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher};
@@ -62,7 +62,7 @@ use kangentic_pty_sessions::reports::network::{LookupError, Network, NetworkChec
 use kangentic_pty_sessions::reports::session_manager_reporter;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReporter;
 use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
-use kangentic_remote_hosts::host_file_sync::HostFileSyncs;
+use kangentic_remote_hosts::files::host_file_sync::HostFileSyncs;
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::quit::ShutdownFlag;
 use kangentic_startup::quit::sessions::SessionShutdown;

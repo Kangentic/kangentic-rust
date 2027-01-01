@@ -6,27 +6,29 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_automations::{AbortSignal, AutomationRunSummary};
 use kangentic_git_worktrees::Worktrees;
-use kangentic_git_worktrees::git_queue::GitQueuePriority;
-use kangentic_git_worktrees::remote_worktree::WorktreeOwner;
-use kangentic_git_worktrees::worktree_removal::{
+use kangentic_git_worktrees::git::git_queue::GitQueuePriority;
+use kangentic_git_worktrees::git::remote_worktree::WorktreeOwner;
+use kangentic_git_worktrees::removal::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
 };
-use kangentic_ipc_helpers::agent_spawn::{
+use kangentic_ipc_helpers::agents::agent_spawn::{
     EarlyLauncher, RowOptions, SettingsLane, SpawnRequest, resolve_init_script_mode,
     setup_still_running_for,
 };
-use kangentic_ipc_helpers::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
-use kangentic_ipc_helpers::reap_verdict::ReapVerdict;
-use kangentic_ipc_helpers::spawn_failure::report_move_spawn_failure;
-use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
-use kangentic_ipc_helpers::task_cleanup::{
+use kangentic_ipc_helpers::agents::spawn_failure::report_move_spawn_failure;
+use kangentic_ipc_helpers::cleanup::reap_verdict::ReapVerdict;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_helpers::cleanup::task_cleanup::{
     CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, ProjectOfTask, ReapOptions, TaskCleanup,
     WorktreeDeletion,
 };
-use kangentic_ipc_helpers::task_git::outside::{EarlyStart, LockRequest, TaskWorktrees};
-use kangentic_ipc_helpers::task_git::{CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask};
+use kangentic_ipc_helpers::messages::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
+use kangentic_ipc_helpers::worktrees::task_git::outside::{EarlyStart, LockRequest, TaskWorktrees};
+use kangentic_ipc_helpers::worktrees::task_git::{
+    CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask,
+};
 use kangentic_shared_types::{LaunchStartPath, Swimlane, Task};
-use kangentic_transition_engine::terminal_submit_scheduler::InjectionReport;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::InjectionReport;
 use kangentic_transition_engine::transition_engine::{GroupColumns, GroupOptions};
 
 use super::outside::{
@@ -34,8 +36,8 @@ use super::outside::{
     StartTold, TaskCleanups, Work,
 };
 use crate::app::{Failure, Held};
-use crate::launches::{TaskProject, TokenOf};
-use crate::launches_in_app::AppLaunches;
+use crate::sessions::launches::{TaskProject, TokenOf};
+use crate::sessions::launches_in_app::AppLaunches;
 
 /// `settingsSourceLane: fromLane ?? null`
 fn settings_lane(from_lane: Option<Swimlane>) -> SettingsLane {

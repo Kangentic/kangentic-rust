@@ -10,10 +10,10 @@ use std::time::Duration;
 use futures_util::FutureExt as _;
 use indexmap::IndexSet;
 use kangentic_retrieval_index::app::{KnownProjects, SearchSettings};
-use kangentic_retrieval_index::corpora::CONVERSATION_CORPUS;
 use kangentic_retrieval_index::retrieval_service::{
     EmbedEngine, EmbedEngineState, EmbeddingModels,
 };
+use kangentic_retrieval_index::search::corpora::CONVERSATION_CORPUS;
 use kangentic_retrieval_index::store::EmbeddingWrite;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_content::retrieval::embedding_models::{

@@ -5,11 +5,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_browser_sessions::agent_input::{
+use kangentic_browser_sessions::drive::agent_input::{
     AGENT_INPUT_ARM_WAIT, AGENT_INPUT_BURST_QUIET, AgentInputSignal,
 };
-use kangentic_browser_sessions::drive_queue::{GUEST_DRIVE_WAIT_TIMEOUT, GuestDriveQueues};
-use kangentic_browser_sessions::guest_stores::GuestCrashes;
+use kangentic_browser_sessions::drive::drive_queue::{GUEST_DRIVE_WAIT_TIMEOUT, GuestDriveQueues};
+use kangentic_browser_sessions::registry::guest_stores::GuestCrashes;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::time::{Instant, advance, sleep};

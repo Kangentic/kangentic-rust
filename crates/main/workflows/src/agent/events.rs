@@ -10,9 +10,9 @@ use kangentic_shared_types::{ActivityState, Session, WorkflowState};
 
 use super::start::StartRequest;
 use super::{ResumedConversation, workflow_of};
-use crate::agent_app::OffTaskAgentTurns;
+use crate::agent::agent_app::OffTaskAgentTurns;
 use crate::error::Result;
-use crate::home::given;
+use crate::service::home::given;
 use crate::workflows::Workflows;
 
 impl Workflows {

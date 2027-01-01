@@ -1,6 +1,8 @@
 //! The artifacts agents save and draw: `artifact-commands.ts`.
 
+pub(super) mod artifact_params;
 mod changes;
+pub(super) mod design_guide;
 mod kit;
 mod notes;
 mod original;
@@ -11,10 +13,10 @@ mod save;
 use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_roles::artifact_routing_line;
 use kangentic_artifacts::artifacts::view_state::save_artifacts_open;
+use kangentic_artifacts::files::source_files::{read_host_source, read_local_source};
 use kangentic_artifacts::service::{ArtifactPlace, TaskDrawings, host_unavailable_refusal};
-use kangentic_artifacts::source_files::{read_host_source, read_local_source};
 use kangentic_artifacts::store::{ArtifactFileInput, Content, LocalArtifactStore};
-use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_shared_content::artifacts::local_artifacts::{is_local_artifact_id, latest_version};
 use kangentic_shared_domain::js::{first_units, length, trim};
 use kangentic_shared_types::{
@@ -33,7 +35,7 @@ use crate::context::CommandContext;
 use crate::error::{CommandError, Result, artifact_refusal, decline};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::task_resolver::resolve_task;
+use crate::tasks::task_resolver::resolve_task;
 
 /// What is said about designs at the end of an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

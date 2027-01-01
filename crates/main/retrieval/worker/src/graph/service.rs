@@ -14,12 +14,12 @@ use indexmap::IndexMap;
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_database::Stamps;
 use kangentic_retrieval_embedder::summary::store::SummaryStore;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::corpora::{CONVERSATION_CORPUS, INDEX_CORPORA};
-use kangentic_retrieval_index::index_counts::{IndexCountsOptions, read_index_counts};
+use kangentic_retrieval_index::search::corpora::{CONVERSATION_CORPUS, INDEX_CORPORA};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::index_counts::{IndexCountsOptions, read_index_counts};
+use kangentic_retrieval_index::store::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::write_budget::WorkClock;
 use kangentic_retrieval_index::store::{CorpusTotals, RetrievalStore};
-use kangentic_retrieval_index::timed_slices::time_sync_work;
-use kangentic_retrieval_index::write_budget::WorkClock;
 use kangentic_shared_types::{
     KnowledgeGraphBuildProgress, KnowledgeGraphBuildProgressStage as Stage,
     KnowledgeGraphCoverageSummary, KnowledgeGraphIndexCorpus as IndexCorpus,

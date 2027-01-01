@@ -1,7 +1,7 @@
 //! `TaskReapCaller` of `task-reap-failure-report.ts`: the word a report has for who looked for what a task left
 //! running.
 
-use crate::task_cleanup::outside::ReapCaller;
+use crate::cleanup::task_cleanup::outside::ReapCaller;
 
 #[test]
 fn a_report_names_who_looked_as_the_original_does() {

@@ -3,9 +3,9 @@
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::agent_probe_store::AgentProbeStore;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::agent_probe_store::AgentProbeStore;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;

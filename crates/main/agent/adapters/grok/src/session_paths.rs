@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, cli_path_for_target, host_path_for_target, place_from_stored,
 };
 use kangentic_agent_common::shared::child_env::variable;

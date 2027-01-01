@@ -12,13 +12,13 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_artifacts::answer_turns::AnswerTurns;
 use kangentic_artifacts::artifacts::design_agent::{DesignAgentParts, DesignAgents, StartWaits};
 use kangentic_artifacts::artifacts::design_agent_conversation::{self, DesignAgentConversations};
 use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_artifacts::artifacts::design_agent_resume_report::DesignAgentResumeReports;
 use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_artifacts::artifacts::design_guide_delivery::DesignGuideDeliveries;
+use kangentic_artifacts::delivery::answer_turns::AnswerTurns;
 use kangentic_artifacts::delivery::guide_conversation_of;
 use kangentic_artifacts::publish::publisher::ArtifactPublisher;
 use kangentic_automations::turn_end::{
@@ -26,14 +26,14 @@ use kangentic_automations::turn_end::{
 };
 use kangentic_design_serve::DesignServes;
 use kangentic_design_serve::app_deps::{DesignServeApp, register_design_serve};
-use kangentic_ipc_handlers::browser_payload::CaptureRules;
-use kangentic_ipc_handlers::ipc_context::IpcContext;
-use kangentic_ipc_helpers::session_file_delivery::SessionFiles;
+use kangentic_ipc_handlers::browser::browser_payload::CaptureRules;
+use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
+use kangentic_ipc_helpers::files::session_file_delivery::SessionFiles;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_workflows::Workflows;
 

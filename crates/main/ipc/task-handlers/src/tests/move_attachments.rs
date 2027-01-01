@@ -9,7 +9,7 @@ use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost, VarsF
 use kangentic_agent_launch::prompt::{
     RemoteAgentPaths, TaskVarsHost, TemplateVars, WorkflowLines, WorkflowXmlInput,
 };
-use kangentic_remote_hosts::host_transfer::{HOST_NOT_AVAILABLE, ProjectHosts};
+use kangentic_remote_hosts::files::host_transfer::{HOST_NOT_AVAILABLE, ProjectHosts};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{ProjectRemote, Task};
 use serde_json::json;

@@ -11,38 +11,42 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_automations::app::{AutomationNotices, ErrorFacts, StoppedTasks, TaskStop};
-use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::Tracked;
+use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_automations::{
     AbortController, AbortSignal, AutomationFailureNotices, AutomationRunOutcome,
     AutomationRunSummary, FailureWindow, MessageDelivery, SentMessageRuns, StoppedMarks,
 };
 use kangentic_db_repositories::TaskRepository;
-use kangentic_git_core::worktree_errors::ProjectFolderMissingError;
-use kangentic_git_worktrees::git_queue::GitWaitProgress;
-use kangentic_git_worktrees::remote_worktree::WorktreeNotOursError;
+use kangentic_git_core::worktree::worktree_errors::ProjectFolderMissingError;
+use kangentic_git_worktrees::git::git_queue::GitWaitProgress;
+use kangentic_git_worktrees::git::remote_worktree::WorktreeNotOursError;
+use kangentic_ipc_helpers::agents::live_session_fate::{LiveMove, LiveSessionFate};
 use kangentic_ipc_helpers::app::{Agents, OpenProject, ServiceAgent};
-use kangentic_ipc_helpers::exit_message_carry::CarriedExitMessages;
-use kangentic_ipc_helpers::live_session_fate::{LiveMove, LiveSessionFate};
-use kangentic_ipc_helpers::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
-use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::reap_verdict::ReapVerdict;
-use kangentic_ipc_helpers::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::task_git::{InitScriptMode, SharedTask};
+use kangentic_ipc_helpers::cleanup::reap_verdict::ReapVerdict;
+use kangentic_ipc_helpers::messages::exit_message_carry::CarriedExitMessages;
+use kangentic_ipc_helpers::messages::owed_message_delivery::{
+    BackgroundMessages, OnMessageOutcome,
+};
+use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_helpers::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_helpers::worktrees::task_git::{InitScriptMode, SharedTask};
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AutomationRunFailure, NotificationInput, OrUnknown, SessionRecord, SessionUsage,
     StopScriptFailedEvent, Swimlane, Task, TaskMoveInput, WorkflowState,
 };
-use kangentic_transition_engine::early_agent::{EarlyAgent, EarlyAgentHandle};
-use kangentic_transition_engine::injection_plan::{EffortReports, InjectionRestartReason};
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::injection_plan::{
+    EffortReports, InjectionRestartReason,
+};
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     EscalationHandler, InjectionReport, ReportOutcome, ScheduleKeystrokesOptions,
 };
-use kangentic_workflows::agent_app::Background;
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
+use kangentic_transition_engine::spawn::early_agent::{EarlyAgent, EarlyAgentHandle};
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
+use kangentic_workflows::agent::agent_app::Background;
 use kangentic_workflows::app::{Databases, Projects};
 use kangentic_workflows::{ReopenRecord, WorkflowMove};
 use serde_json::{Value, json};
@@ -56,16 +60,16 @@ use super::resumes::{
 use super::sessions::{FakeTasks, FakeTurns, Signals};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Held, MainThread, MainWindow, SenderPage, TaskWriteAnnouncer};
-use crate::launches::TaskProject;
-use crate::own_call_turn_wait::{OwnCalls, OwnTurns};
+use crate::sessions::launches::TaskProject;
+use crate::sessions::own_call_turn_wait::{OwnCalls, OwnTurns};
 use crate::task_move::outside::{
     AgentFates, ColumnGroup, ColumnGroups, CommandOutcomes, EarlyLaunch, Keystrokes, MoveAnalytics,
     MovePush, MoveSessions, MoveStart, MoveStarts, MoveVariables, MoveWindow, MoveWorkflows,
     SessionNumbers, SettingsRestarts, StaleWorktrees, StartTold, TaskBelongings, TaskCleanups,
     Work,
 };
+use crate::task_move::task_move_controllers::MovesInFlight;
 use crate::task_move::{MoveOptions, MoveParts, MoveRequest, TaskMover};
-use crate::task_move_controllers::MovesInFlight;
 
 /// Asks, waits, and lets the answer change the board.
 fn later(fake: &Rc<FakeApp>, name: &str, values: Value) -> Work<'static, Value> {

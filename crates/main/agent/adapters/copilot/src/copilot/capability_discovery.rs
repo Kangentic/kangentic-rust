@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{
     MostRecentDirs, list_most_recent_dirs, parse_jsonl_records, read_head_bytes,

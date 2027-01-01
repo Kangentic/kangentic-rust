@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_accounts::session_move::{
+use kangentic_accounts::moves::session_move::{
     BETWEEN_TOOLS_SAFE_FOR, MoveOrigin, RECHECK_AFTER_TOOL_END, RestartOutcome, RunningSession,
     SafePoint, SessionAccountMover, SessionAccountMoverHost,
 };

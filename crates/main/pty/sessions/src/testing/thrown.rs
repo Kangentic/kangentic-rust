@@ -4,15 +4,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::FutureExt;
-use kangentic_agent_common::agent::npm_shim_target::{
+use kangentic_agent_common::agent::cli::npm_shim_target::{
     BatchShimArguments, BatchShimGiveUp, BatchShimGiveUpDetail, BatchShimLineCount,
     BatchShimPs1Refusal, BatchShimShape, BatchShimStarts, BatchShimTargetKind,
     BatchShimVariableName, BatchShimVariableShape, TargetPresence,
 };
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_git_core::git_command_error::{GitCommandError, WorktreeLeft};
-use kangentic_git_core::worktree_errors::{ScriptEnd, WorktreeSetupScriptError};
+use kangentic_git_core::process::git_command_error::{GitCommandError, WorktreeLeft};
+use kangentic_git_core::worktree::worktree_errors::{ScriptEnd, WorktreeSetupScriptError};
 use kangentic_pty_host::request_errors::{ExecQueue, LateAnswer, LateOutcome, TimeoutFacts};
 use kangentic_pty_lifecycle::spawn::agent_start_refused::{
     AgentStartRefusedError, BatchShimRefusedFor, StartRefusal,

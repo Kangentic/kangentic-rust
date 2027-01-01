@@ -9,14 +9,14 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use futures_util::FutureExt as _;
-use kangentic_accounts::config_changed::AccountsConfigChanges;
-use kangentic_accounts::folder::{AccountFolders, FolderHost};
+use kangentic_accounts::homes::folder::{AccountFolders, FolderHost};
 use kangentic_accounts::login::LoginMachine;
-use kangentic_accounts::report::AccountReports;
-use kangentic_accounts::service::SpawnRequest;
-use kangentic_accounts::task_switch::{
+use kangentic_accounts::moves::task_switch::{
     SwitchRefusal, TaskAccountSwitchResult, switch_task_account,
 };
+use kangentic_accounts::report::AccountReports;
+use kangentic_accounts::service::SpawnRequest;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_pty::PtyEvent;
@@ -42,9 +42,9 @@ use super::small::wait;
 use super::world::{FakeApp, World};
 use crate::accounts::{AccountMessages, AccountOutside, AccountParts};
 use crate::app::{Background, Failure};
-use crate::detached::detach;
+use crate::register_all::detached::detach;
 use crate::register_all::messages as handlers;
-use crate::task_lifecycle_lock::TaskLifecycleLocks;
+use crate::tasks::task_lifecycle_lock::TaskLifecycleLocks;
 
 /// `namesOf`: calls each new id by when it was first seen.
 #[derive(Default)]

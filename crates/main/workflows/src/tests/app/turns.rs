@@ -6,8 +6,8 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::OpenWork;
-use kangentic_agent_common::agent::agent_reply::AgentReply;
-use kangentic_git_core::worktree_head::WorktreeWork;
+use kangentic_agent_common::agent::prompt::agent_reply::AgentReply;
+use kangentic_git_core::worktree::worktree_head::WorktreeWork;
 use kangentic_shared_types::{ActivityState, SessionStatus};
 use rusqlite::params;
 use serde::de::DeserializeOwned;
@@ -19,7 +19,7 @@ use super::service::with_send_back;
 use super::{FakeApp, Log, TestApp};
 use crate::WorkflowError;
 use crate::error::Result;
-use crate::turn_app::{
+use crate::turn::turn_app::{
     Branches, ConditionAnswers, ConditionGap, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges,
     Replies, StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply,
 };

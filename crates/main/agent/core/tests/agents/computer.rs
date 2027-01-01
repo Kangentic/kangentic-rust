@@ -9,22 +9,22 @@ use jiff::tz::TimeZone;
 use kangentic_agent_aider::AiderServices;
 use kangentic_agent_antigravity::spawn as antigravity_qwen;
 use kangentic_agent_claude::claude::accounts::ClaudeAccounts;
-use kangentic_agent_claude::claude::browser_servers::ClaudeBrowserServers;
-use kangentic_agent_claude::claude::claude_json_lock::ClaudeJsonLock;
-use kangentic_agent_claude::claude::cli_run::ClaudeCli;
-use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
-use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
+use kangentic_agent_claude::claude::launch::browser_servers::ClaudeBrowserServers;
+use kangentic_agent_claude::claude::launch::claude_json_lock::ClaudeJsonLock;
+use kangentic_agent_claude::claude::launch::cli_run::ClaudeCli;
+use kangentic_agent_claude::claude::launch::safe_mode::ClaudeCliVersions;
+use kangentic_agent_claude::claude::transcript::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_claude_sessions::claude::ClaudeServices;
 use kangentic_agent_claude_sessions::claude::model_picker_probe::ProbeTimings;
 use kangentic_agent_codex::{self as codex_aider, codex::CodexServices};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_target::{
     CliTargets, ReadEnvironment, WslShellSpec, WslTags,
 };
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::{Clock, SystemClock};
 use kangentic_agent_common::files::{Files as _, SystemFiles};

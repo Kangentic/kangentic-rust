@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use kangentic_agent_claude::claude::cheap_start::{
+use kangentic_agent_claude::claude::launch::cheap_start::{
     is_cheap_line, is_named_in, is_probe, is_program,
 };
 use kangentic_agent_common::process::{
@@ -32,7 +32,7 @@ use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_domain::utils::quote_cmd_executable;
 
 use super::agents::PreviewAgents;
-use kangentic_git_worktrees::only_git::{OnlyGit, never_started, not_permitted};
+use kangentic_git_worktrees::git::only_git::{OnlyGit, never_started, not_permitted};
 
 /// So many real agents run at once.
 const REAL_AT_ONCE: usize = 2;

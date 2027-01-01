@@ -5,7 +5,7 @@ use kangentic_shared_types::{AutomationWriteInput, BoardProfile, Project, Projec
 
 use super::*;
 use kangentic_config::config::BoardWindow as _;
-use kangentic_workflows::agent_app::Background as _;
+use kangentic_workflows::agent::agent_app::Background as _;
 
 use crate::shared::OnTheDesk;
 use kangentic_window::pushes::Pushes;

@@ -17,30 +17,32 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::{Cause, PlainError};
-use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::remote_git::{
+use kangentic_git_core::history::git_object_reader::{GitObjectRead, GitObjectReadOptions};
+use kangentic_git_core::process::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteGitUnavailableError, RemoteLineCount,
     RemoteWorkingFile,
 };
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
-use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::process::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_git_worktrees::disk::{DiskError, LinkKind, WorktreeDisk};
-use kangentic_git_worktrees::local_only_commits::PullRequests;
-use kangentic_git_worktrees::remote_worktree::{
+use kangentic_git_worktrees::git::local_only_commits::PullRequests;
+use kangentic_git_worktrees::git::remote_worktree::{
     RemotePendingChanges, RemoteWorktreeAnswer, RemoteWorktreeBackend, RemoteWorktreeOwnership,
     RemoteWorktreeRemoval, WorktreeOwner,
 };
-use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
+use kangentic_git_worktrees::removal::worktree_removal::WorktreeProcesses;
+use kangentic_git_worktrees::state::work_state::{
+    CreatePullRequestAvailability, PullRequestHeadLocation,
+};
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
 use kangentic_git_worktrees::worktree_manager::{
     CreationOptions, EnsureWorktreeResult, WorktreeGitConfig,
 };
-use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves};
 use kangentic_git_worktrees::{WorktreeError, Worktrees, WorktreesParts};
 use kangentic_port_fixtures::Case;

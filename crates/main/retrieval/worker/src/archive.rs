@@ -8,12 +8,12 @@ use std::io;
 use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::cli_target::place_of_record;
+use kangentic_agent_common::agent::cli::cli_target::place_of_record;
 use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_database::{Stamps, write_transaction};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
-use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::write_budget::{WorkClock, await_write_turn};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{OrUnknown, TranscriptEntry, TranscriptSystemSubtype};
 use rusqlite::{Connection, OptionalExtension, Row, params};

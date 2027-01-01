@@ -19,7 +19,7 @@ use kangentic_agent_core::project_context::{
 use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::Values;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
@@ -27,18 +27,18 @@ use kangentic_db_repositories::{DevPortListeners, DevPortRepository};
 use kangentic_dev_ports::DevPortLedger;
 use kangentic_git_core::Git;
 use kangentic_ipc_handlers::board::{BoardMessages, typed_profiles};
-use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_ipc_handlers::task_runtime_override::{SettingsFieldsChanged, TaskSettings};
+use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_ipc_handlers::tasks::task_runtime_override::{SettingsFieldsChanged, TaskSettings};
+use kangentic_ipc_helpers::agents::column_run_groups::RunGroups;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_helpers::app::{Failure, TaskLocks as _};
-use kangentic_ipc_helpers::column_run_groups::RunGroups;
-use kangentic_ipc_helpers::project_repos::ProjectContext;
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::task_git::SharedTask;
-use kangentic_ipc_helpers::task_profile::load_task_profile;
-use kangentic_ipc_helpers::task_report::{TaskReportReadOptions, TaskReports};
-use kangentic_ipc_helpers::task_running_work::read_task_running_work;
+use kangentic_ipc_helpers::projects::project_repos::ProjectContext;
+use kangentic_ipc_helpers::tasks::task_profile::load_task_profile;
+use kangentic_ipc_helpers::tasks::task_report::{TaskReportReadOptions, TaskReports};
+use kangentic_ipc_helpers::tasks::task_running_work::read_task_running_work;
+use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
 use kangentic_ipc_session_handlers::task_parts::{AppTaskStarts, TaskStarts};
-use kangentic_ipc_task_handlers::git_diff::GitDiffMessages;
+use kangentic_ipc_task_handlers::git::git_diff::GitDiffMessages;
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
@@ -46,7 +46,7 @@ use kangentic_shared_types::{
     GitTaskChangesResult, LaunchStartPath, OrUnknown, Swimlane, SwimlaneRole, Task, TaskReport,
     TaskSetRuntimeOverrideResult,
 };
-use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
+use kangentic_transition_engine::spawn::column_strategy::apply_profile_to_lane;
 
 use crate::outside::Log;
 use kangentic_agent_absent::no_agents::{NO_SESSION, NoAgents};

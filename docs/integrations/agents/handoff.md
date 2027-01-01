@@ -6,11 +6,11 @@ tags: [handoff, agents, session-history, transcripts]
 sources:
   - resource: crates/main/agent/adapters/codex/src/handoff/session_history_reference.rs
   - resource: crates/main/agent/adapters/codex/src/handoff/transcript_cleanup.rs
-  - resource: crates/main/ipc/helpers/src/agent_spawn/handoff.rs
+  - resource: crates/main/ipc/helpers/src/agents/agent_spawn/handoff.rs
   - resource: crates/main/db/repositories/src/handoffs.rs
   - resource: crates/main/db/database/src/schema.rs
     title: handoffs table
-  - resource: crates/main/transition-engine/engine/src/agent_resolver.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/agent_resolver.rs
 ---
 # Cross-agent handoff
 
@@ -28,7 +28,7 @@ The handoff system uses a **session history passthrough** approach: instead of m
 
 ## When Handoff Triggers
 
-`resolve_target_agent()` in `crates/main/transition-engine/engine/src/agent_resolver.rs` calls a start a handoff when both hold:
+`resolve_target_agent()` in `crates/main/transition-engine/engine/src/spawn/agent_resolver.rs` calls a start a handoff when both hold:
 
 1. The task has a previous agent (`task.agent` is set)
 2. The resolved target agent differs from `task.agent`
@@ -124,7 +124,7 @@ The toggle is a per-column setting in the Column Manager, on the Sessions card. 
 
 A handoff names the agent's own session file, so nothing calls the cleaners below but their tests, as in 0.74.0.
 
-TUI agents (Claude Code, Codex CLI, Gemini CLI, Qwen Code, Aider, Kimi Code, Droid, OpenCode, Kilo CLI, Grok Build, Antigravity CLI, Goose CLI) produce raw PTY output with agent-specific rendering artifacts. Antigravity's cleaner captures the last turn only (its responses carry no marker glyph, the same limitation as Gemini's redraw model). `crates/main/agent/common/src/agent/handoff.rs` has the shared functions (`filter_noise_lines`, `finalize_transcript`) the per-adapter cleaners use. The `clean_transcript_for_handoff` dispatcher (`crates/main/agent/adapters/codex/src/handoff/transcript_cleanup.rs`) routes by source agent id to the matching cleaner and falls back to `finalize_transcript` for an unknown id. Each agent's cleanup lives in its adapter crate, below `crates/main/agent/adapters/`.
+TUI agents (Claude Code, Codex CLI, Gemini CLI, Qwen Code, Aider, Kimi Code, Droid, OpenCode, Kilo CLI, Grok Build, Antigravity CLI, Goose CLI) produce raw PTY output with agent-specific rendering artifacts. Antigravity's cleaner captures the last turn only (its responses carry no marker glyph, the same limitation as Gemini's redraw model). `crates/main/agent/common/src/agent/prompt/handoff.rs` has the shared functions (`filter_noise_lines`, `finalize_transcript`) the per-adapter cleaners use. The `clean_transcript_for_handoff` dispatcher (`crates/main/agent/adapters/codex/src/handoff/transcript_cleanup.rs`) routes by source agent id to the matching cleaner and falls back to `finalize_transcript` for an unknown id. Each agent's cleanup lives in its adapter crate, below `crates/main/agent/adapters/`.
 
 GitHub Copilot CLI is also a TUI agent but does not yet have a cleaner of its own, so its handoff transcripts may contain rendering artifacts until one is added. Cursor CLI, Oz CLI (Warp) and Ollama stream plain text output (no alternate screen buffer) and do not need per-adapter cleanup. Goose CLI also draws inline, but its cleaner drops the startup banner and the context bar it prints after a turn, keeping the whole conversation since Goose has no prompt glyph to find the last turn by. Its patterns come from Goose's source, not a captured session.
 

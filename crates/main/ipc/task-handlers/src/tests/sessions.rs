@@ -17,13 +17,13 @@ use kangentic_config::databases::{Databases as AppDatabases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::Stamps;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ActivityState, PtyResizeOrigin, Session, SessionRecord, SuspendedBy, Task,
 };
 use kangentic_transition_engine::main_thread::Listening;
-use kangentic_transition_engine::turn_completion::{
+use kangentic_transition_engine::messages::turn_completion::{
     ActivityListener, SessionListener, TurnSessions,
 };
 use kangentic_workflows::WorkflowError;
@@ -37,17 +37,17 @@ use super::world::FakeApp;
 use crate::app::{
     Background, Failure, Held, MainThread, PauseOutcome, SessionManager, Sessions, TaskSessions,
 };
-use crate::launches::TokenOf;
 use crate::metrics_snapshot_timer::{
     MetricsSnapshotParts, MetricsSnapshots, SnapshotReports, UsageCaptures,
 };
-use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
-use crate::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
-use crate::session_grid_persistence::{TerminalGridParts, TerminalGrids};
-use crate::session_pause::{PauseOptions, SessionPauses};
-use crate::session_resume_controllers::{ResumeInFlight, ResumesInFlight};
-use crate::session_transcript_path::TranscriptPaths;
-use crate::task_move_controllers::{MoveInFlight, MovesInFlight};
+use crate::projects::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
+use crate::sessions::launches::TokenOf;
+use crate::sessions::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
+use crate::sessions::session_grid_persistence::{TerminalGridParts, TerminalGrids};
+use crate::sessions::session_pause::{PauseOptions, SessionPauses};
+use crate::sessions::session_resume_controllers::{ResumeInFlight, ResumesInFlight};
+use crate::sessions::session_transcript_path::TranscriptPaths;
+use crate::task_move::task_move_controllers::{MoveInFlight, MovesInFlight};
 
 impl SessionManager for FakeApp {
     fn project_id_of(&self, session_id: &str) -> Option<String> {

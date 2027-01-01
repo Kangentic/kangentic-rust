@@ -9,25 +9,27 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_automations::{AbortSignal, AutomationRunSummary, Call, MessageDelivery};
-use kangentic_git_worktrees::git_queue::GitWaitProgress;
-use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::live_session_fate::{LiveMove, LiveSessionFate, LiveSessionFates};
-use kangentic_ipc_helpers::reap_verdict::ReapVerdict;
-use kangentic_ipc_helpers::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::task_git::{InitScriptMode, SharedTask};
+use kangentic_git_worktrees::git::git_queue::GitWaitProgress;
+use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::agents::live_session_fate::{
+    LiveMove, LiveSessionFate, LiveSessionFates,
+};
+use kangentic_ipc_helpers::cleanup::reap_verdict::ReapVerdict;
+use kangentic_ipc_helpers::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_helpers::worktrees::task_git::{InitScriptMode, SharedTask};
 use kangentic_pty_lifecycle::terminal_submit::InjectionCommand;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AutomationTrigger, NotificationInput, OrUnknown, SessionRecord, Swimlane, Task, WorkflowState,
 };
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     InjectionReport, ScheduleKeystrokesOptions, TerminalSubmitScheduler,
 };
 use kangentic_workflows::{ReopenRecord, WorkflowMove, Workflows};
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{Failure, Held, SessionManager};
-use crate::launches::TaskProject;
+use crate::sessions::launches::TaskProject;
 
 /// Work that is waited for.
 pub type Work<'a, Answer> = LocalBoxFuture<'a, Result<Answer, Failure>>;

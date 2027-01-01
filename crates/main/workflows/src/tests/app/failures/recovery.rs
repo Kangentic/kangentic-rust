@@ -6,9 +6,9 @@ use tokio_util::sync::CancellationToken;
 use super::{events, logged, reports};
 use crate::WorkflowStepVerdict;
 use crate::recovery::RowMove;
-use crate::step::WorkflowStepResult;
 use crate::tests::app::{TestApp, with_world};
 use crate::tests::turns::target;
+use crate::turn::step::WorkflowStepResult;
 
 /// A session of task `t` of project `a`.
 fn session() -> Value {

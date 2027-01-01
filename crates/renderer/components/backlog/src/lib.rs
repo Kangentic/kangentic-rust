@@ -3,7 +3,6 @@
 //! A component has its original's name and stands in a module named after the original's file. These have no
 //! original:
 //!
-//! - [`asking`] asks the core for something that goes on when the screen that asked is gone.
 //! - [`core_shell`] opens a link or a file through the core.
 //! - [`import_dialog::rows_in_view`] and [`keyed_rows`] say which rows of a long list are drawn.
 //! - [`linear`] is what the crate with the Linear screens hands over.
@@ -15,7 +14,7 @@
 //! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
 //!
 //! The settings take [`manage_labels::color_picker_popover`], and the dialog for boards
-//! [`HexColorPicker`](kangentic_color_picker::HexColorPicker).
+//! [`HexColorPicker`](fn@kangentic_color_picker::HexColorPicker).
 //!
 //! What a task's window takes from here:
 //!

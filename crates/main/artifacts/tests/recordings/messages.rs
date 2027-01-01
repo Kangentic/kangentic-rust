@@ -1,11 +1,11 @@
 //! What the Artifacts view tells an agent, and the notes it accepts.
 
 use kangentic_artifacts::artifacts::outside::WireframeBoard;
-use kangentic_artifacts::messages::{
+use kangentic_artifacts::delivery::messages::{
     MessageBrief, MessageFiles, MessageImage, OwnersInput, build_brief_message, build_edit_message,
     build_notes_message, build_publish_message, format_note, wireframe_line,
 };
-use kangentic_artifacts::note_input::checked_notes;
+use kangentic_artifacts::delivery::note_input::checked_notes;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{ArtifactNoteInput, LocalArtifact, ViewerVersionRef};
 use serde_json::Value;

@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, cli_path_for_target, place_from_stored, remote_export_path,
     target_of_place,
 };

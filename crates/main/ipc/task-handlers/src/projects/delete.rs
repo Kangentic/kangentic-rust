@@ -6,14 +6,16 @@ use std::time::Duration;
 
 use indexmap::IndexSet;
 use kangentic_agent_launch::git_exclude::FileTracking;
-use kangentic_git_core::git_checks::is_kangentic_worktree;
+use kangentic_git_core::process::git_checks::is_kangentic_worktree;
 use kangentic_git_worktrees::disk::DiskError;
-use kangentic_git_worktrees::remote_worktree::worktree_owner_of;
-use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
-use kangentic_git_worktrees::worktree_removal::{WorktreeRemovalCaller, WorktreeRemovalOptions};
-use kangentic_ipc_helpers::project_folder_removal::ProjectFolderRemoval;
-use kangentic_ipc_helpers::project_list_changed::notify_project_list_changed;
-use kangentic_ipc_helpers::project_setup::remove_local_ignores;
+use kangentic_git_worktrees::git::remote_worktree::worktree_owner_of;
+use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
+use kangentic_git_worktrees::removal::worktree_removal::{
+    WorktreeRemovalCaller, WorktreeRemovalOptions,
+};
+use kangentic_ipc_helpers::projects::project_folder_removal::ProjectFolderRemoval;
+use kangentic_ipc_helpers::projects::project_list_changed::notify_project_list_changed;
+use kangentic_ipc_helpers::projects::project_setup::remove_local_ignores;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::{Project, ProjectDeleteResult, ProjectFolderLeft, Task};

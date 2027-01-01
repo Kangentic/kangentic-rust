@@ -215,7 +215,7 @@ mod tests {
             ),
             (
                 "Refused an orphan sweep ",
-                "main/transition-engine/engine/src/resource_cleanup.rs",
+                "main/transition-engine/engine/src/cleanup/resource_cleanup.rs",
             ),
             (
                 "Task leftover ",

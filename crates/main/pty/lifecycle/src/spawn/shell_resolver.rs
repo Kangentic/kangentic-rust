@@ -4,8 +4,8 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
-use kangentic_agent_common::agent::which::ProgramLookup;
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::which::ProgramLookup;
 use kangentic_agent_common::shared::cached_singleton::CachedSingleton;
 use kangentic_agent_common::shared::child_env::variable;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -179,7 +179,7 @@ mod tests {
     use std::sync::Mutex;
 
     use futures_util::FutureExt;
-    use kangentic_agent_common::agent::which::which_all;
+    use kangentic_agent_common::agent::cli::which::which_all;
     use kangentic_agent_common::process::{
         Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
     };

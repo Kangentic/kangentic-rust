@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use kangentic_browser_sessions::state_files::StateFiles;
+use kangentic_browser_sessions::registry::state_files::StateFiles;
 use serde_json::Value;
 
 use crate::world::lock;

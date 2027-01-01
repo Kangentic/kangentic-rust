@@ -5,7 +5,7 @@ use std::sync::Arc;
 use futures_util::future::ready;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_git_worktrees::error::WorktreeError;
-use kangentic_git_worktrees::remote_worktree::{
+use kangentic_git_worktrees::git::remote_worktree::{
     RemotePendingChanges, RemoteWorktreeAnswer, RemoteWorktreeBackend, RemoteWorktreeOwnership,
     RemoteWorktreeRemoval, RemoteWorktreeResolver, WorktreeNotOursError, WorktreeOwner,
 };
@@ -13,7 +13,7 @@ use kangentic_git_worktrees::worktree_manager::{
     CreationOptions, EnsureWorktreeResult, WorktreeCreateResult, WorktreeGitConfig, WorktreeSkip,
 };
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::remote_worktrees::{self as host, HostWorktrees};
+use kangentic_remote_hosts::git::remote_worktrees::{self as host, HostWorktrees};
 use kangentic_shared_types::Task;
 use tokio_util::sync::CancellationToken;
 

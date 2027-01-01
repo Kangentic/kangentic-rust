@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_browser_sessions::pop_out::relay_link_to_pop_out;
+use kangentic_browser_sessions::pane::pop_out::relay_link_to_pop_out;
 
 use crate::app_windows::{FakeAppWindow, FakePopOuts};
 

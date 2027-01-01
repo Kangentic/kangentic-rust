@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use kangentic_ipc_helpers::queue_snapshot::empty_queue_snapshot;
+use kangentic_ipc_helpers::agents::queue_snapshot::empty_queue_snapshot;
 use kangentic_shared_types::{QueueSnapshot, ipc};
 use serde_json::json;
 

@@ -15,7 +15,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_database::Stamps;
 use kangentic_shared_domain::js;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use kangentic_workflows::app::Database;
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;

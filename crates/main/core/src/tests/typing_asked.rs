@@ -9,17 +9,19 @@ use kangentic_activity_tracking::{SystemClock, Timers};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::AbortController;
 use kangentic_automations::app::{InjectionOutcome, InjectionReport};
-use kangentic_automations::turn_app::{AgentMessage, KeyScheduler as _, KeysIdle, OnReport};
+use kangentic_automations::turn_end::turn_app::{
+    AgentMessage, KeyScheduler as _, KeysIdle, OnReport,
+};
 use kangentic_pty_lifecycle::terminal_submit::{
     self, InjectionCommand, SubmitKeystrokesOptions, SubmitKeystrokesResult,
 };
 use kangentic_shared_types::{ActivityState, AutoCommandMode, SessionStatus};
-use kangentic_transition_engine::keystrokes::Keystrokes;
 use kangentic_transition_engine::main_thread::{Listening, MainThread};
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::keystrokes::Keystrokes;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     SchedulerSessions, StatusListener, TerminalSubmitScheduler,
 };
-use kangentic_transition_engine::turn_completion::{
+use kangentic_transition_engine::messages::turn_completion::{
     ActivityListener, SessionListener, TurnSessions,
 };
 use tokio::task::LocalSet;

@@ -11,7 +11,7 @@ description: |
   - crates/shared/types/src/ipc.rs
   - crates/shared/window-api/src/messages/table.rs
   - crates/main/ipc/handlers/src/register_all/messages/
-  - crates/main/ipc/handlers/src/nothing_yet.rs
+  - crates/main/ipc/handlers/src/register_all/nothing_yet.rs
   - crates/main/window/src/pushes.rs or crates/main/core/src/tests.rs
   - a store crate that asks the core something new
 

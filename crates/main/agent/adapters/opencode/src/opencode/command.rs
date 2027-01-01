@@ -8,7 +8,7 @@ use std::sync::{Arc, LazyLock};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, cli_path_for_target, pulled_project_root,
 };
 use kangentic_agent_common::js_regex::JsRegex;

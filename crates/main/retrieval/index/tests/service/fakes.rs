@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
-use kangentic_agent_common::agent::answer_session::AnswerSession;
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectories;
+use kangentic_agent_common::agent::prompt::answer_session::AnswerSession;
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught as ReportedError;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
@@ -16,24 +16,24 @@ use kangentic_config::outside::Later;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_retrieval_index::answer_run::{
+use kangentic_retrieval_index::answer::answer_run::{
     AnswerAgent, AnswerRequest, AnswerRuns, AnswerSessionInput,
 };
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
-use kangentic_retrieval_index::graph_facade::GraphService;
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
-use kangentic_retrieval_index::retrieval_client::{
-    RetrievalEvent, RetrievalEvents, RetrievalListener,
-};
-use kangentic_retrieval_index::retrieval_queries::RetrievalQueries;
 use kangentic_retrieval_index::retrieval_service::{
     BackgroundCall, BoardListener, BoardNews, BranchReading, CodeStatus, CodeStatusInput,
     EmbedEngine, EmbedEngineState, EmbeddingModels, IndexedSession, IndexedSessions,
     OnDownloadProgress, RetrievalService, RetrievalServiceParts, SessionListener, SessionNews,
     SummaryScheduler, SummarySchedulerStatus, SummaryWork,
 };
+use kangentic_retrieval_index::search::retrieval_queries::RetrievalQueries;
 use kangentic_retrieval_index::types::Embedder;
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls};
+use kangentic_retrieval_index::worker::graph_facade::GraphService;
+use kangentic_retrieval_index::worker::retrieval_client::{
+    RetrievalEvent, RetrievalEvents, RetrievalListener,
+};
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::{
     AgentCallUsage, AgentCapabilities, AnswerCapabilities, AppConfig, KnowledgeGraphCodeStatus,

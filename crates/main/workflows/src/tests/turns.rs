@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::app::{TestApp, Values, replay};
 use super::cases;
-use crate::turn_app::EndedTaskTurn;
+use crate::turn::turn_app::EndedTaskTurn;
 use crate::{
     HeldMoveKind, LandedSibling, NudgeInput, OpenShellFact, RecoveryTarget, RecoveryVerdict,
     ReleasedMove, RowConditionAnswer, RowMove, StepInput, StepOutcome, StepPlace, WorkflowBlocker,

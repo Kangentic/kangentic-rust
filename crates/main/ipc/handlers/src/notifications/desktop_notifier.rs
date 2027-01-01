@@ -16,7 +16,7 @@ use kangentic_shared_types::{
     ActivityReason, ActivityState, NotificationConfig, NotificationEventKey, NotificationInput,
     OrUnknown, PermissionWaitKind,
 };
-use kangentic_workflows::turn_app::{TaskNotice, TaskNoticeKind};
+use kangentic_workflows::turn::turn_app::{TaskNotice, TaskNoticeKind};
 
 use super::app_badge::{OfSession, OfTask};
 use super::design_agent_hold::DesignAgentHold;

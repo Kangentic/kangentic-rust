@@ -13,9 +13,9 @@ sources:
   - resource: crates/main/artifacts/src/originals/link.rs
   - resource: crates/main/artifacts/src/originals/claude.rs
   - resource: crates/main/artifacts/src/originals/claude_canvas.rs
-  - resource: crates/main/artifacts/src/canvas_manifest_file.rs
-  - resource: crates/main/artifacts/src/page_copy.rs
-  - resource: crates/main/agent/commands/src/artifact_params.rs
+  - resource: crates/main/artifacts/src/canvas/canvas_manifest_file.rs
+  - resource: crates/main/artifacts/src/page/page_copy.rs
+  - resource: crates/main/agent/commands/src/artifacts/artifact_params.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_chip.rs
   - resource: crates/renderer/components/common/src/stack_chevron.rs
   - resource: crates/renderer/components/common/src/link_list_menu.rs
@@ -90,7 +90,7 @@ board on the quiet `TASK_PR_LINK_CHANGED` channel, so a detected link raises no 
 ### Publish detection
 
 Claude's PostToolUse hook carries an `extractToolUrls` directive
-(`crates/main/agent/adapters/claude/adapter/src/claude/hook_manager.rs`). When the Artifact tool finishes a publish
+(`crates/main/agent/adapters/claude/adapter/src/claude/launch/hook_manager.rs`). When the Artifact tool finishes a publish
 (`action: "publish"`, or no action), the `agent-hook` program reads the first link out of the tool's result
 into `SessionEvent.urls`, and the call's `title` into `urlsTitle`. Only the first link: a publish
 from an Artifact type answers with the new artifact and then the type it was made from. A read, a

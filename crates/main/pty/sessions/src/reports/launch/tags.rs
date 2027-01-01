@@ -3,8 +3,8 @@
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use kangentic_agent_common::agent::cli_identity::CliIdentitySinceDetection;
-use kangentic_agent_common::agent::npm_shim_target::{
+use kangentic_agent_common::agent::cli::cli_identity::CliIdentitySinceDetection;
+use kangentic_agent_common::agent::cli::npm_shim_target::{
     BatchShimGiveUpDetail, NpmShims, ShimProgramState, batch_shim_environment_of,
     is_npm_shim_candidate, is_windows_batch_shim,
 };

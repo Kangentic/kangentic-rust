@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::error::{BoardError, CommandCode, CommandFailure};
 use crate::outside::{CommandOutput, CommandRequest, Commands};
 use async_trait::async_trait;
-use kangentic_agent_common::agent::which::ProgramLookup;
+use kangentic_agent_common::agent::cli::which::ProgramLookup;
 use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};

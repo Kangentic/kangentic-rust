@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
-use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
+use kangentic_agent_common::agent::prompt::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_core::project_context::{
     AgentLinks as _, AgentMessages as _, AppMessages, AppRows, BoardRows as _,
 };
@@ -20,7 +20,7 @@ use kangentic_artifacts::artifacts::domain_report::{ArtifactDomainReports, Messa
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{Failure, FixedTags, PasteErrors, Reports};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, InjectionVerifiers, KeyScheduler, KeysIdle, MessageRules,
     OnReport, PasteOptions, PromptVariables, RowMove, RowMoves, TaskAgentState, TerminalPaste,
     TurnCompletion, TurnQuery, TurnTranscripts, TurnWait, TurnWaits,
@@ -31,11 +31,11 @@ use kangentic_automations::turn_end::{
 };
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_types::{
     ActivityState, Session, SessionRecord, SessionRecordStatus, SessionResumer, SwimlaneRole, Task,
 };
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use kangentic_workflows::app::{Database, Databases};
 use kangentic_workflows::{
     HeldMove, RecoveryTarget, RowMove as WorkflowRowMove, StepOutcome, WorkflowError,

@@ -3,15 +3,15 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_claude::claude::background_sessions::{
+use kangentic_agent_claude::claude::background::background_sessions::{
     StopBackgroundSession, claude_background_session_of, resolve_claude_resumable_session_id,
 };
-use kangentic_agent_claude::claude::file_change_tools::claude_file_change_tools;
 use kangentic_agent_claude::claude::model_display_name::{
     configured_model_from_claude_command, humanize_claude_model_id,
 };
-use kangentic_agent_claude::claude::plan_tool_approval::may_approve_claude_plan_tool;
-use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptQuery;
+use kangentic_agent_claude::claude::plan::plan_tool_approval::may_approve_claude_plan_tool;
+use kangentic_agent_claude::claude::transcript::file_change_tools::claude_file_change_tools;
+use kangentic_agent_claude::claude::transcript::transcript_locator::ClaudeTranscriptQuery;
 use kangentic_agent_claude_sessions::adapter as claude;
 use kangentic_agent_claude_sessions::claude::adapter::CommandInjection;
 use kangentic_agent_claude_sessions::claude::answers::{self, ClaudeRunOptions};
@@ -27,9 +27,9 @@ use kangentic_agent_claude_sessions::claude::startup_failure::{
 };
 use kangentic_agent_claude_sessions::claude::{ClaudeAdapter, ClaudeServices};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::answer_session::AnswerSession;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
-use kangentic_agent_common::agent::cli_target::{CliPlace, RunVariables};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, RunVariables};
+use kangentic_agent_common::agent::prompt::answer_session::AnswerSession;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
@@ -59,7 +59,7 @@ use super::{
 pub struct ClaudeAgent {
     adapter: Arc<ClaudeAdapter>,
     machine: kangentic_agent_claude::Machine,
-    cli: Arc<kangentic_agent_claude::claude::cli_run::ClaudeCli>,
+    cli: Arc<kangentic_agent_claude::claude::launch::cli_run::ClaudeCli>,
     facts: AgentFacts,
 }
 

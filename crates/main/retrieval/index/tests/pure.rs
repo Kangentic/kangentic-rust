@@ -6,18 +6,18 @@ use std::sync::Mutex;
 
 use common::Model;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_retrieval_index::corpora::{
-    INDEX_CORPORA, index_corpus, is_embedded_corpus, vec_table_name,
-};
-use kangentic_retrieval_index::fusion::reciprocal_rank_fusion;
-use kangentic_retrieval_index::query_text::{
-    content_words, defuse_prompt_tags, escape_fts_match_query, estimate_tokens, passage_key,
-    prompt_tag_pattern, related_query_texts,
-};
-use kangentic_retrieval_index::query_vectors::{PrecomputedEmbedder, embed_query_texts};
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, adopt_remote_targets, collect_remote_targets,
 };
+use kangentic_retrieval_index::search::corpora::{
+    INDEX_CORPORA, index_corpus, is_embedded_corpus, vec_table_name,
+};
+use kangentic_retrieval_index::search::fusion::reciprocal_rank_fusion;
+use kangentic_retrieval_index::search::query_text::{
+    content_words, defuse_prompt_tags, escape_fts_match_query, estimate_tokens, passage_key,
+    prompt_tag_pattern, related_query_texts,
+};
+use kangentic_retrieval_index::search::query_vectors::{PrecomputedEmbedder, embed_query_texts};
 use kangentic_retrieval_index::types::{EmbedOptions, Embedder};
 use kangentic_shared_types::ResolvedExecutionTarget;
 use serde_json::json;

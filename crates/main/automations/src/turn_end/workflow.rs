@@ -6,14 +6,14 @@ use std::fmt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_types::{ActivityState, SessionResumer, Task};
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 use kangentic_workflows::{
     HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult,
 };
 
-use crate::abort::AbortSignal;
 use crate::app::Failure;
-use crate::condition_prompt::ConditionAnswer;
+use crate::conditions::condition_prompt::ConditionAnswer;
+use crate::runner::abort::AbortSignal;
 
 /// A finished turn to judge.
 pub struct TurnStep {

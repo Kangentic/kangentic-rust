@@ -15,7 +15,7 @@ sources:
   - resource: crates/main/agent/launch/src/hooks/node.rs
   - resource: crates/app/src/tooling/package/libraries.rs
   - resource: crates/main/transcription/src/library_file.rs
-  - resource: crates/main/git/core/src/windows_path_budget.rs
+  - resource: crates/main/git/core/src/worktree/windows_path_budget.rs
 ---
 # Windows
 
@@ -200,7 +200,7 @@ A short worktree root **does** help, as the table above shows, but it can never 
 Kangentic controls neither where the user's project lives nor how deep a toolchain builds beneath it.
 Bounding its own contribution is the honest limit of what it can promise.
 
-`crates/main/git/core/src/windows_path_budget.rs` therefore holds no reserves. It recognizes a path-length failure
+`crates/main/git/core/src/worktree/windows_path_budget.rs` therefore holds no reserves. It recognizes a path-length failure
 **after** one has happened, from the error text (`ENAMETOOLONG`, "filename or extension is too long",
 "Filename too long", "Filename longer than", "manifest 'build.ninja' still dirty after"), matching
 through a wrapped cause chain, and `describe_worktree_path_length_cause` appends an explanation so the

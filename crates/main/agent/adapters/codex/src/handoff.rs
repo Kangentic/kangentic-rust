@@ -3,7 +3,7 @@
 mod session_history_reference;
 mod transcript_cleanup;
 
-pub use kangentic_agent_common::agent::handoff::{filter_noise_lines, finalize_transcript};
+pub use kangentic_agent_common::agent::prompt::handoff::{filter_noise_lines, finalize_transcript};
 pub use session_history_reference::{
     SessionHistoryReferenceOptions, build_session_history_reference,
 };

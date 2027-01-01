@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::picture::{
+use crate::pictures::picture::{
     BitmapOrder, BitmapShape, PictureThreads, RgbaPicture, Stop, encode_png, scale_down,
 };
 use base64::Engine;
@@ -20,8 +20,8 @@ use tokio::time::Instant;
 use super::LabeledFrame;
 use super::talk::is_empty;
 use crate::blocking;
+use crate::canvas::motion_steps::strip_picture;
 use crate::error::{Result, failed};
-use crate::motion_steps::strip_picture;
 
 /// Claude refuses a side past 2000 pixels once a conversation holds many pictures.
 const MAX_SHOWN_SIDE: f64 = 2000.0;

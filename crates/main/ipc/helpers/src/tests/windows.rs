@@ -4,7 +4,7 @@ use kangentic_pop_out::OpenOptions;
 use kangentic_shared_types::{PopOutDescriptor, PopOutTaskParams};
 
 use super::desk::Bench;
-use crate::task_windows::PopOutWindows;
+use crate::tasks::task_windows::PopOutWindows;
 
 /// Closing the browser of one owner closes its window, and leaves the window of another owner open.
 #[test]

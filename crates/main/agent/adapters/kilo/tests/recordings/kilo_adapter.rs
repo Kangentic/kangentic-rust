@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{DetectOptions, DetectionServices};
+use kangentic_agent_common::agent::cli::agent_detector::{DetectOptions, DetectionServices};
 use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_agent_kilo::*;
 use kangentic_agent_kilo::{ExitStep, SpawnCommandOptions};

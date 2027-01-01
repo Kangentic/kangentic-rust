@@ -6,16 +6,16 @@ use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_remote_hosts::error::{HostError, Result};
-use kangentic_remote_hosts::host_agent_probe::{HostAgentProbe, HostAgentStatus};
-use kangentic_remote_hosts::host_file_sync::{HostFileSyncDeps, HostFileSyncs};
-use kangentic_remote_hosts::host_files::HostFiles;
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
-use kangentic_remote_hosts::remote_launch::{LaunchHosts, RemoteLaunchResolver};
+use kangentic_remote_hosts::files::host_file_sync::{HostFileSyncDeps, HostFileSyncs};
+use kangentic_remote_hosts::files::host_files::HostFiles;
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
 use kangentic_remote_hosts::report::RemoteReporters;
+use kangentic_remote_hosts::sessions::host_agent_probe::{HostAgentProbe, HostAgentStatus};
+use kangentic_remote_hosts::sessions::remote_launch::{LaunchHosts, RemoteLaunchResolver};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo, HostWriteResult,

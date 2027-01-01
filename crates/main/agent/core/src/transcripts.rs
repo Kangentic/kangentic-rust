@@ -13,7 +13,7 @@ use std::sync::Arc;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_remote_link::error::RemoteError;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptPageDirection};
 use serde_json::Value;
 

@@ -2,12 +2,12 @@
 //! resume.
 
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::background_sessions::{
+use kangentic_agent_claude::claude::background::background_sessions::{
     TURN_SCAN_HEAD_BYTES, records_hold_a_message,
 };
-use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
+use kangentic_agent_claude::claude::transcript::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_shared_types::{
     ResumeTranscriptFacts, ResumeTranscriptFactsFolder, ResumeTranscriptFactsMessages,
 };

@@ -35,7 +35,7 @@ use kangentic_protocol::wire::session_frame::{
     SessionFrameKind, unwrap_session_frame, wrap_session_frame,
 };
 use kangentic_shared_types::MobileDeviceConnectionState;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::forced_redial_reason::ForcedRedialReason;

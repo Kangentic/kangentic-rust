@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_git_core::Git;
-use kangentic_git_core::fetch_throttle::FetchOptions;
-use kangentic_git_core::git_client::{GitClient, GitFileStatus};
-use kangentic_git_worktrees::worktree_add::check_out_ref;
+use kangentic_git_core::process::fetch_throttle::FetchOptions;
+use kangentic_git_core::process::git_client::{GitClient, GitFileStatus};
+use kangentic_git_worktrees::create::worktree_add::check_out_ref;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::SessionStatus;
 use tokio_util::sync::CancellationToken;

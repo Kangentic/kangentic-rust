@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::agent_probe_store::AgentProbeStore;
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::agent_probe_store::AgentProbeStore;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
@@ -20,13 +20,13 @@ use kangentic_agent_core::agent_list::{
     name_learned_models,
 };
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_agent_mcp_http::spawn_override_validation::AgentInventory;
+use kangentic_agent_mcp_http::tools::spawn_override_validation::AgentInventory;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointReporter, ErrorReports, ReportDetails,
 };
 use kangentic_port_fixtures::load;
-use kangentic_remote_hosts::host_agent_probe::{HostAgentProbe, HostAgentStatus};
+use kangentic_remote_hosts::sessions::host_agent_probe::{HostAgentProbe, HostAgentStatus};
 use kangentic_shared_types::{
     AgentCapabilities, AgentDetectionInfo, AgentDetectionInfoHostStatus,
     AgentDetectionInfoKangenticMcp, PermissionMode,

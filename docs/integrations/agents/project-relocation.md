@@ -4,7 +4,7 @@ title: Project relocation
 description: How project:relocate repoints or moves a project, suspends its sessions and calls on_project_relocated, and a per-agent table of the path-keyed state each CLI migrates (Claude slugs, Codex trust headers, Grok encoded dirs) and the residue it accepts.
 tags: [agents, projects, relocation]
 sources:
-  - resource: crates/main/ipc/task-handlers/src/project_relocate.rs
+  - resource: crates/main/ipc/task-handlers/src/projects/project_relocate.rs
   - resource: crates/main/agent/launch/src/folders/relocation.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/project_relocation.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/physical_path.rs
@@ -20,7 +20,7 @@ sources:
 # Project relocation
 
 A Kangentic project relocates in one of two ways, both handled by the `project:relocate` message
-handler (`crates/main/ipc/task-handlers/src/project_relocate.rs`): the user moves the folder outside
+handler (`crates/main/ipc/task-handlers/src/projects/project_relocate.rs`): the user moves the folder outside
 Kangentic and points us at the new location (`repoint` mode, reached from Project Settings or the
 Locate Folder dialog), or Kangentic moves the folder itself in one step (`move` mode, reached
 from the Project Settings "Move..." button). In both modes the handler suspends the project's own

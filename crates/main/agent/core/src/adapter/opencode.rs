@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,

@@ -13,8 +13,10 @@ use kangentic_agent_commands::{
     move_task_to_project, render_structured_transcript, retrieval, run,
 };
 
-mod structured_transcript {
-    pub use kangentic_agent_commands::ReadError;
+mod sessions {
+    pub mod structured_transcript {
+        pub use kangentic_agent_commands::ReadError;
+    }
 }
 
 #[path = "../src/tests"]

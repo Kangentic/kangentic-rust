@@ -6,7 +6,7 @@ tags: [agents, activity, background-shells]
 sources:
   - resource: crates/main/agent/launch/src/hooks/background.rs
   - resource: crates/main/agent/core/src/hook/background.rs
-  - resource: crates/main/agent/common/src/agent/background_shell_hint_hook.rs
+  - resource: crates/main/agent/common/src/agent/hooks/background_shell_hint_hook.rs
   - resource: crates/shared/domain/src/agent/background_command.rs
   - resource: crates/main/agent/core/src/adapter/facts.rs
     title: background_commands

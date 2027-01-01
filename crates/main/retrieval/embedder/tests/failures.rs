@@ -18,8 +18,8 @@ use kangentic_retrieval_embedder::summary::sources::{
 };
 use kangentic_retrieval_embedder::summary::store::{SummaryRow, SummaryStore};
 use kangentic_retrieval_index::branch_git::BranchGit;
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::index_counts::SummaryCountSource;
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::store::index_counts::SummaryCountSource;
 use kangentic_shared_types::SummaryChoice;
 use rusqlite::Connection;
 

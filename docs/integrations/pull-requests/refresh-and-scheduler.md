@@ -57,4 +57,4 @@ A task is eligible when its PR can still change or be found: a non-terminal link
 
 A round that has begun runs to its end, and a count of the stops keeps it from arming another. A round that panics is reported and the queue goes on. Each check runs inside the project's log context. A stale-switch guard skips a check whose project is no longer focused.
 
-The background remote-fetch scheduler (`crates/main/git/worktrees/src/git_fetch_scheduler.rs`, documented under [Background remote refresh](../../architecture/worktrees/worktree-lifecycle.md#background-remote-refresh)) mirrors this lifecycle exactly and is started, re-armed, and stopped at the same four sites.
+The background remote-fetch scheduler (`crates/main/git/worktrees/src/git/git_fetch_scheduler.rs`, documented under [Background remote refresh](../../architecture/worktrees/worktree-lifecycle.md#background-remote-refresh)) mirrors this lifecycle exactly and is started, re-armed, and stopped at the same four sites.

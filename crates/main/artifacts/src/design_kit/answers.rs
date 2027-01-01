@@ -5,7 +5,7 @@ use kangentic_shared_domain::js::{first_units, parse_date, round};
 
 use super::record::{KitBuild, KitRecord};
 use super::{KitChoice, KitWriteResult};
-use crate::kit_folders::{
+use crate::design_kit::kit_folders::{
     KIT_ASSETS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_FRAGMENTS_FOLDER, KIT_MARKUP_FOLDER,
     KIT_PAGES_FOLDER, KIT_STYLES_FILE,
 };

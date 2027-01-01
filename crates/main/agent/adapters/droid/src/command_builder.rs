@@ -6,13 +6,15 @@
 use std::io;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::appended_system_prompt::appended_system_prompt;
-use kangentic_agent_common::agent::browser_policy_hook::browser_policy_command;
-use kangentic_agent_common::agent::cli_target::{CliTarget, cli_path_for_target};
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookCommandError, encode_hook_spec};
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, cli_path_for_target};
+use kangentic_agent_common::agent::hooks::browser_policy_hook::browser_policy_command;
+use kangentic_agent_common::agent::hooks::hook_utils::{
+    AgentHook, HookCommandError, encode_hook_spec,
+};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookReplyKind, prepare_wsl_hook_transport, wsl_hook_event_command, wsl_hook_reply_command,
 };
+use kangentic_agent_common::agent::prompt::appended_system_prompt::appended_system_prompt;
 use kangentic_agent_common::shared::paths::{quote_arg, to_forward_slash};
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
 use kangentic_agent_launch::hooks::{

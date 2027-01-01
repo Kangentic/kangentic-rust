@@ -4,8 +4,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, RemoteFileDeclaration};
 use kangentic_agent_launch::prompt::{
@@ -14,7 +14,7 @@ use kangentic_agent_launch::prompt::{
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
-use kangentic_remote_hosts::host_script::HostScriptRunner;
+use kangentic_remote_hosts::files::host_script::HostScriptRunner;
 use kangentic_shared_types::{
     AgentLaunchOptionInfo, ConversationExpiredNotice, ExitSequenceStep, ResolvedExecutionTarget,
     ResumeAccountMatch, SessionRecord, SessionStatus, SpawnRemote, Task,
@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 use super::options::{ResolvedAccount, SpawnCommandOptions};
 use crate::StoredMode;
 use crate::agent::{Agent, Asked};
-use crate::cleanup_outside::SessionEnds;
+use crate::cleanup::cleanup_outside::SessionEnds;
 
 /// A new conversation that needs an id.
 #[derive(Clone, Copy)]

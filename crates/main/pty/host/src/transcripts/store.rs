@@ -10,7 +10,7 @@ use indexmap::IndexMap;
 use kangentic_database::{SystemStamps, project_database_path, sqlite_code, sqlite_message};
 use kangentic_db_repositories::{RepositoryError, TranscriptRepository};
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_domain::js;

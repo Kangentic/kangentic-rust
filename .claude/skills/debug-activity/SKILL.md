@@ -127,6 +127,6 @@ of the frozen reference, and good material for a story.
 | processes of shells | `crates/main/activity-engine/tracking/src/background_shell/watcher.rs` | `background-shell/watcher.ts` |
 | events and status into the engine | `crates/main/activity-engine/tracking/src/session_telemetry/` | `session-telemetry.ts` |
 | Ctrl+C | `crates/main/activity-engine/tracking/src/user_interrupt_coordinator.rs` | `user-interrupt-coordinator.ts` |
-| shells that ended, from Claude's transcript | `crates/main/agent/adapters/claude/adapter/src/claude/background_shell_transcript.rs` | `agent/adapters/claude/background-shell-transcript.ts` |
+| shells that ended, from Claude's transcript | `crates/main/agent/adapters/claude/adapter/src/claude/background/background_shell_transcript.rs` | `agent/adapters/claude/background-shell-transcript.ts` |
 
 `src/` is that of `crates/main/activity-engine/engine`.

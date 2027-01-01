@@ -7,15 +7,15 @@ use std::sync::Arc;
 
 use futures_util::future::{LocalBoxFuture, join_all};
 use indexmap::IndexMap;
-use kangentic_accounts::config_changed::AccountsConfigChanges;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_agent_core::agent_list::AgentList;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_config::config::{
     BoardConfigManager, ConfigManager, RuntimeSettings, Values, app_config, apply_runtime_config,
 };
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_git_worktrees::git_fetch_scheduler::GitFetchScheduler;
-use kangentic_ipc_helpers::project_create::ProjectMcpConfig;
+use kangentic_git_worktrees::git::git_fetch_scheduler::GitFetchScheduler;
+use kangentic_ipc_helpers::projects::project_create::ProjectMcpConfig;
 use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
 use kangentic_retrieval_index::retrieval_service::RetrievalService;
 use kangentic_shared_content::keybindings::registry::combo_to_accelerator;

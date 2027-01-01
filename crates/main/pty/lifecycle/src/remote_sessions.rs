@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::cli_target::SshCliPlace;
+use kangentic_agent_common::agent::cli::cli_target::SshCliPlace;
 use kangentic_shared_types::{RemoteResumeSeed, StoredCliTarget};
 
 use crate::spawn::start_error::{LiveRefusal, StartError};

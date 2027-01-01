@@ -4,53 +4,53 @@ title: SSH remote hosts
 description: "Running agents on a Linux host over SSH: the trust model, adding a host without a terminal (fingerprint, password once, key file, SSH config), the program the app installs on the host (no installer carries it yet), how it is built and how a newer app replaces it once the host's agents are between turns, how a drop, a quit and a restart behave, how a remote project differs from a local one, how a dev server's port reaches this computer, which agents run there, and the known limits."
 tags: [ssh, remote, hosts, helper]
 sources:
-  - resource: crates/main/remote/hosts/src/remote_host_service.rs
-  - resource: crates/main/remote/hosts/src/ssh_host_admin.rs
-  - resource: crates/main/remote/hosts/src/ssh_config_hosts.rs
-  - resource: crates/main/ipc/helpers/src/hide_project.rs
-  - resource: crates/main/workflows/src/project_removal.rs
-  - resource: crates/main/remote/hosts/src/ssh_setup.rs
-  - resource: crates/main/remote/hosts/src/host_status.rs
-  - resource: crates/main/remote/hosts/src/host_assets.rs
+  - resource: crates/main/remote/hosts/src/hosting/remote_host_service.rs
+  - resource: crates/main/remote/hosts/src/ssh/ssh_host_admin.rs
+  - resource: crates/main/remote/hosts/src/ssh/ssh_config_hosts.rs
+  - resource: crates/main/ipc/helpers/src/projects/hide_project.rs
+  - resource: crates/main/workflows/src/service/project_removal.rs
+  - resource: crates/main/remote/hosts/src/ssh/ssh_setup.rs
+  - resource: crates/main/remote/hosts/src/hosting/host_status.rs
+  - resource: crates/main/remote/hosts/src/files/host_assets.rs
   - resource: crates/main/remote/link/src/link/host_installer.rs
   - resource: crates/main/remote/link/src/link/link_hub.rs
-  - resource: crates/main/remote/hosts/src/host_router.rs
-  - resource: crates/main/remote/hosts/src/remote_launch.rs
+  - resource: crates/main/remote/hosts/src/hosting/host_router.rs
+  - resource: crates/main/remote/hosts/src/sessions/remote_launch.rs
   - resource: crates/main/pty/lifecycle/src/spawn/remote_spawn.rs
-  - resource: crates/main/remote/hosts/src/remote_session_relay.rs
-  - resource: crates/main/remote/hosts/src/host_paths.rs
-  - resource: crates/main/remote/hosts/src/host_transfer.rs
-  - resource: crates/main/remote/hosts/src/host_attachments.rs
-  - resource: crates/main/remote/hosts/src/host_script.rs
+  - resource: crates/main/remote/hosts/src/sessions/remote_session_relay.rs
+  - resource: crates/main/remote/hosts/src/files/host_paths.rs
+  - resource: crates/main/remote/hosts/src/files/host_transfer.rs
+  - resource: crates/main/remote/hosts/src/files/host_attachments.rs
+  - resource: crates/main/remote/hosts/src/files/host_script.rs
   - resource: crates/main/remote/link/src/helper/helper_server.rs
   - resource: crates/main/remote/link/src/helper/host_command.rs
-  - resource: crates/main/remote/hosts/src/host_file_sync.rs
-  - resource: crates/main/remote/hosts/src/remote_board_config.rs
+  - resource: crates/main/remote/hosts/src/files/host_file_sync.rs
+  - resource: crates/main/remote/hosts/src/git/remote_board_config.rs
   - resource: crates/main/remote/link/src/link/port_forward.rs
-  - resource: crates/main/remote/hosts/src/port_forward_plan.rs
+  - resource: crates/main/remote/hosts/src/hosting/port_forward_plan.rs
   - resource: crates/main/remote/link/src/helper/listening_ports.rs
   - resource: crates/main/remote/link/src/helper/program_versions.rs
   - resource: crates/main/remote/link/src/helper/file_tail.rs
   - resource: crates/main/remote/link/src/protocol/message_parts.rs
   - resource: crates/main/remote/link/src/protocol/host_reply_too_large.rs
-  - resource: crates/main/remote/hosts/src/remote_worktrees.rs
-  - resource: crates/main/git/worktrees/src/remote_worktree.rs
-  - resource: crates/main/git/core/src/remote_git.rs
-  - resource: crates/main/git/worktrees/src/remote_git_probe.rs
-  - resource: crates/main/remote/hosts/src/ssh_key_prompt.rs
-  - resource: crates/main/remote/hosts/src/connect_retry.rs
-  - resource: crates/main/remote/hosts/src/rejoin_sessions.rs
-  - resource: crates/main/remote/hosts/src/live_spawn_refusal.rs
-  - resource: crates/main/remote/hosts/src/record_host.rs
-  - resource: crates/main/remote/hosts/src/host_git.rs
-  - resource: crates/main/remote/hosts/src/program_update.rs
-  - resource: crates/main/remote/hosts/src/program_update_scripts.rs
-  - resource: crates/main/remote/hosts/src/remote_hosting.rs
-  - resource: crates/main/ipc/helpers/src/program_update_sessions.rs
+  - resource: crates/main/remote/hosts/src/git/remote_worktrees.rs
+  - resource: crates/main/git/worktrees/src/git/remote_worktree.rs
+  - resource: crates/main/git/core/src/process/remote_git.rs
+  - resource: crates/main/git/worktrees/src/git/remote_git_probe.rs
+  - resource: crates/main/remote/hosts/src/ssh/ssh_key_prompt.rs
+  - resource: crates/main/remote/hosts/src/ssh/connect_retry.rs
+  - resource: crates/main/remote/hosts/src/sessions/rejoin_sessions.rs
+  - resource: crates/main/remote/hosts/src/sessions/live_spawn_refusal.rs
+  - resource: crates/main/remote/hosts/src/hosting/record_host.rs
+  - resource: crates/main/remote/hosts/src/git/host_git.rs
+  - resource: crates/main/remote/hosts/src/hosting/program_update.rs
+  - resource: crates/main/remote/hosts/src/hosting/program_update_scripts.rs
+  - resource: crates/main/remote/hosts/src/hosting/remote_hosting.rs
+  - resource: crates/main/ipc/helpers/src/agents/program_update_sessions.rs
   - resource: crates/main/pty/sessions/src/typing/safe_point.rs
-  - resource: crates/main/git/core/src/diff_watcher.rs
+  - resource: crates/main/git/core/src/diff/diff_watcher.rs
   - resource: crates/main/agent/launch/src/launch/remote_files.rs
-  - resource: crates/main/agent/common/src/agent/cli_target.rs
+  - resource: crates/main/agent/common/src/agent/cli/cli_target.rs
   - resource: crates/main/agent/adapters/goose/src/export.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/export.rs
   - resource: crates/main/remote/host-program/src/main.rs
@@ -134,7 +134,7 @@ How the app installs it:
 
 ### Updating the program
 
-After an update of the app, each host ends up running the app's version of the program by itself (`crates/main/remote/hosts/src/program_update.rs`, task #1227). The daemon holds every remote agent's terminal, so stopping it ends them. A quit leaves remote agents running on purpose, so the swap never cuts a turn short. It waits for the moment every agent is between turns, then restarts them the way a local update restarts local agents.
+After an update of the app, each host ends up running the app's version of the program by itself (`crates/main/remote/hosts/src/hosting/program_update.rs`, task #1227). The daemon holds every remote agent's terminal, so stopping it ends them. A quit leaves remote agents running on purpose, so the swap never cuts a turn short. It waits for the moment every agent is between turns, then restarts them the way a local update restarts local agents.
 
 1. **When.** At a host's first connection of a run that stays up for 1.5 seconds, once that connection's recovery has taken back the agents a quit left running (`recover_on_host`), and again after a remote project's cold open takes its agents back. Only for a program older than the app's. Never for a newer one, which another computer on the same account may have put there, an equal one, or a development run (no version).
 2. **Whose agents.** A connected link means this install owns the daemon: the helper refuses another install while it holds terminals or a connection. So a live terminal there that this app holds no PTY for is an agent of ours not yet taken back, and the swap waits for a later look. Only the host's own count can say the daemon is empty, and a failed ask means "do not swap".
@@ -255,13 +255,13 @@ A task in a remote project works in its own git worktree on the host, as a local
 
 ## Git reads on a host
 
-The Changes panel, the branch header, blame, file history and the commit graph for a task on a host read the host's git, not the empty stand-in here. A git call in a folder that sits under a remote project's shell folder goes to the host, and any other folder goes to this computer's git as before. Each entry point asks one resolver first (`crates/main/git/core/src/remote_git.rs`, registered through `remote_hosting.rs`, built in `host_git.rs`): `git_at`, `run_git_with_timeout` and `read_git_object` for git, and `DiffService` and `DiffWatcher` for the working tree. A new git call site needs no change to work for a host.
+The Changes panel, the branch header, blame, file history and the commit graph for a task on a host read the host's git, not the empty stand-in here. A git call in a folder that sits under a remote project's shell folder goes to the host, and any other folder goes to this computer's git as before. Each entry point asks one resolver first (`crates/main/git/core/src/process/remote_git.rs`, registered through `remote_hosting.rs`, built in `host_git.rs`): `git_at`, `run_git_with_timeout` and `read_git_object` for git, and `DiffService` and `DiffWatcher` for the working tree. A new git call site needs no change to work for a host.
 
 - **One read is one `sh` script** that the helper runs with `runCommand`. Git's arguments are arguments of the script, never shell text. It sets `GIT_OPTIONAL_LOCKS=0` and `GIT_TERMINAL_PROMPT=0`, so a read never takes the index lock the agent's own git needs and never prompts. No environment of this computer is sent.
 - **A reply must fit one frame, whose JSON body is 256 KiB,** because only a link that joins parts gets more (see [Answers past one frame](#answers-past-one-frame)). So the script writes its output to a file under `~/.kangentic/tmp/` and returns the first 96 KiB as base64 with the size. A second script pulls the rest in 144 KiB pieces and removes the file with the last one. A diff, a blame or a file of any size comes back byte for byte, binary included, and a piece that is short or an id that is gone is an error, never a partial answer. More than 64 MiB is refused. The host sweeps files left by a link that never came back after two hours.
 - **An answer that did not come is never an empty one.** A down link, a timeout, a host that cannot start `sh` all reject with `RemoteGitUnavailableError`. The branch header then keeps what it showed, instead of drawing "Detached HEAD" and no commits ahead, and a file's content rejects instead of showing an empty file.
 - **The working tree is read on the host too.** The line counts of untracked files, the working-tree side of a file and a changed image come from the host (`HostGit`'s `count_untracked`, `read_working_file`, `read_object`). A path that is absolute, climbs out of the folder, is a symlink or runs through a symlinked folder that leads out reads as missing, so a read never leaves the repository. An image reads at the same size cap as a local one.
-- **The Done drop's probe answers "there are changes" for a host folder it has no count for.** A host worktree is counted by the host (`pending_changes`). Any other folder of a remote project gets the safe default without a git call, here or on the host, so a Done move never reads an unasked host as clean (`probe_pending_changes` in `crates/main/ipc/task-handlers/src/git_diff.rs`).
+- **The Done drop's probe answers "there are changes" for a host folder it has no count for.** A host worktree is counted by the host (`pending_changes`). Any other folder of a remote project gets the safe default without a git call, here or on the host, so a Done move never reads an unasked host as clean (`probe_pending_changes` in `crates/main/ipc/task-handlers/src/git/git_diff.rs`).
 - **Commit and push run on the host.** They go through the same runner as the reads, with the commit message as an argument (a host has no file of this computer's). Create pull request is still refused for a host. Linking a PR, listing its checks and reading a failed check's log name the repository from the host's remotes and run this computer's `gh` or `az`, so they do not need a checkout here. The Changes button's badge re-reads on a turn end and on window focus only there: it arms no watch, since a host's is a 2 second poll.
 - **Live updates are polled.** The host's disk cannot be watched from here, so `DiffWatcher` asks the host every 2 seconds for a fingerprint: HEAD, git's status, and the modified time (to the nanosecond) and size of every changed or untracked file, in one request, taking no lock. A second edit to a file that was already modified moves it, which git's status alone would not. The first answer is the baseline, polls never overlap, and the answer after an outage always refreshes the panel, because a change made meanwhile is unknown. Measured on a repository of 5,684 tracked files with a 46,885-file `node_modules`: 3 to 7 ms of the host's time per poll. The measurement is 0.74.0's. A watcher in the helper would make an update instant and is not built.
 
@@ -269,7 +269,7 @@ The Changes panel, the branch header, blame, file history and the commit graph f
 
 An agent on a remote project reserves a dev-server port with `kangentic_reserve_dev_ports`, as on any project, and starts its server on the host at that number. Kangentic then carries the port to the same number on this computer, so `http://localhost:<port>` here and the Browser pane reach it.
 
-- **What is forwarded.** The ports reserved by tasks of the host's projects (the dev-port ledger), and only those. Kangentic works out the set from the ledger and the project rows each time it changes, so a deleted task, project or host stops its forward too (`crates/main/remote/hosts/src/port_forward_plan.rs`).
+- **What is forwarded.** The ports reserved by tasks of the host's projects (the dev-port ledger), and only those. Kangentic works out the set from the ledger and the project rows each time it changes, so a deleted task, project or host stops its forward too (`crates/main/remote/hosts/src/hosting/port_forward_plan.rs`).
 - **When.** Not at reservation. The host's program reports which ports listen on loopback or the wildcard address (`listeningPorts`, read from `/proc/net/tcp` and `/proc/net/tcp6`), asked every 2 seconds while a wanted port has no forward yet. A forward starts when its server first listens, usually within a few seconds of the server starting, and stays until the port is no longer wanted. A stopped server leaves an idle listener here, so restarting a server does not rebuild the forward.
 - **How.** One `ssh -N -L 127.0.0.1:<port>:localhost:<port>` per port, with the host's own connection options and key (`crates/main/remote/link/src/link/port_forward.rs`), started by the terminal host, which holds the links. It is a separate `ssh`, not a channel of the link: a running `ssh` cannot take another forward on Windows (no `ControlMaster`), and a dev server's traffic would otherwise share one stream with the terminals' keystrokes. The listener is bound to 127.0.0.1 only, and named explicitly because `ExitOnForwardFailure` does not reliably fail for a half-taken `localhost` bind. The far end is `localhost`, so a server on `::1` (Vite's default) is reached too.
 - **Failures.** A port already held on this computer is reported without starting `ssh`. An `ssh` that exits while its port is still wanted is started again after 2 seconds, doubling to 30. `kangentic_check_dev_ports` tells the agent, per port, whether it is forwarding, waiting for a server, or blocked and why.
@@ -277,7 +277,7 @@ An agent on a remote project reserves a dev-server port with `kangentic_reserve_
 
 ## Files an agent edits on a host
 
-An agent's trust, hook and MCP code was written for files on this computer: it merges Kangentic's entry into the user's `~/.gemini/trustedFolders.json` or `<project>/.cursor/mcp.json` and strips it when the session ends. For a CLI on a host those files are on the host, so an adapter does not rewrite that code. It declares the files (`remote_files`: paths relative to the CLI's home, paths relative to the project, and which of them hold a secret), and `HostFileSync` (`crates/main/remote/hosts/src/host_file_sync.rs`) does the rest:
+An agent's trust, hook and MCP code was written for files on this computer: it merges Kangentic's entry into the user's `~/.gemini/trustedFolders.json` or `<project>/.cursor/mcp.json` and strips it when the session ends. For a CLI on a host those files are on the host, so an adapter does not rewrite that code. It declares the files (`remote_files`: paths relative to the CLI's home, paths relative to the project, and which of them hold a secret), and `HostFileSync` (`crates/main/remote/hosts/src/files/host_file_sync.rs`) does the rest:
 
 1. **Pull.** Before `ensure_trust` runs, each declared file is read from the host into the folder the adapter's code already edits: the CLI's home becomes a local mirror folder, the project becomes its local shell folder. A file the host does not have removes the local copy, so a stale one is never sent back.
 2. **Run.** The adapter's trust and command builder run unchanged, merging into the user's own entries.

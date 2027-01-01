@@ -11,7 +11,7 @@ mod requests;
 
 use std::fmt;
 
-use kangentic_diagnostics::event_loop_lag::LagRecord;
+use kangentic_diagnostics::lag::event_loop_lag::LagRecord;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::remote_link::Answer;
 use serde::de::{DeserializeOwned, Error as _};

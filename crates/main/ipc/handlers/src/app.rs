@@ -8,13 +8,13 @@ pub use kangentic_ipc_helpers::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports,
     SessionPathContext, Sessions,
 };
-use kangentic_ipc_helpers::project_repos::{ProjectRepos, Repos};
+use kangentic_ipc_helpers::projects::project_repos::{ProjectRepos, Repos};
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::CommandSettings;
 use kangentic_shared_types::{ActivityReason, ActivityState, Session, SuspendedBy};
-use kangentic_transition_engine::injection_plan::EffortReports;
+use kangentic_transition_engine::messages::injection_plan::EffortReports;
 use kangentic_workflows::WorkflowError;
-pub use kangentic_workflows::agent_app::Background;
+pub use kangentic_workflows::agent::agent_app::Background;
 use serde_json::Value;
 
 /// The tables that the original keeps from before a wait.

@@ -4,17 +4,17 @@
 use std::collections::{HashMap, HashSet};
 
 use kangentic_port_fixtures::{Case, load};
-use kangentic_retrieval_index::answer_prompt::{
+use kangentic_retrieval_index::answer::answer_prompt::{
     AnswerHistoryTurn, AnswerPromptContext, CodePromptPassage, PromptProjects, RelatedPromptTask,
     build_answer_prompt, build_follow_up_prompt, format_code_passages, format_related_work,
     parse_answer_refs,
 };
-use kangentic_retrieval_index::answer_tasks::{
+use kangentic_retrieval_index::answer::answer_tasks::{
     AnswerTablePart, AnswerTaskRow, AnswerTaskTable, build_answer_task_table,
     format_task_field_glossary, format_task_table, merge_answer_task_tables, ref_prefix_for,
     summarize_task_table, task_ref,
 };
-use kangentic_retrieval_index::board_task_facts::BoardTaskFacts;
+use kangentic_retrieval_index::search::board_task_facts::BoardTaskFacts;
 use kangentic_shared_types::{
     KnowledgeGraphClustering, KnowledgeGraphGranularity, KnowledgeGraphNode, Number,
 };

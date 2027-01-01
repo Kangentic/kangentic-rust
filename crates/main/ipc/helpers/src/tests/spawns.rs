@@ -11,7 +11,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliTargets;
+use kangentic_agent_common::agent::cli::cli_target::CliTargets;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::node_path::ProcessDirectory;
@@ -25,7 +25,7 @@ use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_automations::adapters::{RunScriptAdapter, WebhookAdapter};
 use kangentic_automations::app::{InjectionOutcome, InjectionReport as SentReport};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts, HoldTaskMessage};
-use kangentic_automations::turn_app::{AgentMessage, InjectionVerifiers};
+use kangentic_automations::turn_end::turn_app::{AgentMessage, InjectionVerifiers};
 use kangentic_automations::turn_end::{
     AgentMessages, ColumnEngine, EngineCheck, EngineRun, EngineSubject, MessageParts, MoveFollowUp,
     MoveFromRow, RecapKind, RecapTurns, TurnEndPasses, TypedMessages,
@@ -45,19 +45,21 @@ use kangentic_shared_types::{
     ActivityState, AutoCommandMode, AutomationTrigger, LaunchStartPath, SessionStatus, Swimlane,
     Task,
 };
-use kangentic_transition_engine::early_agent::EarlyAgentHandle;
-use kangentic_transition_engine::keystrokes::Keystrokes;
 use kangentic_transition_engine::main_thread::{Listening, MainThread};
-use kangentic_transition_engine::session_disk::SessionDisk;
-use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
-use kangentic_transition_engine::terminal_submit_scheduler::{InjectionReport, ReportOutcome};
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::keystrokes::Keystrokes;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
+    InjectionReport, ReportOutcome,
+};
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     ScheduleKeystrokesOptions, SchedulerSessions, StatusListener, TerminalSubmitScheduler,
 };
-use kangentic_transition_engine::turn_completion::{
+use kangentic_transition_engine::messages::turn_completion::{
     ActivityListener, SessionListener, TurnSessions,
 };
-use kangentic_workflows::agent_app::Background as _;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
+use kangentic_transition_engine::spawn::early_agent::EarlyAgentHandle;
+use kangentic_transition_engine::spawn::spawn_progress::{SpawnPhase, SpawnProgress};
+use kangentic_workflows::agent::agent_app::Background as _;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Runtime;
@@ -73,23 +75,23 @@ use super::start_world::{
 use super::task_cleanup::{DiskWork, asks_disk};
 use super::task_git::FakeWorktrees;
 use super::world::{FakeApp, World};
-use crate::agent_spawn::{
+use crate::agents::agent_spawn::{
     AgentSpawns, AppStarts, AutoSpawnOptions, AutoSpawns, EarlyLauncher, ProjectEngines,
     ProjectVerifiers, RowOptions, SettingsLane, SpawnRequest, StartServices,
     resolve_init_script_mode, setup_still_running_for, setup_still_running_note,
 };
+use crate::agents::idle_pause_lift::WorkflowHolds;
+use crate::agents::program_update_sessions::{AppWork, PendingWork};
 use crate::app::Failure;
-use crate::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
-use crate::automation_run_again::AutomationsAgain;
-use crate::background_call_sink::BackgroundCallSink;
-use crate::idle_pause_lift::WorkflowHolds;
-use crate::owed_message_delivery::{
+use crate::automations::automation_run_again::AutomationsAgain;
+use crate::automations::background_call_sink::BackgroundCallSink;
+use crate::messages::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
+use crate::messages::owed_message_delivery::{
     BackgroundMessages, KeystrokeScheduler, MessagesInBackground, OwedMessages,
 };
-use crate::pending_conversation_expired::PendingConversationExpired;
-use crate::program_update_sessions::{AppWork, PendingWork};
-use crate::task_git::notices::SpawnNotices;
-use crate::task_git::{InitScriptMode, TaskGit};
+use crate::projects::pending_conversation_expired::PendingConversationExpired;
+use crate::worktrees::task_git::notices::SpawnNotices;
+use crate::worktrees::task_git::{InitScriptMode, TaskGit};
 use kangentic_port_fixtures::Log;
 
 const TASK: &str = "task-1234567890";
@@ -372,7 +374,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
     }
 }
 
-fn launches_nothing() -> crate::task_git::LaunchEarly {
+fn launches_nothing() -> crate::worktrees::task_git::LaunchEarly {
     Rc::new(|_| Box::pin(async { Ok(None) }))
 }
 

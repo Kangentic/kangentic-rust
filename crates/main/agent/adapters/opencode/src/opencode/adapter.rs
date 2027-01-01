@@ -12,11 +12,11 @@ use std::io;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_detector::{AgentDetector, AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, host_path_for_target, place_from_stored, target_of_place,
 };
-use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
+use kangentic_agent_common::agent::hooks::hook_utils::parse_bridge_event_line;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::folders::SharedFolderHolds;
 use kangentic_agent_launch::hooks::FileChangeTool;

@@ -16,7 +16,7 @@ use kangentic_automations::{
     AutomationFailureNotices, AutomationRunOutcome, AutomationRunSummary, FailureWindow,
 };
 use kangentic_db_repositories::RecordBackgroundCallInput;
-use kangentic_git_core::worktree_head::WorktreeWork;
+use kangentic_git_core::worktree::worktree_head::WorktreeWork;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{
@@ -24,39 +24,41 @@ use kangentic_shared_types::{
     ConversationExpiredNotice, LeftoverProcessOutcome, LeftoverProcessPlace, McpConnectionCheck,
     Number, OrUnknown, SessionRecord, StopScriptFailedEvent, Task,
 };
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay, sorted};
 use super::cases;
 use super::world::{FakeApp, World, project};
+use crate::agents::idle_pause_lift::{WorkflowHolds, is_liftable_idle_pause};
+use crate::agents::idle_restart::{SettingsRestart, restart_idle_keeping_recap};
+use crate::agents::mcp_connection_watch::{
+    McpConnectionWatch, McpConnectionWatchParts, McpConnections,
+};
 use crate::app::{Failure, OpenProject};
-use crate::automation_agent_deps::automation_agent_config;
-use crate::automation_failures::report_automation_failures;
-use crate::background_call_sink::BackgroundCallSink;
-use crate::default_base_branch::first_named;
-use crate::hide_project::{HideProject, ProjectWork, PullRequestRefresh};
-use crate::idle_pause_lift::{WorkflowHolds, is_liftable_idle_pause};
-use crate::idle_restart::{SettingsRestart, restart_idle_keeping_recap};
-use crate::mcp_connection_watch::{McpConnectionWatch, McpConnectionWatchParts, McpConnections};
-use crate::node_errors::node_code;
-use crate::paste_error_message::{PasteFailure, translate_paste_submit_error};
-use crate::pending_conversation_expired::{
+use crate::automations::automation_agent_deps::automation_agent_config;
+use crate::automations::automation_failures::report_automation_failures;
+use crate::automations::background_call_sink::BackgroundCallSink;
+use crate::cleanup::reap_verdict::{is_left_in_worktree, reap_verdict_of};
+use crate::files::node_errors::node_code;
+use crate::files::session_captures::{PayloadRules, path_for_agent, session_capture_dir};
+use crate::messages::paste_error_message::{PasteFailure, translate_paste_submit_error};
+use crate::projects::hide_project::{HideProject, ProjectWork, PullRequestRefresh};
+use crate::projects::pending_conversation_expired::{
     PendingConversationExpired, keep_notices_for_live_tasks,
 };
-use crate::project_list_changed::notify_project_list_changed;
-use crate::project_repos::ProjectRepos;
-use crate::reap_verdict::{is_left_in_worktree, reap_verdict_of};
-use crate::recovery_report::{RecoveryPass, report_recovery_pass_failure};
-use crate::session_captures::{PayloadRules, path_for_agent, session_capture_dir};
-use crate::task_profile::{BoardProfileList, load_task_profile};
-use crate::task_running_work::{WorktreeLook, read_task_running_work};
-use crate::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
-use crate::task_write_announce::{
+use crate::projects::project_list_changed::notify_project_list_changed;
+use crate::projects::project_repos::ProjectRepos;
+use crate::projects::recovery_report::{RecoveryPass, report_recovery_pass_failure};
+use crate::tasks::task_profile::{BoardProfileList, load_task_profile};
+use crate::tasks::task_running_work::{WorktreeLook, read_task_running_work};
+use crate::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use crate::tasks::task_write_announce::{
     ANNOUNCED_TASK_WRITE_CHANNELS, BoardEvents, SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
-use crate::worktree_setup_error::WorktreeSetupError;
+use crate::worktrees::default_base_branch::first_named;
+use crate::worktrees::worktree_setup_error::WorktreeSetupError;
 use kangentic_port_fixtures::Log;
 
 impl ProjectWork for FakeApp {

@@ -3,11 +3,11 @@
 use std::io;
 use std::sync::LazyLock;
 
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, cli_path_for_target, pulled_project_root,
 };
-use kangentic_agent_common::agent::hook_utils::{AgentHook, EVENTS_PATH_FROM_ENVIRONMENT};
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, EVENTS_PATH_FROM_ENVIRONMENT};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookCopyError, WslHookPaths, copy_wsl_hook_script_into, prepare_wsl_hook_transport,
 };
 use kangentic_agent_common::js_regex::JsRegex;

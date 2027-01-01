@@ -2,15 +2,15 @@
 
 use kangentic_artifacts::artifacts::design_roles::{DesignRole, design_instructions_line};
 use kangentic_browser_sessions::registry::BrowserPaneStatus;
-use kangentic_browser_sessions::surface_reach::surface_is_listed_for;
+use kangentic_browser_sessions::registry::surface_reach::surface_is_listed_for;
 use kangentic_shared_domain::browser::is_design_agent_browser_owner;
 use kangentic_shared_domain::js::length;
 use kangentic_shared_types::ValueLocation;
 
-use crate::handler_helpers::sanitize_project_name;
 use crate::js::cut;
-use crate::project_mention::PROJECT_TARGETING_PHRASES;
-use crate::project_resolver::ProjectSummary;
+use crate::request::handler_helpers::sanitize_project_name;
+use crate::request::project_mention::PROJECT_TARGETING_PHRASES;
+use crate::request::project_resolver::ProjectSummary;
 
 /// How many projects are listed at most.
 pub const INSTRUCTIONS_PROJECT_LIST_CAP: usize = 20;

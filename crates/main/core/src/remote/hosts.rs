@@ -30,49 +30,49 @@ use kangentic_config::outside::Later as BoardLater;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortRepository, RepositoryError, SessionRepository};
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_git_core::remote_git::RemoteGitResolver;
+use kangentic_git_core::process::remote_git::RemoteGitResolver;
 use kangentic_git_worktrees::Worktrees;
-use kangentic_git_worktrees::remote_worktree::RemoteWorktreeResolver;
+use kangentic_git_worktrees::git::remote_worktree::RemoteWorktreeResolver;
 use kangentic_git_worktrees::worktrees::DirectoryMoves as _;
 use kangentic_ipc_handlers::register_all::answers::connect_hosts;
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
-use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
+use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
+use kangentic_ipc_helpers::agents::program_update_sessions::{AppWork, ProgramUpdateSessions};
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::program_update_sessions::{AppWork, ProgramUpdateSessions};
 use kangentic_ipc_session_handlers::app_thread::{AppThread, AppThreadJobs, app_thread};
 use kangentic_ipc_session_handlers::ssh_hosts::{
     AppHostProjects, HostProjects, remote_projects_root, remove_home_mirrors,
 };
-use kangentic_ipc_task_handlers::directory_move::FolderRenames;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
+use kangentic_ipc_task_handlers::projects::directory_move::FolderRenames;
 use kangentic_pty_host::entry::system::ssh_programs;
 use kangentic_pty_host::protocol::RemoteLinkState as SessionLink;
 use kangentic_pty_host::request_errors::HostRequestError;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::{HostError, Result};
-use kangentic_remote_hosts::host_assets::{Download, DownloadAnswer, HostPrograms};
-use kangentic_remote_hosts::host_file_sync::{HostFileSyncDeps, HostFileSyncs};
-use kangentic_remote_hosts::host_git::{HostGitLookup, RemoteProjectFolder};
-use kangentic_remote_hosts::host_transfer::{HostAccess, ProjectHosts, ServiceAccess};
-use kangentic_remote_hosts::port_forward_plan::PortLease;
-use kangentic_remote_hosts::remote_board_config::{
+use kangentic_remote_hosts::files::host_assets::{Download, DownloadAnswer, HostPrograms};
+use kangentic_remote_hosts::files::host_file_sync::{HostFileSyncDeps, HostFileSyncs};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, ProjectHosts, ServiceAccess};
+use kangentic_remote_hosts::git::host_git::{HostGitLookup, RemoteProjectFolder};
+use kangentic_remote_hosts::git::remote_board_config::{
     HostTeamSnapshot, HostTeamWriteResult, RemoteTeamFileHost, host_team_file_path,
     read_host_team_file, write_host_team_file,
 };
-use kangentic_remote_hosts::remote_host_service::SendToLinks;
-use kangentic_remote_hosts::remote_hosting::{
+use kangentic_remote_hosts::hosting::port_forward_plan::PortLease;
+use kangentic_remote_hosts::hosting::remote_host_service::SendToLinks;
+use kangentic_remote_hosts::hosting::remote_hosting::{
     HostEvents, HostedProjects, RemoteHosting, RemoteHostingDeps, SshPrograms, system_host_name,
 };
 use kangentic_remote_hosts::report::RemoteReporters;
-use kangentic_remote_hosts::ssh_client::default_ssh_client_paths;
-use kangentic_remote_hosts::ssh_host_admin::{SshHostAdmin, SshHostAdminDeps};
-use kangentic_remote_hosts::ssh_setup::{SshSetup, run_program, system_user_name};
+use kangentic_remote_hosts::ssh::ssh_client::default_ssh_client_paths;
+use kangentic_remote_hosts::ssh::ssh_host_admin::{SshHostAdmin, SshHostAdminDeps};
+use kangentic_remote_hosts::ssh::ssh_setup::{SshSetup, run_program, system_user_name};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::system_clock;
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_shared_types::{Project, ProjectRemote, ipc};
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_window_api::messages::ssh;
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -726,7 +726,7 @@ impl HostSide {
         let (hosting, runtime) = (Arc::clone(&self.hosting), self.runtime.clone());
         let reports = Rc::clone(&self.reports);
         move || {
-            use kangentic_workflows::agent_app::Background as _;
+            use kangentic_workflows::agent::agent_app::Background as _;
             OnTheDesk.spawn(Box::pin(async move {
                 tools_tried.wait().await;
                 // The hosting starts timers of its own, so it goes on in the runtime.
@@ -767,7 +767,7 @@ async fn rename_folder(from: String, to: String) -> Result<()> {
 }
 
 /// `devPortRepository.listAll`
-fn leases(projects: AppProjects) -> kangentic_remote_hosts::port_forward_plan::ListLeases {
+fn leases(projects: AppProjects) -> kangentic_remote_hosts::hosting::port_forward_plan::ListLeases {
     Arc::new(move || {
         let database = projects.databases.global_when_needed();
         let ports =

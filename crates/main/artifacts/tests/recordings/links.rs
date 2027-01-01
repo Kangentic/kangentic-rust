@@ -13,10 +13,6 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_artifacts::error::Result;
-use kangentic_artifacts::live_link_guests::LiveLinkGuests;
-use kangentic_artifacts::live_page::{
-    LivePage, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork,
-};
 use kangentic_artifacts::originals::brought::{
     FileTransfer, OriginalInput, link_board_manifest, original_from_file, original_from_path,
 };
@@ -36,11 +32,15 @@ use kangentic_artifacts::originals::link::{
 use kangentic_artifacts::originals::pane::{
     CAPTURE_OPENED_PAGE_NOTE, CallerBrowser, PaneAnswer, kit_from_pane, original_from_pane,
 };
-use kangentic_artifacts::picture::RgbaPicture;
-use kangentic_artifacts::picture_size::PictureCrop;
+use kangentic_artifacts::page::live_link_guests::LiveLinkGuests;
+use kangentic_artifacts::page::live_page::{
+    LivePage, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork,
+};
 use kangentic_artifacts::pictures::PicturePngs;
+use kangentic_artifacts::pictures::picture::RgbaPicture;
+use kangentic_artifacts::pictures::picture_size::PictureCrop;
 use kangentic_artifacts::store::{ArtifactFileInput, FileContent};
-use kangentic_browser_sessions::pane_driver::DriveRefusal;
+use kangentic_browser_sessions::drive::pane_driver::DriveRefusal;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_domain::browser::design_agent_browser_owner;
 use kangentic_shared_types::{LocalArtifactOriginalKind, Number};

@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use kangentic_agent_common::agent::handoff::{filter_noise_lines, finalize_transcript};
+use kangentic_agent_common::agent::prompt::handoff::{filter_noise_lines, finalize_transcript};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 

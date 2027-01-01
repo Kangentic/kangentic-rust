@@ -9,7 +9,7 @@ sources:
   - resource: crates/main/transition-engine/session-startup/src/prepare.rs
   - resource: crates/main/transition-engine/session-startup/src/auto_spawn.rs
   - resource: crates/main/transition-engine/session-startup/src/missing_worktree.rs
-  - resource: crates/main/ipc/task-handlers/src/task_move_controllers.rs
+  - resource: crates/main/ipc/task-handlers/src/task_move/task_move_controllers.rs
   - resource: crates/main/db/repositories/src/sessions.rs
     title: get_interrupted_exited
   - resource: crates/main/ipc/task-handlers/src/projects/open.rs
@@ -39,7 +39,7 @@ What a crash costs depends on which program it hits:
 When a project opens (`crates/main/transition-engine/session-startup/`), the core does this:
 
 1. **Verify ownership.** The cold open first heals attachment rows a relocation left at the old folder (`heal_moved_files` of both attachment tables). It removes nothing, so it needs no proof, and a failure is reported as the `attachment_heal` pass. Then it reads this instance's standing on the folder (`verify_ownership`). Only an owner sweeps. A foreign folder also skips every recovery step below and the Command Terminal restore, because its database may be a copy and its agents are running in the instance that owns it. See [On Project Open](../worktrees/worktree-lifecycle.md#on-project-open). A task whose worktree folder is gone is not deleted: its card stays, as the steps below describe.
-2. **Take back, then mark crash recovery.** A `running` record on an SSH host is not a crash's leftover, because a quit leaves a remote agent running ([SSH hosts](../../platforms/ssh-remote.md)). So a connected host is first asked which agents it kept (`crates/main/remote/hosts/src/rejoin_sessions.rs`):
+2. **Take back, then mark crash recovery.** A `running` record on an SSH host is not a crash's leftover, because a quit leaves a remote agent running ([SSH hosts](../../platforms/ssh-remote.md)). So a connected host is first asked which agents it kept (`crates/main/remote/hosts/src/sessions/rejoin_sessions.rs`):
    - An agent the host holds becomes a session again (`adopt_remote_session`).
    - A record whose host could not be asked stays `running` and untouched, and auto-spawn skips its task.
    - It falls through only on the host's own word that the agent is gone, or when the task was deleted, archived or moved to To Do or Done meanwhile.

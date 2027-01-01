@@ -16,7 +16,7 @@ sources:
   - resource: crates/renderer/hooks/src/use_browser_mouse_navigation.rs
   - resource: crates/renderer/utils/board/src/keybindings.rs
     title: matches_mouse_release, matches_mouse_chord_press
-  - resource: crates/main/browser/sessions/src/side_buttons.rs
+  - resource: crates/main/browser/sessions/src/pane/side_buttons.rs
     title: the side buttons over the page of a Browser pane
   - resource: crates/main/ipc/session-handlers/src/transcription.rs
   - resource: crates/renderer/components/dialogs/task-detail/changes-list/src/dictation.rs
@@ -227,7 +227,7 @@ If a Back press lifts while Left is down, Chromium fires `auxclick` for Back and
 Left, with or without dictation. The left `mousedown` and `mouseup` still land.
 
 The page of a Browser pane keeps the mouse to itself. A script in a world of its own, which the page cannot
-see, tells the core when a side button goes down or up (`crates/main/browser/sessions/src/side_buttons.rs`). Only a real
+see, tells the core when a side button goes down or up (`crates/main/browser/sessions/src/pane/side_buttons.rs`). Only a real
 press counts, so no page can start dictation. A frame of another site is not heard. Such a hold ends when the
 button comes up, when the pointer leaves the page, when another page loads, when the window loses focus, and on
 a second press. 0.74.0 waited for the button after another page loaded. The new page never saw it go down, so

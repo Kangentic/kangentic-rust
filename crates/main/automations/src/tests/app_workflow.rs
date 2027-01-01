@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{Session, SessionResumer};
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 use kangentic_workflows::{
     HeldMove, HeldMoveKind, RecoveryTarget, RecoveryVerdict, RowConditionAnswer, RowMove,
     StepOutcome, StepPlace, WorkflowStepVerdict,
@@ -19,8 +19,8 @@ use super::bench::Bench;
 use super::messages::World;
 use super::runner;
 use super::workflow_app::Boards;
-use crate::abort::AbortController;
-use crate::condition_prompt::ConditionAnswer;
+use crate::conditions::condition_prompt::ConditionAnswer;
+use crate::runner::abort::AbortController;
 use crate::turn_end::{TurnEndWorkflow, TurnStep};
 use crate::workflows::{AppWorkflow, connect_workflows, row_answers};
 

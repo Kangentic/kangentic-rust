@@ -3,7 +3,7 @@
 //! [`store::LocalArtifactStore`] keeps the versions, through [`files::ArtifactFs`], which is this computer's disk
 //! or a host's.
 //!
-//! [`artifacts`] keeps the links and pages of a task, and runs the Design agent that draws them. [`picture`] makes a
+//! [`artifacts`] keeps the links and pages of a task, and runs the Design agent that draws them. [`pictures::picture`] makes a
 //! PNG of an HEIC file or a bitmap.
 //!
 //! Work that has begun is not meant to be dropped halfway, because a save would leave its copy behind. Run it
@@ -14,43 +14,22 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use crate::error::{Result, failed};
 
 pub mod actions;
-pub mod answer_turns;
 pub mod artifacts;
-pub mod blank_canvas;
-pub mod board_pick;
 pub mod board_script;
-pub mod browser;
-pub mod builds;
-pub mod canvas_manifest_file;
-pub mod canvas_sheet;
+pub mod canvas;
 pub mod delivery;
-pub mod delivery_order;
 pub mod design_kit;
-pub mod drawn_boards;
 pub mod error;
 pub mod files;
-pub mod flat_board;
 mod js;
-pub mod kit_folders;
 pub mod listeners;
-pub mod live_link_guests;
-pub mod live_page;
-pub mod markup_lines;
-pub mod messages;
-pub mod motion_steps;
-pub mod note_input;
-pub mod notes_relay;
 pub mod originals;
 pub mod outside;
-pub mod page_copy;
-pub mod picture;
-pub mod picture_size;
+pub mod page;
 pub mod pictures;
 pub mod publish;
 pub mod server;
 pub mod service;
-pub mod source_files;
-pub mod stacked_page;
 pub mod store;
 
 /// Lock a mutex. A panic under it is the panic's own problem, because nothing here leaves half a change behind.

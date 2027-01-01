@@ -8,10 +8,12 @@ use std::sync::{Arc, Mutex};
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_browser_pane::{KeyPress, PaneEvent};
-use kangentic_browser_sessions::agent_input::AgentInputSender;
-use kangentic_browser_sessions::guest_stores::{GuestId, ViewportOverride, ViewportOverrideSender};
-use kangentic_browser_sessions::sign_in_refusal::EmbeddedSignInRefusal;
-use kangentic_browser_sessions::terminal_keys::{TerminalKey, encode_terminal_key};
+use kangentic_browser_sessions::drive::agent_input::AgentInputSender;
+use kangentic_browser_sessions::pane::sign_in_refusal::EmbeddedSignInRefusal;
+use kangentic_browser_sessions::pane::terminal_keys::{TerminalKey, encode_terminal_key};
+use kangentic_browser_sessions::registry::guest_stores::{
+    GuestId, ViewportOverride, ViewportOverrideSender,
+};
 use kangentic_i18n::t;
 use kangentic_shared_content::keybindings::combo_match::{ComboKeyState, key_state_matches_combo};
 use kangentic_shared_content::keybindings::registry::effective_combo;

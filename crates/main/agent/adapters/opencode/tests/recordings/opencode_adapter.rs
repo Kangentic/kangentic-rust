@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored};
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, place_from_stored};
 use kangentic_agent_common::agent::host_files::{
     HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite,
     HostFilesChanged, JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,

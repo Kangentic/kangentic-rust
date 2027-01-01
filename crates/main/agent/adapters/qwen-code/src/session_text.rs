@@ -4,7 +4,7 @@
 use std::sync::LazyLock;
 
 /// `QwenStatusParser.parseEvent(line)`. A line that is no event is `None`, where the original gives any JSON.
-pub use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line as parse_event;
+pub use kangentic_agent_common::agent::hooks::hook_utils::parse_bridge_event_line as parse_event;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::identify_login_failure;
 use kangentic_error_reporting::user_configuration_error::UserSetupMatch;

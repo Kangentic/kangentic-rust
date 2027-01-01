@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kangentic_browser_sessions::pane_driver::DriveRefusal;
+use kangentic_browser_sessions::drive::pane_driver::DriveRefusal;
 use kangentic_shared_content::artifacts::canvas_manifest::PAGE_ENTRY_FILE;
 use kangentic_shared_content::artifacts::local_artifacts::{
     MAX_ARTIFACT_FILE_BYTES, UNNAMED_ORIGINAL, clean_artifact_name,
@@ -15,8 +15,8 @@ use url::Url;
 
 use super::brought::{OriginalInput, link_board_manifest};
 use crate::design_kit::PageKit;
-use crate::live_page::PageFiles;
-use crate::page_copy::{
+use crate::page::live_page::PageFiles;
+use crate::page::page_copy::{
     SerializedPage, inline_files, kit_from_page, serialize_kit_script, serialize_page_script,
 };
 use crate::store::ArtifactFileInput;

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::wsl_hook_transport::McpServerLaunch;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::McpServerLaunch;
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::hooks::KangenticMcpServer;
 use kangentic_agent_opencode::opencode::*;

@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_ipc_handlers::command_terminals::{self as command_terminals, TerminalAgents};
-use kangentic_ipc_handlers::sessions_in_app::AsSessionAgent;
+use kangentic_ipc_handlers::sessions::sessions_in_app::AsSessionAgent;
 use kangentic_ipc_helpers::app::{Agents, ServiceAgent};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_sessions::agent::SessionAgent;

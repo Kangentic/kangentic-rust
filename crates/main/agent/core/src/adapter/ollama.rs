@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_ollama::OllamaAdapter;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{AgentCapabilities, AgentLiveTelemetryUnsupported};

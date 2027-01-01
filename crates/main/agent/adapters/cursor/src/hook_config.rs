@@ -8,17 +8,17 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::directive_builders::{
-    DirectiveError, TypeWhenRule, capture_hook_context_fields, extract_detail, extract_subagent_id,
-    extract_tool, extract_tool_id, reply_json, set_type_when,
-};
-use kangentic_agent_common::agent::hook_utils::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::hook_utils::{
     AgentHook, HookCommandError, HookShell, parse_bridge_event_line,
 };
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookCopyError, WslHookPaths, copy_wsl_hook_script_into, prepare_wsl_hook_transport,
     wsl_hook_event_command,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
+    DirectiveError, TypeWhenRule, capture_hook_context_fields, extract_detail, extract_subagent_id,
+    extract_tool, extract_tool_id, reply_json, set_type_when,
 };
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::js_regex::JsRegex;

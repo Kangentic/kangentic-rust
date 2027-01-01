@@ -16,7 +16,7 @@ use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
 use crate::app::{Caught, KnownProjects, path_exists};
-use crate::connection::lock;
+use crate::store::connection::lock;
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum ShellPaneError {

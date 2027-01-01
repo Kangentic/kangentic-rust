@@ -8,7 +8,7 @@ use kangentic_analytics::analytics::handled_report::{
 };
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerShowFailure;
 
-use crate::picture_size::StillPurpose;
+use crate::pictures::picture_size::StillPurpose;
 
 /// What a picture is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

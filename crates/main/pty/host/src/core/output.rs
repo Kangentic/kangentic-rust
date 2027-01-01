@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use kangentic_diagnostics::round_trip_probe::HostRoundTripStage;
+use kangentic_diagnostics::lag::round_trip_probe::HostRoundTripStage;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdScanner;
 use kangentic_pty_output::buffer::backpressure::{
     BackpressureController, PauseResume, STALE_PAUSE_CHECK_MS,

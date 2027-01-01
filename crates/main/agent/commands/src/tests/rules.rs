@@ -17,24 +17,24 @@ use super::world::{agent_state, knowledge_read, on_one_thread, running_work};
 use crate::app::{Knowledge, TaskKnowledgeRead};
 use crate::app::{SessionFiles, ThisDisk};
 use crate::automations::read_condition_param;
-use crate::bounded_tail_read::{BoundedTail, read_bounded_tail};
-use crate::column_enums::{enum_words, parse_enum_param};
-use crate::column_resolver::{ColumnChoice, resolve_column};
+use crate::columns::column_enums::{enum_words, parse_enum_param};
+use crate::columns::column_resolver::{ColumnChoice, resolve_column};
 use crate::error::CommandError;
-use crate::label_and_priority::{
+use crate::sessions::bounded_tail_read::{BoundedTail, read_bounded_tail};
+use crate::tasks::label_and_priority::{
     checked_priority, describe_priority_scale, label_list, priority_name, split_label_entries,
 };
-use crate::running_work_guard::{RunningWorkTeardown, running_work_refusal};
-use crate::task_edit_note::{
+use crate::tasks::running_work_guard::{RunningWorkTeardown, running_work_refusal};
+use crate::tasks::task_edit_note::{
     DescriptionChange, DesignSaveNoteInput, TaskEditNoteInput, agent_can_run,
     build_design_save_note, build_task_edit_note, column_with_agent_state, edit_note_failed_reply,
     edit_note_reply,
 };
-use crate::task_knowledge_lines::task_knowledge_for;
-use crate::task_ordering::{
+use crate::tasks::task_knowledge_lines::task_knowledge_for;
+use crate::tasks::task_ordering::{
     clamp_slot, compute_ids_with_task_at_slot, compute_reordered_ids, resolve_raw_position,
 };
-use crate::task_resolver::resolve_task;
+use crate::tasks::task_resolver::resolve_task;
 
 fn cases(fixture: &str) -> Vec<Case> {
     kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture)

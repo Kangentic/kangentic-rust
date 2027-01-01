@@ -1,6 +1,6 @@
 //! What an adapter is given, where another adapter's crate does not have it yet.
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::hooks::{SessionMcpServer, offers_mark_background_service};
 use kangentic_shared_types::PermissionMode;
 

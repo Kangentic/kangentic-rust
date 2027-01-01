@@ -2,12 +2,14 @@
 //! `tests/unit/diff-service.test.ts` that need this computer's disk, and of the `diff-service-*-real-git` tests.
 
 use super::*;
-use crate::git_object_reader::GitObjectReadOptions;
-use crate::line_count::line_count_client::{
+use crate::diff::line_count::line_count_client::{
     LineCountChild, LineCountEvent, StartLineCountWorker, StartedLineCountWorker,
 };
-use crate::line_count::line_count_worker::{LineCountEntry, LineCountReply, LineCountRequest};
-use crate::remote_git::{
+use crate::diff::line_count::line_count_worker::{
+    LineCountEntry, LineCountReply, LineCountRequest,
+};
+use crate::history::git_object_reader::GitObjectReadOptions;
+use crate::process::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitUnavailableError, RemoteLineCount,
 };
 use crate::test_log::Log;

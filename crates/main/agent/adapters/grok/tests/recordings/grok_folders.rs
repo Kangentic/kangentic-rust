@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 use kangentic_agent_common::process::{
     Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, NodeError, Signal, SpawnOptions,
 };

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use kangentic_config::config::ConfigManager;
 use kangentic_pty_sessions::events::{EventKind, Events, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 
 use super::is_on;
 use crate::updater::{
@@ -108,7 +108,7 @@ mod tests {
     use kangentic_pty_sessions::typing::safe_point::SafePointReader;
     use kangentic_quiet_sessions::{QuietSessions, play};
     use kangentic_shared_types::{ActivityState, ActivityStatsSnapshot, Session};
-    use kangentic_transition_engine::spawn_progress::SpawnPhase;
+    use kangentic_transition_engine::spawn::spawn_progress::SpawnPhase;
     use serde_json::json;
     use std::cell::Cell;
 

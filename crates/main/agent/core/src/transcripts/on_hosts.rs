@@ -20,7 +20,7 @@ use crate::adapter::opencode::OpenCodeAgent;
 use crate::adapter::qwen::QwenAgent;
 use kangentic_agent_opencode::spawn::RemoteProgramRun;
 use kangentic_remote_hosts::error::Result;
-use kangentic_remote_hosts::remote_session_relay::{
+use kangentic_remote_hosts::sessions::remote_session_relay::{
     RemoteProgramRunner, RemoteTranscriptIndex, TranscriptParser, TranscriptRequest,
 };
 use kangentic_remote_link::Later;

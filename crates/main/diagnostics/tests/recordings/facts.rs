@@ -5,18 +5,20 @@ use std::sync::{Arc, Mutex};
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::node_path::WorkingDirectory;
-use kangentic_diagnostics::debug_dump::{DebugDumpFacts, resolve_debug_dump_directory};
-use kangentic_diagnostics::descriptor_table::{
+use kangentic_diagnostics::crashes::debug_dump::{DebugDumpFacts, resolve_debug_dump_directory};
+use kangentic_diagnostics::crashes::renderer_recovery::{
+    RendererReloadGate, format_host_memory_detail_line, is_recoverable_renderer_death,
+};
+use kangentic_diagnostics::gpu::linux_gpu_zygote::{
+    LinuxGpuZygoteProbe, find_unsandboxed_zygote_pid, parse_proc_stat, read_zygote_state,
+};
+use kangentic_diagnostics::lag::sqlite_busy::{
+    PtyHostHeld, RetrievalWriteHolds, bucket_write_hold,
+};
+use kangentic_diagnostics::memory::descriptor_table::{
     DescriptorTable, Descriptors, TableReading, bucket_descriptor_reading, bucket_uptime,
     classify_descriptor_link,
 };
-use kangentic_diagnostics::linux_gpu_zygote::{
-    LinuxGpuZygoteProbe, find_unsandboxed_zygote_pid, parse_proc_stat, read_zygote_state,
-};
-use kangentic_diagnostics::renderer_recovery::{
-    RendererReloadGate, format_host_memory_detail_line, is_recoverable_renderer_death,
-};
-use kangentic_diagnostics::sqlite_busy::{PtyHostHeld, RetrievalWriteHolds, bucket_write_hold};
 use kangentic_shared_types::{DescriptorKind, DescriptorReading, HostMemorySample, Number};
 use serde_json::{Value, json};
 

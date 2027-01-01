@@ -5,11 +5,11 @@ use std::sync::LazyLock;
 
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::corpora::IndexCorpus;
-use kangentic_retrieval_index::query_text::escape_fts_match_query;
-use kangentic_retrieval_index::retrieval_queries::CommitHit;
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
+use kangentic_retrieval_index::search::query_text::escape_fts_match_query;
+use kangentic_retrieval_index::search::retrieval_queries::CommitHit;
 use kangentic_retrieval_index::store::RetrievalStore;
+use kangentic_retrieval_index::store::connection::IndexError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use rusqlite::{Connection, params_from_iter};

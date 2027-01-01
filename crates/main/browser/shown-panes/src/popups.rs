@@ -18,8 +18,8 @@ use kangentic_browser_pane::{
 };
 use kangentic_browser_pane_link::window_of_page;
 use kangentic_browser_sessions::guest_page_script::guest_page_script;
-use kangentic_browser_sessions::guest_policy::GuestPolicy;
-use kangentic_browser_sessions::guest_stores::GuestId;
+use kangentic_browser_sessions::pane::guest_policy::GuestPolicy;
+use kangentic_browser_sessions::registry::guest_stores::GuestId;
 use kangentic_ipc_handlers::app::Background;
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_session_handlers::system::shell::ExternalLinks as _;

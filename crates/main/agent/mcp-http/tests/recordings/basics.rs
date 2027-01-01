@@ -5,40 +5,40 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_mcp_http::answer_searches::{
-    AnswerSearchEvent, AnswerSearches, search_doc_keys,
-};
-use kangentic_agent_mcp_http::caller_task::{
+use kangentic_agent_mcp_http::reports::ToolCaller;
+use kangentic_agent_mcp_http::request::caller_task::{
     CallerSessions, McpCaller, caller_browser_owner, resolve_caller_task_id, resolve_mcp_caller,
 };
-use kangentic_agent_mcp_http::caller_url::{
+use kangentic_agent_mcp_http::request::caller_url::{
     append_answer_caller, append_caller_session, append_workflow_agent_caller, is_answer_caller,
     url_names_task_session_caller, workflow_id_of_caller,
 };
-use kangentic_agent_mcp_http::handler_helpers::{
+use kangentic_agent_mcp_http::request::handler_helpers::{
     Annotate, TaskCounter, append_notice_line, detect_cross_project_mention, sanitize_project_name,
     with_annotated_project, with_project,
 };
-use kangentic_agent_mcp_http::project_mention::{
+use kangentic_agent_mcp_http::request::project_mention::{
     MentionCandidate, MentionSource, MentionStrength, ProjectMention, find_project_mentions,
     is_common_word_name,
 };
-use kangentic_agent_mcp_http::project_resolver::ProjectSummary;
-use kangentic_agent_mcp_http::reports::ToolCaller;
+use kangentic_agent_mcp_http::request::project_resolver::ProjectSummary;
+use kangentic_agent_mcp_http::request::tool_call_logging::{
+    InspectedTool, ToolArgumentNotices, log_mcp_tool_arguments,
+};
+use kangentic_agent_mcp_http::request::workflow_agent_scope::workflow_agent_may_use;
 use kangentic_agent_mcp_http::server_instructions::{
     BrowserInstructions, build_server_instructions,
 };
-use kangentic_agent_mcp_http::tool_call_logging::{
-    InspectedTool, ToolArgumentNotices, log_mcp_tool_arguments,
+use kangentic_agent_mcp_http::tools::answer_searches::{
+    AnswerSearchEvent, AnswerSearches, search_doc_keys,
 };
-use kangentic_agent_mcp_http::workflow_agent_scope::workflow_agent_may_use;
 use kangentic_agent_mcp_http::{CallFacts, ToolError, Toolbox};
 
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_browser_sessions::registry::{
     BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind,
 };
-use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
+use kangentic_git_worktrees::state::worktree_list::WorktreeBaseRefInput;
 use kangentic_mcp_server::schema::{SchemaExt, object, string};
 use kangentic_mcp_server::{Access, Content, Definition, ToolResult};
 use kangentic_port_fixtures::{Case, load};

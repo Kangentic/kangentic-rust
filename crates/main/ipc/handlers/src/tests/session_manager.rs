@@ -10,9 +10,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{SystemClock, Timers};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_i18n::Locale;
+use kangentic_ipc_helpers::agents::program_update_sessions::RestartEnd;
 use kangentic_ipc_helpers::app::AgentSessionReport;
-use kangentic_ipc_helpers::program_update_sessions::RestartEnd;
-use kangentic_ipc_helpers::remote_command_terminals::TerminalSessions;
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::TerminalSessions;
 use kangentic_ipc_session_handlers::sessions::in_app::AppTerminals;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as WindowOfApp;
 use kangentic_pop_out::MessageTarget;
@@ -29,13 +29,13 @@ use kangentic_quiet_sessions::{PlainAgent, QuietSessions, play, settle};
 use kangentic_shared_types::{
     ActivityState, AutoCommandMode, PtyResizeOrigin, SessionStatus, SpawnSessionInput,
 };
-use kangentic_transition_engine::keystrokes::Keystrokes;
 use kangentic_transition_engine::main_thread::{Listening, MainThread};
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::keystrokes::Keystrokes;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     InjectionReport, ReportOutcome, ScheduleKeystrokesOptions, SchedulerSessions, StatusListener,
     TerminalSubmitScheduler,
 };
-use kangentic_transition_engine::turn_completion::{
+use kangentic_transition_engine::messages::turn_completion::{
     ActivityListener, SessionListener, TurnSessions,
 };
 use serde_json::{Value, json};
@@ -43,13 +43,13 @@ use tokio_util::sync::CancellationToken;
 
 use crate::accounts::AccountSessions;
 use crate::app::{RestartedSessions, Sessions};
-use crate::auto_spawn_reconcile::TypedMessages;
 use crate::browser::PaneSessions;
 use crate::command_terminals::{CommandTerminalSessions, TerminalRestartEnd};
-use crate::ipc_context::AppWindow;
 use crate::register_all::answers::TerminalTags;
-use crate::send_to_renderer::Renderer;
-use crate::sessions_in_app::{AppMainWindow, AppSessionManager};
+use crate::register_all::ipc_context::AppWindow;
+use crate::register_all::send_to_renderer::Renderer;
+use crate::sessions::auto_spawn_reconcile::TypedMessages;
+use crate::sessions::sessions_in_app::{AppMainWindow, AppSessionManager};
 
 /// An agent that says when it has started.
 struct SaysWhenStarted;

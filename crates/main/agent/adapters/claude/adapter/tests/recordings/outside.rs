@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_target::{CliTargets, WslShellSpec, WslTags};
 use kangentic_agent_common::agent::wsl_distro::{WslDistros, WslExec};
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::process::{

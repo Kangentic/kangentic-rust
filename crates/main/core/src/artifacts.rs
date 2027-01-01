@@ -20,7 +20,6 @@ use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::ArtifactActions;
-use kangentic_artifacts::answer_turns::AnswerTurns;
 use kangentic_artifacts::artifacts::design_agent::send::DesignAgentGateway;
 use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_artifacts::artifacts::design_guide_delivery::{
@@ -29,21 +28,24 @@ use kangentic_artifacts::artifacts::design_guide_delivery::{
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_artifacts::artifacts::linking::{ArtifactLinks, ArtifactLinksParts};
-use kangentic_artifacts::browser::HiddenPages;
-use kangentic_artifacts::builds::ArtifactBuilds;
+use kangentic_artifacts::delivery::answer_turns::AnswerTurns;
+use kangentic_artifacts::delivery::builds::ArtifactBuilds;
+use kangentic_artifacts::delivery::delivery_order::DeliveryOrder;
+use kangentic_artifacts::delivery::notes_relay::{
+    AppDesigner, NotesRelay, RelayDesigner, relay_reporter,
+};
 use kangentic_artifacts::delivery::{ArtifactDeliveries, DeliveryParts};
-use kangentic_artifacts::delivery_order::DeliveryOrder;
 use kangentic_artifacts::design_kit::KitLocks;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::local::{LocalDisk, PatientDisk};
-use kangentic_artifacts::notes_relay::{AppDesigner, NotesRelay, RelayDesigner, relay_reporter};
 use kangentic_artifacts::originals::claude::ClaudeLayoutReports;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::originals::link::LinkOriginals;
 use kangentic_artifacts::outside::{
     self as store, HeldFor, Machine, ProjectArtifactIndex, ViewWindows,
 };
-use kangentic_artifacts::picture::{
+use kangentic_artifacts::page::browser::HiddenPages;
+use kangentic_artifacts::pictures::picture::{
     ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
 };
 use kangentic_artifacts::pictures::{ArtifactPictures, CaptureOrder, PicturePngs};
@@ -58,17 +60,17 @@ use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMe
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::worktrees::{DirectoryMoves, Worktrees};
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_helpers::clipboard_image::PastedImages;
+use kangentic_ipc_helpers::files::clipboard_image::PastedImages;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_ipc_task_handlers::app::{PageEvent, RaisedWindow};
-use kangentic_ipc_task_handlers::directory_move::FolderRenames;
 use kangentic_ipc_task_handlers::local_artifacts::{
     AppArtifacts, ArtifactParts, ArtifactWindows, LocalArtifactMessages, SenderPages, TaskDesigner,
 };
+use kangentic_ipc_task_handlers::projects::directory_move::FolderRenames;
 use kangentic_mobile_bridge_relay::uploads::sweep::SweepOutside;
 use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_pty_sessions::registry::is_synthetic_session_event;
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_types::{ArtifactImportProgress, ipc};
 use kangentic_startup::files::OwnFiles;
 use serde_json::{Value, json};
@@ -641,7 +643,7 @@ mod tests {
     use std::cell::Cell;
     use std::path::Path;
 
-    use kangentic_artifacts::picture::{PictureLimits, decode_heic};
+    use kangentic_artifacts::pictures::picture::{PictureLimits, decode_heic};
     use kangentic_core_link::{Role, Services, Update, Window, claim};
     use kangentic_run_guard::RunGuard;
     use tokio::time::Instant;

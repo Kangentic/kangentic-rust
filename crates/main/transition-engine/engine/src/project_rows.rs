@@ -39,7 +39,7 @@ impl dyn ProjectRows {
         })
     }
 
-    /// [`read`](Self::read), for the sessions.
+    /// As `read`, for the sessions.
     ///
     /// # Errors
     /// See [`ProjectRows::with`].

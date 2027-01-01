@@ -19,15 +19,15 @@ use kangentic_shared_types::{
     LocalArtifact, LocalArtifactKind, LocalArtifactPublishedForm, Number,
 };
 
-use crate::drawn_boards::{ReadBoard, read_boards};
+use crate::canvas::drawn_boards::{ReadBoard, read_boards};
+use crate::canvas::flat_board::{BoardSource, FlatBoardInput, flat_board};
+use crate::canvas::stacked_page::{STACKED_BOARDS_FOLDER, StackedBoard, stacked_page};
 use crate::error::{Result, refused};
 use crate::files::{ArtifactFs, map_in_batches};
-use crate::flat_board::{BoardSource, FlatBoardInput, flat_board};
-use crate::live_page::{StillPages, on_still_page};
 use crate::outside::Machine;
-use crate::picture_size::PictureSize;
+use crate::page::live_page::{StillPages, on_still_page};
+use crate::pictures::picture_size::PictureSize;
 use crate::pictures::{CaptureOrder, ViewerUrl};
-use crate::stacked_page::{STACKED_BOARDS_FOLDER, StackedBoard, stacked_page};
 use crate::store::{ArtifactFileInput, Content, FileContent, LocalArtifactStore};
 use kangentic_app_access::PartError;
 

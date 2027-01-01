@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
-use kangentic_agent_common::agent::npm_shim_target::is_windows_batch_shim;
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::npm_shim_target::is_windows_batch_shim;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;

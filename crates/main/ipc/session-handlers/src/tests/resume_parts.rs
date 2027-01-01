@@ -8,27 +8,27 @@ use std::rc::Rc;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_automations::app::{FixedTags, Reports};
-use kangentic_automations::turn_app::InjectionVerifiers;
 use kangentic_automations::turn_end::RecapTurns;
+use kangentic_automations::turn_end::turn_app::InjectionVerifiers;
 use kangentic_automations::{AbortSignal, CheckConditions};
 use kangentic_db_repositories::OwedMessage;
-use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::owed_message_delivery::OwedDelivery;
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::messages::owed_message_delivery::OwedDelivery;
 use kangentic_ipc_task_handlers::app::TaskSessions;
-use kangentic_ipc_task_handlers::launches::{
+use kangentic_ipc_task_handlers::sessions::launches::{
     AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject,
 };
-use kangentic_ipc_task_handlers::session_resume::SessionResumes;
-use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
-use kangentic_ipc_task_handlers::session_resume_on_open::ResumesOnOpen;
+use kangentic_ipc_task_handlers::sessions::session_resume::SessionResumes;
+use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_handlers::sessions::session_resume_on_open::ResumesOnOpen;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, Project, Session, SuspendedBy, Swimlane, Task,
 };
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
-use kangentic_workflows::service_app::Held;
+use kangentic_workflows::service::service_app::Held;
 use serde_json::json;
 
 use super::bench::Bench;

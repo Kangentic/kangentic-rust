@@ -8,14 +8,18 @@ use kangentic_shared_types::{
     AutomationTrigger, OrUnknown, SessionRecord, Swimlane, SwimlaneRole, Task,
 };
 use kangentic_transition_engine::StoredMode;
-use kangentic_transition_engine::agent_cwd::{agent_cwd_for, automation_task_view};
-use kangentic_transition_engine::agent_resolver::{AgentResolutionInput, resolve_target_agent};
-use kangentic_transition_engine::early_agent::{EarlyAgent, EarlyAgentHandle, launch_key_of};
-use kangentic_transition_engine::held_pause::is_held_pause;
-use kangentic_transition_engine::owed_messages::owed_messages_of;
-use kangentic_transition_engine::owed_queued_prompt::owed_queued_prompt_of;
-use kangentic_transition_engine::session_paths::session_output_paths;
-use kangentic_transition_engine::spawn_preamble::{
+use kangentic_transition_engine::messages::owed_messages::owed_messages_of;
+use kangentic_transition_engine::messages::owed_queued_prompt::owed_queued_prompt_of;
+use kangentic_transition_engine::resume::held_pause::is_held_pause;
+use kangentic_transition_engine::sessions::session_paths::session_output_paths;
+use kangentic_transition_engine::spawn::agent_cwd::{agent_cwd_for, automation_task_view};
+use kangentic_transition_engine::spawn::agent_resolver::{
+    AgentResolutionInput, resolve_target_agent,
+};
+use kangentic_transition_engine::spawn::early_agent::{
+    EarlyAgent, EarlyAgentHandle, launch_key_of,
+};
+use kangentic_transition_engine::spawn::spawn_preamble::{
     PreambleFacts, SpawnPreambleProjectDefaults, keeps_session_permission_mode,
     preview_spawn_preamble, project_model_defaults_apply, resolve_effective_permission_mode,
     run_spawn_preamble,

@@ -5,31 +5,31 @@ use std::sync::Arc;
 
 use futures_util::future::ready;
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactRemoval, ArtifactScope};
-use kangentic_artifacts::board_pick::{PickInput, ViewerPages, pick_board_element};
-use kangentic_artifacts::browser::{AgentBrowser, HiddenPages};
+use kangentic_artifacts::canvas::board_pick::{PickInput, ViewerPages, pick_board_element};
+use kangentic_artifacts::delivery::notes_relay::{NotesRelay, RelayedNotes};
 use kangentic_artifacts::design_kit::{
     KitCapture, KitKey, KitRecord, choose_kit_to_copy, copy_kit_into, list_kit_records,
     write_design_kit,
 };
 use kangentic_artifacts::files::ArtifactFs;
-use kangentic_artifacts::live_page::{SnapshotPages, StillPages};
-use kangentic_artifacts::notes_relay::{NotesRelay, RelayedNotes};
+use kangentic_artifacts::files::source_files::{read_host_source, read_local_source};
 use kangentic_artifacts::originals::brought::{
     FileTransfer, original_from_file, original_from_path,
 };
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::originals::link::{LinkOriginals, LinkRequest};
 use kangentic_artifacts::originals::pane::{CallerBrowser, kit_from_pane, original_from_pane};
+use kangentic_artifacts::page::browser::{AgentBrowser, HiddenPages};
+use kangentic_artifacts::page::live_page::{SnapshotPages, StillPages};
 use kangentic_artifacts::pictures::{ArtifactPictures, PictureFor, ViewerUrl};
 use kangentic_artifacts::publish::build::{PublishBuildInput, PublishBuilder};
 use kangentic_artifacts::publish::publisher::{ArtifactPublisher, PublishRequest};
 use kangentic_artifacts::service::{ArtifactPlace, LocalArtifacts, TaskArtifactIndex};
-use kangentic_artifacts::source_files::{read_host_source, read_local_source};
 use kangentic_artifacts::store::{
     Content, LocalArtifactStore, SaveOriginalInput, SaveVersionInput,
 };
 use kangentic_remote_hosts::disk::Disk;
-use kangentic_remote_hosts::host_transfer::HostCommandAccess;
+use kangentic_remote_hosts::files::host_transfer::HostCommandAccess;
 use kangentic_shared_types::{LocalArtifact, Task, ViewerVersionRef};
 
 fn spawned(_work: impl Future + Send) {}

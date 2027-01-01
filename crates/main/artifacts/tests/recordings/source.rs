@@ -12,12 +12,14 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_app_access::PartError;
 use kangentic_artifacts::error::Result;
+use kangentic_artifacts::files::source_files::{
+    LIST_SOURCE_SCRIPT, read_host_source, read_local_source,
+};
 use kangentic_artifacts::originals::conversions::FileConversions;
-use kangentic_artifacts::source_files::{LIST_SOURCE_SCRIPT, read_host_source, read_local_source};
 use kangentic_artifacts::store::{ArtifactFileInput, FileContent};
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_transfer::HostCommandAccess;
+use kangentic_remote_hosts::files::host_transfer::HostCommandAccess;
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use serde_json::{Value, json};
 

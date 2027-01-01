@@ -3,8 +3,8 @@
 //! These are types of `agent-adapter.ts`, which another task ports. Each has only the fields these two adapters read.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_print::CliPrintError;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_print::CliPrintError;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::paths::quote_multiline_arg;
 use kangentic_agent_launch::accounts::KeyFileAccountSupport;

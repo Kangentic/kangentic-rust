@@ -6,25 +6,25 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
-use kangentic_artifacts::board_pick::{PickInput, ViewerPages, pick_board_element};
-use kangentic_artifacts::browser::HiddenPages;
-use kangentic_artifacts::live_page::{
+use kangentic_artifacts::canvas::board_pick::{PickInput, ViewerPages, pick_board_element};
+use kangentic_artifacts::page::browser::HiddenPages;
+use kangentic_artifacts::page::live_page::{
     FileAnswer, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, StillPage,
     StillPages,
 };
-use kangentic_artifacts::picture_size::{PictureCrop, PictureSize};
+use kangentic_artifacts::pictures::picture_size::{PictureCrop, PictureSize};
 use kangentic_browser_cdp::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder};
-use kangentic_browser_sessions::agent_input::AgentInputSignal;
-use kangentic_browser_sessions::guest_stores::{
+use kangentic_browser_sessions::cookies::jar_seeder::JarSeeder;
+use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::host::outside::{HandledFailure, Reports};
+use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
+use kangentic_browser_sessions::pane::pane_pages::PaneHiddenPages;
+use kangentic_browser_sessions::registry::PaneRegistry;
+use kangentic_browser_sessions::registry::guest_stores::{
     GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides,
 };
-use kangentic_browser_sessions::guests::Guests;
-use kangentic_browser_sessions::jar_seeder::JarSeeder;
-use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
-use kangentic_browser_sessions::outside::{HandledFailure, Reports};
-use kangentic_browser_sessions::pane_pages::PaneHiddenPages;
-use kangentic_browser_sessions::passkeys::PasskeyGuard;
-use kangentic_browser_sessions::registry::PaneRegistry;
+use kangentic_browser_sessions::registry::guests::Guests;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 

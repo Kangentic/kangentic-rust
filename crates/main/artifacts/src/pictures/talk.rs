@@ -3,19 +3,19 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::picture::RgbaPicture;
+use crate::pictures::picture::RgbaPicture;
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::time::{Instant, sleep, sleep_until};
 
 use super::{DrawError, LabeledFrame, NotDrawn, Taken};
-use crate::error::{Result, failed};
-use crate::js::to_number;
-use crate::live_page::{LivePage, PageFrame, StillPage, frame_at, frame_below, within};
-use crate::motion_steps::{
+use crate::canvas::motion_steps::{
     MotionStep, MotionStepMiss, StepMissReason, click_script, quoted, wheel_script,
 };
-use crate::picture_size::{
+use crate::error::{Result, failed};
+use crate::js::to_number;
+use crate::page::live_page::{LivePage, PageFrame, StillPage, frame_at, frame_below, within};
+use crate::pictures::picture_size::{
     PAGE_HEIGHT, PAGE_WIDTH, PictureCrop, PictureSize, StillPurpose, crop_on_page, picture_size,
 };
 

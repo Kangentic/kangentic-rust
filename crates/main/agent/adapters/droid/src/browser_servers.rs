@@ -3,7 +3,7 @@
 //! Droid takes servers from the user's `.factory/mcp.json` and from the project's. Those of a folder above, of a plugin
 //! or of an organization are not read. The hook knows the usual names of those.
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_home_dir};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_home_dir};
 
 use crate::Machine;
 use crate::mcp_servers::{browser_server_names, read_record, servers_in};

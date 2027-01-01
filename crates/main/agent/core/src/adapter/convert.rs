@@ -1,7 +1,7 @@
 //! Between the types of the agents' crates and the ones here. The crates name the fields alike, and share no type,
 //! so most of these are macros.
 
-use kangentic_agent_common::agent::answer_session;
+use kangentic_agent_common::agent::prompt::answer_session;
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::conversation::RunTranscriptInput;
 use kangentic_shared_types::{
@@ -20,9 +20,9 @@ macro_rules! detected_by {
         fn detect(
             &self,
             override_path: Option<&str>,
-            options: kangentic_agent_common::agent::agent_detector::DetectOptions,
+            options: kangentic_agent_common::agent::cli::agent_detector::DetectOptions,
         ) -> $crate::adapter::Asked<
-            std::sync::Arc<kangentic_agent_common::agent::agent_detector::AgentInfo>,
+            std::sync::Arc<kangentic_agent_common::agent::cli::agent_detector::AgentInfo>,
         > {
             let (adapter, path) = (self.adapter.clone(), override_path.map(str::to_owned));
             $crate::adapter::run::waits(async move { adapter.detect(path.as_deref(), options).await })

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use indexmap::IndexSet;
 use kangentic_agent_claude::Machine;
 use kangentic_agent_claude::claude::status_parser::parse_status;
-use kangentic_agent_claude::claude::transcript_parser::ClaudeTranscripts;
+use kangentic_agent_claude::claude::transcript::transcript_parser::ClaudeTranscripts;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{TranscriptEntry, TranscriptPageDirection};

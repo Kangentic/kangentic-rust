@@ -31,8 +31,8 @@ use kangentic_app_access::PartError;
 use kangentic_config::config::BoardFileError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_types::Project;
 use serde_json::Value;
 

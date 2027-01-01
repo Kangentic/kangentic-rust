@@ -1,7 +1,7 @@
 //! One agent as the lists show it.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
 use kangentic_agent_launch::launch::{
     ConversationResume, TurnMessageReading, WorkflowAgentFacts, can_be_workflow_agent,
     can_read_turn_user_messages,

@@ -5,11 +5,11 @@
 
 use indexmap::IndexMap;
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::claude_json_lock::{
+use kangentic_agent_claude::claude::launch::claude_json_lock::{
     ClaudeJsonLock, ClaudeJsonLockError, claude_home_dir, claude_json_path,
 };
 use kangentic_agent_claude::claude::physical_path::physical_path;
-use kangentic_agent_claude::claude::transcript_parser::claude_project_slug;
+use kangentic_agent_claude::claude::transcript::transcript_parser::claude_project_slug;
 use kangentic_agent_common::shared::paths::{replace_path_prefix, to_forward_slash};
 use kangentic_agent_launch::folders::{
     RelocationPathPair, RewriteOptions, atomic_write_file_with_backup, collect_relocation_pairs,

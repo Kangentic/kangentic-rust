@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_mcp_http::agent_sessions::AgentSessions;
-use kangentic_agent_mcp_http::background_shell_tools::BackgroundShellSessions;
-use kangentic_agent_mcp_http::caller_task::CallerSessions;
-use kangentic_agent_mcp_http::session_send::MessagePaste;
-use kangentic_agent_mcp_http::shell_pane_tools::ShellPanes;
-use kangentic_agent_mcp_http::steering_tools::{DesignAgent, HeldMessages, TaskResumes};
+use kangentic_agent_mcp_http::request::caller_task::CallerSessions;
+use kangentic_agent_mcp_http::tools::agent_sessions::AgentSessions;
+use kangentic_agent_mcp_http::tools::background_shell_tools::BackgroundShellSessions;
+use kangentic_agent_mcp_http::tools::session_send::MessagePaste;
+use kangentic_agent_mcp_http::tools::shell_pane_tools::ShellPanes;
+use kangentic_agent_mcp_http::tools::steering_tools::{DesignAgent, HeldMessages, TaskResumes};
 
 /// The session manager, as far as the server and its tools ask it.
 pub trait ServerSessions: AgentSessions + BackgroundShellSessions + ShellPanes {

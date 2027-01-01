@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ExecCliOptions};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, CliTargets, ExecCliOptions};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_shared_domain::js;

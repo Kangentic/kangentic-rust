@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::{join_all, try_join};
-use kangentic_agent_common::agent::cli_target::{CliTargets, SshCliPlace};
+use kangentic_agent_common::agent::cli::cli_target::{CliTargets, SshCliPlace};
 use kangentic_agent_common::agent::host_files::{HostCommandRequest, HostCommandResult};
 use kangentic_agent_common::js_regex::{JsRegex, escape};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;

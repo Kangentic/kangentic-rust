@@ -3,8 +3,8 @@
 use std::sync::{LazyLock, Mutex};
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::AgentCapabilities;

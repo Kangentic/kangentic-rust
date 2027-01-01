@@ -7,7 +7,7 @@ use std::path::Path;
 
 use kangentic_activity_tracking::TraceFiles;
 use kangentic_agent_common::files::Files;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use serde_json::{Value, json};
 
 use super::*;

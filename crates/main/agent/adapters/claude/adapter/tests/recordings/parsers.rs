@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 
 use indexmap::IndexMap;
-use kangentic_agent_claude::claude::file_change_tools::claude_file_change_tools;
 use kangentic_agent_claude::claude::model_display_name::*;
-use kangentic_agent_claude::claude::pasted_content::unwrap_pasted_content;
 use kangentic_agent_claude::claude::status_parser::*;
-use kangentic_agent_claude::claude::thinking_signature::*;
-use kangentic_agent_claude::claude::tool_result_tokens::*;
+use kangentic_agent_claude::claude::transcript::file_change_tools::claude_file_change_tools;
+use kangentic_agent_claude::claude::transcript::pasted_content::unwrap_pasted_content;
+use kangentic_agent_claude::claude::transcript::thinking_signature::*;
+use kangentic_agent_claude::claude::transcript::tool_result_tokens::*;
 use kangentic_shared_types::ModelAliasOption;
 use serde_json::{Value, json};
 

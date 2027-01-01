@@ -9,9 +9,9 @@ use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::platform::Platform;
-use kangentic_agent_mcp_http::context::{Answering, Picture};
-use kangentic_agent_mcp_http::project_resolver::ToolApp;
-use kangentic_agent_mcp_http::spawn_override_validation::AgentInventory;
+use kangentic_agent_mcp_http::request::context::{Answering, Picture};
+use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
+use kangentic_agent_mcp_http::tools::spawn_override_validation::AgentInventory;
 use kangentic_agent_mcp_http::{
     CallFacts, CommandContext, CommandResponse, RequestResolver, ToolError, ToolReports,
 };
@@ -20,7 +20,7 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
-use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfig, Number, OrUnknown, Project, Swimlane, SwimlaneRole, Task,

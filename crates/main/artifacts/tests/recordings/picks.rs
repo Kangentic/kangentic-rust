@@ -3,11 +3,11 @@
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use kangentic_artifacts::board_pick::{
+use kangentic_artifacts::canvas::board_pick::{
     PickBox, PickInput, ViewerPages, checked_pick_request, pick_board_element, pick_script, picked,
 };
 use kangentic_artifacts::error::Result;
-use kangentic_artifacts::live_page::PageFrame;
+use kangentic_artifacts::page::live_page::PageFrame;
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
 

@@ -2,7 +2,7 @@
 //! app's MCP server.
 //!
 //! The original runs its hooks as `node <script>`. Here one program of the app does that work, which
-//! [`AgentHook`](kangentic_agent_common::agent::hook_utils::AgentHook) names. So no hook and no
+//! [`AgentHook`](kangentic_agent_common::agent::hooks::hook_utils::AgentHook) names. So no hook and no
 //! [`kangentic_mcp_relay`] needs the user's node, and `mcpRelayState` with its wait has no counterpart: the
 //! answer would always be yes.
 

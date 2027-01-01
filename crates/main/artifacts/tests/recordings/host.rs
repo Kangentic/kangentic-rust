@@ -8,7 +8,7 @@ use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::host::HostArtifactFs;
 use kangentic_artifacts::files::{ArtifactCopySource, ArtifactFs, CopyStop};
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_transfer::HostCommandAccess;
+use kangentic_remote_hosts::files::host_transfer::HostCommandAccess;
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use kangentic_shared_types::ValueLocation;
 use serde_json::{Value, json};

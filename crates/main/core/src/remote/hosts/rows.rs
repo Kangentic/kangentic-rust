@@ -3,7 +3,7 @@
 use kangentic_database::{Stamps, SystemStamps};
 use kangentic_db_repositories::{RepositoryError, SshHostRepository};
 use kangentic_remote_hosts::error::{HostError, Result};
-use kangentic_remote_hosts::ssh_host_admin::HostRows;
+use kangentic_remote_hosts::ssh::ssh_host_admin::HostRows;
 use kangentic_shared_types::{SshHost, SshHostCreateInput};
 
 use crate::outside::Log;

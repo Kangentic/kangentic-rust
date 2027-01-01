@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use kangentic_agent_commands::app::TaskAgents;
 use kangentic_agent_core::project_context::{AppAgents, ProjectContext, task_agents};
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_shared_domain::sessions::RunGroup;
 use serde_json::{Value, json};
 

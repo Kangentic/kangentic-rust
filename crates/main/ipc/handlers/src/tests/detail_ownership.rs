@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
-use crate::task_detail_ownership::{DetailPages, PageEvent, TaskDetails};
+use crate::tasks::task_detail_ownership::{DetailPages, PageEvent, TaskDetails};
 
 #[derive(Clone, Deserialize)]
 struct Page {

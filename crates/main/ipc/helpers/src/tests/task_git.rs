@@ -8,18 +8,20 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
+use kangentic_agent_common::agent::cli::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_git_core::base_ref::BaseRef;
 use kangentic_git_core::error::{Cause, GitDirectoryMissingError, PlainError};
-use kangentic_git_core::fetch_throttle::{FetchFailureReason, FetchIfStaleOutcome, FetchedBranch};
-use kangentic_git_core::worktree_errors::{
+use kangentic_git_core::history::base_ref::BaseRef;
+use kangentic_git_core::process::fetch_throttle::{
+    FetchFailureReason, FetchIfStaleOutcome, FetchedBranch,
+};
+use kangentic_git_core::worktree::worktree_errors::{
     ProjectFolderMissingError, ScriptEnd, WorktreeSetupScriptError,
 };
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_git_worktrees::git_queue::{GitQueuePriority, GitWaitProgress};
-use kangentic_git_worktrees::spare_worktree::{SpareInputs, SpareProjectHooks};
+use kangentic_git_worktrees::create::spare_worktree::{SpareInputs, SpareProjectHooks};
+use kangentic_git_worktrees::git::git_queue::{GitQueuePriority, GitWaitProgress};
 use kangentic_git_worktrees::worktree_manager::{
     EnsureWorktreeResult, WorktreeCreateResult, WorktreeGitConfig, WorktreeSetup, WorktreeSkip,
 };
@@ -27,10 +29,10 @@ use kangentic_i18n::Locale;
 use kangentic_shared_types::{
     AppConfig, LaunchStartPath, SpawnWarningKind, Task, WorktreeSkipReason,
 };
-use kangentic_transition_engine::early_agent::{EarlyAgent, EarlyAgentHandle};
-use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
+use kangentic_transition_engine::spawn::early_agent::{EarlyAgent, EarlyAgentHandle};
+use kangentic_transition_engine::spawn::spawn_progress::{SpawnPhase, SpawnProgress};
 use kangentic_transition_engine_session_startup::StartupWorktrees;
-use kangentic_workflows::agent_app::{Background, Settings};
+use kangentic_workflows::agent::agent_app::{Background, Settings};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
@@ -39,25 +41,25 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
 use super::fake_disk::FakeDisk;
 use super::world::{FakeApp, World};
-use crate::app::Failure;
-use crate::default_base_branch::first_named;
-use crate::directory_occupant::{
-    Blocker, BranchCheckoutBlockedError, find_live_session_in_directory,
-};
-use crate::pending_conversation_expired::PendingConversationExpired;
-use crate::spawn_failure::{
+use crate::agents::spawn_failure::{
     LaunchReports, PreflightFailure, SpawnFailureStep, report_move_spawn_failure, spawn_failure_of,
 };
-use crate::task_git::notices::{SpawnNotices, SpawnWarning};
-use crate::task_git::outside::{
+use crate::app::Failure;
+use crate::projects::pending_conversation_expired::PendingConversationExpired;
+use crate::worktrees::default_base_branch::first_named;
+use crate::worktrees::directory_occupant::{
+    Blocker, BranchCheckoutBlockedError, find_live_session_in_directory,
+};
+use crate::worktrees::task_git::notices::{SpawnNotices, SpawnWarning};
+use crate::worktrees::task_git::outside::{
     Creation, EarlyStart, Held, LockRequest, OnFetchOutcome, OnProgress, OnWaitProgress,
     ProjectWorktrees, SpareClaims, SpareRequest, TakenSpare, TaskWorktrees, Told, Work,
 };
-use crate::task_git::system::BRIEF;
-use crate::task_git::{
+use crate::worktrees::task_git::system::BRIEF;
+use crate::worktrees::task_git::{
     CheckoutOptions, EnsureOptions, InitScriptMode, LaunchEarly, SharedTask, Spares, TaskGit,
 };
-use crate::worktree_setup_error::WorktreeSetupError;
+use crate::worktrees::worktree_setup_error::WorktreeSetupError;
 use kangentic_port_fixtures::Log;
 
 const TASK: &str = "task-1234567890";

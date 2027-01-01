@@ -6,15 +6,15 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
-use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
+use kangentic_agent_common::agent::prompt::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{Failure, FixedTags, Reports};
-use kangentic_automations::turn_app::{AgentSessions, TurnQuery, TurnTranscripts};
+use kangentic_automations::turn_end::turn_app::{AgentSessions, TurnQuery, TurnTranscripts};
 use kangentic_automations::turn_end::{CarriedTurns, RecapTurns, TurnReader, TypedMessages};
 use kangentic_database::project_in_memory;
 use kangentic_db_repositories::{SessionRepository, typed_message_key};
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_types::Session;
 use kangentic_transition_engine_session_startup::{StartupTurns, StartupWorkflows, TurnRecords};
 use kangentic_workflows::WorkflowError;

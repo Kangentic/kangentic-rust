@@ -15,8 +15,8 @@ use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_config::databases::OpenStep;
 use kangentic_database::DatabaseKind;
-use kangentic_diagnostics::crash_capture::MainFailure;
-use kangentic_diagnostics::stream_error::is_benign_stream_write_error;
+use kangentic_diagnostics::crashes::crash_capture::MainFailure;
+use kangentic_diagnostics::crashes::stream_error::is_benign_stream_write_error;
 
 use crate::quit::ShutdownFlag;
 

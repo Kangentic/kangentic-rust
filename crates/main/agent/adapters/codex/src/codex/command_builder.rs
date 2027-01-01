@@ -6,10 +6,10 @@
 //! Codex first.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, cli_path_for_target};
-use kangentic_agent_common::agent::hook_utils::AgentHook;
-use kangentic_agent_common::agent::mcp_relay_env::KANGENTIC_MCP_TOKEN_ENV;
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, cli_path_for_target};
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::mcp_relay_env::KANGENTIC_MCP_TOKEN_ENV;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookCopyError, copy_wsl_hook_script_into, prepare_wsl_hook_transport, wsl_reaches_loopback,
 };
 use kangentic_agent_common::shared::paths::{is_unix_like_shell, quote_arg, quote_multiline_arg};

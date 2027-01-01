@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use kangentic_agent_mcp_http::answer_searches::{AnswerSearchEvent, AnswerSearches};
+use kangentic_agent_mcp_http::tools::answer_searches::{AnswerSearchEvent, AnswerSearches};
 
 /// `watchAnswerSearches`
 pub trait AnswerTraces: Send + Sync {

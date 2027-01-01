@@ -11,15 +11,15 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_accounts::folder::{
+use kangentic_accounts::homes::folder::{
     AccountFolderReport, AccountFolders, FolderDisk, FolderError, ProvisionInput, WritePrivateJson,
 };
-use kangentic_accounts::login_watch::Watching;
+use kangentic_accounts::login::login_watch::Watching;
+use kangentic_accounts::moves::session_move::RestartOutcome;
 use kangentic_accounts::service::AccountAdapter;
-use kangentic_accounts::session_move::RestartOutcome;
 use kangentic_activity_tracking::OpenWork;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::utility_process::off_main_pty::{
@@ -38,13 +38,15 @@ use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_config::outside::{Later, OpenReads, SafeWrite};
 use kangentic_database::Stamps;
 use kangentic_db_repositories::AgentAccountRepository;
+use kangentic_ipc_helpers::agents::idle_restart::SettingsRestart;
 use kangentic_ipc_helpers::app::SessionPathContext;
-use kangentic_ipc_helpers::idle_restart::SettingsRestart;
 use kangentic_pty_host::scheduling_gap::{GapMark, GapSource, SchedulingGap};
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::AccountHome;
 use kangentic_pty_sessions::typing::safe_point::SafePointReader;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ActivityState, ActivityStatsSnapshot, AgentAccountsConfig, RateLimitWindow, Session,
@@ -61,7 +63,7 @@ use crate::accounts::{
     AccountSettings, AgentMove, AgentRestarts, KeyFilePicker, TaskRestarts,
 };
 use crate::app::{Background, Failure, Sessions};
-use crate::session_reconcile::RestartRequest;
+use crate::sessions::session_reconcile::RestartRequest;
 
 type OnChange = Arc<dyn Fn() + Send + Sync>;
 

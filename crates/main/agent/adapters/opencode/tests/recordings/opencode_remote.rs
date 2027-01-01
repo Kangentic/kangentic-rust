@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecCommand, ExecError};
 use kangentic_agent_opencode::opencode::*;
 use kangentic_agent_opencode::store::TimeWindow;

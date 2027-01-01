@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_ipc_helpers::hide_project::ProjectWork;
+use kangentic_ipc_helpers::projects::hide_project::ProjectWork;
 use kangentic_shared_types::{
     Project, ProjectMoveProgress, ProjectRelocateMode, ProjectRelocateOptions,
 };
@@ -18,11 +18,11 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::sessions::{FakeTasks, Signals};
 use super::world::FakeApp;
 use crate::app::{Failure, OpenProject};
-use crate::directory_move::{CopyProgress, MovedBy};
-use crate::project_relocate::{
+use crate::projects::directory_move::{CopyProgress, MovedBy};
+use crate::projects::project_relocate::{
     ProjectRelocation, RelocatedAgents, RelocatedFolders, RelocatingApp,
 };
-use crate::session_resume_controllers::{ResumeInFlight, ResumesInFlight};
+use crate::sessions::session_resume_controllers::{ResumeInFlight, ResumesInFlight};
 
 impl ProjectWork for FakeApp {
     fn pause_workflows<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, ()> {
@@ -313,7 +313,7 @@ fn a_shell_that_is_ready_has_ended_before_the_folder_moves() {
         mode: Some(ProjectRelocateMode::Move),
     };
     let moving = async move { drop(relocation.relocate("p", "/p2", options).await.unwrap()) };
-    kangentic_workflows::agent_app::Background::spawn(&*bench, Box::pin(moving));
+    kangentic_workflows::agent::agent_app::Background::spawn(&*bench, Box::pin(moving));
     bench.settle();
     let has = |events: &[Value], name: &str| events.iter().any(|event| event[0] == name);
     let before = bench.events();

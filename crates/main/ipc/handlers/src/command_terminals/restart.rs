@@ -6,9 +6,9 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared};
-use kangentic_accounts::session_move::RestartOutcome;
-use kangentic_ipc_helpers::program_update_sessions::EndedRestart;
-use kangentic_remote_hosts::program_update::Restartability;
+use kangentic_accounts::moves::session_move::RestartOutcome;
+use kangentic_ipc_helpers::agents::program_update_sessions::EndedRestart;
+use kangentic_remote_hosts::hosting::program_update::Restartability;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{

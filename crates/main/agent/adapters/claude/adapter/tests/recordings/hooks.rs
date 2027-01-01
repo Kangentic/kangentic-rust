@@ -2,12 +2,12 @@
 
 use std::io::ErrorKind;
 
-use kangentic_agent_claude::claude::browser_servers::ClaudeBrowserServers;
-use kangentic_agent_claude::claude::hook_manager::*;
-use kangentic_agent_claude::claude::plan_tool_approval::*;
+use kangentic_agent_claude::claude::launch::browser_servers::ClaudeBrowserServers;
+use kangentic_agent_claude::claude::launch::hook_manager::*;
+use kangentic_agent_claude::claude::plan::plan_tool_approval::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::browser_policy_hook::McpServerDescription;
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::browser_policy_hook::McpServerDescription;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_shared_types::EventType;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};

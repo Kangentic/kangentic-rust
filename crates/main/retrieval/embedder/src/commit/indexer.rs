@@ -8,11 +8,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use kangentic_retrieval_index::branch_git::{read_indexed_head, write_indexed_head};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::corpora::IndexCorpus;
 use kangentic_retrieval_index::retrieval_service::CommitSweepResult;
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
 use kangentic_retrieval_index::store::RetrievalStore;
-use kangentic_retrieval_index::timed_slices::PreparedWrite;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::timed_slices::PreparedWrite;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use rusqlite::{Connection, OptionalExtension, params};

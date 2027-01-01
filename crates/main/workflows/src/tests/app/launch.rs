@@ -12,7 +12,7 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, poll_fn};
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot};
 use kangentic_agent_launch::launch::{
     ConversationResume, FreshAgentSessionId, ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts,
     can_be_workflow_agent,
@@ -27,13 +27,13 @@ use serde_json::{Value, json};
 use super::FakeApp;
 use super::turns::Turns;
 use crate::WorkflowError;
-use crate::agent_app::{
+use crate::agent::agent_app::{
     AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage,
     Background, BuiltCommand, Folders, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection,
     McpServer, Messages, OffTaskAgentTurns, PromptLaunch, Settings, SpawnCli, Spending,
 };
 use crate::error::Result;
-use crate::turn_app::HungTurn;
+use crate::turn::turn_app::HungTurn;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

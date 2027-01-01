@@ -74,7 +74,7 @@ Files are in `crates/renderer/components/settings/panel/src/settings/`.
 | Permission modes and the flags of each | the agent's crate in `crates/main/agent/adapters/` | the agent's concept in integrations/agents/ (Permission Modes) |
 | Models and efforts it finds | the same | integrations/agents/adapter-types.md |
 | First output, exit sequence, place of the session file | the same | integrations/agents/adapter-interface.md (a table for each) |
-| Cleaning of a transcript | the same, and `crates/main/agent/common/src/agent/handoff.rs` | integrations/agents/handoff.md |
+| Cleaning of a transcript | the same, and `crates/main/agent/common/src/agent/prompt/handoff.rs` | integrations/agents/handoff.md |
 
 ## Templates
 
@@ -105,8 +105,8 @@ A change of one of these can make a sentence wrong that no count finds. Read the
 | Source | What the doc tells of it |
 |--------|--------------------------|
 | `crates/main/transition-engine/engine/src/transition_engine.rs` and the folder beside it | How a move starts, keeps or ends an agent: architecture/automations/transition-engine.md, architecture/system-overview.md |
-| `crates/main/transition-engine/engine/src/injection_plan.rs`, `terminal_submit_scheduler.rs` | Which command comes first, and how it is typed: architecture/automations/command-injection.md |
-| `crates/main/transition-engine/engine/src/session_lifecycle.rs`, `crates/main/pty/sessions/src/manager.rs` | architecture/sessions/, architecture/system-overview.md |
+| `crates/main/transition-engine/engine/src/messages/injection_plan.rs`, `terminal_submit_scheduler.rs` | Which command comes first, and how it is typed: architecture/automations/command-injection.md |
+| `crates/main/transition-engine/engine/src/sessions/session_lifecycle.rs`, `crates/main/pty/sessions/src/manager.rs` | architecture/sessions/, architecture/system-overview.md |
 | `crates/main/pty/lifecycle/src/spawn/shell_resolver.rs` | The order shells are tried in: platforms/shells-and-paths.md |
 | `crates/main/git/worktrees/src/worktree_manager.rs` | architecture/worktrees/worktree-lifecycle.md and worktree-creation.md |
 | `crates/main/config/src/config/manager.rs` | What a project overrides: settings/cascade.md |

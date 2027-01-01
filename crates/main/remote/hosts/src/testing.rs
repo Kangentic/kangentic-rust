@@ -21,8 +21,8 @@ use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 
 use crate::error::{HostError, Result};
-use crate::host_files::HostFiles;
-use crate::host_transfer::{HostAccess, HostCommandAccess};
+use crate::files::host_files::HostFiles;
+use crate::files::host_transfer::{HostAccess, HostCommandAccess};
 use crate::lock;
 use crate::report::{ReportSource, Reporter};
 

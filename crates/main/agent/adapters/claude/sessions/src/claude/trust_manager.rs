@@ -9,14 +9,14 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::claude_json_lock::{
+use kangentic_agent_claude::claude::diff_panel::apply_diff_panel_closed;
+use kangentic_agent_claude::claude::launch::claude_json_lock::{
     ClaudeJsonLock, ClaudeJsonLockError, claude_json_path,
 };
-use kangentic_agent_claude::claude::diff_panel::apply_diff_panel_closed;
 use kangentic_agent_claude::claude::physical_path::physical_path;
 use kangentic_agent_claude::claude::repository_root::claude_repository_root;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_path_for_target};
 use kangentic_agent_common::files::{SystemFiles, is_not_found, write_with};
 use kangentic_agent_common::shared::paths::to_forward_slash;
 use kangentic_agent_launch::folders::{

@@ -12,7 +12,7 @@ use kangentic_devtools::server::app::{InspectedSessions, SessionDimensions, Sess
 use kangentic_devtools::terminal::composed_width_sampler::{
     ComposedSampleDimensions, ComposedSampleSource,
 };
-use kangentic_diagnostics::round_trip_probe::HostRoundTripReading;
+use kangentic_diagnostics::lag::round_trip_probe::HostRoundTripReading;
 use kangentic_pty_host::client::transport::{HostTransport, RequestOptions};
 use kangentic_pty_host::host_transport::UtilityHostTransport;
 use kangentic_pty_host::protocol::{HostProcessInfo, HostRequest, WriteOrigin};

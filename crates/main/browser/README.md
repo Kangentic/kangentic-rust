@@ -6,6 +6,6 @@
 - `sessions` knows whose pane it is, what an agent may do in it, and keeps its cookies, downloads and crashes.
 - `cdp` drives a page: it clicks, types, reads and takes pictures for the agent's browser tools.
 
-A tool that touches a page goes through `with_guest` in `sessions/src/pane_driver.rs`, which checks the rights and shows the user that an agent is at work.
+A tool that touches a page goes through `with_guest` in `sessions/src/drive/pane_driver.rs`, which checks the rights and shows the user that an agent is at work.
 
 More: [Embedded browser](../../../docs/architecture/embedded-browser/index.md) and [Chromium](../../../docs/platforms/chromium.md).

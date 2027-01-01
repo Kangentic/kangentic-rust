@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_common::js_regex::{JsRegex, escape};
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::conversation::{

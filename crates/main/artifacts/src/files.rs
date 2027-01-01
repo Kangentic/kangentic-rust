@@ -17,6 +17,7 @@ use kangentic_app_access::PartError;
 
 pub mod host;
 pub mod local;
+pub mod source_files;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

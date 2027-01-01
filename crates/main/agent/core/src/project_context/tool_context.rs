@@ -10,14 +10,14 @@ use kangentic_agent_commands::{
     COMMANDS, ColumnChoice, CommandError, column_with_agent_state, resolve_column, resolve_task,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_mcp_http::context::{Answering, CallFacts, CommandContext};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::request::context::{Answering, CallFacts, CommandContext};
 use kangentic_app_access::Projects;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
-use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_shared_types::{Project, Swimlane, Task};
 use rusqlite::Connection;
 use serde_json::{Map, Value};

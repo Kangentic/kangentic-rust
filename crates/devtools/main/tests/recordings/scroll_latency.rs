@@ -21,7 +21,7 @@ use kangentic_devtools::scroll_latency::report::{
 use kangentic_devtools::scroll_latency::{
     HostDiagnostics, HostError, ProcessorTimes, ScrollLatencyParts,
 };
-use kangentic_diagnostics::round_trip_probe::HostRoundTripReading;
+use kangentic_diagnostics::lag::round_trip_probe::HostRoundTripReading;
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
 

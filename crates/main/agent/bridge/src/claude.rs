@@ -7,9 +7,9 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{ActivitySource, SessionParser};
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::background_sessions::claude_confirms_background_move;
+use kangentic_agent_claude::claude::background::background_sessions::claude_confirms_background_move;
 use kangentic_agent_claude::claude::status_parser::{parse_session_start, parse_status};
-use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptQuery;
+use kangentic_agent_claude::claude::transcript::transcript_locator::ClaudeTranscriptQuery;
 use kangentic_agent_claude_sessions::claude::ClaudeAdapter;
 use kangentic_agent_claude_sessions::claude::history_view::{
     CLAUDE_HISTORY_TOGGLE_KEYS, CLAUDE_HISTORY_WRITE_OUT_KEYS, is_claude_history_view_showing,
@@ -18,8 +18,8 @@ use kangentic_agent_claude_sessions::claude::permission_rejection_transcript::re
 use kangentic_agent_claude_sessions::claude::session_history_parser::{
     locate_claude_session_history, parse_claude_session_history,
 };
-use kangentic_agent_common::agent::cli_target::place_from_stored;
-use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
+use kangentic_agent_common::agent::cli::cli_target::place_from_stored;
+use kangentic_agent_common::agent::hooks::hook_utils::parse_bridge_event_line;
 use kangentic_agent_launch::conversation::session_start_of_line;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_host::core::agent::{HistoryView, TerminalAgent};

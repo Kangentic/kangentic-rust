@@ -8,11 +8,11 @@ use futures_util::future::{Either, select};
 use kangentic_activity_tracking::Timers;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 
 use super::{TurnOfSession, TurnReader};
-use crate::started::{Started, sleep};
-use crate::turn_app::AgentSessions;
+use crate::runner::started::{Started, sleep};
+use crate::turn_end::turn_app::AgentSessions;
 
 /// `OWNER_TURN_READ_TIMEOUT_MS`: how long the answer may take. After it, the turn counts as the agent's own.
 pub const OWNER_TURN_READ_TIMEOUT_MS: f64 = 2_000.0;

@@ -5,20 +5,20 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::cli_target::{CliPlace, place_of_record};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, place_of_record};
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
-use kangentic_ipc_helpers::command_terminal_background_session::{
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_helpers::cleanup::task_cleanup::{ReapOptions, TaskCleanup};
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::{
     EndedCommandTerminal, EndedCommandTerminals,
 };
-use kangentic_ipc_helpers::command_terminal_browser::TerminalStarts;
-use kangentic_ipc_helpers::command_terminal_history::TerminalHistoryApp;
-use kangentic_ipc_helpers::command_terminal_leftovers::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalStarts;
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::TerminalHistoryApp;
+use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftovers, LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold,
     RespawnOutcome,
 };
-use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
-use kangentic_ipc_helpers::task_cleanup::{ReapOptions, TaskCleanup};
 use kangentic_pty_sessions::reports::task_reap;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{CommandTerminalHistorySearchResult, Session, SessionStatus, ipc};

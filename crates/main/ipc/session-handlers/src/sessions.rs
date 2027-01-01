@@ -42,11 +42,11 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
-use kangentic_ipc_helpers::task_profile::BoardProfileList;
+use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
 use kangentic_pty_sessions::events::{EventKind, Events, ManagerEvent, Subscription};
-use kangentic_retrieval_index::calls::RetrievalCalls;
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_workflows::agent_app::Settings;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
+use kangentic_workflows::agent::agent_app::Settings;
 
 use crate::app::{
     AppState, Background, FixedTags, ProjectRepos, Reports, TaskLocks, TaskWriteAnnouncer,

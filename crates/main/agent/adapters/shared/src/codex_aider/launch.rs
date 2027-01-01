@@ -2,8 +2,8 @@
 //! Aider and Codex read them.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_print::CliPrintError;
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_print::CliPrintError;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_shared_types::{
     Activity, AgentCallUsage, PermissionMode, SessionEvent, SessionUsagePatch, TranscriptEntry,

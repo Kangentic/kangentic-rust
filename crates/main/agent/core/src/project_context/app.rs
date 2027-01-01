@@ -12,19 +12,19 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_access::{Announcements, PartError, Projects, Settings};
 use kangentic_artifacts::outside::TaskLocks;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PriorityLevelLookup, PrunedReferences, Values};
-use kangentic_ipc_helpers::task_delete::TaskArtifacts;
+use kangentic_ipc_helpers::cleanup::task_delete::TaskArtifacts;
 use kangentic_pr::linking::PrLinkRequest;
-use kangentic_remote_hosts::host_transfer::HostAccessLookup;
-use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
-use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_remote_hosts::files::host_transfer::HostAccessLookup;
+use kangentic_remote_hosts::hosting::port_forward_plan::PortForwardPlan;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, GitTaskChangesResult,
     PrLinkResult, Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskSetRuntimeOverrideResult,
 };
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 
 use super::ContextError;
 use super::commands::ToolCommands;

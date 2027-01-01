@@ -29,17 +29,17 @@ use kangentic_devtools_screens::messages::{
 use kangentic_devtools_screens::worker::{
     self as messages, BuildGraphNow, PurgeCorpora, RecordTurns,
 };
-use kangentic_diagnostics::host_memory::HostMemory;
+use kangentic_diagnostics::memory::host_memory::HostMemory;
 use kangentic_ipc_handlers::app::{Failure, OpenProject as _};
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_retrieval_embedder::embedder::CentralEmbedEngine;
-use kangentic_retrieval_index::calls::{CallTimeout, RetrievalRequest, call};
-use kangentic_retrieval_index::corpora::IndexCorpus;
 use kangentic_retrieval_index::remote_targets::RemoteTargets;
-use kangentic_retrieval_index::retrieval_client::RetrievalClient;
 use kangentic_retrieval_index::retrieval_service::{EmbedEngine, RetrievalService};
 use kangentic_retrieval_index::retrieval_service::{IndexSweep, IndexSweepSteps};
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
+use kangentic_retrieval_index::worker::calls::{CallTimeout, RetrievalRequest, call};
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;
 use kangentic_shared_types::Project;
 use kangentic_window_api::messages::dev::SeedKnowledgeGraphDemo;
 use kangentic_workflows::Workflows;

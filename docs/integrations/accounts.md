@@ -13,12 +13,12 @@ sources:
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/accounts.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/command_builder.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/startup_failure.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/plan_carry.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript_carry.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/home_transcript.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/plan/plan_carry.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript/transcript_carry.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript/home_transcript.rs
     title: where one Claude home holds a conversation's transcript
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/tool_results_written.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/auto_memory_folder.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/launch/auto_memory_folder.rs
   - resource: crates/main/agent/adapters/codex/src/codex/accounts.rs
   - resource: crates/main/agent/adapters/codex/src/codex/rate_limits.rs
   - resource: crates/main/agent/adapters/gemini/src/gemini/accounts.rs
@@ -81,7 +81,7 @@ a copy there (see below).
 | `.claude.json` | Rebuilt from the home's file with the login, the install ids and the caches left out, and each folder's trust merged. A server or approval changed on the account is replaced, and reported. A folder Kangentic made (a task worktree, a dev preview project) that the home no longer holds is dropped from the account too. The app trusts such a folder in the home before any account spawns there, so its absence means its removal dropped it ([Claude Code](agents/claude-code.md#removed-worktree-entries)). Before this, every account kept its own copy of thousands of them, and a sweep of one file was refilled from the other. |
 | The login, `sessions/`, caches and logs | The account's own. Never shared. |
 
-`provision` (`crates/main/accounts/src/folder.rs`) makes and refreshes it, before every spawn on that
+`provision` (`crates/main/accounts/src/homes/folder.rs`) makes and refreshes it, before every spawn on that
 account. The rules it holds:
 
 - The agent's home is a parameter, never computed inside. Under test it refuses the real home.
@@ -300,7 +300,7 @@ home. A session on a folder account runs with the CLI's home variable naming tha
 terminal keeps it, so an app started from that terminal (`npx kangentic`, `npm start`) inherits
 it. Before 0.74.0 dropped it, account #1 then read the folder account's login, and its Sign in, its sessions and every CLI run
 with no env of its own went to that folder (Sentry DESKTOP-4R). So at boot, before anything starts a
-child, `drop_account_homes` (`crates/main/accounts/src/inherited_home.rs`) removes each folder adapter's
+child, `drop_account_homes` (`crates/main/accounts/src/homes/inherited_home.rs`) removes each folder adapter's
 `home_env_vars` whose absolute value is inside `<configDir>/accounts/`, by real path or as written,
 and logs the variable's name. Codex's `CODEX_HOME` is covered the same way. Only the instance's own
 `configDir` is checked, so a `/preview` started from an account session's terminal, whose data
@@ -437,7 +437,7 @@ agent that reports no usage sets no mode and drops only its own pick. Under Manu
 Switch to moves the account to the top of the saved order, as before. The Order row draws nothing
 for a pick: the account shows as the Active top row.
 Saving the accounts settings (Order or the auto-switch switch) pushes `accounts:changed`
-(`crates/main/accounts/src/config_changed.rs`), so the tab lists again once the write has landed. Lists overlap, because each one detects every
+(`crates/main/accounts/src/service/config_changed.rs`), so the tab lists again once the write has landed. Lists overlap, because each one detects every
 agent's CLI, so the store applies only the answer to its latest request.
 That holds for an agent that reports usage. One that reports none has no reset to sort by, so its
 list is always the saved order (`follows_order_mode` in `order_follow.rs`), and a drag or Switch
@@ -484,7 +484,7 @@ new week while the new leader's last days run out unused. On 2026-11-24 two task
 for 8 and 11 minutes, until they were paused, and an app that stays up for days had nothing else to
 move them.
 
-`AutomaticOrderFollower` (`crates/main/accounts/src/order_follow.rs`) compares the agent's top account with room
+`AutomaticOrderFollower` (`crates/main/accounts/src/moves/order_follow.rs`) compares the agent's top account with room
 (`top_account_with_room`, never the first row, so a full account is never the target) with the one it
 last saw. It looks after each usage read and each pass of the refresher (`on_read_settled`), the pass
 its reset timer starts 30 seconds after a window resets included, and after the accounts settings
@@ -498,7 +498,7 @@ back to Automatic, asks too; startup recovery already put its sessions on the to
 is normally a no-op. Manual moves nothing. An agent that reports no usage, or whose conversations
 stay on their account, moves nothing.
 
-`SessionAccountMover` (`crates/main/accounts/src/session_move.rs`) moves each waiting session at its first safe
+`SessionAccountMover` (`crates/main/accounts/src/moves/session_move.rs`) moves each waiting session at its first safe
 point, one at a time, for the follower and Switch to alike. A newer target replaces the one a
 session waited for, and a session found on its target, or on another row of the same login, no
 longer waits. A session the usage-limit continuation holds is left to it. A safe point is:
@@ -571,7 +571,7 @@ Every move tells the agent which account it now runs on (task #1248): the mover'
 continuation's and the per-task switch's, idle moves included for an agent that can be told as it
 starts (the one gap is below). Before this, a session heard only
 `Continue.`, or nothing when idle, and one found out from failed Artifact publishes against a canvas
-its old account held. `account_move_notice` (`crates/main/accounts/src/move_notice.rs`) names the account as Settings >
+its old account held. `account_move_notice` (`crates/main/accounts/src/moves/move_notice.rs`) names the account as Settings >
 Accounts does, says that artifacts and connectors made under the previous account cannot be reached,
 and names `kangentic_switch_account` as the way back.
 
@@ -779,7 +779,7 @@ from 2.1.312 and from 2.1.345, which is newer than 2.1.319, so an old CLI does n
 Two calls to `accounts:refreshUsage` that overlap, as a tab that mounts twice sends, share one
 in-flight batch of sign-in and usage reads instead of running each CLI twice.
 
-**A full window holds until its reset** (`keep_full_windows`, `crates/main/accounts/src/order.rs`). Both writers of a
+**A full window holds until its reset** (`keep_full_windows`, `crates/main/accounts/src/moves/order.rs`). Both writers of a
 row apply it: a live report (`record_usage`) and an idle read (`refresh_usage`). A report that would
 lower a stored 100 is dropped while that window's reset is ahead, unless the report names a later
 reset, which is the next window. The two may round the reset apart by up to 10 minutes
@@ -842,7 +842,7 @@ twice and the login the home held before listed nowhere.
 **One login is its email and organization.** `claude auth status` reports `email` and `orgId`, and
 the home's state file records `oauthAccount.emailAddress` and `organizationUuid`. Two identities name
 one login when the emails match ignoring case and the org ids match where both are known
-(`same_login`, `crates/main/accounts/src/identity.rs`), so one email in two organizations is two accounts, and a row
+(`same_login`, `crates/main/accounts/src/login/identity.rs`), so one email in two organizations is two accounts, and a row
 stored before org ids still matches its own login.
 
 **A row never silently becomes another login.** Every sign-in read goes through `decide_identity`,
@@ -1026,7 +1026,7 @@ move there would rename an item rather than a file, which nothing has measured.
 ## At a usage limit
 
 With `autoSwitchAtLimit` on, a task's session that reaches its account's limit continues on the
-next account (`crates/main/accounts/src/continuation.rs`). A failed turn triggers it when two facts hold together:
+next account (`crates/main/accounts/src/moves/continuation.rs`). A failed turn triggers it when two facts hold together:
 
 1. The turn failed, and the adapter reads the failure as a usage limit.
 2. A read of that account, made then, shows it has no room.

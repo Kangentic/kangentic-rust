@@ -3,7 +3,7 @@
 use std::sync::{Arc, LazyLock};
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_types::AgentCapabilities;
 

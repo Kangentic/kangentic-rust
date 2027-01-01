@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use futures_util::future::{Either, select};
 use kangentic_automations::app::Failure;
-use kangentic_git_worktrees::local_only_commits::LocalBranch;
-use kangentic_git_worktrees::remote_worktree::worktree_owner_of;
+use kangentic_git_worktrees::git::local_only_commits::LocalBranch;
+use kangentic_git_worktrees::git::remote_worktree::worktree_owner_of;
 use kangentic_protocol::wire::messages::CapabilityErrorCode;
 use kangentic_protocol::wire::payloads::{MoveTaskRequest, UnsavedWorkRefusal};
 use kangentic_shared_domain::js::first_units;

@@ -11,15 +11,15 @@ use std::sync::{Arc, Mutex};
 use board::Data;
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_database::{SystemStamps, open_project};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::corpora::CONVERSATION_CORPUS;
-use kangentic_retrieval_index::memory_search::{
+use kangentic_retrieval_index::search::corpora::CONVERSATION_CORPUS;
+use kangentic_retrieval_index::search::memory_search::{
     ConversationSearch, ProjectRef, TranscriptSearchHit, search_conversation_memory,
 };
-use kangentic_retrieval_index::query_text::escape_fts_match_query;
+use kangentic_retrieval_index::search::query_text::escape_fts_match_query;
 use kangentic_retrieval_index::store::RetrievalStore;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::vec::load_vec_extension;
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef, LexicalHit};
-use kangentic_retrieval_index::vec::load_vec_extension;
 use kangentic_speed_kit::{Counted, Speed};
 use rusqlite::Connection;
 use serde::Deserialize;

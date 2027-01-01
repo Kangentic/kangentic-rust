@@ -5,15 +5,15 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_git_worktrees::Worktrees;
-use kangentic_git_worktrees::git_queue::GitQueuePriority;
-use kangentic_git_worktrees::remote_worktree::worktree_owner_of;
-use kangentic_git_worktrees::worktree_removal::{
+use kangentic_git_worktrees::git::git_queue::GitQueuePriority;
+use kangentic_git_worktrees::git::remote_worktree::worktree_owner_of;
+use kangentic_git_worktrees::removal::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
 };
-use kangentic_ipc_helpers::session_folders::remove_session_folders;
-use kangentic_ipc_helpers::task_cleanup::outside::{ReapCaller, WorktreeRemover};
-use kangentic_ipc_helpers::task_cleanup::{ReapOptions, TaskCleanup};
-use kangentic_ipc_helpers::task_git::outside::{Held, LockRequest, TaskWorktrees};
+use kangentic_ipc_helpers::cleanup::session_folders::remove_session_folders;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{ReapCaller, WorktreeRemover};
+use kangentic_ipc_helpers::cleanup::task_cleanup::{ReapOptions, TaskCleanup};
+use kangentic_ipc_helpers::worktrees::task_git::outside::{Held, LockRequest, TaskWorktrees};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Task;

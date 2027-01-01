@@ -17,7 +17,7 @@ sources:
   - resource: crates/main/pty/output/src/buffer/manager.rs
     title: own_output_start
   - resource: crates/main/ipc/session-handlers/src/sessions/failed_launch.rs
-  - resource: crates/main/ipc/helpers/src/resume_miss.rs
+  - resource: crates/main/ipc/helpers/src/agents/resume_miss.rs
   - resource: crates/main/pty/host/src/processes/dead_root_orphans.rs
   - resource: crates/main/pty/host/src/system_terminals/conpty.rs
   - resource: scripts/probe-claude-exit-paths.js
@@ -430,7 +430,7 @@ and its pause is under way, so a restore leaves it alone.
 prompt never came back, is reported at the ceiling and left running. An adapter with no start signal is
 neither judged nor reported there. A host agent that exits after it ran keeps a `running` row, since only
 the sweep notices that. The program on the host can list its processes, but no such request is sent to a
-host (`request_route` in `crates/main/remote/hosts/src/host_routes.rs`), and the watcher keys every session
+host (`request_route` in `crates/main/remote/hosts/src/hosting/host_routes.rs`), and the watcher keys every session
 on a local root pid. A list per host, held while the link is down, is what would let the two-observation
 rule judge a host session.
 
@@ -649,7 +649,7 @@ enters no alt screen and fires no SessionStart hook. That is what this sweep rep
 undelivered (DESKTOP-2E).
 
 So `classify_launch_output` reads the CLI's own words for a resuming launch (`names_missing_conversation` of the
-adapter, class `conversation_missing`), and `crates/main/ipc/helpers/src/resume_miss.rs` marks that record once
+adapter, class `conversation_missing`), and `crates/main/ipc/helpers/src/agents/resume_miss.rs` marks that record once
 the pause lands. It needs no mark on any earlier record, which is what makes it work for rows 0.54.0 paused. The
 rest is the path above: `assess_resume_conversation_with_evidence` answers never started and the retry starts fresh. The
 prompt is on the oldest record of the lineage, the fresh launch, so `owed_prompt_of` reads it from there. A

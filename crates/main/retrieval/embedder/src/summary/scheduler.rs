@@ -13,10 +13,10 @@ use std::time::Duration;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::clock::Clock;
 use kangentic_retrieval_index::app::Caught;
-use kangentic_retrieval_index::calls::CallError;
 use kangentic_retrieval_index::retrieval_service::{
     CreateSummaryScheduler, SummaryScheduler, SummarySchedulerStatus, SummaryWork,
 };
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_types::{KnowledgeGraphSummaryCountsState, Number};
 use tokio::runtime::Handle;
 

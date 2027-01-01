@@ -11,7 +11,7 @@ use kangentic_agent_antigravity::antigravity::data_paths::AntigravityData;
 use kangentic_agent_antigravity::antigravity::{AntigravityAdapter, OpenAnswerError};
 use kangentic_agent_antigravity::spawn::AnswerOptions;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_agent_launch::conversation::TranscriptPageRead;

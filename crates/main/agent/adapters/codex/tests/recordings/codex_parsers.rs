@@ -15,7 +15,7 @@ use kangentic_agent_codex::codex::rate_limits::parse_codex_rate_limits;
 use kangentic_agent_codex::codex::startup_failure::*;
 use kangentic_agent_codex::launch::SettingsChangeSpec;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{Number, StartupScreenFacts};

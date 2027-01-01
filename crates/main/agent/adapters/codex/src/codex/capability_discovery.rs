@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, CliTargets};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, CliTargets};
 use kangentic_agent_launch::conversation::{
     MostRecentDirs, SESSION_SCAN_HEAD_BYTES, list_most_recent_dirs, list_most_recent_files,
     parse_jsonl_records, read_head_bytes,

@@ -9,12 +9,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::config_changed::AccountsConfigChanges;
-use kangentic_accounts::folder::{AccountFolders, FolderHost, WritePrivateJson};
+use kangentic_accounts::homes::folder::{AccountFolders, FolderHost, WritePrivateJson};
 use kangentic_accounts::login::LoginMachine;
-use kangentic_accounts::login_watch::watch_on_main;
+use kangentic_accounts::login::login_watch::watch_on_main;
+use kangentic_accounts::moves::session_move::RestartOutcome;
 use kangentic_accounts::report::AccountReports;
-use kangentic_accounts::session_move::RestartOutcome;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_activity_tracking::OpenWork;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;

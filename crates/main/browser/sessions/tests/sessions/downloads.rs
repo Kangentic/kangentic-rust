@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use kangentic_browser_pane::PermissionKind;
-use kangentic_browser_sessions::downloads::{DownloadDisk, DownloadWindow};
-use kangentic_browser_sessions::guest_policy::GuestPolicy;
+use kangentic_browser_sessions::pane::downloads::{DownloadDisk, DownloadWindow};
+use kangentic_browser_sessions::pane::guest_policy::GuestPolicy;
 use kangentic_shared_types::{BrowserDownloadDone, BrowserDownloadDoneState};
 
 pub struct FakeDisk {

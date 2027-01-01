@@ -13,6 +13,7 @@ pub mod move_ends_agent;
 pub mod outside;
 pub mod parts_in_app;
 mod start;
+pub mod task_move_controllers;
 
 use std::cell::{Cell, RefCell};
 use std::error::Error;
@@ -27,37 +28,37 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_automations::app::AutomationNotices;
 use kangentic_automations::held_messages::HeldMessages;
-use kangentic_automations::turn_app::{InjectionVerifiers, RowMove, RowMoves};
+use kangentic_automations::turn_end::turn_app::{InjectionVerifiers, RowMove, RowMoves};
 use kangentic_automations::turn_end::{AgentMessages, TurnEndPasses};
 use kangentic_automations::{
     AbortController, AutomationFailureNotices, FailureWindow, SentMessageRuns, StoppedMarks,
 };
 use kangentic_db_repositories::{RepositoryError, SessionRepository};
-use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
+use kangentic_diagnostics::logs::project_log::{ProjectLogTarget, with_project_log};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::app::Agents;
-use kangentic_ipc_helpers::exit_message_carry::CarriedExitMessages;
-use kangentic_ipc_helpers::owed_message_delivery::BackgroundMessages;
-use kangentic_ipc_helpers::pending_conversation_expired::{
+use kangentic_ipc_helpers::messages::exit_message_carry::CarriedExitMessages;
+use kangentic_ipc_helpers::messages::owed_message_delivery::BackgroundMessages;
+use kangentic_ipc_helpers::projects::pending_conversation_expired::{
     PendingConversationExpired, keep_notices_for_live_tasks,
 };
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{ConversationExpiredNotice, Task, TaskMoveInput, WorkflowState};
-use kangentic_transition_engine::injection_plan::EffortReports;
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
-use kangentic_workflows::turn_app as workflow_app;
+use kangentic_transition_engine::messages::injection_plan::EffortReports;
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
+use kangentic_workflows::turn::turn_app as workflow_app;
 use kangentic_workflows::{ReopenRecord, WorkflowError, WorkflowMove};
 
 use crate::app::{
     AppState, Background, Failure, KeptRepos, ProjectRepos, Reports, SenderPage, Settings,
     TaskBoardChange, TaskSessions, TaskWriteAnnouncer, Timers, filled,
 };
-use crate::launches::{AgentLaunches, TokenOf, detach};
-use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
-use crate::task_move_controllers::{MoveInFlight, MovesInFlight};
+use crate::sessions::launches::{AgentLaunches, TokenOf, detach};
+use crate::sessions::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
+use crate::task_move::task_move_controllers::{MoveInFlight, MovesInFlight};
 use columns::EnterGroup;
 use outside::{
     AgentFates, ColumnGroups, CommandOutcomes, Keystrokes, MoveAnalytics, MovePush, MoveSessions,

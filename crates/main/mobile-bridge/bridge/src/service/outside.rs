@@ -19,7 +19,7 @@ use kangentic_mobile_bridge_relay::report::BridgeReports;
 use kangentic_mobile_bridge_relay::transport::factory::TransportFactory;
 use kangentic_protocol::crypto::random::RandomSource;
 use kangentic_pty_lifecycle::readers::file_watcher::FileWatches;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use tokio::runtime::Handle;
 
 use crate::identity::IdentityStore;

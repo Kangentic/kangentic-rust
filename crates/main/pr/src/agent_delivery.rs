@@ -11,13 +11,13 @@ use kangentic_automations::app::{
 use kangentic_automations::held_messages::{
     HeldMessages, HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target,
 };
-use kangentic_automations::turn_app::{AgentSessions, PasteOptions, TerminalPaste};
+use kangentic_automations::turn_end::turn_app::{AgentSessions, PasteOptions, TerminalPaste};
 use kangentic_automations::turn_end::{AgentMessages, BackgroundPaste, PasteSource};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{
     ChangesCommentResultOutcome, PrChecksSendResult, PrChecksSendResultOutcome,
 };
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 
 use crate::git_actions::action_target::{GitActionError, refused};
 use crate::git_actions::actions::GitActionsReporter;

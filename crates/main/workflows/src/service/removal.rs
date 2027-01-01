@@ -10,9 +10,9 @@ use super::members::LinkEndSelector;
 use super::pause::describe_state;
 use super::start::first_eight;
 use crate::error::{Result, WorkflowError};
-use crate::home::given;
+use crate::service::home::given;
 use crate::tasks::WorkflowTask;
-use crate::turn_app::TaskMove;
+use crate::turn::turn_app::TaskMove;
 use crate::workflows::Workflows;
 
 /// A task that waited for the one that was removed.

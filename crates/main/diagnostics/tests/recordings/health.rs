@@ -16,27 +16,27 @@ use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::TaskRepository;
-use kangentic_diagnostics::gpu_health::{
+use kangentic_diagnostics::gpu::gpu_health::{
     EscalationReportContext, FeatureStatus, GpuHealth, GpuReportFacts, build_gpu_process_context,
     clear_gpu_escalation, gpu_ended_previous_run, is_escalation_from_current_run,
     read_pending_gpu_escalation, should_report_escalation, summarize_gpu_faults,
 };
-use kangentic_diagnostics::host_memory::{
+use kangentic_diagnostics::gpu::linux_gpu_zygote::{LinuxProcessSnapshot, ZygoteState};
+use kangentic_diagnostics::gpu::webgl_availability::{
+    WebglAvailabilityGate, read_gpu_graphics_status, resolve_webgl_availability,
+};
+use kangentic_diagnostics::memory::host_memory::{
     HostMemory, HostMemoryOptions, HostMemorySource, LowMemoryLatch, LowMemorySpells, MacPressure,
     MemoryCounters, MemoryHeadroom, memory_headroom, pressure_threshold, recovery_line,
     sample_host_memory, simulate_low_memory_sample,
 };
-use kangentic_diagnostics::host_memory_census::{
+use kangentic_diagnostics::memory::host_memory_census::{
     CensusReports, CensusTaskStanding, HOST_MEMORY_CENSUS_SEND_INTERVAL_MS,
     HostMemoryCensusOptions, HostMemoryCensusRequester, HostMemoryCensusSendRecord,
     HostMemoryCensusTaker, bucket_census, bucket_census_bytes, bucket_census_count,
     census_detail_lines, census_line, classify_task_across_open_projects, groups_of,
 };
-use kangentic_diagnostics::linux_gpu_zygote::{LinuxProcessSnapshot, ZygoteState};
-use kangentic_diagnostics::process_metrics::{AppProcesses, get_process_metrics};
-use kangentic_diagnostics::webgl_availability::{
-    WebglAvailabilityGate, read_gpu_graphics_status, resolve_webgl_availability,
-};
+use kangentic_diagnostics::memory::process_metrics::{AppProcesses, get_process_metrics};
 use kangentic_pty_output::process_tag::census::{
     CensusDetail, CensusSum, CensusTaggedSum, HostMemoryCensus, HostMemoryCensusRequest,
 };
@@ -1085,9 +1085,9 @@ fn says_what_each_process_uses() {
         node: String::new(),
         chrome: "145".to_owned(),
     };
-    let table = kangentic_diagnostics::descriptor_table::DescriptorTable::new(FakeTable::new(
-        Platform::Windows,
-    ));
+    let table = kangentic_diagnostics::memory::descriptor_table::DescriptorTable::new(
+        FakeTable::new(Platform::Windows),
+    );
     let metrics = get_process_metrics(
         &processes,
         &table,
@@ -1105,7 +1105,7 @@ fn says_what_each_process_uses() {
 
 #[test]
 fn a_thread_or_a_child_that_cannot_be_read_is_passed_over() {
-    use kangentic_diagnostics::linux_gpu_zygote::find_unsandboxed_zygote_pid;
+    use kangentic_diagnostics::gpu::linux_gpu_zygote::find_unsandboxed_zygote_pid;
 
     let files = [
         ("/proc/7/task/7/children", "9 11"),
@@ -1127,7 +1127,7 @@ fn the_processor_has_the_name_node_gives_it() {
         "aarch64" => "arm64",
         other => other,
     };
-    let arch = std::hint::black_box(kangentic_diagnostics::process_metrics::node_arch);
+    let arch = std::hint::black_box(kangentic_diagnostics::memory::process_metrics::node_arch);
     assert_eq!(arch(), expected);
 }
 

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_activity_tracking::{TimerId, Timers};
-use kangentic_transition_engine::spawn_progress::{SPAWN_PROGRESS_TTL_MS, SpawnProgress};
+use kangentic_transition_engine::spawn::spawn_progress::{SPAWN_PROGRESS_TTL_MS, SpawnProgress};
 
 use crate::app::Asked;
 use crate::listeners::{Listeners, Listening};

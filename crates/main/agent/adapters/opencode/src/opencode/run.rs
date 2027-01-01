@@ -3,9 +3,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, title_from_answer};
-use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_print::{CliStart, RunCliPrintOptions};
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
+use kangentic_agent_common::agent::prompt::auto_name::{build_summarize_prompt, title_from_answer};
 use kangentic_agent_launch::answer::{
     ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer,
 };

@@ -8,12 +8,14 @@ use std::sync::{Arc, Mutex};
 
 use common::Model;
 use kangentic_config::outside::Later;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
-use kangentic_retrieval_index::memory_search::ProjectRef;
-use kangentic_retrieval_index::retrieval_queries::{
+use kangentic_retrieval_index::search::memory_search::ProjectRef;
+use kangentic_retrieval_index::search::retrieval_queries::{
     ConversationSearchRequest, RankRelatedWorkRequest, RetrievalQueries,
 };
 use kangentic_retrieval_index::types::Embedder;
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use serde_json::{Value, json};
 
 type Answer = Result<Value, CallError>;

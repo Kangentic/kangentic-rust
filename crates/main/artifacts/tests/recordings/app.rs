@@ -16,7 +16,7 @@ use kangentic_artifacts::outside::{AgentPaste, AgentTerminals, TaskAgents, ViewW
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_types::{BoardPromptSendResultOutcome, Session};
 use rusqlite::Connection;
 use serde_json::{Value, json};

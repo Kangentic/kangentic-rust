@@ -9,10 +9,10 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::answer_session::AnswerSession;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::prompt::answer_session::AnswerSession;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,

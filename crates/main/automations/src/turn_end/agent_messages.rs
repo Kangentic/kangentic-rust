@@ -12,13 +12,13 @@ use kangentic_activity_tracking::Timers;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutoCommandMode, SessionStatus};
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use tokio::sync::oneshot;
 
 use super::{TurnEndPasses, short};
-use crate::abort::{AbortController, AbortSignal};
 use crate::app::{Failure, InjectionOutcome, InjectionReport, PasteErrors};
-use crate::turn_app::{
+use crate::runner::abort::{AbortController, AbortSignal};
+use crate::turn_end::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
     TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };

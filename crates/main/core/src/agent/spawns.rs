@@ -10,10 +10,10 @@ use std::sync::Arc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::accounts::{self, AccountsOfApp, SpawnAccounts, StopOnAgent};
+use kangentic_accounts::service::accounts::{self, AccountsOfApp, SpawnAccounts, StopOnAgent};
 use kangentic_agent_bridge::BridgedAgents;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
+use kangentic_agent_common::agent::prompt::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::node_path::ProcessDirectory;
 use kangentic_agent_core::adapter::Feature;
@@ -30,8 +30,8 @@ use kangentic_automations::app::Failure;
 use kangentic_automations::stop_script::{
     ProbedTask, ScriptRun, StopScriptHost, StopScriptParts, StopScripts,
 };
-use kangentic_automations::turn_app::{TurnQuery, TurnTranscripts};
 use kangentic_automations::turn_end::TurnReader;
+use kangentic_automations::turn_end::turn_app::{TurnQuery, TurnTranscripts};
 use kangentic_automations::{
     AutomationFailureNotices, AutomationRegistry, AutomationRunner, ConditionChecks,
 };
@@ -39,18 +39,18 @@ use kangentic_browser_sessions::registry::PaneUnregisterReason;
 use kangentic_config::config::BoardConfigManager;
 use kangentic_database::SystemStamps;
 use kangentic_git_core::Git;
-use kangentic_git_core::spawn_with_abort::{SpawnTarget, SpawnWithAbortOptions};
-use kangentic_ipc_handlers::ipc_context::IpcContext;
-use kangentic_ipc_handlers::reported_starts::ReportedStarts;
-use kangentic_ipc_helpers::agent_spawn::{
+use kangentic_git_core::process::spawn_with_abort::{SpawnTarget, SpawnWithAbortOptions};
+use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
+use kangentic_ipc_handlers::sessions::reported_starts::ReportedStarts;
+use kangentic_ipc_helpers::agents::agent_spawn::{
     AgentSpawns, AppStarts, AutoSpawns, ProjectEngines, ProjectVerifiers, StartServices,
 };
+use kangentic_ipc_helpers::agents::spawn_failure::{self, LaunchReports};
 use kangentic_ipc_helpers::app::{Agents as _, BackgroundStop, BackgroundStopper};
-use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::owed_message_delivery::OwedMessages;
-use kangentic_ipc_helpers::spawn_failure::{self, LaunchReports};
-use kangentic_ipc_helpers::task_git::TaskGit;
-use kangentic_ipc_helpers::task_windows::SessionBrowsers;
+use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::messages::owed_message_delivery::OwedMessages;
+use kangentic_ipc_helpers::tasks::task_windows::SessionBrowsers;
+use kangentic_ipc_helpers::worktrees::task_git::TaskGit;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::AgentStartRefusedError;
 use kangentic_pty_output::process_tag::reap::TaskProbe;
 use kangentic_pty_sessions::manager::{SessionManager, StartError, TaskOfReap};
@@ -58,14 +58,14 @@ use kangentic_pty_sessions::reports::launch::{
     LaunchReporter, PreflightError, PreflightFailure, is_expected_before_start,
 };
 use kangentic_pty_sessions::typing::slash_command::is_slash_command;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, call};
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
 use kangentic_retrieval_index::shell_pane_service::ShellPaneService;
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls, call};
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::worker::requests::{
     Anchor, ReadFinalReply, ReadTurnUserMessages, TrailFacts,
 };
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use kangentic_transition_engine::transition_engine::ProjectStartHosts;
 use serde_json::Value;
 
@@ -583,7 +583,7 @@ mod tests {
     use kangentic_agent_common::shared::child_env::Environment;
     use kangentic_analytics::analytics::caught::Caught;
     use kangentic_analytics::analytics::handled_report::ReportDetails;
-    use kangentic_git_core::worktree_errors::{ScriptEnd, WorktreeSetupScriptError};
+    use kangentic_git_core::worktree::worktree_errors::{ScriptEnd, WorktreeSetupScriptError};
     use kangentic_git_worktrees::WorktreeError;
     use kangentic_shared_types::LaunchStartPath;
 

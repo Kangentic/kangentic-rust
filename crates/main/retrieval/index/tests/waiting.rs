@@ -11,15 +11,15 @@ use std::sync::{Arc, Mutex};
 use common::{RecordedStamps, Shared, Timeline, no_timer};
 use kangentic_config::outside::Later;
 use kangentic_database::project_in_memory;
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::index_builds::{
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::store::index_builds::{
     QUIET_MS, QuietGateTiming, QuietWait, RETRIEVAL_INDEXES, build_missing_indexes_when_quiet,
     missing_retrieval_indexes, wait_for_quiet_database,
 };
-use kangentic_retrieval_index::timed_slices::{
+use kangentic_retrieval_index::store::timed_slices::{
     PREPARE_BUDGET_MS, PreparedWrite, SLICE_BYTES, SLICE_ROWS, SliceLabel, write_in_slices,
 };
-use kangentic_retrieval_index::write_budget::{
+use kangentic_retrieval_index::store::write_budget::{
     BUSY_COMMIT_GAP_MS, BUSY_LOCK_DUTY, IDLE_LOCK_DUTY, WorkClock, await_write_turn,
     record_write_hold,
 };

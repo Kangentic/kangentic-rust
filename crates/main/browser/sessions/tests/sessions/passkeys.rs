@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_browser_sessions::guests::Guest;
-use kangentic_browser_sessions::outside::{FailureLevel, FailureSource, HandledFailure};
-use kangentic_browser_sessions::passkeys::PasskeyGuardSurface;
+use kangentic_browser_sessions::drive::passkeys::PasskeyGuardSurface;
+use kangentic_browser_sessions::host::outside::{FailureLevel, FailureSource, HandledFailure};
+use kangentic_browser_sessions::registry::guests::Guest;
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 
 use crate::fakes::{Answer, FakePage, World};

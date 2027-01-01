@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
+use kangentic_agent_claude::claude::transcript::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::shared::child_env::Environment;

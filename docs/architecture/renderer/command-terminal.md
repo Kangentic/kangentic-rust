@@ -8,7 +8,7 @@ sources:
     title: Command Terminal layer, panel, rail, window, pane, icon and reconcile
   - resource: crates/main/ipc/handlers/src/command_terminals/
     title: Start, cap, slots, restore, and the shell for the next terminal
-  - resource: crates/main/ipc/helpers/src/command_terminal_history.rs
+  - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs
   - resource: crates/main/retrieval/worker/src/conversation/terminal_search.rs
     title: The Earlier search's text half
   - resource: crates/main/agent/launch/src/terminal_namer.rs
@@ -17,8 +17,8 @@ sources:
   - resource: crates/main/pty/sessions/src/manager/removal.rs
     title: end_command_terminal
   - resource: crates/main/pty/lifecycle/src/lifecycle/ready_shell.rs
-  - resource: crates/main/ipc/helpers/src/command_terminal_leftovers.rs
-  - resource: crates/main/ipc/helpers/src/command_terminal_background_session.rs
+  - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_leftovers.rs
+  - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_background_session.rs
   - resource: crates/shared/domain/src/command_terminal.rs
     title: The cap, the names and the rail's widths
   - resource: crates/renderer/utils/board/src/command_terminal_panel.rs
@@ -48,9 +48,9 @@ sources:
   - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
     title: The Terminal item
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_command_terminal_indicator.rs
-  - resource: crates/main/ipc/helpers/src/command_terminal_browser.rs
+  - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_browser.rs
     title: A terminal's browser ends with the terminal
-  - resource: crates/main/browser/sessions/src/state_files.rs
+  - resource: crates/main/browser/sessions/src/registry/state_files.rs
     title: CommandTerminalBrowserStore, the saved layout of a slot's pane
   - resource: crates/shared/domain/src/browser/owner.rs
   - resource: crates/renderer/utils/text/src/window_closing.rs
@@ -415,7 +415,7 @@ automatic pause or suspend path must skip Command Terminals too.
 
 ## Earlier: ended conversations resume
 
-`CommandTerminalHistory` (`crates/main/ipc/helpers/src/command_terminal_history.rs`, the per-project
+`CommandTerminalHistory` (`crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs`, the per-project
 table `command_terminal_history`, see [Session tables](../../database/session-tables.md)) records
 the conversations Command Terminals held, for every terminal, a phone's included. It works from
 SessionManager's own events, in the core:
@@ -470,7 +470,7 @@ so the namer skips it, and its first status write sets a new activity baseline r
 reading as 30 seconds of work. A conversation `/bg` moved into Claude Code's own background
 session can still be running there, since a quit stops none, so the resume stops it first and
 names the id a `--resume` reaches (`settle_command_terminal_resume`,
-`crates/main/ipc/helpers/src/command_terminal_background_session.rs`). That runs only on the agent's own
+`crates/main/ipc/helpers/src/command_terminals/command_terminal_background_session.rs`). That runs only on the agent's own
 transcripts, so an ordinary resume runs no CLI. See
 [Claude Code background sessions](../../integrations/agents/session-history.md#claude-code-background-sessions-bg).
 
@@ -857,7 +857,7 @@ A terminal's agent can start something that outlives it: a dev server launched w
 `Start-Process`, or a job that ignores the hangup. Measured: a detached `ping` a terminal's agent started kept
 running after the terminal ended, and nothing reported it. So each terminal's PTY carries its own
 `KANGENTIC_TASK_ID` (its made-up task id), and `CommandTerminalLeftoverReaper`
-(`crates/main/ipc/helpers/src/command_terminal_leftovers.rs`) runs the same reap a task gets at Done
+(`crates/main/ipc/helpers/src/command_terminals/command_terminal_leftovers.rs`) runs the same reap a task gets at Done
 when the terminal ends: it honors "Stop leftover processes" and reports under the terminal's name.
 The host records the terminal's root the moment its kill arrives, and the reap first waits up to 8 s for the agent that shell
 left running to exit by itself, so it does not force-kill a Claude that is still shutting down unless that bound runs out (`await_agent_exit`, `crates/main/pty/host/src/processes/exited_root_wait.rs`), on
@@ -1049,7 +1049,7 @@ A first start that fails is the one end the core never sees, so the window drops
 (`drop_browser_of_failed_start`), unless another terminal holds the slot.
 
 **It ends with the terminal, and its layout survives a restart.**
-`crates/main/ipc/helpers/src/command_terminal_browser.rs` listens on `session-removed` and, for a Command Terminal,
+`crates/main/ipc/helpers/src/command_terminals/command_terminal_browser.rs` listens on `session-removed` and, for a Command Terminal,
 closes the pane, its Browser pop-out and any offscreen lane, resets viewport overrides and throttles, and clears
 the saved URL and layout. The task path does this off a `sessions` row a terminal does not have. A
 branch switch and a resume in place mark the terminal as one that starts again (`mark_respawn`), which keeps all of it while the

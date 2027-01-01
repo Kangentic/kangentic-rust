@@ -14,11 +14,11 @@ sources:
   - resource: crates/main/pty/host/src/host_transport.rs
   - resource: crates/main/retrieval/worker/src/worker/process.rs
   - resource: crates/main/retrieval/embedder/src/embedder/worker.rs
-  - resource: crates/main/diagnostics/src/renderer_recovery.rs
-  - resource: crates/main/transition-engine/engine/src/agent_resolver.rs
-  - resource: crates/main/transition-engine/engine/src/column_strategy.rs
+  - resource: crates/main/diagnostics/src/crashes/renderer_recovery.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/agent_resolver.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/column_strategy.rs
   - resource: crates/main/transition-engine/engine/src/transition_engine.rs
-  - resource: crates/main/automations/src/registry.rs
+  - resource: crates/main/automations/src/adapters/registry.rs
   - resource: crates/shared/content/src/automations/manifest.rs
     title: The automation manifest
   - resource: crates/shared/domain/src/templates/vars.rs
@@ -109,7 +109,7 @@ A second start of the app shows the window that is open and ends (`crates/app/sr
 
 When the page's process dies because it crashed or ran out of memory, the window loads the page again. No agent is touched, because
 the terminals are in another process. This happens at most 3 times in 10 minutes (`RENDERER_RELOAD_MAX` and
-`RENDERER_RELOAD_WINDOW_MS` in `crates/main/diagnostics/src/renderer_recovery.rs`). After that a dialog says what
+`RENDERER_RELOAD_WINDOW_MS` in `crates/main/diagnostics/src/crashes/renderer_recovery.rs`). After that a dialog says what
 happened, with the memory that was free, because a computer that short of memory would end the next page too. When the
 whole browser engine behind the window ends, the window's program ends with it. The core and the agents go on, and the next start opens a window on them.
 
@@ -157,7 +157,7 @@ when it opens in [Migrations](../database/migrations.md).
 
 ## Agent Resolution
 
-`crates/main/transition-engine/engine/src/agent_resolver.rs`
+`crates/main/transition-engine/engine/src/spawn/agent_resolver.rs`
 
 `resolve_target_agent()` determines which agent CLI to use when spawning a session. Resolution priority:
 
@@ -176,9 +176,9 @@ Planning in Opus xhigh and Merge in Sonnet high while another runs the same boar
 profile's delta for the destination column is folded over the column's own settings before any tier
 above or below it applies.
 
-`crates/main/transition-engine/engine/src/column_strategy.rs` is the **single** place that fold happens
+`crates/main/transition-engine/engine/src/spawn/column_strategy.rs` is the **single** place that fold happens
 (`resolve_column_strategy` and `apply_profile_to_lane`). `load_task_profile`
-(`crates/main/ipc/helpers/src/task_profile.rs`) is the one function that reads the profile of a task. Neither can
+(`crates/main/ipc/helpers/src/tasks/task_profile.rs`) is the one function that reads the profile of a task. Neither can
 fail: a profile that a teammate deleted gives the column's own settings, and a task that is on its way is not held up.
 
 One place matters. Before it, the start of an agent read the task's own `auto_command` and a move with a running agent read
@@ -335,7 +335,7 @@ What each shell needs:
 | `KILL_SNAPSHOT_CAP_MS` | 250 ms | macOS and Linux: how long an end waits for the list of the shell's processes |
 | `DEAD_ROOT_ORPHAN_EXIT_GRACE_MS` | 10 s | Windows: how long agents that a dead shell left may take to exit before they are ended (`crates/main/pty/host/src/processes/dead_root_orphans.rs`) |
 | `WORKTREE_HOLDER_STOP_TIMEOUT` | 5 s | How long the removal of a worktree waits for one process that holds it. The removal is in its project's git queue, so that queue waits too |
-| `COMMAND_TERMINAL_REAP_DELAY` | 5 s | When the clean-up after an ended Command Terminal starts (`crates/main/ipc/helpers/src/command_terminal_leftovers.rs`) |
+| `COMMAND_TERMINAL_REAP_DELAY` | 5 s | When the clean-up after an ended Command Terminal starts (`crates/main/ipc/helpers/src/command_terminals/command_terminal_leftovers.rs`) |
 | `AGENT_SPAWN_GRACE_MS` | 30 s | Before this no launch is judged to have no agent |
 | `AGENT_START_CEILING_MS` | 120 s | How long a launch with no sign of its agent waits past that, unless its output names a cause |
 | `LATE_LINE_START_GRACE_MS` | 60 s | How long an agent gets whose typed line ran late |

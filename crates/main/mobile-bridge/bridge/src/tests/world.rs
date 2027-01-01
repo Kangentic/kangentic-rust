@@ -13,24 +13,26 @@ use kangentic_activity_tracking::OpenToolCall;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::FixedTags;
 use kangentic_config::outside::Later;
+use kangentic_ipc_helpers::agents::column_run_groups::RunGroups;
 use kangentic_ipc_helpers::app::{ColumnSlots, QueuedStart};
-use kangentic_ipc_helpers::column_run_groups::RunGroups;
 use kangentic_mobile_bridge_relay::push::notifier::PushActivitySnapshot;
 use kangentic_protocol::events::payloads::PermissionWaitKind;
 use kangentic_pty_host::protocol::SeedFrame;
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_sessions::events::{Events, ManagerEvent, TurnEnded};
 use kangentic_pty_sessions::manager::{CommandTerminalEnd, MobileTerminals};
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput,
     GitDiffFilesResult, GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult,
     Project, ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget, Session,
     SessionSummary, SessionUsage, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
-use kangentic_transition_engine::column_capacity::ColumnHolder;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::Projects;
 use serde::de::DeserializeOwned;

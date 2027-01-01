@@ -18,7 +18,7 @@ use kangentic_artifacts::listeners::Listening;
 use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,

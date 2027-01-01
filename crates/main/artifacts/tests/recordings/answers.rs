@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use kangentic_artifacts::answer_turns::{
-    AgentTurnEvent::{self, Prompt, Stop, ToolEnd, ToolStart},
-    AnswerSend, AnswerTurns, agent_turn_event_of,
+use kangentic_artifacts::delivery::answer_turns::AgentTurnEvent::{
+    self, Prompt, Stop, ToolEnd, ToolStart,
 };
+use kangentic_artifacts::delivery::answer_turns::{AnswerSend, AnswerTurns, agent_turn_event_of};
 use kangentic_shared_types::{SessionEvent, ipc};
 use serde_json::{Value, json};
 

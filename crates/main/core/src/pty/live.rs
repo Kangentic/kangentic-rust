@@ -13,13 +13,15 @@ use kangentic_automations::turn_end::AgentMessages;
 use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_config::config::{DiscoveredContextWindow, RuntimeSettings};
 use kangentic_i18n::language;
-use kangentic_ipc_handlers::captures::Captures;
-use kangentic_ipc_handlers::session_metrics::{TranscriptAgents, TranscriptReads};
-use kangentic_ipc_handlers::sessions_in_app::AppSessionManager;
-use kangentic_ipc_helpers::owed_message_delivery::{BackgroundMessages, MessagesInBackground};
+use kangentic_ipc_handlers::browser::captures::Captures;
+use kangentic_ipc_handlers::sessions::session_metrics::{TranscriptAgents, TranscriptReads};
+use kangentic_ipc_handlers::sessions::sessions_in_app::AppSessionManager;
+use kangentic_ipc_helpers::messages::owed_message_delivery::{
+    BackgroundMessages, MessagesInBackground,
+};
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_ipc_session_handlers::sessions::in_app::AppTerminals;
-use kangentic_ipc_task_handlers::own_call_turn_wait::OwnCalls;
+use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_retrieval_index::shell_pane_service::ShellPaneService;

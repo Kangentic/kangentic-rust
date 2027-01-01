@@ -8,7 +8,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::open_path::{PathOpener, SystemShell};
+use kangentic_ipc_helpers::files::open_path::{PathOpener, SystemShell};
 use serde_json::{Value, json};
 
 use super::bench::Bench;
@@ -62,7 +62,7 @@ impl Opening {
 
     fn open(&self, platform: Platform, file_name: &'static str) -> Vec<Value> {
         let (opener, disk, ended) = (self.opener.clone(), self.disk.clone(), self.ended.clone());
-        kangentic_workflows::agent_app::Background::spawn(
+        kangentic_workflows::agent::agent_app::Background::spawn(
             &*self.bench,
             Box::pin(async move {
                 let place = AttachmentPlace {

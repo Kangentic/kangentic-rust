@@ -15,7 +15,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_browser_sessions::display_server::{DisplayServer, read_display_server};
+use kangentic_browser_sessions::host::display_server::{DisplayServer, read_display_server};
 use kangentic_shared_domain::i18n::{LOCALE_ARGUMENT_PREFIX, LocalizedText};
 use kangentic_shared_domain::pop_out::{
     POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX, pop_out_instance_key, pop_out_surface,

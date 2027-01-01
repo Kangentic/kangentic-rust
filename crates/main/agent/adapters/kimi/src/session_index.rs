@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, host_path_for_target, host_path_to_mirror,
 };
 use kangentic_agent_launch::conversation::parse_jsonl_records;

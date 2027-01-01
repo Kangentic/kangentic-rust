@@ -15,10 +15,10 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_devtools_screens::worker::{
     self as dev, DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger,
 };
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_retrieval_index::connection::IndexError;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_retrieval_index::store::EmbeddingSignature;
-use kangentic_retrieval_index::worker_messages::ToWorkerMessage;
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::worker::worker_messages::ToWorkerMessage;
 use kangentic_retrieval_worker::conversation::usage::{
     ConversationUsageStore, TurnUsageInput, TurnUsageOwner,
 };

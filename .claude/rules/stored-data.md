@@ -3,7 +3,7 @@ paths:
   - "crates/main/config/**"
   - "crates/main/db/**"
   - "crates/main/git/worktrees/src/project_ownership*"
-  - "crates/main/git/worktrees/src/project_ownership/**"
+  - "crates/main/git/worktrees/src/removal/project_ownership/**"
   - "crates/main/ipc/**"
   - "crates/main/mobile-bridge/relay/src/uploads/**"
   - "crates/main/transition-engine/engine/src/*cleanup*"
@@ -31,7 +31,7 @@ write shows on another computer or weeks later. The worst ones deleted folders w
 
 ## Enforcement (self-maintaining)
 
-- **Test:** `crates/main/git/worktrees/src/project_ownership.rs` holds that an empty database owns nothing, and `pruning.rs` of the recordings of `transition-engine` that a
+- **Test:** `crates/main/git/worktrees/src/removal/project_ownership.rs` holds that an empty database owns nothing, and `pruning.rs` of the recordings of `transition-engine` that a
   sweep of most of a folder is refused.
 - **Test:** the recordings of `config` hold which number the file gets for what it has today.
 - **Agent:** `migration-safety` compares schema, types, file and tools.

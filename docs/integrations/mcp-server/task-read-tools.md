@@ -4,17 +4,17 @@ title: Task read tools
 description: "Read-only MCP tools for tasks and board totals: list_tasks ordinal positions, find_task by display ID, branch or PR number with Knowledge Graph lines, get_task_report's route, commits and per-file changes, get_current_task from a worktree, board_summary label vocabulary, palette and priority scale, and get_task_stats and get_usage_stats cost, token and subagent fan-out figures."
 tags: [mcp, tasks, stats, usage]
 sources:
-  - resource: crates/main/agent/mcp-http/src/task_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/task_tools.rs
     title: Task read tool registrations
-  - resource: crates/main/agent/mcp-http/src/usage_tools.rs
-  - resource: crates/main/agent/commands/src/inventory.rs
-  - resource: crates/main/agent/commands/src/search.rs
-  - resource: crates/main/agent/commands/src/label_and_priority.rs
+  - resource: crates/main/agent/mcp-http/src/tools/usage_tools.rs
+  - resource: crates/main/agent/commands/src/board/inventory.rs
+  - resource: crates/main/agent/commands/src/board/search.rs
+  - resource: crates/main/agent/commands/src/tasks/label_and_priority.rs
   - resource: crates/shared/content/src/board/label_palette.rs
-  - resource: crates/main/agent/commands/src/task_report.rs
-  - resource: crates/main/agent/commands/src/board_stats.rs
-  - resource: crates/main/agent/commands/src/usage.rs
-  - resource: crates/main/agent/commands/src/task_knowledge_lines.rs
+  - resource: crates/main/agent/commands/src/tasks/task_report.rs
+  - resource: crates/main/agent/commands/src/board/board_stats.rs
+  - resource: crates/main/agent/commands/src/sessions/usage.rs
+  - resource: crates/main/agent/commands/src/tasks/task_knowledge_lines.rs
 ---
 # Task read tools
 
@@ -62,7 +62,7 @@ Find a task or backlog item by display ID, UUID, branch name, title keyword, or 
 
 Under each matched board task's line the message prints its description, indented (`task_description_lines`). The agent reads the message, not `data`, so a task looked up for what it asks needs it there. A lone match shows up to 4,000 characters, and each of several matches up to 400, with a last line saying how many more characters were left out. A task with no description prints nothing.
 
-Under each of the first five matched board tasks the message carries what the Knowledge Graph knows about it, read from the index (`crates/main/retrieval/index/src/task_knowledge.rs`, formatted by `crates/main/agent/commands/src/task_knowledge_lines.rs`):
+Under each of the first five matched board tasks the message carries what the Knowledge Graph knows about it, read from the index (`crates/main/retrieval/index/src/search/task_knowledge.rs`, formatted by `crates/main/agent/commands/src/tasks/task_knowledge_lines.rs`):
 
 - **Summary.** For a finished task (archived or in a Done column), the sentence or two an agent wrote when it finished, with the date: `summary (2026-09-20): ...`. A finished task without one reads `summary: not written yet`, or says Task summaries are switched off. A written summary shows whatever that switch says: the switch stops new ones, and the written ones keep helping, as they do in search and Ask.
 - **Commits.** The default-branch commits linked to the task, newest first, at most three with the total: `commits linked by subject (5, newest first): <sha> <date> <subject>; ...; and 2 more`. The link is where the subject was first written, not a merge record (measured 1,254 of 1,272 right). A squash-merge's `(#812)` is spelled `(PR 812)`, since `#N` names a task. A finished task with none reads `commits: none linked to this task`.
@@ -81,7 +81,7 @@ Read what a task's completed view shows that `kangentic_find_task` does not, as 
 | `taskId` | string | Yes | Numeric display ID (e.g. `"42"`) or full UUID. |
 | `project` | string | No | Project name or UUID, to read a task in a different project. |
 
-The handler (`crates/main/agent/commands/src/task_report.rs`) asks for the view's own two reads, the report and the changes, through `CommandContext`, and runs them together:
+The handler (`crates/main/agent/commands/src/tasks/task_report.rs`) asks for the view's own two reads, the report and the changes, through `CommandContext`, and runs them together:
 
 - **Route.** Each working column the task stayed in, in board order, with its total time and its stays (`visits`, oldest first, at most 50 per column, with `visitCount`).
 - **Span.** `startedAt` is the earlier of the first move into a working column and the first session start; `endedAt` is the last move into Done, else the last session end.

@@ -1,7 +1,7 @@
 //! The port's half of `node scripts/port-speed.mjs git-worktrees`.
 #![expect(clippy::unwrap_used, reason = "a measuring program")]
 
-use kangentic_git_worktrees::work_state::parse_porcelain_status;
+use kangentic_git_worktrees::state::work_state::parse_porcelain_status;
 use kangentic_speed_kit::{Counted, Speed};
 
 #[global_allocator]

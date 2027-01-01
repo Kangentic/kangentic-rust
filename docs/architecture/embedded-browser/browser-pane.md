@@ -9,30 +9,30 @@ sources:
   - resource: crates/main/browser/chromium/src/
   - resource: crates/main/browser/pane-link/src/
   - resource: crates/main/browser/cdp/src/
-  - resource: crates/main/browser/sessions/src/annotation_drafts.rs
+  - resource: crates/main/browser/sessions/src/pane/annotation_drafts.rs
   - resource: crates/shared/domain/src/browser/automation_config.rs
-  - resource: crates/main/browser/sessions/src/agent_input.rs
+  - resource: crates/main/browser/sessions/src/drive/agent_input.rs
   - resource: crates/main/browser/sessions/src/cookies.rs
-  - resource: crates/main/browser/sessions/src/dev_server_error.rs
-  - resource: crates/main/browser/sessions/src/downloads.rs
-  - resource: crates/main/browser/sessions/src/drive_queue.rs
-  - resource: crates/main/browser/sessions/src/guest_policy.rs
-  - resource: crates/main/browser/sessions/src/guest_stores.rs
-  - resource: crates/main/browser/sessions/src/idle_sweep.rs
-  - resource: crates/main/browser/sessions/src/jar_seeder.rs
-  - resource: crates/main/browser/sessions/src/jar_sweep.rs
-  - resource: crates/main/browser/sessions/src/lane_handoff.rs
+  - resource: crates/main/browser/sessions/src/drive/dev_server_error.rs
+  - resource: crates/main/browser/sessions/src/pane/downloads.rs
+  - resource: crates/main/browser/sessions/src/drive/drive_queue.rs
+  - resource: crates/main/browser/sessions/src/pane/guest_policy.rs
+  - resource: crates/main/browser/sessions/src/registry/guest_stores.rs
+  - resource: crates/main/browser/sessions/src/lanes/idle_sweep.rs
+  - resource: crates/main/browser/sessions/src/cookies/jar_seeder.rs
+  - resource: crates/main/browser/sessions/src/cookies/jar_sweep.rs
+  - resource: crates/main/browser/sessions/src/lanes/lane_handoff.rs
   - resource: crates/main/browser/sessions/src/lanes.rs
-  - resource: crates/main/browser/sessions/src/loopback.rs
-  - resource: crates/main/browser/sessions/src/pane_detach.rs
-  - resource: crates/main/browser/sessions/src/pane_driver.rs
-  - resource: crates/main/browser/sessions/src/pane_opener.rs
-  - resource: crates/main/browser/sessions/src/passkeys.rs
-  - resource: crates/main/browser/sessions/src/pop_out.rs
+  - resource: crates/main/browser/sessions/src/cookies/loopback.rs
+  - resource: crates/main/browser/sessions/src/pane/pane_detach.rs
+  - resource: crates/main/browser/sessions/src/drive/pane_driver.rs
+  - resource: crates/main/browser/sessions/src/pane/pane_opener.rs
+  - resource: crates/main/browser/sessions/src/drive/passkeys.rs
+  - resource: crates/main/browser/sessions/src/pane/pop_out.rs
   - resource: crates/main/browser/sessions/src/registry.rs
-  - resource: crates/main/browser/sessions/src/state_files.rs
-  - resource: crates/main/browser/sessions/src/throttle.rs
-  - resource: crates/main/browser/sessions/src/viewport.rs
+  - resource: crates/main/browser/sessions/src/registry/state_files.rs
+  - resource: crates/main/browser/sessions/src/drive/throttle.rs
+  - resource: crates/main/browser/sessions/src/drive/viewport.rs
   - resource: crates/main/browser/sessions/src/guest_page_script.rs
   - resource: crates/main/core/src/browser/browsers.rs
   - resource: crates/main/browser/shown-panes/src/
@@ -44,14 +44,14 @@ sources:
   - resource: crates/main/startup/src/windows/permissions.rs
   - resource: crates/main/ipc/handlers/src/browser.rs
   - resource: crates/main/ipc/handlers/src/browser/capture.rs
-  - resource: crates/main/ipc/handlers/src/browser_payload.rs
-  - resource: crates/main/ipc/helpers/src/session_captures.rs
-  - resource: crates/main/ipc/helpers/src/paste_error_message.rs
-  - resource: crates/main/ipc/helpers/src/command_terminal_browser.rs
+  - resource: crates/main/ipc/handlers/src/browser/browser_payload.rs
+  - resource: crates/main/ipc/helpers/src/files/session_captures.rs
+  - resource: crates/main/ipc/helpers/src/messages/paste_error_message.rs
+  - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_browser.rs
   - resource: crates/main/pty/sessions/src/typing/paste_engine.rs
   - resource: crates/main/pty/lifecycle/src/terminal_submit.rs
   - resource: crates/main/pty/lifecycle/src/write_queue.rs
-  - resource: crates/main/agent/mcp-http/src/browser_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/browser_tools.rs
   - resource: src/shared/browser/external-url.ts
   - resource: crates/shared/domain/src/browser.rs
   - resource: crates/shared/domain/src/browser/partition.rs
@@ -153,7 +153,7 @@ Captures live in the session's folder, so they go with it: when the task moves t
 
 ### Annotation drafts
 
-`crates/main/browser/sessions/src/annotation_drafts.rs` keeps a task's unsent annotations in `<projectRoot>/.kangentic/browser-annotations/<taskId>/`: `draft.json` with the notes and items, and a `capture-<id>.png` for each picture. The pane saves 500 ms after the last change, and saves a picture when it is taken. A save deletes the pictures the draft no longer names, once they are a minute old. Clear and a Send that landed discard the folder, and so do a task that is reset, demoted or deleted and a Command Terminal that ends. Every file is written beside its place and then renamed. The colons of a Command Terminal's key are replaced, to make one folder name.
+`crates/main/browser/sessions/src/pane/annotation_drafts.rs` keeps a task's unsent annotations in `<projectRoot>/.kangentic/browser-annotations/<taskId>/`: `draft.json` with the notes and items, and a `capture-<id>.png` for each picture. The pane saves 500 ms after the last change, and saves a picture when it is taken. A save deletes the pictures the draft no longer names, once they are a minute old. Clear and a Send that landed discard the folder, and so do a task that is reset, demoted or deleted and a Command Terminal that ends. Every file is written beside its place and then renamed. The colons of a Command Terminal's key are replaced, to make one folder name.
 
 ### Paste engine
 
@@ -184,7 +184,7 @@ All of these are in `crates/renderer/components/browser/src/`:
 
 ### URL persistence
 
-- A task's or a Command Terminal's own address is in `<projectPath>/.kangentic/browser-urls.json`, a flat `{ [ownerKey]: url }` (`crates/main/browser/sessions/src/state_files.rs`). The key is a task's id or `command-terminal::<projectId>::<slot>`.
+- A task's or a Command Terminal's own address is in `<projectPath>/.kangentic/browser-urls.json`, a flat `{ [ownerKey]: url }` (`crates/main/browser/sessions/src/registry/state_files.rs`). The key is a task's id or `command-terminal::<projectId>::<slot>`.
 - The project's default is the setting `browser.defaultUrl`, in the project's `config.json`.
 
 Both are read and written for the project the pane names, never for the one that happens to be open, because a pane in its own window or in a kept window outlives a project switch.
@@ -195,7 +195,7 @@ The pane does NOT default to a port the app chose. That would be a number the us
 
 ### Agent automation (`kangentic_browser_*`)
 
-Agents drive THIS pane with 27 tools (`crates/main/agent/mcp-http/src/browser_tools.rs`): open, screenshot, click, type, query the DOM, read the console, wait, navigate, and eval when it is allowed. So an agent can check its own work against the dev server the user has open.
+Agents drive THIS pane with 27 tools (`crates/main/agent/mcp-http/src/tools/browser_tools.rs`): open, screenshot, click, type, query the DOM, read the console, wait, navigate, and eval when it is allowed. So an agent can check its own work against the dev server the user has open.
 
 - **Opening and closing.** An agent opens its OWN pane with `kangentic_browser_open_pane` and closes it with `kangentic_browser_close_pane`. The page of the app owns which panes are open, so `pane_opener.rs` checks everything in the core first (the open project, the project's `browser.enabled`, the task, the address), saves the address, pushes `browser:paneOpenRequest`, and then waits until the pane has REGISTERED a page. A mere answer "I set the flag" would not mean that the pane can be driven. In the page, `use_browser_pane_request_bridge.rs` opens the pane, or holds it behind the terminal for an `own-work` call (decision 46), and when no window has the task it opens one that is parked. It never shows, raises or focuses a window (decision 44). A task that has not reached the board yet is waited for. See [Browser panes](../../integrations/mcp-server/browser-panes.md#browser-automation-tool-surface-kangentic_browser_) for the arguments.
 - **Registration.** `registry.rs` gives each page a HANDLE (`pane_<8hex>`, or `lane_<8hex>` for a hidden page) with its task and the session that owns it. The handle names one page for its whole life: a session that starts over takes the page along, another page always gets a new handle, and a handle whose page is gone answers `surface-gone` and names the replacement (decision 34). `kangentic_browser_list_panes` reads the address from the page itself, so it is right after a single-page app changed it.
@@ -227,7 +227,7 @@ The page runs in a normal Chromium, so WebSocket, ES modules and fetch all work.
 
 - `browser.defaultUrl` (per project): the address when the task has none of its own.
 - `browser.enabled` (per project, default on): when off, the Browser button is hidden AND `kangentic_browser_open_pane` refuses with `browser-pane-disabled`. The core checks it, because a pane opened with the setting off would have no button to hide it with.
-- **Clear browser data** clears every jar of the project: one for each task, the identity jar, the Command Terminals' and the old shared one. `project_partitions` (`crates/main/browser/sessions/src/jar_sweep.rs`) finds them by their names. It asks first, and that question has no "don't ask again". The addresses of tasks and the project's default stay, because they are part of the work and not of the browsing. An open pane has to be reloaded to see it. Jars of deleted tasks and projects go at the next start (decision 32).
+- **Clear browser data** clears every jar of the project: one for each task, the identity jar, the Command Terminals' and the old shared one. `project_partitions` (`crates/main/browser/sessions/src/cookies/jar_sweep.rs`) finds them by their names. It asks first, and that question has no "don't ask again". The addresses of tasks and the project's default stay, because they are part of the work and not of the browsing. An open pane has to be reloaded to see it. Jars of deleted tasks and projects go at the next start (decision 32).
 
 These three are in the Browser tab, which is saved per project.
 

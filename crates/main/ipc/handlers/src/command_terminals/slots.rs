@@ -5,14 +5,14 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_ipc_helpers::command_terminal_browser::TerminalStarts;
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalStarts;
 use kangentic_shared_domain::command_terminal::{
     MAX_COMMAND_TERMINALS, command_terminal_slot_id, is_command_terminal_slot_id,
 };
 use kangentic_shared_domain::pty::PTY_HOST_LOST_EXIT_CODE;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{Session, SessionStatus};
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 
 use super::{CommandTerminalError, CommandTerminalStartError};
 use crate::app::Failure;

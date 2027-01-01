@@ -9,16 +9,16 @@ use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_shared_types::CrashRecordVersions;
 use tokio::runtime::Handle;
 
-use crate::append_queue::{AppendFiles, AppendQueue};
 use crate::clock::MeasuringClock;
-use crate::crash_capture::{CrashCapture, CrashCaptureOptions};
-use crate::debug_dump::{DebugDumpFacts, resolve_debug_dump_directory};
-use crate::event_loop_lag::LagMonitor;
-use crate::gpu_health::GpuHealth;
-use crate::host_memory::HostMemory;
-use crate::ipc_recorder::{IpcRecorder, IpcRecorderOptions};
-use crate::linux_gpu_zygote::LinuxGpuZygoteProbe;
-use crate::log_mirror::{LogMirror, LogMirrorOptions, PrintLine};
+use crate::crashes::crash_capture::{CrashCapture, CrashCaptureOptions};
+use crate::crashes::debug_dump::{DebugDumpFacts, resolve_debug_dump_directory};
+use crate::gpu::gpu_health::GpuHealth;
+use crate::gpu::linux_gpu_zygote::LinuxGpuZygoteProbe;
+use crate::lag::event_loop_lag::LagMonitor;
+use crate::logs::append_queue::{AppendFiles, AppendQueue};
+use crate::logs::ipc_recorder::{IpcRecorder, IpcRecorderOptions};
+use crate::logs::log_mirror::{LogMirror, LogMirrorOptions, PrintLine};
+use crate::memory::host_memory::HostMemory;
 
 type Flag = Box<dyn Fn() -> bool + Send + Sync>;
 
@@ -35,7 +35,7 @@ pub struct DiagnosticsOptions {
     pub project_root: Arc<dyn Fn() -> Option<String> + Send + Sync>,
     /// The app's own data folder.
     pub config_directory: String,
-    /// The value of [`DATA_DIRECTORY_VARIABLE`](crate::debug_dump::DATA_DIRECTORY_VARIABLE).
+    /// The value of [`DATA_DIRECTORY_VARIABLE`](crate::crashes::debug_dump::DATA_DIRECTORY_VARIABLE).
     pub data_directory: Option<String>,
     /// The setting `developer.activityDebugOverlay`.
     pub activity_debug_overlay: Flag,
@@ -44,7 +44,7 @@ pub struct DiagnosticsOptions {
     /// The setting `developer.recordIpcTraffic`.
     pub records_ipc_traffic: Flag,
     pub time_zone: TimeZone,
-    /// [`print_to_terminal`](crate::log_mirror::print_to_terminal) in the app.
+    /// [`print_to_terminal`](crate::logs::log_mirror::print_to_terminal) in the app.
     pub echo: PrintLine,
     pub versions: CrashRecordVersions,
     pub gpu_health: Arc<GpuHealth>,

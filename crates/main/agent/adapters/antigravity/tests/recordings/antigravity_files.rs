@@ -7,7 +7,7 @@ use kangentic_agent_antigravity::antigravity::hooks::*;
 use kangentic_agent_antigravity::antigravity::trust::AntigravityTrust;
 use kangentic_agent_antigravity::spawn::SpawnOptions;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::SessionIdHookLoadPhase;

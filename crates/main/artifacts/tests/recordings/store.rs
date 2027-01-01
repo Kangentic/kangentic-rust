@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use kangentic_app_access::PartError;
-use kangentic_artifacts::canvas_manifest_file::newest_canvas_boards;
+use kangentic_artifacts::canvas::canvas_manifest_file::newest_canvas_boards;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::ArtifactCopySource;
 use kangentic_artifacts::store::{

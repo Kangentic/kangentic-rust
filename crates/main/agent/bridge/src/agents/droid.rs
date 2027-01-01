@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
+use kangentic_agent_common::agent::hooks::hook_utils::parse_bridge_event_line;
 use kangentic_agent_droid::DroidAdapter;
 use kangentic_agent_droid::droid_adapter::shows_droid;
 use kangentic_agent_droid::hook_manager::{

@@ -11,16 +11,16 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_accounts::task_switch::TaskAccountSwitchResult;
+use kangentic_accounts::moves::task_switch::TaskAccountSwitchResult;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::issue_links::{
     IssueLinkHost, ready_issue_link_servers, resolve_issue_link,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_artifacts::artifacts::outside::Agents;
 use kangentic_artifacts::design_kit::is_ancestor_of_head;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::{PriorityLevel, PrunedReferences};
 use kangentic_config::databases::LentGlobal;
 use kangentic_database::Stamps;
@@ -31,12 +31,12 @@ use kangentic_db_repositories::{
 use kangentic_dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
-use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_remote_hosts::host_transfer::HostAccess;
-use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
-use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_transfer::HostAccess;
+use kangentic_remote_hosts::hosting::port_forward_plan::PortForwardPlan;
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
-use kangentic_retrieval_index::task_knowledge::TaskKnowledge;
+use kangentic_retrieval_index::search::task_knowledge::TaskKnowledge;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
@@ -55,8 +55,8 @@ pub use self::artifacts::{
     SavedDesignGuide, ServedBuilds, Shot, ViewerPictures,
 };
 pub use self::workflows::{SendBack, WorkflowCalls, WorkflowChecks};
+use crate::columns::profiles::Values;
 use crate::error::CommandError;
-use crate::profiles::Values;
 
 /// The app around the commands of one project.
 pub struct App {

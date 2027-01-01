@@ -8,16 +8,18 @@ use std::time::Duration;
 
 use kangentic_browser_cdp::capture_bounds::WidgetSource;
 use kangentic_browser_cdp::{DeviceMetrics, NetworkConditions};
-use kangentic_browser_sessions::guest_stores::{ViewportMechanism, ViewportOverride, ViewportSize};
-use kangentic_browser_sessions::guests::Guest;
-use kangentic_browser_sessions::pane_driver::BodyError;
-use kangentic_browser_sessions::registry::{BrowserPaneEntry, BrowserSurfaceKind};
-use kangentic_browser_sessions::throttle::{
+use kangentic_browser_sessions::drive::pane_driver::BodyError;
+use kangentic_browser_sessions::drive::throttle::{
     NetworkChange, ThrottleRequest, describe_throttle, resolve_network_conditions,
 };
-use kangentic_browser_sessions::viewport::{
+use kangentic_browser_sessions::drive::viewport::{
     ApplyViewportOutcome, CURRENT_PANE_READ_TIMEOUT, ViewportRequest, WINDOW_ANCHORS, WindowAnchor,
 };
+use kangentic_browser_sessions::registry::guest_stores::{
+    ViewportMechanism, ViewportOverride, ViewportSize,
+};
+use kangentic_browser_sessions::registry::guests::Guest;
+use kangentic_browser_sessions::registry::{BrowserPaneEntry, BrowserSurfaceKind};
 use kangentic_shared_types::BrowserPaneVisibility;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -949,7 +951,7 @@ async fn bounds_a_screenshot_by_the_pane() {
     let places = Arc::clone(&pane.world.places);
     let window = places.window.lock().unwrap().clone().unwrap();
     window.change(|window| {
-        window.display = Some(kangentic_browser_sessions::app_windows::Display {
+        window.display = Some(kangentic_browser_sessions::host::app_windows::Display {
             scale_factor: 1.5,
             ..SCREEN
         })

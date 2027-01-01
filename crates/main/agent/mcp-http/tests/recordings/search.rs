@@ -6,9 +6,9 @@ use futures_util::FutureExt;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_mcp_http::Toolbox;
-use kangentic_agent_mcp_http::answer_searches::{AnswerSearchEvent, AnswerSearches};
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::search_tools::{
+use kangentic_agent_mcp_http::tools::answer_searches::{AnswerSearchEvent, AnswerSearches};
+use kangentic_agent_mcp_http::tools::search_tools::{
     self, SearchScope, SearchTools, facts_inline, format_hits, format_ranked_tasks_for_agents,
     format_related_tasks, search_argument_refusal,
 };
@@ -17,12 +17,14 @@ use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::Later;
 use kangentic_database::SystemStamps;
-use kangentic_git_worktrees::search_core::SearchParts;
-use kangentic_git_worktrees::worktree_list::AgentPaths;
+use kangentic_git_worktrees::state::search_core::SearchParts;
+use kangentic_git_worktrees::state::worktree_list::AgentPaths;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
-use kangentic_retrieval_index::retrieval_queries::{RankedRelatedWork, RetrievalQueries};
+use kangentic_retrieval_index::search::retrieval_queries::{RankedRelatedWork, RetrievalQueries};
 use kangentic_retrieval_index::types::{EmbedError, EmbedOptions, Embedded, Embedder};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_types::{SearchHit, ValueLocation};
 use serde_json::{Value, json};
 use tempfile::TempDir;

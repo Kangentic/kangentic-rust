@@ -4,8 +4,8 @@ use rusqlite::{Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::{RetrievalStore, as_row_count};
-use crate::connection::IndexError;
-use crate::corpora::IndexCorpus;
+use crate::search::corpora::IndexCorpus;
+use crate::store::connection::IndexError;
 
 /// The most bytes of sums one transaction writes.
 const SUM_BYTES_PER_TRANSACTION: usize = 64 * 1024;

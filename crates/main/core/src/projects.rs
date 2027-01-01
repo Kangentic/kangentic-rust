@@ -24,35 +24,37 @@ use kangentic_config::platform::StayAwake;
 use kangentic_database::Stamps as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
-use kangentic_diagnostics::crash_capture::MainFailure;
+use kangentic_diagnostics::crashes::crash_capture::MainFailure;
 use kangentic_git_core::error::Cause;
-use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
+use kangentic_git_worktrees::git::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
 use kangentic_i18n::Text;
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
-use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_handlers::sessions_in_app::AppTaskSessions;
-use kangentic_ipc_helpers::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_handlers::sessions::sessions_in_app::AppTaskSessions;
+use kangentic_ipc_helpers::agents::agent_spawn::ProjectVerifiers;
 use kangentic_ipc_helpers::app::{Failure, FixedTags, OpenProject as _};
-use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::hide_project::{HideProject, ProjectWork};
-use kangentic_ipc_helpers::owed_message_delivery::OwedMessages;
-use kangentic_ipc_helpers::project_create::{
+use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::messages::owed_message_delivery::OwedMessages;
+use kangentic_ipc_helpers::projects::hide_project::{HideProject, ProjectWork};
+use kangentic_ipc_helpers::projects::project_create::{
     InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, RemoteProjects,
     UsageCounts,
 };
-use kangentic_ipc_helpers::project_entry_search::{
+use kangentic_ipc_helpers::projects::project_entry_search::{
     DiskFolders, EntrySearchParts, OffMainGit, ProjectEntrySearch,
 };
-use kangentic_ipc_helpers::project_folder_removal::{
+use kangentic_ipc_helpers::projects::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, SentReports, WorktreeFolders,
 };
-use kangentic_ipc_helpers::spare_worktrees::SpareSweeps;
+use kangentic_ipc_helpers::worktrees::spare_worktrees::SpareSweeps;
 use kangentic_ipc_session_handlers::ssh_hosts::{AppHostedProjects, HostProjects};
 use kangentic_ipc_task_handlers::app::MainThread;
-use kangentic_ipc_task_handlers::directory_move::{DirectoryMover, FolderRenames};
-use kangentic_ipc_task_handlers::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
-use kangentic_ipc_task_handlers::project_relocate::{
+use kangentic_ipc_task_handlers::projects::directory_move::{DirectoryMover, FolderRenames};
+use kangentic_ipc_task_handlers::projects::project_paused_tasks::{
+    PausedTaskMessages, PausedTaskParts,
+};
+use kangentic_ipc_task_handlers::projects::project_relocate::{
     AppRelocatedFolders, ProjectRelocation, RelocatingApp,
 };
 use kangentic_ipc_task_handlers::projects::{
@@ -61,17 +63,19 @@ use kangentic_ipc_task_handlers::projects::{
     ShownProject as _, ToolBreakdownReplays,
 };
 use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
-use kangentic_retrieval_index::calls::{CallTimeout, call};
-use kangentic_retrieval_index::retrieval_client::RetrievalClient;
 use kangentic_retrieval_index::retrieval_service::RetrievalService;
+use kangentic_retrieval_index::worker::calls::{CallTimeout, call};
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;
 use kangentic_retrieval_worker::worker::requests::ReplayToolBreakdowns;
 use kangentic_shared_types::{
     Number, Project, ProjectCreateInput, ProjectGroup, ProjectGroupCreateInput,
     ProjectMoveProgress, ProjectRelocateMode, ipc,
 };
 use kangentic_startup::updater::AutoUpdateSetting;
-use kangentic_transition_engine::cleanup_worktrees::ProjectWorktrees;
-use kangentic_transition_engine::resource_cleanup::{CleanupMemory, ReadWorkflow, Uploads};
+use kangentic_transition_engine::cleanup::cleanup_worktrees::ProjectWorktrees;
+use kangentic_transition_engine::cleanup::resource_cleanup::{
+    CleanupMemory, ReadWorkflow, Uploads,
+};
 use kangentic_workflows::Workflows;
 use serde_json::json;
 
@@ -81,7 +85,7 @@ use super::git::NoUsage;
 use super::outside::Log;
 use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Shared, ShownEverywhere};
 use kangentic_ipc_handlers::issue_links::issue_titles;
-use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
+use kangentic_ipc_task_handlers::sessions::session_pause::{PauseOptions, SessionPauses};
 use kangentic_shared_types::SuspendedBy;
 use kangentic_window::pushes::Pushes;
 

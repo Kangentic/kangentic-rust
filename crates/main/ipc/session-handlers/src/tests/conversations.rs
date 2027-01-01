@@ -5,10 +5,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_config::outside::Later;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_retrieval_index::remote_targets::{RemoteExecutionAgents, RemoteTargets};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_types::ResolvedExecutionTarget;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 

@@ -20,7 +20,7 @@ use kangentic_pty_output::process_tag::reap::TaskProbe;
 use kangentic_shared_types::{
     SessionRecordStatus, StopScriptFailedEvent, StopScriptFailure, SuspendedBy,
 };
-use kangentic_workflows::agent_app::{Background, Settings};
+use kangentic_workflows::agent::agent_app::{Background, Settings};
 use kangentic_workflows::app::{Databases, Projects};
 
 use self::held_off::HeldOffStops;
@@ -28,11 +28,11 @@ use self::parked::{
     ParkedStopDeps, ParkedStopResult, ParkedStopTarget, ParkedTaskFacts, stop_parked_task,
 };
 use self::run::{RunStopScript, StopScriptOutcome, StopScriptRuns};
-use crate::abort::AbortSignal;
 use crate::app::{AppState, Failure};
 use crate::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
-use crate::run_outcome::FailureWindow;
-use crate::started::{Started, sleep};
+use crate::runner::abort::AbortSignal;
+use crate::runner::run_outcome::FailureWindow;
+use crate::runner::started::{Started, sleep};
 use crate::turn_end::short;
 
 const STOP_SCRIPT_PAUSE_TIMEOUT_MS: f64 = 120_000.0;

@@ -7,7 +7,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::handled_report::is_defect_or_environment_failure;
 use kangentic_automations::app::ErrorFacts;
-use kangentic_ipc_helpers::mcp_connection_watch::{
+use kangentic_ipc_helpers::agents::mcp_connection_watch::{
     McpConnectionWatch, McpConnectionWatchParts, McpConnections,
 };
 use kangentic_shared_types::{Is, McpConnectionCheck};

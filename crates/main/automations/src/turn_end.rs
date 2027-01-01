@@ -4,6 +4,7 @@ mod abandoned;
 mod agent_messages;
 mod carried;
 mod column_stop;
+pub(super) mod move_target;
 mod moves;
 mod owner;
 mod pass;
@@ -12,6 +13,7 @@ mod reader;
 mod recap;
 mod runner;
 mod runner_app;
+pub mod turn_app;
 mod typed_messages;
 mod workflow;
 

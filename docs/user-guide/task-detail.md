@@ -15,10 +15,10 @@ sources:
   - resource: crates/shared/domain/src/issue_links.rs
   - resource: crates/renderer/hooks/src/pr_state.rs
   - resource: crates/renderer/app/src/hooks/use_pr_checks.rs
-  - resource: crates/main/git/worktrees/src/task_changes.rs
-  - resource: crates/main/git/core/src/diff_service.rs
-  - resource: crates/main/git/worktrees/src/remote_presence.rs
-  - resource: crates/main/automations/src/changes_comments.rs
+  - resource: crates/main/git/worktrees/src/state/task_changes.rs
+  - resource: crates/main/git/core/src/diff/diff_service.rs
+  - resource: crates/main/git/worktrees/src/git/remote_presence.rs
+  - resource: crates/main/automations/src/held_messages/changes_comments.rs
   - resource: crates/renderer/components/dialogs/task-detail/changes/src/changes_pick_diff.rs
 ---
 # Task detail and terminal panel

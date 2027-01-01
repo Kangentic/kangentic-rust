@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_core::adapter::{
     AgentAdapter, AgentFacts, Asked, Conversation, Feature, ParsedSubagentUsage, ParsedTranscript,
     ParsedTranscriptWindow, PromptDelivery, QueuedUserMessage, RemoteExecution, RunTranscript,

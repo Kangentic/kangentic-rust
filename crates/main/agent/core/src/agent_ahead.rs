@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 use kangentic_config::config::{ConfigManager, app_config};
 use kangentic_shared_types::Project;
 

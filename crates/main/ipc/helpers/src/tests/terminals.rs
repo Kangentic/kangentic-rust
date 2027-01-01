@@ -5,8 +5,8 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use futures_util::future::{LocalBoxFuture, try_join};
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, place_from_stored};
 use kangentic_agent_launch::launch::FreshAgentSessionId;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_browser_sessions::registry::BrowserSurfaceKind;
@@ -37,17 +37,17 @@ use crate::app::{
     AgentSessionReport, Agents, BackgroundStop, BackgroundStopper, EventListener, Failure,
     Listening, ServiceAgent, SessionEvents, SessionListener, UsageListener,
 };
-use crate::command_terminal_background_session::{
+use crate::command_terminals::command_terminal_background_session::{
     BackgroundStops, CommandTerminalConversation, EndedCommandTerminal, EndedCommandTerminals,
     held_by_live_session, settle_command_terminal_resume, stop_command_terminal_background_session,
 };
-use crate::command_terminal_browser::{
+use crate::command_terminals::command_terminal_browser::{
     CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, TerminalBrowsers, TerminalStarts,
 };
-use crate::command_terminal_history::{
+use crate::command_terminals::command_terminal_history::{
     CommandTerminalHistory, CommandTerminalHistoryParts, TerminalHistoryApp, first_prompt_line,
 };
-use crate::command_terminal_leftovers::{
+use crate::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, CommandTerminalLeftovers,
     LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold, RespawnOutcome,
 };
@@ -220,7 +220,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }

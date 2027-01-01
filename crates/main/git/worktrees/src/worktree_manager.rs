@@ -1,6 +1,6 @@
 //! `worktree-manager.ts`: a task's worktree, made and set up, and the branches of its project.
 //!
-//! The rest of the original's file is in [`crate::git_queue`] and [`crate::worktree_removal`].
+//! The rest of the original's file is in [`crate::git::git_queue`] and [`crate::removal::worktree_removal`].
 
 use std::collections::HashSet;
 use std::pin::pin;
@@ -11,25 +11,27 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_analytics::analytics::handled_report::ReportLevel;
 use kangentic_error_reporting::handled_error_copy::ErrorCode;
 use kangentic_git_core::GitError;
-use kangentic_git_core::base_branch::{WorktreeBaseResolution, describe_unresolvable_base};
-use kangentic_git_core::base_ref::{BaseRef, KnownTips, revisions_of_base};
-use kangentic_git_core::fetch_throttle::{FetchIfStaleOutcome, FetchOptions};
-use kangentic_git_core::git_client::GitClient;
-use kangentic_git_core::git_spawn::GitSpawnOptions;
-use kangentic_git_core::git_version::is_version_at_least;
-use kangentic_git_core::half_made_worktree::{
+use kangentic_git_core::history::base_branch::{
+    WorktreeBaseResolution, describe_unresolvable_base,
+};
+use kangentic_git_core::history::base_ref::{BaseRef, KnownTips, revisions_of_base};
+use kangentic_git_core::history::ref_reader::RefReader;
+use kangentic_git_core::process::fetch_throttle::{FetchIfStaleOutcome, FetchOptions};
+use kangentic_git_core::process::git_client::GitClient;
+use kangentic_git_core::process::git_spawn::GitSpawnOptions;
+use kangentic_git_core::process::git_version::is_version_at_least;
+use kangentic_git_core::process::zombie_reaper::{WorktreeHolder, describe_holder};
+use kangentic_git_core::worktree::half_made_worktree::{
     failed_at_half_made_worktree, past_half_made_worktrees,
 };
-use kangentic_git_core::ref_reader::RefReader;
-use kangentic_git_core::task_worktree_folder::{
+use kangentic_git_core::worktree::task_worktree_folder::{
     task_worktree_folder_for, task_worktree_path_for, worktrees_root_for,
 };
-use kangentic_git_core::windows_path_budget::describe_worktree_path_length_cause;
-use kangentic_git_core::worktree_errors::{
+use kangentic_git_core::worktree::windows_path_budget::describe_worktree_path_length_cause;
+use kangentic_git_core::worktree::worktree_errors::{
     GitUserStateError, ScriptEnd, StaleWorktreeDirectoryError, WorktreeSetupScriptError,
     is_repository_state_refusal,
 };
-use kangentic_git_core::zombie_reaper::{WorktreeHolder, describe_holder};
 use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::{
@@ -39,21 +41,21 @@ use kangentic_shared_types::{GitBranchChoice, Task, WorktreeSkipReason};
 use tokio::time::{Instant, interval_at};
 use tokio_util::sync::CancellationToken;
 
-use crate::error::{ScriptAbortedError, WorktreeError, throw_if_aborted};
-use crate::git_queue::{GIT_REMOVAL_TIMEOUT, GitLockOptions, GitQueueClearedError};
-use crate::remote_worktree::{RemoteWorktreeBackend, WorktreeNotOursError};
-use crate::run_init_script::INIT_SCRIPT_TIMEOUT;
-use crate::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;
-use crate::worktree_add::{
+use crate::create::run_init_script::INIT_SCRIPT_TIMEOUT;
+use crate::create::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;
+use crate::create::worktree_add::{
     ExpectedHead, WorktreeAdd, check_out_ref, long_paths_command_config, start_commit_of,
     switch_to_new_branch,
 };
+use crate::error::{ScriptAbortedError, WorktreeError, throw_if_aborted};
+use crate::git::git_queue::{GIT_REMOVAL_TIMEOUT, GitLockOptions, GitQueueClearedError};
+use crate::git::remote_worktree::{RemoteWorktreeBackend, WorktreeNotOursError};
+use crate::removal::worktree_removal::{WorktreeRemovalCaller, WorktreeRemovalOptions};
+use crate::state::worktree_porcelain::{parse_worktree_branches, parse_worktree_porcelain};
 use crate::worktree_copy::copy_entries::{COPY_LIMITS, CopyEntriesRequest, copy_entries};
 use crate::worktree_copy::entry_path::{
     has_glob_magic, is_claude_path, linked_folders_of, normalize_entry,
 };
-use crate::worktree_porcelain::{parse_worktree_branches, parse_worktree_porcelain};
-use crate::worktree_removal::{WorktreeRemovalCaller, WorktreeRemovalOptions};
 use crate::worktrees::Worktrees;
 
 /// The first git whose `sparse-checkout set` takes `--no-cone`. An older one stores it as a pattern.

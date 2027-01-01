@@ -6,13 +6,13 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_common::terminal_links::resolve_link_path::SessionLinkFacts;
 use kangentic_agent_core::adapter::Conversation;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
-use kangentic_ipc_helpers::agent_spawn::ResumeControllers;
-use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome};
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::agents::agent_spawn::ResumeControllers;
+use kangentic_ipc_helpers::agents::resume_miss::{FailedResume, ResumeMissOutcome};
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
 use kangentic_pr::linking::LinkPrOptions;
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
@@ -24,7 +24,7 @@ use kangentic_shared_types::{
     OrUnknown, PermissionMode, PrLinkResult, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent,
     SessionUsage, SpawnSessionInput, StartBlockedReason, SuspendedBy, Task,
 };
-use kangentic_workflows::service_app::PauseOutcome;
+use kangentic_workflows::service::service_app::PauseOutcome;
 use serde_json::Value;
 
 use crate::app::{Failure, Sessions};

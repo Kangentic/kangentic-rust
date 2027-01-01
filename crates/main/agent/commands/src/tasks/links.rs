@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use kangentic_git_core::push_command::is_safe_branch_name;
+use kangentic_git_core::process::push_command::is_safe_branch_name;
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
 use kangentic_shared_domain::git::{
     pr_number_from_url, pr_readiness_note, pull_request_url_without_suffix,

@@ -5,10 +5,10 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 
 use super::parked::{ParkedStopResult, ParkedStopTarget};
-use crate::started::Started;
+use crate::runner::started::Started;
 
 /// They are looked at again once in so many ticks.
 const HELD_OFF_RECHECK_TICKS: u32 = 5;

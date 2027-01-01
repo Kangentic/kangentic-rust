@@ -4,7 +4,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, stop_cli};
+use kangentic_agent_common::agent::cli::cli_print::{CliRuns, CliStart, stop_cli};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::process::ChildEvent;
 use kangentic_agent_common::shared::child_env::variable;

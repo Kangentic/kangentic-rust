@@ -6,7 +6,7 @@ paths:
   - "crates/main/core/src/transition_engine*"
   - "crates/main/core/src/transition_engine/**"
   - "crates/main/ipc/helpers/src/task_cleanup*"
-  - "crates/main/ipc/helpers/src/task_cleanup/**"
+  - "crates/main/ipc/helpers/src/cleanup/task_cleanup/**"
   - "crates/main/pty/**"
   - "crates/main/remote/**"
   - "crates/renderer/components/command-bar/**"
@@ -44,7 +44,7 @@ as typing that lags, a card that says "running" for ever, or a dev server that s
 
 - Each terminal of a task carries `KANGENTIC_TASK_ID`, and a new way to start one sets it.
 - What ends a task (Done, To Do, deleting it or its project) also ends the programs with that mark in the task's folders. A new such way calls the same clean-up
-  (`crates/main/ipc/helpers/src/task_cleanup.rs`). It never ends a program with a window, one that is shared, or one in tmux.
+  (`crates/main/ipc/helpers/src/cleanup/task_cleanup.rs`). It never ends a program with a window, one that is shared, or one in tmux.
 - **Nothing that reads the variables or the command line of a program writes them down or returns them.** They hold keys of other programs.
 
 **A terminal on another computer.** It has no process id here. One that cannot be reached may still run, so a lost connection is a state and never an end. When the app

@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
-use kangentic_agent_common::agent::cli_target::{place_from_stored, target_of_place};
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::cli_target::{place_from_stored, target_of_place};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecCommand, ExecError, ExecOutput};
 use kangentic_agent_ollama::*;
 use kangentic_agent_ollama::{SettingsChangeSpec, SpawnCommandOptions};

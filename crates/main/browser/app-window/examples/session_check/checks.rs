@@ -9,18 +9,20 @@ use kangentic_browser_cdp::selector::SelectorMatch;
 use kangentic_browser_cdp::{
     ClickButton, DialogResponse, NO_NETWORK_CONDITIONS, NetworkConditions, Page, Surface,
 };
+use kangentic_browser_sessions::cookies::jar_seeder::{CookieJars, JarSeeder};
+use kangentic_browser_sessions::cookies::pane_jars::PaneCookieJars;
 use kangentic_browser_sessions::cookies::{
     Cookie, CookieCopyFilter, CookieSameSite, cookie_to_set_details, copy_cookies,
 };
-use kangentic_browser_sessions::guest_stores::ViewportSize;
-use kangentic_browser_sessions::guests::{Guest, GuestPage};
-use kangentic_browser_sessions::hidden_pages::{HiddenPageRequest, HiddenPageUse, HiddenPages};
-use kangentic_browser_sessions::jar_seeder::{CookieJars, JarSeeder};
-use kangentic_browser_sessions::navigation::navigate_guest;
-use kangentic_browser_sessions::pane_jars::PaneCookieJars;
-use kangentic_browser_sessions::pane_page::PanePage;
-use kangentic_browser_sessions::pane_pages::PaneHiddenPages;
-use kangentic_browser_sessions::side_buttons::{PageInput, Side, hear_page_input};
+use kangentic_browser_sessions::drive::navigation::navigate_guest;
+use kangentic_browser_sessions::lanes::hidden_pages::{
+    HiddenPageRequest, HiddenPageUse, HiddenPages,
+};
+use kangentic_browser_sessions::pane::pane_page::PanePage;
+use kangentic_browser_sessions::pane::pane_pages::PaneHiddenPages;
+use kangentic_browser_sessions::pane::side_buttons::{PageInput, Side, hear_page_input};
+use kangentic_browser_sessions::registry::guest_stores::ViewportSize;
+use kangentic_browser_sessions::registry::guests::{Guest, GuestPage};
 use kangentic_shared_domain::browser::browser_partition_for_project_identity;
 use kangentic_shared_types::BrowserDownloadDoneState;
 use serde_json::{Value, json};

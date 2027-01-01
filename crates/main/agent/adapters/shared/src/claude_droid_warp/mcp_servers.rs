@@ -1,7 +1,7 @@
 //! The MCP servers a CLI's own files name.
 
 use indexmap::IndexSet;
-use kangentic_agent_common::agent::browser_policy_hook::{
+use kangentic_agent_common::agent::hooks::browser_policy_hook::{
     McpServerDescription, is_browser_automation_server,
 };
 use kangentic_shared_domain::js::in_property_order;

@@ -4,10 +4,10 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_core::project_context::{RequestResolvers, ToolContexts};
-use kangentic_agent_mcp_http::context::CommandContext;
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_agent_mcp_http::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::reports::ToolReports;
+use kangentic_agent_mcp_http::request::context::CommandContext;
+use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_app_access::{PartError, Projects};

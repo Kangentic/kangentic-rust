@@ -26,11 +26,11 @@ use kangentic_retrieval_embedder::commit::{COMMIT_HITS, CommitEntry, search_comm
 use kangentic_retrieval_embedder::sweep::Sweeps;
 use kangentic_retrieval_embedder::task::read_task_record_sources;
 use kangentic_retrieval_index::branch_git::{BranchGit, BranchGitError, BranchHead, TreeEntry};
-use kangentic_retrieval_index::connection::IndexError;
 use kangentic_retrieval_index::retrieval_service::{
     BranchReading, BranchSize, CodeStatus, CodeStatusInput,
 };
 use kangentic_retrieval_index::store::RetrievalStore;
+use kangentic_retrieval_index::store::connection::IndexError;
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef};
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
@@ -543,7 +543,7 @@ async fn asks_git_for_the_log_as_the_original_does() {
 #[derive(Default)]
 struct SlowClock(AtomicU64, StillClock);
 
-impl kangentic_retrieval_index::write_budget::WorkClock for SlowClock {
+impl kangentic_retrieval_index::store::write_budget::WorkClock for SlowClock {
     fn now(&self) -> f64 {
         Number::from(self.0.fetch_add(13, Ordering::Relaxed)).get()
     }

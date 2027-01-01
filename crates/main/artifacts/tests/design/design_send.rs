@@ -16,7 +16,7 @@ use kangentic_artifacts::artifacts::design_agent_prompt::{
 };
 use kangentic_artifacts::artifacts::design_roles::DesignSendRefusal;
 use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};
-use kangentic_artifacts::notes_relay::{AppDesigner, RelayDesigner as _};
+use kangentic_artifacts::delivery::notes_relay::{AppDesigner, RelayDesigner as _};
 use kangentic_shared_types::Project;
 use tokio::sync::oneshot;
 

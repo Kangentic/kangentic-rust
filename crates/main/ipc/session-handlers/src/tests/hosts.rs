@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use indexmap::IndexMap;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_database::Stamps;
-use kangentic_remote_hosts::ssh_host_admin::{AdminProjects, RemoveProjectFolder};
+use kangentic_remote_hosts::ssh::ssh_host_admin::{AdminProjects, RemoveProjectFolder};
 use kangentic_shared_types::Project;
 use serde::Deserialize;
 use serde_json::{Value, json};

@@ -6,9 +6,11 @@ use std::sync::Arc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_types::{Number, PerToolStat, Session, SessionUsage};
-use kangentic_transition_engine::injection_plan::EffortReports;
+use kangentic_transition_engine::messages::injection_plan::EffortReports;
 use kangentic_workflows::app::{Database, Databases};
 use kangentic_workflows::{AgentEfforts, WorkflowError};
 use rusqlite::Connection;
@@ -20,7 +22,7 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::world::{FakeApp, World};
 use crate::app::Background;
 use crate::register_all::answers::{OpenRecords as _, RecordsInApp};
-use crate::session_metrics::{
+use crate::sessions::session_metrics::{
     MeteredSessions, SessionMetrics, SessionMetricsParts, TranscriptAgents, TranscriptReads,
 };
 

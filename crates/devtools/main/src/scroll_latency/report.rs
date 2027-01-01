@@ -4,7 +4,7 @@
 //! The clocks of the two may differ, so an input is paired by its place in the row, never by its time.
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_diagnostics::round_trip_probe::{
+use kangentic_diagnostics::lag::round_trip_probe::{
     EventLoopDelaySummary, HostRoundTripEvent, HostRoundTripReading, HostRoundTripStage,
 };
 use kangentic_pty_output::buffer::manager::FLUSH_INTERVAL_MS;

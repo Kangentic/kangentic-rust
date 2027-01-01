@@ -1505,7 +1505,7 @@
     "reason": "Only a text over the limit comes here, and it begins with who said it. So it is never short, and never without a piece. The original has the same lines."
   },
   {
-    "file": "crates/main/git/core/src/diff_watcher/folder_watches.rs",
+    "file": "crates/main/git/core/src/diff/diff_watcher/folder_watches.rs",
     "function": "SystemFolderWatches::open",
     "kind": "other-system",
     "most": 1,
@@ -1519,7 +1519,7 @@
     "reason": "Linux and macOS have a function of this name of their own, one line long. The tests that name an error run it in the container."
   },
   {
-    "file": "crates/main/git/worktrees/src/spare_worktree.rs",
+    "file": "crates/main/git/worktrees/src/create/spare_worktree.rs",
     "function": "Worktrees::list_spare_folders",
     "kind": "other-system",
     "most": 1,
@@ -1638,7 +1638,7 @@
     "reason": "The names of a Mac. They compile everywhere, and only a Mac takes this way."
   },
   {
-    "file": "crates/main/ipc/task-handlers/src/directory_move.rs",
+    "file": "crates/main/ipc/task-handlers/src/projects/directory_move.rs",
     "function": "Copy::copy_entry",
     "kind": "other-system",
     "most": 1,
@@ -1687,21 +1687,21 @@
     "reason": "A stall is asked for a task that was just read from its project database, with nothing that waits in between, so the database is there."
   },
   {
-    "file": "crates/main/workflows/src/home.rs",
+    "file": "crates/main/workflows/src/service/home.rs",
     "function": "Workflows::is_never_started",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Every caller has just read the task from this database, and a project without one has no To Do column, so the function has answered before."
   },
   {
-    "file": "crates/main/workflows/src/paused_tasks.rs",
+    "file": "crates/main/workflows/src/recovery/paused_tasks.rs",
     "function": "Workflows::paused_at",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The time is asked for a task that was just read from this database, with nothing that waits in between."
   },
   {
-    "file": "crates/main/workflows/src/agent_prompt.rs",
+    "file": "crates/main/workflows/src/agent/agent_prompt.rs",
     "function": "describe_trigger",
     "kind": "cannot-happen",
     "most": 1,
@@ -1743,14 +1743,14 @@
     "reason": "The arm for a later reap that never ran: task_reap::hold_outcome_after_reap answers only done, failed or none due."
   },
   {
-    "file": "crates/main/ipc/helpers/src/session_file_delivery.rs",
+    "file": "crates/main/ipc/helpers/src/files/session_file_delivery.rs",
     "function": "SessionFiles::deliver_to",
     "kind": "library",
     "most": 8,
     "reason": "The function around an async closure has no counter of its own. keeps_the_files_the_host_took and several_files_share_one_copy_to_the_host of tests/session_files.rs run both ways through it."
   },
   {
-    "file": "crates/main/ipc/helpers/src/session_file_delivery.rs",
+    "file": "crates/main/ipc/helpers/src/files/session_file_delivery.rs",
     "function": "SessionFiles::copy_to_host",
     "kind": "cannot-happen",
     "most": 1,
@@ -1785,35 +1785,35 @@
     "reason": "Every row passed the check for a tool name just before, which only an object passes."
   },
   {
-    "file": "crates/main/artifacts/src/flat_board.rs",
+    "file": "crates/main/artifacts/src/canvas/flat_board.rs",
     "function": "BoardFiles::moved_pieces",
     "kind": "library",
     "most": 3,
     "reason": "The compiler puts no counters in the body of an async closure. a_board_is_made_flat_as_in_the_original runs it and compares the CSS."
   },
   {
-    "file": "crates/main/artifacts/src/flat_board.rs",
+    "file": "crates/main/artifacts/src/canvas/flat_board.rs",
     "function": "BoardFiles::flat_attributes",
     "kind": "library",
     "most": 4,
     "reason": "The compiler puts no counters in the body of an async closure. a_board_is_made_flat_as_in_the_original runs it and compares the attributes."
   },
   {
-    "file": "crates/main/artifacts/src/page_copy/files.rs",
+    "file": "crates/main/artifacts/src/page/page_copy/files.rs",
     "function": "fetch_page_files",
     "kind": "library",
     "most": 9,
     "reason": "The compiler puts no counters in the body of an async closure. a_page_is_copied_as_in_the_original runs it and compares the copied page."
   },
   {
-    "file": "crates/main/artifacts/src/drawn_boards.rs",
+    "file": "crates/main/artifacts/src/canvas/drawn_boards.rs",
     "function": "read_boards",
     "kind": "library",
     "most": 3,
     "reason": "The compiler puts no counters in the body of an async closure. The test of the boards' frames in publish.rs runs it and compares what each board read."
   },
   {
-    "file": "crates/main/artifacts/src/page_copy/files.rs",
+    "file": "crates/main/artifacts/src/page/page_copy/files.rs",
     "function": "with_imports",
     "kind": "cannot-happen",
     "most": 1,
@@ -1848,7 +1848,7 @@
     "reason": "It is given finite numbers only, and one written with an exponent always reads back."
   },
   {
-    "file": "crates/main/artifacts/src/delivery_order.rs",
+    "file": "crates/main/artifacts/src/delivery/delivery_order.rs",
     "function": "DeliveryTurn::drop",
     "kind": "cannot-happen",
     "most": 1,
@@ -1862,7 +1862,7 @@
     "reason": "Only a runtime that shuts down during the call gets here."
   },
   {
-    "file": "crates/main/artifacts/src/markup_lines.rs",
+    "file": "crates/main/artifacts/src/page/markup_lines.rs",
     "function": "tag_name",
     "kind": "cannot-happen",
     "most": 1,
@@ -1876,14 +1876,14 @@
     "reason": "A list is closed only when one is open."
   },
   {
-    "file": "crates/main/artifacts/src/picture/decode.rs",
+    "file": "crates/main/artifacts/src/pictures/picture/decode.rs",
     "function": "bitmap_picture",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A chunk of four bytes always has a last one."
   },
   {
-    "file": "crates/main/artifacts/src/picture/threads.rs",
+    "file": "crates/main/artifacts/src/pictures/picture/threads.rs",
     "function": "Line::run",
     "kind": "other-system",
     "most": 1,
@@ -2100,7 +2100,7 @@
     "reason": "Each listener is registered for one kind of event, so no other event reaches its other arm."
   },
   {
-    "file": "crates/main/ipc/handlers/src/git_stats_capture.rs",
+    "file": "crates/main/ipc/handlers/src/tasks/git_stats_capture.rs",
     "function": "churn_failure_line",
     "kind": "cannot-happen",
     "most": 1,
@@ -2121,56 +2121,56 @@
     "reason": "The body of an async block and of the async closure in it, which the counter does not give a count of their own. src/tests/system.rs#a_sound_is_taken_from_the_chosen_file runs it: the chosen file is copied, and a dialog that fails is told."
   },
   {
-    "file": "crates/main/ipc/helpers/src/task_cleanup/retries.rs",
+    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/retries.rs",
     "function": "Schedule::arm",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A schedule is armed at step 0 only with steps, and a later step only when it is not the last one, so the step is always there."
   },
   {
-    "file": "crates/main/ipc/helpers/src/task_cleanup/background_stops.rs",
+    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/background_stops.rs",
     "function": "TaskCleanup::stops_of",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The project was opened only when its database is open, and nothing runs between that check and this one that could close it."
   },
   {
-    "file": "crates/main/ipc/helpers/src/task_cleanup/removed_worktrees.rs",
+    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/removed_worktrees.rs",
     "function": "RemovedWorktrees::notify_removed",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
   },
   {
-    "file": "crates/main/ipc/helpers/src/task_cleanup/removed_worktrees.rs",
+    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/removed_worktrees.rs",
     "function": "RemovedWorktrees::sweep_removed_folder_trust",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
   },
   {
-    "file": "crates/main/ipc/helpers/src/automation_run_again.rs",
+    "file": "crates/main/ipc/helpers/src/automations/automation_run_again.rs",
     "function": "AutomationsAgain::execute",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The rows are read without those whose trigger this version does not know, so a row that reaches here has one it knows."
   },
   {
-    "file": "crates/main/ipc/task-handlers/src/git_actions.rs",
+    "file": "crates/main/ipc/task-handlers/src/git/git_actions.rs",
     "function": "GitActionMessages::commit",
     "kind": "library",
     "most": 1,
     "reason": "The function around an async closure has no counter of its own. does_what_the_commit_panel_asks_and_tells_of_it of tests/git.rs runs it."
   },
   {
-    "file": "crates/main/ipc/task-handlers/src/git_actions.rs",
+    "file": "crates/main/ipc/task-handlers/src/git/git_actions.rs",
     "function": "GitActionMessages::pull_pull_request",
     "kind": "library",
     "most": 1,
     "reason": "The function around an async closure has no counter of its own. does_what_the_commit_panel_asks_and_tells_of_it of tests/git.rs runs it."
   },
   {
-    "file": "crates/main/ipc/task-handlers/src/git_actions.rs",
+    "file": "crates/main/ipc/task-handlers/src/git/git_actions.rs",
     "function": "GitActionMessages::create_pull_request",
     "kind": "library",
     "most": 1,
@@ -2716,7 +2716,7 @@
     "reason": "The time is read only when a name is taken, and a column that is new has no rows."
   },
   {
-    "file": "crates/main/agent/commands/src/attachments.rs",
+    "file": "crates/main/agent/commands/src/tasks/attachments.rs",
     "function": "read_failure",
     "kind": "other-system",
     "most": 1,
@@ -2737,21 +2737,21 @@
     "reason": "The schema of the tool takes a text or null and nothing else."
   },
   {
-    "file": "crates/main/agent/commands/src/transcripts.rs",
+    "file": "crates/main/agent/commands/src/sessions/transcripts.rs",
     "function": "find",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The caller has said no already when it names no task, session or workflow."
   },
   {
-    "file": "crates/main/agent/commands/src/usage.rs",
+    "file": "crates/main/agent/commands/src/sessions/usage.rs",
     "function": "background_line",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "What reads the calls leaves out a kind of job it has no label for."
   },
   {
-    "file": "crates/main/artifacts/src/source_files.rs",
+    "file": "crates/main/artifacts/src/files/source_files.rs",
     "function": "Walk::file",
     "kind": "other-system",
     "most": 1,
@@ -2940,28 +2940,28 @@
     "reason": "Only an unwrap or the print of a developer writes the value out. The app logs the message alone."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/early_agent.rs",
+    "file": "crates/main/transition-engine/engine/src/spawn/early_agent.rs",
     "function": "EarlyAgentHandle::fmt",
     "kind": "cannot-happen",
     "most": 7,
     "reason": "Only the print of a developer writes the value out."
   },
   {
-    "file": "crates/main/workflows/src/hang_check.rs",
+    "file": "crates/main/workflows/src/recovery/hang_check.rs",
     "function": "HangCheck::fmt",
     "kind": "cannot-happen",
     "most": 6,
     "reason": "Only the print of a developer writes the value out."
   },
   {
-    "file": "crates/main/workflows/src/memory_gate.rs",
+    "file": "crates/main/workflows/src/engine/memory_gate.rs",
     "function": "WorkflowMemoryGate::fmt",
     "kind": "cannot-happen",
     "most": 7,
     "reason": "Only the print of a developer writes the value out."
   },
   {
-    "file": "crates/main/workflows/src/recovery_state.rs",
+    "file": "crates/main/workflows/src/recovery/recovery_state.rs",
     "function": "RecoveryStates::fmt",
     "kind": "cannot-happen",
     "most": 7,
@@ -3444,7 +3444,7 @@
     "reason": "A timer is stopped when its owner is dropped or arms it again, so this arm is met only when the timer fires at that very moment on another thread."
   },
   {
-    "file": "crates/main/remote/hosts/src/host_file_sync.rs",
+    "file": "crates/main/remote/hosts/src/files/host_file_sync.rs",
     "function": "HostFileSync::push_files",
     "kind": "library",
     "most": 10,
@@ -3486,21 +3486,21 @@
     "reason": "An answered request stops its timer, so this is met only when both happen at once."
   },
   {
-    "file": "crates/main/remote/hosts/src/host_status.rs",
+    "file": "crates/main/remote/hosts/src/hosting/host_status.rs",
     "function": "HostStatusBook::later",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The timers are part of the book they look for, and a timer whose owner is gone does not run its work."
   },
   {
-    "file": "crates/main/remote/hosts/src/remote_host_service.rs",
+    "file": "crates/main/remote/hosts/src/hosting/remote_host_service.rs",
     "function": "RemoteHostService::connect_from",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a panic while the install is sent keeps the answer from coming."
   },
   {
-    "file": "crates/main/remote/hosts/src/remote_host_service.rs",
+    "file": "crates/main/remote/hosts/src/hosting/remote_host_service.rs",
     "function": "RemoteHostService::ask",
     "kind": "cannot-happen",
     "most": 1,
@@ -3514,7 +3514,7 @@
     "reason": "Every caller writes an object with the json macro."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/resume_id_reconcile.rs",
+    "file": "crates/main/transition-engine/engine/src/resume/resume_id_reconcile.rs",
     "function": "SessionStarts::read_file",
     "kind": "cannot-happen",
     "most": 1,
@@ -3535,21 +3535,21 @@
     "reason": "A terminal that was just started answers running, queued or exited, never suspended."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/terminal_submit_scheduler.rs",
+    "file": "crates/main/transition-engine/engine/src/messages/terminal_submit_scheduler.rs",
     "function": "TerminalSubmitScheduler::schedule_after_turn",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a cancel aborts the wait, and it first removes the waiting burst, so the check above has returned."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/early_agent.rs",
+    "file": "crates/main/transition-engine/engine/src/spawn/early_agent.rs",
     "function": "launch_key_of",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Its only caller passes the options of a start, a struct, which is always written as an object."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/turn_completion.rs",
+    "file": "crates/main/transition-engine/engine/src/messages/turn_completion.rs",
     "function": "TurnCompletion::as_str",
     "kind": "cannot-happen",
     "most": 1,
@@ -3612,14 +3612,14 @@
     "reason": "The settings of a row are a struct, which always writes as an object."
   },
   {
-    "file": "crates/main/agent/commands/src/prompts.rs",
+    "file": "crates/main/agent/commands/src/board/prompts.rs",
     "function": "place_and_scope",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "It looks for the prompt that was just saved in the list that the save gave."
   },
   {
-    "file": "crates/main/agent/commands/src/board_stats.rs",
+    "file": "crates/main/agent/commands/src/board/board_stats.rs",
     "function": "stats_of_task",
     "kind": "cannot-happen",
     "most": 1,
@@ -3633,14 +3633,14 @@
     "reason": "An object that is written again is still an object."
   },
   {
-    "file": "crates/main/agent/commands/src/query_db.rs",
+    "file": "crates/main/agent/commands/src/board/query_db.rs",
     "function": "ReadOnly::drop",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only an open database can be here, and it takes this setting."
   },
   {
-    "file": "crates/main/agent/commands/src/structured_transcript.rs",
+    "file": "crates/main/agent/commands/src/sessions/structured_transcript.rs",
     "function": "without_assistant_heading",
     "kind": "cannot-happen",
     "most": 1,
@@ -3948,7 +3948,7 @@
     "reason": "Each account that gives way has the one it gave way to, which is found."
   },
   {
-    "file": "crates/main/accounts/src/login_watch.rs",
+    "file": "crates/main/accounts/src/login/login_watch.rs",
     "function": "AccountLoginWatch::fmt",
     "kind": "cannot-happen",
     "most": 6,
@@ -3969,7 +3969,7 @@
     "reason": "Dropping the refresher ends both timers, so no tick finds it gone, and the loop has no end of its own."
   },
   {
-    "file": "crates/main/accounts/src/session_move.rs",
+    "file": "crates/main/accounts/src/moves/session_move.rs",
     "function": "Inner::schedule_rechecks",
     "kind": "cannot-happen",
     "most": 2,
@@ -4004,14 +4004,14 @@
     "reason": "The map at the key is made an object just before, so there is always one."
   },
   {
-    "file": "crates/main/agent/adapters/claude/adapter/src/claude/transcript_locator.rs",
+    "file": "crates/main/agent/adapters/claude/adapter/src/claude/transcript/transcript_locator.rs",
     "function": "ClaudeTranscriptLocator::peek",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a system that refuses a new thread gets here."
   },
   {
-    "file": "crates/main/agent/adapters/claude/adapter/src/claude/transcript_parser.rs",
+    "file": "crates/main/agent/adapters/claude/adapter/src/claude/transcript/transcript_parser.rs",
     "function": "ClaudeTranscripts::read_byte_range",
     "kind": "cannot-happen",
     "most": 1,
@@ -4354,28 +4354,28 @@
     "reason": "The build is planned only while there is a context and no window built ahead."
   },
   {
-    "file": "crates/main/diagnostics/src/descriptor_table/system.rs",
+    "file": "crates/main/diagnostics/src/memory/descriptor_table/system.rs",
     "function": "SystemDescriptors::lowest_free",
     "kind": "library",
     "most": 1,
     "reason": "Only a descriptor table with no room makes the open of the C library fail. Filling it would fail every other test of the program."
   },
   {
-    "file": "crates/main/diagnostics/src/descriptor_table/system.rs",
+    "file": "crates/main/diagnostics/src/memory/descriptor_table/system.rs",
     "function": "SystemDescriptors::listed",
     "kind": "other-system",
     "most": 1,
     "reason": "The folder that macOS lists descriptors in."
   },
   {
-    "file": "crates/main/diagnostics/src/ipc_recorder.rs",
+    "file": "crates/main/diagnostics/src/logs/ipc_recorder.rs",
     "function": "replace_args",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A list that was made a value stays a list."
   },
   {
-    "file": "crates/main/diagnostics/src/process_metrics.rs",
+    "file": "crates/main/diagnostics/src/memory/process_metrics.rs",
     "function": "node_arch",
     "kind": "other-system",
     "most": 2,
@@ -4529,7 +4529,7 @@
     "reason": "The engine that the pass belongs to is alive while its own pass runs."
   },
   {
-    "file": "crates/main/workflows/src/hang_check.rs",
+    "file": "crates/main/workflows/src/recovery/hang_check.rs",
     "function": "Workflows::start_hang_check",
     "kind": "cannot-happen",
     "most": 1,
@@ -5082,70 +5082,70 @@
     "reason": "The line after a wait that never ends, which is there so that the relay ends only through the other arms."
   },
   {
-    "file": "crates/main/remote/hosts/src/program_update.rs",
+    "file": "crates/main/remote/hosts/src/hosting/program_update.rs",
     "function": "Updater::recheck",
     "kind": "cannot-happen",
     "most": 2,
     "reason": "The timer is canceled with its host, and by each change of the phase, the removal and the quit, so only another thread between the timer's own check and this one could get here."
   },
   {
-    "file": "crates/main/remote/hosts/src/program_update.rs",
+    "file": "crates/main/remote/hosts/src/hosting/program_update.rs",
     "function": "Updater::consider_host",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The phase was Idle a few lines before, with no await between."
   },
   {
-    "file": "crates/main/remote/hosts/src/program_update/swap.rs",
+    "file": "crates/main/remote/hosts/src/hosting/program_update/swap.rs",
     "function": "Updater::swap",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Both callers found the phase Idle or Watching just before, with no await between."
   },
   {
-    "file": "crates/main/remote/hosts/src/remote_session_relay/hooks.rs",
+    "file": "crates/main/remote/hosts/src/sessions/remote_session_relay/hooks.rs",
     "function": "Relay::poll_responses",
     "kind": "cannot-happen",
     "most": 2,
     "reason": "A release cancels the timer and the entry owns it, so only another thread between the timer's check and this one could get here."
   },
   {
-    "file": "crates/main/remote/hosts/src/remote_session_relay/exports.rs",
+    "file": "crates/main/remote/hosts/src/sessions/remote_session_relay/exports.rs",
     "function": "Relay::schedule_snapshot",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The entry owns this timer and the relay owns the entry, so both are there when it runs."
   },
   {
-    "file": "crates/main/remote/hosts/src/remote_session_relay/exports.rs",
+    "file": "crates/main/remote/hosts/src/sessions/remote_session_relay/exports.rs",
     "function": "Relay::export_and_tail",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Both callers start an export only for a session that has a way to export."
   },
   {
-    "file": "crates/main/remote/hosts/src/host_status.rs",
+    "file": "crates/main/remote/hosts/src/hosting/host_status.rs",
     "function": "HostStatusBook::update_outage_timer",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Each change to a status that does not wait cancels this timer, as a removal does, so only another thread between the timer and its lock could get here."
   },
   {
-    "file": "crates/main/remote/hosts/src/ssh_config_hosts.rs",
+    "file": "crates/main/remote/hosts/src/ssh/ssh_config_hosts.rs",
     "function": "Reading::fill",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A block names only aliases that are in the list of hosts."
   },
   {
-    "file": "crates/main/remote/hosts/src/ssh_host_admin/sign_in.rs",
+    "file": "crates/main/remote/hosts/src/ssh/ssh_host_admin/sign_in.rs",
     "function": "SshHostAdmin::prove_sign_in",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only an unsafe destination fails here, and the caller refused that before."
   },
   {
-    "file": "crates/main/remote/hosts/src/host_transfer.rs",
+    "file": "crates/main/remote/hosts/src/files/host_transfer.rs",
     "function": "Source::chunk",
     "kind": "cannot-happen",
     "most": 1,
@@ -5292,14 +5292,14 @@
     "reason": "A pattern that ends in a backslash is no pattern, and the patterns are the original's constants."
   },
   {
-    "file": "crates/main/agent/common/src/agent/agent_probe_store.rs",
+    "file": "crates/main/agent/common/src/agent/cli/agent_probe_store.rs",
     "function": "OpenStore::write",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The store holds text, numbers and JSON values, which always serialize."
   },
   {
-    "file": "crates/main/agent/commands/src/usage.rs",
+    "file": "crates/main/agent/commands/src/sessions/usage.rs",
     "function": "without_series",
     "kind": "cannot-happen",
     "most": 1,
@@ -5467,49 +5467,49 @@
     "reason": "Only a name from the list of commands is handed on, and a test of the commands crate holds that each of them is answered"
   },
   {
-    "file": "crates/main/agent/common/src/agent/answer_session/stdin_json_session.rs",
+    "file": "crates/main/agent/common/src/agent/prompt/answer_session/stdin_json_session.rs",
     "function": "Session::end_over_turn",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only when the turn ends on another thread in the instant between the two looks at it."
   },
   {
-    "file": "crates/main/agent/common/src/agent/agent_detector.rs",
+    "file": "crates/main/agent/common/src/agent/cli/agent_detector.rs",
     "function": "Detector::detect_now",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only another thread can change the answer between the two looks at it."
   },
   {
-    "file": "crates/main/agent/common/src/agent/agent_detector.rs",
+    "file": "crates/main/agent/common/src/agent/cli/agent_detector.rs",
     "function": "Detector::is_being_replaced",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Each caller has already asked whether this very result may be replaced."
   },
   {
-    "file": "crates/main/agent/common/src/agent/agent_detector/walk.rs",
+    "file": "crates/main/agent/common/src/agent/cli/agent_detector/walk.rs",
     "function": "Detector::detect_wsl_override",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A run for a WSL target fails only as a failed run, which the arm above takes."
   },
   {
-    "file": "crates/main/agent/common/src/agent/cli_print.rs",
+    "file": "crates/main/agent/common/src/agent/cli/cli_print.rs",
     "function": "parse_json_line",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A line that starts with a brace reads as an object or not at all."
   },
   {
-    "file": "crates/main/agent/common/src/agent/cli_print.rs",
+    "file": "crates/main/agent/common/src/agent/cli/cli_print.rs",
     "function": "CliRuns::run_cli_print",
     "kind": "cannot-happen",
     "most": 2,
     "reason": "The task is cancelled only when the runtime shuts down, and then nothing waits for the answer."
   },
   {
-    "file": "crates/main/agent/common/src/agent/cli_print.rs",
+    "file": "crates/main/agent/common/src/agent/cli/cli_print.rs",
     "function": "read_run",
     "kind": "library",
     "most": 1,
@@ -5537,14 +5537,14 @@
     "reason": "An async closure's parent has no count. answers_in_the_order_asked_and_for_one_row runs it."
   },
   {
-    "file": "crates/main/agent/common/src/agent/agent_reply.rs",
+    "file": "crates/main/agent/common/src/agent/prompt/agent_reply.rs",
     "function": "final_agent_reply",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The entry was chosen for having a text, and only an entry of the agent has one."
   },
   {
-    "file": "crates/main/agent/common/src/agent/answer_run_directory.rs",
+    "file": "crates/main/agent/common/src/agent/prompt/answer_run_directory.rs",
     "function": "is_private_to_user",
     "kind": "cannot-happen",
     "most": 1,
@@ -5586,70 +5586,70 @@
     "reason": "Blocking work is cancelled only by a runtime that is shutting down."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/browser_tools.rs",
+    "file": "crates/main/agent/mcp-http/src/tools/browser_tools.rs",
     "function": "BrowserTools::set_viewport",
     "kind": "cannot-happen",
     "most": 4,
     "reason": "The tool's schema has the same limits and refuses first."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/browser_tools.rs",
+    "file": "crates/main/agent/mcp-http/src/tools/browser_tools.rs",
     "function": "BrowserTools::throttle",
     "kind": "cannot-happen",
     "most": 4,
     "reason": "The tool's schema has every limit that invalid_throttle_input has, and refuses first."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/steering_tools.rs",
+    "file": "crates/main/agent/mcp-http/src/tools/steering_tools.rs",
     "function": "read_sent_messages",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A call with neither a session nor a task has been answered before."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/register_project.rs",
+    "file": "crates/main/agent/mcp-http/src/request/register_project.rs",
     "function": "host_board",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "classify_host_team_read never answers that the host is unreachable. A failed read is the error arm."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/search_tools.rs",
+    "file": "crates/main/agent/mcp-http/src/tools/search_tools.rs",
     "function": "SearchTools::search",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "search_argument_refusal has refused a call with neither a query nor a task."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/session_send.rs",
+    "file": "crates/main/agent/mcp-http/src/tools/session_send.rs",
     "function": "Place::drop",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A session's queue is removed only when its last place is dropped."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/context.rs",
+    "file": "crates/main/agent/mcp-http/src/request/context.rs",
     "function": "in_database",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Every context either runs the work or answers why it could not."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/handler_helpers.rs",
+    "file": "crates/main/agent/mcp-http/src/request/handler_helpers.rs",
     "function": "annotate_with_project",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Every answer of a handled command starts with a text block, an empty one included."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/browser_capture_file.rs",
+    "file": "crates/main/agent/mcp-http/src/tools/browser_capture_file.rs",
     "function": "Captures::save_screenshot",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Its only caller has just seen that the picture is inline."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/workflow_agent_scope.rs",
+    "file": "crates/main/agent/mcp-http/src/request/workflow_agent_scope.rs",
     "function": "redefined",
     "kind": "cannot-happen",
     "most": 1,
@@ -5663,14 +5663,14 @@
     "reason": "The one adapter with this feature, Claude's, answers every stop."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/project_resolver.rs",
+    "file": "crates/main/agent/mcp-http/src/request/project_resolver.rs",
     "function": "RequestResolver::task_of_project",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The project was just found in the list of projects. Only its removal in between leaves it without a board."
   },
   {
-    "file": "crates/main/agent/mcp-http/src/turn_wait.rs",
+    "file": "crates/main/agent/mcp-http/src/tools/turn_wait.rs",
     "function": "wait_until_decided",
     "kind": "cannot-happen",
     "most": 1,
@@ -5782,91 +5782,91 @@
     "reason": "The arm for a closed question channel. Its sender is held by the dependencies that the rejoin borrows for as long as it runs, so the channel cannot close before the rejoin ends."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/resource_cleanup.rs",
+    "file": "crates/main/transition-engine/engine/src/cleanup/resource_cleanup.rs",
     "function": "disk_facts",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The arm for a numeric error code. Every error that comes here is a disk error through `disk_caught`, whose code is the name of a system error such as ENOENT. A numeric code is the exit code of a program."
   },
   {
-    "file": "crates/main/browser/sessions/src/annotation_drafts.rs",
+    "file": "crates/main/browser/sessions/src/pane/annotation_drafts.rs",
     "function": "LocalDisk::write",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Every file it is given lies in a folder."
   },
   {
-    "file": "crates/main/browser/sessions/src/pane_page.rs",
+    "file": "crates/main/browser/sessions/src/pane/pane_page.rs",
     "function": "PanePage::send",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The task that hands the events on runs as long as somebody can still send to the page."
   },
   {
-    "file": "crates/main/browser/sessions/src/pane_page/own_page.rs",
+    "file": "crates/main/browser/sessions/src/pane/pane_page/own_page.rs",
     "function": "NoDisk::exists",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The app's own page has no downloads folder, so nothing asks for a file in it."
   },
   {
-    "file": "crates/main/browser/sessions/src/pane_page/load.rs",
+    "file": "crates/main/browser/sessions/src/pane/pane_page/load.rs",
     "function": "name_of",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A server that asks for a password is taken care of before a failure gets its name."
   },
   {
-    "file": "crates/main/browser/sessions/src/pane_pages.rs",
+    "file": "crates/main/browser/sessions/src/pane/pane_pages.rs",
     "function": "HiddenApp::event",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A page asks to be closed only by its own script, and the blank page a hidden pane starts with has none."
   },
   {
-    "file": "crates/main/browser/sessions/src/pane_page/pump.rs",
+    "file": "crates/main/browser/sessions/src/pane/pane_page/pump.rs",
     "function": "Pump::take",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A load is refused on a closed page. Only a close between that look and the next line gets here."
   },
   {
-    "file": "crates/main/browser/sessions/src/drive_queue.rs",
+    "file": "crates/main/browser/sessions/src/drive/drive_queue.rs",
     "function": "Place::drop",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A queue stays in the list while a call has a place in it."
   },
   {
-    "file": "crates/main/browser/sessions/src/agent_input.rs",
+    "file": "crates/main/browser/sessions/src/drive/agent_input.rs",
     "function": "AgentInputSignal::end",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only two threads that end the same input at one moment get here."
   },
   {
-    "file": "crates/main/browser/sessions/src/idle_sweep.rs",
+    "file": "crates/main/browser/sessions/src/lanes/idle_sweep.rs",
     "function": "IdleBrowserSweep::start_once",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "It is the end of a loop that does not end."
   },
   {
-    "file": "crates/main/browser/sessions/src/app_reports.rs",
+    "file": "crates/main/browser/sessions/src/host/app_reports.rs",
     "function": "AppReports::failure",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A reporter is made for each source in the list, so none is missing."
   },
   {
-    "file": "crates/main/browser/sessions/src/drive_failures.rs",
+    "file": "crates/main/browser/sessions/src/drive/drive_failures.rs",
     "function": "word",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Every value it is given is an enum that writes itself as one word."
   },
   {
-    "file": "crates/main/browser/sessions/src/state_files.rs",
+    "file": "crates/main/browser/sessions/src/registry/state_files.rs",
     "function": "CommandTerminalBrowserStore::set",
     "kind": "cannot-happen",
     "most": 1,
@@ -5957,28 +5957,28 @@
     "reason": "A connection to 127.0.0.1 fails by being refused. Any other fault of it needs a computer that is out of ports."
   },
   {
-    "file": "crates/main/retrieval/index/src/answer_run.rs",
+    "file": "crates/main/retrieval/index/src/answer/answer_run.rs",
     "function": "Candidate::is_found",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The resolver is called without asking for a found agent, so nothing asks this. The trait requires it."
   },
   {
-    "file": "crates/main/retrieval/index/src/answer_run.rs",
+    "file": "crates/main/retrieval/index/src/answer/answer_run.rs",
     "function": "Candidate::supports_summarize",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The resolver is called without asking for a found agent, so nothing asks this. The trait requires it."
   },
   {
-    "file": "crates/main/retrieval/index/src/answer_run.rs",
+    "file": "crates/main/retrieval/index/src/answer/answer_run.rs",
     "function": "AnswerRuns::resolve",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The setup check before it found no gap, so an agent is always resolved."
   },
   {
-    "file": "crates/main/retrieval/index/src/answer_tasks.rs",
+    "file": "crates/main/retrieval/index/src/answer/answer_tasks.rs",
     "function": "total_cell",
     "kind": "cannot-happen",
     "most": 1,
@@ -5992,14 +5992,14 @@
     "reason": "The first timer is there when the next one was read, and the service cannot go between the wait and its arm on one thread."
   },
   {
-    "file": "crates/main/retrieval/index/src/retrieval_client.rs",
+    "file": "crates/main/retrieval/index/src/worker/retrieval_client.rs",
     "function": "Inner::post",
     "kind": "cannot-happen",
     "most": 2,
     "reason": "Both callers hold the lock and have seen that there is a worker."
   },
   {
-    "file": "crates/main/retrieval/index/src/retrieval_client.rs",
+    "file": "crates/main/retrieval/index/src/worker/retrieval_client.rs",
     "function": "Inner::is_held_in_checkpoint",
     "kind": "cannot-happen",
     "most": 1,
@@ -6104,14 +6104,14 @@
     "reason": "Only a process that opens and then does not give its command line gets here."
   },
   {
-    "file": "crates/main/ipc/helpers/src/command_terminal_history.rs",
+    "file": "crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::write_first_prompt",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return for a terminal that is not held. One caller has just put it in the list, and what it calls in between asks about the session or writes to the database, neither of which takes it out. The other asks for it on the line before."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agent_spawn/engine.rs",
+    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/engine.rs",
     "function": "RowRunner::apply_parked_revision",
     "kind": "cannot-happen",
     "most": 3,
@@ -6181,14 +6181,14 @@
     "reason": "Writing one of this crate's own answers as JSON cannot fail."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/session_disk.rs",
+    "file": "crates/main/transition-engine/engine/src/sessions/session_disk.rs",
     "function": "SessionDisk::ask",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The read is cancelled only by a runtime that is closing."
   },
   {
-    "file": "crates/main/transition-engine/engine/src/cleanup_worktrees.rs",
+    "file": "crates/main/transition-engine/engine/src/cleanup/cleanup_worktrees.rs",
     "function": "ProjectWorktrees::read_task_mark",
     "kind": "cannot-happen",
     "most": 1,
@@ -6258,14 +6258,14 @@
     "reason": "A window's timer is cleared whenever the window closes."
   },
   {
-    "file": "crates/main/ipc/task-handlers/src/session_start.rs",
+    "file": "crates/main/ipc/task-handlers/src/sessions/session_start.rs",
     "function": "SessionStarts::resume",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The end of the work wins only if the acceptance channel is still open then. Its one sender is in the options of the resume, which are dropped before the result is sent, on one thread, and the channel is polled first."
   },
   {
-    "file": "crates/main/ipc/task-handlers/src/session_start.rs",
+    "file": "crates/main/ipc/task-handlers/src/sessions/session_start.rs",
     "function": "SessionStarts::open",
     "kind": "cannot-happen",
     "most": 2,
@@ -6279,7 +6279,7 @@
     "reason": "A read is waited for only inside a method that holds the shared reads, so they are there when it ends."
   },
   {
-    "file": "crates/main/ipc/handlers/src/strategy_propagation.rs",
+    "file": "crates/main/ipc/handlers/src/tasks/strategy_propagation.rs",
     "function": "name_of",
     "kind": "cannot-happen",
     "most": 1,
@@ -6426,49 +6426,49 @@
     "reason": "The id was taken from the sessions just before. A session whose terminal has ended forgets itself and no other one."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agent_spawn/run.rs",
+    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::message_to",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The failure of the look for a paste verifier. It reads the sessions of the task, which the same start has just read without a wait that could change the database."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agent_spawn/run.rs",
+    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::deliver",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The guard against a suppressed message, which the original has too. With messages suppressed the rows of the column leave out their message, and no message of the task is set."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agent_spawn/run.rs",
+    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::deliver_remainder",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The place an error would leave through. Both closures handed in answer Ok, so there is none to carry."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agent_spawn/handoff.rs",
+    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/handoff.rs",
     "function": "SpawnRun::finish_handoff",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The arm for a task with no session record. It runs after a start, which has written one."
   },
   {
-    "file": "crates/main/ipc/helpers/src/task_git/drift.rs",
+    "file": "crates/main/ipc/helpers/src/worktrees/task_git/drift.rs",
     "function": "TaskGit::note_commits_behind",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return for a task without a worktree. The count runs only for a reused worktree, which git-worktrees answers only for a task that has a path. The original takes the path for granted there."
   },
   {
-    "file": "crates/main/ipc/helpers/src/command_terminal_history.rs",
+    "file": "crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::on_session_changed",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return after the history is disposed. Disposing drops the listeners first, so nothing calls this afterwards."
   },
   {
-    "file": "crates/main/ipc/helpers/src/command_terminal_history.rs",
+    "file": "crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::on_agent_session_id",
     "kind": "cannot-happen",
     "most": 1,

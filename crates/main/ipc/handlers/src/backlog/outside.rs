@@ -16,22 +16,24 @@ use kangentic_config::config::ConfigManager;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::BacklogRepository;
-use kangentic_ipc_helpers::agent_spawn::{AgentSpawns, SpawnRequest};
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::task_cleanup::{CleanupOptions, ProjectOfTask};
-use kangentic_ipc_helpers::task_delete::TaskDeletion;
-use kangentic_ipc_helpers::task_git::{CheckoutOptions, EnsureOptions, SharedTask, TaskGit};
+use kangentic_ipc_helpers::agents::agent_spawn::{AgentSpawns, SpawnRequest};
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::cleanup::task_cleanup::{CleanupOptions, ProjectOfTask};
+use kangentic_ipc_helpers::cleanup::task_delete::TaskDeletion;
+use kangentic_ipc_helpers::worktrees::task_git::{
+    CheckoutOptions, EnsureOptions, SharedTask, TaskGit,
+};
 use kangentic_pr::linking::{LinkPrOptions, PrLinks};
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{ExternalSource, LaunchStartPath, Task};
-use kangentic_workflows::service_app::TaskRemovals;
+use kangentic_workflows::service::service_app::TaskRemovals;
 use kangentic_workflows::{WorkflowError, Workflows};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
 use crate::app::Failure;
-use crate::called_off::TokenOf;
+use crate::register_all::called_off::TokenOf;
 
 /// `issue-link-servers.ts`: the user's own issue servers.
 pub trait IssueServers {

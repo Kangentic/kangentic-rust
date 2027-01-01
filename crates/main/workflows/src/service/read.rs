@@ -15,11 +15,11 @@ use kangentic_shared_types::{
 };
 
 use crate::error::Result;
-use crate::home::{given, is_archived};
-use crate::step_condition::has_role;
+use crate::service::home::{given, is_archived};
+use crate::service::view::{DefaultRouteGate, WorkflowTaskView, WorkflowView};
 use crate::tasks::{LinkEndState, WorkflowTask, WorkflowTasksRead, hidden_boards_of};
-use crate::view::{DefaultRouteGate, WorkflowTaskView, WorkflowView};
-use crate::wait::{BoardWaitReader, column_purpose, waits_on_route};
+use crate::turn::step_condition::has_role;
+use crate::turn::wait::{BoardWaitReader, column_purpose, waits_on_route};
 use crate::workflows::Workflows;
 
 /// `stallReader`: why a task of a running workflow stopped. Reads each board once.

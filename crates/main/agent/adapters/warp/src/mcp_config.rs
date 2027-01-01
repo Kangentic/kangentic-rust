@@ -4,7 +4,7 @@
 
 use std::io;
 
-use kangentic_agent_common::agent::cli_target::cli_path_for_target;
+use kangentic_agent_common::agent::cli::cli_target::cli_path_for_target;
 use kangentic_agent_launch::hooks::{KangenticMcpServer, McpServerInput, kangentic_mcp_server};
 use kangentic_shared_domain::js;
 use serde_json::{Map, Value, json};

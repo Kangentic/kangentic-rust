@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
-use kangentic_agent_common::agent::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
 use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_analytics::analytics::run_state::Tags;
@@ -18,8 +18,8 @@ use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_config::config::{BoardConfigManager, ConfigManager};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
-use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
-use kangentic_ipc_handlers::session_metrics::SessionMetrics;
+use kangentic_git_worktrees::create::spare_worktree::SpareWorktreePool;
+use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
 use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_task_handlers::search::AnswerSessions;
 use kangentic_pty_sessions::manager::PtyKillReport;
@@ -33,8 +33,8 @@ use kangentic_startup::quit::clean_up::{
 };
 use kangentic_startup::quit::exit_drain::drain_pty_exits;
 use kangentic_startup::running::ABANDONED_LAUNCHES_FILE;
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::TerminalSubmitScheduler;
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
 use kangentic_updates::News;
 use rusqlite::Connection;
 

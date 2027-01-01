@@ -5,8 +5,8 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectoryError;
-use kangentic_agent_common::agent::cli_target::{CliTarget, ExecCliOptions};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, ExecCliOptions};
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectoryError;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over};
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;

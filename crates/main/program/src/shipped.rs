@@ -314,7 +314,9 @@ mod tests {
     use super::*;
     use crate::identity;
     use kangentic_agent_common::Platform;
-    use kangentic_agent_common::agent::bridge_utils::{agent_hook_program, resolve_plugin_script};
+    use kangentic_agent_common::agent::hooks::bridge_utils::{
+        agent_hook_program, resolve_plugin_script,
+    };
     use kangentic_agent_common::files::SystemFiles;
     use kangentic_agent_opencode::opencode::{OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN};
     use kangentic_startup::windows::icon_path;

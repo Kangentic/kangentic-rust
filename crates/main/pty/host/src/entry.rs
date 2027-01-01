@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use kangentic_core_link::{Claim, Failure, LinkError, Role, Services, Terminals, WindowId, claim};
 use kangentic_pty_output::buffer::grid::Grid;
-use kangentic_remote_hosts::host_router::{
+use kangentic_remote_hosts::hosting::host_router::{
     ConnectTo, HostRouter, HostRouterOptions, ReportHandled,
 };
 use kangentic_remote_link::Later;

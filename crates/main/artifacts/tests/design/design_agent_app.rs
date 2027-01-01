@@ -12,7 +12,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::artifact_publishing::{
     ArtifactPublishing, FlatBoard, PublishCalls, PublishCallsInput, PublishFile, PublishLimits,
 };
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::launch::{
     ConversationResume, CreateSessionRequest, SessionIdRead, ShimLauncher,

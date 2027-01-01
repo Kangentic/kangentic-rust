@@ -7,7 +7,7 @@ use std::io;
 
 use futures_util::future::{try_join, try_join_all};
 use kangentic_agent_claude::Machine;
-use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace, cli_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, SshCliPlace, cli_path_for_target};
 use kangentic_agent_common::agent::host_files::{JsonPatchOp, JsonPatchRequest, PlaceFiles};
 use kangentic_agent_common::files::is_not_found;
 use kangentic_agent_common::process::NodeError;

@@ -10,33 +10,35 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_accounts::service;
 use kangentic_agent_bridge::{AppAgent, BridgedAgents};
-use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_common::agent::npm_shim_target::NpmShims;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::npm_shim_target::NpmShims;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_core::adapter::{self, AgentAdapter, Feature};
 use kangentic_agent_core::agent_list::{AgentList, workflow_agent_facts};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshAgentSessionId, ShimLaunch};
-use kangentic_agent_mcp_http::caller_url::append_workflow_agent_caller;
+use kangentic_agent_mcp_http::request::caller_url::append_workflow_agent_caller;
 use kangentic_automations::app::InjectionOutcome;
 use kangentic_automations::turn_end::{AgentMessages, BackgroundPaste, MovesFromRows, PasteSource};
 use kangentic_automations::workflows::{AgentDeliveries, RecoveryMessages, StepJudge};
-use kangentic_ipc_handlers::ipc_context::IpcContext;
-use kangentic_ipc_handlers::session_metrics::SessionMetrics;
-use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
-use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_ipc_helpers::agent_spawn::{AutoSpawnOptions, AutoSpawns, StartServices};
+use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
+use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
+use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
+use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_ipc_helpers::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns, StartServices};
+use kangentic_ipc_helpers::agents::spawn_failure::spawn_failure_of;
 use kangentic_ipc_helpers::app::ToolServer as _;
-use kangentic_ipc_helpers::spawn_failure::spawn_failure_of;
-use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
-use kangentic_ipc_task_handlers::own_call_turn_wait::{OwnCalls, OwnTurns};
-use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses, StillEligible};
-use kangentic_ipc_task_handlers::session_resume::{ResumeOptions, SessionResumes};
+use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::{OwnCalls, OwnTurns};
+use kangentic_ipc_task_handlers::sessions::session_pause::{
+    PauseOptions, SessionPauses, StillEligible,
+};
+use kangentic_ipc_task_handlers::sessions::session_resume::{ResumeOptions, SessionResumes};
 use kangentic_ipc_task_handlers::task_move::{TaskMover, workflow_error_of};
 use kangentic_pty_lifecycle::spawn::typed_launch_input::TypedLaunchSource;
-use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, call};
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_retrieval_index::remote_targets::collect_remote_targets;
+use kangentic_retrieval_index::worker::calls::{CallTimeout, RetrievalCalls, call};
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::conversation::indexer::OffTaskRun;
 use kangentic_retrieval_worker::worker::requests::RecordOffTaskAgentTurns;
@@ -44,23 +46,23 @@ use kangentic_shared_types::{
     AgentAccountKind, AgentDetectionInfo, ExitSequenceStep, LaunchStartPath, OrUnknown, Project,
     Secret, Session, SuspendedBy, Task,
 };
-use kangentic_transition_engine::held_pause::is_held_pause_source;
-use kangentic_transition_engine::resume_prompt_delivery::{
+use kangentic_transition_engine::resume::held_pause::is_held_pause_source;
+use kangentic_transition_engine::resume::resume_prompt_delivery::{
     self as delivery, prompt_may_be_typed_instead, prompt_rides_command_line,
 };
 use kangentic_transition_engine::transition_engine::{
     LaunchAgent as _, PulledFiles, ResolvedAccount, ResumedConversation,
 };
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::{
+use kangentic_workflows::agent::agent_app::{
     AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage,
     BuiltCommand, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages,
     OffTaskAgentTurns, PromptLaunch, SpawnCli, Spending,
 };
 use kangentic_workflows::app::Deliveries;
-use kangentic_workflows::engine_app::TaskStarts;
-use kangentic_workflows::service_app::{Held, PauseOutcome, TaskAgents};
-use kangentic_workflows::turn_app::{
+use kangentic_workflows::engine::engine_app::TaskStarts;
+use kangentic_workflows::service::service_app::{Held, PauseOutcome, TaskAgents};
+use kangentic_workflows::turn::turn_app::{
     HungTurn, Judge, MovedMessage, Nudge, Nudges, Replies, TaskMove, TaskMoves, UndeliveredNudge,
 };
 use tokio_util::sync::CancellationToken;
@@ -78,7 +80,7 @@ use kangentic_pty_live::typing::Later;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 
-/// What [`WorkflowAgents::new`] is made of.
+/// What [`workflow_parts`] is made of.
 pub struct WorkflowAgentsFrom<'a> {
     pub context: &'a Rc<IpcContext>,
     pub live: &'a LiveAgents,
@@ -219,7 +221,7 @@ impl TaskMoves for MoverLater {
 /// The messages that get a stopped task going, which go through what moves a task for its rows.
 struct NudgesLater {
     moves: Later<Weak<MovesFromRows>>,
-    verifiers: Rc<dyn kangentic_automations::turn_app::InjectionVerifiers>,
+    verifiers: Rc<dyn kangentic_automations::turn_end::turn_app::InjectionVerifiers>,
 }
 
 impl NudgesLater {
@@ -844,10 +846,10 @@ impl Messages for WorkflowAgents {
 #[cfg(test)]
 pub mod tests {
     use futures_util::FutureExt as _;
-    use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
-    use kangentic_automations::turn_app::InjectionVerifiers;
-    use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-    use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
+    use kangentic_agent_common::agent::cli::cli_target::{CliPlace, SshCliPlace};
+    use kangentic_automations::turn_end::turn_app::InjectionVerifiers;
+    use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+    use kangentic_ipc_helpers::worktrees::worktree_setup_error::WorktreeSetupError;
     use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
     use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
     use kangentic_shared_types::PermissionMode;

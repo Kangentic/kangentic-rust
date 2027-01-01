@@ -13,7 +13,7 @@ use kangentic_shared_types::{
     AppConfig, AutomationRunFailure, Project, StopScriptFailedEvent, StopScriptFailure,
 };
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use kangentic_workflows::app::Projects;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,9 +26,9 @@ use super::runs::{Parts, Replies, query, whole};
 use super::terminal::SessionMembers;
 use super::{cases, messages};
 use crate::FailureWindow;
-use crate::abort::{AbortController, AbortSignal};
 use crate::app::{AppState, Failure};
-use crate::started::timer_delay;
+use crate::runner::abort::{AbortController, AbortSignal};
+use crate::runner::started::timer_delay;
 use crate::stop_script::parked::{
     ParkedStopDeps, ParkedStopResult, ParkedStopTarget, ParkedTaskFacts, stop_parked_task,
     stopped_processes_message,

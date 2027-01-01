@@ -1,10 +1,14 @@
 //! Messages for a task whose agent cannot take them yet: `src/main/held-messages/`. They wait in the project's
 //! database, and go out with the next agent's first message or into a running one.
 
+pub mod changes_comments;
 mod claim;
+pub(super) mod column_message;
 mod edit_note;
 mod events;
+pub(super) mod move_message_outcome;
 mod send_target;
+pub(super) mod sent_message_runs;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -23,8 +27,8 @@ use kangentic_shared_types::{Number, SwimlaneRole};
 use kangentic_workflows::app::Databases;
 
 use crate::app::{Failure, InjectionReport, Reports};
-use crate::move_message_outcome::MoveMessageOutcome;
-use crate::turn_app::{AgentSessions, MessageRules, OnReport, PromptVariables};
+use crate::held_messages::move_message_outcome::MoveMessageOutcome;
+use crate::turn_end::turn_app::{AgentSessions, MessageRules, OnReport, PromptVariables};
 use crate::turn_end::{AgentMessages, BackgroundPaste, PasteSource, RecapTurns, short};
 
 pub use claim::HeldClaim;

@@ -4,7 +4,7 @@ use std::io;
 use std::sync::Arc;
 use std::thread;
 
-use kangentic_diagnostics::event_loop_lag::{LagMonitor, SpanRelay};
+use kangentic_diagnostics::lag::event_loop_lag::{LagMonitor, SpanRelay};
 use kangentic_shared_domain::js;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::LocalSet;

@@ -4,7 +4,7 @@ use std::io;
 use std::sync::Arc;
 
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::event_loop_lag::{LagMonitor, SpanRelay};
+use kangentic_diagnostics::lag::event_loop_lag::{LagMonitor, SpanRelay};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use super::store::{TranscriptStore, TranscriptStoreOptions};

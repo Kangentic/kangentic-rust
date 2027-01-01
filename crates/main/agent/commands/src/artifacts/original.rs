@@ -2,7 +2,7 @@
 
 use kangentic_agent_common::Platform;
 use kangentic_artifacts::artifacts::drawing_folder::drawing_folder_for;
-use kangentic_artifacts::canvas_manifest_file::listed_boards;
+use kangentic_artifacts::canvas::canvas_manifest_file::listed_boards;
 use kangentic_artifacts::originals::brought::OriginalInput;
 use kangentic_artifacts::store::{ArtifactFileInput, Content, SaveOriginalInput};
 use kangentic_shared_content::artifacts::canvas_manifest::{

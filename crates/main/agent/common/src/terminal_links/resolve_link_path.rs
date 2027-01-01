@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use kangentic_shared_types::StoredCliTarget;
 
 use crate::Platform;
-use crate::agent::cli_target::{WslTags, drive_mount_to_windows_path, linux_path_on_share};
+use crate::agent::cli::cli_target::{WslTags, drive_mount_to_windows_path, linux_path_on_share};
 use crate::js_regex::JsRegex;
 use crate::shared::paths::{is_unc_path, parse_wsl_unc_path};
 use kangentic_shared_domain::js::length;

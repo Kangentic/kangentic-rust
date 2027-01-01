@@ -1,5 +1,8 @@
 //! Runs an agent's own sign-in in a terminal, for an account.
 
+pub mod identity;
+pub mod login_watch;
+
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -7,8 +10,8 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_print::{cli_runs_through_shell, quote_for_cmd_shell};
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::cli_print::{cli_runs_through_shell, quote_for_cmd_shell};
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over};
 use kangentic_agent_common::utility_process::off_main_pty::{
     OffMainPty, OffMainPtyOptions, OffMainPtySpawner, PtyArguments, PtyError, PtyEvent, PtyHandle,
@@ -20,7 +23,7 @@ use kangentic_shared_types::Number;
 use tokio::runtime::Handle;
 use uuid::Uuid;
 
-use crate::background::{Timer, begin};
+use crate::service::background::{Timer, begin};
 
 const LOGIN_COLS: u16 = 100;
 const LOGIN_ROWS: u16 = 28;

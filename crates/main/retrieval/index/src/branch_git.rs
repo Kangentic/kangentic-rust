@@ -10,8 +10,8 @@ use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOpti
 use kangentic_shared_domain::js;
 use serde_json::Value;
 
-use crate::connection::IndexError;
 use crate::store::RetrievalStore;
+use crate::store::connection::IndexError;
 
 const MAX_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
 

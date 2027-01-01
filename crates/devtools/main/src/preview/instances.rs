@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_agent_common::files::{EntryKind, is_not_found};
-use kangentic_git_core::task_worktree_folder::worktrees_root_for;
+use kangentic_git_core::worktree::task_worktree_folder::worktrees_root_for;
 use kangentic_shared_types::WorktreeRecord;
 use reqwest::Client;
 use reqwest::redirect::Policy;

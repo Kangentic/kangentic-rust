@@ -6,16 +6,22 @@ use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_ipc_handlers::app::RestartedSessions;
-use kangentic_ipc_handlers::auto_spawn_reconcile::{PlannedSpawn, TaskStarts, TypedMessages};
 use kangentic_ipc_handlers::board::{AutomationReruns, PlanApprovals};
-use kangentic_ipc_handlers::session_metrics::{MeteredSessions, TranscriptAgents, TranscriptReads};
-use kangentic_ipc_handlers::session_reconcile::{ResumeRequest, Resumes};
+use kangentic_ipc_handlers::sessions::auto_spawn_reconcile::{
+    PlannedSpawn, TaskStarts, TypedMessages,
+};
+use kangentic_ipc_handlers::sessions::session_metrics::{
+    MeteredSessions, TranscriptAgents, TranscriptReads,
+};
+use kangentic_ipc_handlers::sessions::session_reconcile::{ResumeRequest, Resumes};
 use kangentic_ipc_helpers::app as services;
-use kangentic_ipc_helpers::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
-use kangentic_ipc_helpers::task_cleanup::outside::{
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
     DesignAgentEnds, ReapRequest, TaskSessions, TerminalStops,
 };
-use kangentic_ipc_helpers::task_windows::TaskBrowsers;
+use kangentic_ipc_helpers::messages::owed_message_delivery::{
+    BackgroundMessages, OnMessageOutcome,
+};
+use kangentic_ipc_helpers::tasks::task_windows::TaskBrowsers;
 use kangentic_ipc_session_handlers::task_parts::TaskAgents;
 use kangentic_ipc_session_handlers::usage_stats::LiveUsage;
 use kangentic_ipc_task_handlers::app::SessionManager;
@@ -32,16 +38,16 @@ use kangentic_shared_types::{
     AutomationRunAgainResult, ConversationExpiredNotice, LaunchStartPath, Number, PerToolStat,
     Project, SessionUsage, StoredCliTarget, SuspendedBy,
 };
-use kangentic_transition_engine::cleanup_outside::SessionEnds;
-use kangentic_transition_engine::column_capacity::ColumnHolder;
-use kangentic_transition_engine::injection_plan::EffortReports;
+use kangentic_transition_engine::cleanup::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::main_thread::Listening;
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::injection_plan::EffortReports;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     InjectionReport as CommandReport, ReportOutcome, ScheduleKeystrokesOptions,
 };
+use kangentic_transition_engine::messages::turn_completion::{self, TurnSessions};
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, StartError};
-use kangentic_transition_engine::turn_completion::{self, TurnSessions};
 use kangentic_transition_engine_session_startup::FirstAgent;
 use std::collections::HashSet;
 use std::error::Error;
@@ -60,7 +66,7 @@ use kangentic_automations::app::{
     AnswerAgent, AnswerAgents, BackgroundAccounts, BackgroundRunAccount, Failure, InjectionOutcome,
     InjectionReport, PasteErrors, StoppedTasks, TaskStop,
 };
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, CommentHost, KeyScheduler, KeysIdle, MessageRules, OnReport,
     PasteOptions, PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
@@ -78,7 +84,7 @@ use kangentic_retrieval_index::retrieval_service::{
 };
 use kangentic_shared_types::{ActivityReason, LeftoverStopOutcome, SessionEvent};
 use kangentic_shared_types::{ActivityState, Session, SessionRecord, SwimlaneRole, Task};
-use kangentic_transition_engine::spawn_intent::is_resume_eligible;
+use kangentic_transition_engine::spawn::spawn_intent::is_resume_eligible;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 /// What somebody reads who writes to an agent all the same.

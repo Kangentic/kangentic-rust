@@ -22,9 +22,9 @@ use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
 use crate::i18n::{read_language_info, save_language_for_restart};
 use crate::main_thread::MainThread;
-use crate::send_to_renderer::{PushLog, Renderer, send_to_renderer};
-use crate::strategy_propagation::resync_sessions;
-use crate::task_lifecycle_lock::TaskLifecycleLocks;
+use crate::register_all::send_to_renderer::{PushLog, Renderer, send_to_renderer};
+use crate::tasks::strategy_propagation::resync_sessions;
+use crate::tasks::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_port_fixtures::Log;
 
 impl Renderer for FakeApp {

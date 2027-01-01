@@ -5,18 +5,18 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::config_changed::AccountsConfigChanges;
 use kangentic_accounts::error::AccountError;
-use kangentic_accounts::folder::{
+use kangentic_accounts::homes::folder::{
     AccountFolderReport, AccountFolders, FolderDisk, FolderError, ProvisionInput,
 };
-use kangentic_accounts::inherited_home::InheritedHomes;
+use kangentic_accounts::homes::inherited_home::InheritedHomes;
+use kangentic_accounts::moves::session_move::RestartOutcome;
 use kangentic_accounts::report::AccountReports;
 use kangentic_accounts::service::AccountAdapter;
-use kangentic_accounts::session_move::RestartOutcome;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::cli_target::{CliTargets, ReadEnvironment};
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::{CliTargets, ReadEnvironment};
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::registry::AgentRegistry;
@@ -28,21 +28,21 @@ use kangentic_config::databases::Databases;
 use kangentic_config::outside::{Later, SafeWrite};
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{AgentAccountRepository, RepositoryError};
+use kangentic_ipc_helpers::agents::idle_restart::SettingsRestart;
 use kangentic_ipc_helpers::app::TaskLocks;
-use kangentic_ipc_helpers::idle_restart::SettingsRestart;
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
 use kangentic_pty_host::scheduling_gap::GapSource;
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::AccountHome;
 use kangentic_pty_sessions::typing::safe_point::SafePointReader;
-use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_shared_types::{AgentAccount, AgentAccountsConfig, Number, OrUnknown};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use crate::app::{Background, Failure, Sessions};
-use crate::send_to_renderer::{PushLog, Renderer};
-use crate::session_reconcile::{RestartRequest, SessionReconcile};
+use crate::register_all::send_to_renderer::{PushLog, Renderer};
+use crate::sessions::session_reconcile::{RestartRequest, SessionReconcile};
 
 /// `new AgentAccountRepository()`: the accounts in the global database.
 pub trait AccountRows: Send + Sync {

@@ -18,8 +18,10 @@ use std::time::Duration;
 
 use futures_util::future::{BoxFuture, FutureExt};
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions, DetectionServices};
-use kangentic_agent_common::agent::agent_probe_store::{
+use kangentic_agent_common::agent::cli::agent_detector::{
+    AgentInfo, DetectOptions, DetectionServices,
+};
+use kangentic_agent_common::agent::cli::agent_probe_store::{
     AgentProbeStore, InventoryKey, RememberedInventory,
 };
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
@@ -27,7 +29,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::shared::cached_singleton::CachedSingleton;
 use kangentic_agent_common::shared::map_with_concurrency::map_with_concurrency;
 use kangentic_agent_mcp_http::ToolError;
-use kangentic_agent_mcp_http::spawn_override_validation::AgentInventory;
+use kangentic_agent_mcp_http::tools::spawn_override_validation::AgentInventory;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_shared_domain::js::to_iso_string;

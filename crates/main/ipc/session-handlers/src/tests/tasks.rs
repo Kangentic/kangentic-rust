@@ -12,25 +12,27 @@ use kangentic_agent_common::files::Files;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_db_repositories::AttachmentFiles;
-use kangentic_git_core::base_ref::BaseRef;
-use kangentic_git_core::fetch_throttle::{FetchFailureReason, FetchIfStaleOutcome, FetchedBranch};
-use kangentic_git_core::git_client::{GitFileStatus, GitStatusSummary};
-use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
-use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
-use kangentic_ipc_helpers::task_delete::{AskedTaskIds, WorkflowNews};
-use kangentic_ipc_helpers::task_git::SharedTask;
-use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
-use kangentic_ipc_helpers::task_git::outside::{Held, OnProgress};
-use kangentic_ipc_helpers::task_profile::BoardProfileList;
-use kangentic_ipc_helpers::task_write_announce::BoardEvents;
+use kangentic_git_core::history::base_ref::BaseRef;
+use kangentic_git_core::process::fetch_throttle::{
+    FetchFailureReason, FetchIfStaleOutcome, FetchedBranch,
+};
+use kangentic_git_core::process::git_client::{GitFileStatus, GitStatusSummary};
+use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_helpers::agents::spawn_failure::{LaunchReports, PreflightFailure};
+use kangentic_ipc_helpers::cleanup::task_delete::{AskedTaskIds, WorkflowNews};
+use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_helpers::tasks::task_write_announce::BoardEvents;
+use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
+use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_helpers::worktrees::task_git::outside::{Held, OnProgress};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ActivityState, BoardProfile, ResolveIssueLinkResult, Task, TaskArtifact, TaskArtifactSource,
     TaskBulkDeleteProgress, TaskSwitchBranchInput, TaskUnarchiveInput, TaskUpdateFromBaseInput,
 };
-use kangentic_transition_engine::cleanup_outside::TaskLock;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::cleanup::cleanup_outside::TaskLock;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_workflows::{ReopenRecord, WorkflowMove};
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -999,7 +1001,7 @@ fn carries_a_file_only_to_a_place_in_the_worktree() {
         let folder = |name: &str| platform.resolve(&[&format!("{drive}/{name}")]);
         let (messages, carried) = (app.branch.clone(), Rc::new(RefCell::new(None)));
         let (project, worktree, answer) = (folder("p"), folder("w"), carried.clone());
-        kangentic_workflows::agent_app::Background::spawn(
+        kangentic_workflows::agent::agent_app::Background::spawn(
             &*bench,
             Box::pin(async move {
                 let carrying = messages.carry_uncommitted_changes(&project, &worktree, "aaaaaaaa");

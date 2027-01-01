@@ -15,9 +15,9 @@ use super::{
     IndexCommandTerminalConversation, IndexSession, IndexSweep, IndexSweepResult, IndexSweepSteps,
     Inner, LIVE_INDEX_DEBOUNCE, MigrateVecLayout, Purge, StorageUpkeep, TASK_RECORD_DEBOUNCE,
 };
-use crate::calls::{CallError, CallTimeout, RetrievalRequest, call, notify};
-use crate::connection::lock;
 use crate::remote_targets::{RemoteTargets, collect_remote_targets};
+use crate::store::connection::lock;
+use crate::worker::calls::{CallError, CallTimeout, RetrievalRequest, call, notify};
 
 const BYTES_PER_MB: f64 = 1024.0 * 1024.0;
 

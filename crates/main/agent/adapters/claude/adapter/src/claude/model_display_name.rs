@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use indexmap::IndexMap;
-pub use kangentic_agent_common::agent::configured_model::ConfiguredModel;
+pub use kangentic_agent_common::agent::cli::configured_model::ConfiguredModel;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::agent::{
     humanize_model_id, resolve_model_selector, resolve_spaced_model_name,

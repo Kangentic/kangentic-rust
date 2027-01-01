@@ -6,7 +6,7 @@ use std::io;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_diagnostics::round_trip_probe::HostRoundTripStage;
+use kangentic_diagnostics::lag::round_trip_probe::HostRoundTripStage;
 use kangentic_pty_lifecycle::terminal_input_content::write_carries_user_content;
 use kangentic_pty_lifecycle::write_queue::{PtyWriteTarget, WriteQueue};
 use kangentic_pty_output::buffer::grid::Grid;

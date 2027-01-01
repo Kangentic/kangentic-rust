@@ -16,19 +16,19 @@ use kangentic_browser_cdp::{
     DriverError, HostGapMark, KeyboardFocusNotInGuestError, Machine, ObserveTierInputError,
     ScreenshotNotCompositedError,
 };
-use kangentic_browser_sessions::guests::Guest;
-use kangentic_browser_sessions::navigation::{
+use kangentic_browser_sessions::drive::navigation::{
     NAVIGATE_TIMEOUT, NavigationRefusedByPageError, navigate_guest, validate_navigation_url,
 };
-use kangentic_browser_sessions::outside::{FailureLevel, HandledFailure, HostGap};
-use kangentic_browser_sessions::pane_driver::{
+use kangentic_browser_sessions::drive::pane_driver::{
     BodyError, DriveRefusal, DriveRequest, DriveTier, capability_gate,
 };
+use kangentic_browser_sessions::drive::targets::TargetSelector;
+use kangentic_browser_sessions::drive::viewport::ViewportRequest;
+use kangentic_browser_sessions::host::outside::{FailureLevel, HandledFailure, HostGap};
+use kangentic_browser_sessions::registry::guests::Guest;
 use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
-use kangentic_browser_sessions::targets::TargetSelector;
-use kangentic_browser_sessions::viewport::ViewportRequest;
 use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use kangentic_shared_types::BrowserPaneVisibility;
 use serde_json::{Map, Value, json};

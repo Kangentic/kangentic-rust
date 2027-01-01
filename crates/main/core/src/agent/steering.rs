@@ -13,16 +13,18 @@ use futures_util::FutureExt as _;
 use futures_util::future::BoxFuture;
 use kangentic_activity_tracking::BackgroundShellServiceOutcome;
 use kangentic_agent_core::server::{LiveApp, ServerSessions};
-use kangentic_agent_mcp_http::agent_sessions::{AgentSessions, SessionChange};
-use kangentic_agent_mcp_http::background_shell_tools::BackgroundShellSessions;
-use kangentic_agent_mcp_http::caller_task::CallerSessions;
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_agent_mcp_http::session_send::MessagePaste;
-use kangentic_agent_mcp_http::shell_pane_tools::ShellPanes;
-use kangentic_agent_mcp_http::steering_tools::DesignAgent;
-use kangentic_automations::turn_app::PasteOptions;
+use kangentic_agent_mcp_http::request::caller_task::CallerSessions;
+use kangentic_agent_mcp_http::tools::agent_sessions::{AgentSessions, SessionChange};
+use kangentic_agent_mcp_http::tools::background_shell_tools::BackgroundShellSessions;
+use kangentic_agent_mcp_http::tools::session_send::MessagePaste;
+use kangentic_agent_mcp_http::tools::shell_pane_tools::ShellPanes;
+use kangentic_agent_mcp_http::tools::steering_tools::DesignAgent;
+use kangentic_automations::turn_end::turn_app::PasteOptions;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_task_handlers::session_resume_for_agent::{AgentResumeParts, ResumesForAgents};
+use kangentic_ipc_task_handlers::sessions::session_resume_for_agent::{
+    AgentResumeParts, ResumesForAgents,
+};
 use kangentic_pty_lifecycle::main_thread::TokioTasks;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;

@@ -9,8 +9,8 @@ use kangentic_agent_antigravity::antigravity::{AntigravityAdapter, session_text}
 use kangentic_agent_antigravity::spawn::{
     self, AdapterServices, AnswerOptions, SpawnOptions as AgentSpawnOptions,
 };
-use kangentic_agent_common::agent::answer_session::AnswerSession;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::prompt::answer_session::AnswerSession;
 use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
 };

@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::agent::host_files::PlaceFiles;
 use kangentic_agent_cursor::*;
 use kangentic_agent_cursor::{AnswerOptions, Retrieval, SettingsChangeSpec, SpawnCommandOptions};

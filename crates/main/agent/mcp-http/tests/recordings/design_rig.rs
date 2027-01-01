@@ -16,7 +16,7 @@ mod design_agent_facts {
     use std::sync::Arc;
 
     use kangentic_agent_common::Platform;
-    use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
+    use kangentic_agent_common::agent::cli::cli_target::{CliTargets, WslShellSpec, WslTags};
     use kangentic_agent_common::agent::wsl_distro::WslDistros;
     use kangentic_agent_common::clock::SystemClock;
     use kangentic_agent_common::process::{
@@ -84,7 +84,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::{BoxFuture, ready};
-use kangentic_agent_mcp_http::steering_tools::{DesignAgent, DesignPaste, PasteDesign};
+use kangentic_agent_mcp_http::tools::steering_tools::{DesignAgent, DesignPaste, PasteDesign};
 use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_agent::send::{DesignAgentGateway, DesignSend};
 use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};

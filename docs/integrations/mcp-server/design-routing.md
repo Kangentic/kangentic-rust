@@ -6,7 +6,7 @@ tags: [mcp, artifacts, design-agent, eval]
 sources:
   - resource: crates/main/artifacts/src/artifacts/design_roles.rs
   - resource: crates/main/artifacts/src/artifacts/design_agent/send.rs
-  - resource: crates/main/agent/mcp-http/src/steering_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/steering_tools.rs
   - resource: scripts/eval-design-routing.mjs
   - resource: scripts/eval-design-routing-scenarios.mjs
   - resource: scripts/lib/design-routing-stub.mjs
@@ -56,7 +56,7 @@ evaluation runs from a Command Terminal, no routing text names it, and each use 
 
 `design_role_of` (`crates/main/artifacts/src/artifacts/design_roles.rs`) names the caller on every MCP request. It
 reads the calling session and the setting, never an agent's name, a model or a column. Whether the
-caller has a task of its own comes from `resolve_caller_task_id` (`crates/main/agent/mcp-http/src/caller_task.rs`), which
+caller has a task of its own comes from `resolve_caller_task_id` (`crates/main/agent/mcp-http/src/request/caller_task.rs`), which
 reads a Command Terminal's synthetic task id as none.
 
 | Role | Who | What it is told |

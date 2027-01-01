@@ -5,26 +5,28 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 use jiff::tz::TimeZone;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectoryError;
-use kangentic_agent_common::agent::answer_session::OnAnswerEvent;
-use kangentic_agent_common::agent::answer_session::stdin_json_session::AnswerSessionError;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectoryError;
+use kangentic_agent_common::agent::prompt::answer_session::OnAnswerEvent;
+use kangentic_agent_common::agent::prompt::answer_session::stdin_json_session::AnswerSessionError;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::is_defect_or_environment_failure;
 use kangentic_config::outside::Later;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_git_worktrees::search_core::{
+use kangentic_git_worktrees::state::search_core::{
     self, ConversationSearch, SearchConversations, SearchError, SearchEverythingInput,
 };
-use kangentic_retrieval_index::answer_run::{AnswerRun, AnswerRunError, NoAnswerRun};
-use kangentic_retrieval_index::answer_session_pool::{AnswerSessionPool, PrimedAnswerChat};
+use kangentic_retrieval_index::answer::answer_run::{AnswerRun, AnswerRunError, NoAnswerRun};
+use kangentic_retrieval_index::answer::answer_session_pool::{AnswerSessionPool, PrimedAnswerChat};
 use kangentic_retrieval_index::app::{Caught as AppError, KnownProjects, SearchSettings};
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, call};
-use kangentic_retrieval_index::fusion::MatchKind;
-use kangentic_retrieval_index::graph_facade::GraphService;
-use kangentic_retrieval_index::memory_search::{ProjectRef, TranscriptSearchHit};
-use kangentic_retrieval_index::retrieval_queries::{ConversationSearchRequest, RetrievalQueries};
 use kangentic_retrieval_index::retrieval_service::{EmbeddingModels, RebuildError};
+use kangentic_retrieval_index::search::fusion::MatchKind;
+use kangentic_retrieval_index::search::memory_search::{ProjectRef, TranscriptSearchHit};
+use kangentic_retrieval_index::search::retrieval_queries::{
+    ConversationSearchRequest, RetrievalQueries,
+};
 use kangentic_retrieval_index::types::Embedder;
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls, call};
+use kangentic_retrieval_index::worker::graph_facade::GraphService;
 use kangentic_shared_content::retrieval::embedding_models::{
     EmbeddingModelDef, resolve_embedding_model,
 };

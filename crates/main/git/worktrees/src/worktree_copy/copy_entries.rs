@@ -13,7 +13,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileStat};
 use kangentic_agent_common::shared::path_containment::relative_stays_inside;
 use kangentic_git_core::error::PlainError;
-use kangentic_git_core::worktree_errors::WorktreeCopyLimitError;
+use kangentic_git_core::worktree::worktree_errors::WorktreeCopyLimitError;
 use kangentic_glob::Glob;
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,7 @@ use super::entry_path::{
 };
 use crate::disk::{DiskError, DiskResult, LinkKind, WorktreeDisk};
 use crate::error::WorktreeError;
-use crate::link_check::{has_link_on_path, is_link_entry};
+use crate::removal::link_check::{has_link_on_path, is_link_entry};
 use crate::worktrees::lock;
 
 /// `CopyLimits`: how much one list may copy.

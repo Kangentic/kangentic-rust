@@ -19,28 +19,28 @@ use kangentic_automations::{
     ConditionsUnchecked, StoppedMarks,
 };
 use kangentic_database::SystemStamps;
-use kangentic_ipc_handlers::git_stats_capture::GitStatsCapture;
-use kangentic_ipc_handlers::session_metrics::SessionMetrics;
-use kangentic_ipc_handlers::session_reconcile::{RestartRequest, SessionReconcile};
-use kangentic_ipc_handlers::sessions_in_app::AppTaskSessions;
-use kangentic_ipc_helpers::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
+use kangentic_ipc_handlers::sessions::session_reconcile::{RestartRequest, SessionReconcile};
+use kangentic_ipc_handlers::sessions::sessions_in_app::AppTaskSessions;
+use kangentic_ipc_handlers::tasks::git_stats_capture::GitStatsCapture;
+use kangentic_ipc_helpers::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_helpers::agents::idle_restart::SettingsRestart;
+use kangentic_ipc_helpers::agents::live_session_fate::LiveSessionFates;
+use kangentic_ipc_helpers::agents::spawn_failure::{LaunchReports, report_move_spawn_failure};
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::exit_message_carry::CarriedExitMessages;
-use kangentic_ipc_helpers::idle_restart::SettingsRestart;
-use kangentic_ipc_helpers::live_session_fate::LiveSessionFates;
-use kangentic_ipc_helpers::spawn_failure::{LaunchReports, report_move_spawn_failure};
-use kangentic_ipc_helpers::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::task_git::{
+use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::messages::exit_message_carry::CarriedExitMessages;
+use kangentic_ipc_helpers::tasks::task_profile::load_task_profile;
+use kangentic_ipc_helpers::tasks::task_windows::TaskWindows;
+use kangentic_ipc_helpers::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_helpers::worktrees::task_git::{
     CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit,
 };
-use kangentic_ipc_helpers::task_profile::load_task_profile;
-use kangentic_ipc_helpers::task_windows::TaskWindows;
-use kangentic_ipc_task_handlers::launches::{
+use kangentic_ipc_task_handlers::sessions::launches::{
     AgentLaunches, ConversationStart, EntryStart, TaskProject,
 };
-use kangentic_ipc_task_handlers::launches_in_app::AppLaunches;
-use kangentic_ipc_task_handlers::own_call_turn_wait::OwnTurns;
+use kangentic_ipc_task_handlers::sessions::launches_in_app::AppLaunches;
+use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnTurns;
 use kangentic_ipc_task_handlers::task_move::outside::{
     ColumnGroup, ColumnGroups, EarlyLaunch, MoveAnalytics, MovePush, MoveStart, MoveStarts,
     MoveWindow, SessionNumbers, SettingsRestarts, StartTold, Work,
@@ -48,13 +48,13 @@ use kangentic_ipc_task_handlers::task_move::outside::{
 use kangentic_ipc_task_handlers::task_move::parts_in_app::{
     AppBelongings, AppMoveVariables, ShellPaneEnds,
 };
+use kangentic_ipc_task_handlers::task_move::task_move_controllers::MovesInFlight;
 use kangentic_ipc_task_handlers::task_move::{MoveParts, TaskMover};
-use kangentic_ipc_task_handlers::task_move_controllers::MovesInFlight;
 use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, Project, SessionRecord, Swimlane, Task, ipc,
 };
 use kangentic_transition_engine::main_thread::MainThread;
-use kangentic_transition_engine::spawn_progress::SpawnPhase;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnPhase;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
 use serde_json::json;
 
@@ -542,7 +542,7 @@ mod tests {
 
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-    use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
+    use kangentic_ipc_helpers::worktrees::worktree_setup_error::WorktreeSetupError;
     use kangentic_run_guard::RunGuard;
     use kangentic_workflows::app::Databases as _;
     use tokio::runtime::Handle;

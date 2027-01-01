@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_activity_tracking::Timers;
-use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
-use kangentic_agent_common::agent::cli_target::CliTargets;
+use kangentic_agent_common::agent::cli::agent_cli_not_found::AgentCliNotFoundError;
+use kangentic_agent_common::agent::cli::cli_target::CliTargets;
 use kangentic_agent_common::node_path::WorkingDirectory;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_agent_launch::launch::ShimLauncher;
@@ -28,10 +28,10 @@ use kangentic_shared_types::{
 use tokio_util::sync::CancellationToken;
 
 use crate::StoredMode;
-use crate::early_agent::EarlyAgentHandle;
 use crate::project_rows::ProjectRows;
-use crate::resume_prompt_delivery::IsSlashCommand;
-use crate::session_disk::SessionDisk;
+use crate::resume::resume_prompt_delivery::IsSlashCommand;
+use crate::sessions::session_disk::SessionDisk;
+use crate::spawn::early_agent::EarlyAgentHandle;
 
 mod automations;
 mod early;

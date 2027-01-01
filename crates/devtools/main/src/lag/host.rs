@@ -7,8 +7,8 @@ use std::time::Duration;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_browser_cdp::{EvaluateOptions, PageDriver};
-use kangentic_diagnostics::append_queue::AppendQueue;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep};
 

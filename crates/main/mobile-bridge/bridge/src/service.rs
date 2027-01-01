@@ -39,7 +39,7 @@ use kangentic_shared_types::{
     MobilePairingConfirmedPayload, MobilePairingEndedPayload, MobilePairingSasPayload, Number,
     OrUnknown,
 };
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 
 pub use self::outside::{BridgeUsage, DesktopUsage, DevPairingParts, MobileBridgeParts, Relay};
 pub use self::pairing::PairingStart;

@@ -6,7 +6,7 @@ use kangentic_shared_types::{
     AutoCommandMode, AutomationConfig, AutomationTrigger, AutomationType, OrUnknown,
 };
 
-use crate::adapter::{
+use crate::adapters::adapter::{
     AutomationAdapter, AutomationOutcome, MessageDelivery, PendingPrompt, RunContext,
 };
 use crate::app::Failure;

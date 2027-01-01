@@ -15,7 +15,7 @@ use kangentic_agent_common::files::{EntryKind, FileStat, SystemFiles};
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_launch::disk::Disk;
 #[cfg(windows)]
-use kangentic_git_core::windows_error_codes::code_of_windows_error;
+use kangentic_git_core::worktree::windows_error_codes::code_of_windows_error;
 use kangentic_shared_domain::file_call::system_error;
 
 /// An error of the disk's.

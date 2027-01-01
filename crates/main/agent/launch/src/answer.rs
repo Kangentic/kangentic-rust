@@ -3,7 +3,7 @@
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_print::{
+use kangentic_agent_common::agent::cli::cli_print::{
     CliPrintDefaults, CliPrintError, CliRuns, RunCliPrintOptions, parse_json_line,
     pick_string_field,
 };

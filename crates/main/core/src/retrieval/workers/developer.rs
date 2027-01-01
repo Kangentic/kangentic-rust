@@ -9,9 +9,9 @@ use kangentic_devtools_screens::worker::{
     DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger,
     TurnUsageInput as SeededTurn, TurnUsageOwner as SeededOwner,
 };
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_retrieval_index::connection::IndexError;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_retrieval_index::store::EmbeddingSignature;
+use kangentic_retrieval_index::store::connection::IndexError;
 use kangentic_retrieval_worker::conversation::usage::{
     ConversationUsageStore, TurnUsageInput, TurnUsageOwner,
 };

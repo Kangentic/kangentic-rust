@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use futures_util::future::try_join_all;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_artifacts::artifacts::design_roles::read_routing_line;
-use kangentic_artifacts::canvas_manifest_file::listed_boards;
+use kangentic_artifacts::canvas::canvas_manifest_file::listed_boards;
 use kangentic_artifacts::originals::file::READABLE_COPY_FILE;
 use kangentic_artifacts::store::{Content, LocalArtifactStore};
 use kangentic_shared_content::artifacts::canvas_manifest::{

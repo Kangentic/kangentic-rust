@@ -10,7 +10,7 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_common::terminal_links::resolve_link_path::SessionLinkFacts;
 use kangentic_agent_core::adapter::Conversation;
 use kangentic_agent_core::transcripts::{ReadFacts, SessionFacts};
@@ -20,10 +20,10 @@ use kangentic_automations::AbortController;
 use kangentic_config::config::app_config;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::agent_spawn::ResumeControllers;
-use kangentic_ipc_helpers::queue_snapshot::empty_queue_snapshot;
-use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome};
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::agents::agent_spawn::ResumeControllers;
+use kangentic_ipc_helpers::agents::queue_snapshot::empty_queue_snapshot;
+use kangentic_ipc_helpers::agents::resume_miss::{FailedResume, ResumeMissOutcome};
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
 use kangentic_pr::linking::LinkPrOptions;
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_pty_lifecycle::session_row::Grid;
@@ -38,10 +38,10 @@ use kangentic_shared_types::{
     OrUnknown, PermissionMode, PrLinkResult, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent,
     SessionUsage, SpawnSessionInput, StartBlockedReason, StoredCliTarget, SuspendedBy, Task, ipc,
 };
-use kangentic_transition_engine::cleanup_outside::TaskLock;
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_workflows::agent_app::Settings;
-use kangentic_workflows::service_app::PauseOutcome;
+use kangentic_transition_engine::cleanup::cleanup_outside::TaskLock;
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
+use kangentic_workflows::agent::agent_app::Settings;
+use kangentic_workflows::service::service_app::PauseOutcome;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};

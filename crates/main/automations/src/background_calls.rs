@@ -9,10 +9,10 @@ use kangentic_activity_tracking::Timers;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::RecordBackgroundCallInput;
 use kangentic_shared_types::{AgentCallUsage, BackgroundCallJob, BackgroundCallOutcome, Number};
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 
 use crate::app::{CallRecords, Failure, OnUsage};
-use crate::started::Started;
+use crate::runner::started::Started;
 
 /// What a run is for.
 #[derive(Debug, Clone, PartialEq, Eq)]

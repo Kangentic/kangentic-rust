@@ -8,9 +8,9 @@ use rusqlite::{Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use super::{RetrievalStore, as_row_count, number, placeholders};
-use crate::board_task_facts::{BoardTaskFacts, board_task_facts, outcome_of};
-use crate::connection::IndexError;
-use crate::corpora::IndexCorpus;
+use crate::search::board_task_facts::{BoardTaskFacts, board_task_facts, outcome_of};
+use crate::search::corpora::IndexCorpus;
+use crate::store::connection::IndexError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

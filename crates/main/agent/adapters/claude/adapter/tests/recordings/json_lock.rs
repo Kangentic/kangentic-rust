@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_claude::claude::claude_json_lock::*;
+use kangentic_agent_claude::claude::launch::claude_json_lock::*;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use tokio::time::{Instant, sleep};

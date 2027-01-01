@@ -4,12 +4,12 @@ use std::io;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript};
-use kangentic_agent_common::agent::mcp_relay_env::{
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_path_for_target};
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookScript};
+use kangentic_agent_common::agent::hooks::mcp_relay_env::{
     KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
 };
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     McpServerLaunch, WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, WslHookCopyError,
     copy_wsl_hook_script_into, prepare_wsl_hook_transport, wsl_hook_paths, wsl_mcp_server_launch,
     wsl_reaches_loopback,

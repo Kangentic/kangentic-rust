@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use kangentic_agent_claude::claude::model_display_name::humanize_claude_model_id;
-use kangentic_agent_claude::claude::transcript_locator::{
+use kangentic_agent_claude::claude::transcript::transcript_locator::{
     ClaudeTranscriptLocator, ClaudeTranscriptQuery,
 };
 use kangentic_shared_types::{

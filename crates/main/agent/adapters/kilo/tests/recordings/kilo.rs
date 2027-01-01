@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::wsl_hook_transport::McpServerLaunch;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::McpServerLaunch;
 use kangentic_agent_kilo::SpawnCommandOptions;
 use kangentic_agent_kilo::*;
 use kangentic_agent_launch::hooks::KangenticMcpServer;

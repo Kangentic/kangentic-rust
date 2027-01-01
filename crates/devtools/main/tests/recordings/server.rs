@@ -18,11 +18,11 @@ use kangentic_devtools::lag::stall_profiler::{StallProfiler, StallProfilerParts}
 use kangentic_devtools::reply::Reply;
 use kangentic_devtools::server::app::InspectedApp;
 use kangentic_devtools::server::{InspectionParts, InspectionServer};
-use kangentic_diagnostics::host_memory_census::{
+use kangentic_diagnostics::memory::host_memory_census::{
     CensusReports, CensusTaskStanding, HostMemoryCensusOptions, HostMemoryCensusRequester,
     HostMemoryCensusSendRecord, HostMemoryCensusTaker,
 };
-use kangentic_diagnostics::process_metrics::AppProcesses;
+use kangentic_diagnostics::memory::process_metrics::AppProcesses;
 use kangentic_pty_output::process_tag::census::{CensusSum, HostMemoryCensus};
 use kangentic_shared_types::ProcessMetricsProcess;
 use reqwest::Client;

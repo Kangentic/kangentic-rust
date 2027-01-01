@@ -7,8 +7,8 @@ use kangentic_shared_types::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::calls::request;
 use crate::remote_targets::RemoteTargets;
+use crate::worker::calls::request;
 
 #[expect(
     clippy::trivially_copy_pass_by_ref,

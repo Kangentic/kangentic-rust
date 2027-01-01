@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{
+    CliPlace, cli_path_for_target, place_from_stored,
+};
 use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_launch::disk::path_store_evidence;
 use kangentic_agent_launch::launch::next_first_message_scan_delay_ms;

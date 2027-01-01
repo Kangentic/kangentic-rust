@@ -9,7 +9,7 @@ use kangentic_browser_cdp::{
     CpuSpeedLimit, DiskShotFiles, HostGapMark, Machine, PageDriver, ShotFolder, WindowState,
 };
 use kangentic_browser_pane_link::MAIN_WINDOW;
-use kangentic_browser_sessions::pane_page::own_page;
+use kangentic_browser_sessions::pane::pane_page::own_page;
 use kangentic_devtools::server::app::MainWindow;
 use kangentic_ipc_handlers::app::OpenProject as _;
 use tokio::runtime::Handle;

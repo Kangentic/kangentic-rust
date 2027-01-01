@@ -9,27 +9,27 @@ use std::io;
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
-use kangentic_agent_claude::claude::auto_memory_folder::account_auto_memory_directory;
-use kangentic_agent_claude::claude::browser_servers::ClaudeBrowserServers;
-use kangentic_agent_claude::claude::claude_json_lock::claude_home_dir;
-use kangentic_agent_claude::claude::hook_manager::*;
+use kangentic_agent_claude::claude::launch::auto_memory_folder::account_auto_memory_directory;
+use kangentic_agent_claude::claude::launch::browser_servers::ClaudeBrowserServers;
+use kangentic_agent_claude::claude::launch::claude_json_lock::claude_home_dir;
+use kangentic_agent_claude::claude::launch::hook_manager::*;
 use kangentic_agent_claude::claude::model_display_name::to_claude_model_argument;
-use kangentic_agent_claude::claude::plan_tool_approval::{
+use kangentic_agent_claude::claude::plan::plan_tool_approval::{
     ClaudePermissionLists, claude_plan_tool_approval_spec, plan_tool_approval_rules,
 };
 use kangentic_agent_claude::{Machine, MatchedCommand};
-use kangentic_agent_common::agent::appended_system_prompt::appended_system_prompt;
-use kangentic_agent_common::agent::background_shell_hint_hook::background_shell_hint_command;
-use kangentic_agent_common::agent::browser_policy_hook::{
-    browser_policy_command, browser_server_tool_prefix,
-};
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, cli_home_dir, cli_path_for_target,
 };
-use kangentic_agent_common::agent::hook_utils::{
+use kangentic_agent_common::agent::hooks::background_shell_hint_hook::background_shell_hint_command;
+use kangentic_agent_common::agent::hooks::browser_policy_hook::{
+    browser_policy_command, browser_server_tool_prefix,
+};
+use kangentic_agent_common::agent::hooks::hook_utils::{
     AgentHook, HookCommandError, HookScript, encode_hook_spec,
 };
-use kangentic_agent_common::agent::wsl_hook_transport::*;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::*;
+use kangentic_agent_common::agent::prompt::appended_system_prompt::appended_system_prompt;
 use kangentic_agent_common::shared::child_env::{Environment, variable};
 use kangentic_agent_common::shared::paths::{quote_arg, quote_multiline_arg, to_forward_slash};
 use kangentic_agent_launch::hooks::{

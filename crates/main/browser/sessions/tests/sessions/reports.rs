@@ -9,8 +9,10 @@ use kangentic_analytics::analytics::renderer_classification::RendererClassificat
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
 use kangentic_analytics::outside::{SystemClock, SystemFiles};
-use kangentic_browser_sessions::app_reports::{AppReports, AppReportsParts};
-use kangentic_browser_sessions::outside::{FailureLevel, FailureSource, HandledFailure, Reports};
+use kangentic_browser_sessions::host::app_reports::{AppReports, AppReportsParts};
+use kangentic_browser_sessions::host::outside::{
+    FailureLevel, FailureSource, HandledFailure, Reports,
+};
 use serde_json::{Value, json};
 
 /// One line for each thing that would be sent.
@@ -130,8 +132,8 @@ fn a_failure_is_sent_once_for_each_part_of_the_app() {
 /// The words a report about a screenshot carries, as 0.74.0 writes them.
 #[test]
 fn names_the_display_server_and_the_gap_as_the_original_does() {
-    use kangentic_browser_sessions::display_server::read_display_server;
-    use kangentic_browser_sessions::outside::HostGap;
+    use kangentic_browser_sessions::host::display_server::read_display_server;
+    use kangentic_browser_sessions::host::outside::HostGap;
     for (is_linux, platform, said) in [
         (true, "x11", "x11"),
         (true, "wayland", "wayland"),

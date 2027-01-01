@@ -61,7 +61,7 @@ seconds later and on one nothing will move. Tasks 984 and 985 sat in Code Review
 stop read as an automation that did not fire. `agent-stopped` shows only when we know: a pass off a
 workflow asks after its rows have run and none moved the card or messaged the agent
 (`crates/main/automations/src/turn_end/column_stop.rs`), a workflow task shows it when it waits on its owner or
-stalled, and `crates/main/automations/src/stopped_mark.rs` reads the answer from the run log, so it survives a
+stalled, and `crates/main/automations/src/runner/stopped_mark.rs` reads the answer from the run log, so it survives a
 restart. The core sets `stopped` on the idle reason, and the phone's wire reason carries it (protocol 0.28.0,
 see [data feeds](../../integrations/mobile-bridge/data-feeds.md)). The mark
 has no tooltip, because a person opens the task to read why, and its accessible name is "Stopped".

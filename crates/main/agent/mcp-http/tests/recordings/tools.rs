@@ -5,16 +5,17 @@ use std::sync::Arc;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use kangentic_activity_tracking::{BackgroundShellServiceOutcome, ServiceMark};
-use kangentic_agent_mcp_http::background_shell_tools::{self, BackgroundShellSessions};
-use kangentic_agent_mcp_http::caller_task::McpCaller;
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::shell_pane_tools::{
+use kangentic_agent_mcp_http::request::caller_task::McpCaller;
+use kangentic_agent_mcp_http::tools::background_shell_tools::{self, BackgroundShellSessions};
+use kangentic_agent_mcp_http::tools::shell_pane_tools::{
     self, ShellPanes, shell_owner_of_caller, tail_shell_output,
 };
-use kangentic_agent_mcp_http::{
-    ToolError, Toolbox, automation_tools, diagnostics_tools, profile_tools, project_tools,
-    prompt_tools, search_tools, session_tools, task_tools, usage_tools, workflow_tools,
+use kangentic_agent_mcp_http::tools::{
+    automation_tools, diagnostics_tools, profile_tools, project_tools, prompt_tools, search_tools,
+    session_tools, task_tools, usage_tools, workflow_tools,
 };
+use kangentic_agent_mcp_http::{ToolError, Toolbox};
 use kangentic_mcp_server::Tools;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::ShellPaneOwner;

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kangentic_agent_mcp_http::browser_capture_file::CapturePrefix;
+use kangentic_agent_mcp_http::tools::browser_capture_file::CapturePrefix;
 use kangentic_devtools::preview::instances::Previews;
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_run_guard::{RunGuard, RunRefused};

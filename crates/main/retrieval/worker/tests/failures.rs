@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use common::agents::World;
 use common::{RecordedStamps, Shared, Timeline, query};
-use kangentic_retrieval_index::connection::document_turn;
-use kangentic_retrieval_index::index_builds::RETRIEVAL_INDEXES;
 use kangentic_retrieval_index::store::RetrievalStore;
-use kangentic_retrieval_index::vec::load_vec_extension;
+use kangentic_retrieval_index::store::connection::document_turn;
+use kangentic_retrieval_index::store::index_builds::RETRIEVAL_INDEXES;
+use kangentic_retrieval_index::store::vec::load_vec_extension;
 use kangentic_retrieval_worker::archive::{ArchiveReader, TranscriptArchive};
 use kangentic_retrieval_worker::conversation::indexer::{ConversationIndexer, IndexOutcome};
 use kangentic_retrieval_worker::worker::upkeep::{

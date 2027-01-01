@@ -4,10 +4,10 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use kangentic_retrieval_index::calls::CallError;
 use kangentic_retrieval_index::retrieval_service::{
     BranchReading, DownloadProgress, EmbedEngineState,
 };
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_types::{KnowledgeGraphSummaryCountsState as State, Number};
 use serde_json::{Value, json};
 

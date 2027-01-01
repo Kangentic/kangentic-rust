@@ -13,7 +13,7 @@ use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
-use kangentic_retrieval_index::worker_messages::{FromWorkerMessage, ToWorkerMessage};
+use kangentic_retrieval_index::worker::worker_messages::{FromWorkerMessage, ToWorkerMessage};
 use kangentic_retrieval_worker::worker::phones::{PhoneSync, PhoneTranscripts};
 use kangentic_retrieval_worker::worker::process::WorkerSetup;
 use kangentic_shared_types::Number;

@@ -9,41 +9,47 @@ use jiff::Timestamp;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::server::BrowserParts;
-use kangentic_agent_mcp_http::browser_tools::{HistoryDirection, PageHistory};
+use kangentic_agent_mcp_http::tools::browser_tools::{HistoryDirection, PageHistory};
 use kangentic_analytics::analytics::renderer_classification::RendererClassification;
 use kangentic_analytics::analytics::usage::UsageAnalytics;
-use kangentic_artifacts::live_link_guests::LiveLinkGuests;
+use kangentic_artifacts::page::live_link_guests::LiveLinkGuests;
 use kangentic_browser_cdp::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder};
 use kangentic_browser_pane::PaneSystem;
-use kangentic_browser_sessions::agent_input::AgentInputSignal;
-use kangentic_browser_sessions::annotation_drafts::{AnnotationDrafts, LocalDisk};
-use kangentic_browser_sessions::app_reports::{AppReports, AppReportsParts};
-use kangentic_browser_sessions::design_browser::DesignBrowser;
-use kangentic_browser_sessions::display_server::DisplayServer;
-use kangentic_browser_sessions::drive_failures::FailureSources;
-use kangentic_browser_sessions::drive_queue::GuestDriveQueues;
-use kangentic_browser_sessions::engine::{BrowserEngine, browser_engine};
-use kangentic_browser_sessions::guest_policy::GuestPolicy;
-use kangentic_browser_sessions::guest_stores::{GuestCrashes, ThrottleOwners, ViewportOverrides};
-use kangentic_browser_sessions::guests::{Guest, Guests};
-use kangentic_browser_sessions::idle_sweep::{IdleBrowserSweep, IdleSweepParts};
-use kangentic_browser_sessions::jar_seeder::JarSeeder;
-use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids, sweep_orphaned_jars};
+use kangentic_browser_sessions::cookies::jar_seeder::JarSeeder;
+use kangentic_browser_sessions::cookies::jar_sweep::{
+    JarOwners, read_task_ids, sweep_orphaned_jars,
+};
+use kangentic_browser_sessions::cookies::pane_jars::{PaneCookieJars, PaneSavedJars};
+use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::drive::drive_failures::FailureSources;
+use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
+use kangentic_browser_sessions::drive::engine::{BrowserEngine, browser_engine};
+use kangentic_browser_sessions::drive::pane_driver::{PaneDriver, PaneDriverParts};
+use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::drive::throttle::Throttles;
+use kangentic_browser_sessions::drive::viewport::{Viewports, ViewportsParts};
+use kangentic_browser_sessions::host::app_reports::{AppReports, AppReportsParts};
+use kangentic_browser_sessions::host::display_server::DisplayServer;
+use kangentic_browser_sessions::host::machine_state::WakeClock;
+use kangentic_browser_sessions::host::outside::{HostGap, HostSchedule, Reports};
+use kangentic_browser_sessions::lanes::design_browser::DesignBrowser;
+use kangentic_browser_sessions::lanes::idle_sweep::{IdleBrowserSweep, IdleSweepParts};
 use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
-use kangentic_browser_sessions::machine_state::WakeClock;
-use kangentic_browser_sessions::outside::{HostGap, HostSchedule, Reports};
-use kangentic_browser_sessions::pane_detach::PaneDetacher;
-use kangentic_browser_sessions::pane_driver::{PaneDriver, PaneDriverParts};
-use kangentic_browser_sessions::pane_jars::{PaneCookieJars, PaneSavedJars};
-use kangentic_browser_sessions::pane_opener::{PaneOpener, PaneOpenerParts};
-use kangentic_browser_sessions::pane_pages::{PaneHiddenPages, PanePages};
-use kangentic_browser_sessions::pane_reasons::PaneReasons;
-use kangentic_browser_sessions::passkeys::PasskeyGuard;
-use kangentic_browser_sessions::pop_out::PopOutWindows;
+use kangentic_browser_sessions::pane::annotation_drafts::{AnnotationDrafts, LocalDisk};
+use kangentic_browser_sessions::pane::guest_policy::GuestPolicy;
+use kangentic_browser_sessions::pane::pane_detach::PaneDetacher;
+use kangentic_browser_sessions::pane::pane_opener::{PaneOpener, PaneOpenerParts};
+use kangentic_browser_sessions::pane::pane_pages::{PaneHiddenPages, PanePages};
+use kangentic_browser_sessions::pane::pane_reasons::PaneReasons;
+use kangentic_browser_sessions::pane::pop_out::PopOutWindows;
 use kangentic_browser_sessions::registry::PaneRegistry;
-use kangentic_browser_sessions::state_files::{BrowserUrlStore, CommandTerminalBrowserStore};
-use kangentic_browser_sessions::throttle::Throttles;
-use kangentic_browser_sessions::viewport::{Viewports, ViewportsParts};
+use kangentic_browser_sessions::registry::guest_stores::{
+    GuestCrashes, ThrottleOwners, ViewportOverrides,
+};
+use kangentic_browser_sessions::registry::guests::{Guest, Guests};
+use kangentic_browser_sessions::registry::state_files::{
+    BrowserUrlStore, CommandTerminalBrowserStore,
+};
 use kangentic_design_serve::DesignServes;
 use kangentic_ipc_handlers::app::Background as _;
 use kangentic_ipc_handlers::browser::{
@@ -51,14 +57,14 @@ use kangentic_ipc_handlers::browser::{
 };
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_handlers::register_all::messages::browser;
-use kangentic_ipc_handlers::task_detail_ownership::TaskDetails;
-use kangentic_ipc_helpers::task_windows::SessionBrowsers;
+use kangentic_ipc_handlers::tasks::task_detail_ownership::TaskDetails;
+use kangentic_ipc_helpers::tasks::task_windows::SessionBrowsers;
 use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_startup::windows::{
     agent_input_sender, is_embedded_browser_permission_allowed, viewport_override_sender,
 };
 use kangentic_transition_engine::main_thread::MainThread as TransitionThread;
-use kangentic_transition_engine::session_lifecycle::BrowserPanes;
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserPanes;
 use tokio::runtime::Handle;
 
 use crate::desk::Desk;

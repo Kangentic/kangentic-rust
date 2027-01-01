@@ -7,15 +7,15 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_claude::claude::claude_json_lock::ClaudeJsonLock;
-use kangentic_agent_claude::claude::transcript_parser::claude_project_slug;
+use kangentic_agent_claude::claude::launch::claude_json_lock::ClaudeJsonLock;
+use kangentic_agent_claude::claude::transcript::transcript_parser::claude_project_slug;
 use kangentic_agent_claude_sessions::claude::conversation_gone::*;
 use kangentic_agent_claude_sessions::claude::project_relocation::migrate_claude_project_data;
 use kangentic_agent_claude_sessions::claude::remote_trust::*;
 use kangentic_agent_claude_sessions::claude::resume_transcript::describe_claude_resume_transcript;
 use kangentic_agent_claude_sessions::claude::trust_manager::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace, SshRoot};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, SshCliPlace, SshRoot};
 use kangentic_agent_common::agent::host_files::*;
 use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::NodeError;

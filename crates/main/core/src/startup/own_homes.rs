@@ -11,8 +11,8 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use kangentic_accounts::folder::accounts_root_of;
-use kangentic_accounts::inherited_home::{
+use kangentic_accounts::homes::folder::accounts_root_of;
+use kangentic_accounts::homes::inherited_home::{
     HomeVariables, InheritedHomes, folder_home_variable_names,
 };
 use kangentic_agent_common::Platform;

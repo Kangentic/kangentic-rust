@@ -31,8 +31,10 @@ use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorRe
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_config::config::{Values, app_config};
-use kangentic_diagnostics::renderer_recovery::RendererReloadGate;
-use kangentic_diagnostics::webgl_availability::{WebglAvailabilityGate, read_gpu_graphics_status};
+use kangentic_diagnostics::crashes::renderer_recovery::RendererReloadGate;
+use kangentic_diagnostics::gpu::webgl_availability::{
+    WebglAvailabilityGate, read_gpu_graphics_status,
+};
 use kangentic_i18n::language;
 use kangentic_ipc_handlers::i18n::{read_language_info, save_language_for_restart};
 use kangentic_pty_lifecycle::main_thread::Tasks;

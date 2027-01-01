@@ -3,9 +3,9 @@
 use rusqlite::{params, params_from_iter};
 
 use super::{DELETES_PER_TRANSACTION, RetrievalStore, as_row_count, placeholders};
-use crate::connection::{IndexDatabase, IndexError};
-use crate::corpora::{EMBEDDED_CORPORA, INDEX_CORPORA, IndexCorpus, vec_table_name};
-use crate::vec::{
+use crate::search::corpora::{EMBEDDED_CORPORA, INDEX_CORPORA, IndexCorpus, vec_table_name};
+use crate::store::connection::{IndexDatabase, IndexError};
+use crate::store::vec::{
     CONVERSATION_VEC_COPY_KEY, LEGACY_CONVERSATION_VEC_TABLE, VecLayout, has_vec_support,
     set_vec_layout,
 };

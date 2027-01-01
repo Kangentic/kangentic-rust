@@ -1,7 +1,7 @@
 //! `transcript-cleanup.ts`: taking an agent's own screen furniture out of what its terminal showed.
 
 use kangentic_agent_aider::transcript_cleanup::clean_aider_transcript;
-use kangentic_agent_common::agent::handoff::finalize_transcript;
+use kangentic_agent_common::agent::prompt::handoff::finalize_transcript;
 use kangentic_shared_domain::js;
 
 use crate::codex::transcript_cleanup::clean_codex_transcript;

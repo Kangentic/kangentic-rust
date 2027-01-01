@@ -14,8 +14,8 @@ use kangentic_workflows::app::Database;
 use rusqlite::Connection;
 
 use crate::app::{App, PictureFolder};
-use crate::attachments::StagedAttachment;
 use crate::error::Result;
+use crate::tasks::attachments::StagedAttachment;
 
 /// `CommandContext`. The original can leave out most of its members, for its tests. The app never does, so here
 /// they are all there.

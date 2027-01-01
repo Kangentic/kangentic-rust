@@ -5,12 +5,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_browser_cdp::CommandError;
-use kangentic_browser_sessions::guest_stores::ViewportSize;
-use kangentic_browser_sessions::hidden_pages::HiddenPageUse;
+use kangentic_browser_sessions::drive::pane_driver::DriveRefusal;
+use kangentic_browser_sessions::lanes::hidden_pages::HiddenPageUse;
 use kangentic_browser_sessions::lanes::{
     ArtifactStill, OneShotError, OpenLane, OpenedLane, SnapshotPage, is_lane_id,
 };
-use kangentic_browser_sessions::pane_driver::DriveRefusal;
+use kangentic_browser_sessions::registry::guest_stores::ViewportSize;
 use kangentic_browser_sessions::registry::{BrowserSurfaceKind, PaneUnregisterReason};
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 use tokio::time::{Instant, sleep};

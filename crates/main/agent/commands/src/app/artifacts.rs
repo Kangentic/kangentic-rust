@@ -10,12 +10,12 @@ use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSource, DesignGuideSources, TerminalConversations,
 };
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_artifacts::builds::ArtifactBuilds;
+use kangentic_artifacts::canvas::motion_steps::MotionStep;
+use kangentic_artifacts::delivery::builds::ArtifactBuilds;
+use kangentic_artifacts::delivery::notes_relay::{NotesRelay, RelayOutcome, RelayedNotes};
 use kangentic_artifacts::design_kit::KitLocks;
-use kangentic_artifacts::motion_steps::MotionStep;
-use kangentic_artifacts::notes_relay::{NotesRelay, RelayOutcome, RelayedNotes};
 use kangentic_artifacts::originals::conversions::FileConversions;
-use kangentic_artifacts::picture::RgbaPicture;
+use kangentic_artifacts::pictures::picture::RgbaPicture;
 use kangentic_artifacts::pictures::talk::PictureTarget;
 use kangentic_artifacts::pictures::{
     ArtifactPictures, DrawError, DrawnPicture, LabeledFrame, PictureFor, PicturePngs,

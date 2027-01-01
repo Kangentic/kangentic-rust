@@ -24,11 +24,13 @@ use kangentic_automations::NamingCall;
 use kangentic_automations::app::ErrorFacts;
 use kangentic_config::config::{Values as SavedValues, app_config};
 use kangentic_git_core::error::{GitError, PlainError};
-use kangentic_git_core::git_command_error::GitCommandError;
-use kangentic_git_core::git_detector::GitInfo;
+use kangentic_git_core::process::git_command_error::GitCommandError;
+use kangentic_git_core::process::git_detector::GitInfo;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, PastedImages, Picture};
-use kangentic_ipc_helpers::open_path::{PathOpener, SystemShell};
+use kangentic_ipc_helpers::files::clipboard_image::{
+    Clipboard, ClipboardEntry, PastedImages, Picture,
+};
+use kangentic_ipc_helpers::files::open_path::{PathOpener, SystemShell};
 use kangentic_notifications::custom_sound::CustomSounds;
 use kangentic_pop_out::MessageTarget;
 use kangentic_shared_domain::config::deep_merge_config;
@@ -37,7 +39,7 @@ use kangentic_shared_types::{
     GitDetectResult, GitResolveRefResult, NotificationEventKey, OrUnknown, Project,
     RemoteServerStatus, ShellGetAvailableResultItem, WindowCaptureRegionRect,
 };
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};

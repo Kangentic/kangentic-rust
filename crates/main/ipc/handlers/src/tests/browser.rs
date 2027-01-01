@@ -10,19 +10,21 @@ use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_automations::app::PasteErrors;
-use kangentic_automations::turn_app::{PasteOptions, TerminalPaste};
-use kangentic_browser_sessions::guest_stores::{
+use kangentic_automations::turn_end::turn_app::{PasteOptions, TerminalPaste};
+use kangentic_browser_sessions::lanes::lane_handoff::HandoffHost;
+use kangentic_browser_sessions::pane::pane_opener::{BrowserOverrides, OpenerHost, ServedBuild};
+use kangentic_browser_sessions::registry::guest_stores::{
     GuestId, ViewportMechanism, ViewportOverride, ViewportSize,
 };
-use kangentic_browser_sessions::lane_handoff::HandoffHost;
-use kangentic_browser_sessions::pane_opener::{BrowserOverrides, OpenerHost, ServedBuild};
 use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
 use kangentic_config::config::Values as FileValues;
 use kangentic_db_repositories::AttachmentFiles;
-use kangentic_ipc_helpers::paste_error_message::{PasteFailure, translate_paste_submit_error};
-use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_helpers::messages::paste_error_message::{
+    PasteFailure, translate_paste_submit_error,
+};
+use kangentic_ipc_helpers::tasks::task_write_announce::SenderPage;
 use kangentic_shared_types::{
     BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState, Number,
     TaskDetailHost, ipc,
@@ -44,7 +46,7 @@ use crate::browser::{
 };
 use crate::main_thread::MainThread;
 use crate::register_all::messages;
-use crate::task_detail_ownership::{DetailPages, TaskDetails};
+use crate::tasks::task_detail_ownership::{DetailPages, TaskDetails};
 
 /// The page of the app that asks.
 const PAGE: SenderPage = SenderPage {

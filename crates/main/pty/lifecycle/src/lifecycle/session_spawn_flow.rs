@@ -8,11 +8,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, SshCliPlace, local_path_to_host, place_from_stored, root_path_to_host,
 };
-use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
-use kangentic_agent_common::agent::wsl_hook_transport::{WSL_HOOK_DIRECTORY_ENV, wsl_hook_paths};
+use kangentic_agent_common::agent::cli::npm_shim_target::{NpmShims, batch_shim_environment_of};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
+    WSL_HOOK_DIRECTORY_ENV, wsl_hook_paths,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::hooks::{HookNode, HookNodeState};
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;

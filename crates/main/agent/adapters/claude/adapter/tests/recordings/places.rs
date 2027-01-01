@@ -2,19 +2,19 @@
 
 use std::io::{self, ErrorKind};
 
-use kangentic_agent_claude::claude::auto_memory_folder::*;
-use kangentic_agent_claude::claude::background_sessions::*;
-use kangentic_agent_claude::claude::background_shell_transcript::*;
-use kangentic_agent_claude::claude::background_task_output::*;
-use kangentic_agent_claude::claude::claude_json_lock::*;
-use kangentic_agent_claude::claude::home_transcript::find_transcript_in_home;
+use kangentic_agent_claude::claude::background::background_sessions::*;
+use kangentic_agent_claude::claude::background::background_shell_transcript::*;
+use kangentic_agent_claude::claude::background::background_task_output::*;
+use kangentic_agent_claude::claude::launch::auto_memory_folder::*;
+use kangentic_agent_claude::claude::launch::claude_json_lock::*;
 use kangentic_agent_claude::claude::physical_path::physical_path;
-use kangentic_agent_claude::claude::plan_carry::*;
+use kangentic_agent_claude::claude::plan::plan_carry::*;
 use kangentic_agent_claude::claude::repository_root::claude_repository_root;
-use kangentic_agent_claude::claude::transcript_carry::*;
-use kangentic_agent_claude::claude::transcript_locator::*;
+use kangentic_agent_claude::claude::transcript::home_transcript::find_transcript_in_home;
+use kangentic_agent_claude::claude::transcript::transcript_carry::*;
+use kangentic_agent_claude::claude::transcript::transcript_locator::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, place_from_stored};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::ConversationCarryInput;

@@ -2,7 +2,7 @@
 
 use std::cell::OnceCell;
 
-use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
+use kangentic_agent_common::agent::cli::npm_shim_target::{NpmShims, batch_shim_environment_of};
 use kangentic_agent_common::shared::child_env::Environment;
 
 use super::account_home_env::account_home_env_of;

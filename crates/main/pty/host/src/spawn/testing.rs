@@ -10,7 +10,7 @@ use kangentic_agent_common::process::{
     SignalTarget, SpawnOptions,
 };
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::task::LocalSet;
 

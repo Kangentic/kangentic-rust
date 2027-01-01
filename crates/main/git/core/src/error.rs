@@ -8,10 +8,10 @@ use std::sync::Arc;
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 
-use crate::git_client::{GitNotOnPathError, GitRunError};
-use crate::git_command_error::GitCommandError;
-use crate::remote_git::RemoteGitUnavailableError;
-use crate::spawn_with_abort::SpawnFailure;
+use crate::process::git_client::{GitNotOnPathError, GitRunError};
+use crate::process::git_command_error::GitCommandError;
+use crate::process::remote_git::RemoteGitUnavailableError;
+use crate::process::spawn_with_abort::SpawnFailure;
 
 /// `error.cause`
 pub type Cause = Arc<dyn Error + Send + Sync>;

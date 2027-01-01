@@ -1,7 +1,7 @@
 //! `pty-spawn.ts`: the arguments, the environment and the folder a terminal's shell starts with.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::mcp_relay_env::{
+use kangentic_agent_common::agent::hooks::mcp_relay_env::{
     KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
 };
 use kangentic_agent_common::files::Files;

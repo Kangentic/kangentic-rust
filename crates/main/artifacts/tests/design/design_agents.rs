@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::files::Files as _;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ReportDetails, ReportLevel};

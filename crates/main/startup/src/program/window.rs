@@ -12,7 +12,7 @@ use kangentic_activity_tracking::TimerId;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_devtools::server::app::NativeMenuKind;
-use kangentic_diagnostics::renderer_recovery::{
+use kangentic_diagnostics::crashes::renderer_recovery::{
     RENDERER_RELOAD_MAX, RENDERER_RELOAD_WINDOW_MS, format_host_memory_detail_line,
     is_recoverable_renderer_death,
 };

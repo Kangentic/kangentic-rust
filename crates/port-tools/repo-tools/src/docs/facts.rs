@@ -459,7 +459,7 @@ impl Facts {
             &read(&format!("{panel}mcp_tool_manifest.rs"))?,
         );
         facts.dev_tools = all_of(r"(kangentic_devtools_\w+)", &joined("crates/devtools/"));
-        let browser = read("crates/main/agent/mcp-http/src/browser_tools/definitions.rs")?;
+        let browser = read("crates/main/agent/mcp-http/src/tools/browser_tools/definitions.rs")?;
         facts.locks = tools_with("PANE_LOCK_NOTE", &browser);
         facts.leaves = tools_with("PANE_FREE_NOTE", &browser);
         let variables = read("crates/shared/domain/src/templates/vars.rs")?;

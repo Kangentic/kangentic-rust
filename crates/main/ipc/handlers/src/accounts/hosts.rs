@@ -5,26 +5,28 @@ use std::rc::Rc;
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
-use kangentic_accounts::continuation::{AccountContinuationHost, LimitedSession};
-use kangentic_accounts::folder::{AccountFolderReport, FolderDisk, FolderError, ProvisionInput};
-use kangentic_accounts::inherited_home::DefaultHomeOrigin;
-use kangentic_accounts::listed_agents::{
-    listed_agents_path, read_listed_agents_file, write_listed_agents_file,
+use kangentic_accounts::homes::folder::{
+    AccountFolderReport, FolderDisk, FolderError, ProvisionInput,
 };
+use kangentic_accounts::homes::inherited_home::DefaultHomeOrigin;
 use kangentic_accounts::login::AccountLoginListener;
-use kangentic_accounts::order::multi_account_agents;
-use kangentic_accounts::order_follow::AutomaticOrderFollowerHost;
-use kangentic_accounts::report::caught_of;
-use kangentic_accounts::service::{AccountAdapter, AccountServiceHost};
-use kangentic_accounts::session_move::{
+use kangentic_accounts::moves::continuation::{AccountContinuationHost, LimitedSession};
+use kangentic_accounts::moves::order::multi_account_agents;
+use kangentic_accounts::moves::order_follow::AutomaticOrderFollowerHost;
+use kangentic_accounts::moves::session_move::{
     MoveOrigin, MoveRequestOutcome, RestartOutcome, RunningSession, SafePoint,
     SessionAccountMoverHost,
 };
-use kangentic_accounts::task_switch::{
+use kangentic_accounts::moves::task_switch::{
     Listening, SessionToRestart, SwitchableSession, TaskAccountSwitchHost,
 };
+use kangentic_accounts::report::caught_of;
+use kangentic_accounts::service::listed_agents::{
+    listed_agents_path, read_listed_agents_file, write_listed_agents_file,
+};
+use kangentic_accounts::service::{AccountAdapter, AccountServiceHost};
 use kangentic_accounts::usage::{AccountUsageHost, READ_BEFORE_RANKING_TIMEOUT};
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::{
     AccountSupportBase, AgentAccountSupport, AnyError, sessions_can_move,
@@ -44,8 +46,8 @@ use tokio::sync::oneshot;
 use super::moves::log_restart;
 use super::{AccountMessages, AccountOutside, only_logged};
 use crate::app::Failure;
-use crate::detached::detach;
 use crate::main_thread::MainThread;
+use crate::register_all::detached::detach;
 
 /// How long a switch that a task's agent asked for waits for the agent's turn to end. The agent is told to end it,
 /// and one that goes on working is moved after this.

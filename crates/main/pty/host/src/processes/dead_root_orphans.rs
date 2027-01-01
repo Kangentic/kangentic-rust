@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::clock::Clock;
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_pty_output::process_tag::readers::windows::ProcessStart;
 use kangentic_pty_output::process_tag::readers::windows::WindowsProcessRow;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;

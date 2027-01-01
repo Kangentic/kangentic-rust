@@ -20,7 +20,7 @@ sources:
   - resource: crates/shared/domain/src/workflows.rs
     title: workflow_shown_state
   - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
-  - resource: crates/main/workflows/src/paused_tasks.rs
+  - resource: crates/main/workflows/src/recovery/paused_tasks.rs
   - resource: crates/main/workflows/src/session_refresh.rs
   - resource: crates/main/agent/commands/src/workflows.rs
   - resource: crates/renderer/utils/text/src/page_back_registry.rs

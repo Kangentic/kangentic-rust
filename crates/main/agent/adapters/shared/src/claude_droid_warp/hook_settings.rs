@@ -1,7 +1,7 @@
 //! What the hooks of Claude and of Droid have in common. Droid took Claude's settings and its replies.
 
-use kangentic_agent_common::agent::directive_builders::Directive;
-use kangentic_agent_common::agent::hook_utils::HookCommandError;
+use kangentic_agent_common::agent::hooks::hook_utils::HookCommandError;
+use kangentic_agent_common::agent::prompt::directive_builders::Directive;
 use kangentic_shared_types::EventType;
 use serde_json::{Value, json};
 

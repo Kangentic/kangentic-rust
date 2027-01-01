@@ -1,7 +1,7 @@
 //! What Gemini prints and what its files say, from their text alone: `record/gemini-texts.ts`.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_gemini::gemini::*;
 use kangentic_agent_gemini::{ActivityDetection, Machine, SettingsChangeSpec};
 use kangentic_agent_launch::accounts::{HardlinkHolds, SharedEntry, SharedHow};
@@ -315,7 +315,7 @@ fn says_what_gemini_can_do() {
 /// looks in when `PATH` has no Gemini.
 #[test]
 fn finds_the_cli() {
-    use kangentic_agent_common::agent::agent_detector::DetectOptions;
+    use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 
     for (path, given) in [
         ("/opt/gemini", Some("/opt/gemini")),

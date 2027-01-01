@@ -685,7 +685,7 @@ const CHECKOUT: [(&str, &str); 19] = [
     ),
     ("crates/devtools/src/lib.rs", "kangentic_devtools_click"),
     (
-        "crates/main/agent/mcp-http/src/browser_tools/definitions.rs",
+        "crates/main/agent/mcp-http/src/tools/browser_tools/definitions.rs",
         "\"kangentic_browser_click\"\n{PANE_LOCK_NOTE}\n\"kangentic_browser_wait\"\n{PANE_FREE_NOTE}\n",
     ),
     (

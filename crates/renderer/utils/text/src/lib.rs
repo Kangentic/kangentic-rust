@@ -14,7 +14,7 @@
 //!   when it leaves.
 //! - **The page comes in as traits.** [`page`] has the timers and frames. The document's listeners are the
 //!   screen's: it hands each event to the type that wants it, such as
-//!   [`KeyboardIntent`](intent_keyboard_sensor::KeyboardIntent) or [`TabFocus`](tab_focus::TabFocus). An element is
+//!   [`KeyboardIntent`](intent_keyboard_sensor::KeyboardIntent). An element is
 //!   whatever type the screen has for one.
 //! - **The stores use this crate, so it never uses them.** Their answers come in as traits, values or closures,
 //!   beside the function that takes them. [`open`] has what several functions share.

@@ -6,10 +6,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kangentic_agent_claude::claude::cheap_start;
+use kangentic_agent_claude::claude::launch::cheap_start;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
-use kangentic_agent_common::agent::which::{ProgramLookup, look_up_on_path};
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::which::{ProgramLookup, look_up_on_path};
 use kangentic_agent_common::elsewhere::Elsewhere;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Processes, SystemProcesses};
@@ -24,7 +24,7 @@ use crate::paths::plain;
 use crate::startup::app_program::previewed_worktree;
 use kangentic_agent_preview::agents::{PreviewAgents, mock_agent};
 use kangentic_agent_preview::programs::PreviewPrograms;
-use kangentic_git_worktrees::only_git::OnlyGit;
+use kangentic_git_worktrees::git::only_git::OnlyGit;
 
 /// See the module. A copy is the same one.
 #[derive(Clone)]

@@ -13,16 +13,16 @@ use kangentic_db_repositories::{
 use rusqlite::Connection;
 
 use crate::agent::AgentState;
-use crate::agent_effort::AgentEfforts;
+use crate::agent::agent_effort::AgentEfforts;
 use crate::app::{App, Database};
-use crate::catch_up::CatchUp;
-use crate::changed::ChangedPushes;
 use crate::engine::WorkflowEngine;
+use crate::engine::memory_gate::WorkflowMemoryGate;
 use crate::error::{Result, WorkflowError};
-use crate::hang_check::HangCheck;
-use crate::memory_gate::WorkflowMemoryGate;
+use crate::recovery::catch_up::CatchUp;
+use crate::recovery::hang_check::HangCheck;
+use crate::recovery::recovery_state::RecoveryStates;
 use crate::recovery::{AttemptRunner, gate_key};
-use crate::recovery_state::RecoveryStates;
+use crate::service::changed::ChangedPushes;
 
 /// Asks the engine for another look, and to try one workflow's failed starts again.
 pub type Wake = Rc<dyn Fn(Option<&str>)>;
@@ -33,7 +33,7 @@ pub struct Workflows {
     pub(crate) app: App,
     pub(crate) changed: ChangedPushes,
     recovery: RecoveryStates,
-    /// Nothing in it calls out of the crate but [`HostMemory`](crate::app::HostMemory), which only calculates.
+    /// Nothing in it calls out of the crate.
     pub(crate) memory_gate: RefCell<WorkflowMemoryGate>,
     pub(crate) attempt_runner: RefCell<Option<AttemptRunner>>,
     pub(crate) hang_check: HangCheck,

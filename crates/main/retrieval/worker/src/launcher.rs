@@ -11,10 +11,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::shared::child_env::process_environment;
-use kangentic_retrieval_index::retrieval_client::{
+use kangentic_retrieval_index::worker::retrieval_client::{
     RetrievalWorkerEvent, RetrievalWorkerLauncher, RetrievalWorkerProcess, StartedRetrievalWorker,
 };
-use kangentic_retrieval_index::worker_messages::ToWorkerMessage;
+use kangentic_retrieval_index::worker::worker_messages::ToWorkerMessage;
 use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWrite, AsyncWriteExt as _, BufReader};
 use tokio::process::{Child, Command};
 use tokio::runtime::Handle;
@@ -182,7 +182,7 @@ fn exit_code(status: ExitStatus) -> Option<i64> {
 mod tests {
     use std::future::ready;
 
-    use kangentic_retrieval_index::worker_messages::FromWorkerMessage;
+    use kangentic_retrieval_index::worker::worker_messages::FromWorkerMessage;
 
     use super::*;
 

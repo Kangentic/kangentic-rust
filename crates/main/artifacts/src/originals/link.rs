@@ -25,11 +25,11 @@ use super::claude::{
 use super::claude_canvas::original_from_claude_canvas;
 use super::file::wrapper_page;
 use crate::error::{Result, refused};
-use crate::live_page::{
+use crate::page::live_page::{
     LivePage, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, frame_below,
     on_snapshot_page,
 };
-use crate::page_copy::saved_frame;
+use crate::page::page_copy::saved_frame;
 use crate::pictures::{PicturePngs, PicturePurpose};
 use crate::store::ArtifactFileInput;
 

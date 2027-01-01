@@ -7,13 +7,13 @@ use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use kangentic_accounts::folder::{
+use kangentic_accounts::homes::folder::{
     AccountFolderProblemCode, AccountFolderReport, AccountFolders, ExistingFolderRefusal,
     FolderDisk, FolderError, FolderHost, KnownHomes, LinkTargetClass, ProvisionInput,
     UserOwnedShape, WritePrivateJson, check_existing_folder, is_inside_or_same,
 };
-use kangentic_accounts::home_record::HOME_RECORD_FILE;
-use kangentic_accounts::inherited_home::{HomeVariables, InheritedHomes};
+use kangentic_accounts::homes::home_record::HOME_RECORD_FILE;
+use kangentic_accounts::homes::inherited_home::{HomeVariables, InheritedHomes};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
 use kangentic_agent_common::shared::child_env::Environment;

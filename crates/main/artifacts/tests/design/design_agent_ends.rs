@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::FutureExt as _;
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
 use kangentic_agent_common::files::Files as _;
 use kangentic_artifacts::artifacts::design_agent::DesignAgentStarter;
 use kangentic_shared_types::ActivityState;

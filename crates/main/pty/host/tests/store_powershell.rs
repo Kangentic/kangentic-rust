@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::{look_up_on_path, which_all};
+use kangentic_agent_common::agent::cli::which::{look_up_on_path, which_all};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::shared::child_env::{Environment, process_environment};

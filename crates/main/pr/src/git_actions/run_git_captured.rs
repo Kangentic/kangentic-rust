@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use kangentic_agent_common::shared::child_env::child_process_env_over;
-use kangentic_git_core::spawn_with_abort::{
+use kangentic_git_core::process::spawn_with_abort::{
     KeepOutput, SpawnTarget, SpawnWithAbortOptions, captured_output_of,
 };
 use kangentic_git_core::{Git, GitError};

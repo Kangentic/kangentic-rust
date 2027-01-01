@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_common::agent::mcp_relay_env::{
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
+use kangentic_agent_common::agent::hooks::mcp_relay_env::{
     KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
 };
 use kangentic_agent_common::js_regex::JsRegex;

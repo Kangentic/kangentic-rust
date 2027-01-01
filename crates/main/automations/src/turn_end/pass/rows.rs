@@ -15,22 +15,22 @@ use kangentic_shared_types::{
     AutoCommandMode, AutomationTrigger, AutomationType, ColumnAutomation, Task,
 };
 use kangentic_workflows::RowMove;
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 
 use super::super::runner::TurnEndRunner;
 use super::super::runner_app::{EngineCheck, EngineRun, EngineSubject};
 use super::super::{MessageToSession, MoveFromRow};
 use super::{AGENT_NOT_IDLE_REASON, Subject, TurnReads, recovery_target};
-use crate::abort::AbortController;
-use crate::adapter::{Call, MessageDelivery, MoveRequest};
+use crate::adapters::adapter::{Call, MessageDelivery, MoveRequest};
 use crate::app::Failure;
-use crate::condition_prompt::ConditionAnswer;
-use crate::move_target::{resolve_move_target, route_of};
-use crate::row_guards::{
+use crate::conditions::condition_prompt::ConditionAnswer;
+use crate::runner::abort::AbortController;
+use crate::runner::row_guards::{
     has_condition, has_user_text_match, needs_agent_reply, row_matches_task_filter,
 };
-use crate::stopped_mark::show_automation_notification;
-use crate::turn_app::AgentMessage;
+use crate::runner::stopped_mark::show_automation_notification;
+use crate::turn_end::move_target::{resolve_move_target, route_of};
+use crate::turn_end::turn_app::AgentMessage;
 
 /// What the rows came to.
 #[derive(Default)]

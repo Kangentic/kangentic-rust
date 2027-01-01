@@ -4,6 +4,11 @@
 //! serves. A hidden window that outlives the app's last visible one keeps the app running unseen, so a sweep
 //! that closes them all also stops the ones that are only being made.
 
+pub mod design_browser;
+pub mod hidden_pages;
+pub mod idle_sweep;
+pub mod lane_handoff;
+
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,19 +22,19 @@ use kangentic_shared_domain::browser::{
 use kangentic_shared_types::BrowserOffscreenSurface;
 use tokio::runtime::Handle;
 
-use crate::agent_input::AgentInputSignal;
-use crate::guest_stores::{GuestCrashes, GuestId, ViewportSize};
-use crate::guests::{Guest, GuestKind, Guests};
-use crate::hidden_pages::{HiddenPage, HiddenPageRequest, HiddenPageUse, HiddenPages};
-use crate::jar_seeder::JarSeeder;
-use crate::outside::Reports;
-use crate::pane_driver::DriveRefusal;
-use crate::passkeys::{PasskeyGuard, PasskeyGuardSurface};
+use crate::cookies::jar_seeder::JarSeeder;
+use crate::drive::agent_input::AgentInputSignal;
+use crate::drive::pane_driver::DriveRefusal;
+use crate::drive::passkeys::{PasskeyGuard, PasskeyGuardSurface};
+use crate::drive::throttle::{describe_throttle, lift};
+use crate::host::outside::Reports;
+use crate::lanes::hidden_pages::{HiddenPage, HiddenPageRequest, HiddenPageUse, HiddenPages};
+use crate::registry::guest_stores::{GuestCrashes, GuestId, ViewportSize};
+use crate::registry::guests::{Guest, GuestKind, Guests};
 use crate::registry::{
     BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason, RegisterSurface, mint_handle, short,
 };
 use crate::sync::{guarded, lock};
-use crate::throttle::{describe_throttle, lift};
 
 pub const DEFAULT_LANE_WIDTH: f64 = 1280.0;
 pub const DEFAULT_LANE_HEIGHT: f64 = 800.0;

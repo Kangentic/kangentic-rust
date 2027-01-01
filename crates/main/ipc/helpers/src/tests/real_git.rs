@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::SystemProcesses;
@@ -20,41 +20,45 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::{Cause, PlainError};
-use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::remote_git::{
+use kangentic_git_core::history::git_object_reader::{GitObjectRead, GitObjectReadOptions};
+use kangentic_git_core::process::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile,
 };
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
-use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::process::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
+use kangentic_git_worktrees::create::spare_worktree::SpareWorktreePool;
 use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
-use kangentic_git_worktrees::git_queue::{GitQueuePriority, GitWaitProgress};
-use kangentic_git_worktrees::local_only_commits::PullRequests;
-use kangentic_git_worktrees::remote_worktree::{
+use kangentic_git_worktrees::git::git_queue::{GitQueuePriority, GitWaitProgress};
+use kangentic_git_worktrees::git::local_only_commits::PullRequests;
+use kangentic_git_worktrees::git::remote_worktree::{
     RemotePendingChanges, RemoteWorktreeAnswer, RemoteWorktreeBackend, RemoteWorktreeOwnership,
     RemoteWorktreeRemoval, WorktreeOwner,
 };
-use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
-use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
+use kangentic_git_worktrees::removal::worktree_removal::{
+    WorktreeProcesses, WorktreeRemovalOptions,
+};
+use kangentic_git_worktrees::state::work_state::{
+    CreatePullRequestAvailability, PullRequestHeadLocation,
+};
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
 use kangentic_git_worktrees::worktree_manager::{
     CreationOptions, EnsureWorktreeResult, WorktreeGitConfig, WorktreeSkip,
 };
-use kangentic_git_worktrees::worktree_removal::{WorktreeProcesses, WorktreeRemovalOptions};
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_shared_types::{PRState, Task, WorktreeSkipReason};
 use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
 use super::cases;
-use crate::agent_spawn::CommitReads;
-use crate::project_folder_removal::{ProjectFolders, WorktreeFolders};
-use crate::task_cleanup::outside::RemovableWorktrees;
-use crate::task_git::outside::{
+use crate::agents::agent_spawn::CommitReads;
+use crate::cleanup::task_cleanup::outside::RemovableWorktrees;
+use crate::projects::project_folder_removal::{ProjectFolders, WorktreeFolders};
+use crate::worktrees::task_git::outside::{
     BranchPlace, LockRequest, SpareClaims, TaskWorktrees, Told, place_one_by_one,
 };
 
@@ -808,7 +812,7 @@ fn a_folder_that_will_not_go_says_who_holds_it() {
     let folder = format!("{}/.kangentic", project.path);
     let who = || {
         // A new one each time, because a reaper keeps what it listed for a moment.
-        let reaper = kangentic_git_core::zombie_reaper::ZombieReaper::new(
+        let reaper = kangentic_git_core::process::zombie_reaper::ZombieReaper::new(
             project.worktrees.git(),
             std::process::id(),
         );
@@ -839,7 +843,7 @@ fn the_folder_of_a_removed_project_is_there_until_it_is_deleted() {
     std::fs::write(format!("{folder}/sessions/one/status.json"), "{}").unwrap();
     let own = format!("{}/notes.txt", project.path);
     std::fs::write(&own, "mine").unwrap();
-    let reaper = kangentic_git_core::zombie_reaper::ZombieReaper::new(
+    let reaper = kangentic_git_core::process::zombie_reaper::ZombieReaper::new(
         project.worktrees.git(),
         std::process::id(),
     );

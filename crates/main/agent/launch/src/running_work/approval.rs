@@ -5,7 +5,7 @@ use std::future::Future;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::agent_reply::OwnerReply;
+use kangentic_agent_common::agent::prompt::agent_reply::OwnerReply;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{Number, Session};
 use tokio::time::{Instant, sleep};

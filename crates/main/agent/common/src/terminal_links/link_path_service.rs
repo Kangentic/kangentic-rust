@@ -8,7 +8,7 @@ use futures_util::future::{BoxFuture, join_all};
 use super::resolve_link_path::{
     LinkPathPlace, ResolveLinkPathInput, SessionLinkFacts, link_place_of_session, resolve_link_path,
 };
-use crate::agent::cli_target::WslTags;
+use crate::agent::cli::cli_target::WslTags;
 use crate::agent::wsl_distro::WslDistros;
 use crate::files::Files;
 use crate::shared::child_env::child_process_env;

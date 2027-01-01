@@ -3,11 +3,13 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::shared::temp_text_file::with_temp_text_file;
-use kangentic_git_core::base_ref::is_option_shaped_ref;
-use kangentic_git_core::half_made_worktree::{met_half_made_worktree, past_half_made_worktrees};
-use kangentic_git_core::push_command::is_safe_branch_name;
-use kangentic_git_core::worktree_head::is_sha_shaped;
-use kangentic_git_worktrees::work_state::GitWorkDetail;
+use kangentic_git_core::history::base_ref::is_option_shaped_ref;
+use kangentic_git_core::process::push_command::is_safe_branch_name;
+use kangentic_git_core::worktree::half_made_worktree::{
+    met_half_made_worktree, past_half_made_worktrees,
+};
+use kangentic_git_core::worktree::worktree_head::is_sha_shaped;
+use kangentic_git_worktrees::state::work_state::GitWorkDetail;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{GitActionStep, Number};
 

@@ -6,11 +6,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_agent_core::project_context::AppAgents;
-use kangentic_retrieval_index::calls::{
-    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
-};
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, collect_remote_targets,
+};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
 };
 use kangentic_shared_types::{
     ConversationSessionMeta, Number, StringEnum, TranscriptGetRequest, TranscriptGetResponse,

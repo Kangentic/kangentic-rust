@@ -14,7 +14,7 @@ sources:
   - resource: crates/main/agent/launch/src/board_prompts/template.rs
   - resource: crates/main/core/src/git/pull_requests.rs
   - resource: crates/main/core/src/pty/command_terminals.rs
-  - resource: crates/main/ipc/helpers/src/remote_command_terminals.rs
+  - resource: crates/main/ipc/helpers/src/command_terminals/remote_command_terminals.rs
   - resource: crates/main/pty/sessions/src/registry/managed_session.rs
     title: ManagedSession.command_terminal_named_by_user and its mapping in to_session
 ---

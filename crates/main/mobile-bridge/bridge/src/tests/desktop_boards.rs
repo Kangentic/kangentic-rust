@@ -25,12 +25,12 @@ use kangentic_db_repositories::{
 };
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_helpers::app::{ColumnSlots, OpenProject, QueuedStart};
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{Project, ProjectGroupCreateInput, TaskMoveRecordOrigin};
-use kangentic_transition_engine::column_capacity::ColumnHolder;
-use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
+use kangentic_transition_engine::spawn::spawn_progress::{SpawnPhase, SpawnProgress};
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::Projects;
 use serde_json::{Value, json};

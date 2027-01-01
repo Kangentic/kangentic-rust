@@ -32,7 +32,7 @@ use kangentic_analytics::analytics::handled_report::{
 };
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_helpers::tasks::task_write_announce::SenderPage;
 use kangentic_ipc_session_handlers::transcription::{
     DictatedInput, DictationText, MicrophoneAccess, TranscriptionMessages, TranscriptionParts,
 };

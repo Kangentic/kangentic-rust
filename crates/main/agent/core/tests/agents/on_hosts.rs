@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
 use kangentic_remote_hosts::error::Result;
-use kangentic_remote_hosts::remote_session_relay::{
+use kangentic_remote_hosts::sessions::remote_session_relay::{
     ProgramAnswer, RemoteProgramRunner, TranscriptRequest,
 };
 use kangentic_remote_link::Later;

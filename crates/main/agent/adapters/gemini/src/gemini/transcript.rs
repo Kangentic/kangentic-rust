@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, host_path_for_target};
 use kangentic_agent_launch::conversation::{
     JsonlHistory, JsonlLine, JsonlWindowOptions, TranscriptPageRead, TranscriptPageReadRequest,
     jsonl_earlier_history, prepend_truncation_marker, read_jsonl_history_page, read_jsonl_window,

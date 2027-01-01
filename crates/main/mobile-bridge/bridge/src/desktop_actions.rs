@@ -9,22 +9,24 @@ use std::task::{Context, Poll, Waker};
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::{Caller, CommandContext};
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{
+    CliPlace, cli_path_for_target, place_from_stored,
+};
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_core::project_context::{AppOfProject, ContextApp, ProjectContext};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::outside::BoxError;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
-use kangentic_git_worktrees::local_only_commits::LocalBranch;
+use kangentic_git_worktrees::git::local_only_commits::LocalBranch;
 use kangentic_ipc_handlers::command_terminals::{CommandTerminals, StartCommandTerminalInput};
 use kangentic_ipc_helpers::app::OpenProject;
-use kangentic_ipc_helpers::command_terminal_history::CommandTerminalHistory;
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::CommandTerminalHistory;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_ipc_task_handlers::app::Failure;
-use kangentic_ipc_task_handlers::git_diff::{GitDiffMessages, ProbeOptions};
-use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
-use kangentic_ipc_task_handlers::session_start::{self, SessionStarts, TaskOpen};
+use kangentic_ipc_task_handlers::git::git_diff::{GitDiffMessages, ProbeOptions};
+use kangentic_ipc_task_handlers::sessions::session_pause::{PauseOptions, SessionPauses};
+use kangentic_ipc_task_handlers::sessions::session_start::{self, SessionStarts, TaskOpen};
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
 use kangentic_mobile_bridge_relay::uploads::paste::{
     PastePlace, PasteSessions, Pasting, SessionPathContext,
@@ -38,8 +40,8 @@ use kangentic_shared_types::{
     CommandTerminalHistoryEntry, GitPendingChangesResult, PastedImageCapability,
     SpawnTransientSessionInput, SpawnTransientSessionResult, StoredCliTarget,
 };
-use kangentic_workflows::agent_app::Background;
-use kangentic_workflows::service_app;
+use kangentic_workflows::agent::agent_app::Background;
+use kangentic_workflows::service::service_app;
 use tokio::sync::oneshot;
 
 use crate::app::Asked;
@@ -607,7 +609,7 @@ mod tests {
     use std::task::{Context, Poll, Waker};
 
     use kangentic_agent_core::adapter::AgentFacts;
-    use kangentic_git_worktrees::remote_worktree::WorktreeOwner;
+    use kangentic_git_worktrees::git::remote_worktree::WorktreeOwner;
     use kangentic_shared_types::{Number, OrUnknown, PRState, TaskMoveInput};
     use serde_json::json;
 

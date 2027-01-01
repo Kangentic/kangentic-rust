@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use kangentic_retrieval_index::retrieval_client::RetrievalEvent;
 use kangentic_retrieval_index::retrieval_service::{FINALIZE_DEBOUNCE, RebuildError};
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalEvent;
 use serde_json::{Value, json};
 
 use super::fakes::{App, pass, settle};

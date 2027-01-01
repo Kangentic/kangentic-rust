@@ -9,13 +9,15 @@ use kangentic_db_repositories::{
     AppliedSettings, AutomationRunRepository, SessionRepository, SwimlaneRepository,
     TaskMoveRepository, TaskRepository,
 };
-use kangentic_remote_hosts::record_host::host_of_record;
+use kangentic_remote_hosts::hosting::record_host::host_of_record;
 use kangentic_shared_types::{
     SessionRecordStatus, StartBlockedReason, Swimlane, Task, TaskUpdateInput,
 };
-use kangentic_transition_engine::column_capacity::order_by_column_line;
-use kangentic_transition_engine::column_strategy::{apply_profile_to_lane, find_task_profile};
-use kangentic_transition_engine::session_isolation::resolve_isolated_swimlane_id;
+use kangentic_transition_engine::sessions::session_isolation::resolve_isolated_swimlane_id;
+use kangentic_transition_engine::spawn::column_capacity::order_by_column_line;
+use kangentic_transition_engine::spawn::column_strategy::{
+    apply_profile_to_lane, find_task_profile,
+};
 
 use super::error::StartupError;
 use super::missing_worktree::{demote_missing_worktree, folder_of, is_worktree_missing};
@@ -24,7 +26,7 @@ use super::outside::{
 };
 use super::prepare::{PrepareInput, PrepareRefusal, PreparedSpawn, prepare_agent_spawn, short};
 use super::timing::StartupTimer;
-use kangentic_accounts::identity::filled;
+use kangentic_accounts::login::identity::filled;
 
 /// The sessions that ended with the process that ran them, and their tasks.
 #[derive(Debug, Clone, Default)]

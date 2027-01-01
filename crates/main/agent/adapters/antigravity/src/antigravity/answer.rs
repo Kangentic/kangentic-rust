@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use kangentic_agent_common::agent::answer_session::AnswerStreamEvent;
+use kangentic_agent_common::agent::prompt::answer_session::AnswerStreamEvent;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_types::{AgentCallUsage, Number};

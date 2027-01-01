@@ -3,7 +3,7 @@
 
 use std::error::Error;
 
-use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
+use kangentic_agent_common::agent::cli::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::Failure;
 use kangentic_ipc_handlers::command_terminals::CommandTerminalStartError;

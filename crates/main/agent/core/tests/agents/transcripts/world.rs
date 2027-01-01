@@ -6,12 +6,14 @@ use std::io::{self, ErrorKind};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use kangentic_agent_claude::claude::transcript_parser::{ClaudeTranscripts, ParseLimits};
+use kangentic_agent_claude::claude::transcript::transcript_parser::{
+    ClaudeTranscripts, ParseLimits,
+};
 use kangentic_agent_claude::{HomeDisk, Machine};
 use kangentic_agent_claude_sessions::claude::queued_user_messages::read_claude_queued_user_messages;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 use kangentic_agent_core::adapter::{

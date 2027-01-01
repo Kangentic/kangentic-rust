@@ -19,7 +19,7 @@ use kangentic_config::outside::{self as app_config, HandledReport, ReportTags, c
 use kangentic_database::{DatabaseKind, OpenFailure};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_remote_hosts::remote_hosting::system_host_name;
+use kangentic_remote_hosts::hosting::remote_hosting::system_host_name;
 
 use crate::lock;
 use crate::program::{Later, Program, ToolServerAddress};

@@ -17,7 +17,7 @@ use kangentic_ipc_session_handlers::system::agents::{AppNamingAgent, AskForName,
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{BackgroundCallJob, Session};
-use kangentic_workflows::agent_app::{Background as _, Settings as _};
+use kangentic_workflows::agent::agent_app::{Background as _, Settings as _};
 use kangentic_workflows::app::Projects as _;
 use tokio::sync::oneshot;
 

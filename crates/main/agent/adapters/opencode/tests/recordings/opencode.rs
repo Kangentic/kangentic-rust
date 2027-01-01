@@ -1,5 +1,5 @@
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, place_from_stored, target_of_place,
 };
 use kangentic_agent_common::shared::child_env::Environment;

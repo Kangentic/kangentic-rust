@@ -18,12 +18,12 @@ use super::cases;
 use super::fake_disk::FakeDisk;
 use super::world::FakeApp;
 use crate::app::{Failure, Sessions};
-use crate::clipboard_image::{
+use crate::cleanup::session_folders::{FolderRemoval, remove_session_folders};
+use crate::files::clipboard_image::{
     CLIPBOARD_TEMP_MAX_AGE_MS, CLIPBOARD_TEMP_MAX_FILES, Clipboard, ClipboardEntry, PastedImages,
     Picture, cap_clipboard_image, read_clipboard_image, write_clipboard_image,
 };
-use crate::project_setup::{ensure_local_ignores, remove_local_ignores};
-use crate::session_folders::{FolderRemoval, remove_session_folders};
+use crate::projects::project_setup::{ensure_local_ignores, remove_local_ignores};
 use kangentic_port_fixtures::Log;
 
 #[test]

@@ -28,9 +28,9 @@ use kangentic_database::{Stamps, SystemStamps, global_in_memory};
 use kangentic_db_repositories::{
     BacklogRepository, DevPortListeners, DevPortRepository, TaskRepository, WorkflowHomeLinks,
 };
-use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
+use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_helpers::app::OpenProject;
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ExternalSource, FileAttachmentRef, ImportCheckCliResult, ImportExecuteInputIssue,
@@ -56,7 +56,7 @@ use crate::backlog::outside::{
 };
 use crate::backlog::{BacklogMessages, ImportParts, Promotions, with_source_task_label};
 use crate::register_all::messages as handlers;
-use crate::task_lifecycle_lock::TaskLifecycleLocks;
+use crate::tasks::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_port_fixtures::Log;
 
 type Waiting = LocalBoxFuture<'static, Result<Value, Failure>>;

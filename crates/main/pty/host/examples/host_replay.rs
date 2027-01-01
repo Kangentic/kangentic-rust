@@ -43,8 +43,8 @@ mod replay {
     use kangentic_agent_common::utility_process::stderr_tail::StderrTail;
     use kangentic_core_link::{JoinFrom, Role, TerminalEvent, TerminalInput, Window};
     use kangentic_diagnostics::clock::SystemMeasuringClock;
-    use kangentic_diagnostics::event_loop_lag::LagMonitor;
-    use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
+    use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+    use kangentic_diagnostics::lag::round_trip_probe::RoundTripProbe;
     use kangentic_pty_host::core::terminal::{
         StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart,
         TerminalStarter,

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use jiff::tz::TimeZone;
-use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, place_from_stored};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{
     SubmittedTextReader, TranscriptTailCache, UserTurnRecord,

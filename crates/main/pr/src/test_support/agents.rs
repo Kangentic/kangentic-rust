@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
 use kangentic_agent_common::clock::Clock as _;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
@@ -17,7 +17,7 @@ use kangentic_automations::app::{
     CallRecords, ErrorFacts, Failure, FixedTags, InRunFolder, PasteErrors, Reports,
 };
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
     PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
@@ -33,7 +33,7 @@ use kangentic_shared_types::{
     SwimlaneRole, Task,
 };
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use kangentic_workflows::app::{Database, Databases};
 use rusqlite::Connection;
 use serde_json::json;

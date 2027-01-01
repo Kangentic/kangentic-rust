@@ -10,9 +10,11 @@ use kangentic_agent_commands::{
     Caller, CapturedKit, CommandContext, CommandError, PictureType, local_artifacts_move_refusal,
     move_task_to_project, run,
 };
-use kangentic_agent_mcp_http::context::{CallFacts, CommandResponse, Picture, SavePicture};
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::reports::ToolReports;
+use kangentic_agent_mcp_http::request::context::{
+    CallFacts, CommandResponse, Picture, SavePicture,
+};
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
@@ -243,11 +245,11 @@ impl CommandReports for AppCommandReports {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_agent_mcp_http::browser_capture_file::DeliveredCapture;
+    use kangentic_agent_mcp_http::tools::browser_capture_file::DeliveredCapture;
     use kangentic_analytics::analytics::caught::Caught;
     use kangentic_artifacts::design_kit::PageKit;
     use kangentic_artifacts::originals::pane::PaneKit;
-    use kangentic_remote_hosts::host_transfer::HOST_TRANSFER_ERROR_NAME;
+    use kangentic_remote_hosts::files::host_transfer::HOST_TRANSFER_ERROR_NAME;
     use kangentic_shared_types::ValueLocation;
     use serde_json::json;
 

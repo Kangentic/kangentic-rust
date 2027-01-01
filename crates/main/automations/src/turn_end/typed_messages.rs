@@ -6,7 +6,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use indexmap::IndexSet;
-use kangentic_agent_common::agent::agent_reply::TurnUserMessages;
+use kangentic_agent_common::agent::prompt::agent_reply::TurnUserMessages;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     RepositoryError, SessionTypedMessageRepository, typed_message_key,
@@ -18,7 +18,7 @@ use kangentic_workflows::app::Databases;
 use rusqlite::Connection;
 
 use super::short;
-use crate::turn_app::AgentSessions;
+use crate::turn_end::turn_app::AgentSessions;
 
 /// `KangenticTextObserver`: hears what a task's agent is given.
 pub trait TextObserver {

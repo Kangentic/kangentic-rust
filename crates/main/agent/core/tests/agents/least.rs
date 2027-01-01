@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, SshCliPlace};
 use kangentic_agent_core::adapter::{
     AgentAdapter, AgentFacts, AnswerSessionInput, Asked, BackgroundSession, Conversation,
     GoneConversationOnHost, SpawnCommandOptions,

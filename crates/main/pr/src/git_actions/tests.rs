@@ -8,7 +8,7 @@ use std::sync::Arc;
 use futures_util::future::join_all;
 use kangentic_agent_common::Platform;
 use kangentic_git_core::Git;
-use kangentic_git_worktrees::work_state::GitWorkDetail;
+use kangentic_git_worktrees::state::work_state::GitWorkDetail;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{GitActionTarget, GitCreatePullRequestInput, GitStageFilesInput};
 use serde_json::{Value, json};

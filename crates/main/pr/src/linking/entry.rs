@@ -5,7 +5,7 @@ use std::sync::Arc;
 use kangentic_app_access::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
-use kangentic_diagnostics::project_log::carry_project_log;
+use kangentic_diagnostics::logs::project_log::carry_project_log;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{

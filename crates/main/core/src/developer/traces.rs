@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use kangentic_activity_tracking::{SystemClock, TraceFiles, TraceRecorder};
-use kangentic_diagnostics::append_queue::{AppendQueue, ROTATED_FILE_SUFFIX};
+use kangentic_diagnostics::logs::append_queue::{AppendQueue, ROTATED_FILE_SUFFIX};
 use kangentic_pty_sessions::terminal_trace::TerminalTrace;
 
 use super::TracesOfSessions;

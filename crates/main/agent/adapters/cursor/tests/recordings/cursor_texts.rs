@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 use kangentic_agent_cursor::*;
 use kangentic_agent_cursor::{ActivityDetection, SessionReading, SettingsChangeSpec};
 use kangentic_agent_launch::accounts::{AgentAccountSupport, sessions_can_move};

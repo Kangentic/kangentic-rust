@@ -14,11 +14,11 @@ use kangentic_shared_types::{AutomationConfig, AutomationType};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{Value, json};
 
-use crate::abort::{AbortReason, AbortSignal};
-use crate::adapter::{AutomationAdapter, AutomationOutcome, RunContext};
+use crate::adapters::adapter::{AutomationAdapter, AutomationOutcome, RunContext};
 use crate::app::Failure;
-use crate::errors::AutomationError;
 use crate::js::number_of;
+use crate::runner::abort::{AbortReason, AbortSignal};
+use crate::runner::errors::AutomationError;
 
 /// A call as `fetch` sends it.
 #[derive(Clone, PartialEq, Eq)]
@@ -481,7 +481,7 @@ mod tests {
     /// A row whose time is over calls nobody, and says why it stopped.
     #[tokio::test]
     async fn a_call_that_was_stopped_before_it_starts_is_not_sent() {
-        let controller = crate::abort::AbortController::new();
+        let controller = crate::runner::abort::AbortController::new();
         controller.abort_with("too slow");
         let answer = fetch(&NoNetwork, request("POST", &[]), controller.signal()).await;
         assert!(matches!(answer, Err(NoAnswer::Failed(reason)) if reason == "too slow"));

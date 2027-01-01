@@ -9,14 +9,14 @@ use async_trait::async_trait;
 use kangentic_agent_common::agent::artifact_publishing::{
     ArtifactPublishing, FlatBoard, PublishCalls, PublishCallsInput, PublishFile, PublishLimits,
 };
-use kangentic_artifacts::drawn_boards::{
+use kangentic_artifacts::canvas::drawn_boards::{
     DrawnBoard, READ_FRAMES_SCRIPT, ReadBoard, read_board_script, read_boards,
 };
+use kangentic_artifacts::canvas::flat_board::{BoardSource, FlatBoardInput, flat_board};
 use kangentic_artifacts::error::Result;
-use kangentic_artifacts::flat_board::{BoardSource, FlatBoardInput, flat_board};
-use kangentic_artifacts::live_page::{LivePage, PageFrame, StillPage, StillPages, StillWork};
-use kangentic_artifacts::picture::RgbaPicture;
-use kangentic_artifacts::picture_size::{PictureCrop, PictureSize};
+use kangentic_artifacts::page::live_page::{LivePage, PageFrame, StillPage, StillPages, StillWork};
+use kangentic_artifacts::pictures::picture::RgbaPicture;
+use kangentic_artifacts::pictures::picture_size::{PictureCrop, PictureSize};
 use kangentic_artifacts::pictures::{CaptureOrder, ViewerUrl};
 use kangentic_artifacts::publish::build::{PublishBuildInput, PublishBuilder, UnfinishedPage};
 use kangentic_artifacts::publish::publisher::is_published_page_link;

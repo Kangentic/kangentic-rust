@@ -3,15 +3,15 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_reply::{
+use kangentic_agent_common::agent::cli::cli_target::place_from_stored;
+use kangentic_agent_common::agent::prompt::agent_reply::{
     AgentReply, OwnerReply, QueuedMessage, TurnUserMessages, final_agent_reply,
     latest_turn_messages, owner_replies_after, turn_user_messages,
 };
-use kangentic_agent_common::agent::cli_target::place_from_stored;
 use kangentic_agent_launch::conversation::{TranscriptAnchor, assistant_message_previews};
 use kangentic_agent_launch::launch::{TurnMessageReading, can_read_turn_user_messages};
 use kangentic_agent_launch::running_work::ConversationFacts;
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_remote_link::node_error::file_error;
 use kangentic_shared_content::artifacts::platforms::{artifact_key, find_named_artifact_links};
 use kangentic_shared_types::{

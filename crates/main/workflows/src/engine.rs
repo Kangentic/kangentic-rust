@@ -2,7 +2,11 @@
 //! `workflow-engine-host.ts`.
 
 mod carry_out;
+pub mod engine_app;
 mod evaluate;
+pub(super) mod memory_gate;
+pub mod workflow_engine_core;
+pub mod workflow_plan;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -15,10 +19,10 @@ use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_shared_types::Task;
 
 use self::carry_out::{FailedResume, FailedStart};
-use crate::changed::ChangedWindow;
-use crate::engine_app::TaskKey;
+use crate::engine::engine_app::TaskKey;
 use crate::error::Result;
-use crate::project_probe::ProjectProbe;
+use crate::service::changed::ChangedWindow;
+use crate::service::project_probe::ProjectProbe;
 use crate::workflows::Workflows;
 
 /// Changes within this time are looked at together.

@@ -8,8 +8,8 @@ use kangentic_shared_domain::workflows::{
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task, WorkflowDraftTask, WorkflowTaskPlace};
 
 use crate::error::{Result, WorkflowError};
-use crate::home::given;
-use crate::step_condition::has_role;
+use crate::service::home::given;
+use crate::turn::step_condition::has_role;
 use crate::workflows::Workflows;
 
 /// `projectRepos`

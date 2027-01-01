@@ -6,7 +6,7 @@
 //! [`SshHostAdmin`] works on any thread, and the projects live on the app's own, so [`HostProjects`] stays there and
 //! [`AppHostProjects`] is the way to it.
 //!
-//! [`SshHostAdmin`]: kangentic_remote_hosts::ssh_host_admin::SshHostAdmin
+//! [`SshHostAdmin`]: kangentic_remote_hosts::ssh::ssh_host_admin::SshHostAdmin
 
 use std::collections::HashSet;
 use std::fmt;
@@ -21,13 +21,15 @@ use kangentic_db_repositories::TaskRepository;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_git_worktrees::Worktrees;
-use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
-use kangentic_ipc_helpers::hide_project::HideProject;
-use kangentic_ipc_helpers::project_list_changed::notify_project_list_changed;
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
+use kangentic_ipc_helpers::projects::hide_project::HideProject;
+use kangentic_ipc_helpers::projects::project_list_changed::notify_project_list_changed;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
 use kangentic_ipc_task_handlers::projects::{ProjectMessages, ProjectRows};
 use kangentic_remote_hosts::error::{HostError, Result};
-use kangentic_remote_hosts::ssh_host_admin::{AdminProjects, RemoveFolder, RemoveProjectFolder};
+use kangentic_remote_hosts::ssh::ssh_host_admin::{
+    AdminProjects, RemoveFolder, RemoveProjectFolder,
+};
 use kangentic_remote_link::Later;
 use kangentic_shared_domain::sessions::is_live_session_status;
 use kangentic_shared_types::{Project, ProjectFolderLeft};

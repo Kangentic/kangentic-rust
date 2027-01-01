@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use kangentic_accounts::order_follow::{AutomaticOrderFollower, AutomaticOrderFollowerHost};
-use kangentic_accounts::session_move::MoveRequestOutcome;
+use kangentic_accounts::moves::order_follow::{AutomaticOrderFollower, AutomaticOrderFollowerHost};
+use kangentic_accounts::moves::session_move::MoveRequestOutcome;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_config::outside::Later;
 use kangentic_shared_types::{AgentAccount, AgentAccountsConfig, Number};

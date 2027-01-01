@@ -12,7 +12,7 @@ use kangentic_shared_domain::notifications::{
 use kangentic_shared_types::{
     CustomSoundPick, NotificationEventKey, NotificationInput, OrUnknown, ipc,
 };
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use serde_json::json;
 
 use super::dialogs::{Choice, FileFilter, OpenDialog, OpenDialogs};

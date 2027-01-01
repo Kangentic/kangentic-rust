@@ -144,7 +144,7 @@ mod tests {
     };
     use kangentic_boards_shared::error::NetworkFailure;
     use kangentic_boards_shared::outside::HttpResponse;
-    use kangentic_git_worktrees::only_git::{never_started, not_permitted};
+    use kangentic_git_worktrees::git::only_git::{never_started, not_permitted};
     use serde_json::json;
     use tokio::time::Instant;
 

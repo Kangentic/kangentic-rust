@@ -1,6 +1,6 @@
 //! How an adapter's work runs: beside the caller, never on its thread.
 
-use kangentic_agent_common::agent::cli_print::in_current_chat;
+use kangentic_agent_common::agent::cli::cli_print::in_current_chat;
 use kangentic_analytics::analytics::caught::Caught;
 use tokio::task::{JoinHandle, spawn_blocking};
 

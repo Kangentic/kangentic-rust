@@ -13,7 +13,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointReporter, is_defect_or_environment_failure,
 };
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_shared_types::{Activity, SessionEvent, SessionUsagePatch, StoredCliTarget};
 use serde::Deserialize;
 

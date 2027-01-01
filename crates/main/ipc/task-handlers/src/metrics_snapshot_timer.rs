@@ -15,7 +15,7 @@ use kangentic_analytics::analytics::handled_report::{
 use kangentic_automations::app::ErrorFacts;
 use kangentic_database::write_transaction;
 use kangentic_db_repositories::SessionRepository;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_shared_domain::sessions::{is_design_agent_session, is_workflow_agent_session};
 use kangentic_shared_types::{Session, SessionRecord, SessionRecordStatus, SessionStatus};
 use rusqlite::Connection;

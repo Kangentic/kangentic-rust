@@ -10,7 +10,7 @@ use std::path::Path;
 use jiff::Timestamp;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::hook_utils::HookScript;
+use kangentic_agent_common::agent::hooks::hook_utils::HookScript;
 use kangentic_crash_reports::{Hook, ProgramName};
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::HookEvent;
 use kangentic_remote_link::node_error::file_error;

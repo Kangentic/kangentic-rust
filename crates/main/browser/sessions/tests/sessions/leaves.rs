@@ -1,20 +1,20 @@
 //! The small rules, against recordings of the original.
 
 use kangentic_browser_cdp::DriveTier;
-use kangentic_browser_sessions::dev_server_error::{
+use kangentic_browser_sessions::cookies::loopback::is_loopback_host;
+use kangentic_browser_sessions::drive::dev_server_error::{
     DevServerError, describe_dev_server_error, detect_dev_server_error,
 };
-use kangentic_browser_sessions::drive_log::{DriveRecord, drive_line};
-use kangentic_browser_sessions::engine::browser_engine;
-use kangentic_browser_sessions::loopback::is_loopback_host;
-use kangentic_browser_sessions::machine_state::{CpuSpeedLimits, WakeClock};
-use kangentic_browser_sessions::sign_in_refusal::detect_embedded_sign_in_refusal;
-use kangentic_browser_sessions::surface_reach::{
+use kangentic_browser_sessions::drive::drive_log::{DriveRecord, drive_line};
+use kangentic_browser_sessions::drive::engine::browser_engine;
+use kangentic_browser_sessions::host::machine_state::{CpuSpeedLimits, WakeClock};
+use kangentic_browser_sessions::pane::sign_in_refusal::detect_embedded_sign_in_refusal;
+use kangentic_browser_sessions::pane::terminal_keys::{TerminalKey, encode_terminal_key};
+use kangentic_browser_sessions::pane::user_agent::strip_electron_token;
+use kangentic_browser_sessions::registry::surface_reach::{
     NO_CALLER_BROWSER_DETAIL, caller_may_reach_surface, foreign_surface_detail,
     surface_is_listed_for,
 };
-use kangentic_browser_sessions::terminal_keys::{TerminalKey, encode_terminal_key};
-use kangentic_browser_sessions::user_agent::strip_electron_token;
 use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_types::AppConfigBrowserAutomation;
 use serde::Deserialize;

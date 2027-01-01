@@ -10,19 +10,19 @@ use futures_util::future::{join, ready};
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::board_prompts::PasteFailure;
 use kangentic_app_access::{PartError, Settings};
-use kangentic_artifacts::answer_turns::{AgentTurnEvent, AnswerTurns};
 use kangentic_artifacts::artifacts::design_agent_prompt::{
     DESIGN_AGENT_REMINDER, DesignAgentBriefs,
 };
 use kangentic_artifacts::artifacts::design_guide_delivery::DesignGuideDeliveries;
 use kangentic_artifacts::artifacts::design_note_id::note_id_of;
 use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries};
-use kangentic_artifacts::builds::{ArtifactBuilds, BuildTurn};
-use kangentic_artifacts::canvas_manifest_file::canvas_manifest_file;
+use kangentic_artifacts::canvas::canvas_manifest_file::canvas_manifest_file;
+use kangentic_artifacts::delivery::answer_turns::{AgentTurnEvent, AnswerTurns};
+use kangentic_artifacts::delivery::builds::{ArtifactBuilds, BuildTurn};
+use kangentic_artifacts::delivery::delivery_order::DeliveryOrder;
 use kangentic_artifacts::delivery::{
     ArtifactDeliveries, DeliveryParts, DeliveryScope, guide_conversation_of,
 };
-use kangentic_artifacts::delivery_order::DeliveryOrder;
 use kangentic_artifacts::design_kit::{KitCapture, KitKey, PageKit, write_design_kit};
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::outside::{
@@ -33,7 +33,7 @@ use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{HeldMessageCaller, SentSessionMessageRepository};
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_content::artifacts::canvas_manifest::{CanvasBoard, CanvasManifest};
 use kangentic_shared_content::artifacts::local_artifacts::MAX_MESSAGE_IMAGES;
 use kangentic_shared_types::{

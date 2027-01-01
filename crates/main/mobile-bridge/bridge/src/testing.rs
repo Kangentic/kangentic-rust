@@ -32,9 +32,9 @@ use kangentic_protocol::transport::{
     Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
     Unsubscribe,
 };
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use serde_json::{Map, Value, json};
 
 use crate::identity::BridgeIdentity;

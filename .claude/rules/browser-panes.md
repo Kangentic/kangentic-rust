@@ -2,7 +2,7 @@
 paths:
   - "crates/app/src/*.rs"
   - "crates/main/agent/mcp-http/src/browser_tools*"
-  - "crates/main/agent/mcp-http/src/browser_tools/**"
+  - "crates/main/agent/mcp-http/src/tools/browser_tools/**"
   - "crates/main/browser/**"
   - "crates/main/core/src/browser*"
   - "crates/main/core/src/browser/**"
@@ -21,7 +21,7 @@ something that has one place, and no test sees a second way.
 
 **Driving a page.**
 
-- **Each `kangentic_browser_*` tool that touches a page goes through `with_guest`** (`crates/main/browser/sessions/src/pane_driver.rs`). It checks what the
+- **Each `kangentic_browser_*` tool that touches a page goes through `with_guest`** (`crates/main/browser/sessions/src/drive/pane_driver.rs`). It checks what the
   settings allow, that the pane belongs to the caller's project, and that one call runs at a time. For a call that does more than watch it also shows the user that an
   agent is at work. A call past it has none of that.
 - **What an agent's call does on a page goes through a function of `crates/main/browser/cdp`,** and one that acts on the page asks `assert_may_act_on_page` first.

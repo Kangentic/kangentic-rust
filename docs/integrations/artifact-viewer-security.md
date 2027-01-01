@@ -96,7 +96,7 @@ most 80 characters, and is set as the background color of that board's own box a
 Opened on its own, with no parent, the script does nothing.
 
 Marking a board runs in the core, because the viewer page cannot reach into a sandboxed board
-either. `pick_board_element` (`crates/main/artifacts/src/board_pick.rs`) finds the board's frame
+either. `pick_board_element` (`crates/main/artifacts/src/canvas/board_pick.rs`) finds the board's frame
 below the viewer page and runs the script in it.
 
 ## The viewer's pane

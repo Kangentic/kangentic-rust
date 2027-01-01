@@ -5,21 +5,23 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_browser_sessions::design_browser::{DesignBrowser, is_on_server, is_web_url};
-use kangentic_browser_sessions::guest_stores::ViewportSize;
-use kangentic_browser_sessions::idle_sweep::{
+use kangentic_browser_sessions::drive::targets::TargetSelector;
+use kangentic_browser_sessions::host::outside::{
+    FailureLevel, FailureSource, HandledFailure, Reports,
+};
+use kangentic_browser_sessions::lanes::design_browser::{DesignBrowser, is_on_server, is_web_url};
+use kangentic_browser_sessions::lanes::idle_sweep::{
     IDLE_BROWSER_LIMIT, IdleBrowserSweep, IdleSweepParts,
 };
-use kangentic_browser_sessions::lane_handoff::{
+use kangentic_browser_sessions::lanes::lane_handoff::{
     HandoffHost, install_lane_handoff, uninstall_lane_handoff,
 };
 use kangentic_browser_sessions::lanes::{KeptPage, OpenLane};
-use kangentic_browser_sessions::outside::{FailureLevel, FailureSource, HandledFailure, Reports};
-use kangentic_browser_sessions::pane_reasons::{BrowserPaneReason, PaneReasons};
+use kangentic_browser_sessions::pane::pane_reasons::{BrowserPaneReason, PaneReasons};
+use kangentic_browser_sessions::registry::guest_stores::ViewportSize;
 use kangentic_browser_sessions::registry::{
     AwaitedPane, BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
-use kangentic_browser_sessions::targets::TargetSelector;
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 use kangentic_shared_types::{BrowserPaneOpenPurpose, BrowserPaneVisibility};
 use tokio::runtime::Handle;

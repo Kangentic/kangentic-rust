@@ -4,21 +4,21 @@ title: Diagnostics tools
 description: "Read-only MCP tools for debugging Kangentic itself: query_db under query_only, tail_logs, get_recent_crashes, get_process_metrics, get_ipc_log (needs developer.recordIpcTraffic) and list_worktrees with ahead and behind counts."
 tags: [mcp, diagnostics, logs]
 sources:
-  - resource: crates/main/agent/mcp-http/src/diagnostics_tools.rs
-  - resource: crates/main/agent/mcp-http/src/session_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/diagnostics_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/session_tools.rs
     title: kangentic_query_db registration
-  - resource: crates/main/agent/commands/src/query_db.rs
-  - resource: crates/main/diagnostics/src/log_mirror.rs
+  - resource: crates/main/agent/commands/src/board/query_db.rs
+  - resource: crates/main/diagnostics/src/logs/log_mirror.rs
     title: The log files
-  - resource: crates/main/diagnostics/src/crash_capture.rs
+  - resource: crates/main/diagnostics/src/crashes/crash_capture.rs
     title: The crash records
-  - resource: crates/main/diagnostics/src/ipc_recorder.rs
+  - resource: crates/main/diagnostics/src/logs/ipc_recorder.rs
     title: The IPC log
-  - resource: crates/main/git/worktrees/src/worktree_list.rs
+  - resource: crates/main/git/worktrees/src/state/worktree_list.rs
     title: kangentic_list_worktrees enumeration
-  - resource: crates/main/diagnostics/src/process_metrics.rs
+  - resource: crates/main/diagnostics/src/memory/process_metrics.rs
     title: kangentic_get_process_metrics snapshot
-  - resource: crates/main/diagnostics/src/process_list.rs
+  - resource: crates/main/diagnostics/src/memory/process_list.rs
     title: Which processes are the app's
 ---
 # Diagnostics tools
@@ -75,13 +75,13 @@ List recent crash records from `<projectRoot>/.kangentic/logs/crashes/` (falling
 
 Live snapshot of memory + CPU usage of each process of the app, plus version and uptime. Useful when investigating "why is kangentic slow / heavy" or filing a bug report. It is read on demand, is not project-scoped, and has no parameters.
 
-The list holds the programs that run from the app's own file and the web view's processes below them (`crates/main/diagnostics/src/process_list.rs`). Each entry's `type` keeps Electron's words. The core is `Browser`, the page's process `Tab`, the graphics process `GPU`, and the rest `Utility`. A `name` tells the utilities apart: `window`, `terminals`, `search-worker`, `embed-worker`, `dictation-worker`. Sizes are in KB. `privateBytes` is the Windows commit figure and is there on Windows only. `peakWorkingSetSize` equals `workingSetSize`, because the highest size is not read. `versions.electron`, `node` and `chrome` are empty.
+The list holds the programs that run from the app's own file and the web view's processes below them (`crates/main/diagnostics/src/memory/process_list.rs`). Each entry's `type` keeps Electron's words. The core is `Browser`, the page's process `Tab`, the graphics process `GPU`, and the rest `Utility`. A `name` tells the utilities apart: `window`, `terminals`, `search-worker`, `embed-worker`, `dictation-worker`. Sizes are in KB. `privateBytes` is the Windows commit figure and is there on Windows only. `peakWorkingSetSize` equals `workingSetSize`, because the highest size is not read. `versions.electron`, `node` and `chrome` are empty.
 
-`main` is the core. `rssBytes` is its working set. `heapTotalBytes`, `heapUsedBytes`, `externalBytes` and `arrayBuffersBytes` are 0, because the app has no JavaScript heap. `main.descriptorTable` is the lowest free slot in the core's file descriptor table, a floor on how many descriptors the core holds: `now`, read for this snapshot, and the probe's `latest` reading and the run's `peak`. A reading is `full` when the open found no free slot, and `latest` and `peak` are null before the probe's first reading. The probe reads every 5 minutes (`crates/main/diagnostics/src/descriptor_table.rs`), so a number that climbs over a session points at a descriptor leak. On macOS and Linux `main.descriptorTable.kinds` counts the descriptors the core holds now by kind (`socket`, `pipe`, `eventfd`, `epoll`, `inotify`, `anon_other`, `memfd_shm`, `file`, `char_device`, `other`), so a climb can be traced to sockets, pipes or files. It is null on Windows and when the listing cannot be read.
+`main` is the core. `rssBytes` is its working set. `heapTotalBytes`, `heapUsedBytes`, `externalBytes` and `arrayBuffersBytes` are 0, because the app has no JavaScript heap. `main.descriptorTable` is the lowest free slot in the core's file descriptor table, a floor on how many descriptors the core holds: `now`, read for this snapshot, and the probe's `latest` reading and the run's `peak`. A reading is `full` when the open found no free slot, and `latest` and `peak` are null before the probe's first reading. The probe reads every 5 minutes (`crates/main/diagnostics/src/memory/descriptor_table.rs`), so a number that climbs over a session points at a descriptor leak. On macOS and Linux `main.descriptorTable.kinds` counts the descriptors the core holds now by kind (`socket`, `pipe`, `eventfd`, `epoll`, `inotify`, `anon_other`, `memfd_shm`, `file`, `char_device`, `other`), so a climb can be traced to sockets, pipes or files. It is null on Windows and when the listing cannot be read.
 
 ## kangentic_get_ipc_log
 
-Read recent IPC traffic from `<projectRoot>/.kangentic/logs/ipc-<YYYY-MM-DD>.jsonl`. Each entry has `channel`, `args`, `result`, `durationMs`, and (on failure) `error`. A `channel` is the name of a message (`crates/shared/types/src/ipc.rs`). A request of the page to the core leaves `direction` absent. A message the core pushes to the page (e.g. the `task:createdByAgent` board-invalidation events) sets `direction: "out"`, and a push dropped because the window was gone carries an `error` with name `PushDropped`. Only available when `developer.recordIpcTraffic` is on. Only channels that carry what an agent on the board can see anyway keep their `args` and `result` (`SAFE_CHANNELS` and `SAFE_PUSH_CHANNELS` in `crates/main/diagnostics/src/ipc_recorder.rs`). Every other channel, settings writes, MCP config and auth among them, is stored as `{ redacted: true, channel }`. An oversized `args`/`result` payload (e.g. a large list) is stored as `{ truncated: true, serializedChars, preview }` instead of the full value, keeping each log line small. A payload far over the 32 KB cap is counted, not serialized, and the count stops at the cap: its marker carries `atLeast: true`, and `serializedChars` is then a lower bound. Recording a 2.2 MB task list in full cost 0.74.0's main process up to 5 ms a call.
+Read recent IPC traffic from `<projectRoot>/.kangentic/logs/ipc-<YYYY-MM-DD>.jsonl`. Each entry has `channel`, `args`, `result`, `durationMs`, and (on failure) `error`. A `channel` is the name of a message (`crates/shared/types/src/ipc.rs`). A request of the page to the core leaves `direction` absent. A message the core pushes to the page (e.g. the `task:createdByAgent` board-invalidation events) sets `direction: "out"`, and a push dropped because the window was gone carries an `error` with name `PushDropped`. Only available when `developer.recordIpcTraffic` is on. Only channels that carry what an agent on the board can see anyway keep their `args` and `result` (`SAFE_CHANNELS` and `SAFE_PUSH_CHANNELS` in `crates/main/diagnostics/src/logs/ipc_recorder.rs`). Every other channel, settings writes, MCP config and auth among them, is stored as `{ redacted: true, channel }`. An oversized `args`/`result` payload (e.g. a large list) is stored as `{ truncated: true, serializedChars, preview }` instead of the full value, keeping each log line small. A payload far over the 32 KB cap is counted, not serialized, and the count stops at the cap: its marker carries `atLeast: true`, and `serializedChars` is then a lower bound. Recording a 2.2 MB task list in full cost 0.74.0's main process up to 5 ms a call.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

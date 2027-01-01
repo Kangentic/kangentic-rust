@@ -26,9 +26,9 @@ use tokio::runtime::Handle;
 
 use super::bench::Bench;
 use super::world::FakeApp;
-use crate::project_entry_search::{DiskFolders, WorkspaceFolders};
-use crate::task_cleanup::outside::Distros;
-use crate::task_delete::{AskedTaskIds, drain_auto_name_asked_ids};
+use crate::cleanup::task_cleanup::outside::Distros;
+use crate::cleanup::task_delete::{AskedTaskIds, drain_auto_name_asked_ids};
+use crate::projects::project_entry_search::{DiskFolders, WorkspaceFolders};
 
 /// A workflow and its links are read back from the database of the project they were written to.
 #[test]

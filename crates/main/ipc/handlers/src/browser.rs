@@ -7,7 +7,9 @@
 //! The original also reports when a look for a live session fails (`terminal_slot_lookup`, `live_session_lookup`) and
 //! when the sign-ins of a project cannot be copied (`jar_seed`). Here none of these can fail.
 
+pub mod browser_payload;
 mod capture;
+pub mod captures;
 pub(crate) mod hosts;
 pub(crate) mod parts;
 
@@ -20,17 +22,17 @@ use futures_util::future::join_all;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_automations::app::PasteErrors;
-use kangentic_automations::turn_app::TerminalPaste;
-use kangentic_browser_sessions::guest_stores::{
+use kangentic_automations::turn_end::turn_app::TerminalPaste;
+use kangentic_browser_sessions::registry::guest_stores::{
     GuestId, ViewportMechanism, ViewportOverride, ViewportSize,
 };
+use kangentic_browser_sessions::registry::state_files::to_command_terminal_browser_state;
 use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, MembershipSubscription, PaneUnregisterReason, RegisterSurface,
 };
-use kangentic_browser_sessions::state_files::to_command_terminal_browser_state;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::tasks::task_write_announce::SenderPage;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::browser::{
     browser_crash_kind, browser_partition_for_owner, is_design_agent_browser_owner,
@@ -53,8 +55,8 @@ pub use self::parts::{
     ServedBuilds,
 };
 use crate::app::{AppState, Failure, HANDLER_STEP, MainWindow, Reports, Windows};
-use crate::browser_payload::is_valid_session_id;
-use crate::task_detail_ownership::TaskDetails;
+use crate::browser::browser_payload::is_valid_session_id;
+use crate::tasks::task_detail_ownership::TaskDetails;
 
 /// What says that an agent of this name took a paste, where there is something that can.
 pub type PasteVerifierOf = dyn Fn(&str) -> Option<CommandVerifier>;

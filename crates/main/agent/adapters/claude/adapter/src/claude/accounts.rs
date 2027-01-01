@@ -34,14 +34,14 @@ pub use config::{
     derive_claude_settings, parse_settings_text,
 };
 
-use super::claude_json_lock::{
+use super::launch::claude_json_lock::{
     ClaudeJsonLock, builtin_claude_home_dir, claude_home_dir, claude_state_path_for_home,
     is_default_claude_home,
 };
-use super::cli_run::ClaudeCli;
-use super::safe_mode::{ClaudeCliVersions, SAFE_MODE_FLAG};
+use super::launch::cli_run::ClaudeCli;
+use super::launch::safe_mode::{ClaudeCliVersions, SAFE_MODE_FLAG};
 use super::status_parser::RATE_LIMIT_WINDOWS;
-use super::transcript_carry::carry_claude_conversation;
+use super::transcript::transcript_carry::carry_claude_conversation;
 use crate::Machine;
 use crate::json;
 use crate::turns::locked;
@@ -75,7 +75,7 @@ const SETUP_FOLDERS: [&str; 8] = [
 /// `readFileTracked(path)` of `open-reads.ts`, which another crate brings. A writer of the same file waits for such a
 /// read to end, because Windows does not replace a file that is open. It may block.
 pub type ReadFileTracked = Arc<dyn Fn(&str) -> io::Result<String> + Send + Sync>;
-/// [`RenameWithRetry`](super::transcript_carry::RenameWithRetry), to keep.
+/// [`RenameWithRetry`](super::transcript::transcript_carry::RenameWithRetry), to keep.
 pub type SharedRename = Arc<dyn Fn(&str, &str) -> io::Result<()> + Send + Sync>;
 
 /// The login of a file, by its time of change and its size.

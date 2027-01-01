@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_accounts::task_switch::{
+use kangentic_accounts::moves::task_switch::{
     Listening, SessionToRestart, SwitchRefusal, SwitchableSession, TaskAccountSwitchHost,
     TaskAccountSwitchResult, TaskAccountSwitcher, switch_task_account,
 };

@@ -5,12 +5,12 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_retrieval_index::calls::{CallError, WorkerFailure};
-use kangentic_retrieval_index::retrieval_client::RetrievalEvent;
 use kangentic_retrieval_index::retrieval_service::{
     BRANCH_FULL_READ_DELAY, COMMAND_TERMINAL_INDEX_DEBOUNCE, FINALIZE_DEBOUNCE, IndexedSession,
     LIVE_INDEX_DEBOUNCE, SessionNews, TASK_RECORD_DEBOUNCE,
 };
+use kangentic_retrieval_index::worker::calls::{CallError, WorkerFailure};
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalEvent;
 use kangentic_shared_types::{ActivityState, SessionStatus};
 use serde_json::{Value, json};
 

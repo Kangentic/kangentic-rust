@@ -13,8 +13,8 @@ use kangentic_agent_launch::conversation::stream_jsonl_records;
 use kangentic_config::databases::{DatabaseHandle, Databases};
 use kangentic_config::platform::AppNapCheckResult;
 use kangentic_retrieval_index::branch_git::BranchGit;
-use kangentic_retrieval_index::connection::{IndexDatabase, ProjectDatabases};
-use kangentic_retrieval_index::worker_messages::{EventMessage, FromWorkerMessage};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, ProjectDatabases};
+use kangentic_retrieval_index::worker::worker_messages::{EventMessage, FromWorkerMessage};
 use serde_json::{Map, Value};
 
 use super::app_nap::{Post, WorkerAppNap};

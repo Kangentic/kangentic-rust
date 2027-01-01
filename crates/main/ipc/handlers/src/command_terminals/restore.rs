@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use futures_util::future::{Either, select};
 use kangentic_db_repositories::CommandTerminalHistoryRow;
-use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerminal;
-use kangentic_ipc_helpers::command_terminal_browser::TerminalStarts;
-use kangentic_ipc_helpers::command_terminal_leftovers::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::EndedCommandTerminal;
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalStarts;
+use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
     COMMAND_TERMINAL_REAP_RETRY_DELAY, CommandTerminalLeftovers, LaterReapOutcome, ReapAttempt,
     ReapReportHold,
 };
@@ -33,7 +33,7 @@ use super::{
     StartCommandTerminalInput, code_or,
 };
 use crate::app::{Failure, HANDLER_STEP};
-use crate::detached::detach;
+use crate::register_all::detached::detach;
 
 /// `RESTORE_WAIT_CEILING_MS`: longer than this no window waits for the terminals of the last run.
 const RESTORE_WAIT_CEILING: Duration = Duration::from_secs(10);

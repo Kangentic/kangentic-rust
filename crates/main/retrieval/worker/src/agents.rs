@@ -3,7 +3,7 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTargets};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTargets};
 use kangentic_agent_core::adapter::{AgentAdapter, Feature};
 pub use kangentic_agent_core::adapter::{Conversation, ParsedTranscriptWindow, WindowRequest};
 use kangentic_agent_core::registry::AgentRegistry;

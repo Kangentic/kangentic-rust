@@ -4,7 +4,7 @@
 //! dialogs and the clipboard, so each part can start by itself.
 
 use kangentic_config::config::{Values, app_config};
-use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_helpers::tasks::task_write_announce::SenderPage;
 use kangentic_ipc_session_handlers::system::agent_commands::AgentCommandMessages;
 use kangentic_ipc_session_handlers::system::agents::AgentMessages;
 use kangentic_ipc_session_handlers::system::clipboard::ClipboardMessages;

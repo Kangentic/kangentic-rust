@@ -7,7 +7,7 @@ use kangentic_browser_cdp::{
     CommandError, DevTools, DialogResponse, EventListener, FrameOptions, FrameReply, Host, Page,
     PageEvent, Reply, Subscription, Surface, WindowState,
 };
-use kangentic_browser_sessions::guests::{GuestPage, LoadReply};
+use kangentic_browser_sessions::registry::guests::{GuestPage, LoadReply};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::sleep;

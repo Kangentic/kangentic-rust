@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use kangentic_config::outside::{Later, SyncWorkTimer};
 use kangentic_port_fixtures::{Case, load};
 use kangentic_retrieval_index::store::RetrievalStore;
-use kangentic_retrieval_index::vec::mark_vec_capable;
-use kangentic_retrieval_index::write_budget::WorkClock;
+use kangentic_retrieval_index::store::vec::mark_vec_capable;
+use kangentic_retrieval_index::store::write_budget::WorkClock;
 use kangentic_retrieval_worker::graph::neighbors::{Neighbor, NeighborList};
 use kangentic_retrieval_worker::graph::projection::{
     DUTY_CYCLE, ProjectionPass, SCAN_BATCH, is_projection_fresh, node_neighbor_lists,

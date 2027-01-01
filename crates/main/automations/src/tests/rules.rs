@@ -14,10 +14,11 @@ use kangentic_shared_types::{
 use serde_json::{Value, json};
 
 use super::{NoFailures, TestStamps, cases};
-use crate::interpolate::text_of;
+use crate::runner::interpolate::text_of;
+use crate::runner::row_guards as guards;
 use crate::{
     build_condition_prompt, interpolate_automation_config, interpolate_text_match,
-    parse_condition_reply, resolve_move_target, route_of, row_guards as guards, set_column_message,
+    parse_condition_reply, resolve_move_target, route_of, set_column_message,
     set_column_message_mode, unique_name,
 };
 

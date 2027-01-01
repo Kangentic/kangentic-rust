@@ -1,18 +1,18 @@
 //! The hooks that report a command an agent left running, and tell the agent how to mark it.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::background_shell_hint_hook::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::background_shell_hint_hook::{
     BackgroundShellHintSpecV2, background_shell_hint_command,
 };
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::directive_builders::{
-    BackgroundLaunchDirective, append_background_launch, append_background_stop,
-};
-use kangentic_agent_common::agent::hook_utils::{
+use kangentic_agent_common::agent::hooks::hook_utils::{
     AgentHook, HookCommandError, HookShell, encode_hook_spec,
 };
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookPaths, WslHookReplyKind, wsl_hook_reply_command,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
+    BackgroundLaunchDirective, append_background_launch, append_background_stop,
 };
 use kangentic_agent_common::js_regex::escape;
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;

@@ -6,7 +6,7 @@ use std::io;
 
 use jiff::Timestamp;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::hook_utils::HookScript;
+use kangentic_agent_common::agent::hooks::hook_utils::HookScript;
 use serde_json::{Value, json};
 
 use super::plan_approval::plan_approval_answer;

@@ -5,7 +5,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::databases::OpenError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_remote_link::error::RemoteError;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use rusqlite::Connection;
 
 use crate::graph::math::NoDimensions;

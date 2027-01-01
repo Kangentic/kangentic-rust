@@ -6,7 +6,7 @@ use std::io;
 use std::ops::ControlFlow;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_print::parse_json_line;
+use kangentic_agent_common::agent::cli::cli_print::parse_json_line;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_shared_domain::json_view::{RecordView, read_record};
 use serde_json::{Map, Value};

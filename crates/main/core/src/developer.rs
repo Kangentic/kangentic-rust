@@ -31,7 +31,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_ipc_handlers::task_detail_ownership::TaskDetails;
+use kangentic_ipc_handlers::tasks::task_detail_ownership::TaskDetails;
 
 use kangentic_activity_tracking::{SystemClock, TraceFiles, TraceRecorder};
 use kangentic_pty_sessions::terminal_trace::TerminalTrace;

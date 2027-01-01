@@ -25,7 +25,7 @@ use kangentic_config::databases::OpenError;
 use kangentic_db_repositories::{
     RepositoryError, SessionInput, SwimlaneRepository, TaskRepository,
 };
-use kangentic_diagnostics::append_queue::AppendFiles;
+use kangentic_diagnostics::logs::append_queue::AppendFiles;
 use kangentic_retrieval_index::types::ChunkInput;
 use kangentic_run_guard::RunRefused;
 use kangentic_shared_types::{
