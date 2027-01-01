@@ -53,14 +53,11 @@ const signs = [
   shown(places['open artifact'], { artifacts: {}, sessions: [{ ...design, taskId: 't1', designAgentFor: undefined, designAgentName: undefined }], ...does.working }),
 ] as [Pick<Walk, 'draw' | 'props' | 'state'>][0][];
 
-/** The intro card got this attribute in a later change of how Escape closes things, which is no part of the sign. */
-const withoutLayer = (piece: string) => (piece.endsWith('data-testid=artifacts-intro') ? piece.replace(' | data-dismissable-layer=true', '') : piece);
-
 export default {
   'designer-state': designerStates,
   'designer-mark': {
     call: designerMark,
     inputs: ['working', 'asking', 'waiting'].flatMap((of) => ([undefined, 'thinking', 'idle', 'permission'] as const).flatMap((activity) => reasons.map((reason): Parameters<typeof designerMark> => [of, activity, reason]))),
   },
-  'view-markup': { ...viewMarkup, call: (walk: Parameters<typeof viewMarkup.call>[0]) => viewMarkup.call(walk).map(withoutLayer), inputs: [...viewMarkup.inputs, ...signs.map((walk): [typeof walk] => [walk])] },
+  'view-markup': { ...viewMarkup, inputs: [...viewMarkup.inputs, ...signs.map((walk): [typeof walk] => [walk])] },
 };

@@ -38,6 +38,7 @@ pub trait WindowViews {
                 showing: of.showing,
                 owns_keys: of.owns_keys,
                 onshowagent: of.on_show_agent,
+                onclosewindow: of.on_close_window,
                 motion: of.motion,
                 onmotionend: of.on_motion_end,
             }
@@ -109,6 +110,9 @@ pub struct ArtifactsViewInput {
     pub owns_keys: bool,
     /// The person puts the view away.
     pub on_show_agent: Callback<()>,
+    /// Closes the window, and asks about unsaved edits first. Only a window of its own has it: over the board Escape
+    /// never closes the window of an open view.
+    pub on_close_window: Option<Callback<()>>,
     /// The slide it makes now, up or away.
     pub motion: Option<ArtifactsViewMotion>,
     pub on_motion_end: Callback<()>,

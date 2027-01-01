@@ -29,6 +29,8 @@ const LAYER: Node = 4;
 const DESIGNER_DOTS: Node = 5;
 /// In no place, because the original has none. So nothing that is recorded from it can see this one.
 const DESIGNER_EDGE: Node = 6;
+/// How many pixels a letter of a title is wide.
+const LETTER_WIDTH: f64 = 8.0;
 /// `performance.timeOrigin`.
 const TIME_ORIGIN: f64 = 1_798_000_001_234.5;
 
@@ -196,15 +198,15 @@ impl Browser {
             return place(0.0, HEADER_HEIGHT, width, height);
         }
         if tag == "button" {
-            let first = if self.has_class(node, "board-copy") {
-                0.0
-            } else {
-                1.0
+            let index = match self.class(node) {
+                "board-action board-fit" => 0.0,
+                "board-action board-copy" => 1.0,
+                _ => 2.0,
             };
             return if self.closest(node, "board-side-tab").is_some() {
-                place(width + 2.0, HEADER_HEIGHT + first * 32.0, 28.0, 30.0)
+                place(width + 2.0, HEADER_HEIGHT + index * 30.0, 84.0, 28.0)
             } else {
-                place(width - 120.0 + first * 60.0, 6.0, 58.0, 24.0)
+                place(width - 180.0 + index * 60.0, 4.0, 58.0, 24.0)
             };
         }
         place(0.0, 0.0, width, HEADER_HEIGHT + height)
@@ -466,14 +468,23 @@ impl Page for FakePage {
 
     fn offset_size(&self, node: &Node) -> Size {
         let browser = self.browser();
-        let parent = browser.elements[*node].parent;
+        if browser.width == 0.0 {
+            return Size::default();
+        }
+        let element = &browser.elements[*node];
+        let has = |name: &str| element.attributes.contains_key(name);
+        let in_side_tab = || browser.closest(*node, "board-side-tab").is_some();
         match browser.class(*node) {
-            "board-actions"
-                if parent.is_some_and(|parent| browser.class(parent) == "board-side-tab") =>
-            {
-                Size::new(28.0, 64.0)
+            "board-actions" if in_side_tab() => Size::new(84.0, 92.0),
+            "board-actions" if has("data-icons") => Size::new(92.0, 28.0),
+            "board-actions" => Size::new(180.0, 28.0),
+            "board-title" => {
+                let text = browser.elements[element.nodes[0]].text.as_ref().unwrap();
+                Size::new(text.len() as f64 * LETTER_WIDTH, 20.0)
             }
-            "board-actions" => Size::new(120.0, 26.0),
+            "board-status" if has("data-icon-only") => Size::new(18.0, 18.0),
+            "board-status" => Size::new(74.0, 18.0),
+            "board-fidelity" => Size::new(70.0, 18.0),
             "viewer-tip" => Size::new(180.0, 24.0),
             _ => Size::default(),
         }
@@ -516,6 +527,17 @@ impl Page for FakePage {
         window.as_ref() == Some(frame) && self.is_connected(frame)
     }
 
+    fn post_press(&self, frame: &Node, press: &BoardPress) {
+        if self.is_connected(frame) {
+            let address = self.attribute(frame, "src");
+            self.write(json!(["post", address, press.message(), "*"]));
+        }
+    }
+
+    fn is_frame(&self, node: &Node) -> bool {
+        self.browser().elements[*node].tag == "iframe"
+    }
+
     fn start_timer(&self, timer: Timer, milliseconds: f64) {
         self.stop_timer(timer);
         let mut browser = self.browser();
@@ -544,6 +566,10 @@ impl Page for FakePage {
 
     fn now(&self) -> f64 {
         self.browser().now
+    }
+
+    fn wall_clock(&self) -> f64 {
+        TIME_ORIGIN + self.now()
     }
 
     fn fetch(&self, url: &str, fresh: bool, fetch: Fetch) {

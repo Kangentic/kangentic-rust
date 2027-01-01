@@ -1,6 +1,7 @@
 //! The window of a scene, what is around it, and the steps that only it knows.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::future::Future as _;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::task::Poll;
@@ -8,6 +9,7 @@ use std::task::Poll;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_port_fixtures::load;
 use kangentic_shared_types::ipc;
 use kangentic_shared_types::{
     BoardConfigGetShortcutsResultItem, SerializedWorkspace, Swimlane, Task,
@@ -20,6 +22,7 @@ use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::{Shared, Subscription, rows};
+use kangentic_ui_stores_board::screen::{SESSIONS, show_store};
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_task_detail::TaskDetailHostProvider;
 use kangentic_ui_task_detail::app::{
@@ -49,7 +52,9 @@ use serde_json::{Value, json};
 use super::changes::{TASK, change};
 use super::keyboard::Keyboard;
 use super::shared::{self, FakeApp};
-use super::stage::{RootProps, Scene, SceneCore, SceneOutside, Shown, Stage, read, scene_host};
+use super::stage::{
+    Drawn, RootProps, Scene, SceneCore, SceneOutside, Shown, Stage, Subject, read, root, scene_host,
+};
 use super::views::{Views, links};
 
 const WINDOW: &str = "w-window-1";
@@ -62,6 +67,80 @@ pub const WHOLE: Shown = Shown {
     },
     step,
 };
+
+/// Over the board Escape never closes the window of an open Artifacts view, so only a window of its own hands the view
+/// the way to close it.
+#[test]
+fn only_a_window_of_its_own_lets_the_artifacts_view_close_it() {
+    for owns_os_window in [false, true] {
+        let stage = Stage::new();
+        stage.listen();
+        let signals = Rc::new(Cell::new(None));
+        let mut dom = VirtualDom::new_with_props(
+            root,
+            RootProps {
+                stage: stage.clone(),
+                outside: Rc::new(SceneOutside(
+                    stage.fake.toasts.clone(),
+                    Rc::clone(&stage.scene),
+                )),
+                subject: Subject::Component(WHOLE),
+                drawn: Drawn::default(),
+                signals: signals.clone(),
+            },
+        );
+        let _shown = dom.in_scope(ScopeId::ROOT, || {
+            show_store(stage.fake.app.replica.store(), &SESSIONS)
+        });
+        dom.rebuild_in_place();
+        assert!(change(&stage, "opens", &[json!("artifacts")]));
+        let mut props = signals.get().unwrap().props;
+        let task = recorded_task();
+        dom.in_scope(ScopeId::ROOT, || {
+            props.set(Some(
+                json!({ "task": task, "ownsOsWindow": owns_os_window }),
+            ));
+        });
+        settle(&mut dom, &stage);
+
+        let world = WORLD.with_borrow(Clone::clone).unwrap();
+        let close = world
+            .views
+            .close_window
+            .get()
+            .expect("the view is not drawn");
+        assert_eq!(close.is_some(), owns_os_window);
+        if let Some(close) = close {
+            stage.scene.take_lines();
+            dom.in_scope(ScopeId::ROOT, || close.call(()));
+            settle(&mut dom, &stage);
+            let lines = stage.scene.take_lines();
+            assert!(lines.contains(&json!(["closes"])), "{lines:?}");
+        }
+    }
+}
+
+/// The task of a recorded window with an open Artifacts view.
+fn recorded_task() -> Value {
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "newer/open-artifacts");
+    let steps: Vec<Vec<Value>> = cases[0].argument(0);
+    let shown = steps.into_iter().find(|step| step[0] == "show").unwrap();
+    shown[1]["task"].clone()
+}
+
+/// Lets everything go on that can.
+fn settle(dom: &mut VirtualDom, stage: &Stage) {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    for _ in 0..8 {
+        stage.scene.work();
+        while std::pin::pin!(dom.wait_for_work())
+            .poll(&mut context)
+            .is_ready()
+        {
+            dom.render_immediate(&mut dioxus::core::NoOpMutations);
+        }
+    }
+}
 
 /// What a scene has besides its [`Stage`].
 struct World {

@@ -183,6 +183,10 @@ impl KeyPress for Key<'_> {
         self.0["key"].as_str().unwrap().to_owned()
     }
 
+    fn is_repeat(&self) -> bool {
+        self.0["repeat"] == true
+    }
+
     fn is_escape_owned_elsewhere(&self) -> bool {
         self.0["owned"] == true
     }

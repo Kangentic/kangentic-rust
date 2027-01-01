@@ -9,13 +9,13 @@ use kangentic_shared_content::artifacts::local_artifacts::{
     ORIGINAL_FOLDER, VERSION_DIGEST_ROUTE, parse_version_digest, version_url_segment,
 };
 use kangentic_shared_content::artifacts::viewer_protocol::{
-    ViewerEvent, ViewerShowFailure, ViewerShowResult, is_viewer_pdf_file,
+    ViewerEvent, ViewerShowFailure, ViewerShowResult, ViewerViewState, is_viewer_pdf_file,
 };
 use kangentic_shared_domain::js::encode_uri_component;
 use kangentic_shared_types::{Is, LocalArtifactKind, Number, ViewerVersionRef};
 
 use super::boards::{ShownVersion, number_of_index};
-use super::place::{KeptPlace, bare};
+use super::place::{BoardAnchor, BoardFit, KeptPlace, bare};
 use super::{Answer, DigestRead, Fetch, Fetched, Page, Timer, Viewer, json, px, requests};
 use crate::board_reuse::{ShownBoard, boards_to_keep};
 use crate::loose::{Loose, number_of};
@@ -408,6 +408,7 @@ impl<P: Page> Viewer<P> {
                 let place = KeptPlace {
                     view: self.view,
                     fit: self.fit,
+                    board_fit: self.board_fit.clone(),
                     centered: self.centered,
                     anchor: self.restore_anchor.clone(),
                 };
@@ -415,16 +416,44 @@ impl<P: Page> Viewer<P> {
             }
         };
         let view = bare(&restore_target.unwrap_or(place.view));
-        let has_anchor = restore_target.is_some() || !self.leaving.is_empty();
-        let anchor = if has_anchor {
-            place.anchor
-        } else {
-            self.anchor_at(&view)
-        };
+        let fitted = place.board_fit.as_ref();
+        let anchor = self.anchor_to_keep(&view, place.anchor, restore_target.is_some(), fitted);
         KeptPlace {
             view,
             anchor,
             ..place
+        }
+    }
+
+    /// The board that a kept place holds on in the next version, read before this one's boards go. `already` is the
+    /// one it holds on so far, and `grows` says that it still waits for its boards to grow.
+    fn anchor_to_keep(
+        &self,
+        view: &ViewerViewState,
+        already: Option<BoardAnchor>,
+        grows: bool,
+        fitted: Option<&BoardFit>,
+    ) -> Option<BoardAnchor> {
+        if !self.leaving.is_empty() {
+            return already;
+        }
+        if let Some(fitted) = fitted {
+            return self.anchor_on(self.position_of(&fitted.file)?, view.y.get());
+        }
+        if !grows {
+            return self.anchor_at(view);
+        }
+        if self.opening {
+            return already;
+        }
+        // A place the app sent holds on no board yet.
+        let Some(already) = already else {
+            return self.anchor_at(view);
+        };
+        match self.board_held_by(&already) {
+            Some(held) => self.anchor_on(held.index, view.y.get()),
+            // It waits on for a version that has one of its boards.
+            None => Some(already),
         }
     }
 

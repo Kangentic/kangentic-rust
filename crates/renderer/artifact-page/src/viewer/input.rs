@@ -9,8 +9,10 @@ use kangentic_shared_content::artifacts::viewer_protocol::{
 };
 
 use super::boards::{MountedBoard, number_of_index};
-use super::mark_gestures::ClickPick;
+use super::mark_gestures::BoardClick;
 use super::place::MovedBy;
+use kangentic_shared_types::Is;
+
 use super::{KeyEvent, Page, Pan, PointerEvent, Timer, Verdict, Viewer, WheelEvent};
 use crate::loose::{Loose, number_of};
 use crate::mark_math::{nearest_board, point_at};
@@ -50,7 +52,8 @@ impl<P: Page> Viewer<P> {
                     frame.top + y * zoom - canvas.top,
                 );
             }
-            Some("escape") => self.set_live(None),
+            // A key typed into the live board never comes here, so the board sends its Escape.
+            Some("escape") => self.press_escape(true),
             Some("back") => self.emit(ViewerEvent::Back),
             _ => {}
         }
@@ -148,8 +151,17 @@ impl<P: Page> Viewer<P> {
         let on_live_frame =
             live.is_some_and(|entry| self.page.contains(&entry.page.frame_box, target));
         let on_live_board = on_live_frame && self.page.closest(target, "board-shield").is_none();
-        if is_left && self.page.closest(target, "board-action").is_some() {
+        let on_tab = self.page.closest(target, "board-actions").is_some();
+        if is_left {
+            self.tab_presses = [self.tab_presses[1], on_tab];
+        }
+        if is_left && on_tab {
             return Verdict::PASS;
+        }
+        // A press beside a field that was clicked in a live page takes the keyboard back from that page.
+        let in_frame = |node: P::Node| self.page.is_frame(&node);
+        if !on_live_board && self.page.focused().is_some_and(in_frame) {
+            self.page.focus(&self.canvas);
         }
         if is_left && !self.space_held && !self.view_only {
             let badge = self.page.closest(target, "mark-badge");
@@ -178,7 +190,7 @@ impl<P: Page> Viewer<P> {
             if let Some(board) = under.or_else(nearest) {
                 self.page.capture_pointer(event.pointer);
                 if active == Some(ViewerTool::Draw) {
-                    self.start_mark_gesture(event, board);
+                    self.start_mark_gesture(event, board, under.is_some());
                 } else {
                     self.start_box_gesture(event, board, under.is_some());
                 }
@@ -243,7 +255,10 @@ impl<P: Page> Viewer<P> {
                 pick_id: pick.into(),
             });
         }
-        if self.page.closest(target, "mark-badge").is_some() {
+        // A live board that has not answered the first click yet would pick after this.
+        self.drop_live_misses();
+        // Fit moves the boards under a pointer that stands still, so a fast second press can land on a page.
+        if self.page.closest(target, "mark-badge").is_some() || self.tab_presses.contains(&true) {
             return;
         }
         let under = self.mounted.iter().position(|entry| {
@@ -266,10 +281,11 @@ impl<P: Page> Viewer<P> {
             if pan.clicks {
                 self.page.start_timer(Timer::ViewClick, VIEW_CLICK_DELAY_MS);
             } else if let Some(board) = pan.pick {
-                self.click_pick = Some(ClickPick {
+                self.board_click = Some(BoardClick {
                     board,
                     x: event.x,
                     y: event.y,
+                    picks: true,
                 });
             } else if pan.missed {
                 self.cancel_view_click();
@@ -286,13 +302,22 @@ impl<P: Page> Viewer<P> {
 
     /// `count` is which click of a row this is.
     pub fn on_click(&mut self, count: i32) {
-        let picked = self.click_pick.take();
-        if count >= 2 {
-            return;
+        let clicked = self.board_click.take();
+        let is_first = count < 2;
+        if is_first {
+            self.last_pick = None;
         }
-        self.last_pick = None;
-        if let Some(pick) = picked {
-            self.send_pick(pick);
+        let Some(click) = clicked else { return };
+        let Some(entry) = self.mounted.get(click.board).cloned() else {
+            return;
+        };
+        let point = self.board_point(&entry, click.x, click.y);
+        let picks = click.picks && is_first;
+        if self.live_board == Some(click.board) {
+            // Every click of a fast row reaches a live page, so a stepper there counts each.
+            self.press_live_page(entry, click.board, &point, count.max(1), picks);
+        } else if picks {
+            self.send_pick(click.board, &point);
         }
     }
 
@@ -315,8 +340,29 @@ impl<P: Page> Viewer<P> {
             "ArrowLeft" => Some(ViewerViewKey::Left),
             "ArrowRight" => Some(ViewerViewKey::Right),
             "Enter" if !event.on_button => Some(ViewerViewKey::Enter),
-            "Escape" => Some(ViewerViewKey::Escape),
             _ => None,
+        }
+    }
+
+    /// Escape undoes one thing, the first of these there is: the drag under way, the Timeline, the live board. A lit
+    /// tool and all else is for the app, which knows what was typed at a waiting mark. `from_board` marks a press
+    /// that a board sent, because its page can make one up.
+    fn press_escape(&mut self, from_board: bool) {
+        // A click that the live board has not answered yet would pick after this.
+        self.drop_live_misses();
+        if self.drop_gesture() {
+            return;
+        }
+        if self.view_only {
+            self.emit(ViewerEvent::ViewKey {
+                key: ViewerViewKey::Escape,
+            });
+        } else if self.escape_leaves_live() {
+            self.set_live(None);
+        } else {
+            self.emit(ViewerEvent::Escape {
+                from_board: from_board.then_some(Is),
+            });
         }
     }
 
@@ -328,8 +374,11 @@ impl<P: Page> Viewer<P> {
             self.update_pan_cursor();
             return Verdict::PREVENT;
         }
-        if keys.key == "Escape" && self.live_board.is_some() {
-            self.set_live(None);
+        if keys.key == "Escape" {
+            // Held down it is one press, so it never goes on to the next thing.
+            if is_first {
+                self.press_escape(false);
+            }
             return Verdict::PREVENT;
         }
         let pressed = if self.tool_keys.is_toggle_view(keys) {

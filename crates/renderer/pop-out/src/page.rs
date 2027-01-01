@@ -33,6 +33,8 @@ pub type HearKey = Box<dyn Fn(&dyn KeyPress)>;
 pub trait KeyPress {
     /// `KeyboardEvent.key`
     fn key(&self) -> String;
+    /// `KeyboardEvent.repeat`: it is held down, and was heard before.
+    fn is_repeat(&self) -> bool;
     /// `escapeOwnedElsewhere`
     fn is_escape_owned_elsewhere(&self) -> bool;
 }
@@ -62,6 +64,10 @@ struct BrowserKeyPress<'a> {
 impl KeyPress for BrowserKeyPress<'_> {
     fn key(&self) -> String {
         self.event.key()
+    }
+
+    fn is_repeat(&self) -> bool {
+        self.event.repeat()
     }
 
     fn is_escape_owned_elsewhere(&self) -> bool {

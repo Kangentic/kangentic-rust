@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use kangentic_shared_content::artifacts::marks::{badge_boxes, box_around, mark_box};
 use kangentic_shared_content::artifacts::viewer_protocol::{
-    ViewerMark, ViewerMarkPlace, ViewerMarkPlaces, ViewerPoint, ViewerViewState,
+    ViewerMark, ViewerMarkPlace, ViewerMarkPlaces, ViewerPlace, ViewerPoint,
 };
 use kangentic_shared_types::{Number, ViewerRect};
 
@@ -218,6 +218,8 @@ impl<P: Page> Viewer<P> {
             place: KeptPlace {
                 view: self.view,
                 fit: self.fit,
+                // Its button stays lit, because the view comes straight back.
+                board_fit: self.board_fit.take(),
                 centered: self.centered,
                 anchor: self.restore_anchor.clone(),
             },
@@ -233,13 +235,14 @@ impl<P: Page> Viewer<P> {
     }
 
     /// Puts the view back where it was before that, or `None` when nothing moved it.
-    pub(super) fn return_from_marks(&mut self) -> Option<ViewerViewState> {
+    pub(super) fn return_from_marks(&mut self) -> Option<ViewerPlace> {
         let before = self.before_marks.take()?;
         if self.still.on || self.page_showing {
             return None;
         }
         self.opens = before.opens;
         self.fit = before.place.fit;
+        self.set_board_fit(before.place.board_fit);
         self.centered = before.place.centered;
         self.restore_target = before.restore_target;
         self.restore_anchor = before.place.anchor;

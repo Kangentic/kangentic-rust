@@ -15,8 +15,8 @@ use kangentic_shared_content::artifacts::local_artifacts::{
 };
 use kangentic_shared_content::artifacts::marks::mark_box;
 use kangentic_shared_content::artifacts::viewer_protocol::{
-    ViewerInsets, ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerTheme, ViewerTool,
-    ViewerToolKeys, ViewerViewState, ViewerZoomKey,
+    ViewerInsets, ViewerMarkPlaces, ViewerPlace, ViewerPoint, ViewerPressedTool, ViewerTheme,
+    ViewerTool, ViewerToolKeys, ViewerZoomKey,
 };
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_shared_domain::js;
@@ -26,6 +26,7 @@ use kangentic_shared_types::{
     LocalArtifactVersion, Number, OrUnknown, ThemeBase, ThemeMode, ViewerFit, ViewerRect,
     ViewerVersionRef,
 };
+use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::overlays::portal::Portal;
@@ -46,8 +47,9 @@ use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{ArtifactsTypedText, ArtifactsVersion, EditedNote};
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::focus_is_in_typing_surface;
 use wasm_bindgen::JsCast;
-use web_sys::{File, HtmlElement, HtmlTextAreaElement, KeyboardEvent};
+use web_sys::{File, HtmlElement, HtmlTextAreaElement, KeyboardEvent, KeyboardEventInit};
 
 use super::agent::artifact_agent::ArtifactAgent;
 use super::agent::artifact_no_agent_row::ArtifactNoAgentRow;
@@ -164,14 +166,17 @@ struct Detail {
     mark_text: String,
     message: String,
     sendable: bool,
+    /// The toolbar shows. A click on the canvas does not give its window the keys, so this does not ask for them.
+    tools_usable: bool,
     viewer: ArtifactViewerHandle,
     timeline: ArtifactTimelineState,
     picture_menu: ArtifactPictureMenuHandle,
     last_added_pick: Rc<RefCell<Option<AddedPick>>>,
     last_picture: Rc<RefCell<Option<LastPicture>>>,
-    onview: EventHandler<ViewerViewState>,
+    onview: EventHandler<ViewerPlace>,
     onback: EventHandler<()>,
     onshowagent: EventHandler<()>,
+    onclosewindow: Option<EventHandler<()>>,
     state: DetailState,
 }
 
@@ -378,8 +383,19 @@ impl Detail {
         }
     }
 
+    /// The tool as it is now. The canvas can pass on two presses before the view is drawn again.
+    fn newest_tool(&self) -> ViewerTool {
+        *self.state.tool.peek()
+    }
+
+    /// Whether a mark waits, and whether a note is typed at it as it is now.
+    fn waiting_mark(&self) -> Option<bool> {
+        let waits = self.current_draft().pending.is_some() && self.editing.is_none();
+        waits.then(|| !js::trim(&self.state.mark_text.peek()).is_empty())
+    }
+
     fn switch_tool(&self, next: ViewerTool) {
-        if next != self.tool && self.mark_is_empty() {
+        if next != self.newest_tool() && self.waiting_mark() == Some(false) {
             self.drop_mark();
         }
         put(self.state.tool, next);
@@ -387,7 +403,46 @@ impl Detail {
     }
 
     fn press_tool(&self, pressed: ViewerPressedTool) {
-        self.switch_tool(next_artifact_tool(self.tool, pressed));
+        self.switch_tool(next_artifact_tool(self.newest_tool(), pressed));
+    }
+
+    /// Escape turns the lit tool off. A note typed at the waiting mark goes first, on a press of its own, and its
+    /// mark and the tool stay. Answers whether it did either.
+    fn escape_tool(&self) -> bool {
+        if !self.tools_usable || self.newest_tool() == ViewerTool::None {
+            return false;
+        }
+        if self.waiting_mark() == Some(true) {
+            put(self.state.mark_text, String::new());
+        } else {
+            self.switch_tool(ViewerTool::None);
+        }
+        true
+    }
+
+    /// Takes back the last thing that is on: the typed note, the tool, or the live board.
+    fn undo_on_canvas(&self) -> bool {
+        self.escape_tool() || self.viewer.leave_live()
+    }
+
+    /// Escape pressed on the canvas, which the listeners of this page never hear.
+    fn on_canvas_escape(&self, from_board: bool) {
+        // The page of a live board can make its own up. So one never takes a field from somebody who types, and never
+        // closes the window.
+        if from_board && focus_is_in_typing_surface(&BrowserPage) {
+            return;
+        }
+        if self.app.elsewhere.is_any_overlay_open() || has_dismissable_layer() {
+            // A press on the canvas leaves an open menu up. Its own Escape closes it first.
+            press_escape_in_page();
+            return;
+        }
+        if !self.undo_on_canvas()
+            && !from_board
+            && let Some(onclosewindow) = self.onclosewindow
+        {
+            onclosewindow.call(());
+        }
     }
 
     fn press_zoom(&self, pressed: ViewerZoomKey) {
@@ -423,10 +478,10 @@ impl Detail {
 
     fn hear(self: &Rc<Self>, says: ViewerSays) {
         match says {
-            ViewerSays::View(view) => {
-                put(self.state.zoom, Some(view.zoom.get()));
-                put(self.state.fit, view.fit);
-                self.onview.call(view);
+            ViewerSays::View(place) => {
+                put(self.state.zoom, Some(place.view.zoom.get()));
+                put(self.state.fit, place.view.fit);
+                self.onview.call(place);
             }
             ViewerSays::Stroke {
                 board,
@@ -460,6 +515,7 @@ impl Detail {
             ViewerSays::CopyBoard(board) => self.copy_board(board),
             ViewerSays::ToolKey(tool) => self.press_tool(tool),
             ViewerSays::ZoomKey(key) => self.press_zoom(key),
+            ViewerSays::Escape { from_board } => self.on_canvas_escape(from_board),
             ViewerSays::Live(board) => {
                 if board.is_some() && self.tool != ViewerTool::None {
                     self.switch_tool(ViewerTool::None);
@@ -871,6 +927,28 @@ fn ids_taken(outgoing: &ArtifactNotesDraft, result: &ArtifactSendResult) -> Vec<
     ids.filter(is_taken).collect()
 }
 
+/// Whether a menu or a card is open that Escape closes, and that is no dialog over the page.
+fn has_dismissable_layer() -> bool {
+    let layer = page::document()
+        .and_then(|document| document.query_selector("[data-dismissable-layer]").ok());
+    layer.flatten().is_some()
+}
+
+/// Presses Escape in this page for somebody who pressed it on the canvas.
+fn press_escape_in_page() {
+    let press = KeyboardEventInit::new();
+    press.set_key("Escape");
+    press.set_bubbles(true);
+    press.set_cancelable(true);
+    let body = page::document().and_then(|document| document.body());
+    if let Some(body) = body
+        && let Ok(event) = KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &press)
+    {
+        // Fails only for an event that is on its way already.
+        let _ = body.dispatch_event(&event);
+    }
+}
+
 const HEADER_BUTTON_CLASS: &str = "flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 text-xs text-fg-tertiary transition-colors hover:bg-surface-hover hover:text-fg";
 
 /// One artifact on its canvas.
@@ -883,12 +961,14 @@ pub(super) fn ArtifactDetail(
     owns_keys: bool,
     theme: OrUnknown<ThemeMode>,
     building: Option<Building>,
-    initial_view: Option<ViewerViewState>,
-    onview: EventHandler<ViewerViewState>,
+    initial_view: Option<ViewerPlace>,
+    onview: EventHandler<ViewerPlace>,
     onback: EventHandler<()>,
     agent: ArtifactAgent,
     agent_button: Element,
     onshowagent: EventHandler<()>,
+    /// Closes the window, in one of its own.
+    onclosewindow: Option<EventHandler<()>>,
     designer_working: bool,
 ) -> Element {
     let app = use_artifacts_app();
@@ -954,8 +1034,8 @@ pub(super) fn ArtifactDetail(
     let has_agent = agent.available;
     let tool = use_signal(|| read_artifact_tool(&*app.storage));
     let latest = latest_version(&artifact);
-    let zoom = use_signal(|| initial_view.as_ref().map(|view| view.zoom.get()));
-    let fit = use_signal(|| initial_view.as_ref().and_then(|view| view.fit));
+    let zoom = use_signal(|| initial_view.as_ref().map(|place| place.view.zoom.get()));
+    let fit = use_signal(|| initial_view.as_ref().and_then(|place| place.view.fit));
     let set_picked = use_callback(move |version| put(picked, version));
     let timeline = use_artifact_timeline(&artifact, shown.as_ref(), set_picked);
     let picture_menu = use_artifact_picture_menu(&project_id, &task_id);
@@ -1081,6 +1161,10 @@ pub(super) fn ArtifactDetail(
         && (!draft.notes.is_empty()
             || can_add_note(&draft, &message.read())
             || (draft.pending.is_some() && can_add_note(&draft, &mark_text.read())));
+    let pdf = shown_pdf(&artifact, shown.as_ref()).map(str::to_owned);
+    let pdf_showing = pdf.is_some();
+    let takes_notes = has_agent && !timeline_open;
+    let tools_usable = showing && takes_notes && !pdf_showing;
     let detail = Rc::new(Detail {
         app: app.clone(),
         life,
@@ -1099,6 +1183,7 @@ pub(super) fn ArtifactDetail(
         mark_text: mark_text(),
         message: message(),
         sendable,
+        tools_usable,
         viewer: viewer.clone(),
         timeline: timeline.clone(),
         picture_menu: picture_menu.clone(),
@@ -1107,13 +1192,11 @@ pub(super) fn ArtifactDetail(
         onview,
         onback,
         onshowagent,
+        onclosewindow,
         state,
     });
 
-    let pdf = shown_pdf(&artifact, shown.as_ref()).map(str::to_owned);
-    let pdf_showing = pdf.is_some();
-    let takes_notes = has_agent && !timeline_open;
-    let tools_up = showing && owns_keys && takes_notes && !pdf_showing;
+    let tools_up = tools_usable && owns_keys;
     let zoom_keys_up = showing && owns_keys && !pdf_showing;
     let key_is_free: When = {
         let app = app.clone();
@@ -1137,6 +1220,24 @@ pub(super) fn ArtifactDetail(
             act(&detail);
         }
     };
+    // Escape pressed in this page, after a click on the toolbar say. It is heard first, so the press that turns a tool
+    // off does not close a window of its own too. With nothing to take back it goes on.
+    page::use_escape(showing && owns_keys && !timeline_open, {
+        let detail = Rc::clone(&detail);
+        move |event| {
+            if is_key_taken(&*detail.app.elsewhere, event) {
+                return;
+            }
+            let held = event
+                .dyn_ref::<KeyboardEvent>()
+                .is_some_and(KeyboardEvent::repeat);
+            // Held down it is one press, which never runs on to the next thing.
+            if held || detail.undo_on_canvas() {
+                event.prevent_default();
+                event.stop_immediate_propagation();
+            }
+        }
+    });
     use_keybinding(
         "artifacts.sendNotes",
         on_key(Detail::send_all),
@@ -1377,7 +1478,7 @@ pub(super) fn ArtifactDetail(
                         beside_original,
                         designer_working,
                         insets,
-                        initial_view,
+                        initial_view: initial_view.clone(),
                         live_link_url: original_url.clone(),
                         original_saved_at: original_saved_at.clone(),
                         onlivelinkclosed: onlivelinkclosed.clone(),

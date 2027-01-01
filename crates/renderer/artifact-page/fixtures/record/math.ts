@@ -39,7 +39,7 @@ export const mathRecordings = {
   'view-math-constants': {
     call: () => Object.fromEntries([
       'CANVAS_PADDING', 'BOARD_GAP', 'BOARD_HEADER_HEIGHT', 'MIN_BOARD_HEIGHT', 'MAX_BOARD_HEIGHT', 'MAX_BOARD_HEIGHT_CHANGES',
-      'HEADER_TOP_ROOM', 'HEADER_LEFT_ROOM', 'HEADER_RIGHT_ROOM', 'HEADER_TITLE_ROOM', 'SIDE_TAB_TOP_ROOM', 'MIN_FIT_ZOOM', 'NO_INSETS',
+      'HEADER_TOP_ROOM', 'HEADER_LEFT_ROOM', 'HEADER_RIGHT_ROOM', 'HEADER_TITLE_ROOM', 'HEADER_PART_GAP', 'SIDE_TAB_TOP_ROOM', 'MIN_FIT_ZOOM', 'NO_INSETS',
     ].map((name) => [name, (math as Record<string, unknown>)[name]])),
     inputs: [[]],
   },
@@ -54,6 +54,9 @@ export const mathRecordings = {
       [view(-900, 900, 1), 500, 300, 0, 0, insets[0], null],
       ...[-100, 0, 50].map((y) => [view(150, y, 1), 500, 420, 800, 400, insets[0], null]),
       [view(150, -1000, 1), 500, 400 + 96 + 1, 800, 400, insets[0], null],
+      // Where a fit put one board: past the edges the others set and inside of them, at the same zoom and at another.
+      ...cross(cross([view(400, 300, 1), view(120, 90, 1), view(-2500, -5900, 1), view(-700, -300, 1), view(900, 700, 0.5)], [view(250, 180, 1), view(-1900, -5600, 1), view(-20, -40, 1), view(300, 200, 2)]), [[1300, 6000], [600, 400]])
+        .map(([[from, rest], content], index) => [from, ...content, 800, 600, insets[index % 3], index % 2 ? 37 : null, rest]),
     ],
   },
   'header-scale': { call: math.headerScale, inputs: zooms.map((zoom) => [zoom]) },
@@ -61,9 +64,9 @@ export const mathRecordings = {
   'held-header': {
     call: math.heldHeader,
     inputs: [
-      ...cross(cross([0, -500, -1200, -2000, 300], [0.05, 0.3, 0.5, 1, 1.7]), [600, 1280]).map(([[x, zoom], boardWidth]) => [{ view: view(x, 0, zoom), viewportWidth: 800, origin, boardWidth, tabWidth: 120 }]),
-      [{ view: view(0, 0, 1), viewportWidth: 48 + 600 + 12 - 0.4, origin, boardWidth: 600, tabWidth: 0 }],
-      [{ view: view(0, 0, 1), viewportWidth: 48 + 600 + 12 - 0.6, origin, boardWidth: 600, tabWidth: 0 }],
+      ...cross(cross([0, -500, -1200, -2000, 300], [0.05, 0.3, 0.5, 1, 1.7]), [600, 1280]).map(([[x, zoom], boardWidth]) => [{ view: view(x, 0, zoom), viewportWidth: 800, origin, boardWidth, besideTitleWidth: 120 }]),
+      [{ view: view(0, 0, 1), viewportWidth: 48 + 600 + 12 - 0.4, origin, boardWidth: 600, besideTitleWidth: 0 }],
+      [{ view: view(0, 0, 1), viewportWidth: 48 + 600 + 12 - 0.6, origin, boardWidth: 600, besideTitleWidth: 0 }],
     ],
   },
   'held-side-tab': {
@@ -79,6 +82,42 @@ export const mathRecordings = {
   'fit-view': { call: math.fitView, inputs: fits },
   'open-fit': { call: math.openFit, inputs: fits },
   'zoom-floor': { call: math.zoomFloor, inputs: fits },
+  'fit-board': {
+    call: math.fitBoard,
+    inputs: cross(cross([[0, 0], [1280, 800], [300, 200], [60, 40], [390, 844], [400, 600], [700, 5000], [90, 3000], [3200, 90000], [6400, 800], [800, 800], [30, 40]], viewports), cross(insets, [0, 34]))
+      .map(([[[width, height], [viewportWidth, viewportHeight]], [inset, tabWidth]], index) => [{ frame: { left: 48 + (index % 4) * 31.5, top: 84 + (index % 5) * 977, width, height }, viewportWidth, viewportHeight, insets: inset, tabWidth }]),
+  },
+  'top-under-controls': { call: math.topUnderControls, inputs: cross(cross([48, 700.5], [0.05, 1 / 3, 0.6, 1, 2]), insets).map(([[top, zoom], inset]) => [top, zoom, inset]) },
+  'held-board': {
+    call: math.heldBoard,
+    inputs: [
+      ...cross([view(0, 0, 1), view(0, -500, 1), view(0, -760, 1), view(0, -640, 0.5), view(-900, -500, 1), view(5000, 0, 1), view(0, -3000, 1), view(0, 900, 1), view(0, -20, 0.2)], insets)
+        .map(([from, inset]) => [from, [{ left: 48, top: 84, width: 800, height: 600 }, { left: 48, top: 784, width: 300, height: 400 }, { left: 48, top: 1284, width: 800, height: 600 }], 900, 620, inset]),
+      [view(0, 0, 1), [{ left: 0, top: 36, width: 100, height: 100 }, { left: 0, top: 236, width: 100, height: 100 }], 900, 620, insets[0]],
+      [view(0, 0, 1), [], 900, 620, insets[0]],
+    ],
+  },
+  'board-to-hold': {
+    call: math.boardToHold,
+    inputs: [
+      ...[['abcd', 'abcd'], ['abcd', 'bcda'], ['abcd', 'acdb'], ['abcd', 'dabc'], ['abcd', 'abd'], ['abcd', 'ad'], ['abcd', 'xaybzc'], ['abcd', 'dcba'], ['abcd', 'xyz'], ['abcd', ''], ['ab', 'ba'], ['abcdef', 'cabfde'], ['abcdef', 'dacfbe']]
+        .flatMap(([before, after]) => [...before].flatMap((file) => ['', file, 'bd'].map((settled) => [[...before], [...after], file, [...settled]]))),
+      [['a', 'b'], ['a', 'b'], 'z', []],
+    ],
+  },
+  'header-step': {
+    call: math.headerStep,
+    inputs: cross([
+      { title: 200, chip: 60, chipMark: 20, fidelity: 80, tabWords: 190, tabIcons: 90 },
+      { title: 200, chip: 60, chipMark: 20, fidelity: 0, tabWords: 0, tabIcons: 0 },
+      { title: 50, chip: 0, chipMark: 0, fidelity: 0, tabWords: 190, tabIcons: 90 },
+      { title: 0, chip: 0, chipMark: 0, fidelity: 0, tabWords: 0, tabIcons: 0 },
+    ], [0, 50, 148, 163.9, 164, 247.9, 248, 267.9, 268, 349.9, 350, 553.9, 554]).map(([parts, width]) => [width, parts]),
+  },
+  'least-beside-title': {
+    call: math.leastBesideTitle,
+    inputs: [[20, 80, 90], [0, 80, 90], [0, 0, 90], [20, 0, 0], [0, 0, 0]].map(([chipMark, fidelity, tabIcons]) => [{ title: 200, chip: 60, chipMark, fidelity, tabWords: 190, tabIcons }]),
+  },
   'fit-width': {
     call: math.fitWidth,
     inputs: cross(cross(views, contents.slice(0, 8)), cross(viewports.slice(0, 4), ['middle', 'top'] as const)).map(([[from, content], [viewport, hold]], index) => [from, ...content, ...viewport, insets[index % 3], hold]),

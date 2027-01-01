@@ -2,9 +2,12 @@
   "sources": ["crates/shared/i18n/locales"],
   "cases": [
     {"input":["kangentic.json uses one column id for \"{columnName}\" on two boards. Remove the id from the copy.",null],"output":"3m-pND"},
+    {"input":["Fit","button that zooms to one board"],"output":"7x5xx0"},
     {"input":["kangentic.json has a board that is not an object.",null],"output":"F78M5e"},
     {"input":["Designer is working. Send a message",null],"output":"GLtBFC"},
+    {"input":["Leave this board",null],"output":"GyJjmr"},
     {"input":["kangentic.json has duplicate board name \"{boardName}\".",null],"output":"HV16gF"},
+    {"input":["Zoom to this board",null],"output":"I8zvM5"},
     {"input":["kangentic.json has a board with no name.",null],"output":"PB_r-d"},
     {"input":["This project is being deleted.",null],"output":"Z88NTv"},
     {"input":["kangentic.json has two boards with the same id.",null],"output":"a5Wl8R"},

@@ -21,6 +21,7 @@ const recorded = (of: Walk[]) => ({
   now: NOW,
 });
 
-export const markup = { markup: recorded(walks.filter(({ draw }) => draw !== 'view')) };
-/** The canvas has the sign of its Designer since 0.74.0: `../newer` records these. */
-export const viewMarkup = recorded(walks.filter(({ draw }) => draw === 'view'));
+/** What looks different since 0.74.0, which `../newer` records: the canvas with the sign of its Designer, and the intro card that an Escape of the canvas finds. */
+const isNewer = ({ draw }: Walk) => draw === 'view' || draw === 'intro';
+export const markup = { markup: recorded(walks.filter((walk) => !isNewer(walk))) };
+export const viewMarkup = recorded(walks.filter(isNewer));

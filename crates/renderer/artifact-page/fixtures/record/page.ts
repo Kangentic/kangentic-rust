@@ -9,6 +9,8 @@ const ORIGIN = 'http://127.0.0.1:7000/';
 const FRAME_MS = 16;
 const HEADER_HEIGHT = 36;
 const TIME_ORIGIN = 1_798_000_001_234.5;
+/** How many pixels a letter of a title is wide. */
+const LETTER_WIDTH = 8;
 
 type Listener = (event: FakeEvent) => void;
 type Listening = { type: string; listener: Listener; capture: boolean; once: boolean };
@@ -56,7 +58,10 @@ class FakeElement extends Listens {
   nodes: FakeNode[] = [];
   readonly attributes = new Map<string, string>();
   readonly styles = new Map<string, string>();
-  readonly ownWindow = { frame: this };
+  readonly ownWindow = {
+    frame: this,
+    postMessage: (data: unknown, origin: string): void => { this.page.log.push(['post', this.src, data, origin]); },
+  };
   readonly dataset: Record<string, string | undefined>;
   readonly style: Record<string, unknown>;
 
@@ -171,8 +176,17 @@ class FakeElement extends Listens {
   get clientWidth(): number { return this.page.canvas.hidden ? 0 : this.page.width; }
   get clientHeight(): number { return this.page.canvas.hidden ? 0 : this.page.height; }
   offset(): [number, number] {
-    if (this.className === 'board-actions') return this.parent?.className === 'board-side-tab' ? [28, 64] : [120, 26];
-    return this.className === 'viewer-tip' ? [180, 24] : [0, 0];
+    if (this.page.width === 0) return [0, 0];
+    switch (this.className) {
+      case 'board-actions':
+        if (this.closest('.board-side-tab')) return [84, 92];
+        return this.hasAttribute('data-icons') ? [92, 28] : [180, 28];
+      case 'board-title': return [(this.nodes[0] as FakeText).text.length * LETTER_WIDTH, 20];
+      case 'board-status': return this.hasAttribute('data-icon-only') ? [18, 18] : [74, 18];
+      case 'board-fidelity': return [70, 18];
+      case 'viewer-tip': return [180, 24];
+      default: return [0, 0];
+    }
   }
   get offsetWidth(): number { return this.offset()[0]; }
   get offsetHeight(): number { return this.offset()[1]; }
@@ -196,6 +210,7 @@ class FakeElement extends Listens {
 
 class FakeCssAnimation {}
 class FakeButton { static [Symbol.hasInstance](value: unknown): boolean { return value instanceof FakeElement && value.tag === 'button'; } }
+class FakeFrame { static [Symbol.hasInstance](value: unknown): boolean { return value instanceof FakeElement && value.tag === 'iframe'; } }
 class FakeKeyboardEvent { static [Symbol.hasInstance](value: unknown): boolean { return value instanceof FakeEvent && value.type.startsWith('key'); } }
 class FakeWheelEvent { static readonly DOM_DELTA_PIXEL = 0; }
 
@@ -267,8 +282,8 @@ class FakePage {
       [viewX + (size(section, 'left') + x) * zoom, viewY + (size(section, 'top') + y) * zoom, wide * zoom, high * zoom];
     if (node.tag === 'iframe' || node.className === 'board-frame') return place(0, HEADER_HEIGHT, width, height);
     if (node.tag === 'button') {
-      const first = node.hasClass('board-copy') ? 0 : 1;
-      return node.closest('.board-side-tab') ? place(width + 2, HEADER_HEIGHT + first * 32, 28, 30) : place(width - 120 + first * 60, 6, 58, 24);
+      const index = ['board-action board-fit', 'board-action board-copy', 'board-action board-play'].indexOf(node.className);
+      return node.closest('.board-side-tab') ? place(width + 2, HEADER_HEIGHT + index * 30, 84, 28) : place(width - 180 + index * 60, 4, 58, 24);
     }
     return place(0, 0, width, HEADER_HEIGHT + height);
   }
@@ -320,6 +335,8 @@ class FakePage {
       Element: FakeElement,
       HTMLElement: FakeElement,
       HTMLButtonElement: FakeButton,
+      HTMLIFrameElement: FakeFrame,
+      Date: { now: () => TIME_ORIGIN + this.now },
       KeyboardEvent: FakeKeyboardEvent,
       WheelEvent: FakeWheelEvent,
       fetch: (url: string, { cache }: { cache: string }) => {

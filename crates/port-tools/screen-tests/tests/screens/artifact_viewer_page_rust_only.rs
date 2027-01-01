@@ -1,18 +1,18 @@
 //! The page that shows a canvas is a program of its own, in a page of its own. While the Designer works it draws the canvas's dots in the
 //! accent color. In the app this page is a window over the app's, so it draws the edge around the canvas too. 0.74.0 has neither. Without
 //! these, they stay when nobody works, stand still while the canvas moves under them, move for somebody who wants no motion, or the edge is
-//! lost on a light board and is in the picture that goes to the Designer.
+//! lost on a light board and is in the picture that goes to the Designer. The last case is Escape, which on 0.74.0 leaves a live board
+//! at once, with a drag or a lit tool still there.
 //! The other cases of that page are in `tests/app/screens/artifact-viewer-page.spec.ts`. `scripts/port-spec.mjs` builds it for both.
-use std::path::{Path, PathBuf};
-
-use kangentic_browser_page::{Media, Route};
+use kangentic_browser_page::Media;
 use serde_json::{Value, json};
 
+use crate::canvas_page::{call, events, kind, load_viewer, serve};
 use crate::expect::{expect, poll};
-use crate::locator::Find;
+use crate::locator::{Find, Locator};
 use crate::page::{Open, Page};
 use crate::runner::File;
-use crate::steps::from_script;
+use crate::steps::set_timeout;
 
 pub const FILE: File = File::free(&[
     (
@@ -36,9 +36,12 @@ pub const FILE: File = File::free(&[
         edge_over_boards,
     ),
     ("a PDF has the edge over it, and no dots", edge_over_a_pdf),
+    (
+        "Escape undoes one thing: a drag, then the lit tool, which the view turns off, then the live board",
+        escape_undoes_one_thing,
+    ),
 ]);
 
-const ORIGIN: &str = "http://artifact-host.invalid";
 const DOTS: &str = "#designer-dots";
 const LINE: &str = ".designer-edge-line";
 const LINE_OVER_LIGHT: &str = ".designer-edge-over-light";
@@ -47,31 +50,6 @@ const MANIFEST: &str = r#"{"boards":[
   {"file":"board-two.html","title":"Board two","width":400}
 ]}"#;
 const BOARD: &str = "<!doctype html><html><body><p>A board</p></body></html>";
-
-/// Answers as the app's own server does: with the page, and with a canvas that has two boards.
-fn answer(folder: &Path, board: &str, route: Route) {
-    let path = route.request.url.trim_start_matches(ORIGIN);
-    let path = path.split('?').next().unwrap_or_default();
-    let (kind, body) = if let Some(name) = path.strip_prefix("/viewer/") {
-        let kind = match name.rsplit('.').next() {
-            Some("html") => "text/html; charset=utf-8",
-            Some("js") => "text/javascript; charset=utf-8",
-            Some("css") => "text/css; charset=utf-8",
-            _ => "application/octet-stream",
-        };
-        (kind, std::fs::read(folder.join(name)).ok())
-    } else if path.ends_with("/canvas.json") {
-        ("application/json", Some(MANIFEST.into()))
-    } else if path.ends_with(".html") || path.ends_with("/Brief.pdf") {
-        // A page stands in for the PDF, because Chromium's own viewer of one is not what is looked at.
-        ("text/html; charset=utf-8", Some(board.into()))
-    } else {
-        ("text/plain", None)
-    };
-    let status = if body.is_some() { 200 } else { 404 };
-    // It only fails when the page is gone, and then the case tells it.
-    let _ = route.fulfill(status, kind, &body.unwrap_or_default());
-}
 
 /// The page with `query` behind its token, and no canvas yet.
 #[track_caller]
@@ -85,23 +63,20 @@ fn open_page_of(query: &str, board: &str) -> Page {
         size: Some((600, 400)),
         ..Open::default()
     });
-    let folder = PathBuf::from(from_script("PORT_SPEC_VIEWER"));
-    page.route(|request| request.url.starts_with(ORIGIN), {
-        let board = board.to_owned();
-        move |route| answer(&folder, &board, route)
+    let board = board.to_owned();
+    // It answers as the app's own server does, for a canvas that has two boards.
+    serve(&page, move |path| {
+        if path.ends_with("/canvas.json") {
+            Some(("application/json", MANIFEST.into()))
+        } else if path.ends_with(".html") || path.ends_with("/Brief.pdf") {
+            // A page stands in for the PDF, because Chromium's own viewer of one is not what is looked at.
+            Some(("text/html; charset=utf-8", board.clone().into()))
+        } else {
+            None
+        }
     });
-    let token = "a".repeat(48);
-    page.goto(&format!("{ORIGIN}/viewer/index.html?a={token}{query}"));
+    load_viewer(&page, query);
     page
-}
-
-/// Asks the page something, as the app does.
-#[track_caller]
-fn call(page: &Page, method: &str, arguments: &Value) -> Value {
-    page.evaluate_with(
-        "([method, given]) => window.__kngViewer[method](...given)",
-        json!([method, arguments]),
-    )
 }
 
 #[track_caller]
@@ -405,4 +380,144 @@ fn dots_without_motion() {
     assert_eq!(dots(&page), looks(1, &[]));
     tell(&page, false, true);
     assert_eq!(dots(&page), looks(0, &[]));
+}
+
+/// What Escape and the drags have said since the last look. An Enter's own event closes the list, so nothing is still on its way.
+#[track_caller]
+fn said(page: &Page, seen: &mut Vec<Value>) -> Vec<String> {
+    seen.clear();
+    page.press("Control+Enter");
+    poll(|| {
+        seen.extend(events(page));
+        seen.iter().any(|event| kind(event) == "send")
+    })
+    .to_be(true);
+    seen.iter()
+        .map(|event| kind(event).to_owned())
+        .filter(|one| {
+            ["escape", "live", "viewKey", "stroke", "box", "pick"].contains(&one.as_str())
+        })
+        .collect()
+}
+
+/// As the first board's own page says it.
+#[track_caller]
+fn escape_from_the_board(page: &Page) {
+    let body = page.frame_locator("section.board iframe >> nth=0");
+    body.locator("body")
+        .evaluate("() => window.parent.postMessage({ kngGesture: { kind: 'escape' } }, '*')");
+}
+
+#[track_caller]
+fn expect_live(board: &Locator, is_live: bool) {
+    expect(board).to_have_attribute("data-live", if is_live { "true" } else { "false" });
+}
+
+fn escape_undoes_one_thing() {
+    set_timeout(30_000);
+    let page = open_canvas();
+    call(&page, "reset", &json!([true]));
+    let board = page.locator("section.board").first();
+    let canvas = page.locator("#canvas");
+    let frame = board.locator(".board-frame").bounding_box();
+    let (x, y) = (frame.x + frame.width / 2.0, frame.y + 60.0);
+    let mut seen = Vec::new();
+    let tool = |name: &str| {
+        call(&page, "setTool", &json!([name]));
+    };
+    let be_live = || {
+        call(&page, "setLive", &json!([0]));
+    };
+    tool("none");
+    be_live();
+    canvas.focus();
+    said(&page, &mut seen);
+
+    for (lit, mark, said_of_it) in [
+        ("draw", ".mark-stroke", "stroke"),
+        ("select", ".mark-box-drag", "box"),
+    ] {
+        // With a tool lit, Escape on the canvas or in the live page asks the view and leaves the board live.
+        tool(lit);
+        page.press("Escape");
+        assert_eq!(said(&page, &mut seen), ["escape"], "{lit}");
+        seen.retain(|event| kind(event) == "escape");
+        assert_eq!(seen, [json!({ "type": "escape" })], "{lit}");
+        // The board's own is marked, since its page can forge one.
+        escape_from_the_board(&page);
+        let mut from_board = Vec::new();
+        poll(|| {
+            from_board.extend(events(&page));
+            from_board.retain(|event| kind(event) == "escape");
+            from_board.clone()
+        })
+        .to_be(vec![json!({ "type": "escape", "fromBoard": true })]);
+        expect_live(&board, true);
+
+        // Escape in the middle of a drag drops it, and the next drag marks.
+        let drag = || {
+            page.mouse_move(x, y);
+            page.mouse_down();
+            page.mouse_move_in(x + 60.0, y + 40.0, 6);
+        };
+        drag();
+        let drawn = board.locator(mark);
+        expect(&drawn).to_have_count(1);
+        page.press("Escape");
+        expect(&drawn).to_have_count(0);
+        // The rest of the same drag draws nothing.
+        page.mouse_move_in(x + 90.0, y + 60.0, 4);
+        expect(&drawn).to_have_count(0);
+        page.mouse_up();
+        assert!(said(&page, &mut seen).is_empty(), "{lit}: {seen:?}");
+        expect(&canvas).to_have_attribute("data-tool", lit);
+
+        drag();
+        page.mouse_up();
+        assert_eq!(said(&page, &mut seen), [said_of_it], "{lit}");
+        call(&page, "setMarks", &json!([[]]));
+    }
+
+    // Held down it is one press, on the canvas and with the tool off in between.
+    page.key_down("Escape");
+    tool("none");
+    page.key_down("Escape");
+    page.key_down("Escape");
+    page.key_up("Escape");
+    assert_eq!(said(&page, &mut seen), ["escape"]);
+    expect_live(&board, true);
+
+    // The Timeline takes it before a live board.
+    call(&page, "setViewOnly", &json!([true]));
+    page.press("Escape");
+    call(&page, "setViewOnly", &json!([false]));
+    assert_eq!(said(&page, &mut seen), ["viewKey"]);
+    expect_live(&board, true);
+
+    // With no tool lit it stills the board, and the next one is the view's.
+    page.press("Escape");
+    expect_live(&board, false);
+    page.press("Escape");
+    assert_eq!(said(&page, &mut seen), ["live", "escape"]);
+
+    // Stilled from inside its page, the board hands the keyboard back, so the next Escape is heard.
+    be_live();
+    page.mouse_click(x, y);
+    assert_eq!(
+        page.evaluate("() => document.activeElement?.tagName"),
+        "IFRAME"
+    );
+    escape_from_the_board(&page);
+    expect_live(&board, false);
+    said(&page, &mut seen);
+    page.press("Escape");
+    assert_eq!(said(&page, &mut seen), ["escape"]);
+
+    // A canvas that takes no marks has no lit tool, so it stills the board at once.
+    tool("draw");
+    call(&page, "setMarking", &json!([false]));
+    be_live();
+    canvas.focus();
+    page.press("Escape");
+    expect_live(&board, false);
 }

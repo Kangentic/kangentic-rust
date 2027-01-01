@@ -44,7 +44,7 @@ export function allSpecs(root) {
 export const isRustOnly = (spec) => spec.endsWith('.rust.spec.ts') || spec.endsWith('_rust_only.rs');
 
 /** These play the page that shows an agent's canvases, which is a program of its own and no part of the app's page. */
-export const CANVAS_SPECS = ['ui/artifact-viewer-page.spec.ts', 'ui/artifact_viewer_page_rust_only.rs'];
+export const CANVAS_SPECS = ['ui/artifact-viewer-page.spec.ts', 'ui/artifact_viewer_page_rust_only.rs', 'ui/artifact_viewer_board_tab_rust_only.rs', 'ui/artifact_viewer_live_board_rust_only.rs'];
 
 /** What the specs of a folder load beside themselves: its helpers and the stand-in core. A change of one is played again. */
 export function helpersOf(root, tier) {

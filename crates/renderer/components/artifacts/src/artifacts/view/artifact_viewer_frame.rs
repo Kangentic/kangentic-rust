@@ -9,9 +9,9 @@ use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorCon
 use kangentic_i18n::{language, t};
 use kangentic_shared_content::artifacts::viewer_protocol::{
     ARTIFACT_VIEWER_PARTITION, VIEWER_GLOBAL, ViewerEvent, ViewerInsets, ViewerLabels, ViewerMark,
-    ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerShowFailure, ViewerShowRequest,
-    ViewerShowResult, ViewerTheme, ViewerThemeColors, ViewerTool, ViewerToolKeys, ViewerViewKey,
-    ViewerViewState, ViewerZoomKey,
+    ViewerMarkPlaces, ViewerPlace, ViewerPoint, ViewerPressedTool, ViewerShowFailure,
+    ViewerShowRequest, ViewerShowResult, ViewerTheme, ViewerThemeColors, ViewerTool,
+    ViewerToolKeys, ViewerViewKey, ViewerZoomKey,
 };
 use kangentic_shared_types::{
     ArtifactBoardSize, ArtifactPickedElement, Number, ViewerVersionRef, ViewerVersionRefOriginal,
@@ -38,7 +38,7 @@ use crate::page_state::motion_reduced;
 #[derive(Debug, Clone, PartialEq)]
 pub enum ViewerSays {
     /// The canvas rests here now.
-    View(ViewerViewState),
+    View(ViewerPlace),
     Stroke {
         board: Number,
         board_title: String,
@@ -78,6 +78,11 @@ pub enum ViewerSays {
     CopyBoard(Number),
     ToolKey(ViewerPressedTool),
     ZoomKey(ViewerZoomKey),
+    /// Escape was pressed on the canvas, and its page had nothing to end with it.
+    Escape {
+        /// It was pressed in a live board, whose page can make one up.
+        from_board: bool,
+    },
     /// A board was made live, or none is any more.
     Live(Option<Number>),
     ToggleView,
@@ -182,7 +187,9 @@ struct Viewer {
     /// Counts the loads of the page, so an answer of the one before is told apart.
     loads: Cell<u32>,
     /// Where the canvas was last, so a page that loads again opens there.
-    last_view: RefCell<Option<ViewerViewState>>,
+    last_view: RefCell<Option<ViewerPlace>>,
+    /// The board that the page says is live.
+    live_board: Signal<Option<Number>>,
     /// The frame is there.
     life: Life,
     onsay: EventHandler<ViewerSays>,
@@ -199,9 +206,20 @@ impl Viewer {
         }
     }
 
-    fn keep_view(&self, view: ViewerViewState) {
-        self.last_view.replace(Some(view));
+    fn keep_view(&self, view: ViewerPlace) {
+        self.last_view.replace(Some(view.clone()));
         self.say(ViewerSays::View(view));
+    }
+
+    /// Ends the live board. Answers whether there was one.
+    fn leave_live(&self) -> bool {
+        let mut live_board = self.live_board;
+        if live_board.peek().is_none() {
+            return false;
+        }
+        live_board.set(None);
+        self.tell("setLive", &["null".to_owned()]);
+        true
     }
 
     /// Tells the page something. One that is gone, or has not loaded, does not hear it, and gets it with its next
@@ -219,7 +237,7 @@ impl Viewer {
             return;
         };
         let reduce_motion = script_value(&motion_reduced());
-        let moved = command::<ViewerViewState>(&*guest, name, &[reduce_motion]);
+        let moved = command::<ViewerPlace>(&*guest, name, &[reduce_motion]);
         let this = Rc::clone(self);
         drop(self.app.start(async move {
             if let Ok(Some(view)) = moved.await {
@@ -253,7 +271,7 @@ impl Viewer {
             self.tell("setDesignerEdge", &["true".to_owned()]);
         }
         if let Ok(Some(true)) = moved {
-            let back = command::<ViewerViewState>(&*guest, "returnFromMarks", &[]);
+            let back = command::<ViewerPlace>(&*guest, "returnFromMarks", &[]);
             let this = Rc::clone(&self);
             drop(self.app.start(async move {
                 if let Ok(Some(view)) = back.await {
@@ -325,6 +343,12 @@ impl ArtifactViewerHandle {
         if let Some(viewer) = self.viewer() {
             viewer.move_canvas(name);
         }
+    }
+
+    /// Ends the live board. Answers whether there was one.
+    #[must_use]
+    pub fn leave_live(&self) -> bool {
+        self.viewer().is_some_and(|viewer| viewer.leave_live())
     }
 
     /// Gives the canvas the keyboard.
@@ -563,8 +587,8 @@ impl Hearing {
                     height: board_height,
                 },
             }),
-            ViewerEvent::View { x, y, zoom, fit } => {
-                viewer.keep_view(ViewerViewState { x, y, zoom, fit });
+            ViewerEvent::View(place) => {
+                viewer.keep_view(place);
                 drop(viewer.app.start(Rc::clone(viewer).refresh_places()));
             }
             ViewerEvent::ToggleView => viewer.say(ViewerSays::ToggleView),
@@ -576,6 +600,9 @@ impl Hearing {
             ViewerEvent::CopyBoard { board } => viewer.say(ViewerSays::CopyBoard(board)),
             ViewerEvent::Tool { tool } => viewer.say(ViewerSays::ToolKey(tool)),
             ViewerEvent::ZoomKey { zoom } => viewer.say(ViewerSays::ZoomKey(zoom)),
+            ViewerEvent::Escape { from_board } => viewer.say(ViewerSays::Escape {
+                from_board: from_board.is_some(),
+            }),
             ViewerEvent::Moving => viewer.say(ViewerSays::Moving),
             ViewerEvent::Mark { number } => viewer.say(ViewerSays::Mark(number)),
             ViewerEvent::PickMissed => viewer.say(ViewerSays::PickMissed),
@@ -696,13 +723,15 @@ async fn show(
 fn labels() -> ViewerLabels {
     ViewerLabels {
         play: Some(t!("Play")),
-        live: Some(t!("Live")),
+        fit: Some(t!("Fit", context: "button that zooms to one board")),
         original: Some(t!("Original")),
         copy: Some(t!("Copy")),
         wireframe: Some(t!("Wireframe")),
         open: Some(t!("Open", context: "design decision not yet settled")),
         resolved: Some(t!("Resolved", context: "design decision settled")),
         play_tip: Some(t!("Click and type in this board")),
+        leave_tip: Some(t!("Leave this board")),
+        fit_tip: Some(t!("Zoom to this board")),
     }
 }
 
@@ -748,7 +777,7 @@ pub fn ArtifactViewerFrame(
     designer_working: bool,
     insets: ViewerInsets,
     /// Where the canvas opens.
-    initial_view: Option<ViewerViewState>,
+    initial_view: Option<ViewerPlace>,
     live_link_url: Option<String>,
     original_saved_at: Option<String>,
     onlivelinkclosed: OnLivePageClosed,
@@ -763,12 +792,14 @@ pub fn ArtifactViewerFrame(
     handle: ArtifactViewerHandle,
 ) -> Element {
     let app = use_artifacts_app();
+    let live_board = use_signal(|| None::<Number>);
     let viewer = use_hook(|| {
         Rc::new(Viewer {
             app: app.clone(),
             guest: RefCell::default(),
             loads: Cell::default(),
-            last_view: RefCell::new(initial_view),
+            last_view: RefCell::new(initial_view.clone()),
+            live_board,
             life: Life::default(),
             onsay,
         })
@@ -791,7 +822,6 @@ pub fn ArtifactViewerFrame(
     let mut failure = use_signal(|| None::<Failure>);
     // Counts the loads of the page. Each needs everything again.
     let mut ready = use_signal(|| 0_u32);
-    let mut live_board = use_signal(|| None::<Number>);
     let drawn = use_signal(|| 0_u32);
     let shown_theme = use_hook(|| Rc::new(Cell::new(theme)));
     shown_theme.set(theme);
@@ -985,7 +1015,7 @@ pub fn ArtifactViewerFrame(
         let (viewer, pending_view) = (Rc::clone(&viewer), Rc::clone(&pending_view));
         move |event: GuestEvent| match event {
             GuestEvent::DomReady => {
-                pending_view.replace(*viewer.last_view.borrow());
+                pending_view.replace(viewer.last_view.borrow().clone());
                 viewer.loads.set(viewer.loads.get() + 1);
                 ready += 1;
             }
@@ -1011,8 +1041,8 @@ pub fn ArtifactViewerFrame(
     let onleave = {
         let viewer = Rc::clone(&viewer);
         move |_: bool| {
-            live_board.set(None);
-            viewer.tell("setLive", &["null".to_owned()]);
+            // A page that says it is closed twice has nothing left to leave.
+            viewer.leave_live();
         }
     };
     let drawn_page = viewer_url().map(|src| {

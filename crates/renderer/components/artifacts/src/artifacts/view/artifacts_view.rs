@@ -4,7 +4,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_content::artifacts::local_artifacts::never_copied;
 use kangentic_shared_content::artifacts::viewer_protocol::{
-    MOUSE_BACK_BUTTON, MOUSE_FORWARD_BUTTON, ViewerViewState,
+    MOUSE_BACK_BUTTON, MOUSE_FORWARD_BUTTON, ViewerPlace, ViewerViewState,
 };
 use kangentic_shared_types::{
     ArtifactsPlace, ConfigPatch, LocalArtifact, OrUnknown, SessionStatus, Task,
@@ -104,6 +104,9 @@ pub fn ArtifactsView(
     /// The keys are for its window.
     owns_keys: bool,
     onshowagent: EventHandler<()>,
+    /// Escape on the canvas closes the window once nothing is left to take back. Only a window of its own hands it
+    /// over: over the board Escape never closes the window of an open view.
+    onclosewindow: Option<EventHandler<()>>,
     motion: Option<ArtifactsViewMotion>,
     onmotionend: Option<EventHandler<()>>,
 ) -> Element {
@@ -319,23 +322,30 @@ pub fn ArtifactsView(
         }
     } else if let Some(selected) = selected {
         let place = saved_place.filter(|place| place.artifact_id == selected.id);
-        let initial_view = place.map(|place| ViewerViewState {
-            x: place.x,
-            y: place.y,
-            zoom: place.zoom,
-            fit: place.fit.as_ref().and_then(OrUnknown::known),
+        let initial_view = place.map(|place| ViewerPlace {
+            view: ViewerViewState {
+                x: place.x,
+                y: place.y,
+                zoom: place.zoom,
+                fit: place.fit.as_ref().and_then(OrUnknown::known),
+            },
+            fit_board: place.fit_board.clone(),
+            rest_board: place.rest_board.clone(),
         });
         let building = building.filter(|building| building.artifact_id == selected.id);
         let onview = {
             let (sessions, task_id, artifact_id) =
                 (app.sessions.clone(), task_id.clone(), selected.id.clone());
-            move |view: ViewerViewState| {
+            move |place: ViewerPlace| {
+                let view = place.view;
                 let place = ArtifactsPlace {
                     artifact_id: artifact_id.clone(),
                     x: view.x,
                     y: view.y,
                     zoom: view.zoom,
                     fit: view.fit.map(OrUnknown::from),
+                    fit_board: place.fit_board,
+                    rest_board: place.rest_board,
                 };
                 sessions.set_artifacts_place(&task_id, place);
             }
@@ -351,12 +361,13 @@ pub fn ArtifactsView(
                     owns_keys,
                     theme: theme.clone(),
                     building: building.clone(),
-                    initial_view,
+                    initial_view: initial_view.clone(),
                     onview: onview.clone(),
                     onback,
                     agent: artifact_agent.clone(),
                     agent_button: agent_button.clone(),
                     onshowagent,
+                    onclosewindow,
                     designer_working,
                 }
             }

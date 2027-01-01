@@ -1,7 +1,9 @@
 // What came after 0.74.0. It is recorded from a clone of the desktop repo: scripts/port-record.mjs, `--original`.
 import { DESIGNER_BREATH_MS, DESIGNER_FADE_OUT_MS, anchorDesignerBreath } from '../../../../../src/shared/artifacts/designer-sign';
+import type { ViewerEvent, ViewerShowRequest } from '../../../../../src/shared/artifacts/artifact-viewer-protocol';
 import { pruneProfileReferencesForColumn } from '../../../../../src/shared/board/board-profile-references';
 import type { BoardProfile } from '../../../../../src/shared/types';
+import { samples } from '../record/shared';
 
 class Breath { startTime = 0; }
 
@@ -26,7 +28,32 @@ function breathStart(timeOrigin: number): number {
 const profile = (id: string, columns: BoardProfile['columns']): BoardProfile => ({ id, name: `Profile ${id}`, columns });
 const testing = { planExitTarget: 'Testing' };
 
+const events: ViewerEvent[] = [
+  { type: 'view', x: 1, y: 2, zoom: 1, fitBoard: 'a.html' },
+  { type: 'view', x: 1, y: 2, zoom: 1, restBoard: 'a.html' },
+  { type: 'escape' },
+  { type: 'escape', fromBoard: true },
+];
+
+const requests: ViewerShowRequest[] = [
+  { version: 'original' },
+  {
+    version: 3,
+    kind: 'canvas',
+    view: { x: 1, y: -2.5, zoom: 0.5, fitBoard: 'a.html' },
+    labels: { play: 'Play', fit: 'Fit', original: 'Original', copy: 'Copy', wireframe: 'Wireframe', open: 'Open', resolved: 'Resolved', playTip: 'Tip', leaveTip: 'Leave', fitTip: 'Zoom' },
+    pdf: 'a.pdf',
+    revision: 'lx1',
+    beside: 'original',
+    insets: { top: 40, bottom: 60 },
+    reduceMotion: true,
+  },
+  { version: 1, view: { x: 1, y: -2.5, zoom: 0.5, fit: 'view' }, labels: { play: 'Play' } as ViewerShowRequest['labels'] },
+];
+
 export default {
+  'viewer-events': samples<ViewerEvent>(events),
+  'viewer-show-requests': samples<ViewerShowRequest>(requests),
   'designer-sign-times': { call: (): number[] => [DESIGNER_BREATH_MS, DESIGNER_FADE_OUT_MS], inputs: [[]] },
   'designer-breath-start': {
     call: breathStart,
