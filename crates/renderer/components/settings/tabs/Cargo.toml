@@ -96,3 +96,5 @@ futures-util.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true
+# The test app of `ui-artifacts`, which these tests and pages include, gives the board's page.
+kangentic-ui-board.workspace = true
