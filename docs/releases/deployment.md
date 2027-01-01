@@ -19,6 +19,9 @@ sources:
   - resource: crates/main/updates/src/net.rs
   - resource: crates/main/updates/src/download.rs
   - resource: crates/main/updates/src/install.rs
+  - resource: crates/main/updates/src/home/unpack.rs
+    title: The unpack of an update into the home folder on Linux
+  - resource: crates/main/startup/src/updater/home_updates.rs
   - resource: crates/main/updates/src/launch_install.rs
     title: The install on Windows before the app opens
   - resource: crates/app/src/window/launch_install.rs
@@ -121,7 +124,7 @@ hands an installer the arguments that the Electron app hands it.
 
 1. **It looks.** `app-update.yml` names a repository on GitHub or a folder on a server. The feed there is `latest.yml` on Windows,
    `latest-mac.yml` on macOS, and `latest-linux.yml` or `latest-linux-arm64.yml` on Linux. A version counts when it is higher than the running one
-   and the system is new enough for it. Of the files it takes the one for this processor, and on Linux the kind of package that is installed. The file
+   and the system is new enough for it. Of the files it takes the one for this processor, and on Linux the deb for the [home folder](#linux-auto-update) or the kind of package that is installed. The file
    `package-type` beside the app names that kind.
 2. **It downloads** into `<name>-updater/pending` in the user's folder for caches, which is where the Electron app downloads to. It goes through the
    proxy of the system. On Linux that is the one in the variables `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY`. The proxy in the settings of a desktop is not read, and neither is one
@@ -133,8 +136,8 @@ hands an installer the arguments that the Electron app hands it.
    updates off it does so at the click on Restart to update.
 4. **It installs.** On Windows the installer starts with `--updated /S`, and with `--force-run` when the app comes back. On macOS a script
    waits until the app has ended, looks at the signature once more, swaps the two apps, puts the old one back when that fails, and opens the new one.
-   Where a password was needed the new app belongs to the owner of the old one. An app that does not end within a minute is opened as it is. On Linux the package manager
-   installs it while the app runs, and then the app restarts. Nothing is downloaded while an update is installed.
+   Where a password was needed the new app belongs to the owner of the old one. An app that does not end within a minute is opened as it is. On Linux a version in the home folder needs no install, and the app only
+   restarts. Any other one is installed by the package manager while the app runs, and then the app restarts. Nothing is downloaded while an update is installed.
 
 An update does not begin while the system shuts down or signs the user out, because that would end an installer halfway.
 
@@ -164,6 +167,18 @@ signed (`crates/main/startup/src/updater/mac_signing.rs`, which has the Team ID 
 links to the latest release. A copy with our signature is not blocked, because a fresh download would be the same one, and the release's signing is the suspect.
 
 ### Linux auto-update
+
+**An update goes into the home folder and asks for no password.** The app downloads the deb on every system, an rpm system included, and unpacks it into a folder of its own beside the version that runs
+(`crates/main/updates/src/home/unpack.rs`). Only then does the page say that the update is ready. Restart to update opens the installed package again, and that starts the new version. With automatic updates on, the next start
+does so too. [Versions in the home folder on Linux](../platforms/packaging-and-security.md#versions-in-the-home-folder-on-linux) says how the package chooses.
+
+- **`dpkg-deb` unpacks it,** and `tar` with `xz` where there is none. The app needs five times the size of the deb as free space, and asks for it first. A full disk blocks the update as [above](#a-full-disk).
+- **The version gets its folder once all of it is there.** The package has to hold the version that the feed names, and a small program of it has to start, which fails in a home folder that runs no programs.
+- **An unpack that was cut off is tried again** at the next check: after five minutes, by a signal, or when the computer was short of memory or files. The third time the version goes to the package manager.
+- **Some versions go to the package manager.** One that asks for a newer package than is installed, one that cannot be unpacked, and one that never showed its board. Then the next points hold, and Restart to update has the lock.
+  An rpm system has no use for the deb then, so it downloads the rpm at the next start of the app.
+
+What the package manager installs, and every update of an app without `resources/linux-base.json`:
 
 - **A system password prompt appears on install,** because the package manager always needs one. On a desktop with a polkit agent this is a normal dialog.
 - **Nothing installs on quit.** A prompt that comes up as the window goes away is confusing, and can lose a race with the end of the sessions. The update waits until the user restarts.

@@ -180,6 +180,7 @@ impl World {
                 resources: self.folder.path().to_owned(),
                 caches: Some(self.folder.path().to_owned()),
                 title: "The App".to_owned(),
+                package: None,
             },
             net: Arc::new(server),
             programs: Arc::clone(&programs) as Arc<dyn Programs>,

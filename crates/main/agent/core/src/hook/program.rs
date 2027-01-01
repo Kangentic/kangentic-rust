@@ -295,6 +295,11 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> u8 {
         .into_iter()
         .map(|argument| argument.to_string_lossy().into_owned());
     let name = arguments.next().unwrap_or_default();
+    if name == "--version" {
+        // An update asks it before a version in the home folder of a Linux user counts as whole. Only the exit code is read.
+        let _ = writeln!(io::stdout(), "{}", env!("CARGO_PKG_VERSION"));
+        return 0;
+    }
     let Some(script) = HookScript::ALL
         .iter()
         .copied()
@@ -335,6 +340,13 @@ mod tests {
     use kangentic_crash_reports::{Kind, Spool};
 
     use super::*;
+
+    /// The app that runs asks this of every later release, so neither the word nor the answer can change.
+    #[test]
+    fn it_answers_to_its_version_and_refuses_a_hook_it_does_not_know() {
+        assert_eq!(main(["--version".into()]), 0);
+        assert_eq!(main(["no-hook".into()]), 1);
+    }
 
     const PANICS: &str = "KANGENTIC_TEST_HOOK_PANICS";
 

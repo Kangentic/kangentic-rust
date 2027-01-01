@@ -39,7 +39,9 @@ impl Fault {
             io::ErrorKind::StorageFull => Some("ENOSPC"),
             io::ErrorKind::NotFound => Some("ENOENT"),
             io::ErrorKind::PermissionDenied => Some("EACCES"),
-            _ => None,
+            io::ErrorKind::OutOfMemory => Some("ENOMEM"),
+            io::ErrorKind::WouldBlock => Some("EAGAIN"),
+            _ => too_many_files(error),
         };
         Self {
             code: code.map(str::to_owned),
@@ -64,6 +66,21 @@ impl Fault {
     }
 }
 
+/// Rust has no kind for these two.
+#[cfg(unix)]
+fn too_many_files(error: &io::Error) -> Option<&'static str> {
+    match error.raw_os_error()? {
+        libc::EMFILE => Some("EMFILE"),
+        libc::ENFILE => Some("ENFILE"),
+        _ => None,
+    }
+}
+
+#[cfg(windows)]
+const fn too_many_files(_: &io::Error) -> Option<&'static str> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,10 +101,17 @@ mod tests {
         for (kind, code) in [
             (io::ErrorKind::NotFound, Some("ENOENT")),
             (io::ErrorKind::PermissionDenied, Some("EACCES")),
+            (io::ErrorKind::OutOfMemory, Some("ENOMEM")),
+            (io::ErrorKind::WouldBlock, Some("EAGAIN")),
             (io::ErrorKind::TimedOut, None),
         ] {
             let other = Fault::of_system("Cannot keep the update", &kind.into());
             assert_eq!(other.code.as_deref(), code);
+        }
+        #[cfg(unix)]
+        for (number, code) in [(libc::EMFILE, "EMFILE"), (libc::ENFILE, "ENFILE")] {
+            let error = io::Error::from_raw_os_error(number);
+            assert_eq!(Fault::of_system("", &error).code.as_deref(), Some(code));
         }
     }
 }

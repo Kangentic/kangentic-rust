@@ -1,7 +1,7 @@
 //! `updater.ts`: checks for a new version, downloads it, and restarts into it when no agent works.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +16,7 @@ use kangentic_agent_common::utility_process::off_main_exec::{
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::client::sanitize_error_message;
 use kangentic_analytics::analytics::handled_report::{
-    ChokepointDetails, ChokepointReporter, ErrorReports, ReportDetails, first_frame_of,
+    ChokepointDetails, ChokepointReporter, ErrorReports, ReportDetails, ReportLevel, first_frame_of,
 };
 use kangentic_analytics::analytics::umami::PropValue;
 use kangentic_analytics::analytics::usage::UsageEvents;
@@ -41,6 +41,7 @@ use super::errors::{
     is_sudo_fallback_failure, is_transient_updater_error, signature_requirement_report,
     strip_url_queries, without_url_queries,
 };
+use super::home_updates::{HomeUpdates, Unpacked};
 use super::install_record::{InstallRecord, UpdateInstallRecord, UpdateTrigger, UpdateTriggerWord};
 use super::linux_command::{has_system_command, linux_install_command};
 use super::mac_signing::{
@@ -59,6 +60,10 @@ const RETRY_DELAY: Duration = Duration::from_secs(30);
 pub const CHECK_DEDUPE_MS: f64 = 60_000.0;
 const SUDO_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 const PACMAN_LOCAL_DATABASE: &str = "/var/lib/pacman/local";
+/// After so many unpacks that were cut off a version goes to the package manager.
+const UNPACK_TRY_LIMIT: u32 = 3;
+/// The codes of a computer that is short of something for the moment.
+const PASSING_UNPACK_CODES: [&str; 4] = ["EAGAIN", "EMFILE", "ENFILE", "ENOMEM"];
 
 /// What the engine tells the updater.
 #[derive(Debug, Clone)]
@@ -70,6 +75,7 @@ pub enum UpdateEvent {
     /// `update-available`
     Available {
         version: String,
+        release_notes: Option<RawReleaseNotes>,
         release_date: Option<String>,
     },
     /// `update-downloaded`
@@ -101,6 +107,13 @@ pub trait UpdateEngine {
 
     /// `quitAndInstall(true, true)`: quits the app, installs without a window and starts the new version.
     fn quit_and_install(&self);
+
+    /// Linux, where the package can start versions from the home folder: whether this run downloads the deb, which is unpacked
+    /// there. Else it is the rpm for the package manager.
+    fn download_for_home(&self, is_for_home: bool);
+
+    /// `app.relaunch()` and `app.quit()`: ends the app and opens it again through the installed package. Nothing is installed.
+    fn start_again(&self);
 }
 
 /// The world around the updater.
@@ -161,6 +174,8 @@ pub struct UpdaterParts {
     pub engine: Rc<dyn UpdateEngine>,
     pub outside: Rc<dyn UpdaterOutside>,
     pub record: Rc<dyn InstallRecord>,
+    /// The versions in the home folder. `None` where the package manager installs every update, and off Linux.
+    pub home: Option<Rc<dyn HomeUpdates>>,
     pub timers: Rc<Timers>,
     pub tasks: Rc<dyn Tasks>,
     pub quit_cause: Arc<QuitCause>,
@@ -236,6 +251,14 @@ struct Remedy {
     download_url: Option<String>,
 }
 
+/// A package that was downloaded, or was unpacked by an earlier run.
+struct Arrived {
+    version: String,
+    file: Option<String>,
+    release_notes: Option<RawReleaseNotes>,
+    release_date: Option<String>,
+}
+
 /// Where the published versions come from.
 struct GitHubReleases {
     outside: Rc<dyn UpdaterOutside>,
@@ -282,6 +305,7 @@ pub struct Updater {
     parts: UpdaterParts,
     deps: Option<UpdaterDeps>,
     release_history: Rc<ReleaseHistory>,
+    unpack_reporter: ChokepointReporter,
     window: RefCell<Option<Rc<dyn MessageTarget>>>,
     status: RefCell<UpdateStatus>,
     /// The setting, as it was last told.
@@ -304,6 +328,14 @@ pub struct Updater {
     restart_waiter: RefCell<Option<Rc<RestartWaiter>>>,
     /// The one block that a later check may end.
     is_blocked_for_disk_space: Cell<bool>,
+    /// This run downloads the deb and unpacks it into the home folder.
+    unpacks_at_home: Cell<bool>,
+    /// Nothing else is downloaded meanwhile, because that empties the folder of the deb.
+    is_unpacking: Cell<bool>,
+    /// How often an unpack of each version was cut off.
+    passing_unpack_failures: RefCell<HashMap<String, u32>>,
+    /// The releases this Linux is too old for. Neither the home folder nor the package manager gets them.
+    unsupported_versions: RefCell<HashSet<String>>,
     running_app_signing: RefCell<Option<Answer<RunningAppSigning>>>,
     sudo_probe: RefCell<Option<Answer<SudoElevation>>>,
     reported_errors: RefCell<HashSet<String>>,
@@ -346,6 +378,7 @@ impl Updater {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             release_history: ReleaseHistory::new(releases, parts.settings.version.clone()),
+            unpack_reporter: ChokepointReporter::new("updater_home_unpack", parts.reports.clone()),
             parts,
             deps,
             window: RefCell::default(),
@@ -364,6 +397,10 @@ impl Updater {
             last_check_ended_ms: Cell::default(),
             restart_waiter: RefCell::default(),
             is_blocked_for_disk_space: Cell::default(),
+            unpacks_at_home: Cell::default(),
+            is_unpacking: Cell::default(),
+            passing_unpack_failures: RefCell::default(),
+            unsupported_versions: RefCell::default(),
             running_app_signing: RefCell::default(),
             sudo_probe: RefCell::default(),
             reported_errors: RefCell::default(),
@@ -396,6 +433,12 @@ impl Updater {
             self.track_error("missing_manifest".to_owned());
             return;
         }
+        if let Some(home) = &self.parts.home {
+            // An rpm system needs the rpm once it has a version that it cannot run from the home folder.
+            let unpacks_at_home = !(home.is_rpm() && home.has_version_for_package_manager());
+            self.unpacks_at_home.set(unpacks_at_home);
+            self.parts.engine.download_for_home(unpacks_at_home);
+        }
         self.set_status(|status| status.supported = true);
         let deps = self.deps.as_ref();
         self.follow_auto_update_setting(deps.is_none_or(|deps| (deps.is_auto_update_enabled)()));
@@ -405,11 +448,21 @@ impl Updater {
                 this.follow_auto_update_setting(enabled);
             }
         })));
-        if *platform == Platform::MacOs {
-            let applications = platform.dirname(&bundle_path_from_executable(executable));
-            let can_write = self.parts.outside.can_write(&applications);
+        let needs_no_password = match platform {
+            Platform::MacOs => {
+                let applications = platform.dirname(&bundle_path_from_executable(executable));
+                Some(self.parts.outside.can_write(&applications))
+            }
+            // Before a download. Each one that arrives says it for its version.
+            Platform::Linux => {
+                let unpacks_at_home = self.unpacks_at_home.get();
+                Some(Box::pin(std::future::ready(unpacks_at_home)) as LocalBoxFuture<'static, bool>)
+            }
+            Platform::Windows => None,
+        };
+        if let Some(needs_no_password) = needs_no_password {
             self.spawn(async move |this| {
-                let password_required = !can_write.await;
+                let password_required = !needs_no_password.await;
                 if password_required != this.status.borrow().password_required {
                     this.set_status(|status| status.password_required = password_required);
                 }
@@ -506,6 +559,9 @@ impl Updater {
         if *platform != Platform::Linux {
             return false;
         }
+        // A version in the home folder is on nobody's list.
+        let home = self.parts.home.as_ref();
+        let folder = home.map_or_else(|| resources_path.clone(), |home| home.package_folder());
         let outside = &self.parts.outside;
         let entries = outside
             .folder_entries(PACMAN_LOCAL_DATABASE)
@@ -516,7 +572,7 @@ impl Updater {
             .filter_map(|entry| {
                 outside.read_text(&platform.join(&[PACMAN_LOCAL_DATABASE, entry, "files"]))
             })
-            .any(|files| pacman_files_list_directory(&files, resources_path))
+            .any(|files| pacman_files_list_directory(&files, &folder))
     }
 
     fn set_installs_on_quit(&self, installs: bool) {
@@ -538,6 +594,9 @@ impl Updater {
     /// has to announce that one again, because on macOS only then it is unpacked. A blocked one is left alone.
     pub fn follow_auto_update_setting(&self, enabled: bool) {
         self.is_automatic.set(enabled);
+        if let Some(home) = &self.parts.home {
+            home.note_auto_update(enabled);
+        }
         if !self.status.borrow().supported {
             return;
         }
@@ -726,6 +785,14 @@ impl Updater {
         self.parts.quit_cause.note(QuitBy::Update);
         self.is_install_started.set(true);
         self.save_trigger(UpdateTriggerWord::Restart);
+        let version = self.status.borrow().version.clone();
+        if let Some((home, version)) = self.parts.home.as_ref().zip(version)
+            && home.is_installed(&version)
+        {
+            home.select(&version);
+            self.parts.engine.start_again();
+            return;
+        }
         self.parts.engine.quit_and_install();
     }
 
@@ -753,6 +820,14 @@ impl Updater {
         });
     }
 
+    fn block_for_disk_space(&self) {
+        self.block(
+            t!("Free up disk space to install this update."),
+            Remedy::default(),
+        );
+        self.is_blocked_for_disk_space.set(true);
+    }
+
     /// What the engine told.
     pub fn on_event(&self, event: UpdateEvent) {
         match event {
@@ -773,14 +848,20 @@ impl Updater {
             }
             UpdateEvent::Available {
                 version,
+                release_notes,
                 release_date,
-            } => self.available(version, release_date),
+            } => self.available(version, release_notes, release_date),
             UpdateEvent::Downloaded {
                 version,
                 file,
                 release_notes,
                 release_date,
-            } => self.downloaded(version, file, release_notes, release_date),
+            } => self.downloaded(Arrived {
+                version,
+                file,
+                release_notes,
+                release_date,
+            }),
             UpdateEvent::Unpacked => {
                 if self.is_blocked_for_disk_space.get() && self.phase() == UpdatePhase::Blocked {
                     tracing::info!(
@@ -797,7 +878,89 @@ impl Updater {
         }
     }
 
-    fn available(&self, version: String, release_date: Option<String>) {
+    /// Whether the version is unpacked, so that the next start may open it.
+    fn is_installed_at_home(&self, version: &str) -> bool {
+        let home = self.parts.home.as_ref();
+        home.is_some_and(|home| home.is_installed(version))
+    }
+
+    /// Whether this run can do nothing with the version: this Linux is too old for it, or it takes the rpm, which the next start
+    /// downloads.
+    fn is_not_for_this_run(&self, version: &str) -> bool {
+        self.unsupported_versions.borrow().contains(version)
+            || self.needs_rpm_at_next_launch(version)
+    }
+
+    fn needs_rpm_at_next_launch(&self, version: &str) -> bool {
+        let home = self.parts.home.as_ref();
+        self.unpacks_at_home.get()
+            && home.is_some_and(|home| home.is_rpm() && !home.can_install(version))
+    }
+
+    /// Takes back an update that this run cannot offer yet. One that is ready stays, and so does a restart that waits.
+    fn drop_unfinished_update(&self) {
+        let is_open = matches!(
+            self.phase(),
+            UpdatePhase::Checking | UpdatePhase::Downloading
+        );
+        if !is_open && !self.is_blocked_for_disk_space.get() {
+            return;
+        }
+        self.is_blocked_for_disk_space.set(false);
+        self.set_status(|status| {
+            status.phase = UpdatePhase::Idle;
+            status.version = None;
+            status.release_date = None;
+            status.blocked = None;
+        });
+    }
+
+    /// Takes back an offered update whose package is gone, because a later download took its place and would be installed for it.
+    /// One in the home folder needs no package, so it stays.
+    fn withdraw_replaced_update(&self) {
+        let version = self.status.borrow().version.clone();
+        let is_at_home = version.is_some_and(|version| self.is_installed_at_home(&version));
+        if !self.is_downloaded.get() || is_at_home {
+            return;
+        }
+        self.cancel_waiter();
+        self.is_downloaded.set(false);
+        self.download_installs_on_quit.set(false);
+        self.downloaded_file.take();
+        self.is_blocked_for_disk_space.set(false);
+        self.set_status(|status| {
+            status.phase = UpdatePhase::Idle;
+            status.version = None;
+            status.release_notes = None;
+            status.release_date = None;
+            status.blocked = None;
+            status.waiting_agent_count = None;
+        });
+    }
+
+    fn available(
+        &self,
+        version: String,
+        release_notes: Option<RawReleaseNotes>,
+        release_date: Option<String>,
+    ) {
+        if self.is_unpacking.get() {
+            return;
+        }
+        if self.is_not_for_this_run(&version) {
+            self.drop_unfinished_update();
+            return;
+        }
+        // An earlier run unpacked it, and nobody has opened it since.
+        if !self.is_downloaded.get() && self.is_installed_at_home(&version) {
+            self.announce(Arrived {
+                version,
+                file: None,
+                release_notes,
+                release_date,
+            });
+            return;
+        }
         let is_known = self.status.borrow().version.as_ref() == Some(&version);
         if self.is_downloaded.get() && is_known {
             if self.is_blocked_for_disk_space.get() {
@@ -820,7 +983,8 @@ impl Updater {
         let first_try = self.parts.engine.download_update();
         self.spawn(async move |this| {
             this.download_with_retry(first_try).await;
-            if this.is_downloaded.get() || this.phase() != UpdatePhase::Downloading {
+            let is_there = this.is_downloaded.get() || this.is_unpacking.get();
+            if is_there || this.phase() != UpdatePhase::Downloading {
                 return;
             }
             this.set_status(|status| {
@@ -831,13 +995,115 @@ impl Updater {
         });
     }
 
-    fn downloaded(
-        &self,
-        version: String,
-        file: Option<String>,
-        release_notes: Option<RawReleaseNotes>,
-        release_date: Option<String>,
-    ) {
+    fn downloaded(&self, arrived: Arrived) {
+        if self.is_not_for_this_run(&arrived.version) {
+            self.drop_unfinished_update();
+            return;
+        }
+        let home = self
+            .parts
+            .home
+            .as_ref()
+            .filter(|home| self.unpacks_at_home.get() && home.can_install(&arrived.version));
+        let Some((home, deb)) = home.zip(arrived.file.clone()) else {
+            self.announce(arrived);
+            return;
+        };
+        if self.is_unpacking.replace(true) {
+            return;
+        }
+        let unpacking = home.install(&arrived.version, &deb);
+        self.spawn(async move |this| {
+            let unpacked = unpacking.await;
+            let is_offered = this.may_be_offered(&arrived.version, unpacked);
+            this.is_unpacking.set(false);
+            if !is_offered {
+                return;
+            }
+            if this.needs_rpm_at_next_launch(&arrived.version) {
+                this.drop_unfinished_update();
+            } else {
+                this.announce(arrived);
+            }
+        });
+    }
+
+    /// What an unpack left to do. The answer is whether the update is offered, from the home folder or for the package manager.
+    fn may_be_offered(&self, version: &str, unpacked: Result<Unpacked, Caught>) -> bool {
+        let Some(home) = &self.parts.home else {
+            return false;
+        };
+        let error = match unpacked {
+            Ok(unpacked) => {
+                tracing::info!("[UPDATER] Unpack of the update for the home folder: {unpacked:?}");
+                match unpacked {
+                    Unpacked::Ready => return true,
+                    Unpacked::NeedsPackage => {
+                        home.leave_to_package_manager(version);
+                        return true;
+                    }
+                    Unpacked::UnsupportedSystem => {
+                        // Once a run, or every check would unpack it again.
+                        let mut versions = self.unsupported_versions.borrow_mut();
+                        versions.insert(version.to_owned());
+                        drop(versions);
+                        self.withdraw_replaced_update();
+                        self.drop_unfinished_update();
+                        return false;
+                    }
+                }
+            }
+            Err(error) => error,
+        };
+        // The end of the app cut it short. The next start does it all again.
+        if self.parts.reports.is_shutting_down() {
+            return false;
+        }
+        if is_no_space_error(&error) {
+            tracing::info!("[UPDATER] No disk space to unpack the update.");
+            // One full disk is one count, however many checks meet it.
+            if !self.is_blocked_for_disk_space.get() {
+                self.track_error("unpack_no_space".to_owned());
+            }
+            self.set_status(|status| status.version = Some(version.to_owned()));
+            self.block_for_disk_space();
+            return false;
+        }
+        let is_short =
+            error_code_of(error.error()).is_some_and(|code| PASSING_UNPACK_CODES.contains(&code));
+        let facts = error.facts();
+        let was_cut_off = facts.killed == Some(true) || facts.signal.is_some();
+        if was_cut_off || is_short {
+            let mut failures = self.passing_unpack_failures.borrow_mut();
+            let count = failures.entry(version.to_owned()).or_default();
+            if *count + 1 < UNPACK_TRY_LIMIT {
+                *count += 1;
+                drop(failures);
+                tracing::info!(
+                    "[UPDATER] The unpack was cut short, trying again at the next check."
+                );
+                self.drop_unfinished_update();
+                return false;
+            }
+        }
+        // A warning: the package manager still installs it.
+        let details = ChokepointDetails {
+            tags: [("stage".to_owned(), "unpack".to_owned())].into(),
+            level: ReportLevel::Warning,
+            ..ChokepointDetails::default()
+        };
+        self.unpack_reporter.report(&error, details);
+        home.leave_to_package_manager(version);
+        true
+    }
+
+    fn announce(&self, arrived: Arrived) {
+        let Arrived {
+            version,
+            file,
+            release_notes,
+            release_date,
+        } = arrived;
         tracing::info!("[UPDATER] Update downloaded: {version}");
         self.is_downloaded.set(true);
         self.downloaded_file.replace(file);
@@ -859,7 +1125,13 @@ impl Updater {
             }
         }
         self.is_blocked_for_disk_space.set(false);
+        let is_linux = self.parts.settings.platform == Platform::Linux;
+        let is_at_home = is_linux && self.is_installed_at_home(&version);
         self.set_status(|status| {
+            // It says what a restart does, which asks the same.
+            if is_linux {
+                status.password_required = !is_at_home;
+            }
             if status.phase != UpdatePhase::Waiting {
                 status.phase = UpdatePhase::Ready;
             }
@@ -924,11 +1196,7 @@ impl Updater {
             );
         } else if is_no_space_error(error) {
             not_reported("a full disk");
-            self.block(
-                t!("Free up disk space to install this update."),
-                Remedy::default(),
-            );
-            self.is_blocked_for_disk_space.set(true);
+            self.block_for_disk_space();
         } else if is_signature_requirement_error(error) {
             let error = error.clone();
             self.spawn(async move |this| this.signature_refused(&error).await);

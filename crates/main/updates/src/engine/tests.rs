@@ -154,6 +154,7 @@ impl World {
                 resources: self.folder.path().to_owned(),
                 caches: Some(self.folder.path().join("caches")),
                 title: "The App".to_owned(),
+                package: None,
             },
             net: Arc::clone(&self.server) as Arc<dyn Net>,
             programs: Arc::clone(&self.programs) as Arc<dyn Programs>,
@@ -324,6 +325,35 @@ async fn an_rpm_for_arm_is_taken_on_such_a_computer_and_a_lost_one_is_told() {
             world.server.has(&format!("{PLACE}{name}"), PACKAGE);
             updated(&engine).await.unwrap();
             assert!(world.pending().join(name).is_file());
+        })
+        .await;
+}
+
+/// The home folder takes the deb on every system, and the package manager the kind that it installed.
+#[tokio::test]
+async fn an_rpm_system_takes_the_deb_for_the_home_folder_and_opens_again_without_an_install() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            // What a version in the home folder says of itself is of the deb that it came in.
+            std::fs::write(world.folder.path().join(KIND_FILE), "deb").unwrap();
+            let (deb, rpm) = ("app_2_amd64.deb", "app-2.x86_64.rpm");
+            let text = format!(
+                "version: 2.0.0\nfiles:\n  - url: {deb}\n    sha512: {0}\n  - url: {rpm}\n    sha512: {0}\n",
+                hash(PACKAGE)
+            );
+            world.server.has(&format!("{PLACE}latest-linux.yml"), text);
+            world.server.has(&format!("{PLACE}{rpm}"), PACKAGE);
+            for (is_for_home, name) in [(true, deb), (false, rpm)] {
+                let engine = world.engine();
+                engine.download_for_home(is_for_home);
+                updated(&engine).await.unwrap();
+                assert!(world.pending().join(name).is_file(), "{name}");
+            }
+            let engine = world.engine();
+            engine.start_again();
+            assert_eq!(world.ends.take(), [After::StartsAgain]);
+            assert!(world.programs.asked().is_empty());
         })
         .await;
 }

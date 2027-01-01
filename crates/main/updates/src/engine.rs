@@ -40,6 +40,8 @@ pub struct Here {
     pub caches: Option<PathBuf>,
     /// The app, in a prompt for the password.
     pub title: String,
+    /// The package that an update on Linux is. `None` for the kind that this program came in.
+    pub package: Option<LinuxPackage>,
 }
 
 /// What the engine works with.
@@ -81,6 +83,7 @@ pub struct Engine {
     parts: EngineParts,
     listener: OnceCell<Listener>,
     ends: OnceCell<AppEnd>,
+    package: Cell<Option<LinuxPackage>>,
     found: RefCell<Option<Arc<Latest>>>,
     download: RefCell<Option<Download>>,
     downloaded: RefCell<Option<Downloaded>>,
@@ -109,6 +112,7 @@ impl Engine {
             parts,
             listener: OnceCell::new(),
             ends: OnceCell::new(),
+            package: Cell::default(),
             found: RefCell::default(),
             download: RefCell::default(),
             downloaded: RefCell::default(),
@@ -192,7 +196,14 @@ impl Engine {
     }
 
     fn read_own(&self) -> Result<Own, Fault> {
-        read_own(&self.parts.here)
+        read_own(&self.here())
+    }
+
+    fn here(&self) -> Here {
+        Here {
+            package: self.package.get(),
+            ..self.parts.here.clone()
+        }
     }
 
     fn mark(&self) -> String {
@@ -202,7 +213,7 @@ impl Engine {
     }
 
     fn look(&self) -> JoinHandle<Result<Option<Latest>, Fault>> {
-        let (here, net) = (self.parts.here.clone(), Arc::clone(&self.parts.net));
+        let (here, net) = (self.here(), Arc::clone(&self.parts.net));
         let mark = self.mark();
         self.parts.runtime.spawn(async move {
             let place = read_own(&here)?.updates.place;
@@ -271,7 +282,7 @@ impl Engine {
         &self,
         found: Arc<Latest>,
     ) -> JoinHandle<Result<(Own, CheckedFile, Option<Prepared>), Fault>> {
-        let here = self.parts.here.clone();
+        let here = self.here();
         let (net, programs) = (
             Arc::clone(&self.parts.net),
             Arc::clone(&self.parts.programs),
@@ -310,13 +321,14 @@ impl UpdateEngine for Engine {
             match found {
                 Ok(None) => this.say(UpdateEvent::NotAvailable),
                 Ok(Some(found)) => {
-                    let (version, release_date) = (
-                        found.release.version.clone(),
-                        found.release.release_date.clone(),
-                    );
+                    let release = &found.release;
+                    let (version, release_date) =
+                        (release.version.clone(), release.release_date.clone());
+                    let notes = release.release_notes.clone();
                     this.found.replace(Some(Arc::new(found)));
                     this.say(UpdateEvent::Available {
                         version,
+                        release_notes: notes.map(RawReleaseNotes::Text),
                         release_date,
                     });
                 }
@@ -366,6 +378,19 @@ impl UpdateEngine for Engine {
         self.installs_on_quit.set(installs);
     }
 
+    fn download_for_home(&self, is_for_home: bool) {
+        let package = if is_for_home {
+            LinuxPackage::Deb
+        } else {
+            LinuxPackage::Rpm
+        };
+        self.package.set(Some(package));
+    }
+
+    fn start_again(&self) {
+        self.end_the_app(After::StartsAgain);
+    }
+
     fn quit_and_install(&self) {
         if self.is_installing.get() {
             tracing::warn!("[UPDATER] The install has begun already");
@@ -392,7 +417,7 @@ impl UpdateEngine for Engine {
             return;
         }
         self.is_installing.set(true);
-        let (here, programs) = (self.parts.here.clone(), Arc::clone(&self.parts.programs));
+        let (here, programs) = (self.here(), Arc::clone(&self.parts.programs));
         let installing = self.parts.runtime.spawn_blocking(move || {
             let installer = read_own(&here)?.installer;
             let prepared = match prepared {
@@ -455,8 +480,11 @@ pub(crate) fn read_own(here: &Here) -> Result<Own, Fault> {
             unpacks_in: cache.folder().join("unpacked"),
         },
         Platform::Linux => Installer::Linux {
-            package: LinuxPackage::read(&read(KIND_FILE)?)
-                .ok_or_else(|| Fault::new("No package manager installed this app"))?,
+            package: match here.package {
+                Some(package) => package,
+                None => LinuxPackage::read(&read(KIND_FILE)?)
+                    .ok_or_else(|| Fault::new("No package manager installed this app"))?,
+            },
             title: here.title.clone(),
         },
     };

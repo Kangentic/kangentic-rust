@@ -9,7 +9,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use std::any::Any;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -61,6 +61,10 @@ struct World {
     checks: Settling<Result<(), String>>,
     downloads: Settling<Result<(), String>>,
     programs: Settling<Result<ExecOutput, ExecError>>,
+    home: RefCell<Option<Home>>,
+    /// The version that is unpacked.
+    unpacks_now: RefCell<String>,
+    unpacks: Settling<Result<Unpacked, Caught>>,
     installs_on_quit: Cell<bool>,
     web: RefCell<Value>,
     working: Cell<usize>,
@@ -104,6 +108,104 @@ impl UpdateEngine for World {
             .borrow_mut()
             .push(json!(["install", [true, true]]));
     }
+
+    fn download_for_home(&self, is_for_home: bool) {
+        let package = if is_for_home { "deb" } else { "rpm" };
+        self.calls.borrow_mut().push(json!(["package", package]));
+    }
+
+    fn start_again(&self) {
+        self.calls.borrow_mut().push(json!("start-again"));
+    }
+}
+
+/// What the recording tells of the versions in the home folder.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Home {
+    is_rpm: bool,
+    unpacked: BTreeSet<String>,
+    /// For the package manager.
+    left: BTreeSet<String>,
+}
+
+impl World {
+    fn home(&self) -> std::cell::RefMut<'_, Home> {
+        std::cell::RefMut::map(self.home.borrow_mut(), |home| home.as_mut().unwrap())
+    }
+}
+
+/// Keeps the versions in memory, as the recording does.
+impl HomeUpdates for World {
+    fn note_auto_update(&self, is_enabled: bool) {
+        self.calls
+            .borrow_mut()
+            .push(json!(["auto-update", is_enabled]));
+    }
+
+    fn package_folder(&self) -> String {
+        "/usr/lib/App/resources".to_owned()
+    }
+
+    fn is_rpm(&self) -> bool {
+        self.home().is_rpm
+    }
+
+    fn can_install(&self, version: &str) -> bool {
+        !self.home().left.contains(version)
+    }
+
+    fn has_version_for_package_manager(&self) -> bool {
+        !self.home().left.is_empty()
+    }
+
+    fn is_installed(&self, version: &str) -> bool {
+        let home = self.home();
+        home.unpacked.contains(version) && !home.left.contains(version)
+    }
+
+    fn install(
+        &self,
+        version: &str,
+        deb: &str,
+    ) -> LocalBoxFuture<'static, Result<Unpacked, Caught>> {
+        self.calls
+            .borrow_mut()
+            .push(json!(["unpack", version, deb]));
+        self.unpacks_now.replace(version.to_owned());
+        waits(&self.unpacks)
+    }
+
+    fn leave_to_package_manager(&self, version: &str) {
+        self.calls.borrow_mut().push(json!(["leave", version]));
+        self.home().left.insert(version.to_owned());
+    }
+
+    fn select(&self, version: &str) {
+        self.calls.borrow_mut().push(json!(["select", version]));
+    }
+}
+
+/// How an unpack ended, from a step of the recording.
+fn unpack_end(world: &World, value: &Value) -> Result<Unpacked, Caught> {
+    if let Some(failure) = value.get("fails") {
+        let facts = Facts {
+            killed: value["killed"].as_bool(),
+            signal: value["signal"].as_str().map(str::to_owned),
+            ..caught(failure).facts().clone()
+        };
+        return Err(Caught::new(facts, None));
+    }
+    Ok(match value.as_str().unwrap() {
+        "ready" => {
+            let version = world.unpacks_now.borrow().clone();
+            world.home().unpacked.insert(version);
+            Unpacked::Ready
+        }
+        "needs_base" => Unpacked::NeedsPackage,
+        "unsupported_system" => Unpacked::UnsupportedSystem,
+        other => panic!("the recording has an end {other}"),
+    })
 }
 
 impl World {
@@ -255,7 +357,11 @@ impl ErrorReports for Told {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
         assert!(details.contexts.is_empty());
         let tags = sorted(json!(details.tags));
-        let report = json!([described(error), tags, details.fingerprint]);
+        let level = match details.level {
+            ReportLevel::Error => None,
+            ReportLevel::Warning => Some("warning"),
+        };
+        let report = json!([described(error), tags, details.fingerprint, level]);
         self.reports.lock().unwrap().push(report);
         true
     }
@@ -273,6 +379,7 @@ struct Settings {
     no_deps: bool,
     auto_update: bool,
     locked: bool,
+    home: Option<Home>,
 }
 
 impl Default for Settings {
@@ -283,6 +390,7 @@ impl Default for Settings {
             no_deps: false,
             auto_update: true,
             locked: false,
+            home: None,
         }
     }
 }
@@ -315,6 +423,7 @@ fn event(name: &str, value: &Value) -> UpdateEvent {
         "update-not-available" => UpdateEvent::NotAvailable,
         "update-available" => UpdateEvent::Available {
             version: text("version").unwrap(),
+            release_notes: serde_json::from_value(value["releaseNotes"].clone()).unwrap(),
             release_date: text("releaseDate"),
         },
         "update-downloaded" => UpdateEvent::Downloaded {
@@ -419,6 +528,7 @@ impl Run {
             }
             "check-ends" => end(&world.checks, ended()),
             "download-ends" => end(&world.downloads, ended()),
+            "unpack-ends" => end(&world.unpacks, unpack_end(world, value)),
             "program-ends" => end(&world.programs, program_end(value)),
             "pass" => {
                 let mut left = value.as_u64().unwrap();
@@ -454,6 +564,9 @@ fn updater_of(
         checks: RefCell::default(),
         downloads: RefCell::default(),
         programs: RefCell::default(),
+        home: RefCell::new(settings.home.clone()),
+        unpacks_now: RefCell::default(),
+        unpacks: RefCell::default(),
         installs_on_quit: Cell::new(true),
         web: RefCell::new(json!({ "status": 500 })),
         working: Cell::default(),
@@ -485,6 +598,7 @@ fn updater_of(
         engine: world.clone(),
         outside: world.clone(),
         record: world.clone(),
+        home: settings.home.map(|_| world.clone() as Rc<dyn HomeUpdates>),
         timers: timers.clone(),
         tasks: tasks.clone(),
         quit_cause: quit_cause.clone(),
@@ -562,6 +676,12 @@ fn does_on_macos_what_the_original_does() {
 #[test]
 fn does_on_linux_what_the_original_does() {
     play(Platform::Linux, "newer/updater-linux");
+}
+
+/// The package can start versions from the home folder. Each opening through the package is one call here.
+#[test]
+fn does_with_a_home_folder_what_the_original_does() {
+    play(Platform::Linux, "newer/updater-linux-home");
 }
 
 #[test]

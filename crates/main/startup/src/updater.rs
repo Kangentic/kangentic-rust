@@ -2,6 +2,7 @@
 
 mod app_updater;
 mod errors;
+mod home_updates;
 mod install_record;
 mod linux_command;
 mod mac_signing;
@@ -15,6 +16,7 @@ pub use app_updater::{
     pacman_files_list_directory, sudo_elevation_of,
 };
 pub use errors::engine_log_line;
+pub use home_updates::{HomeUpdates, Unpacked};
 pub use install_record::{
     INSTALL_RECORD_FILE, InstallRecord, InstallRecordFile, UpdateInstallRecord, UpdateTrigger,
     UpdateTriggerWord,

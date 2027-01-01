@@ -108,6 +108,133 @@ impl Computer {
     }
 }
 
+impl Computer {
+    /// What the updater asks, in the app that was started from there.
+    fn updater(&self, version: Option<&str>) -> HomeOfUpdater {
+        HomeOfUpdater {
+            home: self.app(version),
+            runtime: Handle::current(),
+        }
+    }
+
+    /// The program that unpacks a deb leaves this version in every one.
+    fn unpacks(&mut self, version: &str) {
+        let manifest = manifest(version);
+        let app = self
+            .program
+            .strip_prefix(self.program.ancestors().last().unwrap());
+        // The folder in a package is the one it is installed in.
+        let folder = app.unwrap().parent().unwrap().to_owned();
+        self.programs = Arc::new(FakePrograms {
+            has: ["dpkg-deb"].into(),
+            leaves: Some(Box::new(move |name, arguments| {
+                if name == "dpkg-deb" {
+                    let app = Path::new(&arguments[2]).join(&folder);
+                    let [inside, name] = MANIFEST;
+                    fs::create_dir_all(app.join(inside)).unwrap();
+                    fs::write(app.join(inside).join(name), &manifest).unwrap();
+                    fs::write(app.join("app"), "app").unwrap();
+                }
+            })),
+            ..FakePrograms::default()
+        });
+    }
+
+    fn deb(&self) -> String {
+        let deb = self.folder.path().join("app.deb");
+        fs::write(&deb, "deb").unwrap();
+        deb.to_str().unwrap().to_owned()
+    }
+}
+
+#[tokio::test]
+async fn an_unpacked_version_is_listed_and_the_next_start_may_open_it() {
+    let mut computer = Computer::new();
+    computer.unpacks("1.1.0");
+    let (deb, updater) = (computer.deb(), computer.updater(None));
+    assert!(updater.can_install("1.1.0") && !updater.is_installed("1.1.0"));
+    let unpacked = updater.install("1.1.0", &deb).await.unwrap();
+    assert_eq!(unpacked, Unpacked::Ready);
+    assert!(updater.is_installed("1.1.0"));
+    assert_eq!(computer.listed(), ["1.1.0"]);
+    // The release it replaces may never have run.
+    assert!(held(&updater.home.prunes).is_some());
+    updater.select("1.1.0");
+    let record = Record::load(&computer.root).unwrap();
+    assert_eq!(record.selected.as_deref(), Some("1.1.0"));
+    assert_eq!(record.base, base_of(&computer.program));
+    assert!(!updater.can_install("../1.1.0"), "no name of a version");
+    // A folder without its line in the record is never started.
+    fs::create_dir(computer.root.join("1.2.0")).unwrap();
+    assert!(!updater.is_installed("1.2.0"));
+    fs::remove_dir_all(computer.root.join("1.1.0")).unwrap();
+    assert!(!updater.is_installed("1.1.0"));
+}
+
+#[tokio::test]
+async fn an_unpacked_version_that_cannot_be_listed_is_not_installed() {
+    let mut computer = Computer::new();
+    computer.unpacks("1.1.0");
+    let (deb, updater) = (computer.deb(), computer.updater(None));
+    let part = format!("state.json.tmp.{}", std::process::id());
+    fs::create_dir_all(computer.root.join(part)).unwrap();
+    updater.install("1.1.0", &deb).await.unwrap_err();
+    assert!(!updater.is_installed("1.1.0"));
+}
+
+#[tokio::test]
+async fn a_version_for_the_package_manager_is_remembered_until_that_installs_one() {
+    let computer = Computer::new();
+    computer
+        .has(&json!({ "1.1.0": { "confirmed": true }, "1.2.0": {}, "1.3.0": { "failed": true } }));
+    let updater = computer.updater(Some("1.1.0"));
+    assert!(
+        updater.has_version_for_package_manager(),
+        "1.3.0 failed here"
+    );
+    assert!(!updater.can_install("1.3.0"));
+    assert!(updater.is_installed("1.2.0"));
+    updater.leave_to_package_manager("1.2.0");
+    assert!(!updater.is_installed("1.2.0") && !updater.can_install("1.2.0"));
+    assert!(
+        !computer.updater(None).can_install("1.2.0"),
+        "the next run knows"
+    );
+    // The newest one runs, and what it left behind counts no more.
+    computer.has(&json!({ "1.1.0": { "failed": true }, "1.3.0": { "confirmed": true } }));
+    assert!(
+        !computer
+            .updater(Some("1.3.0"))
+            .has_version_for_package_manager()
+    );
+
+    // Also on a disk that keeps nothing.
+    let updater = computer.updater(Some("1.3.0"));
+    let part = format!("state.json.tmp.{}", std::process::id());
+    fs::create_dir(computer.root.join(part)).unwrap();
+    updater.leave_to_package_manager("1.4.0");
+    assert_eq!(computer.warned(), ["needs_package"]);
+    assert!(!updater.can_install("1.4.0") && updater.has_version_for_package_manager());
+}
+
+#[tokio::test]
+async fn the_switch_for_updates_is_written_only_when_it_changes() {
+    let computer = Computer::new();
+    let updater = computer.updater(None);
+    updater.note_auto_update(true);
+    assert!(!computer.root.exists());
+    for is_enabled in [false, true] {
+        updater.note_auto_update(is_enabled);
+        let record = Record::load(&computer.root).unwrap();
+        assert_eq!(record.auto_update, Some(is_enabled));
+    }
+    assert_eq!(
+        Some(&*updater.package_folder()),
+        computer.program.parent().unwrap().to_str()
+    );
+    assert!(!updater.is_rpm());
+}
+
 fn names(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|&name| name.to_owned()).collect()
 }

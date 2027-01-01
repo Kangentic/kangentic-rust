@@ -41,6 +41,11 @@ pub const fn user() -> u32 {
     0
 }
 
+/// Only Linux asks for it.
+pub const fn free_space(_folder: &Path) -> Option<u64> {
+    None
+}
+
 pub fn is_program(place: &Path) -> bool {
     place.is_file()
 }
