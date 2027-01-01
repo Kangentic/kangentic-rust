@@ -17,7 +17,8 @@ use kangentic_shared_types::{
     COMMAND_RAIL_DEFAULT_WIDTH_PX, CommandTerminalHistoryEntry, PopOutDescriptor,
     PopOutProjectParams, SerializedWorkspace,
 };
-use kangentic_ui_common::page::{self, ElementRef, Listener, WebEvent, use_element_ref};
+use kangentic_ui_common::backdrop_press::use_backdrop_press;
+use kangentic_ui_common::page::{self, ElementRef, Listener, use_element_ref};
 use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_hooks::reactive::{use_effect_with, use_store};
 use kangentic_ui_stores::toasts::NewToast;
@@ -575,29 +576,14 @@ fn CommandBackdrop(onhide: Callback<()>) -> Element {
     let page = use_command_terminal_page();
     let animate_in = use_hook(|| !is_panel_enter_skipped(&page));
     use_effect_on((), move |()| clear_panel_enter_skip(&page));
-    let backdrop = use_element_ref();
-    let pressed_on_self = use_hook(|| Rc::new(Cell::new(false)));
-    let is_on_self = use_callback({
-        let backdrop = backdrop.clone();
-        move |event: MouseEvent| {
-            let target = event.web().and_then(|event| page::target_node(&event));
-            let own = backdrop.get().map(web_sys::Node::from);
-            target.is_some() && target == own
-        }
-    });
-    let press = Rc::clone(&pressed_on_self);
+    let press = use_backdrop_press(move || onhide.call(()));
     rsx! {
         div {
-            onmounted: move |event| backdrop.keep(&event),
+            onmounted: move |event| press.backdrop.keep(&event),
             class: if animate_in { "absolute inset-0 bg-black/60 pointer-events-auto overlay-backdrop-in" } else { "absolute inset-0 bg-black/60 pointer-events-auto " },
             "data-testid": "command-window-backdrop",
-            onmousedown: move |event| press.set(is_on_self.call(event)),
-            onmouseup: move |event| {
-                let pressed = pressed_on_self.replace(false);
-                if is_on_self.call(event) && pressed {
-                    onhide.call(());
-                }
-            },
+            onmousedown: press.onmousedown,
+            onmouseup: press.onmouseup,
         }
     }
 }

@@ -64,6 +64,10 @@ pub const FILE: File = File::free(&[
         key_in_the_delete_question,
     ),
     (
+        "Ctrl+S yields to the window's own overlays > a picture at full size keeps the key, so a stray press cannot save under it",
+        key_over_a_picture,
+    ),
+    (
         "Unsaved-edits close prompt, further cases > a branch-name error leaves Discard as the only way out, and Keep editing returns to the form",
         no_save_with_a_wrong_branch_name,
     ),
@@ -485,6 +489,31 @@ fn key_in_the_delete_question() {
         .get_by_role(&Role::exactly("button", "Cancel"))
         .click();
     expect(&question).to_be_hidden();
+    window.expect_key_saves_and_closes();
+}
+
+fn key_over_a_picture() {
+    let window = Window::open(&in_to_do());
+    window
+        .dialog
+        .get_by_test_id("task-description")
+        .evaluate(
+            "(field) => {
+              const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+              const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+              const clipboardData = new DataTransfer();
+              clipboardData.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
+              field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+            }",
+        );
+    window.dialog.get_by_test_id("attachment-open").click();
+    let picture = window.page.get_by_test_id("attachment-preview-overlay");
+    expect(&picture).to_be_visible();
+    window.title.fill(EDITED);
+    window.expect_key_does_nothing_under(&picture);
+
+    window.page.press("Escape");
+    expect(&picture).to_be_hidden();
     window.expect_key_saves_and_closes();
 }
 

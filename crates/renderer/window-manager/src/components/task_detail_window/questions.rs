@@ -5,9 +5,10 @@ use kangentic_i18n::t;
 use kangentic_shared_types::ConfigPatch;
 use kangentic_ui_board::task_menus::send_to_backlog_dialog::SendToBacklogDialog;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
+use kangentic_ui_common::overlays::image_preview_overlay::ImagePreviewOverlay;
 use kangentic_ui_stores::config::Configs;
+use kangentic_ui_task_detail::AttachmentsState;
 use kangentic_ui_task_detail::use_task_actions::TaskActions;
-use kangentic_ui_task_detail::{AttachmentsState, ImagePreviewOverlay};
 use serde_json::{Map, Value};
 
 use crate::components::unsaved_edits::{Leaving, UnsavedEditsQuestion};

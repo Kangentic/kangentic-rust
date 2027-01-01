@@ -25,7 +25,7 @@ import { WindowManagerProvider } from '../../../../../src/renderer/window-manage
 import { createSnapPreviewController } from '../../../../../src/renderer/window-manager/dnd/snap-preview-controller';
 import { requestWindowClose } from '../../../../../src/renderer/window-manager/store/window-close-registry';
 import { createWindowManagerStore, type WindowManager } from '../../../../../src/renderer/window-manager/store/window-store';
-import type { Session, ShortcutConfig, Task, TaskAttachment } from '../../../../../src/shared/types';
+import type { Session, ShortcutConfig, Task } from '../../../../../src/shared/types';
 
 // The terminals are told of a new size. `manager-resize-gate` has when, so nothing is written down here, and one can come after its scene.
 globalThis.dispatchEvent ??= () => true;
@@ -155,12 +155,11 @@ const escape: Step = ['hits', 'Escape'];
 const close = click('task-detail-close');
 const artifacts: Step = ['hits', 'O', 'Ctrl Shift'];
 
-const [LIST, PICTURE, NAVIGATE, CLOSE_PAGE] = ['attachments.list', 'attachments.getDataUrl', 'browser.navigatePopOut', 'browser.closePaneByUser'];
+const [NAVIGATE, CLOSE_PAGE] = ['browser.navigatePopOut', 'browser.closePaneByUser'];
 const popOut = click('pop-out-button-task-detail');
 const saveAndLeave = click('task-detail-unsaved-confirm-confirm');
 const locked: Step = ['fail', UPDATE, 'database is locked'];
 const saved: Step = ['answer', UPDATE, fixing];
-const picture: TaskAttachment = { id: 'a1', task_id: TASK, filename: 'shot.png', file_path: '/mock/shot.png', media_type: 'image/png', size_bytes: 5, created_at: '2026-10-20T17:00:00.000Z' };
 const shortcut = (label: string, command: string) => ({ label, command, source: 'team' }) as ShortcutConfig & { source: 'team' };
 const shortcuts = [shortcut('Folder', 'open "{{cwd}}" --project "{{projectPath}}"'), shortcut('Say', 'say {{taskTitle}} on {{branchName}} and {{taskTitle}}')];
 const issue = { url: 'https://example.com/issues/7', tracker: 'github', issue_id: '7', display_id: '#7', repository: 'owner/repo', title: 'Login' };
@@ -289,8 +288,6 @@ const panels: Step[][] = [
   [['drawer', true], running, show(), artifacts, ['ended', 'ArtifactsView'], artifacts, ['ended', 'ArtifactsView']],
   // A shortcut of the header, in the worktree and in the project.
   ...[{ ...inWorktree('short'), branch_name: 'fix;login', title: 'Fix "the" login; now' }, fixing].map((of): Step[] => [running, show({ task: of, host: { shortcuts } }), click('shortcut-pill-folder'), click('shortcut-pill-say')]),
-  // A picture covers the form, and until it is closed the save key is not the form's.
-  [show({ initialEdit: true }), ['answer', LIST, [picture]], ['answer', PICTURE, 'data:image/png;base64,AAAA'], click('attachment-open'), save, ['click', '"shot.png', { at: 1 }], save],
 ];
 
 const moves: Step[][] = [

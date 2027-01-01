@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::{format_percent, language, t};
 use kangentic_ui_board::browser_page::BrowserPage;
+use kangentic_ui_common::backdrop_press::is_press_on_toast;
 use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARROW_RIGHT, ARROW_UP, CHECK, MAXIMIZE, MAXIMIZE_2};
@@ -64,7 +65,15 @@ pub fn ArtifactsIntroCard(ondismiss: EventHandler<()>) -> Element {
         event.stop_immediate_propagation();
         ondismiss.call(());
     });
-    page::use_outside_press(true, [&card], move || ondismiss.call(()));
+    page::use_document_capture(true, "mousedown", {
+        let card = card.clone();
+        move |event| {
+            let is_inside = card.contains(page::target_node(&event).as_ref());
+            if !is_inside && !is_press_on_toast(&event) {
+                ondismiss.call(());
+            }
+        }
+    });
     rsx! {
         div {
             class: "@container absolute inset-0 z-30 flex items-center justify-center bg-black/50 p-4",

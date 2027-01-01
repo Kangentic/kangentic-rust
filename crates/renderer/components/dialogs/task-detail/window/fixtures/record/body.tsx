@@ -11,7 +11,6 @@ import { ArtifactsHeaderButton, TaskArtifactsButton } from '../../../../../../..
 import { CommandPalettePopover } from '../../../../../../../../src/renderer/components/dialogs/task-detail/CommandPalettePopover';
 import { CommandSearchList } from '../../../../../../../../src/renderer/components/dialogs/task-detail/CommandSearchList';
 import { HandoffTimeline } from '../../../../../../../../src/renderer/components/dialogs/task-detail/HandoffTimeline';
-import { ImagePreviewOverlay } from '../../../../../../../../src/renderer/components/dialogs/task-detail/ImagePreviewOverlay';
 import { QueuedPlaceholder } from '../../../../../../../../src/renderer/components/dialogs/task-detail/QueuedPlaceholder';
 import { TaskDetailBody } from '../../../../../../../../src/renderer/components/dialogs/task-detail/TaskDetailBody';
 import { TaskDetailHostProvider, type TaskDetailHostValue } from '../../../../../../../../src/renderer/components/dialogs/task-detail/task-detail-host';
@@ -24,7 +23,6 @@ import type { AgentCommand, Swimlane, Task } from '../../../../../../../../src/s
 type Small =
   | { part: 'commands' | 'palette'; cwd?: string }
   | { part: 'handoffs'; taskId: string }
-  | { part: 'picture' }
   | { part: 'button'; open: boolean; designerState: 'working' | 'waiting' | null }
   | { part: 'task button'; open: boolean; projectId: string };
 const NO_TRIGGER = { current: null };
@@ -34,7 +32,6 @@ function SmallPart(shown: Small) {
     case 'commands': return <CommandSearchList cwd={shown.cwd} {...list} />;
     case 'palette': return <CommandPalettePopover triggerRef={NO_TRIGGER} cwd={shown.cwd} {...list} />;
     case 'handoffs': return <HandoffTimeline taskId={shown.taskId} />;
-    case 'picture': return <ImagePreviewOverlay url="data:image/png;base64,AA" filename="shot.png" onClose={list.onClose} />;
     case 'button': return <ArtifactsHeaderButton open={shown.open} designerState={shown.designerState} onToggle={() => write('toggled')} />;
     case 'task button': return <TaskArtifactsButton open={shown.open} projectId={shown.projectId} taskId="task-1" onToggle={() => write('toggled')} />;
   }
@@ -61,7 +58,6 @@ const smallScenes: Step[][] = [
   [['show', { part: 'palette', cwd: '/mock/project' }], ['answer', LIST, COMMANDS], ['click', 'data-command-item'], key('Escape'), ['gone']],
   [['show', { part: 'handoffs', taskId: 'task-1' }], ['answer', HANDOFFS, [handoff('h1', 'claude', 'codex'), handoff('h2', 'codex', 'gemini'), handoff('h3', 'gemini', 'something-new')]], ['show', { part: 'handoffs', taskId: 'task-2' }], ['answer', HANDOFFS, []], ['gone']],
   [['show', { part: 'handoffs', taskId: 'task-1' }], ['show', { part: 'handoffs', taskId: 'task-2' }], ['answer', HANDOFFS, [handoff('h1', 'claude', 'codex')]], ['answer', HANDOFFS, [handoff('h2', 'codex', 'claude')]], ['gone']],
-  [['show', { part: 'picture' }], ['click', '<img'], ['click', '<p'], ['click', '<button'], ['gone']],
   ...([null, 'working', 'waiting'] as const).map((designerState): Step[] => [['show', { part: 'button', open: false, designerState }], ['click', 'artifacts-view-toggle'], ['show', { part: 'button', open: true, designerState }], ['gone']]),
   [['show', { part: 'task button', open: false, projectId: 'p1' }], ['show', { part: 'task button', open: true, projectId: 'p2' }], ['click', 'artifacts-view-toggle'], ['gone']],
   // A command and a skill of one name.

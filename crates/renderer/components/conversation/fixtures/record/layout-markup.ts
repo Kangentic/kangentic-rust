@@ -25,7 +25,7 @@ type Case = [part: string, state: LayoutState, props?: object, answers?: Answers
 // Only the rail takes handlers, and no first drawing shows them.
 const HANDLERS: Record<string, object> = { AppRail: { onToggleProjects: () => {}, onOpenSearch: () => {}, onToggleCommandTerminal: () => {} } };
 
-const draw = (part: string, state: LayoutState, { underOverlay = false, ...props }: { underOverlay?: boolean } = {}, answers: Answers = {}): string[] => {
+export const draw = (part: string, state: LayoutState, { underOverlay = false, ...props }: { underOverlay?: boolean } = {}, answers: Answers = {}): string[] => {
   startOver();
   useAnswers.setState(useAnswers.getInitialState(), true);
   useAnswers.setState(answers);
@@ -174,7 +174,7 @@ const layouts: Array<[LayoutState, Answers?]> = [
   ...(['statsOpen', 'monitorOpen', 'graphOpen', 'workflowsOpen', 'newsOpen', 'updatesOpen'] as const).flatMap((page): Array<[LayoutState]> => [
     [{ ...open, [page]: true }], [{ ...open, [page]: true, poppedOut: ['stats', 'monitor', 'knowledge-graph', 'workflows'] }],
   ]),
-  [{ ...open, settingsOpen: true, checklistOpen: true, toasts: [{ title: 'Up', message: 'Here' }] }, { searchOpen: true, progress: { ...NO_PROGRESS, taskCreated: true } }],
+  [{ ...open, settingsOpen: true, checklistOpen: true }, { searchOpen: true, progress: { ...NO_PROGRESS, taskCreated: true } }],
 ];
 
 const cases: Case[] = [
@@ -182,14 +182,18 @@ const cases: Case[] = [
   ...([[{}], [{ project: P }], [{ project: P }, { showProjectContext: false }], [{ project: TREE }], [{ project: project({ name: 'A <b> & c', path: '' }) }]] as Array<[LayoutState, object?]>)
     .map(([state, props]): Case => ['TitleBar', state, props]),
   ...rails.map(([state, props]): Case => ['AppRail', state, rail(props)]),
-  ...toasts.map((given): Case => ['ToastContainer', { toasts: given }]),
-  ['ToastContainer', { toasts: [{ title: 'Low', message: 'In a window' }] }, { bottomOffsetPx: 12 }],
-  ...toasts.slice(1).map((given): Case => ['ToastContainer', { toasts: given }, { underOverlay: true }]),
   ...pages.map((state): Case => ['AnnouncementsPage', state]),
   ...welcomes.map((state): Case => ['WelcomeScreen', state]),
   ...layouts.map(([state, answers]): Case => ['AppLayout', state, undefined, answers]),
   // An archived task keeps its column, and is no task of the board any more.
   ['StatusBar', { project: P, tasks: [task()], archivedTasks: [task({ id: 'old' }), task({ id: 'older' })], swimlanes: LANES }],
+];
+
+/** The toasts changed after 0.74.0, so `newer/record.ts` records them. */
+export const toastCases: Case[] = [
+  ...toasts.map((given): Case => ['ToastContainer', { toasts: given }]),
+  ['ToastContainer', { toasts: [{ title: 'Low', message: 'In a window' }] }, { bottomOffsetPx: 12 }],
+  ...toasts.slice(1).map((given): Case => ['ToastContainer', { toasts: given }, { underOverlay: true }]),
 ];
 
 const readiness: WelcomeReadinessInput[] = [null, { found: false }, { found: true }].flatMap((gitInfo) => [false, true].flatMap((agentListLoaded) => [

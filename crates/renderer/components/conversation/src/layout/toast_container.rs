@@ -4,9 +4,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_ui_common::backdrop_press::toast_ids_at_point;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{
-    ElementRef, Frame, Listener, all_in, document, use_element_ref, window,
+    ElementRef, Frame, Listener, document, place_of, use_element_ref, window,
 };
 use kangentic_ui_hooks::reactive::{use_followed, use_store};
 use kangentic_ui_stores::Subscription;
@@ -14,7 +15,7 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 
 use super::toast_item::ToastItem;
 use crate::app::{LayoutApp, use_layout_app};
-use crate::page::{PassiveListener, place_of};
+use crate::page::PassiveListener;
 
 /// Above the status bar of the main window.
 const MAIN_WINDOW_BOTTOM_OFFSET_PX: u32 = 40;
@@ -33,21 +34,10 @@ struct HoverHold {
 
 impl HoverHold {
     fn apply(&self) {
-        let mut now_hovered = Vec::new();
-        if let Some((x, y)) = self.last_point.get()
-            && let Some(container) = self.container.get()
-        {
-            for card in all_in(&container, "[data-toast-id]") {
-                let around = card.get_bounding_client_rect();
-                let is_over = x >= around.left()
-                    && x <= around.right()
-                    && y >= around.top()
-                    && y <= around.bottom();
-                if is_over {
-                    now_hovered.push(card.get_attribute("data-toast-id").unwrap_or_default());
-                }
-            }
-        }
+        let point = self.last_point.get().zip(self.container.get());
+        let now_hovered = point
+            .map(|(point, container)| toast_ids_at_point(point, &container))
+            .unwrap_or_default();
         let now = self.app.clock.now().into();
         let before = self.hovered.replace(now_hovered.clone());
         for id in before.iter().filter(|id| !now_hovered.contains(id)) {
@@ -153,13 +143,13 @@ pub fn ToastContainer(
         return VNode::empty();
     }
     rsx! {
+        // Above every dialog and picture, so that the X of a toast can be reached over any of them.
         div {
             onmounted: move |event| container.keep(&event),
             role: "status",
             "aria-live": "polite",
-            "inert": overlay_open.then_some(kangentic_ui_kit::INERT),
             "data-toast-gate": if overlay_open { "closed" } else { "open" },
-            class: "pointer-events-none fixed right-3 z-[60] flex flex-col items-end gap-2",
+            class: "pointer-events-none fixed right-3 z-[65] flex flex-col items-end gap-2",
             style: "bottom:{bottom_offset_px}px",
             for toast in toasts.iter() {
                 ToastItem {

@@ -3,6 +3,26 @@
 use dioxus::prelude::*;
 pub use kangentic_page::page::*;
 use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
+use wasm_bindgen::JsCast as _;
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+extern "C" {
+    /// A pointer event with parts of a pixel, which `web-sys` leaves out.
+    type Pointed;
+    #[wasm_bindgen(method, getter, js_name = clientX)]
+    fn client_x(this: &Pointed) -> f64;
+    #[wasm_bindgen(method, getter, js_name = clientY)]
+    fn client_y(this: &Pointed) -> f64;
+}
+
+/// Where a mouse event was, in the window.
+#[must_use]
+pub fn place_of(event: &web_sys::Event) -> Option<(f64, f64)> {
+    let event = event.dyn_ref::<web_sys::MouseEvent>()?;
+    let event = event.unchecked_ref::<Pointed>();
+    Some((event.client_x(), event.client_y()))
+}
 
 /// Which of Ctrl, Cmd, Alt and Shift were held for a click.
 #[must_use]

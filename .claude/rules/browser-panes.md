@@ -56,6 +56,7 @@ something that has one place, and no test sees a second way.
   `data-no-dismiss`.
 - What lies over the page (a dialog, a menu, a toast) is mounted outside of the element with `data-dismiss-layer`. Inside of it, it needs `data-dismissable-layer` or
   `use_register_open_overlay`, or a click on it closes the window behind.
+- A press on a toast is none, although the board under it gets the press. Its place tells (`is_press_on_toast`).
 
 ## Enforcement (self-maintaining)
 

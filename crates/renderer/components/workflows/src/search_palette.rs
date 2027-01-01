@@ -1,6 +1,5 @@
 //! The search over tasks, the backlog, conversations, session events and projects.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -14,9 +13,10 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::asking::use_life;
+use kangentic_ui_common::backdrop_press::use_backdrop_press;
 use kangentic_ui_common::overlays::overlay_entry::use_register_open_overlay;
 use kangentic_ui_common::overlays::overlay_phase::{OverlayVariant, use_overlay_phase};
-use kangentic_ui_common::page::{self, Timeout, WebEvent, use_element_ref};
+use kangentic_ui_common::page::{self, Timeout, use_element_ref};
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::as_sentence;
@@ -449,24 +449,7 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
     });
 
     let has_results = !grouped.flat.is_empty();
-    let backdrop = use_element_ref();
-    let is_backdrop = {
-        let backdrop = backdrop.clone();
-        move |event: &MouseEvent| {
-            let target = event.web().and_then(|event| page::target_node(&event));
-            target.is_some() && target == backdrop.get().map(Into::into)
-        }
-    };
-    let is_press_beside = use_hook(|| Rc::new(Cell::new(false)));
-    let press = {
-        let (is_press_beside, is_backdrop) = (Rc::clone(&is_press_beside), is_backdrop.clone());
-        move |event: MouseEvent| is_press_beside.set(is_backdrop(&event))
-    };
-    let release = move |event: MouseEvent| {
-        if is_press_beside.replace(false) && is_backdrop(&event) {
-            overlay.request_close();
-        }
-    };
+    let press = use_backdrop_press(move || overlay.request_close());
     let card = use_element_ref();
     let animated = card.clone();
     let (backdrop_animation, card_animation) = (overlay.backdrop_class(), overlay.content_class());
@@ -477,10 +460,10 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
     });
     rsx! {
         div {
-            onmounted: move |event| backdrop.keep(&event),
+            onmounted: move |event| press.backdrop.keep(&event),
             class: "fixed inset-0 bg-black/60 z-50 {backdrop_animation}",
-            onmousedown: press,
-            onmouseup: release,
+            onmousedown: press.onmousedown,
+            onmouseup: press.onmouseup,
             onkeydown: on_key,
             "data-testid": "search-palette",
             div {

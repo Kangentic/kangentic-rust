@@ -1,16 +1,16 @@
 //! The frame of the settings panel: `SettingsPanelShell` of `shared.tsx`.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
+use kangentic_ui_common::backdrop_press::use_backdrop_press;
 use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::layout::app_chrome::BESIDE_RAIL_CLASS;
 use kangentic_ui_common::overlays::overlay_entry::use_register_open_overlay;
 use kangentic_ui_common::overlays::overlay_phase::{OverlayVariant, use_overlay_phase};
-use kangentic_ui_common::page::{self, WebEvent as _};
+use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{SEARCH, X};
@@ -38,10 +38,8 @@ pub fn SettingsPanelShell(
     is_searching: bool,
 ) -> Element {
     let overlay = use_overlay_phase(OverlayVariant::Panel, false, move || onclose.call(()));
-    let backdrop = page::use_element_ref();
     let panel = page::use_element_ref();
     let search_input = page::use_element_ref();
-    let is_press_beside = use_hook(|| Rc::new(Cell::new(false)));
     let app = use_stats_accounts_app();
     let status_bar_visible =
         use_store(app.configs.store(), |state| state.config.status_bar_visible);
@@ -83,22 +81,7 @@ pub fn SettingsPanelShell(
         }
     });
 
-    let is_beside = {
-        let backdrop = backdrop.clone();
-        move |event: &MouseEvent| {
-            let target = event.web().and_then(|event| page::target_node(&event));
-            target.is_some() && target == backdrop.get().map(Into::into)
-        }
-    };
-    let press = {
-        let (is_beside, is_press_beside) = (is_beside.clone(), Rc::clone(&is_press_beside));
-        move |event: MouseEvent| is_press_beside.set(is_beside(&event))
-    };
-    let release = move |event: MouseEvent| {
-        if is_press_beside.replace(false) && is_beside(&event) {
-            overlay.request_close();
-        }
-    };
+    let press = use_backdrop_press(move || overlay.request_close());
 
     let bottom = if status_bar_visible {
         "bottom-9"
@@ -112,10 +95,10 @@ pub fn SettingsPanelShell(
         .any(|tab| tab.category() == SettingsTabCategory::Project);
     rsx! {
         div {
-            onmounted: move |event| backdrop.keep(&event),
+            onmounted: move |event| press.backdrop.keep(&event),
             class: "fixed {BESIDE_RAIL_CLASS} right-0 top-10 {bottom} overflow-hidden bg-black/50 z-50 {backdrop_class}",
-            onmousedown: press,
-            onmouseup: release,
+            onmousedown: press.onmousedown,
+            onmouseup: press.onmouseup,
             div {
                 onmounted: move |event| panel.keep(&event),
                 class: "absolute left-2 top-2 bottom-2 w-max min-w-[720px] max-w-[calc(100%-1rem)] overflow-hidden rounded-xl bg-surface-raised border border-edge shadow-2xl flex flex-col {content_class}",

@@ -4,6 +4,7 @@
 use serde_json::json;
 
 use crate::board::{set_light_dismiss, wait_for_sessions};
+use crate::expect::expect;
 use crate::light_dismiss::{
     DOWN, UP, clean_click, expect_still_open, open_window, poll_windows, send, windows,
 };
@@ -45,6 +46,10 @@ pub const FILE: File = File::free(&[
     (
         "window light-dismiss (click-outside-to-close) > drag-release on empty board (> 4px) does NOT dismiss the window",
         drag_on_the_board,
+    ),
+    (
+        "window light-dismiss (click-outside-to-close) > a click on a toast's text over the empty board does NOT dismiss",
+        text_of_a_toast,
     ),
     (
         "window light-dismiss (click-outside-to-close) > a press is a click up to 4px of straight travel and a drag past it, however the pointer got there",
@@ -227,6 +232,38 @@ fn drag_on_the_board() {
     let page = open_alpha();
     send(&page, BOARD, &[DOWN, ("pointerup", 210, 700, 1)]);
     expect_still_open(&page, 1, "Task Beta");
+}
+
+/// The notice lets the press through, so the board gets it. Only the place tells that the user pressed a notice.
+fn text_of_a_toast() {
+    let page = open_alpha();
+    page.evaluate(
+        "() => {
+          window.__zustandStores.toast.getState().addToast({
+            title: 'Update ready', message: 'Version 9.9.9 is ready.', persistent: true,
+          });
+        }",
+    );
+    let text = page.get_by_test_id("toast-body");
+    expect(&text).to_be_visible();
+    let on_text = text.evaluate(
+        "(element) => {
+          const box = element.getBoundingClientRect();
+          return [Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)];
+        }",
+    );
+    let (x, y): (i32, i32) = serde_json::from_value(on_text).expect("two numbers");
+    send(
+        &page,
+        BOARD,
+        &[("pointerdown", x, y, 1), ("pointerup", x, y, 1)],
+    );
+    expect_still_open(&page, 1, "Task Beta");
+
+    // Clear of the notice the same column closes it.
+    clean_click(&page, BOARD);
+    poll_windows(&page, 0);
+    expect(&text).to_be_visible();
 }
 
 fn click_or_drag() {

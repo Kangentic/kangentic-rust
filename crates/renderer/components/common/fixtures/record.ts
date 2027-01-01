@@ -30,24 +30,11 @@ import { chunkLoadError } from './record/chunk-load-error';
 import markdownEditing from './record/markdown-editing';
 import { contextMenuPlacement } from './record/context-menu-placement';
 import { markdownInputs, markdownMarkup, markdownNodes, markupInputs, urlInputs, urlTransform } from './record/markdown';
+import { pieces } from './record/pieces';
 import { qrInputs, qrPixels } from './record/qr';
 import { virtualInputs, virtualRows } from './record/virtual-rows';
 // Its inputs come from a row of random numbers that other recordings there share. Last, because it makes a page.
 import { tabFocusEntry } from '../../../utils/text/fixtures/record/screen-state';
-
-const ENTITIES: Record<string, string> = { '&quot;': '"', '&#x27;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
-const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
-
-/** The markup as a list of tags and texts. The order of attributes and extra spaces in a class say nothing. */
-const pieces = (html: string): string[] => (html.match(/<[^>]*>|[^<]+/g) ?? []).flatMap((piece) => {
-  if (!piece.startsWith('<')) return [plain(piece)];
-  if (/^<\/(path|rect|circle|line|polyline|polygon|ellipse|input|img|br|col)>$/.test(piece)) return [];
-  const name = /^<\/?[\w-]+/.exec(piece)?.[0] ?? '';
-  const attributes = [...piece.matchAll(/([\w:-]+)="([^"]*)"/g)]
-    .map(([, key, value]) => `${key}=${key === 'class' ? plain(value).split(/\s+/).filter(Boolean).join(' ') : plain(value)}`)
-    .sort();
-  return [[name, ...attributes].join(' | ')];
-});
 
 // `createElement` cannot tell which value a generic component is for.
 const generic = <Props>(component: unknown) => component as FunctionComponent<Props>;

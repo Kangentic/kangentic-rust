@@ -22,7 +22,6 @@ sources = [
     "src/renderer/components/dialogs/task-detail/CommandPalettePopover.tsx",
     "src/renderer/components/dialogs/task-detail/CommandSearchList.tsx",
     "src/renderer/components/dialogs/task-detail/HandoffTimeline.tsx",
-    "src/renderer/components/dialogs/task-detail/ImagePreviewOverlay.tsx",
     "src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx",
     "src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx",
     "src/renderer/components/dialogs/task-detail/TaskDetailEditForm.tsx",

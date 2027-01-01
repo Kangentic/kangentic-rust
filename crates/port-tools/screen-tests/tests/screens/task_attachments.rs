@@ -1,7 +1,7 @@
 //! The form for a new task: the files that a user pastes or drops into it, and how it closes. It asks before it throws away what somebody wrote.
 use serde_json::{Value, json};
 
-use crate::app::{create_project, launch_page, run_id};
+use crate::app::{create_project, launch_page, run_id, settle_frames};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
 use crate::page::Page;
@@ -41,7 +41,7 @@ pub const FILE: File = File::free(&[
         escape_when_clean,
     ),
     (
-        "Escape Key Protection > backdrop click on dirty form routes through onCloseRequest and shows discard confirm (not close)",
+        "Escape Key Protection > backdrop click on dirty form shows the discard confirm, and a drag from the form onto the backdrop does not",
         backdrop_when_dirty,
     ),
     (
@@ -109,17 +109,22 @@ impl Form {
         );
     }
 
-    /// Clicks beside the form, which is on the layer behind it.
+    /// A place beside the form, which is on the layer behind it.
     #[track_caller]
-    fn click_backdrop(&self) {
+    fn backdrop(&self) -> (f64, f64) {
         let middle = self.title.evaluate(
             "(element) => {
               const box = element.closest('.shadow-2xl').getBoundingClientRect();
               return box.top + box.height / 2;
             }",
         );
-        self.page
-            .mouse_click(20.0, middle.as_f64().expect("the form has a place"));
+        (20.0, middle.as_f64().expect("the form has a place"))
+    }
+
+    #[track_caller]
+    fn click_backdrop(&self) {
+        let (x, y) = self.backdrop();
+        self.page.mouse_click(x, y);
     }
 
     /// Presses a key four times. The focus may never leave the question for the form behind it.
@@ -314,6 +319,17 @@ fn escape_when_clean() {
 fn backdrop_when_dirty() {
     let form = Form::open();
     form.title.fill("Backdrop test task");
+    // Who marks text and lets go beside the form has not clicked there. A wrong close would ask as the button comes up. The click after it
+    // is at the same place, so it shows that the drag did end on the backdrop.
+    let (from_x, from_y) = form.title.bounding_box().middle();
+    let (x, y) = form.backdrop();
+    form.page.mouse_move(from_x, from_y);
+    form.page.mouse_down();
+    form.page.mouse_move_in(x, y, 5);
+    form.page.mouse_up();
+    settle_frames(&form.page, 2);
+    assert_eq!(form.question.count(), 0, "the drag asked");
+
     form.click_backdrop();
     expect(&form.question).to_be_visible();
     expect(&form.title).to_be_visible();

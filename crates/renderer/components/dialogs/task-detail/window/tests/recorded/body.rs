@@ -11,7 +11,6 @@ use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_task_detail::elsewhere::DesignerState;
 use kangentic_ui_task_detail::task_detail_body::handoff_timeline::HandoffTimeline;
-use kangentic_ui_task_detail::task_detail_body::image_preview_overlay::ImagePreviewOverlay;
 use kangentic_ui_task_detail::task_detail_body::queued_placeholder::QueuedPlaceholder;
 use kangentic_ui_task_detail::task_detail_body::{PendingAction, TaskDetailBody};
 use kangentic_ui_task_detail::task_detail_header::artifacts_header_button::{
@@ -54,9 +53,6 @@ fn Small(with: Value) -> Element {
         },
         "handoffs" => rsx! {
             HandoffTimeline { task_id: text(&with["taskId"]).unwrap() }
-        },
-        "picture" => rsx! {
-            ImagePreviewOverlay { url: "data:image/png;base64,AA", filename: "shot.png", onclose: closed }
         },
         "button" => {
             let designer_state = with["designerState"].as_str().map(|state| match state {
