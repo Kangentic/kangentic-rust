@@ -4,7 +4,9 @@ use indexmap::IndexSet;
 use kangentic_agent_common::Platform;
 use kangentic_db_repositories::{RepositoryError, TaskRepository};
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::utils::{SLUG_LENGTH, compute_auto_branch_name, slugify};
+use kangentic_shared_domain::utils::{
+    SLUG_LENGTH, compute_auto_branch_name, has_auto_branch_shape, slugify,
+};
 use kangentic_shared_types::Task;
 
 use crate::worktree::worktree_folder::{worktree_folder_from_path, worktree_folder_under_root};
@@ -37,6 +39,28 @@ pub fn task_worktree_path_for(task: &Task, project_path: &str, platform: Platfor
 #[must_use]
 pub fn number_taken_folder_for(task: &Task) -> String {
     format!("{}-{}", task.display_id, js::first_units(&task.id, 8))
+}
+
+/// `isKangenticWorktreeFolder(folderName)`: whether the app gives a task's worktree such a name. It is
+/// `<number>`, `<number>-<id>`, or the older `<title>-<id>`, where a branch named by hand kept its capitals.
+///
+/// The cleanup moves away only what has such a name, or is no checkout. So a new kind of name joins here, and a
+/// looser [`has_auto_branch_shape`] makes it move more. That one wants a letter in the id, or somebody's
+/// `spike-20261230` would count as the app's. The 2% of older folders whose id is all digits count as somebody's.
+#[must_use]
+pub fn is_kangentic_worktree_folder(folder_name: &str) -> bool {
+    let (number, id) = folder_name
+        .split_once('-')
+        .map_or((folder_name, None), |(number, id)| (number, Some(id)));
+    let is_hex = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
+    let is_numbered = !number.is_empty()
+        && number.bytes().all(|byte| byte.is_ascii_digit())
+        && id.is_none_or(|id| id.len() == 8 && id.bytes().all(is_hex));
+    is_numbered
+        || folder_name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            && has_auto_branch_shape(folder_name)
 }
 
 /// `prepareWorktreeFolder(task, tasks, projectPath)`: pins the folder an older version gave the task, which
@@ -135,6 +159,16 @@ mod tests {
                     "candidates": candidate_worktree_paths_for(&task, &project, platform),
                 }));
             }
+        }
+    }
+
+    #[test]
+    fn knows_the_names_the_app_gives_a_worktree() {
+        for case in load(
+            env!("CARGO_MANIFEST_DIR"),
+            "newer/is-kangentic-worktree-folder",
+        ) {
+            case.assert_returns(&is_kangentic_worktree_folder(&case.argument::<String>(0)));
         }
     }
 

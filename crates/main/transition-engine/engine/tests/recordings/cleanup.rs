@@ -5,7 +5,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::join_all;
-use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
@@ -26,8 +25,9 @@ use crate::harness::{Written, wait_for};
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct FactsScenario {
+    #[serde(default)]
     tasks: Vec<Task>,
-    marks: IndexMap<String, Value>,
+    asks: Vec<String>,
     orphans: Vec<String>,
     listing: Option<String>,
     #[serde(default)]
@@ -36,7 +36,8 @@ struct FactsScenario {
 
 #[test]
 fn orphaned_worktrees_are_told_apart() {
-    for case in cases("orphan-worktree-facts") {
+    let written = Written::listen();
+    for case in cases("newer/orphan-worktree-facts") {
         let scenario: FactsScenario = case.argument(0);
         let world = World::with_rows(&[]);
         world.disk.add_files(case.files());
@@ -45,23 +46,38 @@ fn orphaned_worktrees_are_told_apart() {
         let (worktrees, git) = (FakeWorktrees(Rc::clone(&world)), FakeGit(Rc::clone(&world)));
         let disk = world.session_disk();
         let mut facts = OrphanWorktreeFacts::new(&worktrees, &git, &disk, PROJECT, &scenario.tasks);
+        let asked_of_git = || -> Vec<String> {
+            let asked = world.log.take();
+            let words = asked.iter().map(|entry| {
+                let words: Vec<String> = serde_json::from_value(entry.clone()).unwrap();
+                words[1..].join(" ")
+            });
+            words.collect()
+        };
         let answer = wait_for(async {
             let mut keeps = Vec::new();
-            for name in scenario.marks.keys() {
+            for name in &scenario.asks {
                 let folder = format!("{PROJECT}/.kangentic/worktrees/{name}");
-                keeps.push(facts.keeps_for_mark(&folder, name).await);
+                let kept_for = if facts.keeps_for_mark(&folder, name).await {
+                    Some("mark")
+                } else {
+                    let is_foreign = facts.keeps_foreign_worktree(&folder, name).await;
+                    is_foreign.then_some("foreign")
+                };
+                keeps.push(kept_for);
             }
+            let for_the_sweep = asked_of_git();
+            let told = written.take();
             let counts = facts.refusal_counts(&scenario.orphans).await;
-            json!({ "keeps": keeps, "kept": facts.kept_for_mark_count(), "counts": counts, "asked": ["worktree list --porcelain"] })
+            let all = [for_the_sweep.clone(), asked_of_git()].concat();
+            json!({
+                "keeps": keeps, "kept": facts.kept_count(), "told": told,
+                "gitForTheSweep": for_the_sweep, "counts": counts, "git": all,
+            })
         });
         case.assert_returns(&answer);
-        assert_eq!(
-            world.log.take(),
-            [json!(["git", "worktree", "list", "--porcelain"])]
-        );
     }
 }
-
 #[test]
 fn processes_of_finished_tasks_are_looked_for_once() {
     for case in cases("left-process-sweeps") {

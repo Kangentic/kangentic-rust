@@ -59,6 +59,8 @@ pub struct MemoryDisk {
     links: Mutex<HashSet<String>>,
     /// Folders whose times cannot be read.
     unreadable: Mutex<HashSet<String>>,
+    /// Paths the system lets nobody ask about.
+    forbidden: Mutex<HashSet<String>>,
 }
 
 impl MemoryDisk {
@@ -81,6 +83,18 @@ impl MemoryDisk {
 
     pub fn refuse_stat(&self, path: &str) {
         self.unreadable.lock().unwrap().insert(path.to_owned());
+    }
+
+    /// `link_stat` and `real_path` of it fail as they do without the right to look.
+    pub fn forbid(&self, path: &str) {
+        self.forbidden.lock().unwrap().insert(path.to_owned());
+    }
+
+    fn check_allowed(&self, path: &str) -> io::Result<()> {
+        if self.forbidden.lock().unwrap().contains(path) {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        Ok(())
     }
 
     pub fn delete(&self, path: &str) {
@@ -128,6 +142,7 @@ impl Files for MemoryDisk {
         self.link_stat(path)
     }
     fn link_stat(&self, path: &str) -> io::Result<FileStat> {
+        self.check_allowed(path)?;
         let modified_ms = self.folders.lock().unwrap().get(path).copied().unwrap_or(0);
         Ok(FileStat {
             kind: if self.links.lock().unwrap().contains(path) {
@@ -156,6 +171,7 @@ impl Files for MemoryDisk {
         Ok(names)
     }
     fn real_path(&self, path: &str) -> io::Result<String> {
+        self.check_allowed(path)?;
         self.kind_of(path).ok_or(ErrorKind::NotFound)?;
         Ok(path.to_owned())
     }
