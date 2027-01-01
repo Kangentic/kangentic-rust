@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTargets, SshCliPlace, WslCliPlace, WslShellSpec, WslTags,
 };
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts, WslDistros};

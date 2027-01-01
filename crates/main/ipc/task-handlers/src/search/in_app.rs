@@ -3,13 +3,15 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use kangentic_agent_common::agent::answer_session::OnAnswerEvent;
-use kangentic_agent_common::agent::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::prompt::answer_session::OnAnswerEvent;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_config::outside::Later;
-use kangentic_git_worktrees::search_core::{SearchError, SearchEverythingInput, SearchParts};
-use kangentic_retrieval_index::answer_run::{
+use kangentic_git_worktrees::state::search_core::{
+    SearchError, SearchEverythingInput, SearchParts,
+};
+use kangentic_retrieval_index::answer::answer_run::{
     AnswerRun, AnswerRunError, AnswerRunFor, AnswerRuns, NoAnswerRun,
 };
 use kangentic_retrieval_index::retrieval_service::{RebuildError, RetrievalService};

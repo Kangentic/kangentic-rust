@@ -2,8 +2,8 @@
 //! skipped and nothing looks for news.
 
 use kangentic_core_link::Follower;
-use kangentic_diagnostics::host_memory::{HostMemoryOptions, LowMemorySpells};
-use kangentic_diagnostics::process_list::ProcessesOfTheApp;
+use kangentic_diagnostics::memory::host_memory::{HostMemoryOptions, LowMemorySpells};
+use kangentic_diagnostics::memory::process_list::ProcessesOfTheApp;
 use kangentic_shared_types::{CrashNoticeKind, CrashRecordKind, UpdatePhase, ipc};
 use kangentic_window_api::messages::own::CrashReport;
 use kangentic_window_api::messages::{announcements, crash_notice, gpu_health, language, updater};

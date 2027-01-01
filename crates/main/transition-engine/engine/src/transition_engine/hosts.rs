@@ -4,8 +4,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, CliTargets};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, CliTargets};
 use kangentic_agent_launch::launch::RemoteFileDeclaration;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
@@ -13,11 +13,11 @@ use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::{ErrorKind, HostError};
-use kangentic_remote_hosts::host_attachments::with_attachments_on_host;
-use kangentic_remote_hosts::host_file_sync::{HostFileSync, HostFileSyncs};
-use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
-use kangentic_remote_hosts::remote_launch::{
+use kangentic_remote_hosts::files::host_attachments::with_attachments_on_host;
+use kangentic_remote_hosts::files::host_file_sync::{HostFileSync, HostFileSyncs};
+use kangentic_remote_hosts::files::host_script::{HostScriptRunner, host_script_runner};
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::sessions::remote_launch::{
     self, LocalCli, RemoteLaunch, RemoteLaunchResolver, SpawnCliInput, resolve_spawn_cli,
     target_of_cli,
 };

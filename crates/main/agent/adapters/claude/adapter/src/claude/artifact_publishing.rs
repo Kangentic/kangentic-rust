@@ -19,7 +19,7 @@ use serde_json::{Map, Value, json};
 use super::design_canvas::{
     DESIGN_CANVAS_INDEX, DESIGN_TYPE_URL, DESIGN_UPLOAD_BYTES, design_canvas_files,
 };
-use super::hook_manager::CLAUDE_ARTIFACT_PUBLISH_TOOL;
+use super::launch::hook_manager::CLAUDE_ARTIFACT_PUBLISH_TOOL;
 
 const MEGABYTE: u64 = 1024 * 1024;
 /// What one call takes for a page.

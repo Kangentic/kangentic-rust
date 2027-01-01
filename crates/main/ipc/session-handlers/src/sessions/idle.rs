@@ -8,7 +8,7 @@ use kangentic_shared_domain::sessions::{
     is_command_terminal_session, is_design_agent_session, is_shell_pane_session,
 };
 use kangentic_shared_types::{Number, Session, SuspendedBy, ipc};
-use kangentic_workflows::service_app::PauseOutcome;
+use kangentic_workflows::service::service_app::PauseOutcome;
 use serde_json::json;
 
 use super::AppSessions;

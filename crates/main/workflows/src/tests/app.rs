@@ -46,7 +46,7 @@ use crate::app::{
     Sessions,
 };
 use crate::error::Result;
-use crate::turn_app::{PhoneTaskNotice, TaskNotice};
+use crate::turn::turn_app::{PhoneTaskNotice, TaskNotice};
 use crate::{SessionRefresh, WorkflowError, Workflows};
 
 const NOW: &str = "2026-12-23T09:08:07.654Z";
@@ -1113,7 +1113,7 @@ impl TestApp {
     }
 
     pub(super) fn has_folder(&self, path: &str) -> bool {
-        crate::agent_app::Folders::exists(&*self.folders, path)
+        crate::agent::agent_app::Folders::exists(&*self.folders, path)
     }
 
     /// Waits for an answer while everything else goes on.

@@ -12,7 +12,7 @@ use kangentic_db_repositories::RepositoryError;
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_git_worktrees::error::caught as caught_of_git;
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_workflows::WorkflowError;
 
 use super::ContextError;
@@ -91,7 +91,7 @@ fn refused(message: &str) -> Caught {
 mod tests {
     use std::rc::Rc;
 
-    use kangentic_retrieval_index::calls::WorkerFailure;
+    use kangentic_retrieval_index::worker::calls::WorkerFailure;
 
     use super::*;
 

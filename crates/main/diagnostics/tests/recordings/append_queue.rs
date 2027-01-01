@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::files::{Files as _, SystemFiles};
-use kangentic_diagnostics::append_queue::AppendQueue;
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
 use tokio::runtime::Runtime;
 
 use crate::memory::MemoryFiles;

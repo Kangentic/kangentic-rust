@@ -5,7 +5,9 @@ use std::io;
 use std::sync::LazyLock;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{
+    CliPlace, cli_path_for_target, place_from_stored,
+};
 use kangentic_agent_common::files::{Files, is_not_found};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_types::{SessionIdStoreEvidence, StoredCliTarget};

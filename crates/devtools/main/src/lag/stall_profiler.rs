@@ -13,7 +13,9 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::{DELAY_RESOLUTION_MS, LagMonitor, SPIKE_THRESHOLD_MS};
+use kangentic_diagnostics::lag::event_loop_lag::{
+    DELAY_RESOLUTION_MS, LagMonitor, SPIKE_THRESHOLD_MS,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};

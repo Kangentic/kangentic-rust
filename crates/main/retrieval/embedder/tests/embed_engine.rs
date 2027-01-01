@@ -17,17 +17,19 @@ use kangentic_retrieval_embedder::embedder::{
     RECORD_PROGRESS_INTERVAL, SentenceModel, WorkerEmbedStore, compute_embed_sleep_ms,
 };
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use kangentic_retrieval_index::retrieval_service::{
     EmbedEngine as _, EmbeddingModels, OnDownloadProgress,
 };
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::vec::load_vec_extension;
+use kangentic_retrieval_index::store::write_budget::SystemWorkClock;
 use kangentic_retrieval_index::store::{EmbeddingWrite, RetrievalStore};
 use kangentic_retrieval_index::types::{
     ChunkInput, CorpusDocumentRef, EmbedError, EmbedOptions, Embedded, Embedder, StoredChunk,
 };
-use kangentic_retrieval_index::vec::load_vec_extension;
-use kangentic_retrieval_index::write_budget::SystemWorkClock;
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_content::retrieval::embedding_models::{
     EmbeddingDtype, EmbeddingModelDef, EmbeddingPooling,
 };

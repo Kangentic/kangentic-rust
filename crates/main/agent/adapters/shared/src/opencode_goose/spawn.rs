@@ -4,13 +4,13 @@ use std::io;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_run_directory::{
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_print::{CliPrintError, CliRuns};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, CliTargets, ReadEnvironment};
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::prompt::answer_run_directory::{
     AnswerDirectories, AnswerDirectoryError,
 };
-use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
-use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ReadEnvironment};
-use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::paths::quote_multiline_arg;
 use kangentic_agent_launch::answer::AnswerStreamEvent;

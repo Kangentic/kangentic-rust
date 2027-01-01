@@ -7,8 +7,8 @@ sources:
   - resource: crates/main/automations/src/automation_agent.rs
   - resource: crates/shared/content/src/retrieval/answer_agent.rs
     title: automation_agent_choice, automation_agent_ready, naming_agent_ready
-  - resource: crates/main/automations/src/condition_check.rs
-  - resource: crates/main/workflows/src/step.rs
+  - resource: crates/main/automations/src/conditions/condition_check.rs
+  - resource: crates/main/workflows/src/turn/step.rs
 ---
 # Automation agent
 
@@ -17,7 +17,7 @@ headless job (`AutomationAgentJob` in `crates/main/automations/src/automation_ag
 
 - `check`: answering a column automation's Agent evaluation Condition (see
   [Condition and Frequency](triggers.md#condition-and-frequency)), and judging whether a workflow
-  task's step is done (`crates/main/workflows/src/step.rs`).
+  task's step is done (`crates/main/workflows/src/turn/step.rs`).
 - `naming`: suggesting a task title and naming a Command Terminal from its first prompt (see
   [Auto-name](../../integrations/agents/auto-name.md)).
 - `drafting`: a commit message or a pull request description (see
@@ -61,7 +61,7 @@ retries it on its recovery's schedule (see
 ## The workflow step's asks
 
 Before any ask, a reply whose last line is `Needs owner: <question>` waits on the owner. It is
-matched in code (`crates/main/workflows/src/needs_owner.rs`), so no check runs and none can overrule it.
+matched in code (`crates/main/workflows/src/turn/needs_owner.rs`), so no check runs and none can overrule it.
 
 The first ask is `workflow_step_condition`: is the step done, with the agent not waiting on the user.
 It is the wording measured on 2026-10-04, and only its yes moves the task. A yes still moves

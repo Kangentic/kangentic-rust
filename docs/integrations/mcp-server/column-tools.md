@@ -4,13 +4,13 @@ title: Column tools
 description: "Reading and editing board columns over MCP: list_columns and get_column_detail output, update_column and create_column parameters (autoSpawn, session track, planApproval, the first message and its Condition, model and effort overrides), the cross-project no-reconcile rule, and what delete_column refuses."
 tags: [mcp, columns, board]
 sources:
-  - resource: crates/main/agent/mcp-http/src/task_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/task_tools.rs
     title: Column tool registrations
   - resource: crates/main/agent/commands/src/columns.rs
-  - resource: crates/main/agent/commands/src/inventory.rs
-  - resource: crates/main/agent/commands/src/column_detail.rs
-  - resource: crates/main/agent/commands/src/column_enums.rs
-  - resource: crates/main/agent/commands/src/column_resolver.rs
+  - resource: crates/main/agent/commands/src/board/inventory.rs
+  - resource: crates/main/agent/commands/src/columns/column_detail.rs
+  - resource: crates/main/agent/commands/src/columns/column_enums.rs
+  - resource: crates/main/agent/commands/src/columns/column_resolver.rs
 ---
 # Column tools
 

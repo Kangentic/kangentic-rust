@@ -5,14 +5,14 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_config::databases::{DatabaseConnection, Databases as AppDatabases, OpenError};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_git_core::Git;
-use kangentic_git_core::worktree_head::WorktreeWork;
+use kangentic_git_core::worktree::worktree_head::WorktreeWork;
 use rusqlite::Connection;
 
 use crate::WorkflowError;
 use crate::app::{Database, Databases};
-use crate::engine_app::Fetches;
+use crate::engine::engine_app::Fetches;
 use crate::error::Result;
-use crate::turn_app::Branches;
+use crate::turn::turn_app::Branches;
 
 fn held(connection: DatabaseConnection) -> Database {
     let handle = connection.handle();

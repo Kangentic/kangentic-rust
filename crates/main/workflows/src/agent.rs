@@ -1,6 +1,10 @@
 //! A workflow's own agent, which plans it and answers for it: `workflow-agent.ts`.
 
 mod access;
+pub mod agent_app;
+pub(super) mod agent_effort;
+pub(super) mod agent_prompt;
+pub(super) mod agent_record;
 mod events;
 mod start;
 
@@ -19,7 +23,7 @@ use kangentic_shared_types::{
 };
 
 use crate::error::{Result, WorkflowError};
-use crate::home::given;
+use crate::service::home::given;
 use crate::workflows::Workflows;
 
 pub use access::{ProjectAccess, ProjectAccessWhen, ReadableProject};

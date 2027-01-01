@@ -1,11 +1,19 @@
 //! The commands that change tasks: `task-commands.ts`.
 
+pub(super) mod attachments;
 mod create;
 mod delete;
 mod description;
+pub(super) mod label_and_priority;
 mod links;
 mod moves;
 mod other_project;
+pub(super) mod running_work_guard;
+pub(super) mod task_edit_note;
+pub(super) mod task_knowledge_lines;
+pub(super) mod task_ordering;
+pub(super) mod task_report;
+pub(super) mod task_resolver;
 mod update;
 
 use kangentic_db_repositories::TaskRepository;
@@ -16,7 +24,7 @@ use serde_json::Value;
 use crate::app::PullRequestLookup;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
-use crate::task_resolver::resolve_task;
+use crate::tasks::task_resolver::resolve_task;
 
 pub(crate) use create::create_task;
 pub(crate) use delete::{delete_task, remove_attachment};

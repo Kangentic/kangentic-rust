@@ -16,30 +16,32 @@ use kangentic_database::SystemStamps;
 use kangentic_design_serve::DesignServes;
 use kangentic_git_worktrees::worktrees::Worktrees;
 use kangentic_ipc_handlers::attachments::{AttachmentOpener, SystemAttachmentOpener};
-use kangentic_ipc_handlers::auto_spawn_reconcile::AutoSpawnReconcile;
 use kangentic_ipc_handlers::backlog::outside::{AgentStarts, IssueServers, SettingsWithSources};
 use kangentic_ipc_handlers::backlog::{BacklogMessages, ImportParts, Promotions};
 use kangentic_ipc_handlers::board::BoardMessages;
-use kangentic_ipc_handlers::git_stats_capture::{GitStatsCapture, GitStatsParts};
 use kangentic_ipc_handlers::register_all::messages::BoardConnections;
-use kangentic_ipc_handlers::send_to_renderer::PushLog;
-use kangentic_ipc_handlers::session_metrics::{SessionMetrics, SessionMetricsParts};
-use kangentic_ipc_handlers::session_reconcile::{SessionReconcile, SessionReconcileParts};
-use kangentic_ipc_handlers::strategy_propagation::StrategyPropagation;
-use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_ipc_handlers::task_runtime_override::TaskSettings;
-use kangentic_ipc_helpers::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_helpers::leftover_process_reports::{
+use kangentic_ipc_handlers::register_all::send_to_renderer::PushLog;
+use kangentic_ipc_handlers::sessions::auto_spawn_reconcile::AutoSpawnReconcile;
+use kangentic_ipc_handlers::sessions::session_metrics::{SessionMetrics, SessionMetricsParts};
+use kangentic_ipc_handlers::sessions::session_reconcile::{
+    SessionReconcile, SessionReconcileParts,
+};
+use kangentic_ipc_handlers::tasks::git_stats_capture::{GitStatsCapture, GitStatsParts};
+use kangentic_ipc_handlers::tasks::strategy_propagation::StrategyPropagation;
+use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_ipc_handlers::tasks::task_runtime_override::TaskSettings;
+use kangentic_ipc_helpers::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_helpers::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
-use kangentic_ipc_helpers::open_path::PathOpener;
-use kangentic_ipc_helpers::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
-use kangentic_ipc_helpers::task_delete::TaskDeletion;
-use kangentic_ipc_helpers::task_git::TaskGit;
-use kangentic_ipc_helpers::task_windows::TaskWindows;
-use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_ipc_helpers::cleanup::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
+use kangentic_ipc_helpers::cleanup::task_delete::TaskDeletion;
+use kangentic_ipc_helpers::files::open_path::PathOpener;
+use kangentic_ipc_helpers::tasks::task_windows::TaskWindows;
+use kangentic_ipc_helpers::worktrees::task_git::TaskGit;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use kangentic_workflows::AgentEfforts;
 use serde_json::Value;
 

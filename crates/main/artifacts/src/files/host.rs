@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_transfer::{
+use kangentic_remote_hosts::files::host_transfer::{
     HOST_TRANSFER_ERROR_NAME, HostCommandAccess, HostFileRead, copy_host_file, read_host_bytes,
     read_host_range, write_host_bytes, write_host_file_from,
 };

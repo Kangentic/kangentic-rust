@@ -27,15 +27,15 @@ use kangentic_app_access::{
 use kangentic_boards_shared::error::{BoardError, DefectKind};
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::TaskRepository;
-use kangentic_diagnostics::project_log::current_project_log;
+use kangentic_diagnostics::logs::project_log::current_project_log;
 use kangentic_git_core::Git;
 use kangentic_git_core::error::PlainError;
-use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
+use kangentic_git_core::process::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_worktrees::disk::DiskError;
+use kangentic_git_worktrees::removal::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
-use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_port_fixtures::load;

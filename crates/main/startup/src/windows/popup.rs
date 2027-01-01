@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use kangentic_analytics::analytics::renderer_classification::RendererClassification;
-use kangentic_browser_sessions::sign_in_refusal::{
+use kangentic_browser_sessions::pane::sign_in_refusal::{
     EmbeddedSignInRefusal, detect_embedded_sign_in_refusal,
 };
 use kangentic_shared_domain::browser::{EMBEDDED_BROWSER_SCHEMES, is_allowed_external_url};

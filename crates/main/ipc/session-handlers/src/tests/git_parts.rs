@@ -7,7 +7,7 @@ use std::rc::Rc;
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_agent_common::shared::abort_utils::AbortError;
-use kangentic_git_core::git_detector::GitInfo;
+use kangentic_git_core::process::git_detector::GitInfo;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_shared_types::{GitBranchChoice, GitResolveRefResult};
 use serde_json::json;

@@ -4,13 +4,15 @@ use std::fmt;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions, DetectionServices,
 };
-use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, PromptVia, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, cli_path_for_target};
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript};
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::cli::cli_print::{
+    CliRuns, CliStart, PromptVia, RunCliPrintOptions,
+};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, cli_path_for_target};
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookScript};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     prepare_wsl_hook_transport, wsl_hook_event_command,
 };
 use kangentic_agent_common::shared::paths::{
@@ -584,7 +586,7 @@ pub fn aider_answer_usage(stdout: &str) -> Option<AgentCallUsage> {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_agent_common::agent::cli_target::WslCliPlace;
+    use kangentic_agent_common::agent::cli::cli_target::WslCliPlace;
 
     use super::*;
 

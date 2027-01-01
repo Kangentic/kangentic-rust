@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
-use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript, HookShell};
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookScript, HookShell};
 use kangentic_agent_common::process::{ChildEvent, ExitStatus};
 use kangentic_agent_copilot::copilot::*;
 use kangentic_agent_copilot::{AnswerOptions, Retrieval, SpawnCommandOptions};

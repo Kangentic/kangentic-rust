@@ -29,10 +29,10 @@ use self::input::{
 use crate::commands::COMMANDS;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
-use crate::label_and_priority::keep_label_colors;
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::running_work_guard::{
+use crate::tasks::label_and_priority::keep_label_colors;
+use crate::tasks::running_work_guard::{
     RunningWorkTeardown, approve_running_work, counted, needs_running_work_check,
     refuse_unapproved_reset,
 };

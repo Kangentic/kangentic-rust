@@ -1,4 +1,4 @@
-//! Tries [`kangentic_artifacts::browser`] on real browser panes, in one small window that never takes the keyboard. Run it by
+//! Tries [`kangentic_artifacts::page::browser`] on real browser panes, in one small window that never takes the keyboard. Run it by
 //! hand, as `chromium_pane_check` says. It takes under a minute:
 //!
 //! ```text

@@ -8,15 +8,15 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use jiff::Timestamp;
-use kangentic_accounts::accounts::SpawnAccounts;
-use kangentic_accounts::background_stop::stop_background_session_on_account;
 use kangentic_accounts::error::AccountError;
-use kangentic_accounts::folder::{
+use kangentic_accounts::homes::folder::{
     AccountFolderProblem, AccountFolderProblemCode, AccountFolderReport, AccountFolders,
     FolderDisk, FolderError, FolderHost, ProvisionInput,
 };
-use kangentic_accounts::inherited_home::{DefaultHomeOrigin, InheritedHomes};
+use kangentic_accounts::homes::inherited_home::{DefaultHomeOrigin, InheritedHomes};
 use kangentic_accounts::report::AccountReports;
+use kangentic_accounts::service::accounts::SpawnAccounts;
+use kangentic_accounts::service::background_stop::stop_background_session_on_account;
 use kangentic_accounts::service::{
     AccountAdapter, AccountService, AccountServiceHost, DoubtCause, PlanOutcome, ResolvedAccount,
     SpawnRequest, SpawnResume, conversation_account_of, note_launch_not_signed_in,

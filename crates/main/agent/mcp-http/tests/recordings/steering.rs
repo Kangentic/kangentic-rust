@@ -8,22 +8,22 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_mcp_http::agent_sessions::{AgentSessions, SessionChange};
-use kangentic_agent_mcp_http::caller_task::CallerSessions;
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::session_send::{
+use kangentic_agent_mcp_http::request::caller_task::CallerSessions;
+use kangentic_agent_mcp_http::tools::agent_sessions::{AgentSessions, SessionChange};
+use kangentic_agent_mcp_http::tools::session_send::{
     DeliverWhen, MessagePaste, SendLimits, SendOutcome, SendRequest, SessionSends,
 };
-use kangentic_agent_mcp_http::steering_tools::{
+use kangentic_agent_mcp_http::tools::steering_tools::{
     self, DesignAgent, DesignPaste, HeldMessages, PasteDesign, ResumeEnd, ResumeOutcome,
     ResumeRefusal, ResumeRequest, SteeringTools, TaskResumes, held_message_reply,
     resume_task_reply,
 };
-use kangentic_agent_mcp_http::turn_wait::{
+use kangentic_agent_mcp_http::tools::turn_wait::{
     TurnTarget, TurnWaitOptions, TurnWaitOutcome, TurnWaitResult, clamp_turn_wait_timeout,
     wait_for_turn_end,
 };
-use kangentic_agent_mcp_http::turn_wait_tools::{self, describe_turn_wait};
+use kangentic_agent_mcp_http::tools::turn_wait_tools::{self, describe_turn_wait};
 use kangentic_agent_mcp_http::{ToolError, Toolbox};
 
 use kangentic_artifacts::artifacts::design_agent::send::DesignSend;
@@ -720,7 +720,7 @@ fn sent_messages(world: &World) -> Option<Vec<Value>> {
         })?;
         rows.collect()
     };
-    let app: &dyn kangentic_agent_mcp_http::project_resolver::ToolApp = &world.app;
+    let app: &dyn kangentic_agent_mcp_http::request::project_resolver::ToolApp = &world.app;
     app.with_project_database(OWN, &mut |connection| rows = read(connection).ok())
         .unwrap();
     rows.map(|mut rows| rows.split_off(rows.len().saturating_sub(3)))

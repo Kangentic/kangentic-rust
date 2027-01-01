@@ -5,7 +5,7 @@
 use std::fmt::{Debug, Write as _};
 use std::io::Write as _;
 
-use kangentic_retrieval_index::worker_messages::{FromWorkerMessage, LogLevel};
+use kangentic_retrieval_index::worker::worker_messages::{FromWorkerMessage, LogLevel};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Metadata, Subscriber};
 use tracing_subscriber::Layer;

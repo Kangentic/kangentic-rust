@@ -20,8 +20,8 @@ use kangentic_activity_tracking::background_shell::{OutputFileSample, OutputFile
 use kangentic_activity_tracking::{
     ActivityEngine, CommandReader, Timers, TraceFiles, TraceRecorder,
 };
-use kangentic_agent_common::agent::cli_identity::CliIdentities;
-use kangentic_agent_common::agent::which::which_all;
+use kangentic_agent_common::agent::cli::cli_identity::CliIdentities;
+use kangentic_agent_common::agent::cli::which::which_all;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::{
@@ -50,7 +50,7 @@ use kangentic_pty_output::process_tag::tag::WslShellSpec;
 use kangentic_pty_output::process_tag::wsl::{
     Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl,
 };
-use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
+use kangentic_remote_hosts::sessions::rejoin_sessions::RunSoFar;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::task::LocalSet;

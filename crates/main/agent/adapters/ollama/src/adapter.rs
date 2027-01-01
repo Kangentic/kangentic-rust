@@ -10,13 +10,13 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_agent_adapters_shared::opencode_goose::spawn::quote_prompt;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions, DetectionServices,
 };
-use kangentic_agent_common::agent::cli_print::{
+use kangentic_agent_common::agent::cli::cli_print::{
     CliPrintError, CliRuns, CliStart, RunCliPrintOptions,
 };
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::answer::run_cli_print_answer;

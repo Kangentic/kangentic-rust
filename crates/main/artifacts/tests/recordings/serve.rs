@@ -10,6 +10,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_artifacts::canvas::stacked_page::{StackedBoard, stacked_page};
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::{ArtifactFileHash, ArtifactReadHandle};
 use kangentic_artifacts::server::request::{
@@ -20,7 +21,6 @@ use kangentic_artifacts::server::site::{
     Answer, AnswerBody, ArtifactSite, Head, STREAM_THRESHOLD_BYTES, ServedArtifact, ViewerFolder,
 };
 use kangentic_artifacts::server::{ArtifactServer, ArtifactServers, artifact_server_key};
-use kangentic_artifacts::stacked_page::{StackedBoard, stacked_page};
 use kangentic_shared_types::Number;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};

@@ -8,20 +8,20 @@ use jiff::tz::TimeZone;
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_retrieval_embedder::code::names_code_identifier;
 use kangentic_retrieval_embedder::summary::store::SummaryStore;
-use kangentic_retrieval_index::answer_tasks::{
+use kangentic_retrieval_index::answer::answer_tasks::{
     AnswerTablePart, AnswerTaskTable, build_answer_task_table, merge_answer_task_tables,
 };
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::connection::{IndexDatabase, ProjectDatabases};
-use kangentic_retrieval_index::query_vectors::{PrecomputedEmbedder, QueryVectors};
-use kangentic_retrieval_index::related_work::{
+use kangentic_retrieval_index::search::query_vectors::{PrecomputedEmbedder, QueryVectors};
+use kangentic_retrieval_index::search::related_work::{
     ProjectNodes, ProjectRelatedWork, RelatedQuestion, RelatedWorkNode, RelatedWorkTools,
     board_record_tasks, read_board_task_facts, search_related_work, search_related_work_across,
     to_project_related_work,
 };
-use kangentic_retrieval_index::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, ProjectDatabases};
+use kangentic_retrieval_index::store::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::write_budget::WorkClock;
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_retrieval_index::write_budget::WorkClock;
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_shared_types::{
     KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection,
 };
@@ -333,8 +333,8 @@ mod tests {
     use kangentic_config::databases::{DatabaseHandle, Databases, ProjectAccess};
     use kangentic_config::disk::LocalDisk;
     use kangentic_database::SystemStamps;
-    use kangentic_retrieval_index::connection::ProjectDatabases;
-    use kangentic_retrieval_index::write_budget::SystemWorkClock;
+    use kangentic_retrieval_index::store::connection::ProjectDatabases;
+    use kangentic_retrieval_index::store::write_budget::SystemWorkClock;
     use serde_json::{Value, json};
 
     use super::*;

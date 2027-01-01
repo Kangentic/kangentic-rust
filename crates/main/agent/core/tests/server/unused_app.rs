@@ -4,12 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use kangentic_agent_mcp_http::browser_tools::{HistoryDirection, PageHistory};
-use kangentic_agent_mcp_http::diagnostics_tools::{BaseRefs, RunningApp};
-use kangentic_agent_mcp_http::project_resolver::ToolApp;
-use kangentic_agent_mcp_http::register_project::{RegistrationApp, RegistrationHosts};
+use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
+use kangentic_agent_mcp_http::request::register_project::{RegistrationApp, RegistrationHosts};
+use kangentic_agent_mcp_http::tools::browser_tools::{HistoryDirection, PageHistory};
+use kangentic_agent_mcp_http::tools::diagnostics_tools::{BaseRefs, RunningApp};
 use kangentic_agent_mcp_http::{CommandContext, ToolError};
-use kangentic_browser_sessions::guests::Guest;
+use kangentic_browser_sessions::registry::guests::Guest;
 use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{AppConfig, ProcessMetrics, Project, ProjectRemote, ProjectWorktrees};

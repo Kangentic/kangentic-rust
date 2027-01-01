@@ -12,7 +12,7 @@ use kangentic_agent_common::Platform;
 use kangentic_program::ProgramError;
 use kangentic_retrieval_embedder::embedder::EmbedWorkerLauncher;
 use kangentic_retrieval_embedder::embedder::worker::{open_onnx_model, run_embed_worker};
-use kangentic_retrieval_index::retrieval_client::RetrievalWorkerLauncher;
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalWorkerLauncher;
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::worker::process::{WorkerSetup, run_search_worker};
 use kangentic_run_guard::RunGuard;

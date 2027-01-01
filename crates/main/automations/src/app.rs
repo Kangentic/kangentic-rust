@@ -9,8 +9,8 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectories;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::RecordBackgroundCallInput;
 use kangentic_shared_types::{

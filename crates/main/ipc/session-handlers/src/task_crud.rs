@@ -16,15 +16,17 @@ use kangentic_agent_launch::issue_links::canonical_issue_links;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_db_repositories::{NewAttachment, TaskRepository};
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_git_core::git_checks::is_auto_generated_branch;
-use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
-use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure, SpawnFailureStep};
-use kangentic_ipc_helpers::task_delete::{AskedTaskIds, drain_auto_name_asked_ids};
-use kangentic_ipc_helpers::task_git::SharedTask;
-use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
-use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_git_core::process::git_checks::is_auto_generated_branch;
+use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_helpers::agents::spawn_failure::{
+    LaunchReports, PreflightFailure, SpawnFailureStep,
+};
+use kangentic_ipc_helpers::cleanup::task_delete::{AskedTaskIds, drain_auto_name_asked_ids};
+use kangentic_ipc_helpers::tasks::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
+use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::board::task_description_limit::task_description_refusal;
 use kangentic_shared_domain::activity_engine::is_active;
@@ -35,8 +37,8 @@ use kangentic_shared_types::{
     TaskBulkDeleteProgress, TaskBulkDeleteResult, TaskCreateInput,
     TaskCreateInputPendingAttachment, TaskIssueLinkChanges, TaskUpdateInput,
 };
-use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::column_strategy::apply_profile_to_lane;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use serde_json::Value;
 
 use crate::app::{

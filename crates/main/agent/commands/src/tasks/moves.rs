@@ -7,25 +7,27 @@ use kangentic_shared_domain::sessions::{
     RunGroup, anchor_to_raw_position, ids_with_task_at_anchor, run_drop_at,
 };
 use kangentic_shared_types::{Number, SessionTarget, Swimlane, SwimlaneRole, Task, TaskMoveInput};
-use kangentic_transition_engine::session_isolation::{resolve_force_fresh, resolve_session_target};
+use kangentic_transition_engine::sessions::session_isolation::{
+    resolve_force_fresh, resolve_session_target,
+};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use super::{not_found, task_named};
 use crate::MOVE_MESSAGE_MAX_CHARS;
 use crate::app::TaskMoveOptions;
-use crate::background::start;
-use crate::column_resolver::{ANY_COLUMN, has_role, is_done, resolve_column, role_of};
-use crate::column_task_order::{column_tasks_in_order, run_groups_for_column};
+use crate::columns::column_resolver::{ANY_COLUMN, has_role, is_done, resolve_column, role_of};
+use crate::columns::column_task_order::{column_tasks_in_order, run_groups_for_column};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{count, to_text};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::running_work_guard::{
+use crate::sessions::background::start;
+use crate::tasks::running_work_guard::{
     approve_running_work, needs_running_work_check, teardown_of_column,
 };
-use crate::task_ordering::{
+use crate::tasks::task_ordering::{
     clamp_slot, compute_ids_with_task_at_slot, compute_reordered_ids, resolve_raw_position,
 };
 

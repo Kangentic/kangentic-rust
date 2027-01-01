@@ -10,7 +10,7 @@ use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_shared_domain::js;
 use tokio::sync::oneshot;
 
-use crate::started::timer_delay;
+use crate::runner::started::timer_delay;
 
 /// Why a session starts with a recap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

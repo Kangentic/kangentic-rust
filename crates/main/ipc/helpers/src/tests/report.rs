@@ -5,17 +5,19 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_config::outside::Later;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_types::ResolvedExecutionTarget;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::world::{FakeApp, World};
 use crate::app::Failure;
-use crate::task_report::{TaskReportReadOptions, TaskReports};
+use crate::tasks::task_report::{TaskReportReadOptions, TaskReports};
 
 thread_local! {
     /// The app of the list that runs. The search worker's stand-in has to be `Send`, so it cannot hold the app.

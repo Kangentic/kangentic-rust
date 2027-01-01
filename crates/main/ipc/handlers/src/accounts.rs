@@ -18,17 +18,19 @@ use std::sync::Arc;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, join_all};
 use indexmap::IndexMap;
-use kangentic_accounts::continuation::AccountContinuation;
+use kangentic_accounts::login::login_watch::{AccountLoginWatch, WatchLoginFile, WatchedLoginFile};
 use kangentic_accounts::login::{AccountLoginRunner, LoginMachine};
-use kangentic_accounts::login_watch::{AccountLoginWatch, WatchLoginFile, WatchedLoginFile};
-use kangentic_accounts::order::multi_account_agents;
-use kangentic_accounts::order_follow::AutomaticOrderFollower;
+use kangentic_accounts::moves::continuation::AccountContinuation;
+use kangentic_accounts::moves::order::multi_account_agents;
+use kangentic_accounts::moves::order_follow::AutomaticOrderFollower;
+use kangentic_accounts::moves::session_move::{
+    MoveOrigin, MoveRequestOutcome, SessionAccountMover,
+};
+use kangentic_accounts::moves::task_switch::TaskAccountSwitcher;
 use kangentic_accounts::report::{
     AccountProblem, AccountProblemFacts, caught_of, scrub_failure_detail,
 };
 use kangentic_accounts::service::{AccountService, AddKeyFileRefusal, PlanOutcome, SignInEnd};
-use kangentic_accounts::session_move::{MoveOrigin, MoveRequestOutcome, SessionAccountMover};
-use kangentic_accounts::task_switch::TaskAccountSwitcher;
 use kangentic_accounts::usage::{AccountUsageRefresher, UsageRefreshScope};
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_analytics::analytics::caught::Caught;
@@ -54,9 +56,9 @@ pub use self::parts::{
     SavedAccounts, TaskRestarts, ThisComputer,
 };
 use crate::app::Failure;
-use crate::detached::detach;
 use crate::main_thread::MainThread;
-use crate::send_to_renderer::send_to_renderer;
+use crate::register_all::detached::detach;
+use crate::register_all::send_to_renderer::send_to_renderer;
 
 /// How long after a move a turn that fails still counts as the move's.
 const TURN_AFTER_MOVE_WINDOW_MS: i64 = 10 * 60 * 1000;

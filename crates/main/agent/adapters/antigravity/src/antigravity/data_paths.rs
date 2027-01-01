@@ -1,7 +1,7 @@
 //! `data-paths.ts`: where agy keeps what it saves.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_home_dir};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_home_dir};
 
 /// agy's own folder in the home of the user it runs as.
 #[derive(Debug, Clone)]

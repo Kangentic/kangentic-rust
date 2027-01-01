@@ -13,7 +13,7 @@ use kangentic_analytics::analytics::handled_report::{
 };
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_git_core::git_command_error::WorktreeLeft;
+use kangentic_git_core::process::git_command_error::WorktreeLeft;
 use kangentic_pty_host::client::DescribeTimeout;
 use kangentic_pty_host::request_errors::{HOST_STDERR_SETTLE, TimeoutFacts};
 use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;

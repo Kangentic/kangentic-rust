@@ -242,18 +242,18 @@ mod tests {
     const OF_THE_CORE_ELSEWHERE: [&str; 14] = [
         "main/agent/common/src/elsewhere.rs",
         "main/agent/core/src/agent_ahead.rs",
-        "main/diagnostics/src/memory_pools.rs",
-        "main/diagnostics/src/process_list.rs",
-        "main/git/core/src/repository_config.rs",
-        "main/git/worktrees/src/only_git.rs",
+        "main/diagnostics/src/memory/memory_pools.rs",
+        "main/diagnostics/src/memory/process_list.rs",
+        "main/git/core/src/history/repository_config.rs",
+        "main/git/worktrees/src/git/only_git.rs",
         "main/git/worktrees/src/worktree_copy/worktree_copies_here.rs",
-        "main/ipc/handlers/src/captures.rs",
+        "main/ipc/handlers/src/browser/captures.rs",
         "main/ipc/handlers/src/issue_links.rs",
-        "main/ipc/handlers/src/message_failures.rs",
-        "main/ipc/handlers/src/nothing_yet.rs",
-        "main/ipc/handlers/src/reported_starts.rs",
+        "main/ipc/handlers/src/register_all/message_failures.rs",
+        "main/ipc/handlers/src/register_all/nothing_yet.rs",
+        "main/ipc/handlers/src/sessions/reported_starts.rs",
         "main/pty/lifecycle/src/wsl.rs",
-        "main/workflows/src/workflow_plan.rs",
+        "main/workflows/src/engine/workflow_plan.rs",
     ];
 
     /// What starts work, or another program.

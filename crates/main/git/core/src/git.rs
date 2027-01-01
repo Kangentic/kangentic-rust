@@ -5,8 +5,8 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
-use kangentic_agent_common::agent::which::ProgramLookup;
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::which::ProgramLookup;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::NodeError;
@@ -19,15 +19,15 @@ use kangentic_remote_link::node_error;
 use kangentic_shared_domain::file_call::system_error;
 use tokio::task::JoinHandle;
 
-use crate::branch_adds_nothing::AddsNothing;
-use crate::fetch_throttle::{FETCH_TIMEOUT, Fetches};
-use crate::git_read_queue::GitReadQueue;
-use crate::git_worktree_report::GIT_WORKTREE_SOURCE;
-use crate::line_count::line_count_client::{LineCountClient, StartLineCountWorker};
-use crate::remote_git::RemoteGitResolver;
-use crate::spawn_with_abort::ResolveShellLaunch;
+use crate::diff::line_count::line_count_client::{LineCountClient, StartLineCountWorker};
+use crate::history::branch_adds_nothing::AddsNothing;
+use crate::process::fetch_throttle::{FETCH_TIMEOUT, Fetches};
+use crate::process::git_read_queue::GitReadQueue;
+use crate::process::remote_git::RemoteGitResolver;
+use crate::process::spawn_with_abort::ResolveShellLaunch;
+use crate::worktree::git_worktree_report::GIT_WORKTREE_SOURCE;
 #[cfg(windows)]
-use crate::windows_error_codes::code_of_windows_error;
+use crate::worktree::windows_error_codes::code_of_windows_error;
 
 /// What a [`Git`] is made of.
 pub struct GitParts {
@@ -49,7 +49,7 @@ pub struct GitParts {
     pub reports: Arc<dyn ErrorReports>,
     /// Starts the worker that counts the lines of many files.
     pub start_line_count_worker: StartLineCountWorker,
-    /// When it may start again. Made with [`crate::line_count::line_count_client::line_count_policy_options`].
+    /// When it may start again. Made with [`crate::diff::line_count::line_count_client::line_count_policy_options`].
     pub line_count_policy: UtilityRestartPolicy,
     /// `resolveShellLaunch`
     pub resolve_shell_launch: ResolveShellLaunch,

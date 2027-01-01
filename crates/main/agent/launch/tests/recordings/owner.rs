@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Barrier, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::agent_reply::OwnerReply;
+use kangentic_agent_common::agent::prompt::agent_reply::OwnerReply;
 use kangentic_agent_launch::launch::TurnMessageReading;
 use kangentic_agent_launch::running_work::*;
 use kangentic_shared_types::Session;

@@ -9,14 +9,14 @@ use std::collections::{HashMap, VecDeque};
 use indexmap::IndexMap;
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_database::Stamps;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
-use kangentic_retrieval_index::corpora::CONVERSATION_CORPUS;
-use kangentic_retrieval_index::memory_search::AgentNames;
+use kangentic_retrieval_index::search::corpora::CONVERSATION_CORPUS;
+use kangentic_retrieval_index::search::memory_search::AgentNames;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::write_budget::{WorkClock, await_write_turn};
 use kangentic_retrieval_index::store::{
     DocSumRow, DocSumWrite, DocumentMetadata, RetrievalStore, delete_doc_sums,
 };
-use kangentic_retrieval_index::timed_slices::time_sync_work;
-use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn};
 use kangentic_shared_types::{
     KnowledgeGraphBuildProgressStage as Stage, KnowledgeGraphCluster, KnowledgeGraphClustering,
     KnowledgeGraphEdge, KnowledgeGraphGranularity, KnowledgeGraphIndexCorpus as IndexCorpus,

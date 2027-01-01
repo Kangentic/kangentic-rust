@@ -4,7 +4,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationConfig, AutomationType, NotificationInput};
 
-use crate::adapter::{AutomationAdapter, AutomationOutcome, RunContext};
+use crate::adapters::adapter::{AutomationAdapter, AutomationOutcome, RunContext};
 use crate::app::Failure;
 
 #[derive(Debug, Clone, Copy, Default)]

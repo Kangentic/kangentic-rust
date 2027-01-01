@@ -23,7 +23,7 @@ use kangentic_shared_types::{
 use super::read::StallReader;
 use crate::error::Result;
 use crate::tasks::{LinkEndState, WorkflowTask, WorkflowTasksRead, hidden_boards_of};
-use crate::wait::BoardWaitReader;
+use crate::turn::wait::BoardWaitReader;
 use crate::workflows::Workflows;
 
 /// The boards of one workflow as its view shows them.

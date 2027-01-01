@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::picture::RgbaPicture;
+use crate::pictures::picture::RgbaPicture;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use futures_util::FutureExt;
@@ -22,15 +22,17 @@ use kangentic_shared_types::{
 use tokio::time::{Instant, sleep};
 use url::Url;
 
+use crate::canvas::motion_steps::{MotionStep, MotionStepMiss};
 use crate::error::{Result, failed};
-use crate::live_page::{StillPage, StillPages, on_still_page};
-use crate::motion_steps::{MotionStep, MotionStepMiss};
-use crate::picture_size::{PAGE_HEIGHT, PAGE_WIDTH, PictureSize, StillPurpose};
+use crate::page::live_page::{StillPage, StillPages, on_still_page};
+use crate::pictures::picture_size::{PAGE_HEIGHT, PAGE_WIDTH, PictureSize, StillPurpose};
 use crate::{blocking, lock};
 use kangentic_app_access::PartError;
 
 mod images;
 mod order;
+pub mod picture;
+pub mod picture_size;
 mod report;
 pub mod talk;
 

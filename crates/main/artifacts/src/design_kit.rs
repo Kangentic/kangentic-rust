@@ -16,18 +16,19 @@ use kangentic_shared_content::artifacts::local_artifacts::MAX_ARTIFACT_FILE_BYTE
 use kangentic_shared_domain::js::{length, to_iso_string};
 use sha2::{Digest, Sha256};
 
-use crate::error::{Result, failed, refused};
-use crate::files::{ArtifactDirEntry, ArtifactFs, map_in_batches};
-use crate::js::in_object_order;
-use crate::kit_folders::{
+use crate::design_kit::kit_folders::{
     KIT_ASSETS_FOLDER, KIT_BUILDS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_FRAGMENTS_FOLDER,
     KIT_MARKUP_FOLDER, KIT_PAGES_FOLDER, KIT_RECORD_FILE, KIT_STYLES_FILE,
 };
+use crate::error::{Result, failed, refused};
+use crate::files::{ArtifactDirEntry, ArtifactFs, map_in_batches};
+use crate::js::in_object_order;
 use crate::service::LocalArtifacts;
 use crate::store::{ArtifactFileInput, by_locale};
 use kangentic_app_access::PartError;
 
 mod answers;
+pub mod kit_folders;
 mod record;
 
 pub use answers::{KitSource, age_text, copied_kit_answer, kit_answer, kit_line};

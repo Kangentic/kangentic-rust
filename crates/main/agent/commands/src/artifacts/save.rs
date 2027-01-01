@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
-use kangentic_artifacts::builds::build_turn_of;
-use kangentic_artifacts::canvas_sheet::with_canvas_sheet;
+use kangentic_artifacts::canvas::canvas_sheet::with_canvas_sheet;
+use kangentic_artifacts::delivery::builds::build_turn_of;
 use kangentic_artifacts::design_kit::without_unused_kit;
 use kangentic_artifacts::store::{Content, ReplaceVersion, SaveVersionInput, SavedVersion};
 use kangentic_shared_content::artifacts::local_artifacts::{
@@ -22,7 +22,7 @@ use crate::context::CommandContext;
 use crate::error::{Result, decline};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::task_edit_note::{DesignSaveNoteInput, build_design_save_note};
+use crate::tasks::task_edit_note::{DesignSaveNoteInput, build_design_save_note};
 
 /// A version as the open builds count it.
 fn build_number(version: Number) -> Option<u32> {

@@ -7,15 +7,17 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::outside::{Agents, ArtifactAgent};
 use kangentic_db_repositories::{AttachmentFiles, WorkflowRepository};
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::PathPresence;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_types::{
     GitTaskChangesResult, ResolvedExecutionTarget, TaskReport, UsageDashboardStats,
     UsageStatsScope, UsageTimePeriod, Workflow,
@@ -31,7 +33,7 @@ use crate::app::{
     TaskReportOptions, TaskReports, Usage,
 };
 use crate::retrieval::StructuredTranscript;
-use crate::structured_transcript::ReadError;
+use crate::sessions::structured_transcript::ReadError;
 use crate::{
     CommandError, ConversationReader, ParsedTranscript, SavedConversation, SavedFrom,
     render_structured_transcript,

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_droid::DroidAdapter;
 use kangentic_agent_droid::adapter::{self as shared, HeadlessModel};
 use kangentic_agent_droid::droid_adapter::{DROID, DROID_REMOTE_FILES, DROID_REMOTE_SESSION_FILES};

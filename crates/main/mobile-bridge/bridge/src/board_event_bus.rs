@@ -1,7 +1,7 @@
 //! Tells the phone link and the notifications that a board changed.
 
 use kangentic_automations::app::Failure;
-use kangentic_ipc_helpers::task_write_announce::{BoardEvents, TaskBoardChange};
+use kangentic_ipc_helpers::tasks::task_write_announce::{BoardEvents, TaskBoardChange};
 
 pub use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 

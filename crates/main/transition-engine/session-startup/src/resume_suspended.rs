@@ -15,12 +15,12 @@ use kangentic_db_repositories::{
     SwimlaneRepository, TaskRepository,
 };
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::rejoin_sessions::{
+use kangentic_remote_hosts::report::Reporter;
+use kangentic_remote_hosts::sessions::rejoin_sessions::{
     RecordAdopter, RecordAdopterHost, RejoinDeps, RejoinOutcome, SnapshotOfHost,
     rejoin_running_remote_sessions,
 };
-use kangentic_remote_hosts::remote_launch::RemoteLaunchResolver;
-use kangentic_remote_hosts::report::Reporter;
+use kangentic_remote_hosts::sessions::remote_launch::RemoteLaunchResolver;
 use kangentic_shared_content::automations::manifest::can_task_run_automations;
 use kangentic_shared_domain::sessions::RESUME_HIDDEN_ROLES;
 use kangentic_shared_types::{
@@ -28,14 +28,16 @@ use kangentic_shared_types::{
     SessionResumer, SessionStatus, SpawnSessionInputRestoredGrid, StartBlockedReason, SuspendedBy,
     Swimlane, Task, TaskUpdateInput, WorkflowState,
 };
-use kangentic_transition_engine::column_capacity::order_by_column_line;
-use kangentic_transition_engine::column_strategy::{apply_profile_to_lane, find_task_profile};
-use kangentic_transition_engine::held_pause::is_held_pause;
-use kangentic_transition_engine::owed_messages::owed_messages_of;
-use kangentic_transition_engine::owed_queued_prompt::owed_queued_prompt_of;
-use kangentic_transition_engine::session_isolation::resolve_isolated_swimlane_id;
-use kangentic_transition_engine::session_lifecycle::SessionRows;
-use kangentic_transition_engine::spawn_intent::is_resume_eligible;
+use kangentic_transition_engine::messages::owed_messages::owed_messages_of;
+use kangentic_transition_engine::messages::owed_queued_prompt::owed_queued_prompt_of;
+use kangentic_transition_engine::resume::held_pause::is_held_pause;
+use kangentic_transition_engine::sessions::session_isolation::resolve_isolated_swimlane_id;
+use kangentic_transition_engine::sessions::session_lifecycle::SessionRows;
+use kangentic_transition_engine::spawn::column_capacity::order_by_column_line;
+use kangentic_transition_engine::spawn::column_strategy::{
+    apply_profile_to_lane, find_task_profile,
+};
+use kangentic_transition_engine::spawn::spawn_intent::is_resume_eligible;
 use kangentic_transition_engine::transition_engine::StartOverReason;
 use tokio::sync::{mpsc, oneshot};
 
@@ -49,7 +51,7 @@ use super::prepare::{
     PrepareInput, PrepareRefusal, PreparedSpawn, StartupResume, prepare_agent_spawn, short,
 };
 use super::timing::StartupTimer;
-use kangentic_accounts::identity::filled;
+use kangentic_accounts::login::identity::filled;
 
 /// A message of the column that went out with the command line of a resume.
 #[derive(Debug, Clone, PartialEq, Eq)]

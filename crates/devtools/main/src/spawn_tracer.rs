@@ -12,7 +12,7 @@ use kangentic_agent_common::process::{
 };
 use kangentic_agent_common::utility_process::off_main_cli::DescribeSpawnCaller;
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 
 /// `installSpawnTracer()`
 pub struct TracedProcesses {

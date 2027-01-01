@@ -5,14 +5,14 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, title_from_answer};
-use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_detector::{AgentDetector, AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_print::{CliStart, RunCliPrintOptions};
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, cli_path_for_target, place_from_stored, remote_export_path,
 };
-use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
-use kangentic_agent_common::agent::wsl_hook_transport::WslHookCopyError;
+use kangentic_agent_common::agent::hooks::hook_utils::parse_bridge_event_line;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::WslHookCopyError;
+use kangentic_agent_common::agent::prompt::auto_name::{build_summarize_prompt, title_from_answer};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::answer::run_cli_print_answer;

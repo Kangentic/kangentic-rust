@@ -11,17 +11,17 @@ use kangentic_analytics::analytics::handled_report::{
 };
 use kangentic_git_core::GitError;
 use kangentic_git_core::error::{Cause, GitDirectoryMissingError, PlainError};
-use kangentic_git_core::git_worktree_report;
-use kangentic_git_core::worktree_errors::{
+use kangentic_git_core::worktree::git_worktree_report;
+use kangentic_git_core::worktree::worktree_errors::{
     GitUserStateError, ProjectFolderMissingError, StaleWorktreeDirectoryError,
     WorktreeCopyLimitError, WorktreeSetupScriptError,
 };
 use tokio_util::sync::CancellationToken;
 
 use crate::disk::DiskError;
-use crate::git_queue::GitQueueClearedError;
-use crate::remote_worktree::WorktreeNotOursError;
-use crate::rm_with_retry::WorktreeRemovalTimeoutError;
+use crate::git::git_queue::GitQueueClearedError;
+use crate::git::remote_worktree::WorktreeNotOursError;
+use crate::removal::rm_with_retry::WorktreeRemovalTimeoutError;
 
 /// Any failure of this crate.
 #[derive(Debug, Clone, thiserror::Error)]
@@ -213,10 +213,10 @@ mod tests {
 
     use kangentic_error_reporting::handled_error_copy::ErrorCode;
 
-    use kangentic_git_core::worktree_errors::ScriptEnd;
+    use kangentic_git_core::worktree::worktree_errors::ScriptEnd;
 
     use super::*;
-    use crate::rm_with_retry::remove_until_deadline;
+    use crate::removal::rm_with_retry::remove_until_deadline;
     use crate::test_support::system_error;
 
     fn disk_error(code: &'static str) -> DiskError {

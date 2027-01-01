@@ -8,15 +8,15 @@ use std::time::Instant;
 use async_trait::async_trait;
 use indexmap::IndexMap;
 use kangentic_database::Stamps;
-use kangentic_diagnostics::event_loop_lag::SyncWorkStats;
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_diagnostics::lag::event_loop_lag::SyncWorkStats;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::vec::{load_vec_extension, vec_layout};
 use kangentic_retrieval_index::store::{
     EmbeddingSignature, EmbeddingWrite, RetrievalStore, VEC_DIMENSIONS_KEY, purge_corpora,
     reset_vec,
 };
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef, IndexStateRow};
-use kangentic_retrieval_index::vec::{load_vec_extension, vec_layout};
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphProjection, Number};

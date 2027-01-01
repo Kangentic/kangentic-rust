@@ -12,12 +12,12 @@ use kangentic_shared_types::{SwimlaneRole, Task, WorkflowReopenedTask, WorkflowS
 
 use super::WorkflowEngine;
 use super::evaluate::Pass;
-use crate::engine_app::{CoreIntent, CoreLink, StartIntent, TaskKey};
+use crate::engine::engine_app::{CoreIntent, CoreLink, StartIntent, TaskKey};
 use crate::error::{Result, WorkflowError};
-use crate::home::given;
 use crate::recovery::StepPlace;
 use crate::service::first_eight;
-use crate::turn_app::TaskMove;
+use crate::service::home::given;
+use crate::turn::turn_app::TaskMove;
 use crate::workflows::Workflows;
 
 /// How long after each failure a start is tried again. The last one repeats.

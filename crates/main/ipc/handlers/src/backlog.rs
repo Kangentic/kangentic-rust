@@ -26,15 +26,15 @@ use kangentic_db_repositories::{
 };
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::app::TaskLocks;
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::task_write_announce::{TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::tasks::task_write_announce::{TaskBoardChange, TaskWriteAnnouncer};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{
     BacklogAttachment, BacklogAttachmentsAddInput, BacklogTask, BacklogTaskCreateInput,
     BacklogTaskUpdateInput, Number,
 };
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use kangentic_workflows::app::Database;
 use rusqlite::Connection;
 
@@ -45,9 +45,9 @@ use self::outside::{
 };
 use crate::app::{Background, Failure, HANDLER_STEP};
 use crate::attachments::{AttachmentOpener, refuse_too_large};
-use crate::auto_spawn_reconcile::TypedMessages;
-use crate::send_to_renderer::{PushLog, Renderer};
-use crate::task_lifecycle_lock::TaskLifecycleLocks;
+use crate::register_all::send_to_renderer::{PushLog, Renderer};
+use crate::sessions::auto_spawn_reconcile::TypedMessages;
+use crate::tasks::task_lifecycle_lock::TaskLifecycleLocks;
 
 /// `promotionControllers`: the starts of promoted tasks that are under way.
 #[derive(Clone, Default)]
@@ -199,7 +199,7 @@ impl BacklogMessages {
         })
     }
 
-    /// The tables from before a wait. See [`KeptRepos`].
+    /// The tables from before a wait. See [`KeptRepos`](crate::app::KeptRepos).
     fn kept_backlog(&self, project_id: &str) -> Result<BacklogRepos<'_>, Failure> {
         let database = self.repos.databases.open(project_id);
         Ok(BacklogRepos {

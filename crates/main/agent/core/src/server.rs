@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_mcp_http::session_send::SessionSends;
+use kangentic_agent_mcp_http::tools::session_send::SessionSends;
 use kangentic_mcp_server::{McpServer, NetworkConfig, StartError};
 use tokio::runtime::Handle;
 
@@ -70,7 +70,7 @@ impl AgentServer {
     /// The messages from one agent to another. `None` until the first agent called.
     ///
     /// The original's listen to the session manager. Here the session manager tells them of each `activity` and
-    /// `exit`, before it sends the [`SessionChange`](kangentic_agent_mcp_http::agent_sessions::SessionChange).
+    /// `exit`, before it sends the [`SessionChange`](kangentic_agent_mcp_http::tools::agent_sessions::SessionChange).
     #[must_use]
     pub fn sends(&self) -> Option<Arc<SessionSends>> {
         self.tools.sends()

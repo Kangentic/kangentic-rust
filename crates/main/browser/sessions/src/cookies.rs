@@ -1,6 +1,11 @@
 //! Copies cookies from one jar to another. Nothing else moves a cookie between jars, so that nothing gets past
 //! [`is_local_cookie_domain`]: the sign-in of one task's dev server must not reach another task.
 
+pub mod jar_seeder;
+pub mod jar_sweep;
+pub mod loopback;
+pub mod pane_jars;
+
 use std::future::Future;
 use std::pin::Pin;
 
@@ -8,7 +13,7 @@ use futures_util::{StreamExt, stream};
 use serde::{Deserialize, Serialize};
 use tokio::task::unconstrained;
 
-use crate::loopback::is_loopback_host;
+use crate::cookies::loopback::is_loopback_host;
 
 /// In the original's words, which are Electron's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

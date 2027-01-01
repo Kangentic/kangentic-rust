@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use kangentic_agent_common::js_regex::JsRegex;
 
 use crate::shared::js_regex;
-use kangentic_agent_common::agent::handoff::{filter_noise_lines, finalize_transcript};
+use kangentic_agent_common::agent::prompt::handoff::{filter_noise_lines, finalize_transcript};
 
 static AIDER_NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
     let sources = [

@@ -12,11 +12,11 @@ sources:
     title: The journal's files and records
   - resource: crates/devtools/main/src/lag/reader.rs
   - resource: crates/devtools/main/src/lag/host.rs
-  - resource: crates/main/diagnostics/src/event_loop_lag.rs
+  - resource: crates/main/diagnostics/src/lag/event_loop_lag.rs
     title: The lag monitor and its record sink
-  - resource: crates/main/diagnostics/src/log_mirror.rs
+  - resource: crates/main/diagnostics/src/logs/log_mirror.rs
     title: Console log persistence, the core's and each window's
-  - resource: crates/main/diagnostics/src/ipc_recorder.rs
+  - resource: crates/main/diagnostics/src/logs/ipc_recorder.rs
     title: Message recording and its payload cap
   - resource: scripts/measure-diagnostics-cost.mjs
 ---
@@ -30,14 +30,14 @@ They watch the core's own thread: the one that answers the window's messages and
 
 | Diagnostic | Switch | What it costs the core |
 |---|---|---|
-| Lag monitor (`crates/main/diagnostics/src/event_loop_lag.rs`) | Always on in a build with the tools | A 100 ms timer and a 1 ms delay histogram |
+| Lag monitor (`crates/main/diagnostics/src/lag/event_loop_lag.rs`) | Always on in a build with the tools | A 100 ms timer and a 1 ms delay histogram |
 | Stall profiler (`crates/devtools/main/src/lag/stall_profiler.rs`) | `developer.stallProfiler`, on by default | One look a second, a summary per stall |
 | Spawn tracer (`crates/devtools/main/src/spawn_tracer.rs`) | Always on in a build with the tools | One timing per program the core's thread starts itself |
-| Message recording (`crates/main/diagnostics/src/ipc_recorder.rs`) | `developer.recordIpcTraffic` | One serialized line per message |
-| Console log persistence (`crates/main/diagnostics/src/log_mirror.rs`) | `developer.persistConsoleLogs` for info, debug and log lines. Errors and warnings are always kept | One serialized line per line kept, the core's and each window's |
+| Message recording (`crates/main/diagnostics/src/logs/ipc_recorder.rs`) | `developer.recordIpcTraffic` | One serialized line per message |
+| Console log persistence (`crates/main/diagnostics/src/logs/log_mirror.rs`) | `developer.persistConsoleLogs` for info, debug and log lines. Errors and warnings are always kept | One serialized line per line kept, the core's and each window's |
 | Lag journal (`crates/devtools/main/src/lag/journal.rs`) | Always on in a build with the tools | One serialized line per record |
 
-Each one times its own work under a `diag:<name>` label. The lag monitor counts every span per label for the whole run, so the cost of each diagnostic is a number the app holds about itself, on the real workload. A crate that does not depend on the monitor opens a `tracing` span with the label as its name, and `crates/main/diagnostics/src/span_layer.rs` times it the same way.
+Each one times its own work under a `diag:<name>` label. The lag monitor counts every span per label for the whole run, so the cost of each diagnostic is a number the app holds about itself, on the real workload. A crate that does not depend on the monitor opens a `tracing` span with the label as its name, and `crates/main/diagnostics/src/lag/span_layer.rs` times it the same way.
 
 The spawn tracer knows the program and not who asked for it: every caller reads `unknown`. Most programs are started by the terminal host, which has its own spans.
 

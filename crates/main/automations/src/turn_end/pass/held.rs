@@ -17,8 +17,8 @@ use super::super::short;
 use super::super::workflow::TurnStep;
 use super::rows::RowsInput;
 use super::{Settled, Subject, TurnReads};
-use crate::abort::AbortController;
 use crate::app::Failure;
+use crate::runner::abort::AbortController;
 
 /// What a held move came to.
 #[derive(Clone, Copy, PartialEq, Eq)]

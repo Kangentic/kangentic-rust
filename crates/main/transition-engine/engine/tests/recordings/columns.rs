@@ -7,16 +7,16 @@ use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
     AutomationTrigger, BoardProfile, ColumnAutomation, Number, Swimlane, Task,
 };
-use kangentic_transition_engine::column_capacity::{
+use kangentic_transition_engine::sessions::session_isolation::{
+    resolve_force_fresh, resolve_isolated_swimlane_id, resolve_session_target,
+};
+use kangentic_transition_engine::spawn::column_capacity::{
     ColumnCapacityGate, ColumnCapacityReads, ColumnHolder, GatedStart, column_key, column_room,
     order_by_column_line,
 };
-use kangentic_transition_engine::column_strategy::{
+use kangentic_transition_engine::spawn::column_strategy::{
     RowGuards, apply_profile_to_lane, find_task_profile, is_move_between_agent_columns,
     resolve_column_message, resolve_column_strategy, resolve_effective_auto_command,
-};
-use kangentic_transition_engine::session_isolation::{
-    resolve_force_fresh, resolve_isolated_swimlane_id, resolve_session_target,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};

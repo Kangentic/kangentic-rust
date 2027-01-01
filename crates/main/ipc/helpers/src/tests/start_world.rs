@@ -12,8 +12,8 @@ use std::time::Duration;
 use futures_util::future::{Either, LocalBoxFuture, select};
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, WslShellSpec, WslTags};
 use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
@@ -33,7 +33,7 @@ use kangentic_automations::app::{
     AgentRun, AnswerAgent, AnswerAgents, AnswerFolders, AutomationNotices, BackgroundAccounts,
     BackgroundRunAccount, InRunFolder, PasteErrors,
 };
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
     TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
@@ -42,13 +42,13 @@ use kangentic_automations::{AbortController, AbortSignal};
 use kangentic_config::outside::Later;
 use kangentic_database::Stamps;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
+use kangentic_git_core::worktree::worktree_head::{CommitSubject, CommitsSince};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
-use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
+use kangentic_remote_hosts::files::host_script::{HostScriptRunner, host_script_runner};
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ActivityState, AgentCapabilities, AnswerCapabilities, AppConfig, NotificationInput, Number,
@@ -56,25 +56,29 @@ use kangentic_shared_types::{
     SessionStatus, StoredCliTarget, SubmissionContextType, SwimlaneRole, Task,
 };
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery, SubmissionVerifier};
-use kangentic_transition_engine::cleanup_outside::SessionEnds;
-use kangentic_transition_engine::expired_recap_sources::GitRuns;
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::cleanup::cleanup_outside::SessionEnds;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     InjectionReport, ReportOutcome, ScheduleKeystrokesOptions,
 };
+use kangentic_transition_engine::resume::expired_recap_sources::GitRuns;
 use kangentic_transition_engine::transition_engine::{
     AgentStart, FreshConversation, LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation,
     SpawnCommandOptions, StartAccounts, StartCli, StartHosts, StartSessions,
 };
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::bench::Bench;
 use super::world::FakeApp;
-use crate::agent_spawn::{CommitReads, FinalReplies, OpenBoard, ResumeControllers, StartGit};
+use crate::agents::agent_spawn::{
+    CommitReads, FinalReplies, OpenBoard, ResumeControllers, StartGit,
+};
 use crate::app::{Agents, BackgroundStopper, Failure, ServiceAgent, SessionPathContext, Sessions};
-use crate::owed_message_delivery::{BackgroundMessages, KeystrokeScheduler, OnMessageOutcome};
+use crate::messages::owed_message_delivery::{
+    BackgroundMessages, KeystrokeScheduler, OnMessageOutcome,
+};
 
 thread_local! {
     /// The app of the list that runs, for the stand-ins that have to be `Send` and so cannot hold it.
@@ -155,7 +159,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
         None
     }
@@ -164,7 +168,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }

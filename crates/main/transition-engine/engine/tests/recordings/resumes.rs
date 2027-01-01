@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, SshCliPlace, SshRoot, WslCliPlace, place_identity,
 };
 use kangentic_agent_common::agent::host_files::{
@@ -20,7 +20,7 @@ use kangentic_config::outside::Later;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{RepositoryError, SessionRepository};
 use kangentic_port_fixtures::Case;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_shared_types::{
     ConversationGoneRefusal, Number, ResumeTranscriptFacts, SessionRecord, SessionStartReport,
     SessionUsage, StoredCliTarget, SuspendedBy,
@@ -29,21 +29,21 @@ use kangentic_transition_engine::agent::{
     Agent, Asked, BackgroundMove, ConversationProof, GoneConversation, ResumePromptDelivery,
     StatusFile,
 };
-use kangentic_transition_engine::expired_recap_sources::{ExpiredRecapSources, GitRuns};
 use kangentic_transition_engine::project_rows::ProjectRows;
-use kangentic_transition_engine::resume_conversation_guard::{
+use kangentic_transition_engine::resume::expired_recap_sources::{ExpiredRecapSources, GitRuns};
+use kangentic_transition_engine::resume::resume_conversation_guard::{
     Lineage, LineageRecord, ResumeConversation, ResumeConversationVerdict,
     assess_resume_conversation_with_evidence, owed_prompt_of, resolve_resume_lineage,
 };
-use kangentic_transition_engine::resume_cwd_migration::{
+use kangentic_transition_engine::resume::resume_cwd_migration::{
     ResumeFolders, migrate_resume_cwd_if_renamed,
 };
-use kangentic_transition_engine::resume_id_reconcile::{
+use kangentic_transition_engine::resume::resume_id_reconcile::{
     RecordedConversation, ResumeTarget, background_session_holding_conversation,
     reconcile_resume_agent_session_id,
 };
-use kangentic_transition_engine::session_disk::SessionDisk;
-use kangentic_transition_engine::session_lifecycle::{
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_lifecycle::{
     BrowserHolds, QueuedFreshStartFate, QueuedRecordKind, SessionEnd, SessionRows,
     queued_record_kind,
 };
@@ -466,7 +466,7 @@ impl Agent for MovingAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }
@@ -713,7 +713,7 @@ impl Agent for RenamedAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
         None
     }
@@ -836,7 +836,7 @@ fn finds_the_background_session_of_a_conversation() {
         let place = input.place.as_deref().map(place_of);
         let target: Option<StoredCliTarget> = place
             .as_ref()
-            .map(kangentic_agent_common::agent::cli_target::to_stored_cli_target);
+            .map(kangentic_agent_common::agent::cli::cli_target::to_stored_cli_target);
         let answer = wait_for(background_session_holding_conversation(
             RecordedConversation {
                 agent: &agent,
@@ -915,7 +915,7 @@ impl Agent for GuardAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
         None
     }
@@ -924,7 +924,7 @@ impl Agent for GuardAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }

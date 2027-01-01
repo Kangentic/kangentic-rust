@@ -9,7 +9,7 @@ mod rig;
 use std::sync::atomic::Ordering;
 
 use kangentic_agent_common::process::{Signal, SignalTarget};
-use kangentic_diagnostics::event_loop_lag::{EventLoopLagSpike, LagRecord};
+use kangentic_diagnostics::lag::event_loop_lag::{EventLoopLagSpike, LagRecord};
 use serde_json::json;
 
 use self::rig::*;

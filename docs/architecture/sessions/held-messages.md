@@ -11,23 +11,23 @@ sources:
   - resource: crates/main/automations/src/held_messages/send_target.rs
     title: whether a person's message is pasted or held for a starting agent
   - resource: crates/main/db/repositories/src/sent_session_messages.rs
-  - resource: crates/main/ipc/helpers/src/agent_spawn/opening.rs
+  - resource: crates/main/ipc/helpers/src/agents/agent_spawn/opening.rs
     title: a start folds held messages into the opening message
-  - resource: crates/main/ipc/helpers/src/idle_restart.rs
+  - resource: crates/main/ipc/helpers/src/agents/idle_restart.rs
     title: an idle settings restart keeps what waits on a return recap
-  - resource: crates/main/ipc/task-handlers/src/session_resume.rs
-  - resource: crates/main/agent/mcp-http/src/steering_tools.rs
+  - resource: crates/main/ipc/task-handlers/src/sessions/session_resume.rs
+  - resource: crates/main/agent/mcp-http/src/tools/steering_tools.rs
   - resource: crates/main/automations/src/turn_end/moves.rs
-  - resource: crates/main/automations/src/move_message_outcome.rs
+  - resource: crates/main/automations/src/held_messages/move_message_outcome.rs
     title: the run detail a moved task's message writes
   - resource: crates/main/mobile-bridge/bridge/src/handlers/send_user_message.rs
     title: the phone's chat to a task whose agent is not running, or is still starting, is held
   - resource: crates/main/artifacts/src/delivery.rs
     title: the Artifacts view's notes and Edit for an agent that is not running, or is still starting
-  - resource: crates/main/transition-engine/engine/src/resume_prompt_delivery.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_prompt_delivery.rs
   - resource: crates/main/ipc/task-handlers/src/task_move/commit.rs
     title: a move to Done or To Do clears held messages
-  - resource: crates/main/ipc/helpers/src/exit_message_carry.rs
+  - resource: crates/main/ipc/helpers/src/messages/exit_message_carry.rs
     title: an exit message held for a restarted agent's resume
   - resource: crates/main/automations/src/held_messages/edit_note.rs
     title: a note about another agent's edit, held for a task's paused agent
@@ -35,7 +35,7 @@ sources:
     title: an unarchive into To Do clears held messages
   - resource: crates/main/db/repositories/src/tasks.rs
     title: a task delete takes its sent-messages log
-  - resource: crates/main/agent/mcp-http/src/session_send.rs
+  - resource: crates/main/agent/mcp-http/src/tools/session_send.rs
     title: the hold rate window
   - resource: crates/main/automations/src/turn_end/agent_messages.rs
     title: the paste that carries held messages after a turn
@@ -105,7 +105,7 @@ producers call it.
   the model or effort, crosses the plan boundary, or finds its column full, suspends the live
   session and resumes the same conversation. The exit row's message is not typed into the session
   the suspend would cut off. The exit hook keeps it back, and once the session is suspended,
-  `CarriedExitMessages::hold` (`crates/main/ipc/helpers/src/exit_message_carry.rs`) holds it, so the
+  `CarriedExitMessages::hold` (`crates/main/ipc/helpers/src/messages/exit_message_carry.rs`) holds it, so the
   resume's `AgentSpawns::spawn` claims it into its opening message. It is held only after the
   suspend, because a hold while the session is live would paste the message into it once its turn
   settles. The run reads "Held: ... the message goes in its resume prompt.", and a hold that fails
@@ -163,7 +163,7 @@ Where the opening message rides the resume command line (`claude --resume <id> "
 messages ride it with the column's message. Otherwise they are typed in once the agent is ready,
 with the column's message, through the path a column message takes. Which it is comes from the
 adapter's `resume_prompt_delivery` and `resume_prompt_rides_command_line`
-(`crates/main/transition-engine/engine/src/resume_prompt_delivery.rs`): a prompt rides only where
+(`crates/main/transition-engine/engine/src/resume/resume_prompt_delivery.rs`): a prompt rides only where
 the CLI takes one on resume, a multi-line prompt keeps its lines (a `.cmd` shim under PowerShell or
 Git Bash, a cmd.exe shell, or no known shell flattens one), it does not open with `-`, and it fits
 under `RESUME_PROMPT_COMMAND_LINE_CAP`. Everything else is reported back in
@@ -202,7 +202,7 @@ below for a replayed queued resume:
   goes once the agent runs, and older held messages go with it in the same paste. That opens the
   session for the one hand-over. A message held later, that nobody sent to it, waits for the turn
   end. A `kangentic_resume_task` that finds a start already under way counts as sent to it as well.
-  `hand_over_when_start_settles` (`crates/main/ipc/task-handlers/src/session_resume_for_agent.rs`)
+  `hand_over_when_start_settles` (`crates/main/ipc/task-handlers/src/sessions/session_resume_for_agent.rs`)
   checks every 500 ms, for up to 10 minutes, and hands the message over once the agent takes input.
   If the start ends with no such agent, the message stays held for the next one.
 - **A startup recovery that replays a queued resume's owed column message** (see

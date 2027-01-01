@@ -11,8 +11,10 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::{
     AppThreadWork, ContextApp, ProjectContext, ToolCommands, ToolContexts, app_thread,
 };
-use kangentic_agent_mcp_http::context::{Answering, CallFacts, CommandContext, CommandResponse};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::request::context::{
+    Answering, CallFacts, CommandContext, CommandResponse,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_app_access::{PartError, Projects};
 use kangentic_config::config::{AppPaths, LaunchEnvironment};

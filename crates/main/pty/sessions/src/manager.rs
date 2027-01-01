@@ -66,7 +66,7 @@ use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use kangentic_pty_lifecycle::spawn::start_gate::StartGate;
 use kangentic_shared_types::{AppConfig, Number, Session};
-use kangentic_transition_engine::column_capacity::ColumnHolder;
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
 use serde_json::Value;
 use tokio::sync::Notify;
 

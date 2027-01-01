@@ -1,6 +1,6 @@
 //! `JSON.parse`, and the checks the original makes on what it gives.
 
-use kangentic_agent_common::agent::cli_print::parse_json_line;
+use kangentic_agent_common::agent::cli::cli_print::parse_json_line;
 use kangentic_shared_domain::js::in_property_order;
 use serde_json::{Map, Value};
 

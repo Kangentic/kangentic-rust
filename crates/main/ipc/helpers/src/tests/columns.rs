@@ -6,14 +6,18 @@ use std::rc::Rc;
 
 use kangentic_automations::SentMessageRuns;
 use kangentic_automations::app::{InjectionOutcome, InjectionReport as SentReport};
-use kangentic_automations::turn_app::AgentMessage;
+use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{BoardProfile, Project, SessionUsage, Swimlane, Task};
-use kangentic_transition_engine::column_capacity::ColumnHolder;
-use kangentic_transition_engine::injection_plan::{EffortReports, InjectionRestartReason};
-use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
-use kangentic_transition_engine::terminal_submit_scheduler::{InjectionReport, ReportOutcome};
+use kangentic_transition_engine::messages::injection_plan::{
+    EffortReports, InjectionRestartReason,
+};
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
+    InjectionReport, ReportOutcome,
+};
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
+use kangentic_transition_engine::spawn::spawn_progress::{SpawnPhase, SpawnProgress};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -21,18 +25,18 @@ use super::bench::{Answer, Bench, Values, replay, sorted};
 use super::cases;
 use super::terminals::FakeAgents;
 use super::world::{FakeApp, World};
-use crate::app::{ColumnSlots, Failure, QueuedStart};
-use crate::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
-use crate::column_run_groups::{RunGroups, positions_in_run_order};
-use crate::live_session_fate::{
+use crate::agents::column_run_groups::{RunGroups, positions_in_run_order};
+use crate::agents::live_session_fate::{
     LiveMove, LiveSessionFate, LiveSessionFateFacts, LiveSessionFates, SessionChange,
 };
-use crate::owed_message_delivery::{
+use crate::agents::plan_exit_target::plan_exit_target_for;
+use crate::agents::queue_snapshot::read_queue_snapshot;
+use crate::app::{ColumnSlots, Failure, QueuedStart};
+use crate::messages::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
+use crate::messages::owed_message_delivery::{
     BackgroundMessages, OnMessageOutcome, OwedDelivery, OwedMessages, report_of_paste, sent_report,
 };
-use crate::plan_exit_target::plan_exit_target_for;
-use crate::queue_snapshot::read_queue_snapshot;
-use crate::task_profile::{BoardProfileList, load_task_profile};
+use crate::tasks::task_profile::{BoardProfileList, load_task_profile};
 
 const TASK: &str = "task-1234567890";
 

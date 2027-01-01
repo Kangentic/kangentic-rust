@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_warp::WarpAdapter;
 use kangentic_agent_warp::startup_failure::identify_warp_user_setup_failure;

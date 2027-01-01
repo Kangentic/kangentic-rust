@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use kangentic_retrieval_index::query_text::estimate_tokens;
+use kangentic_retrieval_index::search::query_text::estimate_tokens;
 use kangentic_retrieval_index::types::ChunkInput;
 use kangentic_shared_types::Number;
 use sha1::{Digest, Sha1};

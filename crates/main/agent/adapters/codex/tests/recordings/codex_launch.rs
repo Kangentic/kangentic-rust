@@ -13,8 +13,8 @@ use kangentic_agent_codex::codex::hook_trust::trust_entries_of;
 use kangentic_agent_codex::codex::model_catalog::CodexModelCatalog;
 use kangentic_agent_codex::launch::SpawnCommandOptions;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_shared_types::SessionIdHookLoadPhase;
 use serde_json::{Value, json};
 

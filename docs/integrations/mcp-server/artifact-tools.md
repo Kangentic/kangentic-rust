@@ -4,40 +4,40 @@ title: Artifact tools
 description: "MCP tools for local artifacts: kangentic_artifact_save writes an HTML page, any single file, or a canvas.json canvas as a version (one per agent turn) under the project's .kangentic/artifacts folder (on the host for an SSH project), kangentic_artifact_original saves the app's page from the agent's browser as the Original a design starts from, kangentic_artifact_kit keeps that page's stylesheet and markup in the project's design kit for the agent to draw from, kangentic_artifact_list and kangentic_artifact_read name its versions and the folder they are in, kangentic_artifact_picture writes a PNG of a board or a part of one, or runs steps to check a prototype's motion, kangentic_artifact_rename and kangentic_artifact_delete change or remove one, kangentic_artifact_open switches the task window's Artifacts view to it, kangentic_artifact_notes relays the owner's pick or notes on a version to the task's Design agent, and kangentic_design_guide keeps the owner's words about how designs are presented as a rule in the design guide."
 tags: [mcp, artifacts, canvas]
 sources:
-  - resource: crates/main/agent/mcp-http/src/artifact_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/artifact_tools.rs
   - resource: crates/main/agent/commands/src/artifacts.rs
   - resource: crates/main/artifacts/src/artifacts/view_state.rs
   - resource: crates/main/artifacts/src/store.rs
   - resource: crates/main/artifacts/src/publish.rs
   - resource: crates/main/artifacts/src/publish/wiring.rs
   - resource: crates/main/artifacts/src/publish/build.rs
-  - resource: crates/main/artifacts/src/drawn_boards.rs
-  - resource: crates/main/artifacts/src/browser/frames.rs
+  - resource: crates/main/artifacts/src/canvas/drawn_boards.rs
+  - resource: crates/main/artifacts/src/page/browser/frames.rs
   - resource: crates/main/artifacts/src/pictures/images.rs
   - resource: crates/main/artifacts/src/pictures/talk.rs
-  - resource: crates/main/artifacts/src/picture/threads.rs
-  - resource: crates/main/artifacts/src/picture.rs
-  - resource: crates/main/artifacts/src/picture/decode.rs
+  - resource: crates/main/artifacts/src/pictures/picture/threads.rs
+  - resource: crates/main/artifacts/src/pictures/picture.rs
+  - resource: crates/main/artifacts/src/pictures/picture/decode.rs
   - resource: crates/main/artifacts/src/files.rs
   - resource: crates/shared/content/src/artifacts/local_artifacts.rs
-  - resource: crates/main/artifacts/src/motion_steps.rs
-  - resource: crates/main/artifacts/src/flat_board.rs
-  - resource: crates/main/artifacts/src/stacked_page.rs
+  - resource: crates/main/artifacts/src/canvas/motion_steps.rs
+  - resource: crates/main/artifacts/src/canvas/flat_board.rs
+  - resource: crates/main/artifacts/src/canvas/stacked_page.rs
   - resource: crates/main/agent/common/src/agent/artifact_publishing.rs
   - resource: crates/main/artifacts/src/pictures.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/artifact_publishing.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/design_canvas.rs
-  - resource: crates/main/artifacts/src/source_files.rs
+  - resource: crates/main/artifacts/src/files/source_files.rs
   - resource: crates/main/artifacts/src/originals/pane.rs
   - resource: crates/main/artifacts/src/originals/link.rs
   - resource: crates/main/artifacts/src/originals/claude_canvas.rs
-  - resource: crates/main/artifacts/src/page_copy/written.rs
-  - resource: crates/main/artifacts/src/canvas_manifest_file.rs
-  - resource: crates/main/artifacts/src/canvas_sheet.rs
+  - resource: crates/main/artifacts/src/page/page_copy/written.rs
+  - resource: crates/main/artifacts/src/canvas/canvas_manifest_file.rs
+  - resource: crates/main/artifacts/src/canvas/canvas_sheet.rs
   - resource: crates/main/artifacts/src/design_kit.rs
   - resource: crates/main/artifacts/src/files/host.rs
-  - resource: crates/main/artifacts/src/kit_folders.rs
-  - resource: crates/main/artifacts/src/markup_lines.rs
+  - resource: crates/main/artifacts/src/design_kit/kit_folders.rs
+  - resource: crates/main/artifacts/src/page/markup_lines.rs
   - resource: crates/main/artifacts/src/artifacts/design_roles.rs
   - resource: crates/main/artifacts/src/artifacts/drawing_folder.rs
   - resource: crates/shared/content/src/artifacts/design_guide.rs
@@ -46,11 +46,11 @@ sources:
   - resource: crates/main/artifacts/src/artifacts/design_guide_store.rs
   - resource: crates/main/artifacts/src/artifacts/design_guide_source.rs
   - resource: crates/main/artifacts/src/artifacts/design_note_id.rs
-  - resource: crates/main/agent/commands/src/design_guide.rs
+  - resource: crates/main/agent/commands/src/artifacts/design_guide.rs
   - resource: crates/main/config/src/config/shipped_design_guides.rs
   - resource: crates/main/artifacts/src/delivery.rs
-  - resource: crates/main/artifacts/src/notes_relay.rs
-  - resource: crates/main/artifacts/src/messages.rs
+  - resource: crates/main/artifacts/src/delivery/notes_relay.rs
+  - resource: crates/main/artifacts/src/delivery/messages.rs
   - resource: crates/main/artifacts/src/originals/file.rs
   - resource: crates/main/artifacts/src/originals/office.rs
   - resource: crates/main/artifacts/src/originals/conversions.rs
@@ -64,11 +64,11 @@ sources:
   - resource: crates/renderer/artifact-page/src/mark_math.rs
   - resource: crates/shared/content/src/artifacts/viewer_protocol.rs
   - resource: crates/shared/content/src/artifacts/marks.rs
-  - resource: crates/main/artifacts/src/board_pick.rs
-  - resource: crates/main/artifacts/src/note_input.rs
+  - resource: crates/main/artifacts/src/canvas/board_pick.rs
+  - resource: crates/main/artifacts/src/delivery/note_input.rs
   - resource: crates/main/artifacts/src/actions.rs
   - resource: crates/main/browser/sessions/src/lanes.rs
-  - resource: crates/main/artifacts/src/picture_size.rs
+  - resource: crates/main/artifacts/src/pictures/picture_size.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_first_save.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/view/artifact_notes_model.rs
 ---
@@ -176,7 +176,7 @@ with every board that follows from it (`wireframe_line` in `messages.rs`), so ca
 pick forward does not rest on the agent remembering the guide.
 
 A board can link `kangentic-canvas.css`, the canvas framing the app keeps in the drawing folder
-(`crates/main/artifacts/src/canvas_sheet.rs`): the row of Current and its options, headings, wells that
+(`crates/main/artifacts/src/canvas/canvas_sheet.rs`): the row of Current and its options, headings, wells that
 share one height, the Recommended badge, and the wireframe look (`kng-wf-*`). Its first comment names
 every class. `kangentic_artifact_original`, `kangentic_artifact_kit` and a Design agent's start write
 it into the drawing folder, rewriting it only when the copy there differs. A save or a picture adds it
@@ -394,7 +394,7 @@ project's folder under this task's id.
 **A save after the task moved on (#1495).** Each version records the column the task was in when it
 was saved (`savedInLane` in `artifact.json`). When the Design agent saves a new version, neither a
 replace nor a v1, and the task is no longer in the column v1 was saved in, the task's own agent gets
-a note through the same path as an edit by another session (`crates/main/agent/commands/src/task_edit_note.rs`): which version
+a note through the same path as an edit by another session (`crates/main/agent/commands/src/tasks/task_edit_note.rs`): which version
 was saved, the column the task is in now, the owner's notes behind it in an `<owner_note>` block,
 and to read it with `kangentic_artifact_read`. A sign-off moves the card on, and the task's agent
 planned from the version it read then. A v1 saved before columns were recorded sends nothing, and a
@@ -762,7 +762,7 @@ project ("The sidebar is 240px wide").
 | `summary` | string | For every change | What the change says, in at most 60 characters. The owner reads it in a notification |
 | `noteId` | string | From a task | The id of the owner's note the change comes from |
 
-Only the owner's words make a rule, and the core checks it (`crates/main/agent/commands/src/design_guide.rs`):
+Only the owner's words make a rule, and the core checks it (`crates/main/agent/commands/src/artifacts/design_guide.rs`):
 
 | Caller | What it needs |
 |--------|---------------|

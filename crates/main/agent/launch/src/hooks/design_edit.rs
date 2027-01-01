@@ -5,8 +5,8 @@
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
-use kangentic_agent_common::agent::hook_utils::{
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_path_for_target};
+use kangentic_agent_common::agent::hooks::hook_utils::{
     AgentHook, DESIGN_EDIT_SAVE_TOOL, HookCommandError, HookScript, HookShell, encode_hook_spec,
 };
 use kangentic_agent_common::files::Files;

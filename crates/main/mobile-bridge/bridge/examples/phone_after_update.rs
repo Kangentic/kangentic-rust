@@ -38,7 +38,7 @@ use kangentic_mobile_bridge_relay::transport::web_socket::NetworkSockets;
 use kangentic_protocol::capabilities::verbs::CapabilitySet;
 use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_protocol::crypto::slot::derive_session_slot_id;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;

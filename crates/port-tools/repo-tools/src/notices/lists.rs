@@ -149,7 +149,10 @@ pub const PORTED: &[(&str, &[&str])] = &[
         "turndown-plugin-gfm",
         &["crates/libraries/markdown/src/markdown_paste_html.rs"],
     ),
-    ("which", &["crates/main/agent/common/src/agent/which.rs"]),
+    (
+        "which",
+        &["crates/main/agent/common/src/agent/cli/which.rs"],
+    ),
 ];
 
 /// The npm packages with the shipped libraries, in the version whose texts are in `SHIPPED`. A newer one needs its

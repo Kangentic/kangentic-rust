@@ -17,16 +17,16 @@ use kangentic_agent_core::server::{
     AgentServer, AgentServerParts, BrowserParts, CapturePlaces, LiveApp, ServerSessions,
 };
 use kangentic_agent_mcp_http::ToolError;
-use kangentic_agent_mcp_http::agent_sessions::{AgentSessions, SessionChange};
-use kangentic_agent_mcp_http::answer_searches::AnswerSearches;
-use kangentic_agent_mcp_http::background_shell_tools::BackgroundShellSessions;
-use kangentic_agent_mcp_http::browser_capture_file::Captures;
-use kangentic_agent_mcp_http::caller_task::CallerSessions;
-use kangentic_agent_mcp_http::diagnostics_tools::Diagnostics;
-use kangentic_agent_mcp_http::register_project::Registrations;
-use kangentic_agent_mcp_http::session_send::{MessagePaste, SendOutcome};
-use kangentic_agent_mcp_http::shell_pane_tools::ShellPanes;
-use kangentic_agent_mcp_http::steering_tools::{
+use kangentic_agent_mcp_http::request::caller_task::CallerSessions;
+use kangentic_agent_mcp_http::request::register_project::Registrations;
+use kangentic_agent_mcp_http::tools::agent_sessions::{AgentSessions, SessionChange};
+use kangentic_agent_mcp_http::tools::answer_searches::AnswerSearches;
+use kangentic_agent_mcp_http::tools::background_shell_tools::BackgroundShellSessions;
+use kangentic_agent_mcp_http::tools::browser_capture_file::Captures;
+use kangentic_agent_mcp_http::tools::diagnostics_tools::Diagnostics;
+use kangentic_agent_mcp_http::tools::session_send::{MessagePaste, SendOutcome};
+use kangentic_agent_mcp_http::tools::shell_pane_tools::ShellPanes;
+use kangentic_agent_mcp_http::tools::steering_tools::{
     DesignAgent, HeldMessages, PasteDesign, ResumeOutcome, ResumeRequest, TaskResumes,
 };
 use kangentic_analytics::analytics::umami::UmamiProps;
@@ -35,14 +35,14 @@ use kangentic_analytics::outside::SystemFiles;
 use kangentic_artifacts::artifacts::design_agent::send::DesignSend;
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_browser_cdp::ShotFiles;
-use kangentic_browser_sessions::engine::browser_engine;
-use kangentic_browser_sessions::guests::GuestKind;
-use kangentic_browser_sessions::pane_detach::PaneDetacher;
+use kangentic_browser_sessions::drive::engine::browser_engine;
+use kangentic_browser_sessions::drive::throttle::Throttles;
+use kangentic_browser_sessions::pane::pane_detach::PaneDetacher;
 use kangentic_browser_sessions::registry::RegisterSurface;
-use kangentic_browser_sessions::throttle::Throttles;
+use kangentic_browser_sessions::registry::guests::GuestKind;
 use kangentic_config::disk::LocalDisk;
 use kangentic_mcp_server::NetworkConfig;
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_types::{
     ActivityState, ActivityStatsSnapshotRecentTransition, BrowserPaneVisibility, ProjectRemote,
     ShellPaneOwner,
@@ -340,7 +340,7 @@ fn parts_of(
     scene: &Value,
     world: &World,
     desk: &Desk,
-    search: kangentic_agent_mcp_http::search_tools::SearchTools,
+    search: kangentic_agent_mcp_http::tools::search_tools::SearchTools,
     counted: &Counted,
     captures: &Arc<Mutex<Option<Captures>>>,
     changes: &broadcast::Sender<SessionChange>,

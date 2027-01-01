@@ -4,7 +4,7 @@
 use std::io::ErrorKind;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_copilot::copilot::*;
 use kangentic_agent_copilot::{SpawnCommandOptions, TranscriptSource};

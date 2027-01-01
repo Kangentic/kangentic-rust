@@ -12,12 +12,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use indexmap::IndexMap;
-use kangentic_accounts::accounts::{BackgroundStop, SpawnAccounts};
 use kangentic_accounts::report::caught_of;
+use kangentic_accounts::service::accounts::{BackgroundStop, SpawnAccounts};
 use kangentic_activity_tracking::IntervalSweep;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::shared::child_env::Environment;
@@ -42,19 +42,21 @@ use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_remote_hosts::disk::{Disk as HostDisk, DiskFile, WritableFile};
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_agent_probe::{HostAgentProbe, HostAgentStatus};
-use kangentic_remote_hosts::host_file_sync::{HostFileSync, HostFileSyncDeps, HostFileSyncs};
-use kangentic_remote_hosts::host_files::HostFiles;
-use kangentic_remote_hosts::host_script::HostScriptRunner;
-use kangentic_remote_hosts::host_transfer::HostCommandAccess;
-use kangentic_remote_hosts::rejoin_sessions::{
+use kangentic_remote_hosts::files::host_file_sync::{
+    HostFileSync, HostFileSyncDeps, HostFileSyncs,
+};
+use kangentic_remote_hosts::files::host_files::HostFiles;
+use kangentic_remote_hosts::files::host_script::HostScriptRunner;
+use kangentic_remote_hosts::files::host_transfer::HostCommandAccess;
+use kangentic_remote_hosts::report::{ReportSource, Reporter};
+use kangentic_remote_hosts::sessions::host_agent_probe::{HostAgentProbe, HostAgentStatus};
+use kangentic_remote_hosts::sessions::rejoin_sessions::{
     AgentOfRecord, RecordAdopterHost, RemoteSessionAdoption, SessionOutputPaths,
 };
-use kangentic_remote_hosts::remote_launch::{
+use kangentic_remote_hosts::sessions::remote_launch::{
     LaunchAgent as HostAgent, LaunchHosts, LocalCli, RemoteLaunchResolver, SpawnCliInput,
     resolve_spawn_cli,
 };
-use kangentic_remote_hosts::report::{ReportSource, Reporter};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HelperSessionRecord, HelperSnapshot, HostCommandRequest, HostCommandResult, HostFileWrite,
@@ -65,11 +67,11 @@ use kangentic_shared_types::{
     AppConfig, ProjectRemote, ResumeAccountMatch, Secret, Session, SessionRecord, Task, Workflow,
     WorkflowState,
 };
-use kangentic_transition_engine::cleanup_outside::TaskLock;
+use kangentic_transition_engine::cleanup::cleanup_outside::TaskLock;
 use kangentic_transition_engine::project_rows::ProjectRows;
-use kangentic_transition_engine::session_disk::SessionDisk;
-use kangentic_transition_engine::session_paths::session_output_paths;
-use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_paths::session_output_paths;
+use kangentic_transition_engine::spawn::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transition_engine::transition_engine::{
     LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation, StartAccounts, StartCli,
     StartHosts,

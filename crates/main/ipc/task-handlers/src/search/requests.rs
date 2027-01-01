@@ -3,10 +3,10 @@
 
 use std::collections::HashMap;
 
-use kangentic_retrieval_index::answer_tasks::AnswerTaskTable;
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::query_vectors::QueryVectors;
-use kangentic_retrieval_index::related_work::ProjectRelatedWork;
+use kangentic_retrieval_index::answer::answer_tasks::AnswerTaskTable;
+use kangentic_retrieval_index::search::query_vectors::QueryVectors;
+use kangentic_retrieval_index::search::related_work::ProjectRelatedWork;
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_shared_types::{KnowledgeGraphGranularity, Number};
 use serde::{Deserialize, Serialize};
 

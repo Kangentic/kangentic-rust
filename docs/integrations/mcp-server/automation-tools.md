@@ -4,10 +4,10 @@ title: Column automation tools
 description: "Column automations over MCP: the five automation types and their fields, the condition (agent or text, with ! and one pattern per line) and maxRuns guards, which rows can never run and why, and the list_automations, set_automations, get_automation_runs and run_automation tools."
 tags: [mcp, automations, columns]
 sources:
-  - resource: crates/main/agent/mcp-http/src/automation_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/automation_tools.rs
   - resource: crates/main/agent/commands/src/automations.rs
-  - resource: crates/main/agent/commands/src/running_work_guard.rs
-  - resource: crates/main/automations/src/sent_message_runs.rs
+  - resource: crates/main/agent/commands/src/tasks/running_work_guard.rs
+  - resource: crates/main/automations/src/held_messages/sent_message_runs.rs
     title: an enter message's Sent row revised from its delivery's outcome
   - resource: crates/shared/content/src/automations/manifest.rs
     title: AUTOMATION_MANIFEST

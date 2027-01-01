@@ -6,7 +6,7 @@ use std::io;
 use std::sync::Mutex;
 
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
-use kangentic_diagnostics::append_queue::AppendFiles;
+use kangentic_diagnostics::logs::append_queue::AppendFiles;
 
 struct Entry {
     contents: Vec<u8>,

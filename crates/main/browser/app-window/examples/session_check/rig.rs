@@ -12,12 +12,14 @@ use std::time::{Duration, Instant};
 use jiff::Timestamp;
 use kangentic_browser_cdp::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder, WindowState};
 use kangentic_browser_pane::{PaneEvent, PaneSystem, Place, PopupRequest, Rect};
-use kangentic_browser_sessions::downloads::{DownloadDisk, DownloadWindow};
-use kangentic_browser_sessions::guest_policy::GuestPolicy;
-use kangentic_browser_sessions::guests::{Guest, GuestKind, GuestPage, Guests};
-use kangentic_browser_sessions::pane_jars::PaneCookieJars;
-use kangentic_browser_sessions::pane_page::{PaneApp, PanePage};
-use kangentic_browser_sessions::pane_pages::{HiddenPageHost, HiddenPlace, PageRequest, PanePages};
+use kangentic_browser_sessions::cookies::pane_jars::PaneCookieJars;
+use kangentic_browser_sessions::pane::downloads::{DownloadDisk, DownloadWindow};
+use kangentic_browser_sessions::pane::guest_policy::GuestPolicy;
+use kangentic_browser_sessions::pane::pane_page::{PaneApp, PanePage};
+use kangentic_browser_sessions::pane::pane_pages::{
+    HiddenPageHost, HiddenPlace, PageRequest, PanePages,
+};
+use kangentic_browser_sessions::registry::guests::{Guest, GuestKind, GuestPage, Guests};
 use kangentic_chromium_pane::end_with_app;
 use kangentic_shared_types::{BrowserDownloadDone, BrowserDownloadDoneState};
 use serde_json::{Value, json};

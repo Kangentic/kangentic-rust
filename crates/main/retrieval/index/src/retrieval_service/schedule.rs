@@ -12,8 +12,8 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::{Inner, State};
-use crate::calls::CallError;
-use crate::connection::lock;
+use crate::store::connection::lock;
+use crate::worker::calls::CallError;
 
 /// The jobs, each of which starts when the one before it has ended.
 pub(super) struct JobChain(mpsc::UnboundedSender<Later<()>>);

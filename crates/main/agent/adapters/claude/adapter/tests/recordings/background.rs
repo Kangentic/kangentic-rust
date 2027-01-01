@@ -5,8 +5,8 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use kangentic_agent_claude::claude::background_sessions::StopBackgroundSession;
-use kangentic_agent_claude::claude::cli_run::{ClaudeCli, ClaudeCliError};
+use kangentic_agent_claude::claude::background::background_sessions::StopBackgroundSession;
+use kangentic_agent_claude::claude::launch::cli_run::{ClaudeCli, ClaudeCliError};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecFailure, ExecFailureKind};

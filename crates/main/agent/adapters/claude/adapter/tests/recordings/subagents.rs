@@ -3,8 +3,8 @@
 
 use std::io::ErrorKind;
 
-use kangentic_agent_claude::claude::subagent_usage_parser::*;
-use kangentic_agent_claude::claude::transcript_locator::{
+use kangentic_agent_claude::claude::transcript::subagent_usage_parser::*;
+use kangentic_agent_claude::claude::transcript::transcript_locator::{
     ClaudeTranscriptLocator, ClaudeTranscriptQuery,
 };
 use kangentic_agent_common::Platform;

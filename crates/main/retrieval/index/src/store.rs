@@ -4,14 +4,21 @@
 //! that lets others write after each page, is a function that takes an [`IndexDatabase`] and gets the
 //! connection anew each time.
 //!
-//! [`IndexDatabase`]: crate::connection::IndexDatabase
+//! [`IndexDatabase`]: crate::store::connection::IndexDatabase
 
+pub mod checkpoint_driver;
+pub mod connection;
 mod counts;
 mod in_turns;
+pub mod index_builds;
+pub mod index_counts;
 mod purge;
 mod search;
 mod sums;
+pub mod timed_slices;
+pub mod vec;
 mod vectors;
+pub mod write_budget;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -31,10 +38,10 @@ pub use search::*;
 pub use sums::*;
 pub use vectors::*;
 
-use crate::connection::IndexError;
-use crate::corpora::{COMMAND_TERMINAL_CORPUS, INDEX_CORPORA, IndexCorpus};
+use crate::search::corpora::{COMMAND_TERMINAL_CORPUS, INDEX_CORPORA, IndexCorpus};
+use crate::store::connection::IndexError;
+use crate::store::vec::has_vec_support;
 use crate::types::{ChunkInput, CorpusDocumentRef, IndexStateRow, StoredChunk};
-use crate::vec::has_vec_support;
 
 /// The most pieces one transaction inserts.
 pub const CHUNKS_PER_TRANSACTION: usize = 16;

@@ -12,9 +12,9 @@ use kangentic_agent_aider::{
     extract_aider_answer,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput};
 use kangentic_agent_launch::conversation::{MAX_PARSE_SOURCE_BYTES, TranscriptTailCache};
 use kangentic_shared_types::{AgentCapabilities, StoredCliTarget, SubmissionContext};

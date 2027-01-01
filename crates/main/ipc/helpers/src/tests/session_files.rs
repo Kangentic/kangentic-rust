@@ -11,7 +11,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
@@ -23,7 +23,7 @@ use tempfile::TempDir;
 use super::bench::Bench;
 use super::small::RecordedRules;
 use super::world::FakeApp;
-use crate::session_file_delivery::{
+use crate::files::session_file_delivery::{
     SessionFile, SessionFileContent, SessionFileOutcome, SessionFileTarget, SessionFiles,
 };
 

@@ -11,7 +11,7 @@ use kangentic_agent_common::telemetry::HandledError;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::descriptor_table::{Descriptors, TableReading};
+use kangentic_diagnostics::memory::descriptor_table::{Descriptors, TableReading};
 use kangentic_shared_types::DescriptorKind;
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;

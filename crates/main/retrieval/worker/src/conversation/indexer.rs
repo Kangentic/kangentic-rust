@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use indexmap::IndexSet;
-use kangentic_agent_common::agent::cli_target::{place_from_stored, place_of_record};
+use kangentic_agent_common::agent::cli::cli_target::{place_from_stored, place_of_record};
 use kangentic_agent_core::adapter::{
     AgentAdapter, Conversation, Feature, ParsedSubagentUsage, ParsedTranscript, SubagentUsageTurn,
     WindowRequest,
@@ -14,14 +14,14 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{CommandTerminalHistoryRepository, SessionRepository};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, document_turn};
-use kangentic_retrieval_index::corpora::{COMMAND_TERMINAL_CORPUS, IndexCorpus};
+use kangentic_retrieval_index::search::corpora::{COMMAND_TERMINAL_CORPUS, IndexCorpus};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, document_turn};
+use kangentic_retrieval_index::store::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::write_budget::{WorkClock, await_write_turn};
 use kangentic_retrieval_index::store::{
     DocumentKey, RetrievalStore, purge_corpora, upsert_document_in_turns,
 };
-use kangentic_retrieval_index::timed_slices::time_sync_work;
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef, IndexStateRow};
-use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn};
 use kangentic_shared_types::{Number, SessionRecord, StoredCliTarget, TranscriptEntry};
 use serde::{Deserialize, Serialize};
 

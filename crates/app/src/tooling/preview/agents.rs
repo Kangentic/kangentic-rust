@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use kangentic_agent_claude::claude::cheap_start::ENVIRONMENT;
+use kangentic_agent_claude::claude::launch::cheap_start::ENVIRONMENT;
 use kangentic_agent_common::shared::inherited_session::is_of_a_session;
 use kangentic_core::{PreviewAgents, REAL, WHICH, home_folder, mock_agent, plain_path};
 
@@ -107,7 +107,9 @@ mod tests {
     use std::collections::HashMap;
 
     use kangentic_agent_common::Platform;
-    use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
+    use kangentic_agent_common::agent::cli::npm_shim_target::{
+        NpmShims, batch_shim_environment_of,
+    };
     use kangentic_agent_common::files::SystemFiles;
 
     use super::*;

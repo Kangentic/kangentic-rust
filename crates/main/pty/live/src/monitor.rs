@@ -4,7 +4,7 @@
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use kangentic_boards_shared::error::BoardError;
-use kangentic_ipc_helpers::task_cleanup::outside::TaskSessions;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::TaskSessions;
 use kangentic_ipc_task_handlers::leftover_processes::{OnLateOutcome, ReportedProcesses};
 use kangentic_ipc_task_handlers::monitor::MonitorMessages;
 use kangentic_monitor::{ManagedSession, MonitorSessions, SessionSignal};

@@ -5,37 +5,37 @@ description: How a task's worktree is named (branch and numeric folder), which b
 tags: [worktrees, git, branches, cleanup]
 sources:
   - resource: crates/main/git/worktrees/src/worktree_manager.rs
-  - resource: crates/main/git/core/src/task_worktree_folder.rs
-  - resource: crates/main/git/core/src/base_branch.rs
-  - resource: crates/main/git/core/src/base_ref.rs
-  - resource: crates/main/git/core/src/git_checks.rs
-  - resource: crates/main/git/worktrees/src/git_fetch_scheduler.rs
-  - resource: crates/main/git/core/src/fetch_throttle.rs
+  - resource: crates/main/git/core/src/worktree/task_worktree_folder.rs
+  - resource: crates/main/git/core/src/history/base_branch.rs
+  - resource: crates/main/git/core/src/history/base_ref.rs
+  - resource: crates/main/git/core/src/process/git_checks.rs
+  - resource: crates/main/git/worktrees/src/git/git_fetch_scheduler.rs
+  - resource: crates/main/git/core/src/process/fetch_throttle.rs
   - resource: crates/shared/domain/src/utils/slugify.rs
   - resource: crates/shared/domain/src/git.rs
   - resource: crates/shared/domain/src/git/worktree_refusals.rs
   - resource: crates/main/ipc/session-handlers/src/task_branch.rs
-  - resource: crates/main/ipc/helpers/src/task_git.rs
+  - resource: crates/main/ipc/helpers/src/worktrees/task_git.rs
   - resource: crates/main/transition-engine/session-startup/src/missing_worktree.rs
-  - resource: crates/main/transition-engine/engine/src/resource_cleanup.rs
-  - resource: crates/main/transition-engine/engine/src/orphan_worktree_facts.rs
-  - resource: crates/main/git/worktrees/src/worktree_task_mark.rs
+  - resource: crates/main/transition-engine/engine/src/cleanup/resource_cleanup.rs
+  - resource: crates/main/transition-engine/engine/src/cleanup/orphan_worktree_facts.rs
+  - resource: crates/main/git/worktrees/src/create/worktree_task_mark.rs
   - resource: crates/main/agent/common/src/shared/git_file_pointer.rs
-  - resource: crates/main/ipc/helpers/src/session_folders.rs
-  - resource: crates/main/git/worktrees/src/removed_worktrees.rs
-  - resource: crates/main/git/worktrees/src/remove_folder_within_budget.rs
-  - resource: crates/main/ipc/helpers/src/project_folder_removal.rs
-  - resource: crates/main/git/worktrees/src/project_ownership.rs
-  - resource: crates/main/git/worktrees/src/project_ownership/set_aside.rs
+  - resource: crates/main/ipc/helpers/src/cleanup/session_folders.rs
+  - resource: crates/main/git/worktrees/src/removal/removed_worktrees.rs
+  - resource: crates/main/git/worktrees/src/removal/remove_folder_within_budget.rs
+  - resource: crates/main/ipc/helpers/src/projects/project_folder_removal.rs
+  - resource: crates/main/git/worktrees/src/removal/project_ownership.rs
+  - resource: crates/main/git/worktrees/src/removal/project_ownership/set_aside.rs
   - resource: crates/main/mobile-bridge/relay/src/uploads/sweep.rs
-  - resource: crates/main/git/worktrees/src/spare_worktree.rs
+  - resource: crates/main/git/worktrees/src/create/spare_worktree.rs
   - resource: crates/main/startup/src/worktree_task.rs
   - resource: crates/main/startup/src/windows/app_window.rs
     title: The window title
   - resource: crates/app/src/tooling/preview/window.rs
-  - resource: crates/main/ipc/task-handlers/src/directory_move.rs
+  - resource: crates/main/ipc/task-handlers/src/projects/directory_move.rs
   - resource: crates/renderer/utils/text/src/worktree_placement.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/hook_manager.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/launch/hook_manager.rs
   - resource: crates/shared/types/src/tasks.rs
     title: WorktreeSkipReason
 ---
@@ -127,7 +127,7 @@ Two installations can share a folder and number their tasks alike, so `{display_
 other one's worktree. The host script marks each worktree with its task's id (`kangentic-task`, in its
 git admin folder). A first creation on this computer that finds a mark naming another task, or one it
 cannot read, takes `{display_id}-{taskId8}` (`avoid_folder_of_another_task`,
-`crates/main/git/worktrees/src/worktree_task_mark.rs`). A task already pinned to such a folder refuses the start.
+`crates/main/git/worktrees/src/create/worktree_task_mark.rs`). A task already pinned to such a folder refuses the start.
 
 A project on an SSH host differs in two ways. The host picks `{display_id}` or `{display_id}-{taskId8}` and the caller records the one it
 answers with. And a To Do reset clears the name (`clear_worktree_folder`, only while
@@ -173,7 +173,7 @@ in its config; automations do not create worktrees at all, because the move path
 worktree step already does.
 
 That configured value is then **verified against the repo's actual refs** by
-`resolve_worktree_base` (`crates/main/git/core/src/base_branch.rs`), called from
+`resolve_worktree_base` (`crates/main/git/core/src/history/base_branch.rs`), called from
 `WorktreeManager::ensure_worktree` before `git worktree add` ever runs:
 
 - A **per-task `base_branch`** is a deliberate choice for that task and is tried alone. If it does
@@ -193,7 +193,7 @@ That configured value is then **verified against the repo's actual refs** by
 ### A base is a branch, a tag or a commit
 
 A base is free text: the picker and MCP `baseBranch` both take a branch, a tag or a commit.
-`classify_base_ref` (`crates/main/git/core/src/base_ref.rs`) decides which, in one fixed order: `refs/heads/<base>`
+`classify_base_ref` (`crates/main/git/core/src/history/base_ref.rs`) decides which, in one fixed order: `refs/heads/<base>`
 or `refs/remotes/origin/<base>` is a branch, then `refs/tags/<base>` is a tag, then a full or short
 SHA (hex only) that names a commit is a commit. Any other expression git resolves (`HEAD`, `main~1`,
 `origin/main`) is no base at all: it moves under a name that is not a branch, and freezing it to
@@ -227,7 +227,7 @@ A worktree created before the per-worktree write still reads the shared value.
 
 ## When a worktree is NOT created
 
-The task's worktree step (`ensure_worktree` in `crates/main/ipc/helpers/src/task_git/worktree.rs`) creates nothing in these cases, leaving
+The task's worktree step (`ensure_worktree` in `crates/main/ipc/helpers/src/worktrees/task_git/worktree.rs`) creates nothing in these cases, leaving
 `task.worktree_path` null so the agent's `cwd` falls back to the project path and the task runs
 unisolated in the main checkout. Every case is named: `WorktreeManager::ensure_worktree` answers
 with a skip (`WorktreeSkip`) instead of a bare null, and the caller persists the
@@ -245,7 +245,7 @@ persisted: the task keeps its worktree.
 | `disabled` | `worktreesEnabled` is `false` for the project, or the task's `use_worktree` is `0` | One rule decides it, `task_uses_worktree` in `crates/shared/domain/src/git.rs`, which the New Task dialog and the branch hint read too. The [`git.worktreesEnabled`](../../settings/app-config.md#git) row says how the feature switch and the task's own choice combine. A NULL `use_worktree` means Worktree. Checked after the `reused` short-circuit, so a task with a live worktree keeps it, and before the structural reasons below. |
 | `not-a-repo` | The project is not a git repository | Nothing to branch from. |
 | `nested-worktree` | The project path itself is inside a worktree (`is_inside_worktree()`) | Prevents nesting a worktree inside a worktree - a worktree checkout is never itself a valid parent for another `git worktree add`. |
-| `no-commits` | The repository has **no commits** (`has_commits` in `crates/main/git/core/src/git_checks.rs`) | A freshly `git init`-ed repo has an unborn HEAD: the branch exists in name only, so `git worktree add` fails with `fatal: invalid reference: <branch>`. This is the state Kangentic produces itself when it initialises a repo for a folder that had none (see `ensure_git_repo`), and the user's next action is usually a task move. Worktrees start working on their own once there is a first commit. |
+| `no-commits` | The repository has **no commits** (`has_commits` in `crates/main/git/core/src/process/git_checks.rs`) | A freshly `git init`-ed repo has an unborn HEAD: the branch exists in name only, so `git worktree add` fails with `fatal: invalid reference: <branch>`. This is the state Kangentic produces itself when it initialises a repo for a folder that had none (see `ensure_git_repo`), and the user's next action is usually a task move. Worktrees start working on their own once there is a first commit. |
 | `remote-agent` | The resolved agent's execution mode is `remote` (checked in the worktree step, before the manager's `ensure_worktree` runs) | The agent runs against a server-side directory instead, so a local worktree would be unused. Resolution mirrors `resolve_target_agent` exactly (task override, column profile, column override, project default, global fallback) - if the two disagree, a local agent spawns into the main checkout. The agent is NOT in the project folder in this case. |
 | `worktree-missing` | `task.worktree_path` is no longer on disk and the start makes no worktree for it. Startup recovery finds it (`crates/main/transition-engine/session-startup`), and so does any start whose worktree step makes no worktree for a skip reason other than `reused` (worktrees off, not a repository, no commits, a nested worktree, a remote agent) while the project folder is still there, all through `demote_missing_worktree` in `session-startup/src/missing_worktree.rs`. Before the runtime case, a Resume kept the stale path and the spawn refused it every time (DESKTOP-2P). The runtime case never applies to a project on an SSH host, where only the host proves a worktree absent | The checkout facts are dropped (`worktree_path`, `branch_name`, `resolved_base_branch`) and the agent falls back to the project path; the reason records that the fallback happened. The PR anchors that describe the WORK survive: `pushed_branch` is kept, and the surviving local branch ref's tip is captured into `head_sha` first (`read_local_branch_sha`), so the task can still link its PR. |
 
@@ -314,7 +314,7 @@ Three distinct failure modes raise an actionable `Error` rather than falling bac
 - **A stale directory** at the computed worktree path could not be removed and is not an empty,
   reusable husk (see [Creation Flow](worktree-creation.md#creation-flow) step 4) - `stale_worktree_error` in `worktree_manager.rs`.
 - **The base branch does not resolve**, even after the fallback chain and a fetch retry described
-  under [Base Branch Resolution](#base-branch-resolution) above - `describe_unresolvable_base` in `crates/main/git/core/src/base_branch.rs`.
+  under [Base Branch Resolution](#base-branch-resolution) above - `describe_unresolvable_base` in `crates/main/git/core/src/history/base_branch.rs`.
   Distinguishes an explicit per-task base (names the branch, suggests picking a different one) from
   an exhausted default chain (lists every candidate tried and points at Settings > Git). The listed
   branches are capped at 10 (`MAX_LISTED_BRANCHES`) so a repo with hundreds of branches doesn't
@@ -324,11 +324,11 @@ Each names what failed, rather than surfacing git's raw error text. Where
 that error goes depends on the entry point:
 
 - **Task move** (in `crates/main/ipc/task-handlers/src/task_move.rs`) and **`SESSION_RESUME`**
-  (in `crates/main/ipc/task-handlers/src/session_resume.rs`) wrap and
+  (in `crates/main/ipc/task-handlers/src/sessions/session_resume.rs`) wrap and
   re-throw it, so the user sees a toast reading `Worktree setup failed: <message>`.
 - **Task create, unarchive, backlog promote, and MCP auto-spawn** catch it and skip worktree
   creation, keeping the task. They also emit `task:spawnBlocked`, so the failure reaches the user
-  as a toast rather than only a console line (`crates/main/ipc/helpers/src/spawn_failure.rs`,
+  as a toast rather than only a console line (`crates/main/ipc/helpers/src/agents/spawn_failure.rs`,
   which covers the worktree and checkout steps plus the `agent` step - the spawn itself, whose
   most common failure is an agent CLI that is not installed or not on PATH).
 - **The phone's `start-session` verb** reports the same way. Its answer went back to the phone
@@ -362,7 +362,7 @@ toast per project per reason class, so "started from a stale base" is never sile
 Every "behind" number the app shows (the Changes panel header, the spawn-time drift note above,
 `kangentic_list_worktrees`) is measured against remote-tracking refs, and until this scheduler
 those refs were only refreshed when someone opened a Changes panel or dropped a task on Done, so a
-project nobody had touched in a week reported week-old counts. `crates/main/git/worktrees/src/git_fetch_scheduler.rs`
+project nobody had touched in a week reported week-old counts. `crates/main/git/worktrees/src/git/git_fetch_scheduler.rs`
 sweeps the FOCUSED project's remotes on every project open (`PROJECT_OPEN`, and the open
 for the project a launch restores or a newly added one) and then, with the `git.autoFetch`
 switch on (the default), 5 minutes (`AUTO_FETCH_INTERVAL_MS`) after the project's last FULL fetch.
@@ -604,7 +604,7 @@ queue at BACKGROUND):
 5. Fire the removed listener, inside the move. Then `delete_task_worktree` clears `worktree_path` and
    starts the deleter.
 
-The deleter (`crates/main/git/worktrees/src/removed_worktrees.rs`) walks the copy itself and empties it in batches
+The deleter (`crates/main/git/worktrees/src/removal/removed_worktrees.rs`) walks the copy itself and empties it in batches
 of 8. Before each batch it waits while any Post-Worktree Script runs, in any project
 (`is_any_init_script_running`, counted in `run_init_script`). Gating only the start would not have helped:
 the delete began before the install. It never enters a link: pnpm's junctions name absolute
@@ -656,13 +656,13 @@ With no valid marker (every project before this shipped, a copied folder, a move
 
 - **Hook removal** -- Removes all Kangentic hooks from `.claude/settings.local.json`. Backs up the file before modification, restores on error. Removes empty settings files and `.claude/` directories if they only contained our hooks.
 - **The project cleanup** (`projects/delete.rs` of the task handlers) -- Kills all PTYs, closes each task's pop-out windows and offscreen browser lane (`task_windows.rs`, all of the project's when the task list cannot be read), reaps their leftover processes (`reap_task_leftovers`), detaches worktrees, strips hooks, removes the DB files, removes Kangentic's block from `.git/info/exclude` (never the tracked `.gitignore`), and removes `kangentic.json` only when git does not track it. It returns the last step, removing `.kangentic/`, which the caller runs once the project's row is gone. A project that is itself a worktree has no such step.
-- **The folder removal** (`crates/main/ipc/helpers/src/project_folder_removal.rs`) is that step. It deletes the worktrees a Done move set aside (`delete_removed_worktrees_now`, without the init-script gate), clears each worktree's links, then removes `.kangentic/` with the walker that never enters a link (`remove_folder_within_budget`). A folder another program holds is retried for 30 seconds without blocking the core (DESKTOP-86). `project:delete` answers with a folder that stayed, and the page, which took the row away at once, names it in a toast. The folder also stays when a link may still be live under it: a worktree's link would not come out, the worktree folders could not be listed, or a set-aside copy still holds a link. Adding a project at the same path, or relocating one there, ends the retries first (`settle`), or they would delete the new project's files. A quit does not wait, so a folder still held then stays with no word.
+- **The folder removal** (`crates/main/ipc/helpers/src/projects/project_folder_removal.rs`) is that step. It deletes the worktrees a Done move set aside (`delete_removed_worktrees_now`, without the init-script gate), clears each worktree's links, then removes `.kangentic/` with the walker that never enters a link (`remove_folder_within_budget`). A folder another program holds is retried for 30 seconds without blocking the core (DESKTOP-86). `project:delete` answers with a folder that stayed, and the page, which took the row away at once, names it in a toast. The folder also stays when a link may still be live under it: a worktree's link would not come out, the worktree folders could not be listed, or a set-aside copy still holds a link. Adding a project at the same path, or relocating one there, ends the retries first (`settle`), or they would delete the new project's files. A quit does not wait, so a folder still held then stays with no word.
 - **The workflow detach** runs first in the project cleanup, before any PTY is killed and whether or not the folder still exists. It takes the project's tasks out of every workflow, drops links in other homes that name them, and releases the tasks on other boards of a workflow the project was home to. A running or paused workflow homed elsewhere that is left with no task is deleted, but only when every board could be read. The cleanup ends the project's workflow agents on both paths, before the project's database closes.
 
 ### On Task Delete
 
 - **`cleanup_task_resources`** - Ends the sessions and closes the task's pop-out windows and offscreen browser lane and ends the agent's control of its Browser (`task_windows.rs`, inside `cleanup_task_session`, which also drops the passkey guard's mark) before the reap. Kills PTY, removes the session directories of every session the task ever had (`remove_session_folders`), deletes session DB records, waits for the churn capture the agent's exit fired into the worktree (`wait_for_churn_read`, at most 15 s, as the Done removal does; the MCP delete waits the same way), removes worktree (after `prepare_worktree_for_removal` waits out any creation holding the path, then serialized in the git queue), prunes stale worktree metadata, optionally deletes branch. A link that will not come out refuses this removal too, as at a Done move, and the folder stays.
-- **`remove_session_folders()`** (`crates/main/ipc/helpers/src/session_folders.rs`) - Runs on every path that deletes a task's session records, with the ids read before the records go: `cleanup_task_session`, the MCP delete and a move to another project (after the exit and the reap), and the cold-open To Do pass (once that task's lock is released; inside it the pass waits for the session's exit before it removes the worktree). A live session's directory is spared. Nothing names the directories once the records are gone, and `prune_orphaned_folders()` refuses to clear many of them (Sentry DESKTOP-50).
+- **`remove_session_folders()`** (`crates/main/ipc/helpers/src/cleanup/session_folders.rs`) - Runs on every path that deletes a task's session records, with the ids read before the records go: `cleanup_task_session`, the MCP delete and a move to another project (after the exit and the reap), and the cold-open To Do pass (once that task's lock is released; inside it the pass waits for the session's exit before it removes the worktree). A live session's directory is spared. Nothing names the directories once the records are gone, and `prune_orphaned_folders()` refuses to clear many of them (Sentry DESKTOP-50).
 
 ## Safety
 

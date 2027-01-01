@@ -2,11 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::corpora::COMMAND_TERMINAL_CORPUS;
-use kangentic_retrieval_index::memory_search::mark_range;
-use kangentic_retrieval_index::query_text::escape_fts_match_query;
+use kangentic_retrieval_index::search::corpora::COMMAND_TERMINAL_CORPUS;
+use kangentic_retrieval_index::search::memory_search::mark_range;
+use kangentic_retrieval_index::search::query_text::escape_fts_match_query;
 use kangentic_retrieval_index::store::RetrievalStore;
+use kangentic_retrieval_index::store::connection::IndexError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::CommandTerminalHistorySearchHit;
 use rusqlite::Connection;

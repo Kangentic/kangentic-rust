@@ -33,10 +33,10 @@ pub use outside::*;
 pub use requests::*;
 
 use crate::app::Caught;
-use crate::calls::{CallError, CallTimeout, call};
-use crate::connection::lock;
-use crate::retrieval_client::RetrievalEvent;
+use crate::store::connection::lock;
 use crate::types::Embedder;
+use crate::worker::calls::{CallError, CallTimeout, call};
+use crate::worker::retrieval_client::RetrievalEvent;
 use schedule::{JobChain, Timer, TimerQueue, Timers};
 use status::ModelDownload;
 use summaries::{Summaries, Work};
@@ -92,10 +92,10 @@ impl State {
 
 /// `parts` without the one that makes the scheduler, which is used up.
 struct Parts {
-    calls: Arc<dyn crate::calls::RetrievalCalls>,
-    events: Arc<dyn crate::retrieval_client::RetrievalEvents>,
-    graph: Arc<crate::graph_facade::GraphService>,
-    queries: crate::retrieval_queries::RetrievalQueries,
+    calls: Arc<dyn crate::worker::calls::RetrievalCalls>,
+    events: Arc<dyn crate::worker::retrieval_client::RetrievalEvents>,
+    graph: Arc<crate::worker::graph_facade::GraphService>,
+    queries: crate::search::retrieval_queries::RetrievalQueries,
     settings: Arc<dyn crate::app::SearchSettings>,
     projects: Arc<dyn crate::app::KnownProjects>,
     sessions: Arc<dyn IndexedSessions>,
@@ -104,7 +104,7 @@ struct Parts {
     embed_engine: Arc<dyn EmbedEngine>,
     embedding_models: Arc<dyn EmbeddingModels>,
     code_status: Arc<dyn CodeStatus>,
-    answer_runs: crate::answer_run::AnswerRuns,
+    answer_runs: crate::answer::answer_run::AnswerRuns,
     record_call: RecordCall,
     base_branch: FindBaseBranch,
     files: Arc<dyn kangentic_agent_common::files::Files>,

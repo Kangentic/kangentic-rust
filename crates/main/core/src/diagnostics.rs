@@ -21,7 +21,9 @@ use kangentic_db_repositories::{
 };
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
-use kangentic_ipc_handlers::task_detail_ownership::{self as details, DetailPages, TaskDetails};
+use kangentic_ipc_handlers::tasks::task_detail_ownership::{
+    self as details, DetailPages, TaskDetails,
+};
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
 use kangentic_ipc_task_handlers::app::PageEvent;

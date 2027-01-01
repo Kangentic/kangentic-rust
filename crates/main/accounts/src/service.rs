@@ -9,8 +9,13 @@
 //! The rows and the small files of a home are read in place, on the thread that has the turn. The original does the
 //! same, and a turn that went to another thread for each would let others in where the original lets nobody.
 
+pub mod accounts;
+pub(super) mod background;
+pub mod background_stop;
 mod cards;
+pub mod config_changed;
 mod identity;
+pub mod listed_agents;
 mod login;
 mod plan;
 mod spawn;
@@ -45,20 +50,20 @@ use parking_lot::ReentrantMutex;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
-use crate::background::begin_at_once;
 use crate::error::AccountError;
-use crate::folder::{
+use crate::homes::folder::{
     AccountFolderProblemCode, AccountFolderReport, FolderDisk, FolderError, KnownHomes,
     ProvisionInput, accounts_root_of,
 };
-use crate::identity::filled;
-use crate::inherited_home::DefaultHomeOrigin;
-use crate::key_file::read_key_file;
+use crate::homes::inherited_home::DefaultHomeOrigin;
+use crate::homes::key_file::read_key_file;
 use crate::login::AccountLoginCommand;
-use crate::order::{automatic_order, has_room};
+use crate::login::identity::filled;
+use crate::moves::order::{automatic_order, has_room};
 use crate::report::{
     AccountProblem, AccountProblemCountReason, AccountProblemFacts, AccountReports, caught_of,
 };
+use crate::service::background::begin_at_once;
 
 pub use login::{AddKeyFileRefusal, SignInEnd};
 pub use plan::{DoubtCause, PlanOutcome};
@@ -115,7 +120,7 @@ pub trait AccountServiceHost: Send + Sync + 'static {
     fn config(&self) -> AgentAccountsConfig;
     fn write_config(&self, next: AgentAccountsConfig);
     fn disk(&self) -> &dyn FolderDisk;
-    /// `provisionAccountFolder`, which is [`AccountFolders::provision`](crate::folder::AccountFolders::provision).
+    /// `provisionAccountFolder`, which is [`AccountFolders::provision`](crate::homes::folder::AccountFolders::provision).
     fn refresh_folder(
         &self,
         input: ProvisionInput,
@@ -147,7 +152,7 @@ pub trait AccountServiceHost: Send + Sync + 'static {
     fn save_listed_agents(&self, agents: &[ListedAgent]) -> bool;
     /// The environment the app runs in.
     fn environment(&self) -> Environment;
-    /// [`InheritedHomes::origin`](crate::inherited_home::InheritedHomes::origin).
+    /// [`InheritedHomes::origin`](crate::homes::inherited_home::InheritedHomes::origin).
     fn default_home_origin(&self, agent: &str, home_variables: &[String]) -> DefaultHomeOrigin;
     /// Marks the time before a run of a CLI.
     fn scheduling_gap(&self) -> &dyn GapSource;

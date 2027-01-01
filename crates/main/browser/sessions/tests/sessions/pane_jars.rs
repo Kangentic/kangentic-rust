@@ -7,15 +7,15 @@ use kangentic_browser_pane::{
     PaneError, PaneSystem, Place, ProcessFailureReason, ProcessKind, ProfileName, Rect,
     SavedProfile, WindowHandle,
 };
+use kangentic_browser_sessions::cookies::jar_seeder::CookieJars;
+use kangentic_browser_sessions::cookies::jar_sweep::{SavedJar, SavedJars};
+use kangentic_browser_sessions::cookies::pane_jars::{PaneCookieJars, PaneSavedJars};
 use kangentic_browser_sessions::cookies::{
     Cookie, CookieCopyFilter, CookieDetails, CookieJar, CookieJarError, CookieSameSite,
     cookie_to_set_details, copy_cookies,
 };
-use kangentic_browser_sessions::jar_seeder::CookieJars;
-use kangentic_browser_sessions::jar_sweep::{SavedJar, SavedJars};
-use kangentic_browser_sessions::pane_jars::{PaneCookieJars, PaneSavedJars};
-use kangentic_browser_sessions::pane_page::{PaneApp, PanePage};
-use kangentic_browser_sessions::pane_pages::{HiddenPageHost, PageRequest};
+use kangentic_browser_sessions::pane::pane_page::{PaneApp, PanePage};
+use kangentic_browser_sessions::pane::pane_pages::{HiddenPageHost, PageRequest};
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep};
 

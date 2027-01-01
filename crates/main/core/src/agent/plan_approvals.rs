@@ -29,15 +29,15 @@ use kangentic_startup::files::{JsonFiles, OpenReads, WriteOptions};
 
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_ipc_helpers::plan_exit_target::plan_exit_target_for;
-use kangentic_ipc_helpers::task_profile::BoardProfileList;
+use kangentic_ipc_helpers::agents::plan_exit_target::plan_exit_target_for;
+use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{
     BoardProfile, Project, Session, Swimlane, Task, Workflow, WorkflowDraft, WorkflowStepPlan,
 };
-use kangentic_transition_engine::spawn_preamble::resolve_effective_permission_mode;
+use kangentic_transition_engine::spawn::spawn_preamble::resolve_effective_permission_mode;
 use kangentic_workflows::app::Databases as _;
 use kangentic_workflows::{WorkflowError, Workflows};
 use tokio::runtime::Handle;

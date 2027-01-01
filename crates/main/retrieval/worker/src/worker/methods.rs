@@ -29,34 +29,38 @@ use kangentic_retrieval_embedder::summary::pass_store::{
 };
 use kangentic_retrieval_embedder::summary::sources::read_summary_fingerprint;
 use kangentic_retrieval_embedder::summary::store::{IndexedTaskRecords, SummaryStore};
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::checkpoint_driver::{CheckpointProjects, CheckpointedProject};
-use kangentic_retrieval_index::connection::IndexDatabase;
-use kangentic_retrieval_index::graph_facade::{
-    ReadGraphSnapshot, RefreshGraph, RequestRegionNames,
-};
-use kangentic_retrieval_index::memory_search::{ConversationSearch, search_conversation_memory};
-use kangentic_retrieval_index::query_text::PASSAGES_SHOWN;
-use kangentic_retrieval_index::query_vectors::{PrecomputedEmbedder, QueryVectors};
-use kangentic_retrieval_index::related_work::{
-    ConversationOwners, RelatedQuestion, RelatedWorkNode, RelatedWorkTools, board_record_tasks,
-    read_board_task_facts, search_related_work,
-};
-use kangentic_retrieval_index::retrieval_client::{CheckWorkerAppNap, CloseProject};
-use kangentic_retrieval_index::retrieval_queries::{
-    ProjectCommitHit, RankRelated, RankedRelatedWork, SearchCommandTerminalConversations,
-    SearchCommits, SearchConversations,
-};
 use kangentic_retrieval_index::retrieval_service::{
     ArchiveSession, ArchiveSweep, BuildIndexesWhenQuiet, CancelJob, ConvertLegacyTranscripts,
     IndexCommandTerminalConversation, IndexSession, IndexSweep, MigrateVecLayout, PlanRebuild,
     ReadIndexStatus, ReadSummaryFingerprint, ReadTaskSummary, RebuildIndex,
 };
+use kangentic_retrieval_index::search::memory_search::{
+    ConversationSearch, search_conversation_memory,
+};
+use kangentic_retrieval_index::search::query_text::PASSAGES_SHOWN;
+use kangentic_retrieval_index::search::query_vectors::{PrecomputedEmbedder, QueryVectors};
+use kangentic_retrieval_index::search::related_work::{
+    ConversationOwners, RelatedQuestion, RelatedWorkNode, RelatedWorkTools, board_record_tasks,
+    read_board_task_facts, search_related_work,
+};
+use kangentic_retrieval_index::search::retrieval_queries::{
+    ProjectCommitHit, RankRelated, RankedRelatedWork, SearchCommandTerminalConversations,
+    SearchCommits, SearchConversations,
+};
+use kangentic_retrieval_index::search::task_knowledge::read_task_knowledge;
 use kangentic_retrieval_index::store::RetrievalStore;
-use kangentic_retrieval_index::task_knowledge::read_task_knowledge;
+use kangentic_retrieval_index::store::checkpoint_driver::{
+    CheckpointProjects, CheckpointedProject,
+};
+use kangentic_retrieval_index::store::connection::IndexDatabase;
+use kangentic_retrieval_index::store::write_budget::{WorkClock, await_write_turn};
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_retrieval_index::worker_messages::{EventMessage, RetrievalEventName};
-use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn};
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
+use kangentic_retrieval_index::worker::graph_facade::{
+    ReadGraphSnapshot, RefreshGraph, RequestRegionNames,
+};
+use kangentic_retrieval_index::worker::retrieval_client::{CheckWorkerAppNap, CloseProject};
+use kangentic_retrieval_index::worker::worker_messages::{EventMessage, RetrievalEventName};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphRebuildPlan, Number};
 use kangentic_usage_stats::merge_tool_breakdowns;
@@ -966,7 +970,7 @@ fn read_wire<T: Serialize, Failure: Into<WorkerError>>(read: Result<T, Failure>)
 /// The databases of a host, for a store that wants to own them.
 pub(super) struct HostDatabases<'a, Host>(pub(super) &'a Host);
 
-impl<Host: WorkerHost> kangentic_retrieval_index::connection::ProjectDatabases
+impl<Host: WorkerHost> kangentic_retrieval_index::store::connection::ProjectDatabases
     for HostDatabases<'_, Host>
 {
     type Database = Host::Database;

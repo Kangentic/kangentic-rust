@@ -3,16 +3,16 @@
 //! The commands start the app's hook program, where the original's start a script with node.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::background_shell_hint_hook::BACKGROUND_SHELL_HINT_TEXT;
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::directive_builders::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::background_shell_hint_hook::BACKGROUND_SHELL_HINT_TEXT;
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookScript, HookShell};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
+    WslHookPaths, wsl_hook_event_command, wsl_status_line_command,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
     DirectiveError, ToolWhenRule, WaitKindWhenRule, emit_only_when_detail_matches, extract_detail,
     extract_subagent_id, extract_tool, set_detail, set_tool_when, set_wait_kind,
     set_wait_kind_when,
-};
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript, HookShell};
-use kangentic_agent_common::agent::wsl_hook_transport::{
-    WslHookPaths, wsl_hook_event_command, wsl_status_line_command,
 };
 use kangentic_agent_common::files::is_not_found;
 use kangentic_agent_common::shared::paths::to_forward_slash;

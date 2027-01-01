@@ -3,9 +3,9 @@
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{AutomationConfig, AutomationType};
 
-use crate::adapter::{AutomationAdapter, AutomationOutcome, RunContext};
+use crate::adapters::adapter::{AutomationAdapter, AutomationOutcome, RunContext};
 use crate::app::Failure;
-use crate::errors::AutomationError;
+use crate::runner::errors::AutomationError;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LegacySpawnAgentAdapter;

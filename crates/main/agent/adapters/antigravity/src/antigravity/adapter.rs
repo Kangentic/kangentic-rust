@@ -5,17 +5,19 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions,
 };
-use kangentic_agent_common::agent::answer_session::AnswerSession;
-use kangentic_agent_common::agent::answer_session::stdin_json_session::{
+use kangentic_agent_common::agent::cli::cli_print::{CliStart, RunCliPrintOptions};
+use kangentic_agent_common::agent::cli::cli_target::{
+    CliPlace, CliRunError, CliTarget, RunVariables, parse_wsl_cli_path, place_from_stored,
+};
+use kangentic_agent_common::agent::prompt::answer_session::AnswerSession;
+use kangentic_agent_common::agent::prompt::answer_session::stdin_json_session::{
     StdinJsonSessionOptions, open_stdin_json_session,
 };
-use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, clean_summarize_output};
-use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{
-    CliPlace, CliRunError, CliTarget, RunVariables, parse_wsl_cli_path, place_from_stored,
+use kangentic_agent_common::agent::prompt::auto_name::{
+    build_summarize_prompt, clean_summarize_output,
 };
 use kangentic_agent_common::shared::child_env::variable;
 use kangentic_agent_launch::answer::{

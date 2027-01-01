@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use kangentic_database::Stamps;
 
 use super::{CHUNKS_PER_TRANSACTION, RetrievalStore, UpsertedDocument};
-use crate::connection::{IndexDatabase, IndexError};
+use crate::store::connection::{IndexDatabase, IndexError};
 use crate::types::{ChunkInput, CorpusDocumentRef};
 
 /// [`RetrievalStore::upsert_document`], with a turn for others after each transaction. The caller holds the
@@ -16,7 +16,7 @@ use crate::types::{ChunkInput, CorpusDocumentRef};
 /// # Errors
 /// When the database cannot be written, or was closed in between.
 ///
-/// [`document_turn`]: crate::connection::document_turn
+/// [`document_turn`]: crate::store::connection::document_turn
 pub async fn upsert_document_in_turns<Turn: Future<Output = ()>>(
     database: &impl IndexDatabase,
     document: &CorpusDocumentRef,

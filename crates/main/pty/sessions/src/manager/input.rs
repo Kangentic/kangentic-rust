@@ -9,7 +9,7 @@ use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::local_time::{iso_text, parse_date};
 use kangentic_activity_tracking::{ActivitySource, OpenWork};
-use kangentic_agent_common::agent::cli_target::{host_path_for_target, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{host_path_for_target, place_from_stored};
 use kangentic_pty_host::protocol::{HostCommand, WriteOrigin};
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::sessions::is_command_terminal_session;

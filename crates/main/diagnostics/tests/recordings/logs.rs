@@ -9,16 +9,16 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files as _;
-use kangentic_diagnostics::append_queue::AppendQueue;
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::ipc_recorder::{
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
+use kangentic_diagnostics::logs::ipc_recorder::{
     IpcRecorder, IpcRecorderOptions, SAFE_CHANNELS, SAFE_PUSH_CHANNELS,
 };
-use kangentic_diagnostics::log_mirror::{
+use kangentic_diagnostics::logs::log_mirror::{
     LogMirror, LogMirrorOptions, format_log_timestamp, print_to_terminal,
 };
-use kangentic_diagnostics::project_log::{ProjectLogTarget, run_with_project_log};
+use kangentic_diagnostics::logs::project_log::{ProjectLogTarget, run_with_project_log};
 use kangentic_shared_types::{IpcLogEntryError, LogEntryLevel, OrUnknown};
 use serde::Deserialize;
 use serde_json::{Value, json};

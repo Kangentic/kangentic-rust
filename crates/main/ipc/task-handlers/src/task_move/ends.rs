@@ -8,7 +8,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ArtifactsOnDone, Number, SessionRecord, SessionRecordStatus, SuspendedBy, TaskUpdateInput,
 };
-use kangentic_transition_engine::session_lifecycle::{QueuedFreshStartFate, SessionRows};
+use kangentic_transition_engine::sessions::session_lifecycle::{QueuedFreshStartFate, SessionRows};
 use kangentic_usage_stats::merge_tool_breakdowns;
 
 use super::commit::Moved;

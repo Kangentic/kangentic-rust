@@ -6,9 +6,15 @@
 //! - [`renderer_reports`] has the three messages the original answers in that file itself.
 
 pub mod answers;
+pub(super) mod called_off;
+pub(super) mod detached;
+pub mod ipc_context;
 pub mod listeners;
+pub mod message_failures;
 pub mod messages;
+pub mod nothing_yet;
 pub mod renderer_reports;
+pub mod send_to_renderer;
 
 use kangentic_shared_domain::agent::agent_session_cap;
 use kangentic_shared_domain::mobile_bridge::{KANGENTIC_HOSTED_RELAY_URL, resolve_relay_url};

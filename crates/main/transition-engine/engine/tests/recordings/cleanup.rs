@@ -12,8 +12,8 @@ use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_shared_types::{Task, Workflow};
-use kangentic_transition_engine::orphan_worktree_facts::OrphanWorktreeFacts;
-use kangentic_transition_engine::resource_cleanup::workflows_of_projects;
+use kangentic_transition_engine::cleanup::orphan_worktree_facts::OrphanWorktreeFacts;
+use kangentic_transition_engine::cleanup::resource_cleanup::workflows_of_projects;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

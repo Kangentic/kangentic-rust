@@ -10,16 +10,20 @@ use kangentic_agent_launch::launch::ShimLauncher;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_i18n::Locale;
+use kangentic_ipc_helpers::agents::spawn_failure::LaunchReports;
 use kangentic_ipc_helpers::app::{ServiceAgent, ToolServer};
-use kangentic_ipc_helpers::command_terminal_background_session::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::{
     BackgroundStops, EndedCommandTerminals,
 };
-use kangentic_ipc_helpers::command_terminal_browser::CommandTerminalBrowserCleanup;
-use kangentic_ipc_helpers::command_terminal_history::CommandTerminalHistory;
-use kangentic_ipc_helpers::command_terminal_leftovers::{CommandTerminalLeftovers, ReapReportHold};
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::remote_command_terminals::{RemoteCommandTerminals, TerminalSessions};
-use kangentic_ipc_helpers::spawn_failure::LaunchReports;
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::CommandTerminalBrowserCleanup;
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::CommandTerminalHistory;
+use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
+    CommandTerminalLeftovers, ReapReportHold,
+};
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::{
+    RemoteCommandTerminals, TerminalSessions,
+};
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
 use kangentic_pty_host::protocol::RemoteLinkState;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
@@ -28,12 +32,12 @@ use kangentic_shared_types::{
     BoardPromptSendResult, Session, SpawnSessionInputRestoredGrid, SshHostConnectionState,
 };
 use kangentic_transition_engine::main_thread::Listening;
-use kangentic_transition_engine::resume_prompt_delivery::IsSlashCommand;
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::resume::resume_prompt_delivery::IsSlashCommand;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use kangentic_transition_engine::transition_engine::{
     LaunchAgent, SpawnCommandOptions, StartAccounts, StartCli, StartHosts,
 };
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 
 use super::checkout::StartGit;
 use super::slots::CommandTerminalSlots;

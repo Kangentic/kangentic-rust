@@ -2,8 +2,10 @@
 
 use std::collections::HashSet;
 
-use kangentic_agent_common::agent::hook_utils::EVENTS_PATH_ENVIRONMENT_VARIABLE as EVENTS_PATH_ENV;
-use kangentic_agent_common::agent::wsl_hook_transport::{WSL_HOOK_DIRECTORY_ENV, wsl_hook_paths};
+use kangentic_agent_common::agent::hooks::hook_utils::EVENTS_PATH_ENVIRONMENT_VARIABLE as EVENTS_PATH_ENV;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
+    WSL_HOOK_DIRECTORY_ENV, wsl_hook_paths,
+};
 use kangentic_agent_common::shared::child_env::{Environment, variable};
 use kangentic_pty_output::process_tag::tag::{
     TASK_PROCESS_TAG_ENV, add_task_process_tag, list_in_wslenv,

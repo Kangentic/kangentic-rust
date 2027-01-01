@@ -20,7 +20,7 @@ use kangentic_artifacts::originals::brought::{
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::originals::link::{LinkOriginal, LinkOriginals, LinkRequest};
 use kangentic_artifacts::outside::ProjectArtifactIndex;
-use kangentic_artifacts::picture_size::PictureCrop;
+use kangentic_artifacts::pictures::picture_size::PictureCrop;
 use kangentic_artifacts::pictures::talk::PictureTarget;
 use kangentic_artifacts::pictures::{
     ArtifactPictures, DrawError, DrawnPicture, PictureFor, PicturePngs, PicturePurpose,

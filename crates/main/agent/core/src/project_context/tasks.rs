@@ -4,7 +4,7 @@ use futures_util::future::{Either, LocalBoxFuture, select};
 use kangentic_agent_commands::app::{MovedSettings, TaskMoveOptions};
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_access::Announcements;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;

@@ -6,14 +6,14 @@ use std::sync::{Arc, Mutex};
 use jiff::tz::TimeZone;
 use kangentic_agent_adapters_shared::gemini_grok::{AgentServices, Limits, Machine, StartRunRelay};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTargets, SshCliPlace, SshRoot, WslCliPlace, WslShellSpec, WslTags,
     to_stored_cli_target,
 };
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::wsl_distro::{WslDistroFacts, WslDistros};
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::process::{Child, ChildEvent, ChildHandle, ExitStatus, Signal};

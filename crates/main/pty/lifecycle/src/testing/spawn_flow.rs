@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_activity_tracking::SessionParser;
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
 use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };

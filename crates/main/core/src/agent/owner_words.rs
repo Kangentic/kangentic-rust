@@ -9,7 +9,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::FutureExt as _;
 use kangentic_agent_commands::app::SavedDesignGuide;
-use kangentic_agent_common::agent::agent_reply::OwnerReply;
+use kangentic_agent_common::agent::prompt::agent_reply::OwnerReply;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::AppApprovals;
 use kangentic_agent_launch::launch::TurnMessageReading;
@@ -24,8 +24,8 @@ use kangentic_artifacts::artifacts::design_guide_source::{
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::artifacts::outside::{DesignAgentHost as _, DesignerSessions as _};
 use kangentic_automations::turn_end::AGENT_REPLY_TIMEOUT_MS;
-use kangentic_retrieval_index::calls::{CallTimeout, RetrievalRequest, call};
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
+use kangentic_retrieval_index::worker::calls::{CallTimeout, RetrievalRequest, call};
 use kangentic_retrieval_worker::worker::requests::{
     ReadLatestTurnMessages, ReadOwnerReplies, TrailFacts,
 };
@@ -212,7 +212,7 @@ impl TerminalConversations for OwnerWords {
 #[cfg(test)]
 mod tests {
     use kangentic_analytics::analytics::caught::Caught;
-    use kangentic_retrieval_index::calls::CallError;
+    use kangentic_retrieval_index::worker::calls::CallError;
     use serde_json::json;
 
     use super::*;

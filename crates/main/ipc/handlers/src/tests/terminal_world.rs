@@ -8,10 +8,10 @@ use std::sync::mpsc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_accounts::env::build_session_env;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored};
-use kangentic_agent_common::agent::npm_shim_target::{BatchShimGiveUp, BatchShimGiveUpDetail};
+use kangentic_accounts::homes::env::build_session_env;
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, place_from_stored};
+use kangentic_agent_common::agent::cli::npm_shim_target::{BatchShimGiveUp, BatchShimGiveUpDetail};
 use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
@@ -22,20 +22,22 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_browser_sessions::registry::BrowserSurfaceKind;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
-use kangentic_git_core::git_client::GitFileStatus;
+use kangentic_git_core::process::git_client::GitFileStatus;
+use kangentic_ipc_helpers::agents::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_ipc_helpers::app::{
     AgentSessionReport, Agents, BackgroundStopper, EventListener, ServiceAgent, SessionEvents,
     SessionListener, ToolServer, UsageListener,
 };
-use kangentic_ipc_helpers::command_terminal_background_session::BackgroundStops;
-use kangentic_ipc_helpers::command_terminal_browser::TerminalBrowsers;
-use kangentic_ipc_helpers::command_terminal_history::TerminalHistoryApp;
-use kangentic_ipc_helpers::command_terminal_leftovers::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::BackgroundStops;
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalBrowsers;
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::TerminalHistoryApp;
+use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftovers, LaterReapOutcome, ReapReportHold,
 };
-use kangentic_ipc_helpers::remote_command_terminals::{TerminalHosts, TerminalSessions};
-use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
-use kangentic_ipc_helpers::task_windows::PopOutWindows;
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::{
+    TerminalHosts, TerminalSessions,
+};
+use kangentic_ipc_helpers::tasks::task_windows::PopOutWindows;
 use kangentic_pty_host::protocol::RemoteLinkState;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;
@@ -45,8 +47,8 @@ use kangentic_pty_lifecycle::spawn::agent_start_refused::{
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_sessions::manager::{CommandTerminalEnd, StartError};
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_script::HostScriptRunner;
-use kangentic_remote_hosts::remote_launch::{LaunchAgent as HostedAgent, RemoteLaunch};
+use kangentic_remote_hosts::files::host_script::HostScriptRunner;
+use kangentic_remote_hosts::sessions::remote_launch::{LaunchAgent as HostedAgent, RemoteLaunch};
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
     AppConfig, BoardPromptSendResult, CommandTerminalHistorySearchResult, ExitSequenceStep,
@@ -60,7 +62,7 @@ use kangentic_transition_engine::transition_engine::{
     FreshConversation, LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation,
     SpawnCommandOptions, StartAccounts, StartCli, StartHosts,
 };
-use kangentic_workflows::agent_app::{McpConnection, Settings};
+use kangentic_workflows::agent::agent_app::{McpConnection, Settings};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -232,7 +234,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }

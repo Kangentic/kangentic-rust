@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, place_from_stored};
 use kangentic_agent_common::js_regex::{self, JsRegex};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

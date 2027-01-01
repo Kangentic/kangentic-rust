@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_config::outside::Later;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
-use kangentic_retrieval_index::checkpoint_driver::{
+use kangentic_retrieval_index::store::checkpoint_driver::{
     CHECKPOINT_INTERVAL, CheckpointDatabases, CheckpointDriver,
 };
-use kangentic_retrieval_index::graph_facade::GraphService;
-use kangentic_retrieval_index::retrieval_client::{
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls};
+use kangentic_retrieval_index::worker::graph_facade::GraphService;
+use kangentic_retrieval_index::worker::retrieval_client::{
     RetrievalEvent, RetrievalEvents, RetrievalListener,
 };
 use kangentic_shared_content::retrieval::index_summary::{NO_SUMMARY_ACTIVITY, SummaryActivity};

@@ -182,7 +182,7 @@ Step 3.6 looks at the documents of the whole branch either way.
 
 Kangentic tracks a task's work by the local branch name stored in `tasks.branch_name`. The worktree
 folder no longer depends on the branch. It is chosen once, as the task's number, and never moves
-(`task_worktree_folder_for` in `crates/main/git/core/src/task_worktree_folder.rs`). But on a Done->back round-trip
+(`task_worktree_folder_for` in `crates/main/git/core/src/worktree/task_worktree_folder.rs`). But on a Done->back round-trip
 `create_worktree` (`crates/main/git/worktrees/src/worktree_manager.rs`) looks up the stored name with
 `rev-parse --verify`. A renamed LOCAL branch no longer matches, so it cuts a NEW branch off the base
 and the task's commits are left behind. We therefore NEVER rename the local branch.

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use kangentic_diagnostics::project_log::carry_project_log;
+use kangentic_diagnostics::logs::project_log::carry_project_log;
 use kangentic_shared_types::{PRMergeReadiness, PRState, Task};
 use tokio::task::AbortHandle;
 

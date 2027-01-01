@@ -11,7 +11,7 @@ sources:
   - resource: crates/main/agent/adapters/aider/src/command_injection_verifier.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/submitted.rs
   - resource: crates/main/agent/adapters/copilot/src/copilot/submission.rs
-  - resource: crates/main/transition-engine/engine/src/turn_completion.rs
+  - resource: crates/main/transition-engine/engine/src/messages/turn_completion.rs
 ---
 # Command injection support matrix
 
@@ -149,7 +149,7 @@ belongs to the row that supplies the text. The two values and their meanings are
 - **`immediate`** (default) - inject as soon as the task lands. It interrupts nothing: a CLI in the middle of a turn queues the message.
 - **`deferred`** - hold until the agent's current turn genuinely finishes.
 
-"Finishes" is the two-signal predicate in `crates/main/transition-engine/engine/src/turn_completion.rs`: activity is `idle` **and** the PTY has produced no output for a quiet window. A bare `idle` is not enough, because the catalogued sustained false idles (an API 529 retry backoff, a `Monitor` wait) report idle for minutes while the CLI keeps painting - a stability window expires inside both. Note the direction: output *present* holds delivery back; output *absent* is never taken as proof of anything on its own. `permission` is excluded from the completion set, since injecting there would answer the prompt with the command text.
+"Finishes" is the two-signal predicate in `crates/main/transition-engine/engine/src/messages/turn_completion.rs`: activity is `idle` **and** the PTY has produced no output for a quiet window. A bare `idle` is not enough, because the catalogued sustained false idles (an API 529 retry backoff, a `Monitor` wait) report idle for minutes while the CLI keeps painting - a stability window expires inside both. Note the direction: output *present* holds delivery back; output *absent* is never taken as proof of anything on its own. `permission` is excluded from the completion set, since injecting there would answer the prompt with the command text.
 
 That single predicate is shared with rung-3 escalation; there is deliberately no second idle check.
 

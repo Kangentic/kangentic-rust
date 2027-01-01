@@ -17,9 +17,9 @@ use kangentic_shared_types::{
     SwimlaneRole, Task,
 };
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use kangentic_workflows::app::{Database, Databases};
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -28,16 +28,16 @@ use super::bench::{Answer, Bench, Values, hold, replay};
 use super::cases;
 use super::runs::{Replies, database, query, report_of};
 use super::terminal::{SessionMembers, Terminal};
-use crate::abort::{AbortController, AbortSignal};
 use crate::app::{Failure, InjectionReport};
-use crate::changes_comments::{
+use crate::held_messages::changes_comments::{
     ChangesComments, CommentPayloadOptions, CommentProject, build_changes_comment_payload, cut_diff,
 };
 use crate::held_messages::{
     HeldClaim, HeldMessages, HeldParts, HoldOutcome, HoldTaskMessage, OpeningRemainder,
     TaskSendTarget, task_send_target,
 };
-use crate::turn_app::{
+use crate::runner::abort::{AbortController, AbortSignal};
+use crate::turn_end::turn_app::{
     AgentMessage, AgentSessions, CommentHost, MessageRules, OnReport, PromptVariables,
     TaskAgentState,
 };

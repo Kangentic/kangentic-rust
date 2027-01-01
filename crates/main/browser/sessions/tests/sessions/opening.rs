@@ -4,17 +4,17 @@
 use std::sync::Arc;
 
 use kangentic_browser_cdp::CommandError;
-use kangentic_browser_sessions::guests::GuestKind;
+use kangentic_browser_sessions::drive::targets::TargetSelector;
 use kangentic_browser_sessions::lanes::OpenLane;
-use kangentic_browser_sessions::pane_opener::{
+use kangentic_browser_sessions::pane::pane_opener::{
     BrowserOverrides, ClosePaneInput, CloseScope, DESIGN_BUILD_STARTING_DETAIL,
     DESIGN_PAGE_REOPENED_NOTE, OpenPaneInput, ServedBuild,
 };
-use kangentic_browser_sessions::pane_reasons::BrowserPaneReason;
+use kangentic_browser_sessions::pane::pane_reasons::BrowserPaneReason;
+use kangentic_browser_sessions::registry::guests::GuestKind;
 use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
-use kangentic_browser_sessions::targets::TargetSelector;
 use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use kangentic_shared_domain::browser::{
     browser_partition_for_owner, command_terminal_browser_owner, design_agent_browser_owner,
@@ -35,7 +35,7 @@ fn local_only(input: OpenPaneInput) -> OpenPaneInput {
 }
 
 fn kind_of<Output>(
-    outcome: Result<Output, kangentic_browser_sessions::pane_driver::DriveRefusal>,
+    outcome: Result<Output, kangentic_browser_sessions::drive::pane_driver::DriveRefusal>,
 ) -> &'static str {
     outcome.map_or_else(|refusal| refusal.kind, |_| "ok")
 }
@@ -839,13 +839,14 @@ async fn closes_the_callers_own_page() {
 
 #[tokio::test(start_paused = true)]
 async fn closes_every_page_it_may_reach() {
-    let handles = |closed: &kangentic_browser_sessions::pane_opener::ClosePaneData| -> Vec<String> {
-        closed
-            .closed
-            .iter()
-            .map(|pane| pane.session_id.clone())
-            .collect()
-    };
+    let handles =
+        |closed: &kangentic_browser_sessions::pane::pane_opener::ClosePaneData| -> Vec<String> {
+            closed
+                .closed
+                .iter()
+                .map(|pane| pane.session_id.clone())
+                .collect()
+        };
     let (desk, [own, second, foreign, lane]) = crowd().await;
     let designer_closes = desk
         .opener

@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use kangentic_agent_common::agent::cli_target::{CliTarget, cli_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, cli_path_for_target};
 use kangentic_agent_kimi::*;
 use kangentic_agent_kimi::{
     ParsedSubagentUsage, SessionIdSearch, SpawnCommandOptions, TranscriptSource,

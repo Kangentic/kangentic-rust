@@ -1,6 +1,6 @@
 //! `JSON.parse`, and the checks the original makes on what it gives.
 
-use kangentic_agent_common::agent::cli_print::parse_json_line;
+use kangentic_agent_common::agent::cli::cli_print::parse_json_line;
 pub(crate) use kangentic_shared_domain::js::is_truthy_if_any as is_truthy;
 use serde_json::{Map, Value};
 

@@ -8,10 +8,10 @@ use futures_util::future::{BoxFuture, ready};
 use kangentic_agent_common::Platform;
 use kangentic_app_access::{PartError as DesignError, Projects};
 use kangentic_artifacts::artifacts::drawing_folder::drawing_folder_for;
-use kangentic_artifacts::error::Result;
-use kangentic_artifacts::notes_relay::{
+use kangentic_artifacts::delivery::notes_relay::{
     NotesRelay, RelayDesigner, RelayOutcome, RelayedNotes, relay_reporter,
 };
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::store::{ArtifactFileInput, SaveVersionInput};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;

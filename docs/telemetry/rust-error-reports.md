@@ -24,8 +24,8 @@ sources:
   - resource: crates/app/src/window/page_recovery.rs
   - resource: crates/app/src/window/crashes.rs
   - resource: crates/main/core/src/reports.rs
-  - resource: crates/main/ipc/handlers/src/message_failures.rs
-  - resource: crates/main/ipc/handlers/src/reported_starts.rs
+  - resource: crates/main/ipc/handlers/src/register_all/message_failures.rs
+  - resource: crates/main/ipc/handlers/src/sessions/reported_starts.rs
   - resource: crates/app/src/screen/reports.rs
   - resource: crates/libraries/page/src/faults.rs
   - resource: crates/app/src/tooling/package/names.rs
@@ -91,7 +91,7 @@ and not saved is lost. In 0.74.0 React kept the rest of the window alive.
 says so to the page (`SeenByCore`), which then sends no second report, also when nothing in the page catches the failure. The error has no
 stack of the place it was made at, so such a report is grouped by the name of its message. A failure of the computer, with an error code of the
 system or of SQLite, is grouped by its name and code, as in 0.74.0. A start of an agent that was reported as
-`agent_launch` is not reported again as the message that asked for it (`ipc/handlers/src/reported_starts.rs`). A message that only this app has is not among them, and the page reports its failure.
+`agent_launch` is not reported again as the message that asked for it (`ipc/handlers/src/sessions/reported_starts.rs`). A message that only this app has is not among them, and the page reports its failure.
 
 ## The parts that stand in for a library
 

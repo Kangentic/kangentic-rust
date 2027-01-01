@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{
     MostRecentDirs, SESSION_SCAN_HEAD_BYTES, list_most_recent_dirs, list_most_recent_files,

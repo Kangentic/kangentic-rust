@@ -181,7 +181,7 @@ fn says_what_kimi_can_do() {
 /// The paths the original tries are the ones a CLI is found at when `PATH` has none.
 #[test]
 fn finds_the_cli_where_its_installer_puts_it() {
-    use kangentic_agent_common::agent::agent_detector::DetectOptions;
+    use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 
     use crate::finish;
     use crate::outside::printed;

@@ -8,14 +8,16 @@ use rusqlite::{params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use super::{RetrievalStore, as_row_count, placeholders, stored_chunk};
-use crate::connection::IndexError;
-use crate::corpora::{EMBEDDED_CORPORA, INDEX_CORPORA, IndexCorpus, index_corpus, vec_table_name};
-use crate::types::StoredChunk;
-use crate::vec::{
+use crate::search::corpora::{
+    EMBEDDED_CORPORA, INDEX_CORPORA, IndexCorpus, index_corpus, vec_table_name,
+};
+use crate::store::connection::IndexError;
+use crate::store::vec::{
     CONVERSATION_VEC_COPY_KEY, CONVERSATION_VEC_TABLE, LEGACY_CONVERSATION_VEC_BLOCKS,
     LEGACY_CONVERSATION_VEC_TABLE, VecLayout, has_vec_support, legacy_conversation_vec_pending,
     set_vec_layout, vec_layout,
 };
+use crate::types::StoredChunk;
 
 /// How many vectors `vec0` keeps in one block. A search reads whole blocks, and its own 1024 made a small
 /// project's table megabytes large.

@@ -3,10 +3,10 @@
 use std::sync::{Arc, LazyLock};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentDetectorConfig, DetectionServices,
 };
-use kangentic_agent_common::agent::exec_version::VersionLaunch;
+use kangentic_agent_common::agent::cli::exec_version::VersionLaunch;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::child_env::Environment;
 

@@ -1,7 +1,7 @@
 //! What the host logs, and how it tells that it crashed.
 //!
 //! The original takes over `console.log` and its siblings. Here the crates write `tracing` events, as in the app,
-//! and `kangentic_diagnostics::log_mirror` has the table of which event is which line.
+//! and `kangentic_diagnostics::logs::log_mirror` has the table of which event is which line.
 
 use std::fmt::{Debug, Write as _};
 use std::panic::{PanicHookInfo, set_hook, take_hook};

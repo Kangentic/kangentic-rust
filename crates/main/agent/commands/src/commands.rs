@@ -2,15 +2,18 @@
 
 use serde_json::{Map, Value};
 
+use crate::artifacts::design_guide;
+use crate::board::{backlog, board_stats, inventory, prompts, query_db, search};
+use crate::columns::{column_detail, profiles};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::{
-    accounts, activity_intervals, artifacts, automations, backlog, board_stats, column_detail,
-    columns, design_guide, dev_ports, handoffs, inventory, profiles, prompts, query_db, search,
-    session_files, sessions, task_report, tasks, transcripts, usage, workflows,
+use crate::sessions::{
+    accounts, activity_intervals, dev_ports, handoffs, session_files, transcripts, usage,
 };
+use crate::tasks::task_report;
+use crate::{artifacts, automations, columns, sessions, tasks, workflows};
 
 /// Every command, in the original's order.
 pub const COMMANDS: &[&str] = &[

@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 
 use indexmap::IndexMap;
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::index_counts::SummaryCountSource;
-use kangentic_retrieval_index::task_knowledge::{TaskRecords, TaskSummary};
+use kangentic_retrieval_index::search::task_knowledge::{TaskRecords, TaskSummary};
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::store::index_counts::SummaryCountSource;
 use kangentic_shared_types::{Number, SummaryChoice, SummaryChoiceCount};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};

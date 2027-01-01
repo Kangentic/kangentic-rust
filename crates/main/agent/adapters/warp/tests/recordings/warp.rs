@@ -3,8 +3,8 @@
 use std::io::ErrorKind;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
-use kangentic_agent_common::agent::exec_version::VersionLaunch;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::exec_version::VersionLaunch;
 use kangentic_agent_warp::WarpAdapter;
 use kangentic_agent_warp::adapter::SpawnCommandOptions;
 use kangentic_agent_warp::startup_failure::identify_warp_user_setup_failure;

@@ -5,16 +5,16 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
-use kangentic_accounts::folder::{
+use kangentic_accounts::homes::folder::{
     AccountFolderReport, AccountFolders, FolderDisk, FolderError, FolderHost, KnownHomes,
     ProvisionInput, WritePrivateJson, accounts_root_of, is_inside_or_same,
     without_long_path_prefix,
 };
-use kangentic_accounts::home_record::{
+use kangentic_accounts::homes::home_record::{
     EntryRecord, HOME_RECORD_FILE, HomeRecord, account_own_parts, count_replaced, file_parts,
     hash_parts, whole_file_hash, whole_file_json_hash,
 };
-use kangentic_accounts::inherited_home::{
+use kangentic_accounts::homes::inherited_home::{
     HomeVariables, InheritedHomes, folder_home_variable_names,
 };
 use kangentic_agent_common::Platform;

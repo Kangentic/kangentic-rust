@@ -1,7 +1,14 @@
 //! The commands that change the columns of a board: `column-commands.ts`.
 
+pub(super) mod column_detail;
+pub(super) mod column_enums;
+pub(super) mod column_resolver;
+pub(super) mod column_task_order;
+pub(super) mod profiles;
+
+use kangentic_automations::runner::row_guards;
 use kangentic_automations::{
-    ColumnMessageWriteAction, row_guards, set_column_message, set_column_message_mode,
+    ColumnMessageWriteAction, set_column_message, set_column_message_mode,
 };
 use kangentic_config::config::PriorityLevel;
 use kangentic_database::write_transaction;
@@ -21,13 +28,13 @@ use kangentic_shared_types::{
     SessionSpawnStrategy, SessionTarget, StringEnum, Swimlane, SwimlaneCreateInput, SwimlaneRole,
     SwimlaneUpdateInput, Task,
 };
-use kangentic_transition_engine::column_strategy::{RowGuards, resolve_column_message};
+use kangentic_transition_engine::spawn::column_strategy::{RowGuards, resolve_column_message};
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
-use crate::backlog::cut_text;
-use crate::column_enums::{enum_words, parse_enum_param};
-use crate::column_resolver::{
+use crate::board::backlog::cut_text;
+use crate::columns::column_enums::{enum_words, parse_enum_param};
+use crate::columns::column_resolver::{
     ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of,
 };
 use crate::context::CommandContext;

@@ -13,11 +13,11 @@ use kangentic_devtools_screens::worker::{
     TurnLedger, TurnUsageInput, TurnUsageOwner, WriteDocuments, WrittenChunks,
 };
 use kangentic_port_fixtures::load;
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use kangentic_retrieval_index::store::EmbeddingSignature;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::vec::load_vec_extension;
 use kangentic_retrieval_index::types::ChunkInput;
-use kangentic_retrieval_index::vec::load_vec_extension;
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_run_guard::RunRefused;
 use kangentic_shared_types::{KnowledgeGraphProjection, Number, TranscriptTurnUsage};
 use rusqlite::Connection;

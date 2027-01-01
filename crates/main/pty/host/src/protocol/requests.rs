@@ -269,7 +269,7 @@ pub struct ProcessIdentity {
 }
 
 /// Between which moments the round-trip probe listens.
-pub type ArmedProbe = kangentic_diagnostics::round_trip_probe::ArmedWindow;
+pub type ArmedProbe = kangentic_diagnostics::lag::round_trip_probe::ArmedWindow;
 
 /// Declares the requests, with the name each has on the wire.
 macro_rules! host_requests {

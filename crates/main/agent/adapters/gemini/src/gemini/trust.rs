@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, cli_path_for_target, cli_platform_for_target,
 };
 use kangentic_agent_common::shared::paths::{resolve_forward_slash, to_forward_slash};

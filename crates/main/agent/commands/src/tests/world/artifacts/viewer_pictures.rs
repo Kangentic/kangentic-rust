@@ -18,12 +18,12 @@ use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::ArtifactFileHash;
 use kangentic_artifacts::files::local::LocalDisk;
-use kangentic_artifacts::live_page::{StillPages, StillWork};
 use kangentic_artifacts::outside::Machine;
-use kangentic_artifacts::picture::{
+use kangentic_artifacts::page::live_page::{StillPages, StillWork};
+use kangentic_artifacts::pictures::picture::{
     DecodedPicture, PictureError, PictureJob, PictureThreads, PictureWork, RgbaPicture, Stop,
 };
-use kangentic_artifacts::picture_size::PictureSize;
+use kangentic_artifacts::pictures::picture_size::PictureSize;
 use kangentic_artifacts::pictures::{
     ArtifactPictures, CaptureOrder, DrawError, LabeledFrame, PicturePngs, PicturePurpose,
 };
@@ -31,7 +31,7 @@ use kangentic_artifacts::server::request::Served;
 use kangentic_artifacts::server::site::{ServedArtifact, ViewerFolder};
 use kangentic_artifacts::server::{ArtifactServers, artifact_server_key};
 use kangentic_artifacts::service::LocalArtifacts;
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_types::{LocalArtifact, Number, ViewerVersionRef};
 use serde_json::json;
 

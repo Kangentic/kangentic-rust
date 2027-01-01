@@ -4,25 +4,25 @@ title: Session tools
 description: "MCP tools for inspecting and steering agent sessions: list_sessions, get_transcript formats and views, session files, events and activity intervals, send_session_message delivery modes, resume_task, wait_for_turn, held messages and loop guards, mark_background_service, get_shell_output, switch_account, and reserve_dev_ports and check_dev_ports."
 tags: [mcp, sessions, transcript, steering]
 sources:
-  - resource: crates/main/agent/mcp-http/src/session_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/session_tools.rs
     title: Session tool registrations
-  - resource: crates/main/agent/mcp-http/src/steering_tools.rs
-  - resource: crates/main/agent/mcp-http/src/background_shell_tools.rs
-  - resource: crates/main/agent/mcp-http/src/shell_pane_tools.rs
-  - resource: crates/main/agent/mcp-http/src/session_send.rs
-  - resource: crates/main/ipc/task-handlers/src/session_resume_for_agent.rs
+  - resource: crates/main/agent/mcp-http/src/tools/steering_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/background_shell_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/shell_pane_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/session_send.rs
+  - resource: crates/main/ipc/task-handlers/src/sessions/session_resume_for_agent.rs
   - resource: crates/main/automations/src/turn_end/owner.rs
-  - resource: crates/main/agent/mcp-http/src/turn_wait_tools.rs
-  - resource: crates/main/agent/mcp-http/src/turn_wait.rs
+  - resource: crates/main/agent/mcp-http/src/tools/turn_wait_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/turn_wait.rs
   - resource: crates/main/agent/commands/src/sessions.rs
-  - resource: crates/main/agent/commands/src/transcripts.rs
-  - resource: crates/main/agent/commands/src/handoffs.rs
-  - resource: crates/main/agent/commands/src/session_files.rs
-  - resource: crates/main/agent/commands/src/activity_intervals.rs
-  - resource: crates/main/agent/commands/src/dev_ports.rs
-  - resource: crates/main/agent/commands/src/accounts.rs
-  - resource: crates/main/accounts/src/task_switch.rs
-  - resource: crates/main/agent/commands/src/structured_transcript.rs
+  - resource: crates/main/agent/commands/src/sessions/transcripts.rs
+  - resource: crates/main/agent/commands/src/sessions/handoffs.rs
+  - resource: crates/main/agent/commands/src/sessions/session_files.rs
+  - resource: crates/main/agent/commands/src/sessions/activity_intervals.rs
+  - resource: crates/main/agent/commands/src/sessions/dev_ports.rs
+  - resource: crates/main/agent/commands/src/sessions/accounts.rs
+  - resource: crates/main/accounts/src/moves/task_switch.rs
+  - resource: crates/main/agent/commands/src/sessions/structured_transcript.rs
   - resource: crates/main/artifacts/src/artifacts/design_agent_record.rs
 ---
 # Session tools
@@ -190,7 +190,7 @@ At least one of `taskId` and `sessionId` is required, except with `agent: "desig
 
 ## kangentic_resume_task
 
-Resume a task's paused agent now, the way the owner's Resume button does, with a message in its opening message. `crates/main/ipc/task-handlers/src/session_resume_for_agent.rs` calls `session_resume.rs`, the path the desktop's Resume and a phone's start of a paused task take. A remote project's agent resumes on its host.
+Resume a task's paused agent now, the way the owner's Resume button does, with a message in its opening message. `crates/main/ipc/task-handlers/src/sessions/session_resume_for_agent.rs` calls `session_resume.rs`, the path the desktop's Resume and a phone's start of a paused task take. A remote project's agent resumes on its host.
 
 **The message is held first, then the resume claims it.** The resume folds every message held for the task, this one included, into its opening message, so each is delivered once and `kangentic_get_session_messages_sent` shows it as `delivered_from_hold`. A message held earlier by `kangentic_send_session_message` rides the same opening. The hold is the send's own: the 20,000-character cap and the 30 per rolling 5 minutes window apply. A message either one refuses resumes nothing, and the agent stays paused. Without `message`, the resume opens on what is already held.
 

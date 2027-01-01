@@ -10,44 +10,44 @@ use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use jiff::Timestamp;
 use kangentic_app_access::PartError;
-use kangentic_artifacts::browser::{AgentBrowser, HiddenPages};
-use kangentic_artifacts::live_page::{
+use kangentic_artifacts::originals::pane::CallerBrowser;
+use kangentic_artifacts::page::browser::{AgentBrowser, HiddenPages};
+use kangentic_artifacts::page::live_page::{
     PageFiles, PageWork, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork, StillPage,
     StillPages, StillWork,
 };
-use kangentic_artifacts::originals::pane::CallerBrowser;
-use kangentic_artifacts::picture_size::PictureSize;
+use kangentic_artifacts::pictures::picture_size::PictureSize;
 use kangentic_browser_cdp::{
     CommandError, CpuSpeedLimit, DevTools, DialogResponse, EventListener, FrameOptions, FrameReply,
     Host, HostGapMark, Machine, Page, Reply, ShotFolder, Subscription, Surface, WindowState,
 };
-use kangentic_browser_sessions::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::cookies::jar_seeder::{CookieJars, JarSeeder};
 use kangentic_browser_sessions::cookies::{Cookie, CookieDetails, CookieJar, JarReply};
-use kangentic_browser_sessions::design_browser::DesignBrowser;
-use kangentic_browser_sessions::display_server::DisplayServer;
-use kangentic_browser_sessions::drive_failures::FailureSources;
-use kangentic_browser_sessions::drive_queue::GuestDriveQueues;
-use kangentic_browser_sessions::guest_stores::{
-    GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides, ViewportSize,
-};
-use kangentic_browser_sessions::guests::{GuestKind, GuestPage, Guests, LoadReply};
-use kangentic_browser_sessions::hidden_pages::{
+use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::drive::drive_failures::FailureSources;
+use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
+use kangentic_browser_sessions::drive::pane_driver::{DriveTier, PaneDriver, PaneDriverParts};
+use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::host::display_server::DisplayServer;
+use kangentic_browser_sessions::host::machine_state::WakeClock;
+use kangentic_browser_sessions::host::outside::{HandledFailure, HostGap, HostSchedule, Reports};
+use kangentic_browser_sessions::lanes::design_browser::DesignBrowser;
+use kangentic_browser_sessions::lanes::hidden_pages::{
     FailedFrame, HiddenPage, HiddenPageReply, HiddenPageRequest, HiddenPages as Windows,
 };
-use kangentic_browser_sessions::jar_seeder::{CookieJars, JarSeeder};
 use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
-use kangentic_browser_sessions::machine_state::WakeClock;
-use kangentic_browser_sessions::outside::{HandledFailure, HostGap, HostSchedule, Reports};
-use kangentic_browser_sessions::pane_driver::{DriveTier, PaneDriver, PaneDriverParts};
-use kangentic_browser_sessions::pane_opener::{
+use kangentic_browser_sessions::pane::pane_opener::{
     BrowserOverrides, CurrentProject, OpenerHost, PaneCaller, PaneOpener, PaneOpenerParts,
     ServedBuild,
 };
-use kangentic_browser_sessions::pane_reasons::PaneReasons;
-use kangentic_browser_sessions::passkeys::PasskeyGuard;
-use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
+use kangentic_browser_sessions::pane::pane_reasons::PaneReasons;
+use kangentic_browser_sessions::pane::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
+use kangentic_browser_sessions::registry::guest_stores::{
+    GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides, ViewportSize,
+};
+use kangentic_browser_sessions::registry::guests::{GuestKind, GuestPage, Guests, LoadReply};
+use kangentic_browser_sessions::registry::state_files::{BrowserUrlStore, StateFiles};
 use kangentic_browser_sessions::registry::{PaneRegistry, RegisterSurface};
-use kangentic_browser_sessions::state_files::{BrowserUrlStore, StateFiles};
 use kangentic_shared_domain::browser::design_agent_browser_owner;
 use kangentic_shared_domain::browser::{
     ResolvedBrowserAutomationConfig, resolve_browser_automation_config,

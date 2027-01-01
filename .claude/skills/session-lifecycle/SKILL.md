@@ -12,7 +12,7 @@ before you change a crate that starts, pauses, resumes or shows a session. The b
 ## State machine
 
 A record goes from one state to the next only through `SessionRows` in
-`crates/main/transition-engine/engine/src/session_lifecycle.rs`. Each step is a compare-and-set
+`crates/main/transition-engine/engine/src/sessions/session_lifecycle.rs`. Each step is a compare-and-set
 (`compare_and_update_status` in `crates/main/db/repositories/src/sessions.rs`), so of two callers one goes on
 and the other gets `false`. Never write a status with a plain update.
 
@@ -103,7 +103,7 @@ same directory.
 4. `crates/main/transition-engine/engine/src/transition_engine/` retires the old record and starts the terminal.
 
 **The worktree's path must not change.** Done deletes the folder, and a later start makes it again.
-`task_worktree_folder_for` in `crates/main/git/core/src/task_worktree_folder.rs` reads the name the task stored once.
+`task_worktree_folder_for` in `crates/main/git/core/src/worktree/task_worktree_folder.rs` reads the name the task stored once.
 A name made anew from the title or the branch loses the conversation.
 
 **A failed `--resume` is loud.** Claude prints `No conversation found with session ID` and ends. The shell

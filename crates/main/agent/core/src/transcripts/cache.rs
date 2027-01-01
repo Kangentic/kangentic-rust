@@ -8,7 +8,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::conversation::MAX_PARSE_SOURCE_BYTES;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, TranscriptBlock, TranscriptEntry};
 

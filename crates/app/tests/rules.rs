@@ -318,7 +318,7 @@ const ENDS_A_PROGRAM: [(&str, &str, &str); 22] = [
         "the handle of its own worker",
     ),
     (
-        "main/git/core/src/zombie_reaper.rs",
+        "main/git/core/src/process/zombie_reaper.rs",
         "\"taskkill",
         "what the log says when `end_tree` failed",
     ),
@@ -353,7 +353,11 @@ const ENDS_MORE_THAN_ONCE: [(&str, &str, usize); 8] = [
         2,
     ),
     ("app/src/tooling/preview/supervisor.rs", ".kill()", 2),
-    ("main/git/core/src/zombie_reaper.rs", "\"taskkill", 3),
+    (
+        "main/git/core/src/process/zombie_reaper.rs",
+        "\"taskkill",
+        3,
+    ),
     (
         "main/remote/link/src/system_programs/job.rs",
         "KILL_ON_JOB_CLOSE",
@@ -480,7 +484,7 @@ fn every_real_processes_ends_a_tree_by_itself() {
         "main/core/src/developer/here.rs",
         "main/agent/common/src/elsewhere.rs",
         "main/agent/preview/src/programs.rs",
-        "main/git/worktrees/src/only_git.rs",
+        "main/git/worktrees/src/git/only_git.rs",
         "devtools/main/src/spawn_tracer.rs",
     ] {
         assert!(real.contains_key(known), "nothing was found in {known}");
@@ -1038,7 +1042,7 @@ fn what_takes_a_report_or_writes_the_log_reaches_no_other_computer() {
     for file in [
         "main/core/src/outside.rs",
         "main/core/src/log.rs",
-        "main/diagnostics/src/log_mirror.rs",
+        "main/diagnostics/src/logs/log_mirror.rs",
         "main/pty/sessions/src/reports/launch.rs",
     ] {
         assert!(takes.contains(file), "{file} is not looked at");

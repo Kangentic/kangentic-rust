@@ -21,13 +21,13 @@ use kangentic_pty_lifecycle::session_host::{PtyExit, SpawnSessions};
 use kangentic_pty_lifecycle::session_row::{Grid, SessionRow};
 use kangentic_pty_lifecycle::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal};
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
-use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
+use kangentic_remote_hosts::sessions::rejoin_sessions::RunSoFar;
 use kangentic_shared_domain::sessions::{is_shell_pane_session, takes_no_agent_slot};
 use kangentic_shared_types::{
     Number, PtyResizeOrigin, Session, SessionResumer, SessionStatus, SessionUsageModel,
     SpawnSessionInput, StartBlockedReason,
 };
-use kangentic_transition_engine::column_capacity::ColumnHolder;
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
 use serde_json::json;
 use tokio::sync::oneshot;
 use uuid::Uuid;

@@ -4,8 +4,8 @@ title: Auto-name (summarize)
 description: How summarize names tasks and Command Terminals on the Automation agent, the per-agent title invocations (answer run or run_cli_print_summarize), the 30 second automatic rename, the hourly rate limit and the asked-task set, and how to add summarize to a new adapter.
 tags: [agents, auto-name]
 sources:
-  - resource: crates/main/agent/common/src/agent/auto_name.rs
-  - resource: crates/main/agent/common/src/agent/cli_print.rs
+  - resource: crates/main/agent/common/src/agent/prompt/auto_name.rs
+  - resource: crates/main/agent/common/src/agent/cli/cli_print.rs
   - resource: crates/main/agent/launch/src/answer.rs
     title: answer-run output parsing
   - resource: crates/main/agent/launch/src/launch/summarize_slots.rs
@@ -25,8 +25,8 @@ Suggests a task title from the task description, and names a Command Terminal fr
 
 Implementations live next to each adapter. The run's `cwd` is the shared answer home (`ensure_answer_home_directory`), never the project: a title needs nothing from the repository, and a project root loads the agent's instructions into every call. Two shapes:
 
-- **On the answer run.** Gemini, Copilot and OpenCode call their own `answer_from_context` with `build_summarize_prompt` and clean the reply with `title_from_answer` (`crates/main/agent/common/src/agent/auto_name.rs`). That run already carries the agent's read-only flags and removes the session it leaves, so naming gets both from one place. Each was measured turning the title prompt into a clean title there (2026-10-13: Gemini 3.6 s, OpenCode 7.1 s, Copilot 8.0 s). It runs under the answer run's 120 s bound rather than the title runner's 15 s.
-- **On the title runner.** The rest call `run_cli_print_summarize` (`crates/main/agent/common/src/agent/auto_name.rs`), the title shape of the headless runner (`run_cli_print`, `crates/main/agent/common/src/agent/cli_print.rs`). Each takes the model (and effort, where its answer run has one) and trust flags its own `answer_from_context` uses, plus those of that run's read-only and no-session flags that leave its mode alone. A mode change waits for a title measured in that mode: Antigravity's plan-mode answer run, given the title prompt, searched the web twice, tried a shell command and came back empty after 41 s and 36k tokens. Codex, Cursor, Grok, Qwen and Kimi could not be measured on the machine that tried (logged out, an outdated CLI, a provider error, no model set), so Cursor still runs with write tools and keeps its chat, and Kimi's `-p` rejects `--plan` and keeps its session. Grok names its title run's session with `-s <uuid>` (a headless flag its 17-sessions.md documents) and removes that session's folder afterwards, built from the docs and not yet run against a Grok.
+- **On the answer run.** Gemini, Copilot and OpenCode call their own `answer_from_context` with `build_summarize_prompt` and clean the reply with `title_from_answer` (`crates/main/agent/common/src/agent/prompt/auto_name.rs`). That run already carries the agent's read-only flags and removes the session it leaves, so naming gets both from one place. Each was measured turning the title prompt into a clean title there (2026-10-13: Gemini 3.6 s, OpenCode 7.1 s, Copilot 8.0 s). It runs under the answer run's 120 s bound rather than the title runner's 15 s.
+- **On the title runner.** The rest call `run_cli_print_summarize` (`crates/main/agent/common/src/agent/prompt/auto_name.rs`), the title shape of the headless runner (`run_cli_print`, `crates/main/agent/common/src/agent/cli/cli_print.rs`). Each takes the model (and effort, where its answer run has one) and trust flags its own `answer_from_context` uses, plus those of that run's read-only and no-session flags that leave its mode alone. A mode change waits for a title measured in that mode: Antigravity's plan-mode answer run, given the title prompt, searched the web twice, tried a shell command and came back empty after 41 s and 36k tokens. Codex, Cursor, Grok, Qwen and Kimi could not be measured on the machine that tried (logged out, an outdated CLI, a provider error, no model set), so Cursor still runs with write tools and keeps its chat, and Kimi's `-p` rejects `--plan` and keeps its session. Grok names its title run's session with `-s <uuid>` (a headless flag its 17-sessions.md documents) and removes that session's folder afterwards, built from the docs and not yet run against a Grok.
 
 | Agent | Invocation | Prompt delivery |
 |-------|-----------|-----------------|
@@ -49,7 +49,7 @@ Implementations live next to each adapter. The run's `cwd` is the shared answer 
 
 ## Configuration knobs
 
-- `autoNameAskedTaskIds` (a list of task ids) - persisted "don't re-ask" set, drained when a task is deleted (`drain_auto_name_asked_ids` in `crates/main/ipc/helpers/src/task_delete.rs`, reached from the single delete, a workflow delete's never-started deletions, and the bulk delete handler in `task_crud.rs`).
+- `autoNameAskedTaskIds` (a list of task ids) - persisted "don't re-ask" set, drained when a task is deleted (`drain_auto_name_asked_ids` in `crates/main/ipc/helpers/src/cleanup/task_delete.rs`, reached from the single delete, a workflow delete's never-started deletions, and the bulk delete handler in `task_crud.rs`).
 - `autoNameRateLimitPerHour` (default 60, 0 disables) - sliding-window cap on summarize CLI calls per hour. One window is shared by task titles (`agent:summarize`) and Command Terminal names (`crates/main/agent/launch/src/launch/summarize_slots.rs`).
 
 ## Verification

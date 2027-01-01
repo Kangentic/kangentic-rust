@@ -11,22 +11,22 @@ use serde_json::{Value, json};
 
 use super::{automations_disabled, new_task, resolve_link_state};
 use crate::app::BranchReadError;
-use crate::artifact_params::parse_artifact_inputs;
-use crate::attachments::{add_attachments, attachments_of_call};
-use crate::background::start;
-use crate::backlog::{
+use crate::artifacts::artifact_params::parse_artifact_inputs;
+use crate::board::backlog::{
     BACKLOG_DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, create_backlog_task, cut_text,
 };
-use crate::column_resolver::{ColumnChoice, resolve_column};
+use crate::columns::column_resolver::{ColumnChoice, resolve_column};
+use crate::columns::profiles::resolve_profile_selector;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
 use crate::js::{number_of, to_text};
-use crate::label_and_priority::{
+use crate::params::Params;
+use crate::response::CommandResponse;
+use crate::sessions::background::start;
+use crate::tasks::attachments::{add_attachments, attachments_of_call};
+use crate::tasks::label_and_priority::{
     checked_priority, keep_label_colors, label_list, priority_scale_of, split_label_entries,
 };
-use crate::params::Params;
-use crate::profiles::resolve_profile_selector;
-use crate::response::CommandResponse;
 
 /// `describeBranchConflict`: declines a branch that is checked out somewhere. What to say when a host could not
 /// be asked.

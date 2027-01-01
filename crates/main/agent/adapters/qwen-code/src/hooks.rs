@@ -5,17 +5,19 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::background_shell_hint_hook::BACKGROUND_SHELL_HINT_TEXT;
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::directive_builders::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::background_shell_hint_hook::BACKGROUND_SHELL_HINT_TEXT;
+use kangentic_agent_common::agent::hooks::hook_utils::{
+    AgentHook, HookCommandError, HookShell, safely_update_settings_file,
+};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
+    WslHookPaths, wsl_hook_event_command,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
     DirectiveError, ToolWhenRule, TypeWhenRule, WaitKindWhenRule, extract_detail,
     extract_plan_mode, extract_subagent_id, extract_tool, extract_tool_id, mark_subagent_launch,
     set_detail, set_tool_when, set_type_when, set_wait_kind, set_wait_kind_when,
 };
-use kangentic_agent_common::agent::hook_utils::{
-    AgentHook, HookCommandError, HookShell, safely_update_settings_file,
-};
-use kangentic_agent_common::agent::wsl_hook_transport::{WslHookPaths, wsl_hook_event_command};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_launch::hooks::{
     background_launch_directive, background_stop_directives, nested_background_shell_hint_entries,

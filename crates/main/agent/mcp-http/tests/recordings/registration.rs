@@ -10,13 +10,14 @@ use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, join_all};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::platform::Platform;
-use kangentic_agent_mcp_http::context::CommandContext;
-use kangentic_agent_mcp_http::project_resolver::ToolApp;
-use kangentic_agent_mcp_http::register_project::{
+use kangentic_agent_mcp_http::reports::ToolCaller;
+use kangentic_agent_mcp_http::request::context::CommandContext;
+use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
+use kangentic_agent_mcp_http::request::register_project::{
     RegistrationApp, RegistrationHosts, Registrations,
 };
-use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::{ToolError, Toolbox, project_tools};
+use kangentic_agent_mcp_http::tools::project_tools;
+use kangentic_agent_mcp_http::{ToolError, Toolbox};
 use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_config::disk::{Disk, DiskError, FileStamp, Syscall};
 use kangentic_port_fixtures::{Case, load};

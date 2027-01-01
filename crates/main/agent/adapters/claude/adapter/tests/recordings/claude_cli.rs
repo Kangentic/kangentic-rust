@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_claude::claude::cli_run::ClaudeCli;
+use kangentic_agent_claude::claude::launch::cli_run::ClaudeCli;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_exec::HostExecRequest;

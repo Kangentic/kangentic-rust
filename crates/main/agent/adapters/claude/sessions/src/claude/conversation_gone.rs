@@ -4,12 +4,12 @@
 //! Anything short of a proof is a no, and the resume goes ahead.
 
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::claude_json_lock::claude_home_dir;
-use kangentic_agent_claude::claude::transcript_locator::{
+use kangentic_agent_claude::claude::launch::claude_json_lock::claude_home_dir;
+use kangentic_agent_claude::claude::transcript::transcript_locator::{
     ClaudeTranscriptLocator, ClaudeTranscriptQuery,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, SshCliPlace, host_path_for_target, is_plain_id_name,
 };
 use kangentic_agent_common::agent::host_files::HostCommandRequest;

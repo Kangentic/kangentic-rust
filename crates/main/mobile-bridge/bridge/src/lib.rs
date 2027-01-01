@@ -1,7 +1,7 @@
 //! What a paired phone can see and do.
 //!
 //! The crate lives on one thread, the app's, like the sessions and the board it reads. Work that waits is
-//! handed to [`Background`](kangentic_workflows::agent_app::Background), and everything timed runs on one
+//! handed to [`Background`](kangentic_workflows::agent::agent_app::Background), and everything timed runs on one
 //! [`Timers`](kangentic_activity_tracking::Timers).
 //!
 //! The relay, a pairing and the push notifications run on other threads. What they ask of this one goes

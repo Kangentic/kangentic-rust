@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
+use kangentic_agent_common::agent::hooks::hook_utils::parse_bridge_event_line;
 use kangentic_agent_qwen_code::QwenAdapter;
 use kangentic_agent_qwen_code::session_text::{
     parse_session_start, parse_status, session_id_from_hook, session_id_from_output,

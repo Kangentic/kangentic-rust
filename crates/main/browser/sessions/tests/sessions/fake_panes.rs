@@ -12,9 +12,9 @@ use kangentic_browser_pane::{
     PopupRequest, ProcessFailure, ProcessFailureReason, ProcessKind, ProfileName, Rect, Reply,
     ReplyTo, SavedProfile, WindowHandle, cdp_events, reply,
 };
-use kangentic_browser_sessions::downloads::DownloadWindow;
-use kangentic_browser_sessions::pane_page::PaneApp;
-use kangentic_browser_sessions::pane_pages::{HiddenPageHost, HiddenPlace, PanePages};
+use kangentic_browser_sessions::pane::downloads::DownloadWindow;
+use kangentic_browser_sessions::pane::pane_page::PaneApp;
+use kangentic_browser_sessions::pane::pane_pages::{HiddenPageHost, HiddenPlace, PanePages};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::time::sleep;

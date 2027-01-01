@@ -3,6 +3,11 @@
 //! A handle names one page for that page's whole life. The same page registered again keeps its handle, and a
 //! different page always gets a new one, so an agent never addresses another tab without knowing.
 
+pub mod guest_stores;
+pub mod guests;
+pub mod state_files;
+pub mod surface_reach;
+
 use std::collections::HashSet;
 use std::ops::Deref;
 use std::sync::{Arc, Mutex};
@@ -18,15 +23,15 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use uuid::Uuid;
 
-use crate::guest_stores::{
+use crate::drive::targets::{Surfaces, TargetRefusal, TargetSelector, surface_owner_phrase};
+use crate::host::outside::Reports;
+use crate::lanes::lay_bare;
+use crate::registry::guest_stores::{
     GuestId, ThrottleOwners, ViewportMechanism, ViewportOverrides, ViewportSize,
 };
-use crate::guests::{Guest, GuestKind, Guests};
-use crate::lanes::lay_bare;
-use crate::outside::Reports;
-use crate::surface_reach::surface_is_listed_for;
+use crate::registry::guests::{Guest, GuestKind, Guests};
+use crate::registry::surface_reach::surface_is_listed_for;
 use crate::sync::{guarded, lock};
-use crate::targets::{Surfaces, TargetRefusal, TargetSelector, surface_owner_phrase};
 
 /// How many pages that went are remembered, so their handles still get a true answer.
 const RETIRED_SURFACE_MEMORY: usize = 64;

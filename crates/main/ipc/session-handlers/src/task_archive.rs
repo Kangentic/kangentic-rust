@@ -5,11 +5,11 @@ use std::fmt;
 use std::rc::Rc;
 
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::task_git::SharedTask;
-use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
-use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::tasks::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
+use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::board::restore_lane_order::restored_lane_order;
 use kangentic_shared_domain::js;
@@ -18,9 +18,9 @@ use kangentic_shared_types::{
     BoardArchivedPreview, LaunchStartPath, Number, OrUnknown, Swimlane, SwimlaneRole, Task,
     TaskUnarchiveInput,
 };
-use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
-use kangentic_transition_engine::session_lifecycle::SessionRows;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::sessions::session_lifecycle::SessionRows;
+use kangentic_transition_engine::spawn::column_strategy::apply_profile_to_lane;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_workflows::{ReopenRecord, WorkflowMove};
 
 use crate::app::{

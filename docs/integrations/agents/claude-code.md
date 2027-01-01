@@ -8,21 +8,21 @@ sources:
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/startup_failure.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/detector.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/command_builder.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/hook_manager.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/launch/hook_manager.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/trust_manager.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/physical_path.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/repository_root.rs
   - resource: crates/main/agent/common/src/shared/path_containment.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/remote_trust.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/claude_json_lock.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/launch/claude_json_lock.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/diff_panel.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/model_picker_probe.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/model_list_handshake.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/subscription_fallback.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/history_view.rs
   - resource: crates/main/pty/sessions/src/reports/history_view.rs
-  - resource: crates/main/agent/common/src/agent/hook_utils.rs
-  - resource: crates/main/agent/common/src/agent/npm_shim_target.rs
+  - resource: crates/main/agent/common/src/agent/hooks/hook_utils.rs
+  - resource: crates/main/agent/common/src/agent/cli/npm_shim_target.rs
 ---
 # Claude Code
 
@@ -38,14 +38,14 @@ On first use, the detector locates the Claude CLI:
 2. Otherwise, search `PATH`. Every match is walked in the order `which` finds them (on
    Windows the working directory first, then each `PATH` entry by `PATHEXT`), spending at most
    four version probes per name. An npm `.cmd` / `.bat` / `.ps1` shim whose target script is
-   missing is skipped without a probe (`crates/main/agent/common/src/agent/npm_shim_target.rs`) and does not
+   missing is skipped without a probe (`crates/main/agent/common/src/agent/cli/npm_shim_target.rs`) and does not
    spend the budget, so a stale shim in a project root cannot hide the real install
 3. If no `PATH` match answered, probe the well-known fallback paths (`~/.claude/local/claude`,
    then the standard Unix install locations). This is the macOS Finder/Dock launch case, where
    the app did not inherit the shell `PATH`
 4. Cache the result for the app lifetime (`invalidate_cache()` resets), and drop it when the file at
    that path changes on disk. Before each answer from the cache, detection checks the file against
-   the one it found (`crates/main/agent/common/src/agent/cli_identity.rs`). On Windows a start waits up to 15 s
+   the one it found (`crates/main/agent/common/src/agent/cli/cli_identity.rs`). On Windows a start waits up to 15 s
    for a Claude an update is replacing ([Shells and paths](../../platforms/shells-and-paths.md)). A changed file is detected again
    live, and Claude drops the `--help` capabilities it kept for the path, because the native
    installer replaces itself in the background at the same path. A NOT FOUND that rests on a
@@ -277,7 +277,7 @@ hands the whole string to a shell, except Antigravity, which tokenizes hook comm
 [Antigravity](antigravity.md#antigravity)). A path the shell rewrites sends the hook somewhere else: a
 project under a folder named `$client` lost that segment, so the plan approval hook found no
 decision file and every activity event went to the wrong file. Each adapter declares the shell its
-CLI uses on Windows (`HookShell`, `crates/main/agent/common/src/agent/hook_utils.rs`; Aider and Antigravity are
+CLI uses on Windows (`HookShell`, `crates/main/agent/common/src/agent/hooks/hook_utils.rs`; Aider and Antigravity are
 the exceptions, below). `AgentHook` writes the command (`command`, `event_command`), and
 `quote_bridge_path` quotes each path for that shell. On macOS and Linux every CLI uses `sh -c` or
 `bash -c`.
@@ -340,7 +340,7 @@ string in a `-c` value that reaches Codex through the user's shell, where `quote
 Aider's notifications command quotes for its own shell (see [Aider](aider.md)), and Antigravity's
 hook commands are unquoted by design, because its hook runner keeps quote characters literal.
 
-`starts_in_the_real_shells` in `crates/main/agent/common/src/agent/hook_utils/tests.rs` starts the
+`starts_in_the_real_shells` in `crates/main/agent/common/src/agent/hooks/hook_utils/tests.rs` starts the
 program from a folder named `a $client b` through the real shells of the computer it runs on: Git
 Bash, both PowerShells and cmd on Windows.
 
@@ -368,7 +368,7 @@ Safety guarantees:
 
 `~/.claude.json` below means the state file this machine's Claude reads. For a user who runs Claude with `CLAUDE_CONFIG_DIR`, that is the `.claude.json` inside that folder, and its lock is the `.claude.json.lock` beside it (`claude_home_dir`, `claude_json_path` in `claude_json_lock.rs`). Every write in this section goes there. It used to go to `~/.claude.json` whatever the variable said.
 
-`ensure_trust()` runs before every Claude spawn - both task chokepoints and the Command Terminal (`crates/main/ipc/handlers/src/command_terminals/start.rs`) - and makes one read-modify-write of the global `~/.claude.json` (see Trust Management below), serialized through one lock (`ClaudeJsonLock`, `crates/main/agent/adapters/claude/adapter/src/claude/claude_json_lock.rs`), which project relocation's key rewrite also takes.
+`ensure_trust()` runs before every Claude spawn - both task chokepoints and the Command Terminal (`crates/main/ipc/handlers/src/command_terminals/start.rs`) - and makes one read-modify-write of the global `~/.claude.json` (see Trust Management below), serialized through one lock (`ClaudeJsonLock`, `crates/main/agent/adapters/claude/adapter/src/claude/launch/claude_json_lock.rs`), which project relocation's key rewrite also takes.
 
 The lock has two layers. An in-process queue serializes Kangentic's own writers. Around it, every operation takes Claude's own `~/.claude.json.lock` (proper-lockfile semantics: a `mkdir` directory, stale after 10 s), because the CLI writes the same file from every running session and one of those writes withdraws the fullscreen boot canary (`fullscreenBootPending[pid]`) on a graceful exit; a Kangentic write that read before that withdrawal and wrote after it resurrects the record, and a dead pid found at the next launch is a strike against the fullscreen renderer. Each writer reads INSIDE the lock. A lock still held after the 12 s budget (which outlasts the stale window, so an abandoned lock is always broken first) makes the writer skip its write and warn, the CLI's own policy on a final `ELOCKED`. On Windows a `mkdir` of a lock directory another holder just removed fails with `EPERM` or `EACCES` while the removal is pending. proper-lockfile retries every acquire error, so Claude waits that out, and Kangentic does too: those two codes wait on the same ladder as a held lock, skip the stale check, and end as `ELOCKED` on the budget. Thrown as final, the error left a task paused after a restart (Sentry DESKTOP-73). The code cannot tell a pending delete from a real permission denial, so a denial on Windows also waits the budget out, and its `ELOCKED` message names the refused code. Any other code throws, and on macOS and Linux so do these. `crates/main/agent/adapters/claude/adapter/tests/recordings/json_lock.rs` pins the acquire, the wait, the stale break, the Windows retry, and the skip; the rule is `.claude/rules/pty-teardown-grace.md`.
 

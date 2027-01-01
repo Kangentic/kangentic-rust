@@ -5,9 +5,9 @@ use std::io;
 use std::sync::{Mutex, PoisonError};
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, cli_path_for_target};
-use kangentic_agent_common::agent::hook_utils::{HookCommandError, HookScript, HookShell};
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, cli_path_for_target};
+use kangentic_agent_common::agent::hooks::hook_utils::{HookCommandError, HookScript, HookShell};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookCopyError, WslHookPaths, copy_wsl_hook_script_into, prepare_wsl_hook_transport,
     wsl_status_line_command,
 };

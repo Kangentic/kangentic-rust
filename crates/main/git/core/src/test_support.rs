@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
 use kangentic_agent_common::process::{
@@ -26,14 +26,14 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
+use crate::diff::line_count::line_count_client::{StartLineCountWorker, line_count_policy_options};
 use crate::error::{GitError, PlainError};
 use crate::git::{Git, GitParts};
-use crate::git_object_reader::{GitObjectRead, GitObjectReadOptions};
-use crate::line_count::line_count_client::{StartLineCountWorker, line_count_policy_options};
-use crate::remote_git::{
+use crate::history::git_object_reader::{GitObjectRead, GitObjectReadOptions};
+use crate::process::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile,
 };
-use crate::spawn_with_abort::ShellLaunch;
+use crate::process::spawn_with_abort::ShellLaunch;
 
 /// What was asked of a [`FakeChild`].
 #[derive(Debug, Clone, PartialEq, Eq)]

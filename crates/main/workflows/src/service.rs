@@ -1,15 +1,26 @@
 //! What an agent's tools and the screens do with a workflow: `workflow-service.ts`.
 
+pub(super) mod announce;
 mod board;
+pub(super) mod changed;
+pub(super) mod format;
+pub(super) mod home;
+pub(super) mod lock_check;
 mod members;
 mod pause;
 mod plan;
+pub(super) mod project_probe;
+pub(super) mod project_removal;
 mod read;
 mod removal;
+pub(super) mod reopen;
+pub(super) mod requests;
 mod run_settings;
 mod screen_edit;
 mod screen_read;
+pub mod service_app;
 mod start;
+pub(super) mod view;
 
 pub use board::TaskRoute;
 pub use members::{AddedTaskInput, LinkEndSelector, LinkedTasks, LinkedTasksInput, TaskRouteInput};

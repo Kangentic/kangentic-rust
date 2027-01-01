@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, place_from_stored};
 use kangentic_shared_types::SubmissionContext;
 
 use crate::bounded::{BoundedLruOptions, touch_bounded};

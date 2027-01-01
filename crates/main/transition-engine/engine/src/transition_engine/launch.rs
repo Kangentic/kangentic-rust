@@ -3,10 +3,10 @@
 use std::rc::Rc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, shell_for_target, to_stored_cli_target,
 };
-use kangentic_agent_common::agent::npm_shim_target::{NpmShims, is_windows_batch_shim};
+use kangentic_agent_common::agent::cli::npm_shim_target::{NpmShims, is_windows_batch_shim};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::launch::{
     ShimLaunch, resolve_execution_target, resolve_launch_options,
@@ -23,12 +23,12 @@ use tokio_util::sync::CancellationToken;
 use super::options::{ResolvedAccount, SpawnCommandOptions};
 use super::outside::{LaunchAgent, ResumedConversation};
 use super::{AgentStarts, SpawnOverrides, StartError, has_text, throw_if_called_off};
-use crate::resume_prompt_delivery::{
+use crate::resume::resume_prompt_delivery::{
     PromptLaunch, fresh_prompt_rides_command_line, prompt_may_be_typed_instead,
     prompt_rides_command_line,
 };
-use crate::session_paths::session_output_paths;
-use crate::spawn_preamble::{KeepsModeInput, keeps_session_permission_mode};
+use crate::sessions::session_paths::session_output_paths;
+use crate::spawn::spawn_preamble::{KeepsModeInput, keeps_session_permission_mode};
 use crate::{StoredMode, given};
 
 /// What is settled before a launch is.

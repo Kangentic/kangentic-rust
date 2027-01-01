@@ -6,30 +6,30 @@ use std::rc::Rc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_automations::turn_app::InjectionVerifiers;
 use kangentic_automations::turn_end::RecapTurns;
+use kangentic_automations::turn_end::turn_app::InjectionVerifiers;
 use kangentic_automations::{AbortSignal, CheckConditions};
 use kangentic_db_repositories::OwedMessage;
-use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::owed_message_delivery::OwedDelivery;
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::messages::owed_message_delivery::OwedDelivery;
 use kangentic_ipc_task_handlers::app::{
     Failure, FixedTags, Held, Reports, SessionPathContext, Sessions, TaskSessions,
 };
-use kangentic_ipc_task_handlers::launches::{
+use kangentic_ipc_task_handlers::sessions::launches::{
     AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject,
 };
-use kangentic_ipc_task_handlers::session_resume::SessionResumes;
-use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
-use kangentic_ipc_task_handlers::session_resume_on_open::ResumesOnOpen;
-use kangentic_ipc_task_handlers::session_start::SessionStarts;
+use kangentic_ipc_task_handlers::sessions::session_resume::SessionResumes;
+use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_handlers::sessions::session_resume_on_open::ResumesOnOpen;
+use kangentic_ipc_task_handlers::sessions::session_start::SessionStarts;
 use kangentic_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_quiet_sessions::{play, settle};
 use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, Project, Session, StoredCliTarget, SuspendedBy, Swimlane, Task,
 };
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
 
 use super::desktop_boards::desk;

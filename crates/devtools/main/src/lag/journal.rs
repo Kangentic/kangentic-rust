@@ -9,11 +9,11 @@ use std::sync::{Arc, Mutex};
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
-use kangentic_diagnostics::append_queue::AppendQueue;
-use kangentic_diagnostics::event_loop_lag::{
+use kangentic_diagnostics::lag::event_loop_lag::{
     DELAY_BACKSTOP_MS, DelayWindow, EventLoopLagReport, EventLoopLagSpike, LagMonitor, LagRecord,
     LagSpan, SlowSyncWork,
 };
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};

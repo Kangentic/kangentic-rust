@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::io::ErrorKind;
 
 use kangentic_agent_common::files::Files;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::SessionUsage;
 use serde_json::{Value, json};

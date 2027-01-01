@@ -5,7 +5,9 @@
 
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
-use kangentic_diagnostics::event_loop_lag::{DelayWindow, EventLoopLagReport, SPIKE_THRESHOLD_MS};
+use kangentic_diagnostics::lag::event_loop_lag::{
+    DelayWindow, EventLoopLagReport, SPIKE_THRESHOLD_MS,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};

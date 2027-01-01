@@ -10,17 +10,17 @@ use std::sync::Arc;
 
 use kangentic_agent_antigravity::antigravity;
 use kangentic_agent_antigravity::antigravity::print::PrintError;
-use kangentic_agent_claude::claude::claude_json_lock::ClaudeJsonLockError;
+use kangentic_agent_claude::claude::launch::claude_json_lock::ClaudeJsonLockError;
 use kangentic_agent_claude_sessions::claude::adapter::EnsureTrustError;
 use kangentic_agent_claude_sessions::claude::answers::{ClaudeRunError, OpenSessionError};
 use kangentic_agent_claude_sessions::claude::command_builder::ClaudeCommandError;
 use kangentic_agent_claude_sessions::claude::remote_trust::RemoteTrustError;
 use kangentic_agent_claude_sessions::claude::trust_manager::ClaudeTrustError;
 use kangentic_agent_codex::launch;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectoryError;
-use kangentic_agent_common::agent::cli_print::CliPrintError;
-use kangentic_agent_common::agent::cli_target::{CliRunError, HostCommandError};
-use kangentic_agent_common::agent::wsl_hook_transport::WslHookCopyError;
+use kangentic_agent_common::agent::cli::cli_print::CliPrintError;
+use kangentic_agent_common::agent::cli::cli_target::{CliRunError, HostCommandError};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::WslHookCopyError;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectoryError;
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_copilot::copilot::CopilotCommandError;
 use kangentic_agent_droid::adapter::HeadlessRunError;
@@ -35,7 +35,7 @@ use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
-use kangentic_git_core::git_worktree_report;
+use kangentic_git_core::worktree::git_worktree_report;
 use kangentic_remote_link::node_error::code_of;
 
 /// An error of an agent's crate.
@@ -344,7 +344,7 @@ mod tests {
     /// Each way a run on another computer or from the disk fails has a class of its own in a report.
     #[test]
     fn an_error_of_a_run_is_reported_under_its_class() {
-        use kangentic_agent_common::agent::hook_utils::HookCommandError;
+        use kangentic_agent_common::agent::hooks::hook_utils::HookCommandError;
         use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 
         let late = ExecError::HostTimeout {

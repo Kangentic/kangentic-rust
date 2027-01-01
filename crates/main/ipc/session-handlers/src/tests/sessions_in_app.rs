@@ -4,13 +4,15 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_ipc_task_handlers::app::{SessionManager, TaskSessions};
-use kangentic_ipc_task_handlers::session_grid_persistence::{TerminalGridParts, TerminalGrids};
-use kangentic_ipc_task_handlers::session_pause::SessionPauses;
-use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
-use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
+use kangentic_ipc_task_handlers::sessions::session_grid_persistence::{
+    TerminalGridParts, TerminalGrids,
+};
+use kangentic_ipc_task_handlers::sessions::session_pause::SessionPauses;
+use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_handlers::sessions::session_transcript_path::TranscriptPaths;
 use kangentic_quiet_sessions::{QuietSessions, play};
 use kangentic_shared_types::{Session, SuspendedBy, Task};
-use kangentic_workflows::service_app::Held;
+use kangentic_workflows::service::service_app::Held;
 use serde_json::{Value, json};
 
 use super::bench::Bench;

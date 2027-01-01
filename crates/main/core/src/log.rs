@@ -18,11 +18,11 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_config::config::{ConfigManager, atomic_write_json};
 use kangentic_config::disk::LocalDisk;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::gpu_health::GpuHealth;
-use kangentic_diagnostics::host_memory::{HostMemory, SystemHostMemory};
+use kangentic_diagnostics::gpu::gpu_health::GpuHealth;
 use kangentic_diagnostics::install::{Diagnostics, DiagnosticsOptions};
-use kangentic_diagnostics::log_mirror::print_to_terminal;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::logs::log_mirror::print_to_terminal;
+use kangentic_diagnostics::memory::host_memory::{HostMemory, SystemHostMemory};
 use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_run_guard::{RunGuard, TestBox};
 use kangentic_shared_types::CrashRecordVersions;

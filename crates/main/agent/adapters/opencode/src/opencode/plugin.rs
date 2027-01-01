@@ -4,7 +4,7 @@
 //! the project's `.opencode/plugins`.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::bridge_utils::resolve_plugin_script;
+use kangentic_agent_common::agent::hooks::bridge_utils::resolve_plugin_script;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;

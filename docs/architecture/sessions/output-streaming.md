@@ -44,7 +44,7 @@ sources:
   - resource: crates/renderer/utils/board/src/focused_terminals.rs
   - resource: crates/renderer/window-manager/src/terminal/manager_resize_gate.rs
   - resource: crates/renderer/components/common/src/error_boundary.rs
-  - resource: crates/main/ipc/task-handlers/src/session_grid_persistence.rs
+  - resource: crates/main/ipc/task-handlers/src/sessions/session_grid_persistence.rs
   - resource: crates/shared/domain/src/terminal/width.rs
 ---
 # Output streaming

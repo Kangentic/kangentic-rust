@@ -4,37 +4,37 @@ title: Browser panes
 description: "How agents open, list, close, pop out and resize the embedded Browser pane over MCP: the policy that makes it the only browser an agent drives, surface handles and surface-gone, the one-surface-per-task rule with its offscreen lane fallback and hand-off, Command Terminal panes, a Design agent's hidden page, Browser automation gating, passkeys going to a virtual authenticator while an agent drives, set_viewport's zoom-to-fit emulation, and throttle's network, CPU and per-URL slowdowns."
 tags: [mcp, browser, panes]
 sources:
-  - resource: crates/main/agent/mcp-http/src/browser_tools.rs
-  - resource: crates/main/browser/sessions/src/pane_opener.rs
-  - resource: crates/main/browser/sessions/src/pane_reasons.rs
-  - resource: crates/main/browser/sessions/src/engine.rs
+  - resource: crates/main/agent/mcp-http/src/tools/browser_tools.rs
+  - resource: crates/main/browser/sessions/src/pane/pane_opener.rs
+  - resource: crates/main/browser/sessions/src/pane/pane_reasons.rs
+  - resource: crates/main/browser/sessions/src/drive/engine.rs
   - resource: crates/renderer/utils/board/src/agent_pane_open.rs
   - resource: crates/main/browser/sessions/src/registry.rs
   - resource: crates/main/browser/sessions/src/lanes.rs
-  - resource: crates/main/browser/sessions/src/lane_handoff.rs
-  - resource: crates/main/browser/sessions/src/pane_detach.rs
+  - resource: crates/main/browser/sessions/src/lanes/lane_handoff.rs
+  - resource: crates/main/browser/sessions/src/pane/pane_detach.rs
   - resource: crates/main/browser/cdp/src/capture_hold.rs
   - resource: crates/renderer/window-manager/src/bridge/pane_open_action.rs
   - resource: crates/renderer/window-manager/src/bridge/use_browser_pane_request_bridge.rs
-  - resource: crates/main/browser/sessions/src/viewport.rs
-  - resource: crates/main/browser/sessions/src/throttle.rs
+  - resource: crates/main/browser/sessions/src/drive/viewport.rs
+  - resource: crates/main/browser/sessions/src/drive/throttle.rs
   - resource: crates/main/browser/cdp/src/throttle.rs
   - resource: crates/shared/domain/src/browser/automation_config.rs
   - resource: crates/main/agent/mcp-http/src/server_instructions.rs
-  - resource: crates/main/agent/common/src/agent/browser_policy_hook.rs
-  - resource: crates/main/browser/sessions/src/surface_reach.rs
-  - resource: crates/main/agent/mcp-http/src/caller_task.rs
+  - resource: crates/main/agent/common/src/agent/hooks/browser_policy_hook.rs
+  - resource: crates/main/browser/sessions/src/registry/surface_reach.rs
+  - resource: crates/main/agent/mcp-http/src/request/caller_task.rs
   - resource: crates/shared/domain/src/browser/owner.rs
-  - resource: crates/main/browser/sessions/src/design_browser.rs
-  - resource: crates/main/browser/sessions/src/passkeys.rs
-  - resource: crates/main/browser/sessions/src/pane_driver.rs
+  - resource: crates/main/browser/sessions/src/lanes/design_browser.rs
+  - resource: crates/main/browser/sessions/src/drive/passkeys.rs
+  - resource: crates/main/browser/sessions/src/drive/pane_driver.rs
   - resource: crates/main/browser/cdp/src/drive_tier.rs
 ---
 # Browser panes
 
 ## Browser automation tool surface (`kangentic_browser_*`)
 
-These **shipped** tools let an agent drive the embedded **Browser pane** of a task (a browser page showing the user's own dev server, e.g. `ng serve` on `http://localhost:4200`; [which browser draws it](../../architecture/embedded-browser/browser-pane.md#which-browser-draws-it) depends on the system). They are distinct from the dev-only `kangentic_devtools_*` tools in [Dev-only inspection tools](devtools.md), which debug the app itself. The core attaches the Chrome DevTools Protocol to the pane's page itself (no HTTP bridge, no lockfile). Implementation: `crates/main/agent/mcp-http/src/browser_tools.rs` plus `crates/main/browser/` (pane registry, driver, shared CDP driver).
+These **shipped** tools let an agent drive the embedded **Browser pane** of a task (a browser page showing the user's own dev server, e.g. `ng serve` on `http://localhost:4200`; [which browser draws it](../../architecture/embedded-browser/browser-pane.md#which-browser-draws-it) depends on the system). They are distinct from the dev-only `kangentic_devtools_*` tools in [Dev-only inspection tools](devtools.md), which debug the app itself. The core attaches the Chrome DevTools Protocol to the pane's page itself (no HTTP bridge, no lockfile). Implementation: `crates/main/agent/mcp-http/src/tools/browser_tools.rs` plus `crates/main/browser/` (pane registry, driver, shared CDP driver).
 
 Targeting is scoped to the connection's own project (the `<projectId>` segment of the MCP URL). Every **driving** tool (navigate, observe, interact, eval) takes an optional `sessionId` or `taskId`. `sessionId` is a **browser surface handle** (`pane_<8hex>` for a visible pane, `lane_<8hex>` for an offscreen lane), as returned by `kangentic_browser_open_pane` and `kangentic_browser_list_panes`; it is not a Kangentic agent session id. A handle names exactly one page (one tab) for its whole life: registering the same page again (a `/clear` rotates the owning session) keeps it, and a new page always gets a new one, so a handle can never silently retarget to a different tab. When the tab behind a handle is gone, the call fails with `surface-gone`, which says why it went (the task window was closed, the lane was closed, the tab was destroyed), how long ago, that per-tab state (`sessionStorage`, in-memory app state) did not carry over while cookies and `localStorage` did, and names the task's current surface to use instead. A value that was never a handle (an agent session id, say) is refused as `no-pane-open` with the same pointer. Either target must name a surface in the caller's project; one in another project is refused with the `foreign-project` error kind.
 
@@ -84,7 +84,7 @@ This matters when the agent needs the user in the pane. To have the user sign in
 
 ### Passkeys while an agent drives
 
-A sign-in page often asks for a passkey as it loads (passkey autofill), so a saved one can show in its email field. A script in every frame of a page holds that request on every surface, an agent's or a person's, so it never opens the operating system's passkey dialog (decision 51). An explicit request, from a person pressing "Sign in with a passkey" or from a page script, still reaches the OS (Windows' "Choose a passkey"), and on an agent's surface nobody is there to answer it. So while an agent controls a surface, its explicit passkey (WebAuthn) requests go to an empty virtual authenticator instead (`crates/main/browser/sessions/src/passkeys.rs`, decision 47 in the [decision log](../../architecture/embedded-browser/decision-log.md)). No OS dialog opens. A passkey sign-in fails at once with `NotAllowedError` or `OperationError`, so an agent reads a failure rather than waiting on a prompt, and the `open_pane` and `navigate` tool descriptions say so. The agent signs in another way, or asks the user to sign in in the pane. A passkey the page creates while the agent drives works when the page asks for it by credential id, and is gone when the user takes the pane back.
+A sign-in page often asks for a passkey as it loads (passkey autofill), so a saved one can show in its email field. A script in every frame of a page holds that request on every surface, an agent's or a person's, so it never opens the operating system's passkey dialog (decision 51). An explicit request, from a person pressing "Sign in with a passkey" or from a page script, still reaches the OS (Windows' "Choose a passkey"), and on an agent's surface nobody is there to answer it. So while an agent controls a surface, its explicit passkey (WebAuthn) requests go to an empty virtual authenticator instead (`crates/main/browser/sessions/src/drive/passkeys.rs`, decision 47 in the [decision log](../../architecture/embedded-browser/decision-log.md)). No OS dialog opens. A passkey sign-in fails at once with `NotAllowedError` or `OperationError`, so an agent reads a failure rather than waiting on a prompt, and the `open_pane` and `navigate` tool descriptions say so. The agent signs in another way, or asks the user to sign in in the pane. A passkey the page creates while the agent drives works when the page asks for it by credential id, and is gone when the user takes the pane back.
 
 The authenticator is in place before the page's first load, because a request already handed to the OS never moves: a lane is armed before it loads, every call to a tool that locks the pane arms the surface it drives, and a pane `open_pane` mounts (or a pop-out, dock or lane reclaim builds) is armed as its page is created. It comes off at the user's first mouse press or key in the page outside a drive, so their own passkey sign-ins reach Windows Hello and their phone as before, and the agent's next locking call puts it back. A read (a screenshot, `wait`) does not put it back, because the user has the pane, so the OS passkey dialog can open for the user while the agent only watches. A page that only offers passkeys through autofill needs no reload after the user takes the pane back, because its request is still pending. A pane only the user has used is never armed. The arm does not cover an explicit request from an OAuth popup a pane opens; the popup's autofill request is held like any other.
 
@@ -102,7 +102,7 @@ A task has exactly one browser surface, so there is no surface to choose: see
 [One browser surface per task](#one-browser-surface-per-task) for the `isolated` argument that
 used to be here and why it was removed.
 
-`purpose` and `reason` are decision 46 in the [decision log](../../architecture/embedded-browser/decision-log.md). A call without them, with another purpose, or with a reason that is empty or over 80 characters is refused before anything opens: the tool's input schema fails, and the agent gets a tool error naming each field and what to send. The reason is kept per owner (`crates/main/browser/sessions/src/pane_reasons.rs`): the next call replaces it, and the agent's `close_pane`, the user's Close browser, or the session ending clears it. Nothing is inferred from turns.
+`purpose` and `reason` are decision 46 in the [decision log](../../architecture/embedded-browser/decision-log.md). A call without them, with another purpose, or with a reason that is empty or over 80 characters is refused before anything opens: the tool's input schema fails, and the agent gets a tool error naming each field and what to send. The reason is kept per owner (`crates/main/browser/sessions/src/pane/pane_reasons.rs`): the next call replaces it, and the agent's `close_pane`, the user's Close browser, or the session ending clears it. Nothing is inferred from turns.
 
 The URL is part of the same call by necessity: a pane with no URL renders the empty state and registers no page, so it is invisible to `list_panes`, `navigate`, `screenshot`, and every other tool in the family. An open-without-navigate would strand the agent in a state nothing can act on. When no `url` is passed and neither fallback exists, the tool fails with `no-url` rather than opening an unusable pane.
 
@@ -140,7 +140,7 @@ Cookie isolation is per task (`persist:kng-<projectId>-<taskId>`) so concurrent 
 
 ### Command Terminal panes
 
-Every Command Terminal has its own Browser pane, the task window's pane at parity, and its agent drives it with the same tools. Its MCP URL names its session, as a task's agent's does, and `resolve_mcp_caller` (`crates/main/agent/mcp-http/src/caller_task.rs`) resolves that session to its Command Terminal slot. It never hands out the session's synthetic task id, so the task-keyed tools (the workflow lock, dev ports, steering, automations) see no task. The browser tools key the terminal's surface by its owner key, `command-terminal::<projectId>::<slot>` (`crates/shared/domain/src/browser/owner.rs`), which rides every field a task id rides: the registry entry, the lane, the saved URL, the pop-out window key. `list_panes` reports `owner` (`task`, `command-terminal` or `design-agent`), `commandTerminalSlot` and `commandTerminalName` (the name its header shows), so that `taskId` value is never read as a task.
+Every Command Terminal has its own Browser pane, the task window's pane at parity, and its agent drives it with the same tools. Its MCP URL names its session, as a task's agent's does, and `resolve_mcp_caller` (`crates/main/agent/mcp-http/src/request/caller_task.rs`) resolves that session to its Command Terminal slot. It never hands out the session's synthetic task id, so the task-keyed tools (the workflow lock, dev ports, steering, automations) see no task. The browser tools key the terminal's surface by its owner key, `command-terminal::<projectId>::<slot>` (`crates/shared/domain/src/browser/owner.rs`), which rides every field a task id rides: the registry entry, the lane, the saved URL, the pop-out window key. `list_panes` reports `owner` (`task`, `command-terminal` or `design-agent`), `commandTerminalSlot` and `commandTerminalName` (the name its header shows), so that `taskId` value is never read as a task.
 
 - **It resolves only its own surface.** A bare call from a Command Terminal never takes the single pane open in the project, which it used to whenever exactly one task had a pane. An explicit `taskId` or handle from `list_panes` still reaches a task's pane in the same project.
 - **`open_pane` shows nothing.** With the panel hidden, it stays hidden: the pane mounts out of sight and the user opening the panel shows it. With the project backgrounded, the surface comes up offscreen as a task's does. The terminal must be running, or the call answers `command-terminal-not-running`.
@@ -166,7 +166,7 @@ the browser tools get the other key (`caller_browser_owner`).
 - **Each side is refused the other's surface.** A Design agent that passes the task's `taskId` or a
   task pane's handle gets `foreign-surface`, and so does any other caller that names a Design
   agent's handle. The text says to omit `sessionId` and `taskId`. The rule is one function,
-  `caller_may_reach_surface` (`crates/main/browser/sessions/src/surface_reach.rs`).
+  `caller_may_reach_surface` (`crates/main/browser/sessions/src/registry/surface_reach.rs`).
 - **Only its Design agent sees it.** `list_panes` and the server instructions leave the page out for
   every other caller. A Design agent's own listing has the project's panes with `driveable: false`
   on all but its page, and `owner: 'design-agent'` on that one. `close_pane` with `all` closes only
@@ -331,7 +331,7 @@ reached 159, and Chrome 158 had started blocking script `focus()` in a sandboxed
 checked in the pane passed where it failed for every visitor on current Chrome.
 
 So `open_pane` and `list_panes` both return `engine`
-(`crates/main/browser/sessions/src/engine.rs`): `chromium` (the full version of the browser that draws
+(`crates/main/browser/sessions/src/drive/engine.rs`): `chromium` (the full version of the browser that draws
 the panes), `chromiumMajor`, `electron` (always `unknown`, where 0.74.0 named its Electron version),
 `location: 'local'`, and a `note` telling the agent what to do with it. When a result depends on
 recent browser behavior (focus, sandboxed frames, permissions, a new CSS or API feature), the agent

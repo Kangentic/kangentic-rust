@@ -7,7 +7,7 @@ use std::time::Duration;
 use futures_executor::block_on;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::launch::ShimLaunchStrategy;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_analytics::analytics::caught::Caught;
@@ -15,32 +15,32 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointReporter, ErrorReports, ReportDetails,
 };
 use kangentic_db_repositories::{IsolatedRunRecord, RepositoryError};
-use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
+use kangentic_git_core::worktree::worktree_head::{CommitSubject, CommitsSince};
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_shared_types::{
     Number, SessionRecord, SessionUsage, SubmissionContext, SubmissionContextType, Swimlane, Task,
 };
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery, SubmissionVerifier};
-use kangentic_transition_engine::injection_plan::{
+use kangentic_transition_engine::messages::injection_plan::{
     EffortReports, InjectionPlanInput, PlanModeFacts, ReportedEffort, RestartInput,
     SourceEffortInput, prepare_injection_plan, resolve_reported_effort, resolve_restart_reason,
     resolve_source_effort, resolve_target_settings, restart_phase_for,
 };
 use kangentic_transition_engine::project_rows::ProjectRows;
-use kangentic_transition_engine::resume_prompt_delivery::{
+use kangentic_transition_engine::resume::resume_prompt_delivery::{
     PromptLaunch, fresh_prompt_rides_command_line, fresh_prompt_typed_for_length,
     prompt_may_be_typed_instead, prompt_rides_command_line, resume_prompt_rides_command_line,
     text_left_to_type,
 };
-use kangentic_transition_engine::return_recap::{
+use kangentic_transition_engine::resume::return_recap::{
     ColumnReply, ReturnRecapFacts, ReturnRecapSources, format_return_recap, gather_return_recap,
     main_conversation_left_at, return_recap_opening_for, within_budget,
 };
-use kangentic_transition_engine::spawn_intent::{
+use kangentic_transition_engine::spawn::spawn_intent::{
     SpawnIntentOptions, is_resume_eligible, resolve_spawn_intent,
 };
-use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
-use kangentic_transition_engine::spawn_progress::{RunningJob, SpawnPhase, SpawnProgress};
+use kangentic_transition_engine::spawn::spawn_preamble::SpawnPreambleProjectDefaults;
+use kangentic_transition_engine::spawn::spawn_progress::{RunningJob, SpawnPhase, SpawnProgress};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -79,7 +79,7 @@ impl Agent for TestAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
         None
     }
@@ -88,7 +88,7 @@ impl Agent for TestAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }
@@ -435,7 +435,7 @@ fn puts_a_message_on_the_command_line_or_types_it() {
             &'a self,
             _: &'a str,
             _: &'a str,
-            _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+            _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
         ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
             None
         }
@@ -444,7 +444,7 @@ fn puts_a_message_on_the_command_line_or_types_it() {
             &'a self,
             _: &'a str,
             _: &'a str,
-            _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+            _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
         ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
             None
         }

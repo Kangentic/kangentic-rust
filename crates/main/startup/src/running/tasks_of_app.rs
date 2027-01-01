@@ -10,13 +10,13 @@ use std::sync::mpsc;
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_agent_mcp_http::steering_tools as tools;
-use kangentic_agent_mcp_http::steering_tools::{
+use kangentic_agent_mcp_http::tools::steering_tools as tools;
+use kangentic_agent_mcp_http::tools::steering_tools::{
     ResumeEnd, ResumeOutcome, ResumeRefusal, ResumeRequest,
 };
 use kangentic_automations::held_messages::{Admit, HeldMessages, HoldOutcome, HoldTaskMessage};
 use kangentic_config::databases::debug_assert_none_held;
-use kangentic_ipc_task_handlers::session_resume_for_agent::{
+use kangentic_ipc_task_handlers::sessions::session_resume_for_agent::{
     ResumeForAgent, ResumeForAgentOutcome, ResumeForAgentRefusal, ResumesForAgents,
 };
 use kangentic_pty_lifecycle::main_thread::Tasks;
@@ -234,7 +234,9 @@ fn outcome_for_tools(outcome: ResumeForAgentOutcome) -> ResumeOutcome {
 mod tests {
     use super::*;
     use crate::testing::QueuedTasks;
-    use kangentic_agent_mcp_http::steering_tools::{HeldMessages as _, HoldNow, TaskResumes as _};
+    use kangentic_agent_mcp_http::tools::steering_tools::{
+        HeldMessages as _, HoldNow, TaskResumes as _,
+    };
     use kangentic_shared_domain::sessions::ResumeBlockReason;
     use kangentic_shared_types::Number;
     use std::thread;

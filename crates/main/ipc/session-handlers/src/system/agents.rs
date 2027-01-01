@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_accounts::config_changed::AccountsConfigChanges;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_activity_tracking::Timers;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
 use kangentic_agent_core::agent_list::{
     AgentList, AgentListHooks, CliPathOverrides, HostProbe, Inventory, name_learned_models,
 };
@@ -21,14 +21,14 @@ use kangentic_analytics::analytics::handled_report::{
 use kangentic_automations::app::ErrorFacts;
 use kangentic_automations::{AutomationAgent, AutomationAgentJob, NamingCall};
 use kangentic_i18n::t;
-use kangentic_ipc_helpers::automation_agent_deps::automation_agent_config;
-use kangentic_remote_hosts::remote_hosting::RemoteHosting;
+use kangentic_ipc_helpers::automations::automation_agent_deps::automation_agent_config;
+use kangentic_remote_hosts::hosting::remote_hosting::RemoteHosting;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     AgentDetectionInfo, AgentExecutionServer, AgentSummarizeInput, AgentSummarizeResult,
     BackgroundCallJob, Is, RemoteServerStatus, ipc,
 };
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 
 use super::{Broadcasts, filled};
 use crate::app::{Failure, HANDLER_STEP, ProjectRepos, Reports};

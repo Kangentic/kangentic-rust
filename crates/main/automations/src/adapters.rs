@@ -1,8 +1,10 @@
 //! `adapters/`: what each type of automation does.
 
+pub(super) mod adapter;
 mod legacy_spawn_agent;
 mod move_to_column;
 mod notify;
+pub(super) mod registry;
 mod run_script;
 mod send_message;
 mod webhook;

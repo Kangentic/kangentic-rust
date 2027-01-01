@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::SshCliPlace;
+use kangentic_agent_common::agent::cli::cli_target::SshCliPlace;
 use kangentic_agent_common::agent::host_files::{
     HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite,
     HostFilesChanged, JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,

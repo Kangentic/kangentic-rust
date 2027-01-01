@@ -6,7 +6,7 @@ use crate::app::{Database, KeptDatabase};
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared};
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, serialize_cli_target, shell_for_target, to_stored_cli_target,
 };
 use kangentic_agent_launch::launch::{ShimLaunchStrategy, can_be_workflow_agent};
@@ -25,13 +25,13 @@ use kangentic_shared_types::{
 };
 
 use super::{AgentGrid, ResumedConversation, status};
-use crate::agent_app::{
+use crate::agent::agent_app::{
     AccountResume, AgentCommand, AgentFacts, AgentMessage, BuiltCommand, HostFileSync,
     McpConnection, PromptLaunch, SpawnCli,
 };
-use crate::agent_prompt::WorkflowAgentContinueReason;
+use crate::agent::agent_prompt::WorkflowAgentContinueReason;
 use crate::error::{Result, WorkflowError};
-use crate::home::given;
+use crate::service::home::given;
 use crate::workflows::Workflows;
 
 type SharedStart =

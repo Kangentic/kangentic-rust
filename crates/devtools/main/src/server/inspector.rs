@@ -6,8 +6,8 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::host_memory_census::HostMemoryCensusTaker;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::memory::host_memory_census::HostMemoryCensusTaker;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 

@@ -10,19 +10,19 @@ use std::sync::Arc;
 use common::{Model, RecordedStamps, Shared, Timeline, as_f32, no_timer};
 use indexmap::IndexMap;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::memory_search::{
+use kangentic_retrieval_index::search::memory_search::{
     ConversationSearch, ProjectRef, mark_range, search_conversation_memory,
 };
-use kangentic_retrieval_index::related_work::{
+use kangentic_retrieval_index::search::related_work::{
     CodePassage, ConversationOwners, ProjectNodes, Ranked, RelatedQuestion, RelatedWorkNode,
     RelatedWorkRecordTask, RelatedWorkTools, RollUp, board_record_tasks, code_floor_for,
     related_keyword_query, roll_up_related_work, search_related_work, search_related_work_across,
     select_code_passages, select_handed_tasks,
 };
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::vec::load_vec_extension;
 use kangentic_retrieval_index::store::{EmbeddingWrite, RetrievalStore};
 use kangentic_retrieval_index::types::{ChunkInput, ChunkPlacement, CorpusDocumentRef, Embedder};
-use kangentic_retrieval_index::vec::load_vec_extension;
 use kangentic_shared_types::Number;
 use rusqlite::Connection;
 use serde::Deserialize;

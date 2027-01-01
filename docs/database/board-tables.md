@@ -173,7 +173,7 @@ JSON array, NULL for none), read through `crates/shared/domain/src/workflows/rou
 JSON array, NULL for none) is the task's Asked Waits (#1333): the route columns where the card
 stops for the user once that column's agent is done, because the user or the project's
 instructions asked for it. A Board Wait, a column whose own rows make it a person's gate, is read
-live from the rows and never stored here (`crates/main/workflows/src/wait.rs`). A planned task
+live from the rows and never stored here (`crates/main/workflows/src/turn/wait.rs`). A planned task
 carries the same list as `WorkflowDraftTask.wait_swimlane_ids` in the plan JSON. `canvas_x` /
 `canvas_y` are where a hand placed the card on the Workflows canvas. None of them is in `update()`'s
 column list: `set_workflow_membership`, `set_route`, `set_waits`, `set_canvas_position` and
@@ -309,7 +309,7 @@ would read wrongly (`crates/main/db/database/src/schema.rs`). The presence of co
 nothing: a board could legitimately have automations and no transitions, or both.
 
 `tool_breakdown_duration_repair` marks the one-time repair of `sessions.tool_breakdown` durations
-saved while tool events were paired by name (`crates/main/ipc/helpers/src/tool_breakdown_repair.rs`).
+saved while tool events were paired by name (`crates/main/ipc/helpers/src/projects/tool_breakdown_repair.rs`).
 After a cold project open, the search worker replays each finished record's own
 `.kangentic/sessions/<id>/events.jsonl`, and the core patches a row's `totalDurationMs` and
 `waitedCount` only where the replay saw the same call counts. A record whose log was already pruned
@@ -480,7 +480,7 @@ prefix is `workflow-step` for `workflow_step`, `workflow-stalled` for `workflow_
 
 **A stopped card's rows.** Two more types name no column automation, on any task, in a workflow or
 not. `automation_id` carries the cause, so `column_stop` reads the visit's newest row as the card's
-stop. `crates/main/automations/src/stopped_mark.rs` draws `agent-stopped` from it, and a prune keeps a task's stop
+stop. `crates/main/automations/src/runner/stopped_mark.rs` draws `agent-stopped` from it, and a prune keeps a task's stop
 rows in the column it is in now.
 
 | `type` | Written by | What it holds |
@@ -497,7 +497,7 @@ Three indices, one per question the log is asked:
 | `idx_automation_runs_background_call` | (background_call_id) | How many runs one check answered, for the run log's check line |
 
 **Project-open sweep.** In the cleanup of a project open
-(`crates/main/transition-engine/engine/src/resource_cleanup.rs`), two things happen.
+(`crates/main/transition-engine/engine/src/cleanup/resource_cleanup.rs`), two things happen.
 `mark_stale_runs_interrupted(started_before)` stamps every row still `running` as `interrupted`, and
 `prune_to(200)` keeps the newest 200 rows per project, because nothing else bounds the table, plus
 every counted run of an automation with a Frequency limit on a task that is not archived, plus a
@@ -635,7 +635,7 @@ workflow's tasks are on, through the adapter's readable directories (Claude's `-
 so every later start and resume reads them; it changes no plan, so `revision` stays.
 
 `agent_pty_cols` / `agent_pty_rows` are the workflow agent's last PTY grid, written on every resize the
-desktop makes (`crates/main/ipc/task-handlers/src/session_grid_persistence.rs`), as a task session's are on `sessions.last_pty_cols/rows`. A start
+desktop makes (`crates/main/ipc/task-handlers/src/sessions/session_grid_persistence.rs`), as a task session's are on `sessions.last_pty_cols/rows`. A start
 with no grid measured (after a restart) spawns at it, so the agent's first frame is drawn at the
 pane's size rather than the spawn default.
 

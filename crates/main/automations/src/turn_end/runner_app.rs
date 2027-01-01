@@ -12,13 +12,13 @@ use kangentic_shared_types::{
     AutomationTrigger, ColumnAutomation, NotificationInput, SessionEvent, Swimlane, Task,
 };
 
-use crate::abort::AbortSignal;
-use crate::adapter::{Call, MessageDelivery, MoveRequest, OnProgress};
+use crate::adapters::adapter::{Call, MessageDelivery, MoveRequest, OnProgress};
 use crate::app::Failure;
-use crate::condition_check::ConditionCheckOutcome;
-use crate::condition_prompt::{ConditionAnswer, ConditionPromptRow};
+use crate::conditions::condition_check::ConditionCheckOutcome;
+use crate::conditions::condition_prompt::{ConditionAnswer, ConditionPromptRow};
 use crate::runner::AutomationRunSummary;
-use crate::turn_app::AgentSessions;
+use crate::runner::abort::AbortSignal;
+use crate::turn_end::turn_app::AgentSessions;
 
 /// `sessionManager`, for what it knows of a session's turns.
 pub trait TurnSessions: AgentSessions + SessionTurns {

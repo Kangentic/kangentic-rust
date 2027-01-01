@@ -5,9 +5,9 @@ use kangentic_app_access::PartError;
 use kangentic_database::DatabaseError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_git_worktrees::search_core::SearchError;
+use kangentic_git_worktrees::state::search_core::SearchError;
 use kangentic_mcp_server::ToolFailure;
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_retrieval_index::worker::calls::CallError;
 
 /// Something a tool needed failed. The agent reads the text, and the first of its kind is reported.
 ///

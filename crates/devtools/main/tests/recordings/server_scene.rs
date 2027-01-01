@@ -33,10 +33,10 @@ use kangentic_devtools::server::app::{
 use kangentic_devtools::server::{InspectionParts, Inspector, frame_rows};
 use kangentic_devtools::terminal::trace::TerminalTraceEvent;
 use kangentic_devtools::workflow_launch::{McpAddress, WorkflowAgentStart};
-use kangentic_diagnostics::append_queue::{AppendFiles, AppendQueue};
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::round_trip_probe::HostRoundTripReading;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::round_trip_probe::HostRoundTripReading;
+use kangentic_diagnostics::logs::append_queue::{AppendFiles, AppendQueue};
 use kangentic_pty_output::buffer::grid::{Grid, GridLine, GridModes, MouseTracking, Screen, Style};
 use kangentic_pty_output::buffer::headless_frame::GridSize;
 use kangentic_pty_output::buffer::mode_reset::TerminalCursor;

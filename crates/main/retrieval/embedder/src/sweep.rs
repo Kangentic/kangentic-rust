@@ -12,12 +12,12 @@ use indexmap::{IndexMap, IndexSet};
 use jiff::tz::TimeZone;
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_database::Stamps;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::corpora::IndexCorpus;
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::timed_slices::{PreparedWrite, SliceLabel, write_in_slices};
+use kangentic_retrieval_index::store::write_budget::WorkClock;
 use kangentic_retrieval_index::store::{RetrievalStore, SourceSignature};
-use kangentic_retrieval_index::timed_slices::{PreparedWrite, SliceLabel, write_in_slices};
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef, IndexStateRow};
-use kangentic_retrieval_index::write_budget::WorkClock;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use rusqlite::Connection;
@@ -36,7 +36,7 @@ pub struct Sweeps<Projects> {
 /// The names of a run of writes, as `timed_slices` wants them.
 macro_rules! slice_label {
     ($name:literal) => {
-        kangentic_retrieval_index::timed_slices::SliceLabel {
+        kangentic_retrieval_index::store::timed_slices::SliceLabel {
             write: $name,
             prepare: concat!($name, ":prepare"),
         }

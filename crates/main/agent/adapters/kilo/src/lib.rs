@@ -18,7 +18,7 @@ use kangentic_agent_adapters_shared::claude_kilo_ollama::{
     adapter::filled, going_on, held, is_truthy, json_object, pattern,
 };
 
-use kangentic_agent_common::agent::handoff::{filter_noise_lines, finalize_transcript};
+use kangentic_agent_common::agent::prompt::handoff::{filter_noise_lines, finalize_transcript};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_opencode::handoff::HandoffText;
 use kangentic_agent_opencode::opencode::clean_open_code_transcript;

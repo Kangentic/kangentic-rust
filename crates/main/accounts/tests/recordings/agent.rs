@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_accounts::report::caught_of;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_agent_launch::launch::{
@@ -259,7 +259,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
         None
     }
@@ -268,7 +268,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }

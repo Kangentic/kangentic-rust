@@ -3,10 +3,12 @@
 use std::io;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::mcp_relay_env::{
+use kangentic_agent_common::agent::hooks::mcp_relay_env::{
     KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
 };
-use kangentic_agent_common::agent::wsl_hook_transport::{WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
+    WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV,
+};
 use kangentic_agent_common::files::{Files, is_not_found};
 use kangentic_agent_launch::folders::{RewriteOptions, atomic_write_file_with_backup};
 use kangentic_agent_launch::hooks::{KANGENTIC_MCP_BRIDGE_SCRIPT_ENV, KangenticMcpServer};

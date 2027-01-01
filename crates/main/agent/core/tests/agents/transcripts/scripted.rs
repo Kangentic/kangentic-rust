@@ -16,7 +16,7 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_port_fixtures::{Case, load};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Number, StoredCliTarget, TranscriptEntry, TranscriptLocateResponse, TranscriptPageDirection,

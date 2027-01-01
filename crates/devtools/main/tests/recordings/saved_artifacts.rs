@@ -20,14 +20,14 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_artifacts::actions::ArtifactActions;
 use kangentic_artifacts::error::Result as ArtifactResult;
 use kangentic_artifacts::files::local::{LocalDisk, PatientDisk};
-use kangentic_artifacts::live_page::{LivePage, PageFrame, StillPage, StillPages, StillWork};
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::outside::{Machine, TaskLocks};
-use kangentic_artifacts::picture::{
+use kangentic_artifacts::page::live_page::{LivePage, PageFrame, StillPage, StillPages, StillWork};
+use kangentic_artifacts::pictures::picture::{
     ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
     RgbaPicture,
 };
-use kangentic_artifacts::picture_size::{PictureCrop, PictureSize};
+use kangentic_artifacts::pictures::picture_size::{PictureCrop, PictureSize};
 use kangentic_artifacts::pictures::{ArtifactPictures, CaptureOrder, PicturePngs};
 use kangentic_artifacts::server::ArtifactServers;
 use kangentic_artifacts::server::site::ViewerFolder;
@@ -35,7 +35,7 @@ use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_devtools::artifact_picture::{SavedArtifactBoards, respond_artifact_picture};
 use kangentic_devtools::seed::artifacts::ArtifactSeeds;
 use kangentic_protocol::crypto::random::SystemRandom;
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_types::{LocalArtifact, Project};
 use serde_json::{Value, json};
 

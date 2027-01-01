@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WSL_MCP_REQUEST_HEAD, WslHookPaths, WslHookRecord, WslHookReplyKind, parse_wsl_hook_record,
     wsl_hook_paths, wsl_hook_record_time,
 };

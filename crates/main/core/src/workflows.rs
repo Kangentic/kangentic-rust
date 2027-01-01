@@ -20,8 +20,8 @@ use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::agent_list::AgentList;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::plan_approval::AgentChoice;
-use kangentic_agent_mcp_http::project_resolver::AgentValidationConfig;
-use kangentic_agent_mcp_http::spawn_override_validation::{
+use kangentic_agent_mcp_http::request::project_resolver::AgentValidationConfig;
+use kangentic_agent_mcp_http::tools::spawn_override_validation::{
     SpawnOverrides, validate_spawn_overrides,
 };
 use kangentic_analytics::analytics::handled_report::is_expected_failure;
@@ -32,12 +32,12 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{CappedColumnTask, TaskLinkRepository, TaskRepository};
 use kangentic_ipc_handlers::board::ProfilesOfBoardFiles;
 use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::agents::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
-use kangentic_ipc_helpers::task_delete::{TaskDeletion, WorkflowNews};
-use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
-use kangentic_ipc_helpers::task_write_announce::{
+use kangentic_ipc_helpers::cleanup::task_delete::{TaskDeletion, WorkflowNews};
+use kangentic_ipc_helpers::tasks::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_helpers::tasks::task_write_announce::{
     BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_ipc_session_handlers::workflows::{
@@ -50,18 +50,20 @@ use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, OrUnknown, SessionTarget, Swimlane, Task,
     WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan, ipc,
 };
-use kangentic_transition_engine::agent_resolver::{AgentResolutionInput, resolve_target_agent};
-use kangentic_transition_engine::column_capacity::column_room;
-use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
-use kangentic_transition_engine::session_isolation::resolve_session_target;
+use kangentic_transition_engine::sessions::session_isolation::resolve_session_target;
+use kangentic_transition_engine::spawn::agent_resolver::{
+    AgentResolutionInput, resolve_target_agent,
+};
+use kangentic_transition_engine::spawn::column_capacity::column_room;
+use kangentic_transition_engine::spawn::column_strategy::apply_profile_to_lane;
 use kangentic_workflows::app::{Agents, App, BoardProfiles, Notices, Reports};
-use kangentic_workflows::engine_app::{
+use kangentic_workflows::engine::engine_app::{
     ColumnLimits, ColumnRoom, CoreIntent, EngineCore, EventLoop, PassInput,
 };
-use kangentic_workflows::service_app::{PlannedAgents, PlannedOverrides, Selectors};
-use kangentic_workflows::turn_app::{PhoneTaskNotice, TaskNotice};
-use kangentic_workflows::workflow_engine_core::would_create_cycle;
-use kangentic_workflows::workflow_plan::plan_pass;
+use kangentic_workflows::engine::workflow_engine_core::would_create_cycle;
+use kangentic_workflows::engine::workflow_plan::plan_pass;
+use kangentic_workflows::service::service_app::{PlannedAgents, PlannedOverrides, Selectors};
+use kangentic_workflows::turn::turn_app::{PhoneTaskNotice, TaskNotice};
 use kangentic_workflows::{ChangedWindow, WorkflowError, Workflows};
 use serde_json::json;
 

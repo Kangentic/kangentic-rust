@@ -199,8 +199,10 @@ mod on_windows {
     /// Reads the shims these tests write, and any other as the app does.
     fn shim_launch(
         shim: &str,
-    ) -> Option<kangentic_agent_common::agent::npm_shim_target::BatchShimLaunch> {
-        use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
+    ) -> Option<kangentic_agent_common::agent::cli::npm_shim_target::BatchShimLaunch> {
+        use kangentic_agent_common::agent::cli::npm_shim_target::{
+            NpmShims, batch_shim_environment_of,
+        };
         let files = kangentic_agent_common::files::SystemFiles;
         NpmShims::new(&files, Platform::current())
             .direct_launch_of_batch_shim(shim, &batch_shim_environment_of(None))

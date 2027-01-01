@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::FutureExt as _;
-use kangentic_browser_sessions::guest_stores::{ViewportMechanism, ViewportSize};
+use kangentic_browser_sessions::registry::guest_stores::{ViewportMechanism, ViewportSize};
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 

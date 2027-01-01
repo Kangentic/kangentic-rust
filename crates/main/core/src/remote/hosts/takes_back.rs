@@ -9,12 +9,12 @@ use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_pty_sessions::manager::{RemoteAdoption, StartInput};
 use kangentic_remote_hosts::error::{HostError, Result};
-use kangentic_remote_hosts::rejoin_sessions::{
+use kangentic_remote_hosts::sessions::rejoin_sessions::{
     AgentOfRecord, RecordAdopterHost, RemoteSessionAdoption, SessionOutputPaths,
 };
 use kangentic_remote_link::Later;
 use kangentic_shared_types::{Session, SessionUsageModel};
-use kangentic_transition_engine::session_paths::session_output_paths;
+use kangentic_transition_engine::sessions::session_paths::session_output_paths;
 use kangentic_transition_engine::transition_engine::LaunchAgent as _;
 use tokio::sync::oneshot;
 
@@ -88,7 +88,7 @@ impl RecordAdopterHost for TakesBack {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
+    use kangentic_remote_hosts::sessions::rejoin_sessions::RunSoFar;
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::Number;
     use serde_json::json;

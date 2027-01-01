@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace, SshRoot, WslCliPlace};
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript, HookShell};
-use kangentic_agent_common::agent::wsl_hook_transport::wsl_hook_paths;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, SshCliPlace, SshRoot, WslCliPlace};
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookScript, HookShell};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::wsl_hook_paths;
 use kangentic_agent_launch::hooks::*;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_domain::agent::BackgroundCommandSpec;

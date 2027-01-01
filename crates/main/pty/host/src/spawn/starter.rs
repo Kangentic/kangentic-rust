@@ -11,7 +11,7 @@ use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Child, Processes, SpawnOptions};
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 
 use super::own_executable::{OwnExecutables, SpawnKind, spawn_span_label};
 

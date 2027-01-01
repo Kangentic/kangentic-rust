@@ -51,8 +51,8 @@ use kangentic_config::platform::{
 };
 use kangentic_core_link::Terminals;
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::round_trip_probe::RoundTripProbe;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AgentOutputTracker;
 use kangentic_pty_lifecycle::lifecycle::first_output_tracker::FirstOutputTracker;

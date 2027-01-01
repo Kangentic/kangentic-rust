@@ -11,20 +11,20 @@ sources:
   - resource: crates/main/pty/lifecycle/src/spawn/pty_spawn.rs
   - resource: crates/main/pty/lifecycle/src/spawn.rs
   - resource: crates/main/agent/launch/src/launch/shim.rs
-  - resource: crates/main/agent/common/src/agent/npm_shim_target.rs
+  - resource: crates/main/agent/common/src/agent/cli/npm_shim_target.rs
   - resource: crates/main/config/src/config/paths.rs
-  - resource: crates/main/agent/common/src/agent/exec_version.rs
+  - resource: crates/main/agent/common/src/agent/cli/exec_version.rs
   - resource: crates/main/pty/lifecycle/src/lifecycle/session_spawn_flow.rs
     title: the adaptCommandForShell call site
   - resource: crates/main/pty/lifecycle/src/spawn/typed_launch.rs
   - resource: crates/main/pty/lifecycle/src/spawn/typed_launch_input.rs
-  - resource: crates/main/agent/common/src/agent/cli_target.rs
+  - resource: crates/main/agent/common/src/agent/cli/cli_target.rs
   - resource: crates/main/agent/common/src/agent/wsl_distro.rs
-  - resource: crates/main/agent/common/src/agent/wsl_hook_transport.rs
+  - resource: crates/main/agent/common/src/agent/hooks/wsl_hook_transport.rs
   - resource: crates/main/pty/lifecycle/src/readers/wsl_hook_inbox.rs
-  - resource: crates/main/agent/common/src/agent/agent_detector.rs
-  - resource: crates/main/agent/common/src/agent/agent_probe_store.rs
-  - resource: crates/main/agent/common/src/agent/cli_identity.rs
+  - resource: crates/main/agent/common/src/agent/cli/agent_detector.rs
+  - resource: crates/main/agent/common/src/agent/cli/agent_probe_store.rs
+  - resource: crates/main/agent/common/src/agent/cli/cli_identity.rs
 ---
 # Shells and paths
 
@@ -206,7 +206,7 @@ a batch file does not read a line the way a prompt does:
 - It never runs a `.cmd` or `.bat`. A shim's `%*` line has cmd's limit with the shim's own text
   added, and past it the shim fails with no error at all: through an npm-style shim, 8,000 characters
   ran and 8,388 never did. `ShimLauncher::resolve` keeps the shim on a cmd host, so `direct_launch_of_batch_shim`
-  (`crates/main/agent/common/src/agent/npm_shim_target.rs`) reads the target out of it and the file starts that:
+  (`crates/main/agent/common/src/agent/cli/npm_shim_target.rs`) reads the target out of it and the file starts that:
   the `node.exe` beside the shim or `node`, as the shim does, or a binary target directly. A
   pnpm shim sets `NODE_PATH` whenever its install has node paths to add, and pnpm calls a target
   with no shebang directly, so an `.exe` target (Claude Code's npm bin is `bin/claude.exe`) runs
@@ -483,7 +483,7 @@ project root by an uninstalled local package used to shadow the real `%APPDATA%\
 and report the agent missing. `AgentDetector` enumerates every match and probes them in
 order, spending at most four version probes per name. A `.cmd` / `.bat` / `.ps1` shim whose
 `node_modules/...` target no longer exists is skipped without a spawn
-(`crates/main/agent/common/src/agent/npm_shim_target.rs`) and costs nothing against that budget, so a run of
+(`crates/main/agent/common/src/agent/cli/npm_shim_target.rs`) and costs nothing against that budget, so a run of
 dead shims cannot push the real install out of it. npm's third shim file is extensionless and is
 what `which` returns on macOS and Linux, so there the skip does not apply and a dead shim costs
 one probe before the search moves on.
@@ -500,7 +500,7 @@ status bar and Settings show the miss until the list next loads. A NOT FOUND fro
 output, a missing file, or a failed exit is still cached.
 
 A cached CLI is also dropped once its file changed on disk. Before it answers from the cache,
-`detect` asks `compare` (`crates/main/agent/common/src/agent/cli_identity.rs`) whether the path
+`detect` asks `compare` (`crates/main/agent/common/src/agent/cli/cli_identity.rs`) whether the path
 still resolves to the file that answer was found as: the same real path, device, inode, size and
 modified time. Each detector keeps that identity per answer, so a second cache key or a second
 detector that found the same path is still dropped after the first one detects again. On `changed` that one entry is detected again live, and the adapter is told
@@ -512,7 +512,7 @@ that this re-detection reaches is not kept, because an update caught mid-swap le
 the cache as before. The check costs one realpath and one stat per call.
 
 On Windows a start that finds the CLI's program being replaced waits for it. Before it answers,
-`detect` asks `is_windows_cli_program_whole` (`crates/main/agent/common/src/agent/npm_shim_target.rs`) whether the
+`detect` asks `is_windows_cli_program_whole` (`crates/main/agent/common/src/agent/cli/npm_shim_target.rs`) whether the
 path, and the program its npm shim starts, is on disk and, for an `.exe`, begins as a Windows program
 does. An npm-installed Claude Code updating itself from 2.1.347 to 2.1.349 took about 4 s, measured
 on Windows 11 with npm 11: `claude.exe` was renamed aside for 0.75 s with the shim and the folder still
@@ -533,7 +533,7 @@ start is waiting, it shows the answer from before the update. A Refresh does not
 start already in it. macOS and Linux never wait.
 
 A launch does not probe to draw its lists. Each probe's answer is kept across launches in
-`agent-probe-cache.json` in the config folder (`crates/main/agent/common/src/agent/agent_probe_store.rs`),
+`agent-probe-cache.json` in the config folder (`crates/main/agent/common/src/agent/cli/agent_probe_store.rs`),
 filed under the detector, its version command and the path, with the identity of every file
 that decides it: the path itself (resolved through links), an npm shim's target script, and the
 program a `versionLaunch` starts. Two answers are kept, a version and "not this agent". A
@@ -610,7 +610,7 @@ The PowerShell case fixes a Windows PowerShell 5.1 quirk: it treats `[` / `]` in
 - `escape_for_double_quoted_shell()` (`crates/shared/domain/src/utils/shell_quote.rs`) - what `quote_arg` puts inside `"..."`, and the reason cmd and PowerShell are not one branch. They disagree about the backslash. cmd hands the raw command line to the target's C runtime, which reads `\` as an escape in a run immediately before a quote, so that run is doubled or a trailing backslash swallows the closing quote; backtick and `$` are literal there and must NOT be escaped, or the agent receives them doubled. PowerShell is the reverse: backtick is the escape character and `$` starts an expansion, while `\` is not special and escaping it would deliver a doubled path separator. PowerShell also ends a double-quoted string at the curly double quotes (U+201C, U+201D, U+201E), so each is doubled. Left bare at a pwsh 7.6 prompt, a task description holding one reached the agent split in two, and a `;` after it ran as a second PowerShell command. A backtick escape was rejected: Windows PowerShell 5.1 at a ConPTY prompt drops these characters from typed input, which left the backtick to turn the next `t` or `n` into a tab or newline. Both branches write an ASCII `"` in the content as `'`, because no escaped quote is safe on all three shells. A model or effort override is free text that a committed `kangentic.json`, a board profile or an MCP call can set, and a `\"` in one lets a `;` or `&` run a second command. So a literal `"` never reaches an agent through a Windows double-quoted argument, the same trade the prompt builders make. The doc comment carries the measured round-trip tables (pwsh 7.6.6, Windows PowerShell 5.1.26100, cmd.exe), including each rejected quote escape and the trailing-backslash case with no answer that is right on both PowerShell hosts.
 - `quote_for_nushell()` and `quote_for_fish()` (`crates/shared/domain/src/utils/shell_quote.rs`) - the two unix-like shells that do not quote like POSIX sh, picked by `is_nushell_shell` and `is_fish_shell`, which match the program's basename (a substring match on `nu` also caught a bash under `/opt/menu/`, which then lost `--login`). nushell's single-quoted strings have no escapes, so the POSIX `'\''` for an apostrophe was a parse error ("Unclosed delimiter", measured on nushell 0.116.0) and every prompt holding one failed to start. `quote_for_nushell` writes a double-quoted string instead, escaping only `\` and `"` (a plain `"..."` does not interpolate, and nushell rejects an unknown escape), with newlines and tabs as `\n` and `\t`. nushell also runs a quoted command head only behind `^`, so `adapt_command_for_shell` adds one there. fish reads `\\` and `\'` inside single quotes, so the POSIX form lost one of two backslashes and left the quote open after a trailing one; `quote_for_fish` backslash-escapes every `\` and `'`. `quote_for_shell` (below) uses both for a dropped path.
 - `escape_for_powershell_single_quoted(text)` (`crates/shared/domain/src/utils/shell_quote.rs`) - doubles `'` and the four curly single quotes (U+2018 to U+201B, which PowerShell also ends a single-quoted string at). The `Set-Location` cwd fixup uses it. Doubling only `'` left a path holding a curly apostrophe as a parse error on both hosts.
-- `escape_percent_for_cmd()` (`crates/shared/domain/src/utils/shell_quote.rs`) - the cmd-only step `quote_arg` runs after `escape_for_double_quoted_shell`, and that `quote_for_cmd_shell` (`crates/main/agent/common/src/agent/cli_print.rs`) runs for a headless `.cmd` shim launched through a shell. cmd expands `%NAME%` even inside double quotes. Doubling to `%%` does not help, because that escape belongs to batch files, and both routes type a command line instead (the interactive prompt, and `cmd /d /s /c`). There `%%PATH%%` arrives as `%<value>%`. Each `%` is written as `"^%"` instead, and the backslash run before it is doubled so the inserted quote is not read as an escaped one. Any `%name%` pair cmd then forms names a variable that starts with a quote, which none does, and cmd strips the caret because it sits outside the quotes. `quote_for_shell` does not use it, because a dropped or pasted path usually lands in an agent's input box, where `"^%"` would be literal text. The doc comment carries the measured table (piped stdin, a ConPTY prompt, `shell: true`, and an npm-style `.cmd` shim, which parses the arguments a second time).
+- `escape_percent_for_cmd()` (`crates/shared/domain/src/utils/shell_quote.rs`) - the cmd-only step `quote_arg` runs after `escape_for_double_quoted_shell`, and that `quote_for_cmd_shell` (`crates/main/agent/common/src/agent/cli/cli_print.rs`) runs for a headless `.cmd` shim launched through a shell. cmd expands `%NAME%` even inside double quotes. Doubling to `%%` does not help, because that escape belongs to batch files, and both routes type a command line instead (the interactive prompt, and `cmd /d /s /c`). There `%%PATH%%` arrives as `%<value>%`. Each `%` is written as `"^%"` instead, and the backslash run before it is doubled so the inserted quote is not read as an escaped one. Any `%name%` pair cmd then forms names a variable that starts with a quote, which none does, and cmd strips the caret because it sits outside the quotes. `quote_for_shell` does not use it, because a dropped or pasted path usually lands in an agent's input box, where `"^%"` would be literal text. The doc comment carries the measured table (piped stdin, a ConPTY prompt, `shell: true`, and an npm-style `.cmd` shim, which parses the arguments a second time).
 - `quote_cmd_executable()` (`crates/shared/domain/src/utils/shell_quote.rs`) - quotes an executable as the head of a command line cmd.exe parses, with the `%` escape. `spawn_cli` and every Windows exec of a detected agent CLI (`exec_version`'s shell path and the adapters' capability probes) use it, because cmd expands a `%NAME%` in the head too and then cannot find the path. The one exception is a detector's `versionLaunch` program, which `exec_version` starts directly with no shell, so cmd never parses that path.
 - `is_bare_shell_token()` (`crates/shared/domain/src/utils/shell_quote.rs`) - true when every supported shell reads the text as one literal word without quotes (letters, digits and `._/:-`). `quote_arg` and `quote_for_shell` leave such text unquoted. The Aider adapter uses it for the paths inside its `--notifications-command`, which Aider runs through its own shell (cmd.exe on Windows, `/bin/sh` elsewhere). A bare path needs no inner quote. Any other path gets `"` under a unix-like shell and `'` under pwsh off Windows. On Windows, under PowerShell or cmd, a path that is not bare drops the `--notifications` and `--notifications-command` pair, since the `"` cmd needs cannot cross a Windows double-quoted argument. So does a path holding `"`, `$` or a backtick under a unix-like shell. Aider still starts, and its prompt regex stays the idle signal.
 - 0.74.0's tests typed these escapes into real cmd.exe and PowerShell, and the Claude builder's output into real nushell and fish. The app has no such round trips. It holds the quoting against recordings of 0.74.0 and types one long command into a real bash (above). The cwd fixups above have string tests only. Their round trips were measured by hand, and `pushd` is a cmd builtin with no C runtime parse, so it lands in the folder only because Windows collapses the doubled backslash the `%` escape writes before a `%`.

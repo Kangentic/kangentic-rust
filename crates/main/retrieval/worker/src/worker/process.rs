@@ -32,17 +32,17 @@ use kangentic_config::platform::{AppNapActivity, system_app_nap};
 use kangentic_database::{
     Stamps, SystemStamps, set_after_commit_hook, set_transaction_timer, set_write_hold_observer,
 };
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::span_layer::SpanTimingLayer;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::span_layer::SpanTimingLayer;
 use kangentic_retrieval_index::branch_git::BranchGit;
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::vec::{VecLoadCause, load_vec_extension};
-use kangentic_retrieval_index::worker_messages::{
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::store::vec::{VecLoadCause, load_vec_extension};
+use kangentic_retrieval_index::store::write_budget::{
+    SystemWorkClock, WorkClock as _, install_write_budget,
+};
+use kangentic_retrieval_index::worker::worker_messages::{
     FromWorkerMessage, HandledErrorMessage, ReplyMessage, ToWorkerMessage, VEC_LOAD_FAILURE_CODE,
     write_hold_message_for,
-};
-use kangentic_retrieval_index::write_budget::{
-    SystemWorkClock, WorkClock as _, install_write_budget,
 };
 use kangentic_shared_domain::js;
 use rusqlite::Connection;

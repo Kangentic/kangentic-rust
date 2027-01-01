@@ -10,11 +10,11 @@ use std::time::Duration;
 use common::process::{init, next, owner, paths, request, setup};
 use common::query;
 use kangentic_activity_tracking::replay_tool_breakdowns;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_retrieval_index::retrieval_client::{
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_retrieval_index::worker::retrieval_client::{
     RetrievalWorkerEvent, RetrievalWorkerLauncher as _, StartedRetrievalWorker,
 };
-use kangentic_retrieval_index::worker_messages::{FromWorkerMessage, ToWorkerMessage};
+use kangentic_retrieval_index::worker::worker_messages::{FromWorkerMessage, ToWorkerMessage};
 use kangentic_retrieval_worker::launcher::SearchWorkerProgram;
 use kangentic_retrieval_worker::worker::process::{
     SystemEventLogs, WrongFolder, run_search_worker, serve,

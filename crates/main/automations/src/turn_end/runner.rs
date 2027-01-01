@@ -14,17 +14,17 @@ use kangentic_shared_types::{
     ActivityState, EventType, PromptReason, SessionEvent, SessionResumer,
 };
 use kangentic_workflows::ResumedSession;
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 
 use super::runner_app::{ColumnEngine, TurnEndHost, TurnSessions};
 use super::{
     AGENT_REPLY_TIMEOUT_MS, AbandonedTurn, AbandonedTurns, CarriedTurns, MovesFromRows, RecapTurns,
     TurnAnchored, TurnEndPasses, TurnEndWorkflow, TurnOfSession, TypedMessages, short,
 };
+use crate::adapters::registry::AutomationRegistry;
 use crate::app::{AutomationNotices, Failure, Reports};
-use crate::registry::AutomationRegistry;
-use crate::started::Started;
-use crate::stopped_mark::StoppedMarks;
+use crate::runner::started::Started;
+use crate::runner::stopped_mark::StoppedMarks;
 
 const SOURCE: &str = "turn_end";
 

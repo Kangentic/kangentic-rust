@@ -10,9 +10,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use image::{DynamicImage, ImageFormat};
 use jiff::Timestamp;
-use kangentic_ipc_handlers::ipc_context::AppWindow as _;
-use kangentic_ipc_handlers::task_detail_ownership::DetailPages as _;
-use kangentic_ipc_helpers::clipboard_image::{
+use kangentic_ipc_handlers::register_all::ipc_context::AppWindow as _;
+use kangentic_ipc_handlers::tasks::task_detail_ownership::DetailPages as _;
+use kangentic_ipc_helpers::files::clipboard_image::{
     Clipboard as _, read_clipboard_image, write_clipboard_image,
 };
 use kangentic_ipc_session_handlers::system::notifications::{

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliRunError, CliTarget, CliTargets, ExecCliOptions,
 };
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;

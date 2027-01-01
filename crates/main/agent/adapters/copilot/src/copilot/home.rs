@@ -1,6 +1,6 @@
 //! Copilot's own folder.
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, host_path_for_target};
 use kangentic_shared_domain::js;
 
 use crate::Machine;

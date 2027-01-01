@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use futures_util::FutureExt;
 
-use super::cli_target::{WslShellSpec, WslTags};
+use super::cli::cli_target::{WslShellSpec, WslTags};
 use super::wsl_distro::{WslDistroFacts, WslDistros, WslExec};
 use crate::clock::SystemClock;
 use crate::shared::child_env::Environment;

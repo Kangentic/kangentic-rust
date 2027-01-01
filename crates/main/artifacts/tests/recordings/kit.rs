@@ -7,8 +7,10 @@ use futures_util::future::ready;
 use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_app_access::PartError;
-use kangentic_artifacts::builds::{ArtifactBuilds, BuildTurn, build_turn_of};
-use kangentic_artifacts::canvas_sheet::{CANVAS_SHEET, with_canvas_sheet, write_canvas_sheet};
+use kangentic_artifacts::canvas::canvas_sheet::{
+    CANVAS_SHEET, with_canvas_sheet, write_canvas_sheet,
+};
+use kangentic_artifacts::delivery::builds::{ArtifactBuilds, BuildTurn, build_turn_of};
 use kangentic_artifacts::design_kit::{
     FRAGMENT_NAME, KitBuild, KitCapture, KitChoice, KitKey, KitLocks, KitPick, KitRecord,
     KitSource, KitWriteResult, PageKit, age_text, choose_kit_to_copy, copied_kit_answer,

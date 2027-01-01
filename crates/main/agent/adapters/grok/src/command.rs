@@ -3,9 +3,9 @@
 use std::io;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_common::agent::hook_utils::EVENTS_PATH_ENVIRONMENT_VARIABLE;
-use kangentic_agent_common::agent::mcp_relay_env::{
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
+use kangentic_agent_common::agent::hooks::hook_utils::EVENTS_PATH_ENVIRONMENT_VARIABLE;
+use kangentic_agent_common::agent::hooks::mcp_relay_env::{
     KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
 };
 use kangentic_agent_common::shared::paths::quote_arg;

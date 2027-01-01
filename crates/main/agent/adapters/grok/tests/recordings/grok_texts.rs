@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_grok::*;
 use kangentic_agent_grok::{ActivityDetection, Machine, SettingsChangeSpec};
 use kangentic_port_fixtures::Case;

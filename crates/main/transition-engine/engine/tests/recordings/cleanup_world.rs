@@ -20,7 +20,7 @@ use kangentic_analytics::outside;
 use kangentic_db_repositories::{FailureLog, SoftAccess, WorkflowRepository};
 use kangentic_git_core::GitError;
 use kangentic_git_core::error::GitDirectoryMissingError;
-use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
+use kangentic_git_worktrees::removal::project_ownership::set_aside::SetAsideKind;
 use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
 use kangentic_mobile_bridge_relay::uploads::sweep::{
     DeletingTree, SweepOutside, VerifiedOwnership,
@@ -29,13 +29,15 @@ use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessPlace, Session, Task, Workflow,
 };
-use kangentic_transition_engine::cleanup_outside::{
+use kangentic_transition_engine::cleanup::cleanup_outside::{
     BranchLook, CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask,
     LateEntries, LeftRunning, LeftoverSweep, SessionEnds, TaskLock,
 };
+use kangentic_transition_engine::cleanup::resource_cleanup::{
+    CleanupMemory, ResourceCleanup, Uploads,
+};
 use kangentic_transition_engine::project_rows::ProjectRows;
-use kangentic_transition_engine::resource_cleanup::{CleanupMemory, ResourceCleanup, Uploads};
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use serde_json::{Value, json};
 
 use crate::harness::{Log, TestRows, TestThread, select};

@@ -5,19 +5,21 @@ use std::rc::Rc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_automations::turn_app::AgentMessage;
+use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_automations::turn_end::{RecapKind, RecapTurns, TurnEndPasses};
-use kangentic_ipc_helpers::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_helpers::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_helpers::agents::idle_restart::SettingsRestart;
 use kangentic_ipc_helpers::app::{Agents, BackgroundStopper, ServiceAgent};
-use kangentic_ipc_helpers::idle_restart::SettingsRestart;
-use kangentic_ipc_helpers::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
-use kangentic_ipc_helpers::task_profile::BoardProfileList;
-use kangentic_ipc_helpers::task_write_announce::{
+use kangentic_ipc_helpers::messages::owed_message_delivery::{
+    BackgroundMessages, OnMessageOutcome,
+};
+use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_helpers::tasks::task_write_announce::{
     BoardEvents, SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
@@ -26,9 +28,11 @@ use kangentic_shared_types::{
     BoardProfile, Session, SessionStatus, SuspendedBy, Swimlane, Task, ipc,
 };
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery};
-use kangentic_transition_engine::session_lifecycle::BrowserHolds;
-use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
-use kangentic_transition_engine::terminal_submit_scheduler::{InjectionReport, ReportOutcome};
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
+    InjectionReport, ReportOutcome,
+};
+use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;
+use kangentic_transition_engine::spawn::spawn_progress::{SpawnPhase, SpawnProgress};
 use kangentic_transition_engine::transition_engine::{
     FreshConversation, LaunchAgent, SpawnCommandOptions, SpawnOutcome, StartError,
 };
@@ -42,19 +46,19 @@ use super::metrics::metrics_of;
 use super::small::wait;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, RestartedSessions, Sessions};
-use crate::auto_spawn_reconcile::{
+use crate::board::typed_profiles;
+use crate::register_all::send_to_renderer::Renderer;
+use crate::sessions::auto_spawn_reconcile::{
     AutoSpawnReconcile, PlannedSpawn, TaskStarts, TypedMessages, plan_auto_spawn_reconcile,
 };
-use crate::board::typed_profiles;
-use crate::git_stats_capture::GitStatsCapture;
-use crate::send_to_renderer::Renderer;
-use crate::session_metrics::SessionMetrics;
-use crate::session_reconcile::{
+use crate::sessions::session_metrics::SessionMetrics;
+use crate::sessions::session_reconcile::{
     RestartRequest, ResumeRequest, Resumes, SessionReconcile, SessionReconcileParts,
 };
-use crate::strategy_propagation::{StrategyChange, StrategyPropagation};
-use crate::task_lifecycle_lock::TaskLifecycleLocks;
-use crate::task_runtime_override::{SettingsFieldsChanged, TaskSettings};
+use crate::tasks::git_stats_capture::GitStatsCapture;
+use crate::tasks::strategy_propagation::{StrategyChange, StrategyPropagation};
+use crate::tasks::task_lifecycle_lock::TaskLifecycleLocks;
+use crate::tasks::task_runtime_override::{SettingsFieldsChanged, TaskSettings};
 use kangentic_port_fixtures::Log;
 
 impl RestartedSessions for FakeApp {
@@ -244,7 +248,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
         None
     }
@@ -253,7 +257,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }

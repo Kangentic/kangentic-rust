@@ -10,7 +10,7 @@ use std::time::Duration;
 use kangentic_activity_tracking::TraceRecorder;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{SessionEvent, SessionUsage};
 

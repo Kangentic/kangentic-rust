@@ -3,17 +3,17 @@
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
 use kangentic_ipc_session_handlers::system::notifications::NotificationMessages;
 use kangentic_shared_domain::notifications::effective_notification_config;
 use kangentic_shared_types::{NotificationConfig, NotificationInput, Task};
 use kangentic_workflows::Workflows;
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use kangentic_workflows::app::Projects;
 
 use crate::app::{Failure, HANDLER_STEP, OpenProject, Reports};
-use crate::ipc_context::AppWindow;
 use crate::notifications::desktop_notifier::NoticeApp;
+use crate::register_all::ipc_context::AppWindow;
 
 /// Where a notice's words come from, and where it goes.
 pub trait NoticeSources {

@@ -130,7 +130,7 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the sign-ins, which `SERVICES` starts",
     ),
     (
-        "main/git/worktrees/src/only_git.rs",
+        "main/git/worktrees/src/git/only_git.rs",
         2,
         "git, which a question or a service asks for, and the wait for its end",
     ),

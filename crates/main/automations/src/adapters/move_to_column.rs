@@ -5,10 +5,10 @@ use kangentic_shared_content::automations::manifest::automation_move_target_name
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationConfig, AutomationType};
 
-use crate::adapter::{AutomationAdapter, AutomationOutcome, MoveRequest, RunContext};
+use crate::adapters::adapter::{AutomationAdapter, AutomationOutcome, MoveRequest, RunContext};
 use crate::app::Failure;
-use crate::errors::AutomationError;
-use crate::move_message_outcome::move_message_pending_detail;
+use crate::held_messages::move_message_outcome::move_message_pending_detail;
+use crate::runner::errors::AutomationError;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MoveToColumnAdapter;

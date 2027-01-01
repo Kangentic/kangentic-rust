@@ -11,7 +11,7 @@ use kangentic_config::config::atomic_write_json;
 use kangentic_config::databases::Databases;
 use kangentic_config::disk::LocalDisk;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::host_memory_census::{
+use kangentic_diagnostics::memory::host_memory_census::{
     CensusReports, CensusTaskStanding, HostMemoryCensusOptions, HostMemoryCensusRequester,
     HostMemoryCensusSendRecord, HostMemoryCensusTaker, classify_task_across_open_projects,
 };
@@ -19,7 +19,7 @@ use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_pty_host::client::transport::HostTransport;
 use kangentic_pty_host::host_transport::UtilityHostTransport;
 
-use kangentic_diagnostics::process_list::ProcessesOfTheApp;
+use kangentic_diagnostics::memory::process_list::ProcessesOfTheApp;
 
 fn requester(host: Option<&Arc<UtilityHostTransport>>) -> Option<HostMemoryCensusRequester> {
     let host = Arc::clone(host?);

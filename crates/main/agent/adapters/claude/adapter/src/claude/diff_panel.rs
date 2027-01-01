@@ -9,7 +9,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::missing_file::is_not_found;
 use serde_json::Value;
 
-use super::claude_json_lock::{ClaudeJsonLock, ClaudeJsonLockError, claude_json_path};
+use super::launch::claude_json_lock::{ClaudeJsonLock, ClaudeJsonLockError, claude_json_path};
 use crate::Machine;
 use crate::json::Record;
 

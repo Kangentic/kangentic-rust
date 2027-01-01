@@ -5,7 +5,7 @@
 use std::sync::{LazyLock, Mutex};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_path_for_target};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::folders::{RewriteOptions, atomic_write_file_with_backup};
 use kangentic_shared_domain::js;

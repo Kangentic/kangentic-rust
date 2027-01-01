@@ -10,20 +10,24 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_agent_common::Platform;
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
-use kangentic_automations::turn_app::AgentMessage;
+use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_automations::{AbortController, AbortSignal};
 use kangentic_git_core::error::{Cause, PlainError};
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_git_worktrees::project_ownership::{DatabaseFailure, OwnerDatabase};
-use kangentic_git_worktrees::spare_worktree::{ReferencedFolders, SpareInputs, SpareProjectHooks};
+use kangentic_git_worktrees::create::spare_worktree::{
+    ReferencedFolders, SpareInputs, SpareProjectHooks,
+};
+use kangentic_git_worktrees::removal::project_ownership::{DatabaseFailure, OwnerDatabase};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
     AppConfigGit, LeftoverProcessOutcome, LeftoverProcessPlace, LeftoverProcessReport, Number,
     PerToolStat, Task,
 };
-use kangentic_transition_engine::injection_plan::InjectionRestartReason;
-use kangentic_transition_engine::terminal_submit_scheduler::{InjectionReport, ReportOutcome};
+use kangentic_transition_engine::messages::injection_plan::InjectionRestartReason;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
+    InjectionReport, ReportOutcome,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -31,20 +35,20 @@ use super::bench::{Answer, Bench, Values, replay, sorted};
 use super::cases;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
-use crate::default_base_branch::first_named;
-use crate::exit_message_carry::{
+use crate::cleanup::leftover_process_reports::{
+    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, ReapInFlight, ReportSender,
+};
+use crate::files::session_file_delivery::capture_name;
+use crate::messages::exit_message_carry::{
     CarriedExitMessage, CarriedExitMessages, CarriedTo, CarryingFate, MessageHolder,
     carry_exit_message,
 };
-use crate::exit_message_delivery::deliver_through;
-use crate::leftover_process_reports::{
-    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, ReapInFlight, ReportSender,
-};
-use crate::session_file_delivery::capture_name;
-use crate::spare_worktrees::{
+use crate::messages::exit_message_delivery::deliver_through;
+use crate::projects::tool_breakdown_repair::ToolBreakdownRepair;
+use crate::worktrees::default_base_branch::first_named;
+use crate::worktrees::spare_worktrees::{
     SparePool, SpareSweeps, inputs_of, is_unplaced, spare_inputs, worktree_folders_of,
 };
-use crate::tool_breakdown_repair::ToolBreakdownRepair;
 use kangentic_port_fixtures::Log;
 
 impl MessageHolder for FakeApp {
@@ -162,7 +166,7 @@ impl SpareProjectHooks for KnownProject {
     }
 
     fn referenced_folders(&self) -> Result<HashSet<String>, Cause> {
-        crate::spare_worktrees::referenced_worktree_folders(self)
+        crate::worktrees::spare_worktrees::referenced_worktree_folders(self)
     }
 }
 

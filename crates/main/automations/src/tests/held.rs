@@ -14,10 +14,10 @@ use super::bench::Bench;
 use super::messages::{App, World};
 use super::runs::report_of;
 use super::terminal::SessionMembers;
-use crate::abort::AbortController;
 use crate::held_messages::{HoldOutcome, HoldTaskMessage};
-use crate::turn_app::AgentMessage;
+use crate::runner::abort::AbortController;
 use crate::turn_end::WaitedMessage;
+use crate::turn_end::turn_app::AgentMessage;
 
 /// The messages of the log of one thread.
 #[derive(Clone, Default)]

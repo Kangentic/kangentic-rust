@@ -27,12 +27,12 @@ reason.
 `crates/shared/domain/src/activity_engine.rs`. A permission question waits for the user, so `state == Idle` is the wrong test for "the
 agent waits", and `state != Idle` the wrong one for "it works". Compare with one state only when you mean that state.
 
-**One way to start an agent.** `spawnAgent` is `crates/main/ipc/helpers/src/agent_spawn/`, and an agent that starts with the
+**One way to start an agent.** `spawnAgent` is `crates/main/ipc/helpers/src/agents/agent_spawn/`, and an agent that starts with the
 app goes through `prepare_agent_spawn` of `crates/main/transition-engine/session-startup/src/prepare.rs`. Both call `run_spawn_preamble` first, which settles
 the agent, model and effort that the first start locks. A new way to start one calls one of the two.
 
 **One change of a task at a time.** What changes a task's session, worktree or column holds the task's lock from before it reads
-the task until it has written. The app has one `TaskLifecycleLocks` (`crates/main/ipc/handlers/src/task_lifecycle_lock.rs`), and each
+the task until it has written. The app has one `TaskLifecycleLocks` (`crates/main/ipc/handlers/src/tasks/task_lifecycle_lock.rs`), and each
 crate gets a clone through its own trait. Never make a second one. Never ask for the lock of a task while you hold it: it
 waits for ever. Making a worktree is slow and runs without it, so read the task again afterwards.
 

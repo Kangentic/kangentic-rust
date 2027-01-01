@@ -3,16 +3,16 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use kangentic_accounts::continuation::CONTINUE_PROMPT;
-use kangentic_accounts::move_notice::{AccountMoveDelivery, account_move_delivery};
-use kangentic_accounts::session_move::{
+use kangentic_accounts::moves::continuation::CONTINUE_PROMPT;
+use kangentic_accounts::moves::move_notice::{AccountMoveDelivery, account_move_delivery};
+use kangentic_accounts::moves::session_move::{
     BETWEEN_TOOLS_SAFE_FOR, RestartOutcome, RunningSession, RunningSessionKind, SafePoint,
 };
-use kangentic_accounts::task_switch::SessionToRestart;
-use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
-use kangentic_ipc_helpers::idle_restart::SettingsRestart;
+use kangentic_accounts::moves::task_switch::SessionToRestart;
+use kangentic_diagnostics::logs::project_log::{ProjectLogTarget, with_project_log};
+use kangentic_ipc_helpers::agents::idle_restart::SettingsRestart;
 use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
-use kangentic_retrieval_index::calls::{CallTimeout, call};
+use kangentic_retrieval_index::worker::calls::{CallTimeout, call};
 use kangentic_retrieval_worker::worker::requests::{ReadToolResultsWritten, RunTranscriptRef};
 use kangentic_shared_domain::agent::account_display_name;
 use kangentic_shared_domain::js;
@@ -20,13 +20,13 @@ use kangentic_shared_domain::sessions::{
     is_command_terminal_session, is_design_agent_session, is_workflow_agent_session,
 };
 use kangentic_shared_types::{EventType, Session, SessionEvent, SessionStatus, ipc};
-use kangentic_transition_engine::spawn_progress::SpawnPhase;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnPhase;
 use serde_json::json;
 
 use super::AccountMessages;
 use super::parts::AgentMove;
 use crate::app::Failure;
-use crate::session_reconcile::RestartRequest;
+use crate::sessions::session_reconcile::RestartRequest;
 
 /// How long a look at a transcript may take.
 const TOOL_RESULTS_READ_TIMEOUT: Duration = Duration::from_secs(5);

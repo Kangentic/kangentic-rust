@@ -3,19 +3,19 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use kangentic_accounts::env::build_session_env;
-use kangentic_accounts::identity::{
+use kangentic_accounts::homes::env::build_session_env;
+use kangentic_accounts::homes::key_file::{KeyFileValues, parse_key_file_text, read_key_file};
+use kangentic_accounts::login::identity::{
     LoginIdentity, NO_LOGIN, decide_identity, duplicate_login_rows, is_signed_in, login_from_read,
     one_row_per_login, prefer_signed_in, same_login,
 };
-use kangentic_accounts::key_file::{KeyFileValues, parse_key_file_text, read_key_file};
-use kangentic_accounts::listed_agents::{
-    listed_agents_path, read_listed_agents_file, write_listed_agents_file,
-};
-use kangentic_accounts::move_notice::{account_move_delivery, account_move_notice};
-use kangentic_accounts::order::{
+use kangentic_accounts::moves::move_notice::{account_move_delivery, account_move_notice};
+use kangentic_accounts::moves::order::{
     automatic_order, first_reset, frees_at, has_room, is_near_full, keep_full_windows,
     multi_account_agents, next_account_with_room, ordering_reset, top_account_with_room,
+};
+use kangentic_accounts::service::listed_agents::{
+    listed_agents_path, read_listed_agents_file, write_listed_agents_file,
 };
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;

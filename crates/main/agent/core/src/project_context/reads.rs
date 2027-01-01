@@ -3,8 +3,8 @@
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_commands::app::{Knowledge, TaskKnowledgeRead};
-use kangentic_retrieval_index::calls::{CallTimeout, RetrievalRequest, call};
-use kangentic_retrieval_index::task_knowledge::TaskKnowledge;
+use kangentic_retrieval_index::search::task_knowledge::TaskKnowledge;
+use kangentic_retrieval_index::worker::calls::{CallTimeout, RetrievalRequest, call};
 use kangentic_shared_content::retrieval::answer_agent::task_summaries_on;
 use kangentic_shared_types::GitTaskChangesResult;
 use serde::{Deserialize, Serialize};

@@ -5,10 +5,10 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_agent_core::transcripts::ReadFacts;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
-use kangentic_retrieval_index::calls::RetrievalRequest;
 use kangentic_retrieval_index::remote_targets::RemoteTargets;
+use kangentic_retrieval_index::search::task_knowledge::{TaskKnowledge, TaskKnowledgeLimits};
 use kangentic_retrieval_index::store::ProjectIndexSummary;
-use kangentic_retrieval_index::task_knowledge::{TaskKnowledge, TaskKnowledgeLimits};
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_shared_types::{
     Number, StoredCliTarget, TranscriptLocateRequest, TranscriptPageRequest,
     TranscriptTimelineRequest, TranscriptTimelineResponse, TranscriptToolCounts, TranscriptUsage,

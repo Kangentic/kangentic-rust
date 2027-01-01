@@ -17,7 +17,7 @@ use kangentic_agent_commands::app::{
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_access::ProjectDatabases;
 use kangentic_artifacts::outside::ProjectArtifactIndex;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{AttachmentFiles, FailureLog};
 use kangentic_dev_ports::{DevPortLedger, PortProbe};

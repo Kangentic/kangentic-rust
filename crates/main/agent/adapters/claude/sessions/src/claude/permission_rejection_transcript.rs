@@ -6,8 +6,8 @@ use std::io;
 
 use indexmap::IndexSet;
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::subagent_usage_parser::locate_claude_subagent_dir;
-use kangentic_agent_claude::claude::transcript_locator::{
+use kangentic_agent_claude::claude::transcript::subagent_usage_parser::locate_claude_subagent_dir;
+use kangentic_agent_claude::claude::transcript::transcript_locator::{
     ClaudeTranscriptLocator, ClaudeTranscriptQuery,
 };
 use kangentic_shared_domain::js;

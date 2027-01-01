@@ -25,8 +25,8 @@ use kangentic_agent_common::utility_process::restart_policy::{
     UtilityRestartPolicy, UtilityRestartPolicyOptions,
 };
 use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail};
-use kangentic_diagnostics::descriptor_table::DescriptorTable;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::memory::descriptor_table::DescriptorTable;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::remote_link::Answer;
 use tokio::runtime::Handle;

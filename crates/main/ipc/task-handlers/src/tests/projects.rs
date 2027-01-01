@@ -26,23 +26,23 @@ use kangentic_config::outside::{
 };
 use kangentic_db_repositories::{AttachmentFiles, RepositoryError};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_git_core::git_checks::EnsureGitRepoResult;
-use kangentic_git_worktrees::remote_git_probe::HostGitProbe;
-use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
+use kangentic_git_core::process::git_checks::EnsureGitRepoResult;
+use kangentic_git_worktrees::git::remote_git_probe::HostGitProbe;
+use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_i18n::Text;
 use kangentic_ipc_helpers::app::{Agents, ServiceAgent};
-use kangentic_ipc_helpers::hide_project::{ProjectWork, PullRequestRefresh};
-use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::project_create::{
+use kangentic_ipc_helpers::projects::hide_project::{ProjectWork, PullRequestRefresh};
+use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_helpers::projects::project_create::{
     FirstDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, ProjectOverrides, UsageCounts,
 };
-use kangentic_ipc_helpers::project_entry_search::{
+use kangentic_ipc_helpers::projects::project_entry_search::{
     EntrySearchParts, FolderEntries, GitAnswer, ProjectEntrySearch, WorkspaceFolders, WorkspaceGit,
 };
-use kangentic_ipc_helpers::project_folder_removal::{
+use kangentic_ipc_helpers::projects::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, ProjectFolders, SentReports,
 };
-use kangentic_ipc_helpers::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_helpers::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
     BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectCreateInput,
@@ -578,7 +578,7 @@ impl OpenedProjectParts for Desk {
     }
 
     fn run_boot_work(&self, work: LocalBoxFuture<'static, ()>) {
-        use kangentic_workflows::agent_app::Background as _;
+        use kangentic_workflows::agent::agent_app::Background as _;
         match &*self.at_start.borrow() {
             Some(count) => count.set(count.get() + 1),
             None => self.fake.bench.log(json!(["boot-work"])),
@@ -1534,7 +1534,7 @@ fn one_project(answers: Value) -> ProjectWorld {
 
 /// Deletes `p` to the end: what was left of its folder, and what was asked on the way.
 fn delete_p(bench: &Rc<Bench>, app: &App) -> (Option<ProjectFolderLeft>, Vec<Value>) {
-    use kangentic_workflows::agent_app::Background as _;
+    use kangentic_workflows::agent::agent_app::Background as _;
 
     let (messages, told) = (app.messages.clone(), Rc::new(RefCell::new(None)));
     let keep = told.clone();

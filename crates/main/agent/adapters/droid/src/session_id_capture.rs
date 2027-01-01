@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_home_dir, cli_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_home_dir, cli_path_for_target};
 use kangentic_agent_common::js_regex::JsRegex;
 
 use super::transcript_parser::droid_transcript_file_path;

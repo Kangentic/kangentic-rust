@@ -1,7 +1,7 @@
 //! What the server of a preview answered, as text for the agent and as data for its client.
 
 use kangentic_agent_mcp_http::ToolError;
-use kangentic_agent_mcp_http::browser_capture_file::CaptureCopy;
+use kangentic_agent_mcp_http::tools::browser_capture_file::CaptureCopy;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_mcp_server::{Content, ResourceLink, ToolResult};
 use kangentic_shared_domain::js::{stringify_pretty, to_fixed};

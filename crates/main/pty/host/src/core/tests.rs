@@ -35,7 +35,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_core_link::Terminals;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
+use kangentic_diagnostics::lag::round_trip_probe::RoundTripProbe;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::helper::helper_server::PtyCore;
 use kangentic_remote_link::link::{PortInput, PortListener, RendererPort};

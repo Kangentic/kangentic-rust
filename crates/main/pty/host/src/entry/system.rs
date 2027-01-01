@@ -18,15 +18,15 @@ use kangentic_agent_common::utility_process::event_loop_watchdog::{
 use kangentic_config::platform::{AppNapActivity, system_app_nap};
 use kangentic_core_link::LinkError;
 use kangentic_diagnostics::clock::{MeasuringClock, SystemMeasuringClock};
-use kangentic_diagnostics::event_loop_lag::{LagMonitor, SpanRelay};
-use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
-use kangentic_diagnostics::span_layer::SpanTimingLayer;
+use kangentic_diagnostics::lag::event_loop_lag::{LagMonitor, SpanRelay};
+use kangentic_diagnostics::lag::round_trip_probe::RoundTripProbe;
+use kangentic_diagnostics::lag::span_layer::SpanTimingLayer;
 use kangentic_pty_output::buffer::grid::Grid;
 use kangentic_pty_output::buffer::headless_frame::GridSize;
 use kangentic_pty_output::process_tag::readers::system::system_reader;
 use kangentic_pty_output::process_tag::readers::tool::SystemTools;
 use kangentic_pty_output::process_tag::reap::TaggedReaper;
-use kangentic_remote_hosts::host_router::ssh_connection;
+use kangentic_remote_hosts::hosting::host_router::ssh_connection;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::helper::helper_server::{CoreEvents, PtyCore};
 use kangentic_remote_link::process::{
@@ -428,7 +428,7 @@ fn parent_pid() -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_diagnostics::event_loop_lag::{EventLoopLagSpike, LagRecord};
+    use kangentic_diagnostics::lag::event_loop_lag::{EventLoopLagSpike, LagRecord};
     use kangentic_remote_link::process::ProgramInput;
     use serde_json::{Map, json};
 

@@ -1,7 +1,7 @@
 //! `conversation-gone.ts`: whether a chat was deleted, which only a look at every project's folder proves.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, host_path_for_target};
 use kangentic_agent_common::files::{is_not_a_directory, is_not_found};
 use kangentic_agent_launch::disk::is_confirmed_missing;
 

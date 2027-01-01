@@ -19,7 +19,7 @@ sources:
   - resource: crates/renderer/utils/text/src/terminal_links/link_targets.rs
   - resource: crates/renderer/utils/text/src/link_open.rs
   - resource: crates/renderer/utils/text/src/pop_out_link_browser.rs
-  - resource: crates/main/browser/sessions/src/pop_out.rs
+  - resource: crates/main/browser/sessions/src/pane/pop_out.rs
   - resource: crates/main/agent/common/src/terminal_links/resolve_link_path.rs
   - resource: crates/main/agent/common/src/terminal_links/link_path_service.rs
   - resource: crates/libraries/terminal-view/src/model/links.rs
@@ -186,7 +186,7 @@ through the agents' driver, which would mark the pane as driven by an agent.
 
 A pane popped out into a Browser window is still the Kangentic browser. That window has its own page and
 its own store, so the click goes to the core (`browser:popOutNavigate`). The core sends the URL to that
-window (`browser:navigateRequest`, `crates/main/browser/sessions/src/pop_out.rs`) and raises it, because a
+window (`browser:navigateRequest`, `crates/main/browser/sessions/src/pane/pop_out.rs`) and raises it, because a
 link that loads behind the app looks as if nothing happened. While the window still loads its page, the
 core holds the URL. If the window has closed, the core answers false and the default browser opens the
 link.

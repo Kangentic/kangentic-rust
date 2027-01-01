@@ -8,23 +8,23 @@ use std::sync::Arc;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_config::config::{Values as SettingValues, app_config};
 use kangentic_db_repositories::{CappedColumnTask, CommandTerminalHistoryRow, RepositoryError};
 use kangentic_ipc_helpers::app::ToolServer;
-use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerminals;
-use kangentic_ipc_helpers::command_terminal_browser::TerminalStarts;
-use kangentic_ipc_helpers::command_terminal_history::TerminalHistoryApp;
-use kangentic_ipc_helpers::command_terminal_leftovers::{
+use kangentic_ipc_helpers::cleanup::task_cleanup::ReapOptions;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::EndedCommandTerminals;
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalStarts;
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::TerminalHistoryApp;
+use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftovers, LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold,
     RespawnOutcome,
 };
-use kangentic_ipc_helpers::task_cleanup::ReapOptions;
-use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
-use kangentic_ipc_helpers::task_windows::PopOutWindows;
+use kangentic_ipc_helpers::tasks::task_windows::PopOutWindows;
 use kangentic_ipc_task_handlers::projects::ShownProject;
 use kangentic_pty_sessions::events::{Events, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::EarlierRuns;
@@ -34,9 +34,9 @@ use kangentic_shared_types::{
     Task, TaskDetailHost, TaskDetailOwner, ipc,
 };
 use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
-use kangentic_transition_engine::column_capacity::ColumnHolder;
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
 use kangentic_usage_stats::ToolCallTotals;
-use kangentic_workflows::agent_app::{Background, McpConnection, Settings};
+use kangentic_workflows::agent::agent_app::{Background, McpConnection, Settings};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
@@ -46,13 +46,13 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::terminal_world::{FakeAgents, FakeSettings, place_name};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, OpenProject, Windows};
-use crate::ipc_context::{AppWindow, IpcContext, Registration};
 use crate::notifications::desktop_notifier::NoticeApp;
 use crate::register_all::answers::{
     ClosedProjects, HistoryAnswers, HistoryPlaces, LeftoverAnswers, NoticeAnswers, NoticeSources,
     OpenRecords, OpenTaskWindows, TaskReaps, TerminalIndex, TerminalReaps, TerminalTags,
     connect_hosts, hosts_changed, name_rate_limit, naming_project_path, priority_levels,
 };
+use crate::register_all::ipc_context::{AppWindow, IpcContext, Registration};
 use crate::register_all::listeners::{
     BootSettle, HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows,
     count_starting_agents,
@@ -61,9 +61,9 @@ use crate::register_all::messages as handlers;
 use crate::register_all::renderer_reports::{
     UsageCounts, track_feature_used, track_renderer_error,
 };
+use crate::register_all::send_to_renderer::Renderer;
 use crate::register_all::{AppParts, Step, start_all};
-use crate::send_to_renderer::Renderer;
-use crate::task_detail_ownership::{DetailPages, TaskDetails};
+use crate::tasks::task_detail_ownership::{DetailPages, TaskDetails};
 
 type Later<Done> = LocalBoxFuture<'static, Result<Done, Failure>>;
 

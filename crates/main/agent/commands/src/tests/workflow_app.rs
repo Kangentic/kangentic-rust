@@ -11,8 +11,8 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_activity_tracking::{Clock, OpenWork, Timers};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_reply::AgentReply;
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
+use kangentic_agent_common::agent::prompt::agent_reply::AgentReply;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, ShimLaunch};
 use kangentic_agent_launch::plan_approval::AgentChoice;
@@ -21,7 +21,7 @@ use kangentic_db_repositories::{
     AutomationRunRepository, CappedColumnTask, FailureLog, SoftAccess, SwimlaneRepository,
     TaskRepository,
 };
-use kangentic_git_core::worktree_head::WorktreeWork;
+use kangentic_git_core::worktree::worktree_head::WorktreeWork;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
@@ -30,7 +30,7 @@ use kangentic_shared_types::{
     SuspendedBy, Swimlane, Task, WorkflowCompletedEvent, WorkflowReopenNoticeEvent,
     WorkflowStalledEvent, WorkflowStepPlan,
 };
-use kangentic_workflows::agent_app::{
+use kangentic_workflows::agent::agent_app::{
     AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage,
     Background, BuiltCommand, Folders, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection,
     McpServer, Messages, OffTaskAgentTurns, PromptLaunch, Settings, SpawnCli, Spending,
@@ -39,13 +39,13 @@ use kangentic_workflows::app::{
     Agents, App, AutomationRules, BoardProfiles, Database, Databases, Deliveries, Notices,
     Projects, Reports, Sessions,
 };
-use kangentic_workflows::engine_app::{
+use kangentic_workflows::engine::engine_app::{
     ColumnLimits, ColumnRoom, CoreIntent, EngineCore, EventLoop, Fetches, PassInput, TaskStarts,
 };
-use kangentic_workflows::service_app::{
+use kangentic_workflows::service::service_app::{
     Held, PauseOutcome, PlannedAgents, PlannedOverrides, Selectors, TaskAgents, TaskRemovals,
 };
-use kangentic_workflows::turn_app::{
+use kangentic_workflows::turn::turn_app::{
     Branches, ConditionAnswers, ConditionGap, ConditionGapCause, EndedTaskTurn, HungTurn, Judge,
     MovedMessage, Nudge, Nudges, PhoneTaskNotice, Replies, StepQuestions, TaskMove, TaskMoves,
     TaskNotice, UndeliveredNudge, UnreadReply,

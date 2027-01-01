@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_automations::turn_app::{PasteOptions, TerminalPaste};
+use kangentic_automations::turn_end::turn_app::{PasteOptions, TerminalPaste};
 use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_domain::js;

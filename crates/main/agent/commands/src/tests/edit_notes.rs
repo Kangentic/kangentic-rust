@@ -2,7 +2,7 @@
 
 use kangentic_shared_types::Number;
 
-use crate::task_edit_note::{DescriptionChange, TaskEditNoteInput, build_task_edit_note};
+use crate::tasks::task_edit_note::{DescriptionChange, TaskEditNoteInput, build_task_edit_note};
 
 /// The note about an edit of this many places, each longer than a message may be.
 fn note(places: usize) -> String {

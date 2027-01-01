@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTargets, is_same_cli_place};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTargets, is_same_cli_place};
 use kangentic_agent_launch::launch::can_resume_conversation_by_id;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ReportLevel,

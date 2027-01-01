@@ -8,7 +8,7 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::future::{LocalBoxFuture, pending};
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_db_repositories::RecordBackgroundCallInput;
 use kangentic_shared_types::{
@@ -25,7 +25,7 @@ use crate::app::{
     AgentRun, AnswerAgent, AnswerAgents, AnswerFolders, BackgroundAccounts, BackgroundRunAccount,
     CallRecords, Failure, InRunFolder,
 };
-use crate::condition_check::unanswered_warning;
+use crate::conditions::condition_check::unanswered_warning;
 use crate::{
     AbortController, AutomationAgent, AutomationAgentJob, BackgroundCalls, ConditionCheckCall,
     ConditionCheckJob, ConditionCheckLimits, ConditionChecks, NamingCall,

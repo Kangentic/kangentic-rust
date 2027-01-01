@@ -18,18 +18,18 @@ use kangentic_pty_lifecycle::spawn::script_invocation::{
     ScriptInvocation, resolve_script_invocation,
 };
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
-use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
+use kangentic_remote_hosts::files::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_shared_content::automations::manifest::DEFAULT_SCRIPT_TIMEOUT_MINUTES;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationConfig, AutomationType};
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::oneshot;
 
-use crate::adapter::{AutomationAdapter, AutomationOutcome, Call, RunContext};
+use crate::adapters::adapter::{AutomationAdapter, AutomationOutcome, Call, RunContext};
 use crate::app::Failure;
-use crate::errors::AutomationError;
-use crate::started::{Started, timer_delay};
+use crate::runner::errors::AutomationError;
+use crate::runner::started::{Started, timer_delay};
 
 /// `findExecutableSpawnHelper()`
 pub type FindSpawnHelper = Rc<dyn Fn() -> Option<String>>;

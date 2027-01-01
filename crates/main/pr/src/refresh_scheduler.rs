@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
+use kangentic_diagnostics::logs::project_log::{ProjectLogTarget, with_project_log};
 use kangentic_shared_domain::git::PR_REFRESH_INTERVAL_MS;
 use kangentic_shared_types::Project;
 use tokio::task::AbortHandle;

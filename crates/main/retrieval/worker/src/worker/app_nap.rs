@@ -11,7 +11,7 @@ use kangentic_config::platform::{
     AppNapSwitch, ProcessAppNapState,
 };
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_retrieval_index::worker_messages::{FromWorkerMessage, HandledErrorMessage};
+use kangentic_retrieval_index::worker::worker_messages::{FromWorkerMessage, HandledErrorMessage};
 
 use super::failures::name_and_code_of;
 use crate::lock;

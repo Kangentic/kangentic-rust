@@ -12,16 +12,16 @@ use kangentic_agent_launch::board_prompts::{
     BOARD_PROMPT_SUBMIT_SOURCE, resolve_saved_prompt_message,
 };
 use kangentic_agent_launch::prompt::interpolate_task_template;
-use kangentic_automations::changes_comments::{ChangesComments, CommentProject};
+use kangentic_automations::held_messages::changes_comments::{ChangesComments, CommentProject};
 use kangentic_automations::held_messages::{
     HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target,
 };
-use kangentic_automations::turn_app::{PasteOptions, PromptVariables};
+use kangentic_automations::turn_end::turn_app::{PasteOptions, PromptVariables};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::language;
 use kangentic_ipc_handlers::register_all::messages::Answers;
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
 use kangentic_ipc_session_handlers::app::TaskWriteAnnouncer;
 use kangentic_ipc_session_handlers::sessions::resolve_task_pull_request;
 use kangentic_pr::agent_delivery::AgentDelivery;

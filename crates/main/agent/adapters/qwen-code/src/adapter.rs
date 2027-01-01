@@ -5,12 +5,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions,
 };
-use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, run_cli_print_summarize};
-use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{CliPlace, RunVariables, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_print::{CliStart, RunCliPrintOptions};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, RunVariables, place_from_stored};
+use kangentic_agent_common::agent::prompt::auto_name::{
+    build_summarize_prompt, run_cli_print_summarize,
+};
 use kangentic_agent_launch::answer::run_cli_print_answer;
 use kangentic_agent_launch::conversation::{
     CallWindow, MAX_PARSE_SOURCE_BYTES, RunTranscriptInput, TranscriptPageRead,

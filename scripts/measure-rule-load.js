@@ -45,7 +45,7 @@ const PROBE_PATHS = [
   'crates/renderer/components/command-bar/src/command_terminal_window.rs',
   'crates/renderer/stores/app/src/sessions.rs',
   'crates/main/pty/sessions/src/manager.rs',
-  'crates/main/browser/sessions/src/pane_driver.rs',
+  'crates/main/browser/sessions/src/drive/pane_driver.rs',
   'crates/main/ipc/task-handlers/src/task_move.rs',
   'crates/main/agent/adapters/claude/adapter/src/claude.rs',
   'crates/main/db/database/src/upkeep.rs',

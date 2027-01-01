@@ -9,7 +9,7 @@ use std::time::Duration;
 use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_antigravity::antigravity::capabilities::HelpFeatures;
 use kangentic_agent_bridge::{BridgedAgents, KnownAdapters, SessionSide, agents_of_host};
-use kangentic_agent_claude::claude::background_task_output::claude_tasks_cwd_slug;
+use kangentic_agent_claude::claude::background::background_task_output::claude_tasks_cwd_slug;
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure, ExecOutput};
 use kangentic_agent_gemini::Machine as HostMachine;

@@ -21,7 +21,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use url::{Host, Url};
 
-use kangentic_agent_common::agent::mcp_relay_env::{
+use kangentic_agent_common::agent::hooks::mcp_relay_env::{
     KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
 };
 use kangentic_remote_link::node_error::code_of;

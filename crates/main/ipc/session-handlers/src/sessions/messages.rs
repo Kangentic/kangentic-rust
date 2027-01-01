@@ -10,14 +10,14 @@ use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_pr::linking::LinkPrOptions;
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_retrieval_index::calls::{CallTimeout, call};
+use kangentic_retrieval_index::worker::calls::{CallTimeout, call};
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AssistantMessageTrailEntry, LaunchStartPath, Number,
     PRLinkStatus, QueueSnapshot, Session, SessionEvent, SessionSummary, SessionUsage,
     SpawnSessionInput, TaskResolvePrResult, TaskUpdateInput,
 };
-use kangentic_transition_engine::session_lifecycle::{SessionEnd, SessionRows};
+use kangentic_transition_engine::sessions::session_lifecycle::{SessionEnd, SessionRows};
 use kangentic_usage_stats::merge_tool_breakdowns;
 
 use super::parts::{OwnCalls, PauseRequest, ResumeRequest, SessionPullRequests};

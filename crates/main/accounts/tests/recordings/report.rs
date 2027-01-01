@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_accounts::error::AccountError;
-use kangentic_accounts::folder::FolderError;
+use kangentic_accounts::homes::folder::FolderError;
 use kangentic_accounts::report::{
     ALL_SIGNED_OUT, AccountProblem, AccountProblemCountReason, AccountProblemFacts, AccountReports,
     caught_of, classify_failure_detail, scrub_failure_detail,

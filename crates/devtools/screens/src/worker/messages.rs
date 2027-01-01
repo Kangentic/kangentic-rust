@@ -2,9 +2,9 @@
 
 use indexmap::IndexMap;
 use kangentic_devtools::seed;
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::corpora::IndexCorpus;
+use kangentic_retrieval_index::search::corpora::IndexCorpus;
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef};
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_shared_types::{Number, TranscriptTurnUsage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

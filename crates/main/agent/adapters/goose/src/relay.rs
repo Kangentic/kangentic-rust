@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::hook_utils::HookScript;
+use kangentic_agent_common::agent::hooks::hook_utils::HookScript;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js::is_space;
 use kangentic_shared_domain::utils::is_unix_like_shell;

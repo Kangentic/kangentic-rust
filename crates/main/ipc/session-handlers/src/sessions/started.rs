@@ -7,7 +7,7 @@ use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{AnalyticsFeature, OnboardingMilestone};
 use kangentic_db_repositories::resolve_own_session_record;
 use kangentic_shared_types::{Session, SessionStatus, ipc};
-use kangentic_transition_engine::session_lifecycle::SessionRows;
+use kangentic_transition_engine::sessions::session_lifecycle::SessionRows;
 use serde_json::json;
 
 use super::AppSessions;

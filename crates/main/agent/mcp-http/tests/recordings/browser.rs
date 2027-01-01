@@ -10,26 +10,26 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
-use kangentic_agent_mcp_http::browser_capture_file::{
+use kangentic_agent_mcp_http::reports::ToolCaller;
+use kangentic_agent_mcp_http::request::caller_task::CallerSessions;
+use kangentic_agent_mcp_http::tools::browser_capture_file::{
     CaptureCaller, CaptureParts, CapturePrefix, Captures, browser_capture_directory,
     dropped_file_name, evaluated_value_text,
 };
-use kangentic_agent_mcp_http::browser_tools::{
+use kangentic_agent_mcp_http::tools::browser_tools::{
     self, BrowserToolParts, BrowserTools, HistoryDirection, PageHistory, invalid_throttle_input,
 };
-use kangentic_agent_mcp_http::caller_task::CallerSessions;
-use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::{ToolReports, Toolbox};
 use kangentic_browser_cdp::{FileReason, ImageFormat, Screenshot, ScreenshotImage, ShotFiles};
-use kangentic_browser_sessions::engine::browser_engine;
-use kangentic_browser_sessions::guest_stores::GuestId;
-use kangentic_browser_sessions::guests::{Guest, GuestKind};
-use kangentic_browser_sessions::pane_detach::PaneDetacher;
+use kangentic_browser_sessions::drive::engine::browser_engine;
+use kangentic_browser_sessions::drive::throttle::Throttles;
+use kangentic_browser_sessions::pane::pane_detach::PaneDetacher;
+use kangentic_browser_sessions::registry::guest_stores::GuestId;
+use kangentic_browser_sessions::registry::guests::{Guest, GuestKind};
 use kangentic_browser_sessions::registry::{BrowserSurfaceKind, RegisterSurface};
-use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_remote_hosts::error::{HostError, Result};
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,

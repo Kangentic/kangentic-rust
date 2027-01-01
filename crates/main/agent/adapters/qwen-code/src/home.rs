@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, ReadEnvironment, cli_path_for_target, cli_platform_for_target, host_path_for_target,
 };
 use kangentic_agent_common::shared::child_env::variable;

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::{TASK, events, logged, member, workflow};
 use crate::tests::app::{TestApp, with_world};
-use crate::turn_app::EndedTaskTurn;
+use crate::turn::turn_app::EndedTaskTurn;
 use crate::{StepInput, StepOutcome, WorkflowStepVerdict};
 
 const EXECUTING: &str = "00000000-0000-4000-8000-000000000003";

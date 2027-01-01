@@ -11,7 +11,7 @@ use kangentic_agent_claude_sessions::claude::slash_command_verifier::{
     SlashCommandVerifier, VerifyWait,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, WslCliPlace, place_from_stored,
 };
 use kangentic_agent_common::shared::child_env::Environment;

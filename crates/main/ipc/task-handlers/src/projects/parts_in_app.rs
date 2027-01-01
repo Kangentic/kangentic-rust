@@ -15,12 +15,12 @@ use kangentic_config::config::{ConfigManager, RuntimeSettings, apply_runtime_con
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, FailureLog, SshHostRepository};
-use kangentic_git_worktrees::git_fetch_scheduler::GitFetchScheduler;
-use kangentic_ipc_helpers::project_setup::ensure_local_ignores;
+use kangentic_git_worktrees::git::git_fetch_scheduler::GitFetchScheduler;
+use kangentic_ipc_helpers::projects::project_setup::ensure_local_ignores;
 use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
-use kangentic_remote_hosts::remote_host_service::EndSessions;
-use kangentic_remote_hosts::remote_hosting::RemoteHosting;
-use kangentic_remote_hosts::ssh_host_admin::{AdminHosting, SshHostAdmin};
+use kangentic_remote_hosts::hosting::remote_host_service::EndSessions;
+use kangentic_remote_hosts::hosting::remote_hosting::RemoteHosting;
+use kangentic_remote_hosts::ssh::ssh_host_admin::{AdminHosting, SshHostAdmin};
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_retrieval_index::retrieval_service::RetrievalService;
 use kangentic_shared_types::{Number, Project, ProjectFolderLeft, SshHostConnectionState};

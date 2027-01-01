@@ -1,21 +1,32 @@
 //! The sessions of a task, and what an agent wrote down of one: from `analytics-commands.ts`.
 
-use kangentic_agent_common::agent::cli_target::place_of_record;
+pub(super) mod accounts;
+pub(super) mod activity_intervals;
+pub(super) mod background;
+pub(super) mod bounded_tail_read;
+pub(super) mod dev_ports;
+pub(super) mod handoffs;
+pub(super) mod session_files;
+pub(super) mod structured_transcript;
+pub(super) mod transcripts;
+pub(super) mod usage;
+
+use kangentic_agent_common::agent::cli::cli_target::place_of_record;
 use kangentic_shared_domain::js::{first_units, to_fixed};
 use kangentic_shared_types::{Number, ValueLocation};
-use kangentic_transition_engine::session_paths::session_output_paths;
+use kangentic_transition_engine::sessions::session_paths::session_output_paths;
 use kangentic_usage_stats::{LegReading, leg_deltas};
 use rusqlite::{Connection, OptionalExtension, Row};
 use serde_json::{Map, Value, json};
 
 use crate::app::StoredConversation;
-use crate::bounded_tail_read::read_bounded_tail;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
 use crate::js::{grouped, rounded};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::task_resolver::resolve_task;
+use crate::sessions::bounded_tail_read::read_bounded_tail;
+use crate::tasks::task_resolver::resolve_task;
 
 const MAX_HISTORY_BYTES: u32 = 200_000;
 

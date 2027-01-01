@@ -8,7 +8,7 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ran_for_bucket,
 };
 
-use crate::caller_task::McpCaller;
+use crate::request::caller_task::McpCaller;
 
 /// Where the failures of tools, of the commands behind them and of whole requests are reported.
 pub struct ToolReports {

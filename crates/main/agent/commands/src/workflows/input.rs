@@ -15,10 +15,10 @@ use serde_json::{Map, Value};
 
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
-use crate::label_and_priority::{
+use crate::params::Params;
+use crate::tasks::label_and_priority::{
     LABELS_NOT_A_LIST, LabelEntries, checked_priority, priority_scale_of, split_label_entries,
 };
-use crate::params::Params;
 
 /// `stringParam`. An empty text is none.
 pub(super) fn text<'a>(params: Params<'a>, name: &str) -> Result<Option<&'a str>> {

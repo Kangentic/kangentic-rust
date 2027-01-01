@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_mcp_http::context::CommandContext;
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_agent_mcp_http::project_resolver::{RequestResolver, ToolApp};
 use kangentic_agent_mcp_http::reports::ToolReports;
+use kangentic_agent_mcp_http::request::context::CommandContext;
+use kangentic_agent_mcp_http::request::project_resolver::{RequestResolver, ToolApp};
 use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     DevPortListeners, FailureLog, ProjectRepository, ProjectRoots, RepositoryError,
 };
-use kangentic_ipc_helpers::default_base_branch::resolve_project_default_base_branch;
+use kangentic_ipc_helpers::worktrees::default_base_branch::resolve_project_default_base_branch;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{AppConfig, Project};
 use rusqlite::Connection;

@@ -12,7 +12,7 @@ use kangentic_db_repositories::{
     AutomationRepository, AutomationRunRepository, FailureLog, RepositoryError, RunAutomation,
     StartRunInput, TaskRepository,
 };
-use kangentic_remote_hosts::host_script::HostScriptRunner;
+use kangentic_remote_hosts::files::host_script::HostScriptRunner;
 use kangentic_shared_content::automations::manifest::{
     automation_needs_agent, can_task_run_automations,
 };
@@ -23,7 +23,7 @@ use kangentic_shared_types::{
 use serde::Serialize;
 
 use super::AgentStarts;
-use crate::agent_cwd::{agent_cwd_for, automation_task_view};
+use crate::spawn::agent_cwd::{agent_cwd_for, automation_task_view};
 
 /// What a check of conditions reads of the task.
 #[derive(Debug, Clone, PartialEq, Serialize)]

@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
-use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, stop_cli};
+use kangentic_agent_common::agent::cli::cli_print::{CliRuns, CliStart, stop_cli};
 use kangentic_agent_common::process::{ChildEvent, ExitStatus, NodeError};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecFailureKind, ExecRunFailure};
 use kangentic_agent_launch::accounts::{

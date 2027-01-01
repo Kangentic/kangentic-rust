@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use futures_util::FutureExt as _;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
-use kangentic_remote_hosts::ssh_host_admin::AdminProjects;
+use kangentic_remote_hosts::ssh::ssh_host_admin::AdminProjects;
 
 use super::hosts::Counted;
 use crate::app_thread::app_thread;

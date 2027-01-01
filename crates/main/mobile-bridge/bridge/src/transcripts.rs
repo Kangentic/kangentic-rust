@@ -9,11 +9,11 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_protocol::events::payloads::{
     TranscriptEventPayload, parse_transcript_event_payload,
 };
-use kangentic_retrieval_index::calls::{
-    CallTimeout, RetrievalCalls, RetrievalRequest, call, notify,
-};
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, collect_remote_targets,
+};
+use kangentic_retrieval_index::worker::calls::{
+    CallTimeout, RetrievalCalls, RetrievalRequest, call, notify,
 };
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};

@@ -16,7 +16,7 @@ use kangentic_agent_launch::running_work::{
 use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_automations::held_messages::HeldMessages;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_automations::turn_end::{MovesFromRows, OwnerTurns};
 use kangentic_config::config::{
     BoardConfigManager, BoardFile, BoardFileError, ConfigManager, Values,

@@ -11,9 +11,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::app::{TestApp, Values, replay};
-use crate::requests::require_started;
+use crate::service::requests::require_started;
 use crate::tasks::LinkEndState;
-use crate::wait::{
+use crate::turn::wait::{
     PERSON_GATE_LINE, Refusing, column_purpose, resolve_wait_names, split_plan_step_waits,
     waits_at, waits_on_route,
 };
@@ -404,7 +404,7 @@ fn nudge_about(shell_id: &str, command: &str) -> crate::NudgeInput {
         left_running: false,
         blockers: Vec::new(),
         restarted: false,
-        memory: crate::memory_gate::GateMemoryReading {
+        memory: crate::engine::memory_gate::GateMemoryReading {
             low: false,
             free_bytes: None,
         },

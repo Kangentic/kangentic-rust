@@ -2,7 +2,7 @@ use std::io::ErrorKind;
 use std::sync::Arc;
 
 use indexmap::IndexSet;
-use kangentic_agent_claude::claude::transcript_parser::*;
+use kangentic_agent_claude::claude::transcript::transcript_parser::*;
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::conversation::CallWindow;
 use kangentic_shared_types::TranscriptUsage;

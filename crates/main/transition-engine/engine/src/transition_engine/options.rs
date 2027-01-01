@@ -1,7 +1,7 @@
 //! What an agent's command is built from.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, to_stored_cli_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, to_stored_cli_target};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_shared_types::{AgentAccountKind, ResolvedExecutionTarget, Secret};
 use serde::{Serialize, Serializer};
@@ -21,7 +21,7 @@ pub struct ResolvedAccount {
 /// `SpawnCommandOptions`, as far as a task's start fills it in. A `None` is a missing key, except in the last
 /// two before `session_start_context`, which are `null` then.
 ///
-/// Its JSON names the launch ([`launch_key_of`](crate::early_agent::launch_key_of)), so a member an adapter's
+/// Its JSON names the launch ([`launch_key_of`](crate::spawn::early_agent::launch_key_of)), so a member an adapter's
 /// command depends on has to be in it.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

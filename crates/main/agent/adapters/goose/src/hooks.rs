@@ -4,13 +4,13 @@ use std::io;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::directive_builders::{
-    Directive, DirectiveError, extract_detail, extract_tool, extract_tool_id,
-};
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookCommandError, HookShell};
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookCommandError, HookShell};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookCopyError, copy_wsl_hook_script_into, prepare_wsl_hook_transport, wsl_hook_event_command,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
+    Directive, DirectiveError, extract_detail, extract_tool, extract_tool_id,
 };
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::Environment;

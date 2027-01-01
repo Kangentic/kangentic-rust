@@ -1,5 +1,11 @@
 //! Gets a task going again whose agent stopped before its step was done, and tells the user when that does not
-//! work: `workflow-recovery.ts`. What it keeps for each task is in [`crate::recovery_state`].
+//! work: `workflow-recovery.ts`. What it keeps for each task is in [`crate::recovery::recovery_state`].
+
+pub(super) mod catch_up;
+pub(super) mod hang_check;
+pub(super) mod nudge;
+pub(super) mod paused_tasks;
+pub(super) mod recovery_state;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -19,18 +25,20 @@ use kangentic_shared_types::{
 use rusqlite::Connection;
 use tokio_util::sync::CancellationToken;
 
+use crate::engine::memory_gate::{GateHold, GateMemoryReading};
 use crate::error::Result;
-use crate::home::{given, is_archived};
-use crate::memory_gate::{GateHold, GateMemoryReading};
-use crate::nudge::{LandedSibling, NUDGE_SHELLS_NAMED, NudgeInput, OpenShellFact, nudge_message};
-use crate::recovery_state::{
+use crate::recovery::nudge::{
+    LandedSibling, NUDGE_SHELLS_NAMED, NudgeInput, OpenShellFact, nudge_message,
+};
+use crate::recovery::recovery_state::{
     HeldMove, HeldMoveKind, PendingNudge, RecoveryEntry, RecoveryVerdict, SharedRecovery,
     WORKING_WAIT_MS, WorkflowStepVerdict,
 };
 use crate::service::first_eight;
-use crate::step::{StepInput, StepOutcome, WorkflowStepResult, task_base_branch};
-use crate::step_condition::role_of;
-use crate::turn_app::{
+use crate::service::home::{given, is_archived};
+use crate::turn::step::{StepInput, StepOutcome, WorkflowStepResult, task_base_branch};
+use crate::turn::step_condition::role_of;
+use crate::turn::turn_app::{
     EndedTaskTurn, MovedMessage, Nudge, PhoneTaskNotice, TaskNotice, TaskNoticeKind,
     UndeliveredNudge, UnreadReply,
 };

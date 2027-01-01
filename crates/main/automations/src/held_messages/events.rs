@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use kangentic_shared_types::{Session, SessionStatus};
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 
 use super::HeldMessages;
 

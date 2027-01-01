@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::task_switch::{
+use kangentic_accounts::moves::task_switch::{
     TaskAccountSwitchResult, TaskAccountSwitcher, switch_task_account,
 };
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{Accounts, AgentHistories, HistoryAgent, StoredConversation};
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::outside::{Agents, ArtifactAgent};
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;

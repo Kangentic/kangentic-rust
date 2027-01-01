@@ -3,9 +3,9 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_accounts::task_switch::{SwitchRefusal, TaskAccountSwitchResult};
+use kangentic_accounts::moves::task_switch::{SwitchRefusal, TaskAccountSwitchResult};
 use kangentic_agent_commands::app::{Accounts, AgentHistories, StoredConversation};
-use kangentic_agent_common::agent::cli_target::place_of_record;
+use kangentic_agent_common::agent::cli::cli_target::place_of_record;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::{AppAccounts, AppAgents};
 use kangentic_agent_core::registry::AgentRegistry;

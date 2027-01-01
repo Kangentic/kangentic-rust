@@ -265,7 +265,7 @@ pub struct TaskDetailViewState {
     /// Where the Artifacts view was in the artifact it last showed, restored flat on the next open.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artifacts_place: Option<ArtifactsPlace>,
-    /// The notes written but not yet sent, per artifact id (#1370 [27]).
+    /// The notes written but not yet sent, per artifact id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artifacts_notes: Option<IndexMap<String, Value>>,
     /// What is typed in an artifact's fields and not sent, per artifact id.

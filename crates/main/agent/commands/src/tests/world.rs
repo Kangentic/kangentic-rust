@@ -17,12 +17,12 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use indexmap::IndexMap;
-use kangentic_accounts::task_switch::{SwitchRefusal, TaskAccountSwitchResult};
+use kangentic_accounts::moves::task_switch::{SwitchRefusal, TaskAccountSwitchResult};
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_analytics::analytics::handled_report::RanForBucket;
 use kangentic_artifacts::listeners::Listening;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::{
     PriorityLevel, PriorityLevelLookup, PrunedReferences, board_priority_levels,
 };
@@ -31,9 +31,9 @@ use kangentic_db_repositories::{FailureLog, SoftAccess};
 use kangentic_dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_i18n::Locale;
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
-use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};
-use kangentic_remote_hosts::port_forward_plan::{
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostCommandAccess};
+use kangentic_remote_hosts::hosting::port_forward_plan::{
     PortForwardPlan, PortForwardPlanDeps, PortLease, ProjectHost,
 };
 use kangentic_remote_hosts::report::{ReportSource, Reporter};
@@ -41,7 +41,7 @@ use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoteHostRequest, RemoveFilesResult,
 };
-use kangentic_retrieval_index::task_knowledge::{KnownCommit, TaskKnowledge, TaskSummary};
+use kangentic_retrieval_index::search::task_knowledge::{KnownCommit, TaskKnowledge, TaskSummary};
 use kangentic_shared_content::board::profile_references::prune_profile_references;
 use kangentic_shared_content::board::prompts::{
     apply_board_prompt_change, normalize_board_prompt_entries,

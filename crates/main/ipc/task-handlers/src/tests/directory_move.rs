@@ -13,7 +13,9 @@ use kangentic_git_worktrees::worktrees::DirectoryMoves;
 use tokio::time::Instant;
 
 use super::folders::{FaultyDisk, TempFolder, TokioClock, worktrees_on};
-use crate::directory_move::{CopyProgress, DirectoryMover, FolderRenames, MoveError, MovedBy};
+use crate::projects::directory_move::{
+    CopyProgress, DirectoryMover, FolderRenames, MoveError, MovedBy,
+};
 
 struct Moves {
     folder: TempFolder,

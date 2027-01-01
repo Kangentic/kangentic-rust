@@ -5,15 +5,15 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_agent_mcp_http::ToolError;
-use kangentic_agent_mcp_http::register_project::RegistrationHosts;
+use kangentic_agent_mcp_http::request::register_project::RegistrationHosts;
 use kangentic_boards_import_script::{self as scripts, HostCommands, HostFolder, ScriptHosts};
 use kangentic_boards_shared::error::BoardError;
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::project_create::RemoteProjects;
-use kangentic_ipc_helpers::remote_command_terminals::TerminalHosts;
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::TerminalHosts;
+use kangentic_ipc_helpers::projects::project_create::RemoteProjects;
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::remote_launch::{LaunchAgent, RemoteLaunch};
+use kangentic_remote_hosts::sessions::remote_launch::{LaunchAgent, RemoteLaunch};
 use kangentic_remote_link::protocol::messages::{
     HelperSessionRecord, HostCommandRequest, ReadFileResult,
 };

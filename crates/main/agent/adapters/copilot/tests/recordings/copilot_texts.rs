@@ -143,7 +143,7 @@ fn says_what_copilot_can_do() {
 /// looks in when `PATH` has no Copilot.
 #[test]
 fn finds_the_cli() {
-    use kangentic_agent_common::agent::agent_detector::DetectOptions;
+    use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 
     for (path, given) in [
         ("/opt/copilot", Some("/opt/copilot")),

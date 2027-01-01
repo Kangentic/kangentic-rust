@@ -38,7 +38,7 @@ pub fn take_shell(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_accounts::inherited_home::{HomeVariables, InheritedHomes};
+    use kangentic_accounts::homes::inherited_home::{HomeVariables, InheritedHomes};
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::files::SystemFiles as NodeFiles;
     use serde_json::json;

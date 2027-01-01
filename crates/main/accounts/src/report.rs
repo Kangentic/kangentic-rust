@@ -26,12 +26,12 @@ use kangentic_config::outside::caught_error;
 use kangentic_error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, error_code_of, error_name_of,
 };
-use kangentic_git_core::git_worktree_report;
+use kangentic_git_core::worktree::git_worktree_report;
 use kangentic_shared_domain::js;
 use serde_json::{Value, json};
 
 use crate::error::AccountError;
-use crate::folder::FolderError;
+use crate::homes::folder::FolderError;
 use crate::words::words;
 
 words! {

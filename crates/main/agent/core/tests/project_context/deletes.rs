@@ -13,7 +13,7 @@ use std::time::Duration;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_activity_tracking::{SystemClock, Timers};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::SystemProcesses;
@@ -28,34 +28,36 @@ use kangentic_automations::AbortSignal;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{FailureLog, LocalAttachmentFiles, SoftAccess};
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::{Cause, PlainError};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
-use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::process::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
-use kangentic_git_worktrees::git_queue::GitQueuePriority;
-use kangentic_git_worktrees::local_only_commits::PullRequests;
-use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
+use kangentic_git_worktrees::git::git_queue::GitQueuePriority;
+use kangentic_git_worktrees::git::local_only_commits::PullRequests;
+use kangentic_git_worktrees::removal::worktree_removal::WorktreeProcesses;
+use kangentic_git_worktrees::state::work_state::{
+    CreatePullRequestAvailability, PullRequestHeadLocation,
+};
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
-use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_ipc_helpers::app::{
     Agents, AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, ServiceAgent,
     SessionPathContext, Sessions, TaskLock, TaskLocks,
 };
-use kangentic_ipc_helpers::leftover_process_reports::{
+use kangentic_ipc_helpers::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::task_cleanup::outside::{
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
     ChurnReads, DesignAgentEnds, DraftRemoval, ReapRequest, TaskSessions, TerminalStops,
 };
-use kangentic_ipc_helpers::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
-use kangentic_ipc_helpers::task_git::outside::{LockRequest, TaskWorktrees};
-use kangentic_ipc_helpers::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_helpers::cleanup::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_helpers::worktrees::task_git::outside::{LockRequest, TaskWorktrees};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
@@ -63,10 +65,10 @@ use kangentic_shared_types::{
     LeftoverProcessPlace, LeftoverProcessReport, PRState, Project, Session, SpawnWarningKind,
     StoredCliTarget, Task,
 };
-use kangentic_transition_engine::cleanup_outside::SessionEnds;
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::cleanup::cleanup_outside::SessionEnds;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::{Background, Settings};
+use kangentic_workflows::agent::agent_app::{Background, Settings};
 use kangentic_workflows::app::{Database, Databases, Projects};
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};

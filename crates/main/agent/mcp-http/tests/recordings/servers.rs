@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
+use kangentic_agent_mcp_http::Toolbox;
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::{
-    Toolbox, artifact_tools, browser_tools, steering_tools, turn_wait_tools,
+use kangentic_agent_mcp_http::tools::{
+    artifact_tools, browser_tools, steering_tools, turn_wait_tools,
 };
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use serde_json::{Value, json};

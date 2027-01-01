@@ -78,9 +78,9 @@ Writing into the task's newest record instead could put one session's numbers on
 
 A running record is marked `suspended`, with a `suspended_at` timestamp and `suspended_by = 'system'`, so the session can resume on the next start. Its task lets go of the session id.
 
-- **On an SSH host** ([SSH hosts](../../platforms/ssh-remote.md)) the record stays `running`, with its task still pointing at it. The quit leaves that agent running on the host, and the next start asks the host and takes it back (`crates/main/remote/hosts/src/rejoin_sessions.rs`, [crash recovery](crash-recovery.md)). Marked suspended here, that start would resume a second agent beside the live one.
+- **On an SSH host** ([SSH hosts](../../platforms/ssh-remote.md)) the record stays `running`, with its task still pointing at it. The quit leaves that agent running on the host, and the next start asks the host and takes it back (`crates/main/remote/hosts/src/sessions/rejoin_sessions.rs`, [crash recovery](crash-recovery.md)). Marked suspended here, that start would resume a second agent beside the live one.
 - **A fresh launch whose CLI never ran** (`SessionManager::agent_never_ran()`: it minted its id and shows no sign its agent started) is also marked `agent_never_ran_at`. The next start then starts it fresh, in place of resuming a conversation no CLI wrote (see [Resume](resume.md)).
-- **A queued record** is settled by `SessionRows::settle_queued()` (`crates/main/transition-engine/engine/src/session_lifecycle.rs`), which reads what the record is off its row and never off the session.
+- **A queued record** is settled by `SessionRows::settle_queued()` (`crates/main/transition-engine/engine/src/sessions/session_lifecycle.rs`), which reads what the record is off its row and never off the session.
   - A queued resume (an `agent_session_id` with no `agent_never_ran_at` mark) is marked `suspended`, because the record it resumed was retired when it queued. This one is the only record left that says how to get back to the conversation.
   - A queued fresh start (its minted id carries the mark) is marked `suspended` too, with its id, its mark and its `prompt` kept. The next start reads the mark as `never-started` and starts it fresh on that prompt. Marked `exited`, a clean quit used to start it with nothing to do.
   - A queued record with no `agent_session_id` is marked `exited`.

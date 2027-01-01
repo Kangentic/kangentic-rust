@@ -41,7 +41,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
-use kangentic_ipc_handlers::nothing_yet;
+use kangentic_ipc_handlers::register_all::nothing_yet;
 use kangentic_program::ProgramError;
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
@@ -86,7 +86,7 @@ pub fn run(
 ) -> std::result::Result<ExitCode, ProgramError> {
     startup::from_app::hand_in(from_app);
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    let shares_pools = kangentic_diagnostics::memory_pools::share_memory_pools();
+    let shares_pools = kangentic_diagnostics::memory::memory_pools::share_memory_pools();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)

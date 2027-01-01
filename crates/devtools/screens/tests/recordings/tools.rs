@@ -13,8 +13,10 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
-use kangentic_agent_mcp_http::browser_capture_file::{CaptureCaller, CaptureParts, Captures};
 use kangentic_agent_mcp_http::reports::ToolCaller;
+use kangentic_agent_mcp_http::tools::browser_capture_file::{
+    CaptureCaller, CaptureParts, Captures,
+};
 use kangentic_agent_mcp_http::{ToolError, ToolReports, Toolbox};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
@@ -29,7 +31,7 @@ use kangentic_devtools_screens::mcp::{
 };
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_port_fixtures::load;
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::WorktreeRecord;
 use serde_json::{Value, json};

@@ -31,20 +31,22 @@ use kangentic_config::config::{ConfigManager, Values, app_config};
 #[cfg(target_os = "linux")]
 use kangentic_config::platform::{LoginManager, LoginNews};
 use kangentic_devtools::server::app::NativeMenuKind;
-use kangentic_diagnostics::crash_capture::CrashCapture;
-use kangentic_diagnostics::descriptor_table::DescriptorTableProbe;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_diagnostics::gpu_health::{
+use kangentic_diagnostics::crashes::crash_capture::CrashCapture;
+use kangentic_diagnostics::gpu::gpu_health::{
     FeatureStatus, GpuEscalationRecord, clear_gpu_escalation, read_pending_gpu_escalation,
 };
-use kangentic_diagnostics::host_memory::{HostMemory, HostMemoryOptions, HostMemorySampler};
-use kangentic_diagnostics::host_memory_census::HostMemoryCensusTaker;
-use kangentic_diagnostics::process_list::ProcessesOfTheApp;
-use kangentic_diagnostics::process_metrics::node_arch;
-use kangentic_diagnostics::webgl_availability::WebglAvailabilityGate;
+use kangentic_diagnostics::gpu::webgl_availability::WebglAvailabilityGate;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::memory::descriptor_table::DescriptorTableProbe;
+use kangentic_diagnostics::memory::host_memory::{
+    HostMemory, HostMemoryOptions, HostMemorySampler,
+};
+use kangentic_diagnostics::memory::host_memory_census::HostMemoryCensusTaker;
+use kangentic_diagnostics::memory::process_list::ProcessesOfTheApp;
+use kangentic_diagnostics::memory::process_metrics::node_arch;
 use kangentic_ipc_handlers::i18n::locale_argument;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_helpers::task_cleanup::removed_worktrees::RemovedWorktrees;
+use kangentic_ipc_helpers::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_pop_out::{MessageTarget, Rect, SavedBounds};
@@ -74,7 +76,7 @@ use kangentic_startup::windows::{MessageBox, MessageKind};
 use kangentic_updates::News;
 use kangentic_updates::install::After;
 use kangentic_workflows::Workflows;
-use kangentic_workflows::agent_app::Background as _;
+use kangentic_workflows::agent::agent_app::Background as _;
 use kangentic_workflows::app::Projects as _;
 use serde_json::Value;
 use tokio::runtime::Handle;

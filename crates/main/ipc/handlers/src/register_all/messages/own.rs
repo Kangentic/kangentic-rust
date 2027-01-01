@@ -18,8 +18,8 @@ use crate::command_terminals::CommandTerminals;
 use crate::register_all::renderer_reports::{
     UsageCounts, track_feature_used, track_renderer_error,
 };
-use crate::task_detail_ownership::TaskDetails;
-use crate::task_runtime_override::TaskSettings;
+use crate::tasks::task_detail_ownership::TaskDetails;
+use crate::tasks::task_runtime_override::TaskSettings;
 
 /// `registerAccountHandlers`
 pub fn accounts(to: &mut impl Answers, part: &impl Has<AccountMessages>) {

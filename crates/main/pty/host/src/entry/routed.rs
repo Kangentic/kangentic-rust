@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, OnceLock, Weak};
 
-use kangentic_remote_hosts::host_router::RoutedCore;
+use kangentic_remote_hosts::hosting::host_router::RoutedCore;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::helper::helper_server::PtyCore as _;
 use kangentic_remote_link::link::RendererPort;

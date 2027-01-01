@@ -5,13 +5,13 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_accounts::config_changed::AccountsConfigChanges;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::child_env::process_environment;
-use kangentic_ipc_helpers::open_path::PathOpener;
-use kangentic_ipc_helpers::project_create::ProjectMcpConfig;
+use kangentic_ipc_helpers::files::open_path::PathOpener;
+use kangentic_ipc_helpers::projects::project_create::ProjectMcpConfig;
 use kangentic_ipc_session_handlers::system::Broadcasts;
 use kangentic_ipc_session_handlers::system::agent_commands::AgentCommandMessages;
 use kangentic_ipc_session_handlers::system::agents::{

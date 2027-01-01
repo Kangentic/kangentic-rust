@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::SystemProcesses;
@@ -21,24 +21,26 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::{Cause, PlainError};
-use kangentic_git_core::git_detector::GitDetector;
-use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::remote_git::{
+use kangentic_git_core::history::git_object_reader::{GitObjectRead, GitObjectReadOptions};
+use kangentic_git_core::process::git_detector::GitDetector;
+use kangentic_git_core::process::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile,
 };
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
-use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::process::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
-use kangentic_git_worktrees::local_only_commits::PullRequests;
-use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
+use kangentic_git_worktrees::git::local_only_commits::PullRequests;
+use kangentic_git_worktrees::removal::worktree_removal::WorktreeProcesses;
+use kangentic_git_worktrees::state::work_state::{
+    CreatePullRequestAvailability, PullRequestHeadLocation,
+};
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
-use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, WorktreesParts};
 use kangentic_shared_types::PRState;
 use serde_json::{Map, Value, json};

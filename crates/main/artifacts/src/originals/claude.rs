@@ -12,8 +12,8 @@ use kangentic_shared_domain::js::trim;
 use serde_json::Value;
 
 use crate::error::Result;
-use crate::live_page::{LivePage, PageFrame, within};
 use crate::lock;
+use crate::page::live_page::{LivePage, PageFrame, within};
 
 /// The title of the page around an artifact, which is no name of it.
 const SHELL_TITLE: &str = "Claude User Content";

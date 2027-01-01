@@ -1,6 +1,6 @@
 //! The command that starts Kimi.
 
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli::cli_target::CliTarget;
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::PermissionMode;

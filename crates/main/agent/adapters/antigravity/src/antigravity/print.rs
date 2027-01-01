@@ -4,8 +4,8 @@ use std::io;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-pub use kangentic_agent_common::agent::cli_print::PrintError;
-use kangentic_agent_common::agent::cli_target::RunVariables;
+pub use kangentic_agent_common::agent::cli::cli_print::PrintError;
+use kangentic_agent_common::agent::cli::cli_target::RunVariables;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::child_env::child_process_env_over;
 use kangentic_agent_common::utility_process::off_main_pty::{
@@ -153,7 +153,7 @@ async fn prepare_scratch(
     services: &AdapterServices,
     trust: &Arc<AntigravityTrust>,
     scratch: &str,
-    place: Option<kangentic_agent_common::agent::cli_target::CliPlace>,
+    place: Option<kangentic_agent_common::agent::cli::cli_target::CliPlace>,
 ) -> Result<(), PrintError> {
     let (disk, trust, scratch) = (
         Arc::clone(&services.disk),

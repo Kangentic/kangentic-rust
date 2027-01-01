@@ -17,19 +17,19 @@ use kangentic_artifacts::artifacts::view_state::close_artifacts_view;
 use kangentic_artifacts::outside::ProjectArtifactIndex;
 use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_design_serve::DesignServes;
-use kangentic_ipc_helpers::task_cleanup::outside::DesignAgentEnds;
-use kangentic_ipc_helpers::task_windows::TaskWindows;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::DesignAgentEnds;
+use kangentic_ipc_helpers::tasks::task_windows::TaskWindows;
 use kangentic_pr::linking::PrLinks;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_attachments::with_attachments_on_host;
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_attachments::with_attachments_on_host;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_types::Task;
 use tokio_util::sync::CancellationToken;
 
 use super::outside::{MoveAnalytics, MoveVariables, TaskBelongings, Work};
 use crate::app::{Failure, KeptRepos, ProjectRepos};
-use crate::launches::TaskProject;
+use crate::sessions::launches::TaskProject;
 
 /// The real [`MoveVariables`]. `Host` says what the variables stand for, as it does for the starts of agents.
 pub struct AppMoveVariables<Host> {

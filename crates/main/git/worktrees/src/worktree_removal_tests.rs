@@ -9,7 +9,7 @@ use crate::test_support::{
     system_error, task,
 };
 use kangentic_git_core::error::PlainError;
-use kangentic_git_core::zombie_reaper::{ReapReason, StopTarget};
+use kangentic_git_core::process::zombie_reaper::{ReapReason, StopTarget};
 use kangentic_shared_types::LeftoverStopOutcome;
 use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;

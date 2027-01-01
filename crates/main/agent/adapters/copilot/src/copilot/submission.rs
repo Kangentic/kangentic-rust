@@ -1,6 +1,6 @@
 //! Whether a command the app typed reached Copilot, which notes each one in a file.
 
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_domain::js;
 use serde_json::Value;

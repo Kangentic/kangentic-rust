@@ -11,8 +11,8 @@ use kangentic_agent_core::project_context::AppAgents;
 use kangentic_analytics::outside::SystemFiles;
 use kangentic_ipc_session_handlers::system::settings::{self, WantedMobileBridge};
 use kangentic_ipc_task_handlers::mobile_bridge::{MobileBridgeMessages, MobileNews, WebRelays};
-use kangentic_ipc_task_handlers::session_resume_on_open::ResumesOnOpen;
-use kangentic_ipc_task_handlers::session_start::SessionStarts;
+use kangentic_ipc_task_handlers::sessions::session_resume_on_open::ResumesOnOpen;
+use kangentic_ipc_task_handlers::sessions::session_start::SessionStarts;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_mobile_bridge::app::PhoneApp;
 use kangentic_mobile_bridge::board_event_bus::{BoardChanged, BoardEventBus};
@@ -31,9 +31,9 @@ use kangentic_mobile_bridge::service::{
 use kangentic_mobile_bridge::transcripts::Transcripts;
 use kangentic_mobile_bridge_relay::push::notifier::WorkflowCompleteNotice;
 use kangentic_mobile_bridge_relay::uploads::store::UploadStore;
-use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_shared_types::{NotificationInput, WorkflowCompletedEvent, ipc};
-use kangentic_workflows::turn_app::PhoneTaskNotice;
+use kangentic_workflows::turn::turn_app::PhoneTaskNotice;
 use serde_json::json;
 use tokio::sync::watch;
 

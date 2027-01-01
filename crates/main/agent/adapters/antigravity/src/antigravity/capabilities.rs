@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliRunError, CliTargets};
+use kangentic_agent_common::agent::cli::cli_target::{CliRunError, CliTargets};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput};

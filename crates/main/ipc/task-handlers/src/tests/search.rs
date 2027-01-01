@@ -8,34 +8,36 @@ use std::sync::{Arc, Mutex};
 use futures_util::FutureExt;
 use futures_util::future::{self, BoxFuture};
 use kangentic_agent_common::SharedAnswer;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::answer_session::stdin_json_session::AnswerSessionError;
-use kangentic_agent_common::agent::answer_session::{
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::prompt::answer_session::stdin_json_session::AnswerSessionError;
+use kangentic_agent_common::agent::prompt::answer_session::{
     AnswerSession, AnswerStreamEvent, OnAnswerEvent,
 };
 use kangentic_agent_common::process::NodeError;
-use kangentic_agent_mcp_http::answer_searches::AnswerSearchEvent;
+use kangentic_agent_mcp_http::tools::answer_searches::AnswerSearchEvent;
 use kangentic_config::outside::Later;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_git_worktrees::search_core::{
+use kangentic_git_worktrees::state::search_core::{
     ConversationSearchRequest, SearchError, SearchEverythingInput, TranscriptSearchHit,
 };
-use kangentic_retrieval_index::answer_run::{
+use kangentic_retrieval_index::answer::answer_run::{
     AnswerAgent, AnswerRequest, AnswerRun, AnswerRunError, AnswerSearch, AnswerSessionInput,
     BackgroundRunAccount, NoAnswerRun,
 };
-use kangentic_retrieval_index::answer_session_pool::RunDirectories;
+use kangentic_retrieval_index::answer::answer_session_pool::RunDirectories;
 use kangentic_retrieval_index::app::{Caught as AppError, KnownProjects, SearchSettings};
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
-use kangentic_retrieval_index::graph_facade::GraphService;
-use kangentic_retrieval_index::retrieval_client::{
-    RetrievalEvent, RetrievalEvents, RetrievalListener,
-};
-use kangentic_retrieval_index::retrieval_queries::RetrievalQueries;
 use kangentic_retrieval_index::retrieval_service::{
     EmbeddingModels, OnDownloadProgress, RebuildError,
 };
+use kangentic_retrieval_index::search::retrieval_queries::RetrievalQueries;
 use kangentic_retrieval_index::types::{EmbedError, EmbedOptions, Embedded, Embedder};
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
+use kangentic_retrieval_index::worker::graph_facade::GraphService;
+use kangentic_retrieval_index::worker::retrieval_client::{
+    RetrievalEvent, RetrievalEvents, RetrievalListener,
+};
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::{
     AgentCapabilities, AnswerCapabilities, AppConfig, KnowledgeGraphAnswerContext,

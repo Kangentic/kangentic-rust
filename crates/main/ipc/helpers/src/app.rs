@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_config::outside::Later;
@@ -16,13 +16,13 @@ use kangentic_shared_types::{
     SessionEvent, SessionUsage, SpawnWarningKind, StoredCliTarget,
 };
 use kangentic_transition_engine::agent::Asked;
-use kangentic_transition_engine::column_capacity::ColumnHolder;
+use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
 use kangentic_transition_engine::transition_engine::LaunchAgent;
 
 pub use kangentic_automations::app::{AppState, Failure, FixedTags, Reports};
-pub use kangentic_transition_engine::cleanup_outside::TaskLock;
+pub use kangentic_transition_engine::cleanup::cleanup_outside::TaskLock;
 pub use kangentic_transition_engine::main_thread::Listening;
-pub use kangentic_workflows::agent_app::McpConnection;
+pub use kangentic_workflows::agent::agent_app::McpConnection;
 
 /// The source of `handlerStepReporter`: a step of a handler that failed and did not stop it.
 pub const HANDLER_STEP: &str = "handler_step";

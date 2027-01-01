@@ -11,13 +11,13 @@ use kangentic_pty_lifecycle::terminal_submit::{
     SubmitKeystrokesResult,
 };
 use kangentic_shared_types::{ActivityState, Number, SessionStatus};
-use kangentic_transition_engine::keystrokes::Keystrokes;
 use kangentic_transition_engine::main_thread::Listening;
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::keystrokes::Keystrokes;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     EscalationHandler, ScheduleKeystrokesOptions, SchedulerSessions, StatusListener,
     TerminalSubmitScheduler,
 };
-use kangentic_transition_engine::turn_completion::{
+use kangentic_transition_engine::messages::turn_completion::{
     ActivityListener, SessionListener, TurnCompletion, TurnCompletionOptions, TurnSessions,
     wait_for_turn_completion,
 };

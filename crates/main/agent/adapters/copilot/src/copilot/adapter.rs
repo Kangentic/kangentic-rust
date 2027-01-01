@@ -4,14 +4,14 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_agent_adapters_shared::claude_kilo_ollama::going_on;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions,
 };
-use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, title_from_answer};
-use kangentic_agent_common::agent::cli_print::{CliStart, OnChunk, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_print::{CliStart, OnChunk, RunCliPrintOptions};
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, cli_path_for_target, place_from_stored,
 };
+use kangentic_agent_common::agent::prompt::auto_name::{build_summarize_prompt, title_from_answer};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::answer::{
     ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer,

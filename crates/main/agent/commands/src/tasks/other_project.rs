@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::delete::delete_sessions;
 use super::{new_task, task_named};
-use crate::column_resolver::{ColumnChoice, has_role, resolve_column};
+use crate::columns::column_resolver::{ColumnChoice, has_role, resolve_column};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::response::CommandResponse;

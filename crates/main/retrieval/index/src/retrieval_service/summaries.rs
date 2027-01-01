@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectoryError;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectoryError;
 use kangentic_config::outside::Later;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::{AgentJob, task_summaries_on};
@@ -18,10 +18,10 @@ use super::{
     BackgroundCall, ChangeStep, IndexSweepSteps, Inner, ReadSummaryFingerprint, RebuildError,
     SUMMARY_PUSH_DEBOUNCE, SummaryWork, SummaryWriter,
 };
-use crate::answer_run::{AnswerRun, AnswerRunError, AnswerRunFor, OnUsage};
+use crate::answer::answer_run::{AnswerRun, AnswerRunError, AnswerRunFor, OnUsage};
 use crate::app::{Caught, path_exists};
-use crate::calls::{CallError, CallTimeout, call};
-use crate::connection::lock;
+use crate::store::connection::lock;
+use crate::worker::calls::{CallError, CallTimeout, call};
 
 /// What a map's line about the summaries changes on. The time of the next try is not in it.
 pub(super) type ActivityKey = (KnowledgeGraphSummaryCountsState, Number);

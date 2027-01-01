@@ -3,13 +3,13 @@
 use std::io;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliTarget, cli_path_for_target, pulled_project_root,
 };
-use kangentic_agent_common::agent::mcp_relay_env::{
+use kangentic_agent_common::agent::hooks::mcp_relay_env::{
     KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
 };
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, WslHookCopyError, WslHookPaths,
     copy_wsl_hook_script_into, prepare_wsl_hook_transport,
 };

@@ -8,8 +8,8 @@ use rusqlite::{params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use super::{RetrievalStore, as_row_count, number, placeholders};
-use crate::connection::IndexError;
-use crate::corpora::{IndexCorpus, index_corpus};
+use crate::search::corpora::{IndexCorpus, index_corpus};
+use crate::store::connection::IndexError;
 use crate::store::vectors::vector_bytes;
 use crate::types::{ChunkPlacement, LexicalHit, SemanticHit};
 

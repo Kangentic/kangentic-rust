@@ -1,15 +1,15 @@
 //! The functions that only work something out.
 
 use kangentic_agent_common::Platform;
-use kangentic_artifacts::blank_canvas::blank_canvas_files;
-use kangentic_artifacts::canvas_manifest_file::{
+use kangentic_artifacts::canvas::blank_canvas::blank_canvas_files;
+use kangentic_artifacts::canvas::canvas_manifest_file::{
     allowed_board_width, canvas_manifest_file, listed_boards, wireframe_boards_of,
 };
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::host::FOLDER_SCRIPT;
 use kangentic_artifacts::files::{ArtifactCopySource, is_abandoned_staging, is_inside_root};
-use kangentic_artifacts::markup_lines::markup_lines;
-use kangentic_artifacts::picture_size::{StillPurpose, crop_on_page, picture_size};
+use kangentic_artifacts::page::markup_lines::markup_lines;
+use kangentic_artifacts::pictures::picture_size::{StillPurpose, crop_on_page, picture_size};
 use kangentic_artifacts::store::{ArtifactFileInput, check_version_files};
 use kangentic_shared_content::artifacts::canvas_manifest::CanvasManifest;
 use kangentic_shared_types::ValueLocation;

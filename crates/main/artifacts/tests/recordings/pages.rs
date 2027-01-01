@@ -7,7 +7,6 @@ use async_trait::async_trait;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use kangentic_artifacts::error::Result;
-use kangentic_artifacts::live_page::{FileAnswer, FileBody, PageFiles};
 use kangentic_artifacts::originals::claude::{
     HOLDS_ANOTHER_FRAME_SCRIPT, HOLDS_ONLY_A_FRAME_SCRIPT,
 };
@@ -15,7 +14,8 @@ use kangentic_artifacts::originals::claude_canvas::{
     LEAVE_OUT_EDITOR_SCRIPT, READ_FRAME_SCRIPT, READ_LIST_SCRIPT, READ_MARKUP_SCRIPT,
 };
 use kangentic_artifacts::originals::link::{FRAME_ADDRESSES_SCRIPT, PAGE_ANSWER_SCRIPT};
-use kangentic_artifacts::page_copy::{
+use kangentic_artifacts::page::live_page::{FileAnswer, FileBody, PageFiles};
+use kangentic_artifacts::page::page_copy::{
     SerializedPage, import_conditions, inline_files, kit_from_page, one_rule_per_line,
     serialize_kit_script, serialize_page_script, without_unused_font_slices,
 };

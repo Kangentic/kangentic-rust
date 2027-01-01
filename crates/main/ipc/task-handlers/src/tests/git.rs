@@ -12,20 +12,22 @@ use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::process::NodeError;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::GitError;
-use kangentic_git_core::diff_watcher::OnDiffChange;
+use kangentic_git_core::diff::diff_watcher::OnDiffChange;
 use kangentic_git_core::error::{GitDirectoryMissingError, PlainError};
-use kangentic_git_core::git_command_error::GitCommandError;
-use kangentic_git_core::worktree_head::WorktreeHead;
-use kangentic_git_worktrees::local_only_commits::{LocalBranch, PrMergeContext};
-use kangentic_git_worktrees::remote_worktree::{
+use kangentic_git_core::process::git_command_error::GitCommandError;
+use kangentic_git_core::worktree::worktree_head::WorktreeHead;
+use kangentic_git_worktrees::git::local_only_commits::{LocalBranch, PrMergeContext};
+use kangentic_git_worktrees::git::remote_worktree::{
     RemotePendingChanges, RemoteWorktreeAnswer, RemoteWorktreeBackend, RemoteWorktreeOwnership,
     RemoteWorktreeRemoval, WorktreeOwner,
 };
-use kangentic_git_worktrees::task_changes::{TaskChangesResolution, TaskChangesResolveInput};
+use kangentic_git_worktrees::state::task_changes::{
+    TaskChangesResolution, TaskChangesResolveInput,
+};
 use kangentic_git_worktrees::worktree_manager::{
     CreationOptions, EnsureWorktreeResult, WorktreeGitConfig,
 };
-use kangentic_ipc_helpers::task_write_announce::BoardEvents;
+use kangentic_ipc_helpers::tasks::task_write_announce::BoardEvents;
 use kangentic_pr::git_actions::action_target::{GitActionError, ResolvedGitTarget};
 use kangentic_shared_types::{
     AppConfig, GitActionResult, GitActionTarget, GitBlameInput, GitBlameResult,
@@ -44,8 +46,8 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::sendable::{self, FakeIndex, later};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, SenderPage, Settings, TaskBoardChange, TaskWriteAnnouncer};
-use crate::git_actions::{GitActionMessages, TargetActions};
-use crate::git_diff::{
+use crate::git::git_actions::{GitActionMessages, TargetActions};
+use crate::git::git_diff::{
     Checkouts, DiffReads, GitDiffMessages, GitDiffParts, ProbeOptions, WebLinks,
 };
 

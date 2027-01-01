@@ -22,7 +22,7 @@ use kangentic_shared_types::{
 };
 use serde_json::json;
 
-use crate::canvas_manifest_file::to_pretty_json;
+use crate::canvas::canvas_manifest_file::to_pretty_json;
 use crate::error::{Result, refused};
 use crate::files::{
     ArtifactCopySource, ArtifactFileHash, ArtifactFs, ArtifactReadHandle, is_abandoned_staging,

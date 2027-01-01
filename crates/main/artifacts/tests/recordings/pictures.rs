@@ -11,16 +11,16 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_artifacts::error::Result;
-use kangentic_artifacts::live_page::{LivePage, PageFrame, StillPage, StillPages, StillWork};
-use kangentic_artifacts::motion_steps::{
+use kangentic_artifacts::canvas::motion_steps::{
     MotionStep, click_script, motion_steps_of, strip_picture, wheel_script,
 };
-use kangentic_artifacts::picture::{
+use kangentic_artifacts::error::Result;
+use kangentic_artifacts::page::live_page::{LivePage, PageFrame, StillPage, StillPages, StillWork};
+use kangentic_artifacts::pictures::picture::{
     DecodedPicture, ENCODE_TIMEOUT, PICTURE_THREAD_TIMEOUT, PictureError, PictureJob,
     PictureThreads, PictureWork, RgbaPicture, Stop, encode_png,
 };
-use kangentic_artifacts::picture_size::{PictureCrop, PictureSize, StillPurpose};
+use kangentic_artifacts::pictures::picture_size::{PictureCrop, PictureSize, StillPurpose};
 use kangentic_artifacts::pictures::talk::{
     BOARD_DRAWN_SCRIPT, END_ENTRANCES_SCRIPT, HOLD_LOOPS_SCRIPT, Part, PictureTarget,
     VIDEOS_LOADED_SCRIPT, board_drawn, picture_part, run_steps, settled_script, show_whole_board,

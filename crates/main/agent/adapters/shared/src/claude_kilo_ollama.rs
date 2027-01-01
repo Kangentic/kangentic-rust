@@ -4,7 +4,7 @@ pub mod adapter;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use kangentic_agent_common::agent::cli_print::{in_current_chat, parse_json_line};
+use kangentic_agent_common::agent::cli::cli_print::{in_current_chat, parse_json_line};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 pub use kangentic_shared_domain::js::is_truthy;

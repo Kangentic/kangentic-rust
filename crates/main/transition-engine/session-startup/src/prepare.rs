@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliTarget, serialize_cli_target, shell_for_target, to_stored_cli_target,
 };
 use kangentic_agent_common::shared::child_env::Environment;
@@ -19,18 +19,20 @@ use kangentic_shared_types::{
     SpawnRemote, SpawnSessionInput, StoredCliTarget, Swimlane, Task,
 };
 use kangentic_transition_engine::StoredMode;
-use kangentic_transition_engine::column_strategy::{apply_profile_to_lane, find_task_profile};
-use kangentic_transition_engine::resume_conversation_guard::{
+use kangentic_transition_engine::resume::resume_conversation_guard::{
     LineageRecord, ResumeConversation, ResumeConversationVerdict,
     assess_resume_conversation_with_evidence, owed_prompt_of, resolve_resume_lineage,
 };
-use kangentic_transition_engine::resume_id_reconcile::{
+use kangentic_transition_engine::resume::resume_id_reconcile::{
     ResumeTarget, reconcile_resume_agent_session_id,
 };
-use kangentic_transition_engine::resume_prompt_delivery::resume_prompt_rides_command_line;
-use kangentic_transition_engine::session_paths::session_output_paths;
-use kangentic_transition_engine::spawn_intent::is_resume_eligible;
-use kangentic_transition_engine::spawn_preamble::{
+use kangentic_transition_engine::resume::resume_prompt_delivery::resume_prompt_rides_command_line;
+use kangentic_transition_engine::sessions::session_paths::session_output_paths;
+use kangentic_transition_engine::spawn::column_strategy::{
+    apply_profile_to_lane, find_task_profile,
+};
+use kangentic_transition_engine::spawn::spawn_intent::is_resume_eligible;
+use kangentic_transition_engine::spawn::spawn_preamble::{
     KeepsModeInput, PreambleFacts, keeps_session_permission_mode, project_model_defaults_apply,
     resolve_effective_permission_mode, run_spawn_preamble,
 };
@@ -42,7 +44,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::error::StartupError;
 use super::outside::{Recap, StartedSession, StartupParts, StartupProject};
-use kangentic_accounts::identity::filled;
+use kangentic_accounts::login::identity::filled;
 
 /// The conversation a start goes on with, from the record that names it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

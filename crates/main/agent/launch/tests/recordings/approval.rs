@@ -1,4 +1,4 @@
-use kangentic_agent_common::agent::agent_reply::OwnerReply;
+use kangentic_agent_common::agent::prompt::agent_reply::OwnerReply;
 use kangentic_agent_launch::board_prompts::*;
 use kangentic_agent_launch::plan_approval::*;
 use kangentic_agent_launch::running_work::*;

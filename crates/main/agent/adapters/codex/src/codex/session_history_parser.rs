@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use jiff::Timestamp;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, place_from_stored};
+use kangentic_agent_common::agent::cli::cli_target::{
+    CliPlace, cli_path_for_target, place_from_stored,
+};
 use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::disk::{Disk, path_store_evidence};

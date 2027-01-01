@@ -17,36 +17,38 @@ use kangentic_automations::AbortSignal;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{FailureLog, LocalAttachmentFiles, SoftAccess};
-use kangentic_git_core::worktree_head::WorktreeHead;
-use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner};
-use kangentic_git_worktrees::worktree_removal::WorktreeRemovalProfile;
+use kangentic_git_core::worktree::worktree_head::WorktreeHead;
+use kangentic_git_worktrees::git::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner};
+use kangentic_git_worktrees::removal::worktree_removal::WorktreeRemovalProfile;
 use kangentic_ipc_helpers::app::{
     Agents, AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, ServiceAgent,
     SessionPathContext, Sessions, TaskLock, TaskLocks,
 };
-use kangentic_ipc_helpers::leftover_process_reports::{
+use kangentic_ipc_helpers::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::session_folders::FolderRemoval;
-use kangentic_ipc_helpers::task_cleanup::outside::{
+use kangentic_ipc_helpers::cleanup::session_folders::FolderRemoval;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
     ChurnReads, DesignAgentEnds, DraftRemoval, ReapRequest, RemovableWorktrees, TaskSessions,
     TerminalStops, WorktreeRemover,
 };
-use kangentic_ipc_helpers::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
-use kangentic_ipc_helpers::task_delete::{AskedTaskIds, TaskArtifacts, TaskDeletion, WorkflowNews};
-use kangentic_ipc_helpers::task_git::outside::{Held, Work};
-use kangentic_ipc_helpers::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_helpers::cleanup::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
+use kangentic_ipc_helpers::cleanup::task_delete::{
+    AskedTaskIds, TaskArtifacts, TaskDeletion, WorkflowNews,
+};
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_helpers::worktrees::task_git::outside::{Held, Work};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
     AppConfig, AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Project,
     Session, SpawnWarningKind, StoredCliTarget, Task,
 };
-use kangentic_transition_engine::cleanup_outside::SessionEnds;
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::cleanup::cleanup_outside::SessionEnds;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::{Background, Settings};
+use kangentic_workflows::agent::agent_app::{Background, Settings};
 use kangentic_workflows::app::{Database, Databases, Projects};
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;

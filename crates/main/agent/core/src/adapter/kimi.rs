@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_kimi::AgentServices;
 use kangentic_agent_kimi::KimiAdapter;
 use kangentic_agent_launch::conversation::{

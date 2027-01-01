@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
-use kangentic_agent_mcp_http::browser_capture_file::{CAPTURE_COPY_DESCRIPTION, CapturePrefix};
+use kangentic_agent_mcp_http::tools::browser_capture_file::{
+    CAPTURE_COPY_DESCRIPTION, CapturePrefix,
+};
 use kangentic_mcp_server::schema::{
     ObjectSchema, SchemaExt, array, boolean, number, object, one_of, record, string, unknown,
 };

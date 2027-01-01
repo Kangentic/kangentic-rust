@@ -15,13 +15,13 @@ use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_config::databases::LentGlobal;
 use kangentic_db_repositories::{BacklogRepository, ProjectGroupRepository};
 use kangentic_git_core::Git;
-use kangentic_git_core::diff_service::DiffService;
-use kangentic_git_core::diff_watcher::DiffWatcher;
+use kangentic_git_core::diff::diff_service::DiffService;
+use kangentic_git_core::diff::diff_watcher::DiffWatcher;
+use kangentic_ipc_helpers::agents::column_run_groups::RunGroups;
+use kangentic_ipc_helpers::agents::queue_snapshot::read_queue_snapshot;
 use kangentic_ipc_helpers::app::ColumnSlots;
-use kangentic_ipc_helpers::column_run_groups::RunGroups;
-use kangentic_ipc_helpers::default_base_branch::resolve_project_default_base_branch;
-use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::queue_snapshot::read_queue_snapshot;
+use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::worktrees::default_base_branch::resolve_project_default_base_branch;
 use kangentic_pr::PrError;
 use kangentic_pr::agent_delivery::AgentDelivery;
 use kangentic_pr::git_actions::action_target::GitActionError;
@@ -32,11 +32,11 @@ use kangentic_shared_types::{
     GitFileContentInput, GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectGroup,
     QueueSnapshot, SessionSummary, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_workflows::WorkflowMove;
 use kangentic_workflows::Workflows;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use kangentic_workflows::app::Projects;
 use tokio::sync::mpsc;
 

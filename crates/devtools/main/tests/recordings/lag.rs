@@ -25,11 +25,11 @@ use kangentic_devtools::lag::stall_profiler::{
     StallProfileSummary, StallProfiler, StallProfilerParts, stall_profile_directory,
 };
 use kangentic_devtools::server::app::InspectedApp;
-use kangentic_diagnostics::append_queue::{AppendFiles, AppendQueue};
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::{
+use kangentic_diagnostics::lag::event_loop_lag::{
     DelayWindow, EventLoopLagSpike, LagMonitor, LagRecord, SlowSyncWork,
 };
+use kangentic_diagnostics::logs::append_queue::{AppendFiles, AppendQueue};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;

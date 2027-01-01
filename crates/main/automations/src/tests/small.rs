@@ -5,10 +5,10 @@ use std::rc::Rc;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_shared_types::{AutomationConfig, AutomationType};
 
-use crate::abort::AbortReason;
+use crate::adapters::registry::AutomationRegistry;
 use crate::adapters::{LegacySpawnAgentAdapter, NotifyAdapter};
-use crate::errors::{AutomationError, database_not_open, thrown};
-use crate::registry::AutomationRegistry;
+use crate::runner::abort::AbortReason;
+use crate::runner::errors::{AutomationError, database_not_open, thrown};
 use crate::turn_end::{RecapKind, RecapTurns};
 
 #[test]
@@ -71,7 +71,7 @@ fn a_type_of_an_older_board_cannot_be_added_and_no_other_than_a_message_owes_a_p
 fn a_wait_whose_timers_are_gone_never_ends() {
     use futures_util::FutureExt as _;
     let bench = super::bench::Bench::new();
-    let wait = crate::started::sleep(&bench.timers, 1.0);
+    let wait = crate::runner::started::sleep(&bench.timers, 1.0);
     drop(bench);
     assert!(wait.now_or_never().is_none());
 }

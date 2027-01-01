@@ -21,14 +21,16 @@ use kangentic_shared_types::{
 };
 use rusqlite::Connection;
 
-use crate::agent_app::{
+use crate::agent::agent_app::{
     Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages,
     Settings, Spending,
 };
-use crate::engine_app::{ColumnLimits, EngineCore, EventLoop, Fetches, TaskStarts};
+use crate::engine::engine_app::{ColumnLimits, EngineCore, EventLoop, Fetches, TaskStarts};
 use crate::error::Result;
-use crate::service_app::{PlannedAgents, Selectors, TaskAgents, TaskRemovals};
-use crate::turn_app::{Branches, Judge, Nudges, PhoneTaskNotice, Replies, TaskMoves, TaskNotice};
+use crate::service::service_app::{PlannedAgents, Selectors, TaskAgents, TaskRemovals};
+use crate::turn::turn_app::{
+    Branches, Judge, Nudges, PhoneTaskNotice, Replies, TaskMoves, TaskNotice,
+};
 
 /// Every part of the app that workflows use.
 #[derive(Clone)]

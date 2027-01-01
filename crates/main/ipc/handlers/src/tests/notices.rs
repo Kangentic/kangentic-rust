@@ -12,7 +12,7 @@ use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, NotificationConfig, NotificationInput, Session,
     StoredCliTarget,
 };
-use kangentic_workflows::turn_app::{TaskNotice, TaskNoticeKind};
+use kangentic_workflows::turn::turn_app::{TaskNotice, TaskNoticeKind};
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};

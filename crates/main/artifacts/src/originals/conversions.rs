@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::picture::PictureThreads;
+use crate::pictures::picture::PictureThreads;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{

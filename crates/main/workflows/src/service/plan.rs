@@ -20,7 +20,7 @@ use super::board::{
     started_route_refusal,
 };
 use crate::error::{Result, WorkflowError};
-use crate::wait::{BoardWaitReader, Refusing, resolve_wait_names, split_plan_step_waits};
+use crate::turn::wait::{BoardWaitReader, Refusing, resolve_wait_names, split_plan_step_waits};
 use crate::workflows::Workflows;
 
 /// `workflow-limits.ts`

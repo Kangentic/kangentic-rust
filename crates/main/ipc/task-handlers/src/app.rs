@@ -12,16 +12,16 @@ pub use kangentic_ipc_helpers::app::{
 // The stand-ins of a start, which the tests take from `kangentic-ipc-helpers`, name these here.
 #[cfg(test)]
 pub(crate) use kangentic_ipc_helpers::app::{Agents, BackgroundStopper, ServiceAgent};
-pub use kangentic_ipc_helpers::project_repos::{ProjectContext, ProjectRepos, Repos};
-pub use kangentic_ipc_helpers::task_write_announce::{
+pub use kangentic_ipc_helpers::projects::project_repos::{ProjectContext, ProjectRepos, Repos};
+pub use kangentic_ipc_helpers::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_shared_types::{Project, Session, SuspendedBy, Task};
 pub use kangentic_transition_engine::main_thread::MainThread;
-use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
+use kangentic_transition_engine::spawn::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_workflows::WorkflowError;
-pub use kangentic_workflows::agent_app::{Background, Settings};
-pub use kangentic_workflows::service_app::{Held, PauseOutcome};
+pub use kangentic_workflows::agent::agent_app::{Background, Settings};
+pub use kangentic_workflows::service::service_app::{Held, PauseOutcome};
 
 /// `if (value)`, for a text: one that is there and not empty.
 pub(crate) fn filled(text: Option<&str>) -> Option<&str> {

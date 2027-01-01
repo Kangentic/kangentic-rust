@@ -10,16 +10,18 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_common::shared::path_containment::is_lexically_inside;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_git_core::base_ref::BaseRef;
-use kangentic_git_core::fetch_throttle::{FetchFailureReason, FetchIfStaleOutcome, FetchedBranch};
-use kangentic_git_core::git_client::GitStatusSummary;
+use kangentic_git_core::history::base_ref::BaseRef;
+use kangentic_git_core::process::fetch_throttle::{
+    FetchFailureReason, FetchIfStaleOutcome, FetchedBranch,
+};
+use kangentic_git_core::process::git_client::GitStatusSummary;
 use kangentic_git_worktrees::Worktrees;
-use kangentic_git_worktrees::git_queue::GitQueuePriority;
-use kangentic_git_worktrees::sparse_exclusion::WORKTREE_EXCLUDED_DIRECTORY;
+use kangentic_git_worktrees::create::sparse_exclusion::WORKTREE_EXCLUDED_DIRECTORY;
+use kangentic_git_worktrees::git::git_queue::GitQueuePriority;
 use kangentic_git_worktrees::worktree_manager::write_worktree_base_branch;
-use kangentic_ipc_helpers::directory_occupant::find_live_session_in_directory;
-use kangentic_ipc_helpers::task_git::SharedTask;
-use kangentic_ipc_helpers::task_git::outside::{Held, LockRequest, TaskWorktrees};
+use kangentic_ipc_helpers::worktrees::directory_occupant::find_live_session_in_directory;
+use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
+use kangentic_ipc_helpers::worktrees::task_git::outside::{Held, LockRequest, TaskWorktrees};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::git::WorktreeRefusalReason;
 use kangentic_shared_domain::js;

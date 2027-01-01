@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{
@@ -17,13 +17,15 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_git_core::blame::parse_blame_porcelain;
-use kangentic_git_core::commit_graph::parse_commit_graph_log;
-use kangentic_git_core::diff_service::DiffService;
+use kangentic_git_core::diff::diff_service::DiffService;
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::PlainError;
-use kangentic_git_core::git_client::{GitDiffFile, parse_diff_stat_summary, parse_status_summary};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::history::blame::parse_blame_porcelain;
+use kangentic_git_core::history::commit_graph::parse_commit_graph_log;
+use kangentic_git_core::process::git_client::{
+    GitDiffFile, parse_diff_stat_summary, parse_status_summary,
+};
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
 use kangentic_git_core::{Git, GitParts};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{GitCommitGraphInput, GitDiffFilesInput};

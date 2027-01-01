@@ -15,7 +15,7 @@ use kangentic_analytics::outside;
 use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
 use kangentic_mobile_bridge_relay::uploads::sweep::{DeletingTree, SweepOutside, TreeDeletion};
 use kangentic_shared_types::Session;
-use kangentic_transition_engine::resource_cleanup::Uploads;
+use kangentic_transition_engine::cleanup::resource_cleanup::Uploads;
 use serde_json::{Value, json};
 
 use crate::cleanup_world::{NOW_MS, PROJECT, World, owned};

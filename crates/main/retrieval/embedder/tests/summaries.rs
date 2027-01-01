@@ -35,11 +35,13 @@ use kangentic_retrieval_embedder::summary::sources::{
 };
 use kangentic_retrieval_embedder::summary::store::{IndexedTaskRecords, SummaryRow, SummaryStore};
 use kangentic_retrieval_index::app::Caught;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
-use kangentic_retrieval_index::index_counts::SummaryCountSource;
 use kangentic_retrieval_index::retrieval_service::{SummaryScheduler, SummaryWork, SummaryWriter};
-use kangentic_retrieval_index::task_knowledge::{TaskKnowledgeLimits, read_task_knowledge};
+use kangentic_retrieval_index::search::task_knowledge::{TaskKnowledgeLimits, read_task_knowledge};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::index_counts::SummaryCountSource;
+use kangentic_retrieval_index::worker::calls::{
+    CallError, CallTimeout, RetrievalCalls, WorkerFailure,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphSummaryCountsState, SummaryChoice};
 use rusqlite::Connection;

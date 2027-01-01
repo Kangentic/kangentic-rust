@@ -4,7 +4,7 @@ title: Troubleshooting
 description: "What to do when the app's window vanishes or stays blank because its graphics process fails: the agents go on, when Graphics acceleration goes off by itself, how to turn it off yourself, and what to attach to a bug report."
 tags: [troubleshooting, gpu]
 sources:
-  - resource: crates/main/diagnostics/src/gpu_health.rs
+  - resource: crates/main/diagnostics/src/gpu/gpu_health.rs
   - resource: crates/main/startup/src/program/graphics.rs
   - resource: crates/app/src/window/crashes.rs
   - resource: crates/renderer/components/settings/tabs/src/performance_tab.rs

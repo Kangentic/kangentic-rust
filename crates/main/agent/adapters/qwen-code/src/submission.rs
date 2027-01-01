@@ -4,7 +4,9 @@ use std::sync::{Mutex, PoisonError};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target, place_identity};
+use kangentic_agent_common::agent::cli::cli_target::{
+    CliPlace, host_path_for_target, place_identity,
+};
 use kangentic_agent_launch::conversation::{
     SubmittedTextReader, TranscriptTailCache, UserTurnRecord,
 };

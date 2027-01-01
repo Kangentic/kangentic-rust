@@ -7,7 +7,7 @@ use kangentic_db_repositories::{RepositoryError, SessionRepository, TaskReposito
 use kangentic_shared_domain::agent::parse_model_id;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, OrUnknown, SessionRecordStatus, SuspendedBy, ipc};
-use kangentic_transition_engine::session_lifecycle::{SessionEnd, SessionRows};
+use kangentic_transition_engine::sessions::session_lifecycle::{SessionEnd, SessionRows};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::json;
 

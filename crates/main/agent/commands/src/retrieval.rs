@@ -2,8 +2,10 @@
 //! worker to answer.
 
 use indexmap::IndexMap;
-use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, RetrievalRequest, call};
 use kangentic_retrieval_index::remote_targets::RemoteTargets;
+use kangentic_retrieval_index::worker::calls::{
+    CallTimeout, RetrievalCalls, RetrievalRequest, call,
+};
 use kangentic_shared_domain::conversation::TranscriptView;
 use kangentic_shared_types::{SessionSummary, SubagentUsageTotals, TaskFanOut};
 use serde::{Deserialize, Serialize};

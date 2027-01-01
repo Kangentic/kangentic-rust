@@ -10,18 +10,18 @@ use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostAccessLookup, ProjectHosts};
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostAccessLookup, ProjectHosts};
 use kangentic_shared_content::artifacts::local_artifacts::summarize_local_artifact;
 use kangentic_shared_types::{
     LocalArtifact, LocalArtifactSummary, LocalArtifactsChangedEvent, Project, Task,
 };
 
+use crate::design_kit::kit_folders::DESIGN_KIT_FOLDER;
 use crate::error::{Result, failed, host_failed};
 use crate::files::ArtifactFs;
 use crate::files::host::HostArtifactFs;
 use crate::files::local::{LocalArtifactFs, LocalDisk};
-use crate::kit_folders::DESIGN_KIT_FOLDER;
 use crate::listeners::Listeners;
 use crate::lock;
 use crate::store::{LocalArtifactStore, WriteTurns};

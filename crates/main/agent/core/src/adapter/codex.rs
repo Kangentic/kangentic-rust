@@ -10,7 +10,7 @@ use kangentic_agent_codex::codex::startup_failure::{
 };
 use kangentic_agent_codex::codex::{CodexAdapter, CodexServices};
 use kangentic_agent_codex::launch;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
 };

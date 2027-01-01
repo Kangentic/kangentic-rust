@@ -10,7 +10,7 @@ use std::sync::{Arc, LazyLock};
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{Files, is_not_found};
-use kangentic_diagnostics::append_queue::ROTATED_FILE_SUFFIX;
+use kangentic_diagnostics::logs::append_queue::ROTATED_FILE_SUFFIX;
 use kangentic_shared_domain::js;
 use regex::Regex;
 use serde::Serialize;

@@ -14,7 +14,7 @@ use kangentic_agent_core::server::{
     ProjectsOfRequest,
 };
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
-use kangentic_agent_mcp_http::session_send::SessionSends;
+use kangentic_agent_mcp_http::tools::session_send::SessionSends;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::config::{ConfigManager, Values, app_config};
 use kangentic_error_reporting::handled_error_copy::ErrorCode;
@@ -23,7 +23,7 @@ use kangentic_mcp_server::{NetworkConfig, StartError};
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::McpRelayServer;
 use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_types::Secret;
-use kangentic_workflows::agent_app::McpConnection;
+use kangentic_workflows::agent::agent_app::McpConnection;
 
 use super::outside::{ToolServer, caught};
 use crate::program::{Later, Program, ToolServerAddress, serves_tools};

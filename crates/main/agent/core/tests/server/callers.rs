@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use kangentic_agent_mcp_http::browser_capture_file::CapturePrefix;
+use kangentic_agent_mcp_http::tools::browser_capture_file::CapturePrefix;
 use kangentic_browser_cdp::{ImageFormat, Screenshot, ScreenshotImage};
 use kangentic_port_fixtures::load;
 use serde_json::{Value, json};
@@ -157,7 +157,7 @@ async fn tells_the_knowledge_graph_what_an_answer_searched_for() {
     let heard = Arc::new(Mutex::new(Vec::new()));
     let listener = {
         let heard = Arc::clone(&heard);
-        move |event: &kangentic_agent_mcp_http::answer_searches::AnswerSearchEvent| {
+        move |event: &kangentic_agent_mcp_http::tools::answer_searches::AnswerSearchEvent| {
             lock(&heard).push(event.query.clone());
         }
     };

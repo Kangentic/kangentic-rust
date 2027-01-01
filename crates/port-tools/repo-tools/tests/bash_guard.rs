@@ -131,7 +131,7 @@ fn keeps_a_sed_script_on_node_modules_readable() {
     );
     allows(&[
         "sed -n '/^import/,$ p' node_modules/recharts/es6/cartesian/Bar.js",
-        "sed -n \"/^mod tests/,$ p\" crates/main/git/worktrees/src/work_state.rs",
+        "sed -n \"/^mod tests/,$ p\" crates/main/git/worktrees/src/state/work_state.rs",
         "sed -n \"/^import/p\" node_modules/recharts/es6/index.js",
     ]);
 }

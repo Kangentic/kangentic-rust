@@ -7,16 +7,16 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_types::{ActivityState, SessionResumer, Task};
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 use kangentic_workflows::{
     HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult,
 };
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use crate::abort::AbortSignal;
 use crate::app::Failure;
-use crate::condition_prompt::ConditionAnswer;
+use crate::conditions::condition_prompt::ConditionAnswer;
+use crate::runner::abort::AbortSignal;
 use crate::turn_end::{TurnEndWorkflow, TurnStep};
 
 /// A step that was checked, with the reply it was given.

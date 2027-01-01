@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, host_path_for_target};
 use kangentic_agent_common::shared::child_env::variable;
 use kangentic_agent_launch::folders::SerialLock;
 use kangentic_shared_domain::js;

@@ -12,12 +12,12 @@ use std::time::Duration;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_claude::claude::cheap_start::keeps_cheap;
+use kangentic_agent_claude::claude::launch::cheap_start::keeps_cheap;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_automations::app::{Failure, PasteErrors};
-use kangentic_automations::turn_app::{
+use kangentic_automations::turn_end::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, OnReport, PasteOptions, TerminalPaste,
     TurnCompletion, TurnWait, TurnWaits,
 };
@@ -25,12 +25,12 @@ use kangentic_automations::turn_end::{self, TypedMessages};
 use kangentic_automations::{AbortListener, AbortSignal};
 use kangentic_database::SystemStamps;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_ipc_helpers::exit_message_delivery::ExitMessages;
-use kangentic_ipc_helpers::owed_message_delivery::sent_report;
-use kangentic_ipc_helpers::paste_error_message::{
+use kangentic_ipc_helpers::messages::exit_message_delivery::ExitMessages;
+use kangentic_ipc_helpers::messages::owed_message_delivery::sent_report;
+use kangentic_ipc_helpers::messages::paste_error_message::{
     self as sender_words, translate_paste_submit_error,
 };
-use kangentic_ipc_task_handlers::own_call_turn_wait::OwnCalls;
+use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;
 use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
 use kangentic_pty_lifecycle::main_thread::MainThread;
@@ -54,12 +54,12 @@ use kangentic_shared_types::{
     ActivityState, Session, SessionEvent, SessionStatus, SubmissionContext,
 };
 use kangentic_transition_engine::main_thread::{self as transitions, Listening};
-use kangentic_transition_engine::paint_give_up::PAINT_GIVE_UP;
-use kangentic_transition_engine::terminal_submit_scheduler::{
+use kangentic_transition_engine::messages::paint_give_up::PAINT_GIVE_UP;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::{
     IdleWait, InjectionReport, ScheduleKeystrokesOptions, SchedulerSessions, StatusListener,
     TerminalSubmitScheduler,
 };
-use kangentic_transition_engine::turn_completion::{
+use kangentic_transition_engine::messages::turn_completion::{
     self, ActivityListener, SessionListener, TurnCompletionOptions, TurnSessions,
     wait_for_turn_completion,
 };

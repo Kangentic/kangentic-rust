@@ -4,21 +4,21 @@ title: Resume
 description: Why Resume is refused for To Do, Done and archived tasks, resume on open and on the owner's move for an idle-paused task, the never-started, expired and unknown verdicts of the check before a resume, with the expired-conversation recap, the return recap a main conversation gets after an isolated column's session, who resumed a session (resumed_by), fork id reconcile, plan-exit continuation, auto_command escalation, and restore progress labels.
 tags: [sessions, resume, expired-conversation, recap, return-recap]
 sources:
-  - resource: crates/main/transition-engine/engine/src/resume_conversation_guard.rs
-  - resource: crates/main/transition-engine/engine/src/resume_id_reconcile.rs
-  - resource: crates/main/transition-engine/engine/src/expired_recap_sources.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_conversation_guard.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_id_reconcile.rs
+  - resource: crates/main/transition-engine/engine/src/resume/expired_recap_sources.rs
   - resource: crates/main/agent/launch/src/prompt/recap.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/conversation_gone.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/resume_transcript.rs
     title: the two report-only facts about a transcript on disk
   - resource: crates/main/agent/launch/src/folders.rs
-  - resource: crates/main/ipc/helpers/src/pending_conversation_expired.rs
-  - resource: crates/main/ipc/helpers/src/resume_miss.rs
-  - resource: crates/main/ipc/task-handlers/src/session_resume.rs
-  - resource: crates/main/ipc/task-handlers/src/session_transcript_path.rs
+  - resource: crates/main/ipc/helpers/src/projects/pending_conversation_expired.rs
+  - resource: crates/main/ipc/helpers/src/agents/resume_miss.rs
+  - resource: crates/main/ipc/task-handlers/src/sessions/session_resume.rs
+  - resource: crates/main/ipc/task-handlers/src/sessions/session_transcript_path.rs
     title: the two writers of the row's transcript path
-  - resource: crates/main/ipc/task-handlers/src/session_resume_on_open.rs
-  - resource: crates/main/ipc/helpers/src/idle_pause_lift.rs
+  - resource: crates/main/ipc/task-handlers/src/sessions/session_resume_on_open.rs
+  - resource: crates/main/ipc/helpers/src/agents/idle_pause_lift.rs
     title: whether the owner's open or move lifts an idle pause
   - resource: crates/renderer/window-manager/src/persistence/restore_workspace.rs
     title: a switch back to a project resumes the tasks whose windows it restores
@@ -31,22 +31,22 @@ sources:
   - resource: crates/main/startup/src/program/window.rs
     title: when the agents of the other projects come back after a start
   - resource: crates/shared/domain/src/sessions/resume.rs
-  - resource: crates/main/ipc/handlers/src/session_reconcile.rs
-  - resource: crates/main/transition-engine/engine/src/spawn_progress.rs
+  - resource: crates/main/ipc/handlers/src/sessions/session_reconcile.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/spawn_progress.rs
   - resource: crates/main/automations/src/turn_end/recap.rs
-  - resource: crates/main/ipc/helpers/src/idle_restart.rs
+  - resource: crates/main/ipc/helpers/src/agents/idle_restart.rs
     title: an idle settings restart keeps a recap's waiting message
-  - resource: crates/main/transition-engine/engine/src/resume_prompt_delivery.rs
-  - resource: crates/main/transition-engine/engine/src/return_recap.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_prompt_delivery.rs
+  - resource: crates/main/transition-engine/engine/src/resume/return_recap.rs
   - resource: crates/main/automations/src/turn_end/carried.rs
     title: the turn a restart cut off, carried by startup recovery
   - resource: crates/main/db/repositories/src/sessions.rs
     title: mark_agent_never_ran, the never-ran mark's freshness rule
-  - resource: crates/main/transition-engine/engine/src/session_lifecycle.rs
+  - resource: crates/main/transition-engine/engine/src/sessions/session_lifecycle.rs
     title: a queued record's promotion takes the never-ran mark off
-  - resource: crates/main/transition-engine/engine/src/owed_messages.rs
+  - resource: crates/main/transition-engine/engine/src/messages/owed_messages.rs
     title: the messages a queued start still has to type
-  - resource: crates/main/ipc/helpers/src/owed_message_delivery.rs
+  - resource: crates/main/ipc/helpers/src/messages/owed_message_delivery.rs
     title: keeps them on the record, and types them at the next session
 ---
 # Resume
@@ -99,7 +99,7 @@ whose command carries the column's message. That command is the only place the m
 engine stamps the queued record with the column (`prompt_owed_swimlane_id`) and the promotion takes
 the stamp off once the command runs. A quit, a Pause or a move settles the record suspended with the
 stamp kept, and a crash leaves it orphaned with the stamp kept. While the task is still in that
-column (`owed_queued_prompt_of`, `crates/main/transition-engine/engine/src/owed_queued_prompt.rs`),
+column (`owed_queued_prompt_of`, `crates/main/transition-engine/engine/src/messages/owed_queued_prompt.rs`),
 the next start opens on the record's own `prompt`, never the lineage's (`owed_prompt_of`):
 
 - Startup recovery resumes the conversation with it on the command line, or keeps the record for
@@ -121,11 +121,11 @@ A task's first agent opens on the task's prompt, and a column's slash command ca
 one command line. So the command is typed once the agent is up. While the agent is queued behind the
 column's limit, only the in-memory `TerminalSubmitScheduler` held that command, so a Pause then a
 Resume, or a quit, lost it. Now the queued record keeps it too, in `owed_messages`
-(`crates/main/transition-engine/engine/src/owed_messages.rs`): the column it is for, and each
+(`crates/main/transition-engine/engine/src/messages/owed_messages.rs`): the column it is for, and each
 message with its mode and its run log row. Held messages are left out, since they have rows of their
 own.
 
-`OwedMessages::owe_while_queued` (`crates/main/ipc/helpers/src/owed_message_delivery.rs`) writes it
+`OwedMessages::owe_while_queued` (`crates/main/ipc/helpers/src/messages/owed_message_delivery.rs`) writes it
 when the message is sent, and the promotion clears it (`clear_queued_marks`). A Pause, a quit and a
 crash leave it. While the task is still in that column (`owed_messages_of`):
 
@@ -142,7 +142,7 @@ Resume will send. A delivery that ends any other way is reported.
 ## Resume on open
 
 A person opening a task the idle timeout paused resumes it at once, with no click and no settle
-delay (`ResumesOnOpen::resume`, `crates/main/ipc/task-handlers/src/session_resume_on_open.rs`). The
+delay (`ResumesOnOpen::resume`, `crates/main/ipc/task-handlers/src/sessions/session_resume_on_open.rs`). The
 idle timeout is on by default because of this: a pause costs the user nothing. Flicking across cards
 starts each idle-paused one. That was accepted: a plain resume spends no tokens, a full column
 queues it, and the agent idles out again on the normal clock, which a spawn seeds from its start.
@@ -182,7 +182,7 @@ unlocked first, where most opens end with no log line, and again under the task 
 - No workflow recovery is armed or running, the same check the idle pause makes.
 
 The record, launch, workflow and recovery checks are `is_liftable_idle_pause`
-(`crates/main/ipc/helpers/src/idle_pause_lift.rs`), which the owner's move shares (below). The
+(`crates/main/ipc/helpers/src/agents/idle_pause_lift.rs`), which the owner's move shares (below). The
 column check is the open's own, because a move IS the entry.
 
 **The owner's move resumes it too.** A move into a column that starts an agent ends an idle pause
@@ -240,7 +240,7 @@ itself. The focused-session set was not used, because it drops a window hidden b
 and includes that tab.
 
 When the app's window closes, the core goes on and the registry forgets the page's task windows (`page_event` with
-`PageEvent::Closed` in `crates/main/ipc/handlers/src/task_detail_ownership.rs`). The project that was in front
+`PageEvent::Closed` in `crates/main/ipc/handlers/src/tasks/task_detail_ownership.rs`). The project that was in front
 stays the open one for the core, so its layout is not read either, and its idle agents pause after the timeout.
 
 A window left open in a project the owner switched away from counts too. The project in front is
@@ -284,7 +284,7 @@ that cannot resume (`resume_prompt_delivery` is `no-resume`) is exempt from the 
 
 `SESSION_RESUME` (the task detail's Pause/Resume toggle and the card menu's Resume session row)
 restarts a suspended session **in place**, in the task's current column. Its body is
-`SessionResumes::resume` (`crates/main/ipc/task-handlers/src/session_resume.rs`), which the phone's
+`SessionResumes::resume` (`crates/main/ipc/task-handlers/src/sessions/session_resume.rs`), which the phone's
 `start-session` verb also calls for a paused task, so a phone Resume is the same resume: it cancels
 a resume already in flight for the task, labels the task "Resuming session...", resumes the
 conversation idle, and runs no enter automations or column message. The exception is a task that
@@ -300,7 +300,7 @@ unarchive does. The read-stream feed tells the phone when that promise holds (`r
 feeds](../../integrations/mobile-bridge/data-feeds.md)). It is refused for three states, resolved by
 one shared rule (`session_toggle_offer` in `crates/shared/domain/src/sessions/resume.rs`, over
 `resume_block_reason_for_task`) that the core's handler, the task detail, the card menu row, and the
-phone's `SessionStarts::start` (`crates/main/ipc/task-handlers/src/session_start.rs`, the
+phone's `SessionStarts::start` (`crates/main/ipc/task-handlers/src/sessions/session_start.rs`, the
 `start-session` verb) all read, and whose role set startup recovery shares:
 
 | State | Why |
@@ -346,7 +346,7 @@ reading `running` (the shell PTY outlives the CLI).
   by default), so any task idle that long hits this on its next resume.
 
 `assess_resume_conversation_with_evidence`
-(`crates/main/transition-engine/engine/src/resume_conversation_guard.rs`) decides before the spawn,
+(`crates/main/transition-engine/engine/src/resume/resume_conversation_guard.rs`) decides before the spawn,
 on both ways to start an agent (`AgentStarts::start_agent` and `prepare_agent_spawn`), and answers
 `{ verdict, evidence }`: the verdict is `never-started`, `expired`, or `unknown`, and the evidence
 is a summary of what the check read, in fixed values (`ResumeEvidenceSummary`). A spawn that still
@@ -380,7 +380,7 @@ Why the status line wrote nothing on those installs is not established: measured
 2.1.327 on Windows, with the `refreshInterval` Kangentic sets, it ran 46 ms after the SessionStart
 hook of a session nobody opened. The hook fires at session start and names the same file, so the
 session manager announces it (`'transcript-path'`) and `TranscriptPaths::persist_from_hook`
-(`crates/main/ipc/task-handlers/src/session_transcript_path.rs`) fills the row:
+(`crates/main/ipc/task-handlers/src/sessions/session_transcript_path.rs`) fills the row:
 
 - It only fills an empty path (`fill_transcript_path`). The status line stays the
   authority and overwrites. A resumed row starts with the path its conversation's newest row
@@ -602,7 +602,7 @@ tasks pays that wait once.
   for the recap's header and pointer gets no recap, and the pass runs on its own prompt.
 
 Once the new session exists, the core queues a notice for the task's project
-(`crates/main/ipc/helpers/src/pending_conversation_expired.rs`) and pushes
+(`crates/main/ipc/helpers/src/projects/pending_conversation_expired.rs`) and pushes
 `task:conversationExpired`. Startup recovery does the same. The page never shows a toast from the
 push's own content. It takes the project's queue (`task:takeConversationExpired`), and it does so on
 the push when the push names the project on screen and whenever a project becomes current
@@ -632,7 +632,7 @@ in the shared worktree, but the main conversation never saw them. In an overnigh
 Review ran in its own conversation, committed its fixes and ended Ready. Testing then resumed the
 main conversation, which ran its gate against a branch it believed it knew (task #952). So when
 `AgentSpawns::spawn` resumes the task's main conversation, it tells the agent what the isolated sessions
-did (`crates/main/transition-engine/engine/src/return_recap.rs`). The recap is plain text in the opening
+did (`crates/main/transition-engine/engine/src/resume/return_recap.rs`). The recap is plain text in the opening
 message, so it works for every agent and every column setup.
 
 - **What ran.** `SessionRepository::list_isolated_since` lists the task's isolated sessions that
@@ -641,7 +641,7 @@ message, so it works for every agent and every column setup.
   isolated columns in a row.
 - **What it says.** The isolated columns by name. The first-parent commits since the earliest
   session's `sessions.start_head_sha` (`read_commits_since` in
-  `crates/main/git/core/src/worktree_head.rs`), at most 20 of the newest with a count of the rest,
+  `crates/main/git/core/src/worktree/worktree_head.rs`), at most 20 of the newest with a count of the rest,
   and HEAD now. A merge of the base branch reads as one commit. The final message of each of the
   latest three sessions, each cut to 1,500 characters. A move that carries its own message (a Move
   to column row's Message, `kangentic_move_task`'s `message`, passed down as `move_carries_message`)
@@ -721,7 +721,7 @@ detail offering a manual "Resume session" for the whole unlocked worktree/branch
 between the suspend and the eventual `starting-agent` label.
 
 The in-place restart, `SessionReconcile::restart_for_settings_change`
-(`crates/main/ipc/handlers/src/session_reconcile.rs`), follows the same contract with a required
+(`crates/main/ipc/handlers/src/sessions/session_reconcile.rs`), follows the same contract with a required
 `phase`: the ContextBar model/effort pick, an MCP `kangentic_update_task` settings write, and a
 column or Board Profile propagation emit `switching-model` (or `applying-settings` for an
 effort-only restart), and the auto_command escalation emits `resending-command` ("Re-sending
@@ -743,7 +743,7 @@ park. `SpawnProgress::clear` remains the only way a label actually retires, but 
 in `crates/main/ipc/task-handlers/src/task_move.rs` call it explicitly (move to Done, move into an
 `auto_spawn=false` column). Four other genuine parks suspend through `apply_suspend_db_writes` and
 clear no label: a manual pause (`SessionPauses::pause` in
-`crates/main/ipc/task-handlers/src/session_pause.rs`, which the desktop's `SESSION_SUSPEND` and the
+`crates/main/ipc/task-handlers/src/sessions/session_pause.rs`, which the desktop's `SESSION_SUSPEND` and the
 phone's `pause-session` verb share), the idle-timeout suspend, a project relocate, and the
 auto-spawn reconcile. This is a known gap. A label still in flight when one of those fires stays
 until the 120 s limit sweeps it.
@@ -761,7 +761,7 @@ When a suspended task moves to an active column:
   `sessions.agent_session_id` live. The capture adopts a changed id only after such a hook named it,
   because another process started with the same `--settings` can write the same status file. At
   resume time, `reconcile_resume_agent_session_id`
-  (`crates/main/transition-engine/engine/src/resume_id_reconcile.rs`) additionally checks the
+  (`crates/main/transition-engine/engine/src/resume/resume_id_reconcile.rs`) additionally checks the
   retiring record's own `status.json` and swaps the resumed id if a fork landed in the final seconds
   before suspend (the status watcher detaches before the CLI exits), under the same hook rule.
   Details and the empirical grounding: docs/integrations/agents/session-history.md, "Mid-session
@@ -789,7 +789,7 @@ When a suspended task moves to an active column:
 - A resume in the column the session was paused in keeps the permission mode the conversation was
   last in. The Resume button, opening a paused task, a phone resume, a restart of the app and an
   in-place restart for a settings change all pass `keep_session_mode`, and
-  `keeps_session_permission_mode` (`crates/main/transition-engine/engine/src/spawn_preamble.rs`)
+  `keeps_session_permission_mode` (`crates/main/transition-engine/engine/src/spawn/spawn_preamble.rs`)
   then leaves `--permission-mode` off for an agent whose CLI restores the mode itself
   (`restores_permission_mode_on_resume`, Claude and Kilo CLI, whose builder leaves `--agent` off
   instead). So a session the user switched out of plan mode comes back in the mode it was switched
@@ -895,7 +895,7 @@ command line goes the same way on an agent that may take it typed, and is refuse
 ([A prompt too long for its command line](spawn-flow.md#a-prompt-too-long-for-its-command-line)).
 
 The engine decides per spawn with `resume_prompt_rides_command_line`
-(`crates/main/transition-engine/engine/src/resume_prompt_delivery.rs`). The prompt rides only when
+(`crates/main/transition-engine/engine/src/resume/resume_prompt_delivery.rs`). The prompt rides only when
 all four hold:
 
 - the adapter is `command-line`;
@@ -925,15 +925,15 @@ cannot type past.
 
 Every caller types what comes back once the agent is ready:
 
-- `AgentSpawns::spawn` (`crates/main/ipc/helpers/src/agent_spawn.rs`): the column's message or the
+- `AgentSpawns::spawn` (`crates/main/ipc/helpers/src/agents/agent_spawn.rs`): the column's message or the
   task's own command, a plan continuation, and a handoff pointer, with any held messages in the same
   delivery.
-- `SessionResumes::resume` (`crates/main/ipc/task-handlers/src/session_resume.rs`): the Resume
+- `SessionResumes::resume` (`crates/main/ipc/task-handlers/src/sessions/session_resume.rs`): the Resume
   button, the Commands menu's command, the phone's resume of a paused task, and an agent's
   `kangentic_resume_task` at the owner's request
-  (`crates/main/ipc/task-handlers/src/session_resume_for_agent.rs`).
+  (`crates/main/ipc/task-handlers/src/sessions/session_resume_for_agent.rs`).
 - `SessionReconcile::restart_for_settings_change`
-  (`crates/main/ipc/handlers/src/session_reconcile.rs`): an escalation command that could not ride.
+  (`crates/main/ipc/handlers/src/sessions/session_reconcile.rs`): an escalation command that could not ride.
 
 The engine used to report a resume prompt unsent only for a fresh spawn. Codex, Copilot, Grok,
 OpenCode and Cursor built their resume commands without the prompt while `AgentSpawns::spawn`

@@ -34,8 +34,8 @@ use kangentic_protocol::wire::session_frame::{
 use kangentic_pty_sessions::events::ManagerEvent;
 use kangentic_shared_domain::js::length;
 use kangentic_shared_types::Session;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
-use kangentic_workflows::agent_app::Background;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
+use kangentic_workflows::agent::agent_app::Background;
 use serde_json::{Value, json};
 use tokio::runtime::{self, Handle, Runtime};
 use tokio::time::sleep;

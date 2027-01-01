@@ -19,11 +19,11 @@ use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus,
 use tokio::runtime::Handle;
 use tokio::time::{Instant, MissedTickBehavior};
 
-use crate::background::{SerialQueue, Timer, begin};
 use crate::error::AccountError;
-use crate::identity::filled;
-use crate::order::multi_account_agents;
+use crate::login::identity::filled;
+use crate::moves::order::multi_account_agents;
 use crate::report::{AccountReports, caught_of};
+use crate::service::background::{SerialQueue, Timer, begin};
 
 /// How often every account is read.
 pub const USAGE_REFRESH_INTERVAL: Duration = Duration::from_mins(15);

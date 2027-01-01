@@ -15,9 +15,9 @@ use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_agent_bridge::BridgedAgents;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_agent_mcp_http::caller_url::append_caller_session;
+use kangentic_agent_mcp_http::request::caller_url::append_caller_session;
 use kangentic_app_access::{PartError, Sessions};
 use kangentic_artifacts::artifacts::outside::{
     CliQuestion, DesignAccount, DesignAgentHost, DesignerSessions, HostFiles, ResumedOnAccount,
@@ -25,22 +25,22 @@ use kangentic_artifacts::artifacts::outside::{
 };
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_automations::app::PasteErrors;
-use kangentic_automations::turn_app::{AgentSessions, TerminalPaste};
+use kangentic_automations::turn_end::turn_app::{AgentSessions, TerminalPaste};
 use kangentic_automations::turn_end::{OwnerTurns, TypedMessages};
-use kangentic_browser_sessions::design_browser::DesignBrowser;
+use kangentic_browser_sessions::lanes::design_browser::DesignBrowser;
 use kangentic_browser_sessions::registry::PaneUnregisterReason;
 use kangentic_git_worktrees::worktrees::Worktrees;
-use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_helpers::agent_spawn::StartServices;
+use kangentic_ipc_helpers::agents::agent_spawn::StartServices;
 use kangentic_ipc_helpers::app::ToolServer as _;
-use kangentic_ipc_helpers::session_file_delivery::{RemoveSessionFile, SessionFiles};
+use kangentic_ipc_helpers::files::session_file_delivery::{RemoveSessionFile, SessionFiles};
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_pty_sessions::manager::{DataTapHold, SessionManager, StartInput};
 use kangentic_pty_sessions::reports::launch::{LaunchReporter, PreflightFailure};
-use kangentic_remote_hosts::remote_host_service::EndSessions;
-use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, call};
+use kangentic_remote_hosts::hosting::remote_host_service::EndSessions;
 use kangentic_retrieval_index::remote_targets::collect_remote_targets;
+use kangentic_retrieval_index::worker::calls::{CallTimeout, RetrievalCalls, call};
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::conversation::indexer::OffTaskRun;
 use kangentic_retrieval_worker::worker::requests::RecordOffTaskAgentTurns;
@@ -49,7 +49,7 @@ use kangentic_shared_types::{
     ActivityState, AppConfigBrowserAutomation, LaunchStartPath, Number, OrUnknown, Session,
     SessionUsage, SpawnSessionInput, StoredCliTarget, Task,
 };
-use kangentic_transition_engine::session_paths::session_output_paths;
+use kangentic_transition_engine::sessions::session_paths::session_output_paths;
 use kangentic_transition_engine::transition_engine::{
     LaunchAgent as _, PulledFiles, ResumedConversation,
 };
@@ -692,7 +692,7 @@ pub mod gone {
 
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_ipc_session_handlers::app_thread::app_thread;
-    use kangentic_retrieval_index::calls::CallError;
+    use kangentic_retrieval_index::worker::calls::CallError;
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::Project;
     use serde_json::Value;

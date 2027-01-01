@@ -17,15 +17,15 @@ use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
 use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
-use kangentic_artifacts::builds::ArtifactBuilds;
+use kangentic_artifacts::canvas::motion_steps::{MotionStep, MotionStepMiss, StepMissReason};
+use kangentic_artifacts::delivery::builds::ArtifactBuilds;
+use kangentic_artifacts::delivery::notes_relay::{RelayOutcome, RelayedNotes};
 use kangentic_artifacts::design_kit::{KitLocks, PageKit};
 use kangentic_artifacts::files::local::LocalDisk;
-use kangentic_artifacts::motion_steps::{MotionStep, MotionStepMiss, StepMissReason};
-use kangentic_artifacts::notes_relay::{RelayOutcome, RelayedNotes};
 use kangentic_artifacts::originals::brought::OriginalInput;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::outside::{Machine, TaskLocks};
-use kangentic_artifacts::picture::{
+use kangentic_artifacts::pictures::picture::{
     DecodedPicture, PictureError, PictureJob, PictureThreads, PictureWork, RgbaPicture, Stop,
 };
 use kangentic_artifacts::pictures::talk::{PictureTarget, SelectorMiss};
@@ -39,7 +39,7 @@ use kangentic_artifacts::store::ArtifactFileInput;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_design_serve::{ServeFailure, ServeState, ServedBuild};
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};
-use kangentic_remote_hosts::host_transfer::{HostAccess, ProjectHosts};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, ProjectHosts};
 use kangentic_shared_types::{
     DesignGuideChange, LocalArtifact, LocalArtifactSummary, Number, Task, ViewerVersionRef,
 };

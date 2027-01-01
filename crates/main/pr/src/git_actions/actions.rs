@@ -10,11 +10,11 @@ use kangentic_analytics::analytics::handled_report::{
 use kangentic_app_access::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_diagnostics::project_log::carry_project_log;
+use kangentic_diagnostics::logs::project_log::carry_project_log;
 use kangentic_git_core::GitError;
-use kangentic_git_core::base_ref::is_option_shaped_ref;
-use kangentic_git_worktrees::git_queue::GitLockOptions;
-use kangentic_git_worktrees::work_state::GitWorkDetail;
+use kangentic_git_core::history::base_ref::is_option_shaped_ref;
+use kangentic_git_worktrees::git::git_queue::GitLockOptions;
+use kangentic_git_worktrees::state::work_state::GitWorkDetail;
 use kangentic_shared_domain::git::{create_pull_request_blocked_text, task_pr_head};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::find_live_command_terminal_session;

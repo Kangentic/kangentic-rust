@@ -13,12 +13,12 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SessionRepository, TaskRepository};
 use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
-use kangentic_remote_hosts::record_host::host_of_record;
+use kangentic_remote_hosts::hosting::record_host::host_of_record;
 use kangentic_shared_domain::sessions::{is_design_agent_session, is_workflow_agent_session};
 use kangentic_shared_types::{
     OrUnknown, Session, SessionRecord, SessionRecordStatus, SessionStatus, SuspendedBy,
 };
-use kangentic_transition_engine::session_lifecycle::{
+use kangentic_transition_engine::sessions::session_lifecycle::{
     BrowserHolds, QueuedFreshStartFate, SessionRows,
 };
 use kangentic_workflows::app::Databases;

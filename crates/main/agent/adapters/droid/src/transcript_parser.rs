@@ -2,7 +2,7 @@
 //!
 //! Only the lines of the type `message` are read. The file names no model, so no answer here has one.
 
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::conversation::*;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::json_view::{self, JsonView, RecordView};

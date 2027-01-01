@@ -8,15 +8,19 @@ use std::fmt;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentInfo, DetectOptions, DetectionServices,
 };
-use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, run_cli_print_summarize};
-use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, PromptVia, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_print::{
+    CliRuns, CliStart, PromptVia, RunCliPrintOptions,
+};
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTargets, is_plain_id_name, place_from_stored,
 };
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::prompt::auto_name::{
+    build_summarize_prompt, run_cli_print_summarize,
+};
 use kangentic_agent_launch::accounts::KeyFileAccountSupport;
 use kangentic_agent_launch::answer::run_cli_print_answer;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};

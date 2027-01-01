@@ -16,7 +16,7 @@ use std::time::Duration;
 use futures_util::FutureExt as _;
 use kangentic_activity_engine::{Engine, EngineOptions};
 use kangentic_activity_tracking::{Timers, TraceRecorder};
-use kangentic_agent_common::agent::cli_identity::CliIdentities;
+use kangentic_agent_common::agent::cli::cli_identity::CliIdentities;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;

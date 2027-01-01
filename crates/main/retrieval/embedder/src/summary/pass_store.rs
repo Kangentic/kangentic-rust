@@ -9,12 +9,12 @@ use jiff::tz::TimeZone;
 use kangentic_config::databases::ConnectionClosed;
 use kangentic_config::outside::{Later, SyncWorkTimer};
 use kangentic_database::write_transaction;
-use kangentic_retrieval_index::calls::{
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use kangentic_retrieval_index::store::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::write_budget::WorkClock;
+use kangentic_retrieval_index::worker::calls::{
     CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
 };
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::timed_slices::time_sync_work;
-use kangentic_retrieval_index::write_budget::WorkClock;
 use serde::{Deserialize, Serialize};
 
 use super::sources::{SummaryCandidate, read_summary_candidates};

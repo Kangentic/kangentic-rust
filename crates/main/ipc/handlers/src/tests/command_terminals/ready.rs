@@ -110,7 +110,7 @@ trait SpawnAsking {
 
 impl SpawnAsking for Rc<Bench> {
     fn spawn_asking(&self, app: &App, work: LocalBoxFuture<'static, ()>) {
-        use kangentic_workflows::agent_app::Background as _;
+        use kangentic_workflows::agent::agent_app::Background as _;
         self.spawn(asks_disk(&app.runtime, work));
         self.settle();
     }

@@ -7,7 +7,7 @@ use std::rc::{Rc, Weak};
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join};
-use kangentic_diagnostics::event_loop_lag::SpanRelay;
+use kangentic_diagnostics::lag::event_loop_lag::SpanRelay;
 use kangentic_remote_link::error::RemoteError;
 use tokio::sync::{oneshot, watch};
 

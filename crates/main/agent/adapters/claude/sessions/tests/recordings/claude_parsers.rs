@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
-use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptQuery;
+use kangentic_agent_claude::claude::transcript::transcript_locator::ClaudeTranscriptQuery;
 use kangentic_agent_claude_sessions::claude::history_view::*;
 use kangentic_agent_claude_sessions::claude::permission_rejection_transcript::report_rejected_prompt_tools;
 use kangentic_agent_claude_sessions::claude::queued_user_messages::*;

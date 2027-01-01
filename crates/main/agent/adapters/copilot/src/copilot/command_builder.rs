@@ -2,10 +2,10 @@
 
 use std::io;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, cli_path_for_target};
-use kangentic_agent_common::agent::directive_builders::DirectiveError;
-use kangentic_agent_common::agent::hook_utils::HookCommandError;
-use kangentic_agent_common::agent::wsl_hook_transport::prepare_wsl_hook_transport;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, cli_path_for_target};
+use kangentic_agent_common::agent::hooks::hook_utils::HookCommandError;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::prepare_wsl_hook_transport;
+use kangentic_agent_common::agent::prompt::directive_builders::DirectiveError;
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::hooks::{
     KangenticMcpServer, McpServerInput, background_shell_hint_command_for, kangentic_mcp_server,

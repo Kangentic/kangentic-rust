@@ -2,14 +2,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use kangentic_browser_sessions::app_windows::AppWindow;
-use kangentic_browser_sessions::pane_detach::{DetachPaneData, DetachPaneInput};
-use kangentic_browser_sessions::pane_driver::DriveRefusal;
-use kangentic_browser_sessions::pane_reasons::BrowserPaneReason;
+use kangentic_browser_sessions::drive::pane_driver::DriveRefusal;
+use kangentic_browser_sessions::drive::viewport::WindowAnchor;
+use kangentic_browser_sessions::host::app_windows::AppWindow;
+use kangentic_browser_sessions::pane::pane_detach::{DetachPaneData, DetachPaneInput};
+use kangentic_browser_sessions::pane::pane_reasons::BrowserPaneReason;
 use kangentic_browser_sessions::registry::{
     BrowserPaneEntry, BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
-use kangentic_browser_sessions::viewport::WindowAnchor;
 use kangentic_shared_domain::browser::{
     command_terminal_browser_owner, design_agent_browser_owner,
 };

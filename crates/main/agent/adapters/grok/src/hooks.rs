@@ -4,19 +4,19 @@ use std::io;
 use std::sync::LazyLock;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::directive_builders::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::hook_utils::{
+    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookCommandError, HookShell,
+};
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
+    WslHookCopyError, WslHookPaths, copy_wsl_hook_script_into, prepare_wsl_hook_transport,
+    wsl_hook_event_command,
+};
+use kangentic_agent_common::agent::prompt::directive_builders::{
     DirectiveError, PermissionWaitForToolRule, TypeWhenRule, append_permission_wait_for_tool,
     emit_only_when_detail_matches, extract_detail, extract_plan_mode, extract_tool,
     extract_tool_id, set_detail, set_type_when, set_type_when_detail_contains,
     set_type_when_detail_matches, set_wait_kind,
-};
-use kangentic_agent_common::agent::hook_utils::{
-    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookCommandError, HookShell,
-};
-use kangentic_agent_common::agent::wsl_hook_transport::{
-    WslHookCopyError, WslHookPaths, copy_wsl_hook_script_into, prepare_wsl_hook_transport,
-    wsl_hook_event_command,
 };
 use kangentic_agent_common::files::Files;
 use kangentic_agent_launch::hooks::{background_launch_directive, background_stop_directives};

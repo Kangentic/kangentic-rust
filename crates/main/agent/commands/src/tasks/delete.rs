@@ -4,12 +4,12 @@ use kangentic_shared_types::Task;
 use serde_json::json;
 
 use super::{not_found, task_named};
-use crate::background::start;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::running_work_guard::{
+use crate::sessions::background::start;
+use crate::tasks::running_work_guard::{
     RunningWorkTeardown, needs_running_work_check, refuse_running_work,
 };
 

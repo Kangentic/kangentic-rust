@@ -32,7 +32,7 @@ use kangentic_analytics::analytics::run_uptime::{PreviousRun, RunUptime};
 use kangentic_analytics::analytics::usage::{BackgroundFlagWriter, UsageAnalytics};
 use kangentic_analytics::outside::{self as analytics, Clock as _};
 use kangentic_browser_pane::{ProcessFailure, ProcessKind};
-use kangentic_browser_sessions::machine_state::{CpuSpeedLimits, WakeClock};
+use kangentic_browser_sessions::host::machine_state::{CpuSpeedLimits, WakeClock};
 use kangentic_config::config::atomic_write_json;
 use kangentic_config::databases::SoftDatabase;
 use kangentic_config::disk::LocalDisk;
@@ -40,10 +40,10 @@ use kangentic_config::outside::ShutdownState;
 use kangentic_crash_reports::{
     OWN_FOLDER, Place, ProgramName, Spool, is_crash, without_panic_words,
 };
-use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
-use kangentic_diagnostics::sqlite_busy::{
+use kangentic_diagnostics::lag::sqlite_busy::{
     PtyHostHeld, RetrievalWriteHolds, SQLITE_BUSY_LOOKBACK_MS, SQLITE_BUSY_REPORT_DELAY_MS,
 };
+use kangentic_diagnostics::memory::descriptor_table::{DescriptorTable, SystemDescriptors};
 use kangentic_error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, error_name_of,
 };

@@ -19,20 +19,20 @@ use kangentic_automations::{
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_ipc_handlers::board::AutomationReruns;
+use kangentic_ipc_helpers::agents::plan_exit_target::plan_exit_target_for;
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::automation_failures::report_automation_failures;
-use kangentic_ipc_helpers::automation_run_again::AutomationsAgain;
-use kangentic_ipc_helpers::plan_exit_target::plan_exit_target_for;
-use kangentic_ipc_helpers::task_profile::BoardProfileList;
+use kangentic_ipc_helpers::automations::automation_failures::report_automation_failures;
+use kangentic_ipc_helpers::automations::automation_run_again::AutomationsAgain;
+use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_sessions::events::{self, EventKind, Events, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{AutomationRunAgainResult, AutomationTrigger, Task};
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_workflows::ResumedSession;
 use kangentic_workflows::app::{Databases, Projects};
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 
 use super::spawns::LiveStarts;
 use crate::desk::Desk;

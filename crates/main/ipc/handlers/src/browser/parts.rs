@@ -6,27 +6,29 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_browser_pane::{PaneSystem, ProfileName};
-use kangentic_browser_sessions::agent_input::AgentInputSignal;
-use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
-use kangentic_browser_sessions::design_browser::DesignBrowser;
-use kangentic_browser_sessions::guest_stores::{
+use kangentic_browser_sessions::cookies::jar_seeder::JarSeeder;
+use kangentic_browser_sessions::cookies::jar_sweep::{SavedJars, project_partitions};
+use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::drive::viewport::Viewports;
+use kangentic_browser_sessions::lanes::LaneManager;
+use kangentic_browser_sessions::lanes::design_browser::DesignBrowser;
+use kangentic_browser_sessions::pane::annotation_drafts::AnnotationDrafts;
+use kangentic_browser_sessions::pane::pane_opener::{BrowserOverrides, PaneOpener, ServedBuild};
+use kangentic_browser_sessions::pane::pane_reasons::PaneReasons;
+use kangentic_browser_sessions::pane::pop_out::{PopOutWindows, relay_link_to_pop_out};
+use kangentic_browser_sessions::registry::guest_stores::{
     GuestCrashes, GuestId, ViewportOverride, ViewportOverrides,
 };
-use kangentic_browser_sessions::guests::Guests;
-use kangentic_browser_sessions::jar_seeder::JarSeeder;
-use kangentic_browser_sessions::jar_sweep::{SavedJars, project_partitions};
-use kangentic_browser_sessions::lanes::LaneManager;
-use kangentic_browser_sessions::pane_opener::{BrowserOverrides, PaneOpener, ServedBuild};
-use kangentic_browser_sessions::pane_reasons::PaneReasons;
-use kangentic_browser_sessions::pop_out::{PopOutWindows, relay_link_to_pop_out};
+use kangentic_browser_sessions::registry::guests::Guests;
+use kangentic_browser_sessions::registry::state_files::{
+    BrowserUrlStore, CommandTerminalBrowserStore,
+};
 use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason, RegisterSurface,
 };
-use kangentic_browser_sessions::state_files::{BrowserUrlStore, CommandTerminalBrowserStore};
-use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_config::config::{ConfigManager, Values};
 use kangentic_design_serve::{DesignServes, ServeState};
-use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_helpers::tasks::task_write_announce::SenderPage;
 use kangentic_shared_types::{
     BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState,
 };

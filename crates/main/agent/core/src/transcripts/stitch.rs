@@ -11,8 +11,8 @@ use indexmap::IndexMap;
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SessionRepository;
-use kangentic_diagnostics::event_loop_lag::time_sync_work;
-use kangentic_retrieval_index::connection::IndexDatabase;
+use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
+use kangentic_retrieval_index::store::connection::IndexDatabase;
 use kangentic_shared_types::{
     ConversationExtent, ConversationSessionMeta, SessionRecord, TranscriptEntry, TranscriptSource,
     TranscriptSystemSubtype, TranscriptUnavailableReason,

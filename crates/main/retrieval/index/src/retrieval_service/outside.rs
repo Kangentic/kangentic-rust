@@ -13,14 +13,14 @@ use kangentic_shared_types::{
     Number, SessionStatus,
 };
 
-use crate::answer_run::{AnswerRuns, OnUsage};
+use crate::answer::answer_run::{AnswerRuns, OnUsage};
 use crate::app::{Caught, KnownProjects, SearchSettings};
-use crate::calls::{CallError, RetrievalCalls};
-use crate::graph_facade::GraphService;
 use crate::remote_targets::RemoteExecutionAgents;
-use crate::retrieval_client::RetrievalEvents;
-use crate::retrieval_queries::RetrievalQueries;
+use crate::search::retrieval_queries::RetrievalQueries;
 use crate::types::Embedder;
+use crate::worker::calls::{CallError, RetrievalCalls};
+use crate::worker::graph_facade::GraphService;
+use crate::worker::retrieval_client::RetrievalEvents;
 
 /// A session, as far as the index needs it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

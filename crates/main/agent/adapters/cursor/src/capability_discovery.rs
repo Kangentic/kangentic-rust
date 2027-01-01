@@ -5,8 +5,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::cli_target::{CliRunError, CliTarget};
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_target::{CliRunError, CliTarget};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecOptions, ExecOutput};
 use kangentic_shared_domain::js;

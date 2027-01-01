@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use kangentic_browser_sessions::annotation_drafts::{
+use kangentic_browser_sessions::pane::annotation_drafts::{
     AnnotationDrafts, CAPTURE_PRUNE_GRACE, DraftDisk, LocalDisk, annotation_capture_path,
 };
 use serde_json::{Value, json};

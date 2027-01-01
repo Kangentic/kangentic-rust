@@ -6,25 +6,25 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use kangentic_agent_common::shared::abort_utils::AbortError;
-use kangentic_git_core::task_worktree_folder::{
+use kangentic_git_core::worktree::task_worktree_folder::{
     candidate_worktree_paths_for, legacy_auto_branch_name_for,
 };
-use kangentic_git_core::worktree_errors::is_project_folder_missing;
-use kangentic_git_worktrees::git_queue::GitWaitProgress;
-use kangentic_git_worktrees::remote_worktree::is_worktree_not_ours;
-use kangentic_ipc_helpers::task_git::SharedTask;
-use kangentic_ipc_helpers::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
+use kangentic_git_core::worktree::worktree_errors::is_project_folder_missing;
+use kangentic_git_worktrees::git::git_queue::GitWaitProgress;
+use kangentic_git_worktrees::git::remote_worktree::is_worktree_not_ours;
+use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
+use kangentic_ipc_helpers::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_helpers::worktrees::worktree_setup_error::WorktreeSetupError;
 use kangentic_shared_types::{
     Number, Swimlane, Task, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin,
     TaskUpdateInput, WorkflowState,
 };
-use kangentic_transition_engine::spawn_progress::{RunningJob, SpawnPhase};
+use kangentic_transition_engine::spawn::spawn_progress::{RunningJob, SpawnPhase};
 
 use super::outside::{EarlyLaunch, MoveStart, StartTold};
 use super::{Move, filled, short};
 use crate::app::Failure;
-use crate::launches::{TaskProject, is_abort, thrown};
+use crate::sessions::launches::{TaskProject, is_abort, thrown};
 
 /// `MoveSpawnPlan`
 pub(super) struct StartPlan {

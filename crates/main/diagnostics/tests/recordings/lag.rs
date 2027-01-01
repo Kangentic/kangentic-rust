@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use kangentic_agent_common::utility_process::event_loop_watchdog::SpanLabels as _;
 use kangentic_diagnostics::clock::MeasuringClock;
-use kangentic_diagnostics::event_loop_lag::{LagMonitor, LagRecord};
-use kangentic_diagnostics::round_trip_probe::{HostRoundTripStage, RoundTripProbe};
-use kangentic_diagnostics::span_layer::SpanTimingLayer;
+use kangentic_diagnostics::lag::event_loop_lag::{LagMonitor, LagRecord};
+use kangentic_diagnostics::lag::round_trip_probe::{HostRoundTripStage, RoundTripProbe};
+use kangentic_diagnostics::lag::span_layer::SpanTimingLayer;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -481,7 +481,7 @@ async fn a_probe_armed_again_leaves_no_timer_behind() {
 /// The parts that have no monitor of their own count on the one of the process.
 #[test]
 fn work_of_a_part_reaches_the_monitor_of_the_process() {
-    use kangentic_diagnostics::event_loop_lag::{is_timing_sync_work, record_sync_span};
+    use kangentic_diagnostics::lag::event_loop_lag::{is_timing_sync_work, record_sync_span};
 
     let heard = Arc::new(Mutex::new(Vec::new()));
     LagMonitor::global().relay_slow_sync_spans(Some(Arc::new({

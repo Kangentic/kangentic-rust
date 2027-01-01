@@ -11,8 +11,8 @@ use std::sync::Arc;
 use kangentic_agent_common::utility_process::off_main_cli::DescribeSpawnCaller;
 
 use crate::clock::{MeasuringClock, SystemMeasuringClock};
-use crate::event_loop_lag::LagMonitor;
-use crate::span_layer::APP_TARGET_PREFIX;
+use crate::lag::event_loop_lag::LagMonitor;
+use crate::lag::span_layer::APP_TARGET_PREFIX;
 
 const CALLER_FRAMES: usize = 3;
 /// Reading the stack is timed itself, under this label.

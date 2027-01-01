@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use indexmap::IndexMap;
 pub use kangentic_agent_core::transcripts::{ArchivedConversation, ArchivedPage};
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
 use kangentic_shared_types::{TranscriptEntry, TranscriptPageDirection};
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 use serde_json::Value;

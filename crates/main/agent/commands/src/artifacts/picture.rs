@@ -8,11 +8,11 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::{ArtifactScope, OneOffFiles};
 use kangentic_artifacts::artifacts::design_roles::routes_designs;
-use kangentic_artifacts::canvas_manifest_file::listed_boards;
-use kangentic_artifacts::canvas_sheet::with_canvas_sheet;
+use kangentic_artifacts::canvas::canvas_manifest_file::listed_boards;
+use kangentic_artifacts::canvas::canvas_sheet::with_canvas_sheet;
+use kangentic_artifacts::canvas::motion_steps::{MotionStep, motion_steps_of};
 use kangentic_artifacts::design_kit::without_unused_kit;
-use kangentic_artifacts::motion_steps::{MotionStep, motion_steps_of};
-use kangentic_artifacts::picture_size::PictureCrop;
+use kangentic_artifacts::pictures::picture_size::PictureCrop;
 use kangentic_artifacts::pictures::talk::PictureTarget;
 use kangentic_artifacts::pictures::{
     DrawError, DrawnPicture, LabeledFrame, PicturePurpose, ShownPicture, ShownPictureType,
@@ -21,7 +21,7 @@ use kangentic_artifacts::store::{
     ArtifactFileInput, Content, FileContent, LocalArtifactStore, check_version_files,
 };
 use kangentic_remote_hosts::disk::Disk;
-use kangentic_remote_hosts::host_transfer::{HostAccess, HostFileRead, read_host_bytes};
+use kangentic_remote_hosts::files::host_transfer::{HostAccess, HostFileRead, read_host_bytes};
 use kangentic_shared_content::artifacts::canvas_manifest::{
     CANVAS_MANIFEST_FILE, CanvasBoard, CanvasManifest, MAX_BOARD_TITLE_LENGTH, MAX_BOARD_WIDTH,
     MIN_BOARD_WIDTH, PAGE_ENTRY_FILE, is_safe_relative_file,

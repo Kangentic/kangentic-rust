@@ -14,11 +14,11 @@ use kangentic_pty_lifecycle::remote_sessions::{
 use kangentic_pty_lifecycle::spawn::start_error::{LiveRefusal, StartError};
 use kangentic_pty_sessions::events::{RemoteFileChunk, RemoteHookFile};
 use kangentic_pty_sessions::manager::{HearSessionId, RemoteRelay};
-use kangentic_remote_hosts::live_spawn_refusal::{
+use kangentic_remote_hosts::sessions::live_spawn_refusal::{
     LIVE_REFUSAL_POLL, LIVE_REFUSAL_WAIT, LiveRefusalHost, settle_live_refusal,
     sibling_host_removal,
 };
-use kangentic_remote_hosts::remote_session_relay::{
+use kangentic_remote_hosts::sessions::remote_session_relay::{
     FileChunkEvent, HookFileEvent, HookFolder, RemoteSessionRegistration, RemoteSessionRelay,
     TranscriptRequest, remote_transcript_source,
 };
@@ -172,15 +172,15 @@ mod tests {
     use base64::engine::general_purpose::STANDARD;
     use indexmap::IndexMap;
     use kangentic_agent_common::Platform;
-    use kangentic_agent_common::agent::cli_target::{SshCliPlace, SshRoot};
+    use kangentic_agent_common::agent::cli::cli_target::{SshCliPlace, SshRoot};
     use kangentic_agent_common::files::SystemFiles;
     use kangentic_pty_lifecycle::remote_sessions::TranscriptRequest as GivenTranscripts;
     use kangentic_remote_hosts::error::Result;
-    use kangentic_remote_hosts::remote_host_service::WatchFilesAnswer;
-    use kangentic_remote_hosts::remote_session_relay::{
+    use kangentic_remote_hosts::hosting::remote_host_service::WatchFilesAnswer;
+    use kangentic_remote_hosts::report::{ReportSource, Reporter};
+    use kangentic_remote_hosts::sessions::remote_session_relay::{
         RemoteSessionFiles, RemoteSessionRelayDeps, TranscriptParser,
     };
-    use kangentic_remote_hosts::report::{ReportSource, Reporter};
     use kangentic_remote_link::Later;
     use kangentic_remote_link::protocol::messages::{
         HostCommandRequest, HostCommandResult, HostFileSearch, HostFileWrite, HostWriteResult,
@@ -429,7 +429,7 @@ mod tests {
         bench.hook(protocol::HookFolder::Requests, &name("req"), "a question");
         assert_eq!(bench.text(&["project", "s", "status.json"]), "a status");
         let session = bench.path(&["project", "s"]);
-        let hooks = kangentic_agent_common::agent::wsl_hook_transport::wsl_hook_paths(
+        let hooks = kangentic_agent_common::agent::hooks::wsl_hook_transport::wsl_hook_paths(
             &session,
             Platform::current(),
         );

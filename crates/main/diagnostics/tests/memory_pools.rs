@@ -5,7 +5,7 @@
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use kangentic_diagnostics::memory_pools;
+use kangentic_diagnostics::memory::memory_pools;
 
 /// The room the allocator takes for a pool, which begins at a multiple of its size.
 const POOL: usize = 64 * 1024 * 1024;

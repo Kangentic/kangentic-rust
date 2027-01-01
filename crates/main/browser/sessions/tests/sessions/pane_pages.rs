@@ -14,16 +14,16 @@ use kangentic_browser_pane::{
     PaneEvent, PaneSetup, PaneSystem, PermissionKind, PermissionRequest, Place,
     ProcessFailureReason, ProcessKind, ProfileName, Rect, WindowHandle,
 };
-use kangentic_browser_sessions::downloads::DownloadWindow;
 use kangentic_browser_sessions::guest_page_script::guest_page_script;
-use kangentic_browser_sessions::guest_stores::ViewportSize;
-use kangentic_browser_sessions::guests::{Guest, GuestKind, GuestPage};
-use kangentic_browser_sessions::hidden_pages::{
+use kangentic_browser_sessions::lanes::hidden_pages::{
     HiddenPage, HiddenPageRequest, HiddenPageUse, HiddenPages,
 };
-use kangentic_browser_sessions::pane_page::{COMMAND_LIMIT, PaneApp, PanePage, own_page};
-use kangentic_browser_sessions::pane_pages::{HiddenPageHost, PageRequest, PaneHiddenPages};
-use kangentic_browser_sessions::side_buttons::{PageInput, Side, SidePress, hear_page_input};
+use kangentic_browser_sessions::pane::downloads::DownloadWindow;
+use kangentic_browser_sessions::pane::pane_page::{COMMAND_LIMIT, PaneApp, PanePage, own_page};
+use kangentic_browser_sessions::pane::pane_pages::{HiddenPageHost, PageRequest, PaneHiddenPages};
+use kangentic_browser_sessions::pane::side_buttons::{PageInput, Side, SidePress, hear_page_input};
+use kangentic_browser_sessions::registry::guest_stores::ViewportSize;
+use kangentic_browser_sessions::registry::guests::{Guest, GuestKind, GuestPage};
 use kangentic_shared_types::BrowserDownloadDoneState;
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep};

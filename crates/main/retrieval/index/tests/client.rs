@@ -17,14 +17,14 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_analytics::analytics::usage::FirstRunAfterUpdate;
 use kangentic_config::outside::Later;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
-use kangentic_retrieval_index::retrieval_client::{
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls};
+use kangentic_retrieval_index::worker::retrieval_client::{
     CHECKPOINT_HOLD_MAX, INTERACTIVE_TIMEOUT, READY_TIMEOUT, RetrievalApp, RetrievalClient,
     RetrievalClientParts, RetrievalEvent, RetrievalEvents, RetrievalWorkerEvent,
     RetrievalWorkerLauncher, RetrievalWorkerProcess, StartedRetrievalWorker, WaitBeforeWorker,
     WriteLockProbe, retrieval_policy_options,
 };
-use kangentic_retrieval_index::worker_messages::{ToWorkerMessage, write_hold_message_for};
+use kangentic_retrieval_index::worker::worker_messages::{ToWorkerMessage, write_hold_message_for};
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncWriteExt, DuplexStream};
 use tokio::runtime::Handle;

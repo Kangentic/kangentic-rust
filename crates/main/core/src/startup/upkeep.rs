@@ -8,17 +8,17 @@ use std::sync::Arc;
 
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_ipc_handlers::register_all::answers::OpenTaskWindows;
-use kangentic_ipc_handlers::session_metrics::SessionMetrics;
-use kangentic_ipc_handlers::sessions_in_app::AppUsageCaptures;
-use kangentic_ipc_handlers::task_detail_ownership::TaskDetails;
+use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
+use kangentic_ipc_handlers::sessions::sessions_in_app::AppUsageCaptures;
+use kangentic_ipc_handlers::tasks::task_detail_ownership::TaskDetails;
 use kangentic_ipc_task_handlers::mcp_server::McpServerMessages;
 use kangentic_ipc_task_handlers::metrics_snapshot_timer::{
     METRICS_SNAPSHOT, MetricsSnapshotParts, MetricsSnapshots,
 };
 use kangentic_ipc_task_handlers::monitor::MonitorMessages;
-use kangentic_ipc_task_handlers::project_paused_tasks::PausedTaskMessages;
+use kangentic_ipc_task_handlers::projects::project_paused_tasks::PausedTaskMessages;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
 use kangentic_pty_sessions::manager::SessionManager;
 

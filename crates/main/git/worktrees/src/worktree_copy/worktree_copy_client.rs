@@ -14,7 +14,7 @@ use kangentic_agent_common::utility_process::restart_policy::{
 };
 use kangentic_agent_common::utility_process::stderr_tail::StderrSource;
 use kangentic_git_core::error::PlainError;
-use kangentic_git_core::worktree_errors::WorktreeCopyLimitError;
+use kangentic_git_core::worktree::worktree_errors::WorktreeCopyLimitError;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 

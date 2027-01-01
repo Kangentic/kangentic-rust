@@ -2,15 +2,15 @@
 
 use std::fmt::Display;
 
-use kangentic_agent_mcp_http::register_project::RegistrationHosts as _;
+use kangentic_agent_mcp_http::request::register_project::RegistrationHosts as _;
 use kangentic_boards_import_script::{HostFolder, ScriptHosts as _};
 use kangentic_config::config::{HostTeamFile, HostTeamFiles as _, HostTeamRead, HostTeamWrite};
-use kangentic_git_worktrees::remote_worktree::WorktreeOwner;
+use kangentic_git_worktrees::git::remote_worktree::WorktreeOwner;
 use kangentic_git_worktrees::worktree_manager::{CreationOptions, WorktreeGitConfig};
-use kangentic_ipc_helpers::project_create::RemoteProjects as _;
-use kangentic_ipc_helpers::remote_command_terminals::TerminalHosts as _;
-use kangentic_remote_hosts::remote_launch::LaunchAgent;
-use kangentic_remote_hosts::ssh_host_admin::HostRows as _;
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::TerminalHosts as _;
+use kangentic_ipc_helpers::projects::project_create::RemoteProjects as _;
+use kangentic_remote_hosts::sessions::remote_launch::LaunchAgent;
+use kangentic_remote_hosts::ssh::ssh_host_admin::HostRows as _;
 use kangentic_shared_types::ProjectCreateInput;
 
 use super::*;

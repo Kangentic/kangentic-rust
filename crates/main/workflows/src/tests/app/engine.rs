@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use super::FakeApp;
 use super::launch::soon;
 use crate::WorkflowError;
-use crate::engine_app::{
+use crate::engine::engine_app::{
     ColumnLimits, ColumnRoom, CoreIntent, EngineCore, EventLoop, Fetches, PassInput, TaskStarts,
 };
 use crate::error::Result;

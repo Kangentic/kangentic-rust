@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_browser_sessions::lane_handoff::{HandoffHost, install_lane_handoff};
-use kangentic_browser_sessions::pane_opener::{
+use kangentic_browser_sessions::lanes::lane_handoff::{HandoffHost, install_lane_handoff};
+use kangentic_browser_sessions::pane::pane_opener::{
     BrowserOverrides, CurrentProject, OpenerHost, ServedBuild,
 };
 use kangentic_shared_domain::browser::{

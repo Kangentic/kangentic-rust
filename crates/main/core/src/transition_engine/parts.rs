@@ -8,14 +8,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use kangentic_accounts::config_changed::AccountsConfigChanges;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_automations::stop_script::StopScripts;
 use kangentic_boards_shared::outside::Http;
 use kangentic_design_serve::DesignServes;
-use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
+use kangentic_git_worktrees::create::spare_worktree::SpareWorktreePool;
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::WorktreeCopyClient;
-use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::{
     accounts, agent_commands, agents, analytics, artifacts, backlog, board, board_connections,
     clipboard, command_terminals, design_guide, dialogs, git_actions, git_diff, handoffs,
@@ -26,8 +26,8 @@ use kangentic_ipc_handlers::register_all::messages::{
 };
 use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
 use kangentic_ipc_handlers::register_all::{AppParts, Step, start_all};
-use kangentic_ipc_handlers::session_metrics::SessionMetrics;
-use kangentic_ipc_helpers::task_cleanup::removed_worktrees::RemovedWorktrees;
+use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
+use kangentic_ipc_helpers::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_ipc_session_handlers::shell_pane::ShellPaneMessages;
 use kangentic_ipc_session_handlers::system::settings::WantedMobileBridge;
 use kangentic_ipc_task_handlers::app::PageEvent;
@@ -36,12 +36,12 @@ use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_ipc_task_handlers::search::AnswerSessions;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pop_out::PopOutWindowManager;
-use kangentic_retrieval_index::retrieval_client::RetrievalClient;
+use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;
 use kangentic_shared_types::AppConfig;
 use kangentic_startup::running::outside::ToolServer as _;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_workflows::Workflows;
-use kangentic_workflows::agent_app::{Background as _, Settings as _};
+use kangentic_workflows::agent::agent_app::{Background as _, Settings as _};
 
 use super::board::BoardSide;
 use kangentic_boards_registry::sign_in_keep_alive::SignInKeepAlive;
@@ -791,8 +791,8 @@ impl AppParts for PartsOfCore {
 
 #[cfg(test)]
 pub mod for_tests {
-    use kangentic_ipc_handlers::ipc_context::Registration;
-    use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
+    use kangentic_ipc_handlers::register_all::ipc_context::Registration;
+    use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
     use kangentic_run_guard::RunGuard;
 
     use super::*;

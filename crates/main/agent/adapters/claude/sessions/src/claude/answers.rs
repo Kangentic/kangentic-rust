@@ -8,19 +8,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use kangentic_agent_claude::Machine;
-use kangentic_agent_common::agent::answer_session::stdin_json_session::{
-    StdinJsonSessionOptions, open_stdin_json_session,
-};
-use kangentic_agent_common::agent::answer_session::{self, AnswerSession};
-use kangentic_agent_common::agent::auto_name::{
-    SUMMARIZE_JSON_OUTPUT_BUDGET, build_summarize_prompt, run_cli_print_summarize,
-};
-use kangentic_agent_common::agent::cli_print::{
+use kangentic_agent_common::agent::cli::cli_print::{
     CliPrintError, CliRuns, CliStart, RunCliPrintOptions,
 };
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliRunError, CliTarget, CliTargets, RunVariables, cli_path_for_target,
     parse_wsl_cli_path,
+};
+use kangentic_agent_common::agent::prompt::answer_session::stdin_json_session::{
+    StdinJsonSessionOptions, open_stdin_json_session,
+};
+use kangentic_agent_common::agent::prompt::answer_session::{self, AnswerSession};
+use kangentic_agent_common::agent::prompt::auto_name::{
+    SUMMARIZE_JSON_OUTPUT_BUDGET, build_summarize_prompt, run_cli_print_summarize,
 };
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_launch::answer::*;

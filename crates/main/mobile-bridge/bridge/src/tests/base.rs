@@ -9,7 +9,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_error_reporting::handled_error_copy::ErrorCode;
 use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure};
-use kangentic_retrieval_index::calls::{CallError, WorkerFailure};
+use kangentic_retrieval_index::worker::calls::{CallError, WorkerFailure};
 use serde::Deserialize;
 
 use crate::prompt_options_probe::{GridSize, extract_numbered_options, extract_prompt_options};

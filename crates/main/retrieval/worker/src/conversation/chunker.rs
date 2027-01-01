@@ -6,7 +6,7 @@
 use std::sync::LazyLock;
 
 use indexmap::IndexMap;
-use kangentic_retrieval_index::query_text::estimate_tokens;
+use kangentic_retrieval_index::search::query_text::estimate_tokens;
 use kangentic_retrieval_index::types::ChunkInput;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_escapes;

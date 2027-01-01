@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use kangentic_activity_tracking::DebugSnapshots;
 use kangentic_shared_types::ActivityStatsSnapshot;
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use tokio::sync::watch;
 
 #[cfg(test)]

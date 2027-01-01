@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use kangentic_agent_claude::claude::transcript_parser::locate_claude_transcript_file;
+use kangentic_agent_claude::claude::transcript::transcript_parser::locate_claude_transcript_file;
 use kangentic_db_repositories::{SessionRepository, SwimlaneRepository, TaskRepository};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{DevSeedLargeConversationResult, Number};

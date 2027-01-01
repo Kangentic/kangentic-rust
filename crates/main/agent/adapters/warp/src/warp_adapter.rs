@@ -7,10 +7,10 @@ use std::fmt;
 use std::io;
 use std::sync::{Arc, LazyLock};
 
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentInfo, DetectOptions, DetectionServices,
 };
-use kangentic_agent_common::agent::cli_target::{CliTarget, cli_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, cli_path_for_target};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::accounts::KeyFileAccountSupport;

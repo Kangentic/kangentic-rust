@@ -2,7 +2,7 @@
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
-use kangentic_diagnostics::append_queue::ROTATED_FILE_SUFFIX;
+use kangentic_diagnostics::logs::append_queue::ROTATED_FILE_SUFFIX;
 use kangentic_shared_domain::js;
 use serde_json::Value;
 

@@ -10,13 +10,13 @@ use kangentic_agent_adapters_shared::opencode_goose::store::{
     AgentDatabases, StoreAccess, untimed,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, CliTargets, WslShellSpec, WslTags,
 };
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::prompt::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::wsl_distro::{
     NetworkingMode, WslDistroFacts, WslDistros, WslExec,
 };
@@ -309,7 +309,7 @@ pub fn distro_target(linux_cli_path: &str) -> CliTarget {
         env: indexmap::IndexMap::new(),
         networking_mode: NetworkingMode::Nat,
     };
-    let place = kangentic_agent_common::agent::cli_target::WslCliPlace {
+    let place = kangentic_agent_common::agent::cli::cli_target::WslCliPlace {
         distro: "Ubuntu".to_owned(),
         facts,
         linux_cli_path: None,

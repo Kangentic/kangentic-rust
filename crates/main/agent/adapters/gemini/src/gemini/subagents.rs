@@ -4,7 +4,7 @@ use std::ops::ControlFlow;
 
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::conversation::stream_jsonl_records;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;

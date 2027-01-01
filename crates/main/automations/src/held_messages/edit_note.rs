@@ -7,7 +7,7 @@ use kangentic_shared_types::{SessionRecordStatus, SessionStatus, SwimlaneRole, T
 
 use super::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use crate::app::{Failure, InjectionOutcome};
-use crate::turn_app::TaskAgentState;
+use crate::turn_end::turn_app::TaskAgentState;
 use crate::turn_end::{BackgroundPaste, PasteSource, short};
 
 impl HeldMessages {

@@ -14,7 +14,7 @@ use super::{FakeApp, Log, name_key};
 use crate::WorkflowError;
 use crate::app::Sessions;
 use crate::error::Result;
-use crate::service_app::{
+use crate::service::service_app::{
     Held, PauseOutcome, PlannedAgents, PlannedOverrides, Selectors, TaskAgents, TaskRemovals,
 };
 

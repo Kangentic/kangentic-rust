@@ -24,7 +24,7 @@ use kangentic_shared_content::automations::manifest::{
 use kangentic_shared_types::{
     AutomationTrigger, ColumnAutomation, SessionResumer, Swimlane, Task, TaskMoveRecordOrigin,
 };
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 use kangentic_workflows::{
     RecoveryTarget, StepOutcome, StepPlace, WorkflowStepResult, needs_owner_question,
     no_changes_reason,
@@ -41,14 +41,14 @@ use super::{
     AGENT_REPLY_TIMEOUT_MS, ColumnStopJudgment, NEEDS_A_PERSON_CHECK_ID, NEEDS_A_PERSON_CONDITION,
     RecapKind, StoppedTurn, TurnOfSession, short,
 };
-use crate::abort::{AbortController, AbortSignal};
 use crate::app::Failure;
-use crate::condition_check::ConditionCheckOutcome;
-use crate::condition_prompt::ConditionPromptRow;
-use crate::row_guards::{
+use crate::conditions::condition_check::ConditionCheckOutcome;
+use crate::conditions::condition_prompt::ConditionPromptRow;
+use crate::runner::abort::{AbortController, AbortSignal};
+use crate::runner::row_guards::{
     filled, frequency_limit_reason, has_final_line, held_for_owner, row_matches_task_filter,
 };
-use crate::turn_app::{TurnCompletion, TurnWait};
+use crate::turn_end::turn_app::{TurnCompletion, TurnWait};
 
 /// `CARRIED_IN_TURN_REASON`
 pub const CARRIED_IN_TURN_REASON: &str =

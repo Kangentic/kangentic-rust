@@ -33,29 +33,31 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_claude::Machine;
 use kangentic_agent_claude::claude::accounts::ClaudeAccounts;
 use kangentic_agent_claude::claude::artifact_publishing::ClaudeArtifactPublishing;
-use kangentic_agent_claude::claude::background_sessions::*;
-use kangentic_agent_claude::claude::background_shell_transcript::ClaudeShellNotifications;
-use kangentic_agent_claude::claude::background_task_output::resolve_background_task_output_file;
-use kangentic_agent_claude::claude::browser_servers::ClaudeBrowserServers;
-use kangentic_agent_claude::claude::claude_json_lock::{ClaudeJsonLock, ClaudeJsonLockError};
-use kangentic_agent_claude::claude::cli_run::ClaudeCli;
-use kangentic_agent_claude::claude::hook_manager::remove_hooks;
+use kangentic_agent_claude::claude::background::background_sessions::*;
+use kangentic_agent_claude::claude::background::background_shell_transcript::ClaudeShellNotifications;
+use kangentic_agent_claude::claude::background::background_task_output::resolve_background_task_output_file;
+use kangentic_agent_claude::claude::launch::browser_servers::ClaudeBrowserServers;
+use kangentic_agent_claude::claude::launch::claude_json_lock::{
+    ClaudeJsonLock, ClaudeJsonLockError,
+};
+use kangentic_agent_claude::claude::launch::cli_run::ClaudeCli;
+use kangentic_agent_claude::claude::launch::hook_manager::remove_hooks;
+use kangentic_agent_claude::claude::launch::safe_mode::ClaudeCliVersions;
 use kangentic_agent_claude::claude::model_display_name::to_claude_model_argument;
-use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
-use kangentic_agent_claude::claude::subagent_usage_parser::*;
-use kangentic_agent_claude::claude::transcript_locator::{
+use kangentic_agent_claude::claude::transcript::subagent_usage_parser::*;
+use kangentic_agent_claude::claude::transcript::transcript_locator::{
     ClaudeTranscriptLocator, ClaudeTranscriptQuery,
 };
-use kangentic_agent_claude::claude::transcript_parser::{
+use kangentic_agent_claude::claude::transcript::transcript_parser::{
     ClaudeTranscripts, locate_claude_transcript_file,
 };
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{
+use kangentic_agent_common::agent::cli::agent_detector::{
     AgentDetector, AgentInfo, DetectOptions, DetectionServices,
 };
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, place_from_stored};
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_agent_launch::accounts::FolderAccountSupport;
 use kangentic_agent_launch::conversation::{

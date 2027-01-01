@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 use kangentic_git_worktrees::Worktrees;
-pub use kangentic_git_worktrees::git_remotes::GitRemote;
+pub use kangentic_git_worktrees::git::git_remotes::GitRemote;
 
 /// `git-remotes.ts`, as far as pull requests need it. [`Worktrees`] is the one of the app.
 pub trait Remotes: Send + Sync {

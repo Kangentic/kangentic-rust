@@ -12,13 +12,15 @@ use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_git_worktrees::Worktrees;
-use kangentic_git_worktrees::git_queue::GitLockOptions;
-use kangentic_ipc_helpers::agent_spawn::{AgentSpawns, SpawnRequest};
-use kangentic_ipc_helpers::project_create::AppUsageCounts;
-use kangentic_ipc_helpers::task_cleanup::{CleanupOptions, ProjectOfTask};
-use kangentic_ipc_helpers::task_delete::{TaskDeletion, WorkflowNews};
-use kangentic_ipc_helpers::task_git::outside::OnProgress;
-use kangentic_ipc_helpers::task_git::{CheckoutOptions, EnsureOptions, SharedTask, TaskGit};
+use kangentic_git_worktrees::git::git_queue::GitLockOptions;
+use kangentic_ipc_helpers::agents::agent_spawn::{AgentSpawns, SpawnRequest};
+use kangentic_ipc_helpers::cleanup::task_cleanup::{CleanupOptions, ProjectOfTask};
+use kangentic_ipc_helpers::cleanup::task_delete::{TaskDeletion, WorkflowNews};
+use kangentic_ipc_helpers::projects::project_create::AppUsageCounts;
+use kangentic_ipc_helpers::worktrees::task_git::outside::OnProgress;
+use kangentic_ipc_helpers::worktrees::task_git::{
+    CheckoutOptions, EnsureOptions, SharedTask, TaskGit,
+};
 use kangentic_pr::linking::{LinkPrOptions, PrLinks};
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_pty_sessions::manager::SessionManager;
@@ -27,7 +29,7 @@ use kangentic_shared_types::{
     ActivityState, ResolveIssueLinkResult, Task, TaskArtifact, TaskArtifactSource,
     TaskBulkDeleteProgress,
 };
-use kangentic_workflows::service_app::TaskRemovals;
+use kangentic_workflows::service::service_app::TaskRemovals;
 use kangentic_workflows::{ReopenRecord, WorkflowMove, Workflows};
 use rusqlite::Connection;
 

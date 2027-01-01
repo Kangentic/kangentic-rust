@@ -11,47 +11,53 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
-use kangentic_agent_mcp_http::artifact_tools::{self, ArtifactTools};
-use kangentic_agent_mcp_http::browser_capture_file::{CaptureCaller, CaptureParts, Captures};
-use kangentic_agent_mcp_http::browser_tools::{self, BrowserToolParts, BrowserTools, PageHistory};
-use kangentic_agent_mcp_http::caller_task::{
+use kangentic_agent_mcp_http::reports::ToolCaller;
+use kangentic_agent_mcp_http::request::caller_task::{
     CallerSessions, caller_browser_owner, resolve_caller_task_id, resolve_mcp_caller,
 };
-use kangentic_agent_mcp_http::caller_url::{is_answer_caller, workflow_id_of_caller};
-use kangentic_agent_mcp_http::diagnostics_tools::{self, Diagnostics};
-use kangentic_agent_mcp_http::handler_helpers::TaskCounter;
-use kangentic_agent_mcp_http::register_project::Registrations;
-use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::search_tools::{self, SearchTools};
+use kangentic_agent_mcp_http::request::caller_url::{is_answer_caller, workflow_id_of_caller};
+use kangentic_agent_mcp_http::request::handler_helpers::TaskCounter;
+use kangentic_agent_mcp_http::request::register_project::Registrations;
+use kangentic_agent_mcp_http::request::tool_call_logging::{
+    ToolArgumentNotices, log_mcp_tool_arguments,
+};
 use kangentic_agent_mcp_http::server_instructions::{
     BrowserInstructions, build_server_instructions,
 };
-use kangentic_agent_mcp_http::session_send::{SendLimits, SessionSends};
-use kangentic_agent_mcp_http::spawn_override_validation::AgentInventory;
-use kangentic_agent_mcp_http::steering_tools::{self, SteeringTools};
-use kangentic_agent_mcp_http::task_tools::{self, TaskTools};
-use kangentic_agent_mcp_http::tool_call_logging::{ToolArgumentNotices, log_mcp_tool_arguments};
-use kangentic_agent_mcp_http::{
-    RequestResolver, ToolError, ToolReports, Toolbox, automation_tools, background_shell_tools,
-    profile_tools, project_tools, prompt_tools, session_tools, shell_pane_tools, turn_wait_tools,
-    usage_tools, workflow_tools,
+use kangentic_agent_mcp_http::tools::artifact_tools::{self, ArtifactTools};
+use kangentic_agent_mcp_http::tools::browser_capture_file::{
+    CaptureCaller, CaptureParts, Captures,
 };
+use kangentic_agent_mcp_http::tools::browser_tools::{
+    self, BrowserToolParts, BrowserTools, PageHistory,
+};
+use kangentic_agent_mcp_http::tools::diagnostics_tools::{self, Diagnostics};
+use kangentic_agent_mcp_http::tools::search_tools::{self, SearchTools};
+use kangentic_agent_mcp_http::tools::session_send::{SendLimits, SessionSends};
+use kangentic_agent_mcp_http::tools::spawn_override_validation::AgentInventory;
+use kangentic_agent_mcp_http::tools::steering_tools::{self, SteeringTools};
+use kangentic_agent_mcp_http::tools::task_tools::{self, TaskTools};
+use kangentic_agent_mcp_http::tools::{
+    automation_tools, background_shell_tools, profile_tools, project_tools, prompt_tools,
+    session_tools, shell_pane_tools, turn_wait_tools, usage_tools, workflow_tools,
+};
+use kangentic_agent_mcp_http::{RequestResolver, ToolError, ToolReports, Toolbox};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ChokepointDetails;
 use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
 use kangentic_artifacts::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
-use kangentic_artifacts::browser::AgentBrowser;
+use kangentic_artifacts::page::browser::AgentBrowser;
 use kangentic_browser_cdp::{DriveTier, ShotFiles};
-use kangentic_browser_sessions::engine::BrowserEngine;
-use kangentic_browser_sessions::pane_detach::PaneDetacher;
-use kangentic_browser_sessions::pane_driver::PaneDriver;
-use kangentic_browser_sessions::pane_opener::{PaneCaller, PaneOpener};
+use kangentic_browser_sessions::drive::engine::BrowserEngine;
+use kangentic_browser_sessions::drive::pane_driver::PaneDriver;
+use kangentic_browser_sessions::drive::throttle::Throttles;
+use kangentic_browser_sessions::drive::viewport::Viewports;
+use kangentic_browser_sessions::pane::pane_detach::PaneDetacher;
+use kangentic_browser_sessions::pane::pane_opener::{PaneCaller, PaneOpener};
 use kangentic_browser_sessions::registry::PaneRegistry;
-use kangentic_browser_sessions::throttle::Throttles;
-use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_error_reporting::handled_error_copy::ErrorCode;
 use kangentic_mcp_server::{Caller, ToolHost, Tools};
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use serde_json::Value;
 use tokio::runtime::Handle;

@@ -18,7 +18,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_config::config::Values as SettingValues;
-use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
+use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Project, ProjectCreateInput, ProjectOpenByPathOverrides, ProjectSearchEntriesInput,
@@ -34,16 +34,16 @@ use super::fake_disk::FakeDisk;
 use super::terminals::FakeAgents;
 use super::world::{FakeApp, World, project};
 use crate::app::{Failure, FixedTags, McpConnection, Reports, ToolServer};
-use crate::project_create::{
+use crate::projects::project_create::{
     FirstDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, ProjectOverrides,
     RemoteProjects, UsageCounts, find_project_at_path, last_project_agent_defaults,
     last_project_overrides, resolve_default_agent,
 };
-use crate::project_entry_search::{
+use crate::projects::project_entry_search::{
     EntrySearchParts, FolderEntries, GitAnswer, OffMainGit, ProjectEntrySearch, WorkspaceFolders,
     WorkspaceGit,
 };
-use crate::project_folder_removal::{
+use crate::projects::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemoval, ProjectFolderRemover, ProjectFolders, SentReports,
 };
 use kangentic_port_fixtures::Log;

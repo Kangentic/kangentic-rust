@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use kangentic_agent_common::agent::npm_shim_target::BatchShimGiveUpDetail;
+use kangentic_agent_common::agent::cli::npm_shim_target::BatchShimGiveUpDetail;
 use kangentic_agent_common::files::Files;
 use kangentic_shared_types::StartBlockedReason;
 use regex::Regex;

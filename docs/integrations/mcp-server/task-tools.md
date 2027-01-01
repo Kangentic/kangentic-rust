@@ -4,24 +4,24 @@ title: Task tools
 description: "Parameters and guards for creating, updating, moving, reordering, deleting and PR-linking board tasks over MCP: kangentic_create_task's call-time override validation, cross-project routing check, branch conflict guard and 500-task cap, update_task description edits, move_task slots and message hand-off, and the guard that refuses an agent's teardown of another task's running work, or asks the owner first when it only resets the task."
 tags: [mcp, tasks, create, move]
 sources:
-  - resource: crates/main/agent/mcp-http/src/task_tools.rs
-  - resource: crates/main/agent/mcp-http/src/spawn_override_validation.rs
-  - resource: crates/main/agent/mcp-http/src/project_mention.rs
-  - resource: crates/main/agent/mcp-http/src/handler_helpers.rs
+  - resource: crates/main/agent/mcp-http/src/tools/task_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/spawn_override_validation.rs
+  - resource: crates/main/agent/mcp-http/src/request/project_mention.rs
+  - resource: crates/main/agent/mcp-http/src/request/handler_helpers.rs
   - resource: crates/main/agent/commands/src/tasks.rs
   - resource: crates/main/agent/commands/src/tasks/update.rs
   - resource: crates/main/agent/commands/src/tasks/moves.rs
-  - resource: crates/main/agent/commands/src/task_edit_note.rs
+  - resource: crates/main/agent/commands/src/tasks/task_edit_note.rs
   - resource: crates/main/automations/src/held_messages/edit_note.rs
-  - resource: crates/main/agent/commands/src/running_work_guard.rs
+  - resource: crates/main/agent/commands/src/tasks/running_work_guard.rs
   - resource: crates/main/agent/launch/src/running_work/approval.rs
   - resource: crates/main/agent/launch/src/running_work/judge.rs
-  - resource: crates/main/ipc/helpers/src/task_running_work.rs
-  - resource: crates/main/git/core/src/worktree_head.rs
+  - resource: crates/main/ipc/helpers/src/tasks/task_running_work.rs
+  - resource: crates/main/git/core/src/worktree/worktree_head.rs
   - resource: crates/main/agent/core/src/project_context.rs
   - resource: crates/main/agent/commands/src/context.rs
-  - resource: crates/main/agent/mcp-http/src/label_priority_schema.rs
-  - resource: crates/main/agent/commands/src/task_ordering.rs
+  - resource: crates/main/agent/mcp-http/src/tools/label_priority_schema.rs
+  - resource: crates/main/agent/commands/src/tasks/task_ordering.rs
   - resource: crates/main/agent/commands/src/lib.rs
   - resource: crates/shared/domain/src/git/readiness_note.rs
 ---
@@ -86,7 +86,7 @@ Only the fields present on the call are checked, so a later labels-only update n
 
 **Cross-project routing check:** when `project` is omitted (so the task defaults to the active project) but the title or description names a *different* registered project, the task is still created and the response gets one more line. For a create into To Do, the line names the project and the [kangentic_move_task_to_project](project-tools.md#kangentic_move_task_to_project) call that relocates the task, so a wrong guess costs one small call instead of a resend of the whole create. Only a weak hit reaches the line for the other two destinations, since a strong one is refused (below). A weak hit on a backlog create names `kangentic_delete_backlog_item` and a re-create with `project` set. On another board column it says to move the task to To Do with `kangentic_move_task`, then call the relocation. A hit inside a targeting phrase ("on X's board", "X's backlog", "the X to do", "in the X board", "add it to X", "create a task in X") is strong and reads `[Routing check]`. So is any title hit of an identifier-like name ("orbit-api"), and a title hit of an ordinary-word name ("Garden") inside a targeting phrase or the bare "in X". A bare mention ("ported from X", "see X PR 12", or "Garden party invites" as a title) names a source or is plain prose, and reads `[Routing note]`. A placing verb ("add", "put", "move", "create") counts only within its own sentence, and "in X" after one counts only when the verb places a task, card, item, ticket, bug or issue: "add the helper in X" names where code lives. One case still refuses. A strong hit on a create headed for the Backlog or a board column other than To Do creates nothing. The move tool takes To Do tasks only, no tool moves a backlog item across projects, and such a column may start an agent. That refusal consumes no rate-limit slot. Re-run with `project: "<that project>"` to file it there, or with `project: "<active project>"` to confirm the active project. Both the refusal and the flag give the `project` or `targetProject` argument as the project's full registered name, quoted and escaped, so it can be pasted back as is. An explicit `project` skips the check.
 
-A name counts only where a person would read it as the project. Fenced code, inline code spans, URLs and tokens holding a `/` or `\` are skipped. The name must be a standalone token, so it does not match inside a hyphenated, dotted, slashed or `@`-prefixed identifier: a project named "Garden" does not match `no-garden-rules.md`, `docs/Garden/notes` or `garden.json`, while a sentence-final "Garden." and "Garden's board" do. A name made only of capitalized ordinary words ("Garden", "Field Notes", accented letters included) matches in its own case only, since the lowercase word is everyday prose. Any other name (a lowercase slug, camelCase, ALLCAPS, or one with a digit, hyphen or dot) matches in any case. A letter on either side, accented or not, makes the hit part of a longer word. Names shorter than three characters are never matched. The rules live in `crates/main/agent/mcp-http/src/project_mention.rs`.
+A name counts only where a person would read it as the project. Fenced code, inline code spans, URLs and tokens holding a `/` or `\` are skipped. The name must be a standalone token, so it does not match inside a hyphenated, dotted, slashed or `@`-prefixed identifier: a project named "Garden" does not match `no-garden-rules.md`, `docs/Garden/notes` or `garden.json`, while a sentence-final "Garden." and "Garden's board" do. A name made only of capitalized ordinary words ("Garden", "Field Notes", accented letters included) matches in its own case only, since the lowercase word is everyday prose. Any other name (a lowercase slug, camelCase, ALLCAPS, or one with a digit, hyphen or dot) matches in any case. A letter on either side, accented or not, makes the hit part of a longer word. Names shorter than three characters are never matched. The rules live in `crates/main/agent/mcp-http/src/request/project_mention.rs`.
 
 Runaway-loop safeguard: a single Kangentic launch can create at most 500 tasks via this tool (a high internal circuit breaker against a misbehaving agent, shared across board and backlog, not a user-tunable setting). Hitting it returns a clear error and creates nothing; the accumulated count resets when Kangentic restarts.
 

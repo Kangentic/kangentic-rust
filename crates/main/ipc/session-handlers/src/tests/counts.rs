@@ -9,7 +9,7 @@ use kangentic_analytics::analytics::usage::{
     AnalyticsFeature, FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
 };
 use kangentic_analytics::outside::{Platform, SystemClock, SystemFiles};
-use kangentic_ipc_helpers::project_create::AppUsageCounts;
+use kangentic_ipc_helpers::projects::project_create::AppUsageCounts;
 use serde_json::{Value, json};
 
 use crate::sessions::parts::SessionCounts;

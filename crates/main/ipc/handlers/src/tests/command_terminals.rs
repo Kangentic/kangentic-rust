@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::session_move::RestartOutcome;
+use kangentic_accounts::moves::session_move::RestartOutcome;
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -18,21 +18,21 @@ use kangentic_agent_launch::plan_approval::PlanApprovalSpawns;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_i18n::Locale;
 use kangentic_ipc_helpers::app::AgentSessionReport;
-use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerminals;
-use kangentic_ipc_helpers::command_terminal_browser::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::EndedCommandTerminals;
+use kangentic_ipc_helpers::command_terminals::command_terminal_browser::{
     CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, TerminalStarts,
 };
-use kangentic_ipc_helpers::command_terminal_history::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::{
     CommandTerminalHistory, CommandTerminalHistoryParts,
 };
-use kangentic_ipc_helpers::remote_command_terminals::{
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::{
     RemoteCommandTerminalParts, RemoteCommandTerminals,
 };
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
-use kangentic_remote_hosts::program_update::Restartability;
+use kangentic_remote_hosts::hosting::program_update::Restartability;
 use kangentic_shared_domain::pty::PTY_HOST_LOST_EXIT_CODE;
 use kangentic_shared_types::{SpawnSessionInputRestoredGrid, SpawnTransientSessionInput, ipc};
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
@@ -508,7 +508,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
                 TerminalRestartEnd::Deferred => json!("deferred"),
                 TerminalRestartEnd::Failed => json!("failed"),
                 TerminalRestartEnd::Ended(ended) => {
-                    use kangentic_ipc_helpers::program_update_sessions::EndedRestart;
+                    use kangentic_ipc_helpers::agents::program_update_sessions::EndedRestart;
                     let account_id = ended.account_id();
                     *app.ended.borrow_mut() = Some(ended);
                     json!({ "accountId": account_id })
@@ -516,7 +516,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             }
         }
         "give-up" => {
-            use kangentic_ipc_helpers::program_update_sessions::EndedRestart;
+            use kangentic_ipc_helpers::agents::program_update_sessions::EndedRestart;
             app.ended.borrow().as_ref().unwrap().give_up();
             return Answer::Nothing;
         }
@@ -711,7 +711,7 @@ fn a_conversation_that_moved_where_nobody_can_look_starts_no_terminal_and_can_be
 // runs-here: every agent, terminal and host is a fake that writes down what it was asked.
 #[test]
 fn a_terminal_that_an_update_ended_starts_again_on_the_login_that_is_named() {
-    use kangentic_ipc_helpers::program_update_sessions::EndedRestart;
+    use kangentic_ipc_helpers::agents::program_update_sessions::EndedRestart;
 
     let (world, _) = case_with("command-terminal-restarts", |step| {
         step[0] == "end-for-restart"

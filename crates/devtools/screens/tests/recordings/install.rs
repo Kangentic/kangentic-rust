@@ -20,7 +20,7 @@ use kangentic_devtools::terminal::trace::{
 use kangentic_devtools_screens::install::{
     Bridge, Devtools, DevtoolsContext, Launch, Machinery, TerminalRecorders, TerminalTrace,
 };
-use kangentic_diagnostics::append_queue::AppendQueue;
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};

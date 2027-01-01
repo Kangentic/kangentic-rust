@@ -7,13 +7,13 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::renderer_classification::BROWSER_GUEST_RENDERER_NAME;
 use kangentic_browser_pane::{PopupRequest, ProcessFailure};
 use kangentic_browser_pane_link::window_of_page;
-use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
-use kangentic_browser_sessions::downloads::DownloadDisk;
-use kangentic_browser_sessions::pane_pages::{HiddenPageHost, HiddenPlace};
-use kangentic_browser_sessions::state_files::StateFiles;
+use kangentic_browser_sessions::pane::annotation_drafts::AnnotationDrafts;
+use kangentic_browser_sessions::pane::downloads::DownloadDisk;
+use kangentic_browser_sessions::pane::pane_pages::{HiddenPageHost, HiddenPlace};
+use kangentic_browser_sessions::registry::state_files::StateFiles;
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::task_cleanup::outside::DraftRemoval;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::DraftRemoval;
 use kangentic_startup::files::{JsonFiles, WriteOptions};
 use serde_json::Value;
 

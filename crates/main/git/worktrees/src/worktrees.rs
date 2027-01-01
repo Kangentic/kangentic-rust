@@ -5,25 +5,25 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_print::parse_json_line;
+use kangentic_agent_common::agent::cli::cli_print::parse_json_line;
 use kangentic_agent_common::telemetry::Telemetry;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_diagnostics::project_log::carry_project_log_into;
+use kangentic_diagnostics::logs::project_log::carry_project_log_into;
 use kangentic_git_core::{Git, GitError};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Task;
 use serde_json::{Map, Value};
 
+use crate::create::run_init_script::RunningScripts;
+use crate::create::worktree_creation_registry::CreationRegistry;
 use crate::disk::{DiskError, WorktreeDisk};
-use crate::git_queue::GitQueues;
-use crate::git_remotes::RemotesCache;
-use crate::local_only_commits::PullRequests;
-use crate::remote_worktree::RemoteWorktreeResolver;
-use crate::removed_worktrees::Drains;
-use crate::run_init_script::RunningScripts;
+use crate::git::git_queue::GitQueues;
+use crate::git::git_remotes::RemotesCache;
+use crate::git::local_only_commits::PullRequests;
+use crate::git::remote_worktree::RemoteWorktreeResolver;
+use crate::removal::removed_worktrees::Drains;
+use crate::removal::worktree_removal::{RemovalListeners, WorktreeProcesses};
 use crate::worktree_copy::worktree_copy_client::WorktreeCopyClient;
-use crate::worktree_creation_registry::CreationRegistry;
-use crate::worktree_removal::{RemovalListeners, WorktreeProcesses};
 
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

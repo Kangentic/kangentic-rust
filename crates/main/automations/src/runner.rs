@@ -1,5 +1,14 @@
 //! `automation-runner.ts`: runs the rows of one trigger of a column, in their order.
 
+pub(super) mod abort;
+pub(super) mod errors;
+pub(super) mod interpolate;
+pub(super) mod reports;
+pub mod row_guards;
+pub(super) mod run_outcome;
+pub(super) mod started;
+pub(super) mod stopped_mark;
+
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::pin::pin;
@@ -29,20 +38,20 @@ use kangentic_workflows::app::Databases;
 use serde::Serialize;
 use tokio::sync::oneshot;
 
-use crate::abort::{AbortController, AbortReason, AbortSignal};
-use crate::adapter::{AutomationAdapter, AutomationContext, PendingPrompt, RunContext};
+use crate::adapters::adapter::{AutomationAdapter, AutomationContext, PendingPrompt, RunContext};
+use crate::adapters::registry::AutomationRegistry;
 use crate::app::{Failure, PasteErrors, Reports};
-use crate::condition_check::ConditionCheckLimits;
-use crate::condition_prompt::ConditionAnswer;
-use crate::errors::{AutomationError, thrown};
-use crate::interpolate::{interpolate_automation_config, interpolate_text_match};
-use crate::registry::AutomationRegistry;
-use crate::row_guards::{
+use crate::conditions::condition_check::ConditionCheckLimits;
+use crate::conditions::condition_prompt::ConditionAnswer;
+use crate::held_messages::sent_message_runs::SentMessageRuns;
+use crate::runner::abort::{AbortController, AbortReason, AbortSignal};
+use crate::runner::errors::{AutomationError, thrown};
+use crate::runner::interpolate::{interpolate_automation_config, interpolate_text_match};
+use crate::runner::row_guards::{
     filled, final_line_of, frequency_limit_reason, has_condition, row_matches_task_filter,
     text_match_source_of,
 };
-use crate::sent_message_runs::SentMessageRuns;
-use crate::started::timer_delay;
+use crate::runner::started::timer_delay;
 
 pub const SENT_WITH_THE_MOVE: &str = "Sent with the move.";
 pub const TEXT_MATCH_NO_TURN_REASON: &str = "A text match is checked only at an agent turn end.";

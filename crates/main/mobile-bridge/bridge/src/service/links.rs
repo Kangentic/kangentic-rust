@@ -14,7 +14,7 @@ use kangentic_protocol::transport::TransportState;
 use kangentic_protocol::wire::messages::BridgeMessage;
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{MobileBridgeTransportState, MobileDeviceConnectionState};
-use kangentic_workflows::agent_app::Background;
+use kangentic_workflows::agent::agent_app::Background;
 use tokio::task::yield_now;
 
 use super::{BridgeNotice, MobileBridge, subscription_prefix};

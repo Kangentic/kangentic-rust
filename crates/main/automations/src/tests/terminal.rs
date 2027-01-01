@@ -7,11 +7,11 @@ use std::rc::Rc;
 
 use futures_util::future::{Either, LocalBoxFuture, select};
 use kangentic_activity_tracking::{TimerId, Timers};
-use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
+use kangentic_agent_common::agent::prompt::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
-use kangentic_retrieval_index::calls::{CallError, WorkerFailure};
+use kangentic_retrieval_index::worker::calls::{CallError, WorkerFailure};
 use kangentic_shared_types::{ActivityState, Session, SessionEvent, SessionStatus, StringEnum};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -19,14 +19,14 @@ use tokio::sync::oneshot;
 
 use super::bench::Bench;
 use super::runs::{Parts, ReaderGone, Replies, whole};
-use crate::abort::{AbortController, AbortSignal};
 use crate::app::{Failure, InjectionOutcome, InjectionReport};
-use crate::started::timer_delay;
-use crate::turn_app::{
+use crate::runner::abort::{AbortController, AbortSignal};
+use crate::runner::started::timer_delay;
+use crate::turn_end::TurnSessions;
+use crate::turn_end::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, OnReport, PasteOptions, TerminalPaste,
     TurnCompletion, TurnQuery, TurnTranscripts, TurnWait, TurnWaits,
 };
-use crate::turn_end::TurnSessions;
 
 /// What it knows of a session.
 #[derive(Default, Deserialize)]

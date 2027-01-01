@@ -1,6 +1,6 @@
 //! Where Cursor keeps a conversation: under the name of the folder it was started in.
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_home_dir, cli_path_for_target};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, cli_home_dir, cli_path_for_target};
 
 use crate::Machine;
 use crate::text::filled;

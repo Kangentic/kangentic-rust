@@ -5,11 +5,11 @@ description: The task-move priority ladder (To Do, Done, auto_spawn off, live se
 tags: [transition-engine, automations, template-variables, handoff]
 sources:
   - resource: crates/main/transition-engine/engine/src/transition_engine.rs
-  - resource: crates/main/transition-engine/engine/src/agent_resolver.rs
-  - resource: crates/main/transition-engine/engine/src/agent_cwd.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/agent_resolver.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/agent_cwd.rs
   - resource: crates/main/automations/src/runner.rs
-  - resource: crates/main/automations/src/registry.rs
-  - resource: crates/main/automations/src/column_message.rs
+  - resource: crates/main/automations/src/adapters/registry.rs
+  - resource: crates/main/automations/src/held_messages/column_message.rs
   - resource: crates/main/automations/src/adapters/
   - resource: crates/shared/content/src/automations/manifest.rs
     title: The automation manifest
@@ -17,18 +17,18 @@ sources:
   - resource: crates/shared/domain/src/templates/vars.rs
     title: Task template variable catalog
   - resource: crates/main/agent/launch/src/prompt/task_vars.rs
-  - resource: crates/main/ipc/handlers/src/auto_spawn_reconcile.rs
-  - resource: crates/main/ipc/helpers/src/plan_exit_target.rs
+  - resource: crates/main/ipc/handlers/src/sessions/auto_spawn_reconcile.rs
+  - resource: crates/main/ipc/helpers/src/agents/plan_exit_target.rs
   - resource: crates/shared/domain/src/templates/escape.rs
-  - resource: crates/main/transition-engine/engine/src/resume_prompt_delivery.rs
-  - resource: crates/main/automations/src/move_message_outcome.rs
+  - resource: crates/main/transition-engine/engine/src/resume/resume_prompt_delivery.rs
+  - resource: crates/main/automations/src/held_messages/move_message_outcome.rs
     title: what a Move to column row's run says about its message
   - resource: crates/main/automations/src/turn_end/passes.rs
   - resource: crates/shared/content/src/automations/first_message.rs
     title: the column's built-in Send first message row
-  - resource: crates/main/automations/src/first_message_gate.rs
+  - resource: crates/main/automations/src/conditions/first_message_gate.rs
     title: whether a spawn opens on the first message, from its Condition
-  - resource: crates/main/transition-engine/engine/src/column_strategy.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/column_strategy.rs
     title: resolveColumnMessage, the column's opening message row
 ---
 # Transition engine
@@ -61,7 +61,7 @@ A move between two columns that both run an agent (`is_move_between_agent_column
 
 ### Priority 3: Active Session Handling
 
-Phase 1 decides the live session's fate once, before the exit group runs (`LiveSessionFate` in `crates/main/ipc/helpers/src/live_session_fate.rs`), and both the exit hook and this priority read that answer, so neither recomputes it. The exit group can run a minute, and an exit row can type `/effort` or change what the column holds. The kinds, in the order they are tested, are switch (the destination wants another session track, or always starts a new session: see [Spawn flow](../sessions/spawn-flow.md)), handoff, restart, yield (the destination column is full, so the session is suspended and resumes in the same conversation on its turn) and keep. The exit hook skips an agent row on a switch or a handoff, and carries its message to the resume on a restart or a yield (see [Command injection](command-injection.md#the-exit-path-is-rung-2-only-and-it-is-awaited)). The sub-cases below describe a handoff, a restart, a column message and keep:
+Phase 1 decides the live session's fate once, before the exit group runs (`LiveSessionFate` in `crates/main/ipc/helpers/src/agents/live_session_fate.rs`), and both the exit hook and this priority read that answer, so neither recomputes it. The exit group can run a minute, and an exit row can type `/effort` or change what the column holds. The kinds, in the order they are tested, are switch (the destination wants another session track, or always starts a new session: see [Spawn flow](../sessions/spawn-flow.md)), handoff, restart, yield (the destination column is full, so the session is suspended and resumes in the same conversation on its turn) and keep. The exit hook skips an agent row on a switch or a handoff, and carries its message to the resume on a restart or a yield (see [Command injection](command-injection.md#the-exit-path-is-rung-2-only-and-it-is-awaited)). The sub-cases below describe a handoff, a restart, a column message and keep:
 
 **a) Agent change (handoff):** If `resolve_target_agent()` returns a different agent than the current session's agent, the session is suspended and the engine falls through to the `spawnAgent` path. The `agent_override` parameter is set on the spawn request to prevent the new session from resuming the old agent's session. **Side effect:** per-task `model_override` and `effort_override` are cleared on handoff because override values are model-name-specific and don't carry across agents (Claude's `claude-sonnet-4-6` is meaningless to Codex). This clear is skipped when `task.agent_override` is set, since the user locked the agent at creation and the overrides remain valid for that agent. If the target column has `handoff_context` enabled, the new agent is pointed at the previous agent's own session history file. If disabled (the default), no history is packaged: the new agent gets only the task title/description, or resumes its own earlier conversation on this task when one is resumable. See [Cross-Agent Handoff](#cross-agent-handoff) below.
 
@@ -119,7 +119,7 @@ Runs a script as an ordinary child process, in the task's worktree when it has o
 
 Not a terminal. An interactive shell runs the script and then returns to its prompt and lives forever, so completion is unobservable and the exit code unobtainable; this adapter awaits the exit and records the code. A non-zero exit fails the run with an `AutomationError::Permanent`: it is the script's own answer, so the run log carries it and error reporting skips it. The timeout kills the process TREE, because a bare kill reaches the shell only and leaves whatever it spawned running. A move that supersedes the row kills the tree the same way and ends as superseded, so the run closes `interrupted` and is not reported as a failure. A move that landed before the script started starts nothing. No retry: a half-run script is not safe to repeat. The terminal host starts the shell for the core (`spawn_off_main`), with no pipes, and the timeout and a superseding move stop its tree there. A quit leaves a running script alone. A terminal host lost under a running script fails the run with an `AutomationError::Permanent` and ends what the script left by pid, since the row is recorded as failed.
 
-On a project on an SSH host the task's folder is on the host, so the script runs there, through `sh` (`crates/main/remote/hosts/src/host_script.rs`, reached through the context's `run_on_host`), and the variables hold the host's paths. See [What runs where](../../platforms/ssh-remote.md#what-runs-where).
+On a project on an SSH host the task's folder is on the host, so the script runs there, through `sh` (`crates/main/remote/hosts/src/files/host_script.rs`, reached through the context's `run_on_host`), and the variables hold the host's paths. See [What runs where](../../platforms/ssh-remote.md#what-runs-where).
 
 Every variable also arrives as a `KANGENTIC_*` environment variable, which is the lossless path: `"$KANGENTIC_TITLE"` gets the exact value on a POSIX shell or PowerShell, where substituted text is stripped of shell metacharacters (including the curly double quotes, which PowerShell ends a string at). Not on cmd.exe, which expands `%KANGENTIC_TITLE%` and then re-parses the value for metacharacters.
 
@@ -141,7 +141,7 @@ Every variable also arrives as a `KANGENTIC_*` environment variable, which is th
 | `title` | string | Default `{{title}}`. Escaping is `none` |
 | `body` | string | Default `{{toColumn}}`. Escaping is `none` |
 
-One desktop notification through the same path the app's other desktop notifications use, so it inherits click-to-task, and the same Title and Body sealed for every paired phone, where a tap opens the task. The app does not send that push yet, as 0.74.0 did. Every place that builds an automation context wires its notification to `show_automation_notification` (`crates/main/automations/src/stopped_mark.rs`), which does both. Neither reads the notification settings: the row is the user's choice to be told ([Push notifications](../../integrations/mobile-bridge/push-notifications.md)). No timeout, no retry.
+One desktop notification through the same path the app's other desktop notifications use, so it inherits click-to-task, and the same Title and Body sealed for every paired phone, where a tap opens the task. The app does not send that push yet, as 0.74.0 did. Every place that builds an automation context wires its notification to `show_automation_notification` (`crates/main/automations/src/runner/stopped_mark.rs`), which does both. Neither reads the notification settings: the row is the user's choice to be told ([Push notifications](../../integrations/mobile-bridge/push-notifications.md)). No timeout, no retry.
 
 ### `move_to_column`: Move to column
 
@@ -182,7 +182,7 @@ A Move to column row moves the task on Run again (and `kangentic_run_automation`
 
 ### Interrupted runs and the project-open sweep
 
-A quit does not wait for running rows, so a `running` row at boot is a known orphan. Project open calls `mark_stale_runs_interrupted` and then `prune_to(200)` (`sweep_automation_runs` in `crates/main/transition-engine/engine/src/resource_cleanup.rs`). The first keeps the log honest; without it "these always run" is false on every restart. The second bounds a table nothing else bounds, keeping the rows a Frequency limit counts, a live workflow task's own rows in its current column, and the newest enter run of a task that never had an agent in its current column, which the startup reconcile reads (see [Crash recovery](../sessions/crash-recovery.md) step 8). If any row was interrupted, ONE summary toast, never one per row.
+A quit does not wait for running rows, so a `running` row at boot is a known orphan. Project open calls `mark_stale_runs_interrupted` and then `prune_to(200)` (`sweep_automation_runs` in `crates/main/transition-engine/engine/src/cleanup/resource_cleanup.rs`). The first keeps the log honest; without it "these always run" is false on every restart. The second bounds a table nothing else bounds, keeping the rows a Frequency limit counts, a live workflow task's own rows in its current column, and the newest enter run of a task that never had an agent in its current column, which the startup reconcile reads (see [Crash recovery](../sessions/crash-recovery.md) step 8). If any row was interrupted, ONE summary toast, never one per row.
 
 There is no automatic retry across a restart, ever. A fired webhook and a half-run script are not safe to repeat blind, so the user gets Run again on the row instead.
 
@@ -206,7 +206,7 @@ default) and its own two.
 **Two substitution rules, split by SOURCE rather than by destination.**
 
 - **Every automation field** substitutes literally, through
-  `interpolate_automation_config` (`crates/main/automations/src/interpolate.rs`) -> `interpolate_template`: a known name is
+  `interpolate_automation_config` (`crates/main/automations/src/runner/interpolate.rs`) -> `interpolate_template`: a known name is
   replaced, an unknown one is left exactly as written. That is what the field's
   own editor promises when it paints an unrecognized name amber and says
   "Unknown variable: nope. It will be sent as written."
@@ -346,7 +346,7 @@ as NULL.
   With no message row the agent starts with no prompt.
 - **A Condition (#1303).** The row may carry Task lines (`first_message_filter`) and an Agent
   evaluation (`first_message_condition`). It takes no Text match, since nothing has replied on
-  enter. The gate in `crates/main/automations/src/first_message_gate.rs` decides once per
+  enter. The gate in `crates/main/automations/src/conditions/first_message_gate.rs` decides once per
   spawn. It checks the Task lines in code (`matches_task_filter`, `crates/shared/content/src/automations/filter.rs`). The Evaluation rides the enter
   group's one Condition call: `spawnAgent` passes the runner a `join_condition`, and the runner makes its call even when no row of its own needs one. Where
   the runner never reaches its call (no enter rows, every row filtered out for the task,
@@ -356,7 +356,7 @@ as NULL.
   A Task line miss, a no, or no answer makes the row stand aside for that spawn as if it were Off:
   the gate resolves to no message, the prompt slot opens, and the column's first
   matching On task enter message takes it. `resolve_column_message`
-  (`crates/main/transition-engine/engine/src/column_strategy.rs`) picks that row; given the task, as the
+  (`crates/main/transition-engine/engine/src/spawn/column_strategy.rs`) picks that row; given the task, as the
   handoff passes it, it drops rows whose Task lines miss before it picks. The Resume start-over passes the engine its skip flag,
   so neither path falls back to `DEFAULT_SPAWN_PROMPT_TEMPLATE`. A miss logs one
   console line and records no automation run. A task moved or reset while the Evaluation was
@@ -408,7 +408,7 @@ An exit group on a move that ends the agent passes `agent_ending_reason`: the mo
 
 A legacy `spawn_agent` automation that creates the session itself runs its own prompt template, and the fallback message / continuation injection is skipped for that spawn. This is uniform across every entry point (move, create, promote, MCP create), since all route through `spawnAgent`, whose fallback start only fires when no automation spawned the session. The task's own `auto_command` is the exception: when a legacy Start agent row, or a Send message row with no text, started the agent and no row sent it, it still goes out once after the enter group, unless the task's main session started over on an expired conversation's recap or the move was superseded. A fresh board is unaffected: nothing is seeded any more.
 
-**On exit, a message is awaited rather than scheduled.** Every priority branch below the Phase 1 hook opens with `TerminalSubmitScheduler`'s cancel for the task before it kills, suspends or re-points the session, so a burst merely SCHEDULED in the hook is cancelled a few milliseconds later, mid-burst, by the very move that asked for it. Measured against a live session, the run row read `succeeded` in one millisecond while the agent received the burst's leading Ctrl+U and nothing else, ever. `crates/main/ipc/helpers/src/exit_message_delivery.rs` awaits the scheduler's own outcome, bounded by the run's signal, which is the 60s exit budget. The enter path deliberately does NOT await: nothing there cancels, and awaiting would hold Phase 3's lock across a 120s deferred wait.
+**On exit, a message is awaited rather than scheduled.** Every priority branch below the Phase 1 hook opens with `TerminalSubmitScheduler`'s cancel for the task before it kills, suspends or re-points the session, so a burst merely SCHEDULED in the hook is cancelled a few milliseconds later, mid-burst, by the very move that asked for it. Measured against a live session, the run row read `succeeded` in one millisecond while the agent received the burst's leading Ctrl+U and nothing else, ever. `crates/main/ipc/helpers/src/messages/exit_message_delivery.rs` awaits the scheduler's own outcome, bounded by the run's signal, which is the 60s exit budget. The enter path deliberately does NOT await: nothing there cancels, and awaiting would hold Phase 3's lock across a 120s deferred wait.
 
 ## Swimlane Roles
 
@@ -436,7 +436,7 @@ To Do and Done columns have `auto_spawn=false` by default.
 Editing `auto_spawn` reconciles the tasks ALREADY in the column, with no restart
 and no move: switching it on spawns for each task that has no session, and
 switching it off suspends the live sessions there. This runs through
-the reconcile in `crates/main/ipc/handlers/src/auto_spawn_reconcile.rs`,
+the reconcile in `crates/main/ipc/handlers/src/sessions/auto_spawn_reconcile.rs`,
 dispatched when a column's strategy changes, so all four authoring surfaces
 behave identically on the ACTIVE project:
 
@@ -472,7 +472,7 @@ focused one.
 
 ## plan_exit_target_id
 
-When a column has `permission_mode='plan'`, Claude runs in plan mode. When the plan is approved, Kangentic moves the task to the column specified by `plan_exit_target_id`, folded through the task's Board Profile. A workflow task goes to the next column on its route instead (`plan_exit_target_for`, `crates/main/ipc/helpers/src/plan_exit_target.rs`). No target means the task stays.
+When a column has `permission_mode='plan'`, Claude runs in plan mode. When the plan is approved, Kangentic moves the task to the column specified by `plan_exit_target_id`, folded through the task's Board Profile. A workflow task goes to the next column on its route instead (`plan_exit_target_for`, `crates/main/ipc/helpers/src/agents/plan_exit_target.rs`). No target means the task stays.
 
 The move is keyed on the approval, not on the agent calling `ExitPlanMode`. The `plan-exit` listener (`crates/main/ipc/session-handlers/src/sessions/plan_exit.rs`) fires on the tool's completion (`PostToolUse`), which the CLI sends only for an approved plan, so a rejected plan moves nothing. That holds whoever approves.
 
@@ -492,12 +492,12 @@ Seeding them also taught the wrong model: it made starting an agent look like an
 
 ## Cross-Agent Handoff
 
-When a task moves to a column with a different agent (detected by `resolve_target_agent()` in `crates/main/transition-engine/engine/src/agent_resolver.rs`), a cross-agent handoff occurs:
+When a task moves to a column with a different agent (detected by `resolve_target_agent()` in `crates/main/transition-engine/engine/src/spawn/agent_resolver.rs`), a cross-agent handoff occurs:
 
 1. **Agent resolution** detects agent change: `resolve_target_agent()` checks `task.agent_override` first (highest priority - the user's create-time lock), then column `agent_override`, then project `default_agent`, then global fallback (`'claude'`). If the resolved agent differs from the current session's agent, a handoff is triggered. Tasks with a non-null `task.agent_override` never trigger a handoff on column moves - the locked agent supersedes column settings.
 2. **Task-move Priority 3** suspends the current session.
 3. **spawnAgent handoff path** - the `agent_override` parameter is passed to the start, which prevents resume of the wrong agent's session.
-4. **`spawnAgent` locates the previous session's history** (`crates/main/ipc/helpers/src/agent_spawn.rs`): the source agent's adapter finds its native session file (`locate_session_history_file`), and `build_session_history_reference()` turns that path into a prompt telling the target agent to read it. A `handoffs` row records the from and to agents.
+4. **`spawnAgent` locates the previous session's history** (`crates/main/ipc/helpers/src/agents/agent_spawn.rs`): the source agent's adapter finds its native session file (`locate_session_history_file`), and `build_session_history_reference()` turns that path into a prompt telling the target agent to read it. A `handoffs` row records the from and to agents.
 5. **Transition engine** spawns the new agent with that prompt as `handoff_prompt_prefix`, prepended to the task prompt, and the `handoffs` row is updated with the new session.
 
 Spawn progress phases during handoff: `packaging-handoff` (while the session file is located and the prompt built), `detecting-agent` (while the target agent CLI is detected), then `starting-agent`. The full flow, the per-agent file locations and the passthrough toggle are in [Cross-agent handoff](../../integrations/agents/handoff.md).

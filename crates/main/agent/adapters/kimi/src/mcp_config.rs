@@ -6,9 +6,9 @@
 use std::io;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::hook_utils::AgentHook;
-use kangentic_agent_common::agent::wsl_hook_transport::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
+use kangentic_agent_common::agent::hooks::wsl_hook_transport::{
     WslHookCopyError, prepare_wsl_hook_transport,
 };
 use kangentic_agent_common::files::{EntryKind, Files, is_not_found};

@@ -13,21 +13,21 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_automations::{AbortController, AbortSignal};
 use kangentic_database::global_in_memory;
-use kangentic_git_core::worktree_head::WorktreeHead;
-use kangentic_git_worktrees::git_queue::GitQueuePriority;
-use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner};
-use kangentic_git_worktrees::worktree_removal::{
+use kangentic_git_core::worktree::worktree_head::WorktreeHead;
+use kangentic_git_worktrees::git::git_queue::GitQueuePriority;
+use kangentic_git_worktrees::git::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner};
+use kangentic_git_worktrees::removal::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
 };
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{AppConfig, Task};
-use kangentic_transition_engine::cleanup_outside::{LeftoverSweep, SessionEnds};
+use kangentic_transition_engine::cleanup::cleanup_outside::{LeftoverSweep, SessionEnds};
 use kangentic_transition_engine::project_rows::ProjectRows;
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use kangentic_workflows::WorkflowError;
-use kangentic_workflows::agent_app::{Background, Settings};
-use kangentic_workflows::service_app::TaskRemovals;
+use kangentic_workflows::agent::agent_app::{Background, Settings};
+use kangentic_workflows::service::service_app::TaskRemovals;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Runtime;
@@ -38,24 +38,26 @@ use super::task_git::{FakeWorktrees, GitWorld, with_changes};
 use super::terminals::{FakeAgents, FakeHold};
 use super::world::FakeApp;
 use crate::app::{Agents as _, Failure, TaskLock, TaskLocks};
-use crate::command_terminal_background_session::BackgroundStops as _;
-use crate::leftover_process_reports::{LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET};
-use crate::reap_verdict::ReapVerdict;
-use crate::session_folders::FolderRemoval;
-use crate::task_cleanup::outside::{
+use crate::cleanup::leftover_process_reports::{
+    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
+};
+use crate::cleanup::reap_verdict::ReapVerdict;
+use crate::cleanup::session_folders::FolderRemoval;
+use crate::cleanup::task_cleanup::outside::{
     ChurnReads, DesignAgentEnds, Distros, DraftRemoval, ReapCaller, ReapRequest,
     RemovableWorktrees, TaskSessions, TerminalStops, WorktreePreviews, WorktreeRemover,
 };
-use crate::task_cleanup::removed_worktrees::RemovedWorktrees;
-use crate::task_cleanup::{
+use crate::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
+use crate::cleanup::task_cleanup::{
     AccountStops, CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, DoneRemovalRetries, DoneRetry,
     ProjectOfTask, ReapOptions, TaskCleanup, WorktreeDeletion,
 };
-use crate::task_delete::{
+use crate::cleanup::task_delete::{
     AskedTaskIds, TaskArtifacts, TaskDeletion, WorkflowNews, drain_auto_name_asked_ids,
 };
-use crate::task_git::outside::{Held, Work};
-use crate::task_windows::TaskWindows;
+use crate::command_terminals::command_terminal_background_session::BackgroundStops as _;
+use crate::tasks::task_windows::TaskWindows;
+use crate::worktrees::task_git::outside::{Held, Work};
 use kangentic_port_fixtures::Log;
 
 const TASK: &str = "task-1234567890";
@@ -630,7 +632,7 @@ impl App {
             platform: self.cleanup.platform,
             cli_paths_of: knows_clis.then(|| {
                 Rc::new(move |project_path: &str| fake.tell("cli-paths-of", json!([project_path])))
-                    as crate::task_cleanup::removed_worktrees::ProjectCliPaths
+                    as crate::cleanup::task_cleanup::removed_worktrees::ProjectCliPaths
             }),
         }
     }

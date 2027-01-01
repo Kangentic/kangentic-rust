@@ -25,11 +25,11 @@ use tokio::time::{Instant, sleep, timeout};
 
 use super::claude::{ClaudeLayoutAssumption, ClaudeLayoutReports};
 use super::file::wrapper_page;
-use crate::canvas_manifest_file::{allowed_board_width, canvas_manifest_file};
+use crate::canvas::canvas_manifest_file::{allowed_board_width, canvas_manifest_file};
 use crate::error::{Result, failed, refused};
 use crate::js::cut;
-use crate::live_page::{LivePage, PageFrame, SnapshotPage, frames_below, within};
-use crate::page_copy::saved_frame;
+use crate::page::live_page::{LivePage, PageFrame, SnapshotPage, frames_below, within};
+use crate::page::page_copy::saved_frame;
 use crate::store::ArtifactFileInput;
 
 const DEFAULT_BOARD_WIDTH: f64 = 1280.0;

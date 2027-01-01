@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_accounts::service::ResolvedAccount;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{

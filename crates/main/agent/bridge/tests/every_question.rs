@@ -9,8 +9,8 @@ use std::time::Duration;
 use kangentic_activity_tracking::SessionParser;
 use kangentic_agent_bridge::AppAgent;
 use kangentic_agent_bridge::runtime::AgentRuntime;
-use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_detector::{AgentInfo, DetectOptions};
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, SshCliPlace, place_identity, place_of_record,
 };
 use kangentic_agent_common::shared::child_env::Environment;

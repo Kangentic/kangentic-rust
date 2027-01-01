@@ -126,7 +126,7 @@ with three distinct states per setting:
 | key set to `null` | Clear to the agent default, overriding the column's own pin |
 | key set to a value | Use that value in this column |
 
-That third state is why the resolver (`crates/main/transition-engine/engine/src/column_strategy.rs`) branches on whether the key
+That third state is why the resolver (`crates/main/transition-engine/engine/src/spawn/column_strategy.rs`) branches on whether the key
 is *there*, not on whether it has a value: if `null` read as absent, "run the agent default here even though the column pins
 one" is indistinguishable from "inherit", and a profile could only ever add pins, never remove them.
 

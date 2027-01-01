@@ -12,17 +12,17 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::files::Files;
 use kangentic_automations::held_messages::AGENT_STARTING_REFUSAL;
-use kangentic_automations::turn_app::PasteOptions;
-use kangentic_browser_sessions::annotation_drafts::annotation_capture_path;
+use kangentic_automations::turn_end::turn_app::PasteOptions;
+use kangentic_browser_sessions::pane::annotation_drafts::annotation_capture_path;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::session_captures::{path_for_agent, session_capture_dir};
+use kangentic_ipc_helpers::files::session_captures::{path_for_agent, session_capture_dir};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{BrowserCaptureAndSendResult, BrowserCaptureInput};
 use serde_json::Value;
 
 use super::BrowserMessages;
 use crate::app::Failure;
-use crate::browser_payload::{
+use crate::browser::browser_payload::{
     AnnotationsPayloadPaths, CaptureRules, build_annotations_payload, build_prompt_payload,
     is_valid_session_id, read_capture_input,
 };

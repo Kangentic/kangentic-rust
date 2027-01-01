@@ -2,7 +2,7 @@
 
 use kangentic_agent_adapters_shared::gemini_grok::disk::remove_tree_when_free;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::js;

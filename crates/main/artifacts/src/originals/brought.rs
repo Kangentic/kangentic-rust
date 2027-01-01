@@ -16,12 +16,12 @@ use kangentic_shared_types::{LocalArtifactOriginalKind, Number, ValueLocation};
 use super::conversions::FileConversions;
 use super::file::ConvertedFile;
 use crate::blocking;
-use crate::canvas_manifest_file::{allowed_board_width, canvas_manifest_file};
+use crate::canvas::canvas_manifest_file::{allowed_board_width, canvas_manifest_file};
 use crate::error::{Result, failed, refused};
+use crate::files::source_files::LocalFile;
 use crate::files::{ArtifactCopySource, CopyProgress, CopyStop};
 use crate::js::cut;
 pub(crate) use crate::js::from_base64;
-use crate::source_files::LocalFile;
 use crate::store::ArtifactFileInput;
 
 /// An original that is ready to be saved.

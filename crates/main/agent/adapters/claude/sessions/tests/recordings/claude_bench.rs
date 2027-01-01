@@ -8,17 +8,17 @@ use std::time::Duration;
 
 use futures_util::FutureExt as _;
 use kangentic_agent_claude::claude::accounts::ClaudeAccounts;
-use kangentic_agent_claude::claude::browser_servers::ClaudeBrowserServers;
-use kangentic_agent_claude::claude::claude_json_lock::ClaudeJsonLock;
-use kangentic_agent_claude::claude::cli_run::ClaudeCli;
-use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
+use kangentic_agent_claude::claude::launch::browser_servers::ClaudeBrowserServers;
+use kangentic_agent_claude::claude::launch::claude_json_lock::ClaudeJsonLock;
+use kangentic_agent_claude::claude::launch::cli_run::ClaudeCli;
+use kangentic_agent_claude::claude::launch::safe_mode::ClaudeCliVersions;
 use kangentic_agent_claude_sessions::claude::adapter::{ClaudeAdapter, ClaudeServices};
 use kangentic_agent_claude_sessions::claude::model_picker_probe::ProbeTimings;
 use kangentic_agent_claude_sessions::claude::trust_manager::WriteWithMode;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
-use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::cli::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli::cli_target::{CliTargets, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::hooks::hook_utils::AgentHook;
 use kangentic_agent_common::files::Files as _;
 use kangentic_agent_common::process::{
     Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Signal, SpawnOptions,

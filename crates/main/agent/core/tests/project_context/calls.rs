@@ -9,7 +9,7 @@ use kangentic_agent_commands::app::{
 };
 use kangentic_agent_core::project_context::ProjectContext;
 use kangentic_agent_launch::running_work::OwnerApproval;
-use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{AutomationRunAgainResult, SwimlaneRole};
 use serde_json::{Map, Value, json};

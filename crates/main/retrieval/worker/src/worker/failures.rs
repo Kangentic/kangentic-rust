@@ -4,8 +4,8 @@ use kangentic_config::outside::caught_error;
 use kangentic_error_reporting::handled_error_copy::{
     CaughtError, ErrorCode, error_code_of, error_name_of,
 };
-use kangentic_retrieval_index::calls::WorkerFailure;
-use kangentic_retrieval_index::connection::IndexError;
+use kangentic_retrieval_index::store::connection::IndexError;
+use kangentic_retrieval_index::worker::calls::WorkerFailure;
 use serde_json::Value;
 
 use crate::error::WorkerError;

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kangentic_accounts::config_changed::AccountsConfigChanges;
+use kangentic_accounts::service::config_changed::AccountsConfigChanges;
 use kangentic_pop_out::{MessageTarget, WindowBroadcast};
 use serde_json::{Value, json};
 

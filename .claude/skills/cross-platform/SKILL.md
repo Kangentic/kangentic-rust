@@ -94,7 +94,7 @@ The whole contract is in `docs/platforms/shells-and-paths.md`.
 ## Files
 
 - **Windows keeps a file for a while after its program ended.** `remove_with_retry` in
-  `crates/main/git/worktrees/src/rm_with_retry.rs` tries again. Use it for a folder that a program just used.
+  `crates/main/git/worktrees/src/removal/rm_with_retry.rs` tries again. Use it for a folder that a program just used.
 - **Never enter a link.** A worktree's `node_modules` can be a junction to the main checkout, and following it empties
   that one. `prepare_worktree_for_removal` takes the links out first.
 - Write a file beside the target and rename it over, so a reader never sees half of it.

@@ -5,14 +5,14 @@
 use std::collections::HashSet;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::place_of_record;
+use kangentic_agent_common::agent::cli::cli_target::place_of_record;
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::conversation::{
     JsonlCursor, TranscriptPageRead, TranscriptPageReadRequest,
 };
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SessionRepository;
-use kangentic_retrieval_index::connection::IndexDatabase;
+use kangentic_retrieval_index::store::connection::IndexDatabase;
 use kangentic_shared_domain::conversation::HISTORY_PAGE_BYTES;
 use kangentic_shared_types::{
     Number, SessionRecord, TranscriptEntry, TranscriptHistoryPage, TranscriptLocateResponse,

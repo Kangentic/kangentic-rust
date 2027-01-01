@@ -4,7 +4,7 @@ use std::error::Error;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
+use kangentic_agent_common::agent::cli::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
@@ -17,7 +17,7 @@ use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure
 use kangentic_mobile_bridge_relay::transport::relay_client::{RelayClientError, RelayDialError};
 use kangentic_protocol::wire::PayloadError;
 use kangentic_protocol::wire::framing::EncodeError;
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_retrieval_index::worker::calls::CallError;
 
 use crate::identity::IdentityError;
 

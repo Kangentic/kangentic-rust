@@ -5,11 +5,11 @@ description: The state behind the Changes button's badge and the Changes panel's
 tags: [git, worktrees, commit, push, pull-requests]
 sources:
   - resource: crates/shared/domain/src/git/work_state.rs
-  - resource: crates/main/git/worktrees/src/work_state.rs
-  - resource: crates/main/git/core/src/branch_adds_nothing.rs
-  - resource: crates/main/git/worktrees/src/local_only_commits.rs
+  - resource: crates/main/git/worktrees/src/state/work_state.rs
+  - resource: crates/main/git/core/src/history/branch_adds_nothing.rs
+  - resource: crates/main/git/worktrees/src/git/local_only_commits.rs
   - resource: crates/main/pr/src/git_actions/actions.rs
-  - resource: crates/main/ipc/task-handlers/src/git_actions.rs
+  - resource: crates/main/ipc/task-handlers/src/git/git_actions.rs
   - resource: crates/main/agent/common/src/shared/temp_text_file.rs
   - resource: crates/renderer/hooks/src/use_git_work_state.rs
   - resource: crates/renderer/components/common/src/icon_badge.rs
@@ -24,7 +24,7 @@ and to fix a step that failed.
 
 ## Work state
 
-`read_git_work_detail` (`crates/main/git/worktrees/src/work_state.rs`) reads one checkout: `git status --porcelain=v2
+`read_git_work_detail` (`crates/main/git/worktrees/src/state/work_state.rs`) reads one checkout: `git status --porcelain=v2
 --branch`, two counts and the remotes. It never fetches. `crates/shared/domain/src/git/work_state.rs` turns the
 state into decisions, so the badge, the tooltip, the line and the menus cannot disagree:
 `git_work_badge` (a PR problem, then uncommitted files, then commits not pushed, then a green check
@@ -39,7 +39,7 @@ output unless the caller raises `max_output_chars`, and a listing cut there pars
 The status read raises it, so the uncommitted count matches the files the Changes panel lists: a
 folder of 150,000 untracked files once counted as 32,367. That cap is this computer's. A project on
 an SSH host reads the listing through the host, which sends it whole and rejects a run that printed
-more than 64 MiB (`MAX_OUTPUT_BYTES` in `crates/main/remote/hosts/src/host_git.rs`), so a cut listing is never
+more than 64 MiB (`MAX_OUTPUT_BYTES` in `crates/main/remote/hosts/src/git/host_git.rs`), so a cut listing is never
 parsed there either.
 
 **Not pushed is commits on no remote-tracking branch** (`rev-list --count HEAD --not --remotes`), not
@@ -61,7 +61,7 @@ sha the checkout lacks is left out rather than failing the count.
 **A branch that adds nothing to its base has nothing to push.** A squash-merged branch keeps its
 commits on no remote, and a merge of the base back into it adds more, so the count never clears.
 When a checkout that is not on its base branch has commits not pushed or ahead of the base, `branch_adds_nothing`
-(`crates/main/git/core/src/branch_adds_nothing.rs`) asks whether its content is already in the base, without a
+(`crates/main/git/core/src/history/branch_adds_nothing.rs`) asks whether its content is already in the base, without a
 fetch: HEAD's tree equals the base's tree or the fork point's tree (the base merged back in), or
 `git merge-tree --write-tree <base> HEAD` gives the base's own tree (a squash merge with nothing
 merged back). A conflict, a missing base or a git older than 2.38 answers no, so a doubtful branch
@@ -77,7 +77,7 @@ reads the same check through `git:branchSummary` (`addsNothing`) and draws the b
 
 **A Done move asks the same check before it warns of unpushed commits.** With auto-cleanup on, the
 move counts commits that exist only on the local branch (`count_local_only_commits` in
-`crates/main/git/worktrees/src/local_only_commits.rs`). With the worktree gone it counts the task branch's own ref
+`crates/main/git/worktrees/src/git/local_only_commits.rs`). With the worktree gone it counts the task branch's own ref
 (`refs/heads/<name>`) against the task's base, not the HEAD of the project folder. It keeps the branch either way. A commit on a remote, or one `git cherry` finds in the base
 by patch-id, does not count. That still leaves a squash merge, since its patch-id matches none of
 the branch's commits. A PR the task already stores as merged clears them with no further git call and no network. Otherwise

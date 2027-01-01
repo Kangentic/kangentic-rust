@@ -14,19 +14,19 @@ use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
-use kangentic_agent_mcp_http::answer_searches::AnswerSearches;
-use kangentic_agent_mcp_http::paths_of_agents::PathsOfAgents;
-use kangentic_agent_mcp_http::search_tools::SearchTools;
+use kangentic_agent_mcp_http::request::paths_of_agents::PathsOfAgents;
+use kangentic_agent_mcp_http::tools::answer_searches::AnswerSearches;
+use kangentic_agent_mcp_http::tools::search_tools::SearchTools;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_analytics::analytics::usage::FirstRunAfterUpdate;
 use kangentic_config::config::AppPaths;
 use kangentic_config::config::platform_name;
 use kangentic_config::outside::{Later, caught_error};
 use kangentic_database::SystemStamps;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_git_worktrees::search_core::SearchParts;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_git_worktrees::state::search_core::SearchParts;
 use kangentic_ipc_helpers::app::HANDLER_STEP;
-use kangentic_ipc_helpers::task_write_announce::TaskBoardChange;
+use kangentic_ipc_helpers::tasks::task_write_announce::TaskBoardChange;
 use kangentic_ipc_task_handlers::search::{
     AnswerSessions, AppAnswerers, GraphWindows, ReportStep, SearchMessageParts, SearchMessages,
 };
@@ -41,18 +41,18 @@ use kangentic_retrieval_embedder::summary::pass_store::WorkerSummaryStore;
 use kangentic_retrieval_embedder::summary::scheduler::{
     RuntimeTimers, SummarySchedulerParts, create_summary_scheduler,
 };
-use kangentic_retrieval_index::answer_run::AnswerRuns;
-use kangentic_retrieval_index::answer_session_pool::TempRunDirectories;
+use kangentic_retrieval_index::answer::answer_run::AnswerRuns;
+use kangentic_retrieval_index::answer::answer_session_pool::TempRunDirectories;
 use kangentic_retrieval_index::app::KnownProjects;
 use kangentic_retrieval_index::branch_git::BranchGit;
-use kangentic_retrieval_index::checkpoint_driver::CheckpointDriver;
-use kangentic_retrieval_index::graph_facade::GraphService;
-use kangentic_retrieval_index::retrieval_client::{
-    RetrievalApp, RetrievalClient, RetrievalClientParts, retrieval_policy_options,
-};
-use kangentic_retrieval_index::retrieval_queries::RetrievalQueries;
 use kangentic_retrieval_index::retrieval_service::{
     BoardListener, BoardNews, RetrievalService, RetrievalServiceParts,
+};
+use kangentic_retrieval_index::search::retrieval_queries::RetrievalQueries;
+use kangentic_retrieval_index::store::checkpoint_driver::CheckpointDriver;
+use kangentic_retrieval_index::worker::graph_facade::GraphService;
+use kangentic_retrieval_index::worker::retrieval_client::{
+    RetrievalApp, RetrievalClient, RetrievalClientParts, retrieval_policy_options,
 };
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::worker::checkpoints::is_checkpoint_hold_line;
@@ -60,7 +60,7 @@ use kangentic_shared_types::{
     KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, Number, ipc,
 };
 use kangentic_transcription::models::{Downloader, NodeHttp, SystemDisk};
-use kangentic_transition_engine::session_paths::session_output_paths;
+use kangentic_transition_engine::sessions::session_paths::session_output_paths;
 use serde_json::json;
 
 use super::workers::Workers;

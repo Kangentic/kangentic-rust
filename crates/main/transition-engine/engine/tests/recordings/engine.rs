@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_detector::AgentInfo;
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, CliTargets, SshCliPlace, SshRoot, WslShellSpec, WslTags,
 };
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
@@ -39,9 +39,9 @@ use kangentic_db_repositories::TaskRepository;
 use kangentic_port_fixtures::Case;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
-use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_script::{HostScriptRunner, host_script_runner};
+use kangentic_remote_hosts::files::host_transfer::ProjectHosts;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AgentAccountKind, AgentExecutionServer, AgentLaunchOptionInfo, AgentProjectExecution,
@@ -53,10 +53,10 @@ use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::agent::{
     Agent, Asked, BackgroundMove, ResumePromptDelivery, StatusFile,
 };
-use kangentic_transition_engine::cleanup_outside::SessionEnds;
-use kangentic_transition_engine::early_agent::EarlyAgentHandle;
+use kangentic_transition_engine::cleanup::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::project_rows::ProjectRows;
-use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
+use kangentic_transition_engine::spawn::early_agent::EarlyAgentHandle;
 use kangentic_transition_engine::transition_engine::{
     AgentStart, AgentStarts, EarlyStart, FreshConversation, LaunchAgent, PulledFiles,
     RebuildCommand, ResolvedAccount, ResumedConversation, SpawnCommandOptions, SpawnOutcome,
@@ -456,7 +456,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
         None
     }
@@ -465,7 +465,7 @@ impl Agent for FakeAgent {
         &'a self,
         _: &'a str,
         _: &'a str,
-        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        _: Option<&'a kangentic_agent_common::agent::cli::cli_target::CliPlace>,
     ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
         None
     }

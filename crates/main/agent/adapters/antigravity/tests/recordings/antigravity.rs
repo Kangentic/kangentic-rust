@@ -9,7 +9,7 @@ use kangentic_agent_antigravity::antigravity::session_text::*;
 use kangentic_agent_antigravity::antigravity::startup::*;
 use kangentic_agent_antigravity::antigravity::status::*;
 use kangentic_agent_antigravity::antigravity::transcript::*;
-use kangentic_agent_common::agent::cli_target::place_from_stored;
+use kangentic_agent_common::agent::cli::cli_target::place_from_stored;
 use kangentic_agent_launch::conversation::TranscriptPageRead;
 use serde_json::{Map, Value, json};
 

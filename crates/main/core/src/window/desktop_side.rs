@@ -20,7 +20,7 @@ use kangentic_ipc_handlers::notifications::desktop_notifier::{
     DesktopNotifier, DesktopNotifierParts, NoticeApp,
 };
 use kangentic_ipc_helpers::app::{Failure, OpenProject as _};
-use kangentic_ipc_helpers::clipboard_image::PastedImages;
+use kangentic_ipc_helpers::files::clipboard_image::PastedImages;
 use kangentic_ipc_session_handlers::system::clipboard::ClipboardMessages;
 use kangentic_ipc_session_handlers::system::dialogs::DialogMessages;
 use kangentic_ipc_session_handlers::system::notifications::{AppEventSounds, NotificationMessages};
@@ -30,9 +30,9 @@ use kangentic_notifications::custom_sound::CustomSounds;
 use kangentic_shared_domain::notifications::effective_notification_config;
 use kangentic_shared_types::{NotificationConfig, NotificationInput, Task};
 use kangentic_workflows::Workflows;
-use kangentic_workflows::agent_app::Settings as _;
+use kangentic_workflows::agent::agent_app::Settings as _;
 use kangentic_workflows::app::Databases;
-use kangentic_workflows::turn_app::TaskNotice;
+use kangentic_workflows::turn::turn_app::TaskNotice;
 
 use crate::agent::agents::home_folder;
 use crate::desk::Desk;

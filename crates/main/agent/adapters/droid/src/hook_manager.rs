@@ -7,12 +7,12 @@
 
 use std::sync::LazyLock;
 
-use kangentic_agent_common::agent::browser_policy_hook::{
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
+use kangentic_agent_common::agent::hooks::browser_policy_hook::{
     BROWSER_POLICY_DENY_TEXT, BrowserPolicyHookSpec, BrowserPolicyInput, browser_policy_spec,
 };
-use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_common::agent::directive_builders::*;
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookCommandError, HookShell};
+use kangentic_agent_common::agent::hooks::hook_utils::{AgentHook, HookCommandError, HookShell};
+use kangentic_agent_common::agent::prompt::directive_builders::*;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::hooks::{
     DesignEditHookSpec, DesignEditInput, FileChangeTool, design_edit_spec,

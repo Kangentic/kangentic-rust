@@ -14,7 +14,7 @@ sources:
   - resource: crates/main/pr/src/shared/remote_url_path.rs
   - resource: crates/main/pr/src/failed_checks.rs
   - resource: crates/main/pr/src/agent_delivery.rs
-  - resource: crates/main/git/worktrees/src/git_remotes.rs
+  - resource: crates/main/git/worktrees/src/git/git_remotes.rs
   - resource: crates/shared/types/src/pull_requests.rs
     title: PRState, PRMergeReadiness, PRHead
   - resource: crates/main/pr/src/adapters/
@@ -53,7 +53,7 @@ crates/main/pr/src/
   refresh.rs               # on-open sweep, eligibility, and the queue's due-PR picker
   refresh_scheduler.rs     # per-project queue: each PR 2 min after its last check
 
-crates/main/git/worktrees/src/git_remotes.rs  # cached `git remote -v` read (provider-agnostic)
+crates/main/git/worktrees/src/git/git_remotes.rs  # cached `git remote -v` read (provider-agnostic)
 ```
 
 The pattern intentionally mirrors `crates/main/boards/adapters/` and `crates/main/agent/adapters/` (one folder per provider, a central registry, no provider-specific branching in shared code). See [Board Integration](../boards.md) for the analogous board-import system.
@@ -183,7 +183,7 @@ GitLab, Bitbucket. The first that recognizes a text wins. There is no provider-n
 
 This matters because a clean miss is destructive: the linker reads no result with no degrade as "confidently no PR" and clears `pr_url` / `pr_number` / `pr_state` / `pr_merge_readiness`. Catch-and-continue alone would therefore wipe a manually pasted PR link the moment the owning connector's CLI was missing.
 
-Each `resolve_pr_*` call reads the repo's remotes once (`crates/main/git/worktrees/src/git_remotes.rs`, cached, and it never rejects), then:
+Each `resolve_pr_*` call reads the repo's remotes once (`crates/main/git/worktrees/src/git/git_remotes.rs`, cached, and it never rejects), then:
 
 1. Remotes unreadable, or no connector claims them, and the call **fails** with `PrError::Unavailable`. Degraded, never a clean miss.
 2. Ownership is narrowed to the **primary** remote (`origin` first), falling back to the full list when nothing claims the primary. With an Azure `origin` and a GitHub `upstream` both connectors would otherwise claim, array order would decide, and `resolve_pr_by_number()` could return upstream's PR 42 - a mislink, which is worse than a miss.

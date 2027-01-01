@@ -9,7 +9,7 @@ use kangentic_core_link::{Failure, Request, Update, Window};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_ipc_helpers::app::OpenProject as _;
-use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_helpers::tasks::task_write_announce::SenderPage;
 use kangentic_run_guard::TestBox;
 use kangentic_shared_types::{ConfigPatch, Number, Swimlane, Task};
 use kangentic_window_api::messages::{

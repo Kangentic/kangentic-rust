@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use indexmap::IndexSet;
 use kangentic_agent_claude::Machine;
-use kangentic_agent_claude::claude::cli_run::ClaudeCli;
+use kangentic_agent_claude::claude::launch::cli_run::ClaudeCli;
 use kangentic_agent_claude::claude::model_display_name::build_model_capability_fields;
-use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, cli_home_dir};
+use kangentic_agent_common::agent::cli::cli_target::{CliTarget, CliTargets, cli_home_dir};
 use kangentic_agent_launch::conversation::{
     MostRecentDirs, SESSION_SCAN_HEAD_BYTES, list_most_recent_dirs, list_most_recent_files,
     parse_jsonl_records, read_head_bytes,

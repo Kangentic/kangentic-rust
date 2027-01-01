@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
 use kangentic_agent_common::process::{
@@ -25,15 +25,15 @@ use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolic
 use kangentic_agent_launch::disk::{Disk, OpenFile};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::{Cause, PlainError};
-use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::remote_git::{
+use kangentic_git_core::history::git_object_reader::{GitObjectRead, GitObjectReadOptions};
+use kangentic_git_core::process::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteGitUnavailableError, RemoteLineCount,
     RemoteWorkingFile,
 };
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
-use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::process::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_shared_types::{PRState, Task};
 use serde_json::Value;
@@ -42,12 +42,12 @@ use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
 
 use crate::disk::{DiskError, LinkKind, WorktreeDisk};
-use crate::local_only_commits::PullRequests;
-use crate::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
+use crate::git::local_only_commits::PullRequests;
+use crate::removal::worktree_removal::WorktreeProcesses;
+use crate::state::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
 use crate::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
-use crate::worktree_removal::WorktreeProcesses;
 use crate::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 
 /// The lines this thread writes to the log, each behind its level.

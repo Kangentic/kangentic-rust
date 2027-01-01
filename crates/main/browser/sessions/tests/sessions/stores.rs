@@ -4,13 +4,13 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use kangentic_browser_sessions::annotation_drafts::{
+use kangentic_browser_sessions::drive::drive_queue::GuestBusyError;
+use kangentic_browser_sessions::pane::annotation_drafts::{
     AnnotationError, annotation_capture_path, annotation_owner_segment, normalize_annotation_draft,
     parse_annotation_draft,
 };
-use kangentic_browser_sessions::drive_queue::GuestBusyError;
-use kangentic_browser_sessions::pane_reasons::{BrowserPaneReason, PaneReasons};
-use kangentic_browser_sessions::state_files::{
+use kangentic_browser_sessions::pane::pane_reasons::{BrowserPaneReason, PaneReasons};
+use kangentic_browser_sessions::registry::state_files::{
     BrowserUrlStore, CommandTerminalBrowserStore, StateFiles, to_command_terminal_browser_state,
 };
 use kangentic_shared_domain::js;

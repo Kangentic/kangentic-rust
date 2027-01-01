@@ -39,9 +39,9 @@ use kangentic_devtools::terminal::trace::{
 use kangentic_devtools_screens::install::{
     Bridge, Launch, Machinery, SystemMachinery, TerminalRecorders, TerminalTrace,
 };
-use kangentic_diagnostics::append_queue::AppendQueue;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::logs::append_queue::AppendQueue;
 use kangentic_shared_types::ProcessMetrics;
 use serde_json::{Map, Value};
 use tokio::runtime::Runtime;

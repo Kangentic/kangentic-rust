@@ -13,7 +13,7 @@ use kangentic_shared_types::{
     SessionEvent, SessionResumer, StopScriptFailedEvent, StringEnum, Task,
 };
 use kangentic_workflows::ResumedSession;
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
@@ -22,10 +22,10 @@ use super::runs::{Parts, query};
 use super::terminal::{Terminal, anchor_of};
 use super::turn_ends::{self, outcome_of, read_json};
 use super::{NoFailures, TestStamps};
-use crate::adapter::OnProgress;
+use crate::adapters::adapter::OnProgress;
 use crate::app::{AutomationNotices, Failure, StoppedTasks, TaskStop};
-use crate::condition_check::ConditionCheckOutcome;
-use crate::move_target::route_of;
+use crate::conditions::condition_check::ConditionCheckOutcome;
+use crate::turn_end::move_target::route_of;
 use crate::turn_end::{
     ColumnEngine, EngineCheck, EngineRun, TurnAnchored, TurnEndHost, TurnEndParts, TurnEndRunner,
 };

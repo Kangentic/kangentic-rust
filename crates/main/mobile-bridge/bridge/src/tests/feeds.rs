@@ -10,7 +10,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::Failure;
 use kangentic_pty_sessions::events::{Events, ManagerEvent};
 use kangentic_shared_types::{QueueSnapshot, Session};
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

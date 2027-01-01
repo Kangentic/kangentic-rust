@@ -10,33 +10,33 @@ sources:
   - resource: crates/main/startup/src/windows/popup.rs
   - resource: crates/main/browser/pane/src/
   - resource: crates/main/browser/cdp/src/
-  - resource: crates/main/browser/sessions/src/annotation_drafts.rs
-  - resource: crates/main/browser/sessions/src/agent_input.rs
+  - resource: crates/main/browser/sessions/src/pane/annotation_drafts.rs
+  - resource: crates/main/browser/sessions/src/drive/agent_input.rs
   - resource: crates/main/browser/sessions/src/cookies.rs
-  - resource: crates/main/browser/sessions/src/design_browser.rs
-  - resource: crates/main/browser/sessions/src/dev_server_error.rs
-  - resource: crates/main/browser/sessions/src/downloads.rs
-  - resource: crates/main/browser/sessions/src/drive_queue.rs
-  - resource: crates/main/browser/sessions/src/guest_policy.rs
-  - resource: crates/main/browser/sessions/src/idle_sweep.rs
-  - resource: crates/main/browser/sessions/src/jar_seeder.rs
-  - resource: crates/main/browser/sessions/src/jar_sweep.rs
-  - resource: crates/main/browser/sessions/src/lane_handoff.rs
+  - resource: crates/main/browser/sessions/src/lanes/design_browser.rs
+  - resource: crates/main/browser/sessions/src/drive/dev_server_error.rs
+  - resource: crates/main/browser/sessions/src/pane/downloads.rs
+  - resource: crates/main/browser/sessions/src/drive/drive_queue.rs
+  - resource: crates/main/browser/sessions/src/pane/guest_policy.rs
+  - resource: crates/main/browser/sessions/src/lanes/idle_sweep.rs
+  - resource: crates/main/browser/sessions/src/cookies/jar_seeder.rs
+  - resource: crates/main/browser/sessions/src/cookies/jar_sweep.rs
+  - resource: crates/main/browser/sessions/src/lanes/lane_handoff.rs
   - resource: crates/main/browser/sessions/src/lanes.rs
-  - resource: crates/main/browser/sessions/src/loopback.rs
-  - resource: crates/main/browser/sessions/src/pane_detach.rs
-  - resource: crates/main/browser/sessions/src/pane_driver.rs
-  - resource: crates/main/browser/sessions/src/pane_opener.rs
-  - resource: crates/main/browser/sessions/src/passkeys.rs
+  - resource: crates/main/browser/sessions/src/cookies/loopback.rs
+  - resource: crates/main/browser/sessions/src/pane/pane_detach.rs
+  - resource: crates/main/browser/sessions/src/drive/pane_driver.rs
+  - resource: crates/main/browser/sessions/src/pane/pane_opener.rs
+  - resource: crates/main/browser/sessions/src/drive/passkeys.rs
   - resource: crates/main/browser/sessions/src/registry.rs
-  - resource: crates/main/browser/sessions/src/sign_in_refusal.rs
-  - resource: crates/main/browser/sessions/src/surface_reach.rs
-  - resource: crates/main/browser/sessions/src/targets.rs
-  - resource: crates/main/browser/sessions/src/throttle.rs
-  - resource: crates/main/browser/sessions/src/user_agent.rs
-  - resource: crates/main/browser/sessions/src/viewport.rs
-  - resource: crates/main/agent/common/src/agent/browser_policy_hook.rs
-  - resource: crates/main/agent/mcp-http/src/browser_tools.rs
+  - resource: crates/main/browser/sessions/src/pane/sign_in_refusal.rs
+  - resource: crates/main/browser/sessions/src/registry/surface_reach.rs
+  - resource: crates/main/browser/sessions/src/drive/targets.rs
+  - resource: crates/main/browser/sessions/src/drive/throttle.rs
+  - resource: crates/main/browser/sessions/src/pane/user_agent.rs
+  - resource: crates/main/browser/sessions/src/drive/viewport.rs
+  - resource: crates/main/agent/common/src/agent/hooks/browser_policy_hook.rs
+  - resource: crates/main/agent/mcp-http/src/tools/browser_tools.rs
   - resource: crates/main/dev-ports/src/lib.rs
   - resource: crates/main/browser/sessions/src/guest_page_script.rs
   - resource: crates/shared/domain/src/browser/owner.rs
@@ -88,7 +88,7 @@ The pane gets a window of its own, and its live page moves there and back. It ke
 
 The core holds the page, and a `Seat` (`crates/main/browser/shown-panes/src/seat.rs`) says which page of the app has it. When a pane closes while its task or Command Terminal has another window, the core hides the page and keeps it for 20 s. When that window closes, it keeps it for 3 s. The next pane of the same owner takes it over. When none comes, the page ends, or stays as the offscreen page of an agent that still runs. The size, the slowed network and the zoom that an agent had set start anew, as in 0.74.0.
 
-A page that crashed is not moved, and neither is one whose app page loads again. Then a new page opens under a NEW handle, and the old one answers `surface-gone` and names it. The closing pane unregisters only the page it registered itself, so it cannot take the newer registration out. `crates/main/browser/sessions/src/pane_detach.rs` waits until the pane is in its new place, drives it once and answers with its handle.
+A page that crashed is not moved, and neither is one whose app page loads again. Then a new page opens under a NEW handle, and the old one answers `surface-gone` and names it. The closing pane unregisters only the page it registered itself, so it cannot take the newer registration out. `crates/main/browser/sessions/src/pane/pane_detach.rs` waits until the pane is in its new place, drives it once and answers with its handle.
 
 ## 8. Surviving a project switch
 
@@ -114,7 +114,7 @@ There is no setting for popups. It would only bring the dead button back behind 
 
 **The title is the origin.** The popup is a window of the system with a frame, and its title is the host of the page: `accounts.google.com`, or `Not secure - <host>` for http. The title bar is the only sign of the origin the window has, and a page that could name itself could pretend to be another. So the page's own title never shows, on any origin, and the title is set again after each navigation. The first title comes from the requested address, before the first byte loads.
 
-**A loopback host is the exception** (2026-11-07). An image on a dev server opened a window titled `Not secure - 127.0.0.1:8765`. Chrome does not mark loopback that way, and the pane exists to show dev servers. A host that `is_loopback_host` (`crates/main/browser/sessions/src/loopback.rs`) accepts gets no "Not secure": `localhost`, `*.localhost`, all of `127.0.0.0/8` and `[::1]`. Private LAN ranges and `0.0.0.0` keep the label, because they are the phishing case it was written for. The cookie copy leaves out the same hosts by the same function, so the two cannot disagree. A loopback title also names the last part of the path after the origin: `127.0.0.1:8765 - poster.png`. That part loses control, bidi and line-separator characters, its spaces are collapsed, and it is cut at 80 characters. Every other origin stays alone, because a path like `/accounts.google.com` would read as a second host.
+**A loopback host is the exception** (2026-11-07). An image on a dev server opened a window titled `Not secure - 127.0.0.1:8765`. Chrome does not mark loopback that way, and the pane exists to show dev servers. A host that `is_loopback_host` (`crates/main/browser/sessions/src/cookies/loopback.rs`) accepts gets no "Not secure": `localhost`, `*.localhost`, all of `127.0.0.0/8` and `[::1]`. Private LAN ranges and `0.0.0.0` keep the label, because they are the phishing case it was written for. The cookie copy leaves out the same hosts by the same function, so the two cannot disagree. A loopback title also names the last part of the path after the origin: `127.0.0.1:8765 - poster.png`. That part loses control, bidi and line-separator characters, its spaces are collapsed, and it is cut at 80 characters. Every other origin stays alone, because a path like `/accounts.google.com` would read as a second host.
 
 **The popup has the pane's rules.** It gets the same start script, permissions and downloads, and it may go only to http and https. It has its own zoom and reload: F5 and Ctrl+R are in `popup_shortcut_for_input`, and Ctrl with the wheel is the browser's own. A dialog of a popup's page shows a box on Windows. On Linux it is answered no by itself.
 
@@ -136,13 +136,13 @@ A popup may open one more popup under the same rules, so a chain of identity pro
 
 Allowed, and saved without a question to the user's Downloads folder, with ` (1)` and so on before the extension when the name is taken. Chrome does the same by default. A refusal would protect nothing: the agent that drives the pane can already write files through its own tools, so only the person would lose. A save dialog would block a pane an agent drives.
 
-`crates/main/browser/sessions/src/downloads.rs` picks the path. The window that hosted the page when the download began shows its progress on the taskbar button and gets `browser:downloadDone` at the end, which shows a toast that names the file. A click on the toast shows the file in its folder. A page that closes with a download running is hidden until the file is there, because the browser says nothing about the end of a download whose page is gone.
+`crates/main/browser/sessions/src/pane/downloads.rs` picks the path. The window that hosted the page when the download began shows its progress on the taskbar button and gets `browser:downloadDone` at the end, which shows a toast that names the file. A click on the toast shows the file in its folder. A page that closes with a download running is hidden until the file is there, because the browser says nothing about the end of a download whose page is gone.
 
 One thing differs from 0.74.0. On a computer without a Downloads folder a download is refused, where 0.74.0 let the browser ask where to save. A download in a popup shows no progress on the popup's taskbar button.
 
 ## 14. Permissions on the popup
 
-A popup asks the same rule as its pane: `is_embedded_browser_permission_allowed` in `crates/main/startup/src/windows/permissions.rs`, through `GuestPolicy` (`crates/main/browser/sessions/src/guest_policy.rs`). It allows one permission, `clipboard-sanitized-write`. That one needs a press, cannot read the clipboard, and is what every browser allows without asking. Refusing it would break `navigator.clipboard.writeText` in the user's own dev server. Camera, microphone, geolocation, notifications, MIDI, serial, HID and USB all stay refused.
+A popup asks the same rule as its pane: `is_embedded_browser_permission_allowed` in `crates/main/startup/src/windows/permissions.rs`, through `GuestPolicy` (`crates/main/browser/sessions/src/pane/guest_policy.rs`). It allows one permission, `clipboard-sanitized-write`. That one needs a press, cannot read the clipboard, and is what every browser allows without asking. Refusing it would break `navigator.clipboard.writeText` in the user's own dev server. Camera, microphone, geolocation, notifications, MIDI, serial, HID and USB all stay refused.
 
 A page that only asks about a permission reads another word than in 0.74.0: `navigator.permissions.query` says "prompt" where 0.74.0 said "denied". The request itself is refused in both.
 
@@ -150,7 +150,7 @@ A page that only asks about a permission reads another word than in 0.74.0: `nav
 
 Google answers `Error 403: disallowed_useragent` to OAuth in any browser that is embedded in an app, and a popup of the app is one by that definition. So the popup work was never expected to make "Log in with Google" complete inside the pane. What it changes is the failure: a window with Google's own error in place of a dead button, and every provider without that rule works.
 
-When a popup lands on a provider's OAuth error address, the app asks in a message box over that popup whether to open the sign-in page in the default browser. The text is honest about its limit: signing in there does not sign the pane in, so the pane's own answer is another sign-in method of that site. The detector (`crates/main/browser/sessions/src/sign_in_refusal.rs`) reads the address, and the reason stands only in the page. So it means "the provider reported an error", and the text of the box says no more than that.
+When a popup lands on a provider's OAuth error address, the app asks in a message box over that popup whether to open the sign-in page in the default browser. The text is honest about its limit: signing in there does not sign the pane in, so the pane's own answer is another sign-in method of that site. The detector (`crates/main/browser/sessions/src/pane/sign_in_refusal.rs`) reads the address, and the reason stands only in the page. So it means "the provider reported an error", and the text of the box says no more than that.
 
 **Correction (2026-08-26, verified again by hand).** The title is too broad. FIRST-PARTY sign-in, navigating the pane to `accounts.google.com` and signing in, COMPLETES and gives a full session: the `SID` / `__Secure-1PSID` / `LSID` / `__Host-GAPS` / `ACCOUNT_CHOOSER` cookies were there afterwards, and Gmail showed the account. What Google refuses is the OAuth POPUP of another site's "Sign in with Google" button. The decision holds for that popup, and first-party sign-in is what decision 33 carries across tasks. The refusal's own address has never been captured from a live bounce (the `Unverified` row in [Limitations and future work](browser-pane.md#limitations-and-future-work)).
 
@@ -170,7 +170,7 @@ The pane also hears each drive over `browser:agentInput`, and restores the user'
 
 Giving the focus back after a drive leaves tens to hundreds of milliseconds in which the page holds it, and a user in the middle of a sentence would watch their text flow into a web form. In the app there is no such gap: the keyboard stays with the app, so what the user types lands where they were typing. That was checked with real keys: every letter typed after a drive began landed in the app, and the agent's own in the page (`pane_check basics`).
 
-If the page had the keyboard when the drive began, keys that the browser tells the app about, such as Escape and the arrows, do not reach the page. `GuestRules::takes_key` (`crates/main/startup/src/windows/guest.rs`) encodes them for the terminal (`crates/main/browser/sessions/src/terminal_keys.rs`) and DROPS what has no safe form.
+If the page had the keyboard when the drive began, keys that the browser tells the app about, such as Escape and the arrows, do not reach the page. `GuestRules::takes_key` (`crates/main/startup/src/windows/guest.rs`) encodes them for the terminal (`crates/main/browser/sessions/src/pane/terminal_keys.rs`) and DROPS what has no safe form.
 
 The pane also takes no click of the user while its drive mark shows. On Windows the pane's window is turned off for that time (`crates/main/browser/chromium/src/app_side/window/win32.rs`). On Linux the pane's window gets an empty shape for input (`crates/main/browser/chromium/src/app_side/window/x11.rs`), and on macOS the pane's view answers that a click hits nothing of it (`crates/main/browser/chromium/src/in_app/mac/views.rs`). An agent's clicks go to Chromium without the window, so they still arrive. Nobody has tried it on a Mac.
 
@@ -196,7 +196,7 @@ On 0.74.0 the focus did move into the page for the length of a drive, and three 
 
 ## 20. The pane hears about a BURST, not each tool call
 
-`AgentInputSignal::end` (`crates/main/browser/sessions/src/agent_input.rs`) waits 400 ms before it says that a drive is over, and a call that comes in that time cancels it. Saying so after every call made the pane of 0.74.0 hand the focus back between each two of them: 810 `focusin` events on the terminal in one drive, against 11 with the wait. In the app it keeps the ring and the label from flickering, and a key that arrives in the quiet tail still counts as the user's.
+`AgentInputSignal::end` (`crates/main/browser/sessions/src/drive/agent_input.rs`) waits 400 ms before it says that a drive is over, and a call that comes in that time cancels it. Saying so after every call made the pane of 0.74.0 hand the focus back between each two of them: 810 `focusin` events on the terminal in one drive, against 11 with the wait. In the app it keeps the ring and the label from flickering, and a key that arrives in the quiet tail still counts as the user's.
 
 ## 21. Text can reach the pane's note input without a keyboard
 
@@ -248,7 +248,7 @@ A password field refuses, and the chip says so beside the field. **Dictation nev
 
 Dictation and going back both live on `Mouse:Back`, and both were dead while the mouse was over the page. Measured with a real mouse, one press gave 31 events in the page and ZERO in the app around it.
 
-The browsers of the app tell nothing about a mouse button. So a script in a world of its own tells the core, which the page can neither see nor call (`crates/main/browser/sessions/src/side_buttons.rs`). Only a real press counts, so no page can start a dictation. It tells down and up apart, which is what makes push-to-HOLD possible. A button that is held counts as released when the pointer leaves the page, or the microphone would stay open.
+The browsers of the app tell nothing about a mouse button. So a script in a world of its own tells the core, which the page can neither see nor call (`crates/main/browser/sessions/src/pane/side_buttons.rs`). Only a real press counts, so no page can start a dictation. It tells down and up apart, which is what makes push-to-HOLD possible. A button that is held counts as released when the pointer leaves the page, or the microphone would stay open.
 
 The core passes the press on over `browser:guestMouseButton` with its OWN time, because the page's clock runs late while a press starts the microphone (a timer of 80 ms took 414 on 0.74.0), and a tap would then count as a hold. It goes to the window that HOSTS the pane. Both buttons are always sent, and the page reads the user's binding (`push_to_talk_mouse_buttons`), so a rebound push-to-talk leaves them to navigation.
 
@@ -260,7 +260,7 @@ Two limits. In a frame of another site the buttons do nothing, because the scrip
 
 Three subagents drove one pane at once. Their navigations, clicks and screenshots interleaved, each believed that it was alone, and nothing logged it. A queue for each caller cannot work: subagents take over the parent's MCP settings, so all of them present the parent's session.
 
-So the queue belongs to what is fought over, the page (`crates/main/browser/sessions/src/drive_queue.rs`). `PaneDriver::with_guest` takes a turn after it has found the page, so the signal, the work and the end of the signal all run inside it, and a call that waits announces nothing. A call waits at most 30 s for its turn and then answers `pane-busy`.
+So the queue belongs to what is fought over, the page (`crates/main/browser/sessions/src/drive/drive_queue.rs`). `PaneDriver::with_guest` takes a turn after it has found the page, so the signal, the work and the end of the signal all run inside it, and a call that waits announces nothing. A call waits at most 30 s for its turn and then answers `pane-busy`.
 
 A queue makes one stuck call everybody's problem, so the long ones have a limit. `wait` takes a turn for each look and not for its whole time, which is 45 s at most. `navigate` ends after 20 s (`NAVIGATE_TIMEOUT`), and `eval` after 20 s. Only `eval` runs a script the caller wrote, such as one that never ends. The app also gives every command to the browser two minutes (`COMMAND_LIMIT` in `pane_page.rs`), which 0.74.0 did not: a page that hangs or has crashed never answers.
 
@@ -288,7 +288,7 @@ The app has no such number. A hidden page is a hidden pane, which copies no pict
 
 ## 29. An agent's browser survives the user closing the task window
 
-A page ends with its pane, so a subagent in the middle of a check lost its browser the moment the user went elsewhere, and reported "agent disconnected". Closing a window says something about the user's layout and nothing about the agent's work. So a page an agent uses goes on as a lane, hidden and without a reload (`crates/main/browser/sessions/src/lane_handoff.rs`). Only for a page that cannot be kept, such as one that crashed, a new lane opens at the same address, which is what 0.74.0 did each time.
+A page ends with its pane, so a subagent in the middle of a check lost its browser the moment the user went elsewhere, and reported "agent disconnected". Closing a window says something about the user's layout and nothing about the agent's work. So a page an agent uses goes on as a lane, hidden and without a reload (`crates/main/browser/sessions/src/lanes/lane_handoff.rs`). Only for a page that cannot be kept, such as one that crashed, a new lane opens at the same address, which is what 0.74.0 did each time.
 
 Only a page that went away without anybody meaning it is replaced. Not replaced are a page the registry just dropped as dead, one the agent closed itself, the user's own Close browser (`user-closed`, decision 37), a page that closed itself (`page-closed`, decision 49, because loading its address again can rebuild a form it already sent) and one closed for being idle (decision 57). The lane has a NEW `lane_` handle, and the old `pane_` handle answers `surface-gone` and names it (decision 34).
 
@@ -308,13 +308,13 @@ A lease is only advice. The word of a probe that opens the port is what counts, 
 
 `kangentic_browser_screenshot` used to return a picture of a dev server's full-screen error. The agent then spends a turn working out that the red rectangle is not the app. When several agents share one dev server, the one that reads it is usually not the one who broke the build.
 
-`crates/main/browser/sessions/src/dev_server_error.rs` looks in the same turn as the capture, so the two cannot disagree about what was on screen. It looks for the overlay's own ELEMENT and not its text, because Vite draws `<vite-error-overlay>` with a shadow root whose message never reaches the page's text. It knows Vite's overlay and Next's `nextjs-portal`, and nothing generic. No overlay it knows means "no error found", never "the page is fine". A missed overlay costs what it cost before, and a false one would break a working tool. The `dev-server-error` answer names the file when the overlay does, and says that the error may belong to another agent.
+`crates/main/browser/sessions/src/drive/dev_server_error.rs` looks in the same turn as the capture, so the two cannot disagree about what was on screen. It looks for the overlay's own ELEMENT and not its text, because Vite draws `<vite-error-overlay>` with a shadow root whose message never reaches the page's text. It knows Vite's overlay and Next's `nextjs-portal`, and nothing generic. No overlay it knows means "no error found", never "the page is fine". A missed overlay costs what it cost before, and a false one would break a working tool. The `dev-server-error` answer names the file when the overlay does, and says that the error may belong to another agent.
 
 ## 32. Jars are keyed by TASK IDENTITY, which fixes the intra-task logout and makes the orphan sweep a name-parse
 
 The jar was first keyed by the worktree's PATH, so any change of the path (a move, a rename, a round trip through Done) dropped the jar and logged the user out. Keyed as `persist:kng-<projectId>-<taskId>`, with one `kng-<projectId>-identity` for the project, the jar follows the TASK.
 
-The names also say whose jar it is. A deleted task or project leaves a jar behind with live session cookies in it, which "Clear browser data" no longer reaches. So `sweep_orphaned_jars` (`crates/main/browser/sessions/src/jar_sweep.rs`) runs at the start of the app and deletes every jar whose PROJECT is not in the project list or whose TASK is not in the project's database, read through a connection of its own that changes nothing. The old jars keyed by a path go too.
+The names also say whose jar it is. A deleted task or project leaves a jar behind with live session cookies in it, which "Clear browser data" no longer reaches. So `sweep_orphaned_jars` (`crates/main/browser/sessions/src/cookies/jar_sweep.rs`) runs at the start of the app and deletes every jar whose PROJECT is not in the project list or whose TASK is not in the project's database, read through a connection of its own that changes nothing. The old jars keyed by a path go too.
 
 It ABSTAINS when in doubt. A project list that cannot be read ends the whole sweep, and tasks that cannot be read keep that project's jars. A jar younger than 10 minutes stays, so the sweep does not race a pane that just made one. Nothing runs when a worktree is removed, because the jar has to SURVIVE a round trip through Done. The delete of a task is the right moment, and the next start covers it.
 
@@ -324,10 +324,10 @@ On Windows and Linux the browser that draws the app holds a jar's folder for as 
 
 Decision 1 keeps two dev servers from overwriting each other's `localhost` session. The same wall made the user sign in to Google, or any other identity provider, once per task. So the sharing goes by the cookie's DOMAIN. Cookies of all other hosts are shared in the project through an identity jar (`persist:kng-<projectId>-identity`). Loopback cookies (`localhost`, `*.localhost`, `[::1]`, and since 2026-11-07 all of `127.0.0.0/8`) are never copied in either direction. `is_local_cookie_domain` in `crates/main/browser/sessions/src/cookies.rs` is the one place that decides it.
 
-**In.** Before a pane or a lane loads its first page, the identity jar's cookies are copied into the task's jar, so a task opens signed in to whatever the project last signed in to. **Out.** `crates/main/browser/sessions/src/jar_seeder.rs` looks at an open page's jar after each load and every two seconds, and copies what is new to the identity jar, so a sign-in in one task reaches the others and survives a restart. A sign-in is lost to the others only when the app quits within those two seconds.
+**In.** Before a pane or a lane loads its first page, the identity jar's cookies are copied into the task's jar, so a task opens signed in to whatever the project last signed in to. **Out.** `crates/main/browser/sessions/src/cookies/jar_seeder.rs` looks at an open page's jar after each load and every two seconds, and copies what is new to the identity jar, so a sign-in in one task reaches the others and survives a restart. A sign-in is lost to the others only when the app quits within those two seconds.
 
 A cookie with no end lasts as long as the app in 0.74.0. Here the browser drops it soon after the jar's last page closes. So
-`crates/main/browser/sessions/src/pane_jars.rs` keeps those it last saw in memory and puts them back when the jar opens again. One that the browser does not take back stays remembered, and the jar's next page tries again.
+`crates/main/browser/sessions/src/cookies/pane_jars.rs` keeps those it last saw in memory and puts them back when the jar opens again. One that the browser does not take back stays remembered, and the jar's next page tries again.
 
 It only ADDS. A sign-out is not passed on, and Clear browser data is the way to wipe all jars. So Google's constant change of tokens arrives as new values and removes nothing.
 
@@ -388,7 +388,7 @@ Holding and parking made a kept page a cost with no way for the user to end it. 
 
 ## 38. An agent chooses its viewport, and the mechanism follows the surface
 
-A pane is as wide as the split leaves it, 740px in the case that started this. That is below every desktop breakpoint, so an agent that checked a responsive layout measured the mobile one and reported it as the desktop one. `kangentic_browser_set_viewport` picks one of three mechanisms (`Viewports::mechanism` in `crates/main/browser/sessions/src/viewport.rs`), because two of the three are silently wrong for a given page. A LANE and a pane in its OWN window get another real size. A DOCKED pane gets `Emulation.setDeviceMetricsOverride`, because its size is the user's.
+A pane is as wide as the split leaves it, 740px in the case that started this. That is below every desktop breakpoint, so an agent that checked a responsive layout measured the mobile one and reported it as the desktop one. `kangentic_browser_set_viewport` picks one of three mechanisms (`Viewports::mechanism` in `crates/main/browser/sessions/src/drive/viewport.rs`), because two of the three are silently wrong for a given page. A LANE and a pane in its OWN window get another real size. A DOCKED pane gets `Emulation.setDeviceMetricsOverride`, because its size is the user's.
 
 *What was measured on 0.74.0's line of versions, and decides the design:*
 
@@ -433,7 +433,7 @@ Decision 27 gave a caller a lane of its own on request, four per task at most. T
 
 An agent was asked to scroll 600px and could not (#697). So the tools were compared with [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) and [playwright-mcp](https://github.com/microsoft/playwright-mcp). Six things that both have were missing, and a seventh was built and had no tool. The family went from 19 to 26.
 
-*JavaScript dialogs were a RISK and not a gap.* A dialog stops the page. An agent that clicked a Delete button on the user's dev app got a pane where every later call waited 30 s and failed, until the user closed the box. Now EVERY dialog of a page is answered at once, with "dismiss" unless told otherwise, and recorded, and `kangentic_browser_handle_dialog` changes that. The answer is ARMED before the click, because a call that came after the dialog could never run. The app answers inside the browser's own event (`crates/main/browser/sessions/src/pane_page.rs`), so no dialog can come before somebody listens.
+*JavaScript dialogs were a RISK and not a gap.* A dialog stops the page. An agent that clicked a Delete button on the user's dev app got a pane where every later call waited 30 s and failed, until the user closed the box. Now EVERY dialog of a page is answered at once, with "dismiss" unless told otherwise, and recorded, and `kangentic_browser_handle_dialog` changes that. The answer is ARMED before the click, because a call that came after the dialog could never run. The app answers inside the browser's own event (`crates/main/browser/sessions/src/pane/pane_page.rs`), so no dialog can come before somebody listens.
 
 *Scrolling.* `eval` is off by default and `keypress` moved a line at a time. `kangentic_browser_scroll` sends a real `mouseWheel`. The keys are no substitute: PageDown and the like reach the page WITHOUT the browser's own action, and two of them left `scrollY` at 0.
 
@@ -447,7 +447,7 @@ An agent was asked to scroll 600px and could not (#697). So the tools were compa
 
 Some web application firewalls take any user agent with an Electron token for a bot. Such a firewall answers a stylesheet with an HTML page, Chromium throws it away (`net::ERR_BLOCKED_BY_ORB`), and the page shows without styles while Chrome shows it right. Measured on 2026-09-22 with curl, changing only the user agent: 0.74.0's default was refused, and the same one without the token got the CSS.
 
-So a pane never sends that token. In the app there is none to drop: the bundled Chromium sends a user agent of its own, for a pane, its popups and a hidden page alike. `crates/main/browser/sessions/src/user_agent.rs` keeps the rule for one that would come with it.
+So a pane never sends that token. In the app there is none to drop: the bundled Chromium sends a user agent of its own, for a pane, its popups and a hidden page alike. `crates/main/browser/sessions/src/pane/user_agent.rs` keeps the rule for one that would come with it.
 
 *This reverses decision 15, which gave three reasons.* No product is misrepresented, because nothing is added. There is no list of tokens to look after. Google's reason against embedded browsers stands, and it is accepted knowingly: a pane that an agent drives looks less like a bot. The detector of a refusal and its message box stay for whatever Google still refuses.
 
@@ -457,7 +457,7 @@ So a pane never sends that token. In the app there is none to drop: the bundled 
 
 An agent in a project whose own `.mcp.json` shipped Playwright MCP drove that server's Chrome for a whole task, with the `kangentic_browser_*` tools in its list. The instructions named only some other browsers, read as if the pane were for checking the running app only, and had no room for stronger wording. And Playwright could write a large page or picture to a file, which the pane's tools could not.
 
-*Three layers, and only one is a guarantee.* The MCP instructions (every agent) and a system prompt (Claude) say the policy. A resumed conversation keeps the prompt it began with, and a subagent never gets it. So a hook before each tool call refuses the tools of other browser servers, for a subagent and a resumed session too, and the agent reads the reason as the tool's answer. The refusal held in every permission mode that was tried, `bypassPermissions` included. `scripts/probe-claude-browser-deny.js` has the measurements, and `crates/main/agent/common/src/agent/browser_policy_hook.rs` the servers and the text.
+*Three layers, and only one is a guarantee.* The MCP instructions (every agent) and a system prompt (Claude) say the policy. A resumed conversation keeps the prompt it began with, and a subagent never gets it. So a hook before each tool call refuses the tools of other browser servers, for a subagent and a resumed session too, and the agent reads the reason as the tool's answer. The refusal held in every permission mode that was tried, `bypassPermissions` included. `scripts/probe-claude-browser-deny.js` has the measurements, and `crates/main/agent/common/src/agent/hooks/browser_policy_hook.rs` the servers and the text.
 
 *Always refuse, with one switch.* The hook cannot see whether the user named another browser. The Agent Browser switch in the settings is the way out, and the hook reads it at every call, so turning it off frees a running session at once. A session's own browser servers are found by the package they start, whatever the user called them, and by name for the rest. Bash is left alone: a project's own `npx playwright test` drives no browser of the user's.
 
@@ -518,7 +518,7 @@ Task #1145. A Design agent opened the pane to measure its own boards (#1131). Th
 
 *A call that gives no purpose is refused (option 2C).* Showing it repeats #1131, and hiding it buries a page meant for the user. The tool's own input schema refuses it, so the agent reads what to send and nothing opens.
 
-*The reason is in the drive label (options 1A, 3B, 4D).* "Agent is <reason>" comes and goes with the drive mark, so it never states a reason the agent has moved on from. It is centred at the page's bottom edge. The core keeps the reason for each owner (`crates/main/browser/sessions/src/pane_reasons.rs`). The next call replaces it, a refused one leaves it, and a close or the session's end clears it.
+*The reason is in the drive label (options 1A, 3B, 4D).* "Agent is <reason>" comes and goes with the drive mark, so it never states a reason the agent has moved on from. It is centred at the page's bottom edge. The core keeps the reason for each owner (`crates/main/browser/sessions/src/pane/pane_reasons.rs`). The next call replaces it, a refused one leaves it, and a close or the session's end clears it.
 
 *Rejected.* Text in the tips of the button and the globe, which the owner did not want to grow. A strip below the address bar, which would resize the page under the agent. A label that stays between runs, which keeps a reason after the work is done. Keeping the annotation bar out of the bottom-left corner (option 4C), which takes away a corner that users pick.
 
@@ -528,7 +528,7 @@ Task #1184. A sign-in page can ask for a passkey, and Windows then draws "Choose
 
 *The mechanism.* While an agent has a page, the driver adds one empty virtual authenticator (`crates/main/browser/cdp/src/passkey.rs`). The browser then asks that one and not the system. Measured with a real page on Electron 45, before 0.74.0: with it in place before the first load, the Windows dialog never appeared, also not after a navigation to another site. A request with no passkey to offer fails at once. A `create()` succeeds, and a `get()` that names the new key then succeeds. In the app the same commands go to the same browser engine, and nobody has tried a real passkey there yet.
 
-*When it goes on is the design.* A request the browser has handed to the system never comes back, so the authenticator has to be there before the page's FIRST load, which is earlier than any tool call reaches it. `PasskeyGuard` (`crates/main/browser/sessions/src/passkeys.rs`) puts it in place at three points: a hidden page before its first load, a call that takes the pane, and a new page whose owner is marked. The mark is keyed by the cookie jar, which is known before a page exists, so it follows the task from a lane to a pane to a window of its own.
+*When it goes on is the design.* A request the browser has handed to the system never comes back, so the authenticator has to be there before the page's FIRST load, which is earlier than any tool call reaches it. `PasskeyGuard` (`crates/main/browser/sessions/src/drive/passkeys.rs`) puts it in place at three points: a hidden page before its first load, a call that takes the pane, and a new page whose owner is marked. The mark is keyed by the cookie jar, which is known before a page exists, so it follows the task from a lane to a pane to a window of its own.
 
 *It comes off when the person takes the pane back.* Their first real press or key in the page outside a drive removes it and clears the mark, in the same step and ahead of the click that may ask for a passkey. So their own sign-ins reach Windows Hello and the phone. The agent's next call puts it back, and the mark goes when the task's work ends. A timer was rejected, because a page can go to a sign-in between two calls of an agent. A pane only a person used never has one.
 
@@ -559,7 +559,7 @@ Task #1252. An agent drove a pane to a mail site's compose window, which calls `
 *Decided:* a page that closes itself closes the Browser like a tab, and its address is forgotten.
 
 - The browser tells the app when a page closes itself, and that is another event than a pane that goes. The core retires the handle as `page-closed`, so no lane opens the page again (decision 29). The old handle reads `surface-gone: the page closed itself`.
-- In the same step `retire_page_that_closed_itself` (`crates/main/browser/sessions/src/pane_opener.rs`) forgets the saved address, tells the windows to close the pane, and then closes a pane's own window, in that order, because the window would otherwise dock back.
+- In the same step `retire_page_that_closed_itself` (`crates/main/browser/sessions/src/pane/pane_opener.rs`) forgets the saved address, tells the windows to close the pane, and then closes a pane's own window, in that order, because the window would otherwise dock back.
 - The pane also closes by itself when its page is gone (`close_browser_for_dead_guest`), which covers a page that closes while it still loads and never registered. A pane in its own window in that state is not closed.
 - No toast: the user watched the page close.
 
@@ -571,7 +571,7 @@ Task #1252. An agent drove a pane to a mail site's compose window, which calls `
 
 Task #1290. An agent opened a `for-user` pane, asked the owner to sign in, and then polled `kangentic_browser_wait` for 60 s. Every call counted as a drive, reading included, and a drive holds three locks: the pane takes no click, the user's keys go to their terminal, and passkeys go to the virtual authenticator. A look every 250 ms never let the 400 ms of quiet pass, so the owner could neither click nor type for the whole wait.
 
-*Decided* (owner): a call that only reads takes no lock. Only `observe` calls are free, and `PaneDriver::with_guest` ties all three locks to the same question. Every tool's description ends with `PANE_LOCK_NOTE` or `PANE_FREE_NOTE` (`crates/main/agent/mcp-http/src/browser_tools/definitions.rs`), and the instructions tell an agent to make only free calls after it asked the user to act in the pane.
+*Decided* (owner): a call that only reads takes no lock. Only `observe` calls are free, and `PaneDriver::with_guest` ties all three locks to the same question. Every tool's description ends with `PANE_LOCK_NOTE` or `PANE_FREE_NOTE` (`crates/main/agent/mcp-http/src/tools/browser_tools/definitions.rs`), and the instructions tell an agent to make only free calls after it asked the user to act in the pane.
 
 *Why a guard.* A reading call that sent a key by mistake would type into a page the user signs in to. So each step of the driver that sends input or scrolls asks `assert_may_act_on_page` (`crates/main/browser/cdp/src/drive_tier.rs`) first, which refuses inside a reading call.
 
@@ -612,7 +612,7 @@ What stays is the fact about Windows. A build without a signature may not see th
 
 `kangentic_browser_click` takes a `button`. Right shows a component's own context menu, because the pane has none of its own. A middle click on a link asks the browser for a tab in the background, the pane has no tabs, and decision 10 allows any http(s) request as a popup. So an agent's middle click would have put a window on the user's screen, which `.claude/rules/agent-driven-focus.md` forbids.
 
-*The rule.* A window that a middle click asks for is refused while an agent drives, with one `[WINDOW_OPEN]` line in the log (`crates/main/startup/src/windows/open_policy.rs`). The page still gets its `auxclick`. The browsers of the app do not say which click asked, so `crates/main/browser/sessions/src/pane_page.rs` refuses a window that comes within one second of the agent's middle click. A sign-in popup that the page opens during a drive, and the user's own middle click, work as before.
+*The rule.* A window that a middle click asks for is refused while an agent drives, with one `[WINDOW_OPEN]` line in the log (`crates/main/startup/src/windows/open_policy.rs`). The page still gets its `auxclick`. The browsers of the app do not say which click asked, so `crates/main/browser/sessions/src/pane/pane_page.rs` refuses a window that comes within one second of the agent's middle click. A sign-in popup that the page opens during a drive, and the user's own middle click, work as before.
 
 *Left open.* An agent's left click on a `target=_blank` link still opens a popup. Nothing tells it from a sign-in popup the page opens.
 
@@ -640,7 +640,7 @@ Task #1490, 2026-12-17. A scene of the web demo failed in an ordinary Chrome and
 
 *It reaches frames of other sites.* The first build slowed only the page itself, and the case that started this runs in such a frame. While anything is slowed the page's frames are attached as sessions of their own, each with all limits, and their requests and messages are in the page's lists. A new frame waits for the debugger and is always let go, in the same go as its limits. A later change waits at most 2 s for a frame's answer. The frames are let go when nothing is slowed.
 
-*Where the state lives.* The limits belong to the connection to the page, so they end when it does. `crates/main/browser/sessions/src/throttle.rs` remembers which session set them, and the end of that session lifts them.
+*Where the state lives.* The limits belong to the connection to the page, so they end when it does. `crates/main/browser/sessions/src/drive/throttle.rs` remembers which session set them, and the end of that session lifts them.
 
 *No mark in the pane.* The owner's call: this is for agents. The answer and `kangentic_browser_network` say what is in force.
 
@@ -654,11 +654,11 @@ Task #1517, 2026-12-22. A task's Design agent (the Designer) drove the task's on
 
 *This is the exception decision 39 said not to make, with its two objections answered.* *Shown:* the Artifacts badge already says that a Designer works on the task, so there is no second sign. *Closed:* the page closes itself. It is open only while a turn uses it, and no caller can ask for it, because the key comes from the session that calls.
 
-*Who reaches what.* `caller_may_reach_surface` (`crates/main/browser/sessions/src/surface_reach.rs`) is one rule: a Designer's page answers only its Designer, and a Designer reaches only its own page. A call across it is refused as `foreign-surface`. `list_panes` hides a Designer's page from every other caller. A Designer's `close_pane` with `all` closes only its own page, and everyone else's skips it.
+*Who reaches what.* `caller_may_reach_surface` (`crates/main/browser/sessions/src/registry/surface_reach.rs`) is one rule: a Designer's page answers only its Designer, and a Designer reaches only its own page. A call across it is refused as `foreign-surface`. `list_panes` hides a Designer's page from every other caller. A Designer's `close_pane` with `all` closes only its own page, and everyone else's skips it.
 
 *Opening.* A Designer's `open_pane` never touches the task's saved address or its pane, and answers `offscreen: true`. With no `url` it loads the page its last turn ended on, else the task's served build, else the project's default. `kangentic_artifact_kit` and `kangentic_artifact_original` open the page themselves and put the served build first, because a kit built from another site would be filed under that site. While the build is still starting they are refused (`served-build-starting`) and say to call again. `pop_out` answers `pop-out-unavailable`. Serving a build opens no browser.
 
-*Lifetime.* `crates/main/browser/sessions/src/design_browser.rs` has the ends:
+*Lifetime.* `crates/main/browser/sessions/src/lanes/design_browser.rs` has the ends:
 
 | End | Address |
 |---|---|
@@ -683,7 +683,7 @@ A permission prompt is in the middle of a turn and closes nothing. An end that c
 
 Task #1518, 2026-12-22. Decisions 35 and 36 keep a page running out of sight, at roughly 120 MB each on 0.74.0's line of versions, and nothing ended one short of its agent's end or Close browser.
 
-*The rule.* `crates/main/browser/sessions/src/idle_sweep.rs` runs once a minute. It closes a page that is hidden, parked or offscreen, went 30 minutes unused (`IDLE_BROWSER_LIMIT`) and has no agent call running or waiting. The time starts when the page registers and again at each call of an agent and each time the pane is shown or hidden. A page on screen never closes, and neither does one in its own window or one left showing in another project.
+*The rule.* `crates/main/browser/sessions/src/lanes/idle_sweep.rs` runs once a minute. It closes a page that is hidden, parked or offscreen, went 30 minutes unused (`IDLE_BROWSER_LIMIT`) and has no agent call running or waiting. The time starts when the page registers and again at each call of an agent and each time the pane is shown or hidden. A page on screen never closes, and neither does one in its own window or one left showing in another project.
 
 *The close keeps the address.* The sweep saves an offscreen page's address first, http and https only. The next show opens the page fresh, with `sessionStorage` gone and cookies kept. A Design agent's page keeps its address with its Designer and never in the task's (decision 56). No lane replaces the page. The agent's next call reads that the page was closed after 30 minutes unused, and `open_pane` with no `url` opens the saved address, for a project that is not the open one too.
 

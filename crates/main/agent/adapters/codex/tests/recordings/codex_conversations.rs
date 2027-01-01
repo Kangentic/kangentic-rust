@@ -15,7 +15,7 @@ use kangentic_agent_codex::codex::subagent_usage::{CodexSubagentRollouts, Parsed
 use kangentic_agent_codex::codex::transcript_parser::*;
 use kangentic_agent_codex::codex::transcript_usage::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::conversation::{
     CallWindow, MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest,
     TranscriptTailCache,

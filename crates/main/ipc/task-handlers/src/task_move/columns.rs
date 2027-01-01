@@ -6,13 +6,13 @@ use std::rc::Rc;
 
 use crate::task_move::move_ends_agent::{MoveEndsAgent, exit_agent_ending_reason};
 use futures_util::future::LocalBoxFuture;
-use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::WaitedMessage;
+use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_automations::{Call, MessageDelivery, WithRuns, show_automation_notification};
-use kangentic_ipc_helpers::automation_failures::report_automation_failures;
-use kangentic_ipc_helpers::exit_message_carry::{CarriedExitMessage, carry_exit_message};
-use kangentic_ipc_helpers::exit_message_delivery::EXIT_BUDGET_ABORT_REASON;
-use kangentic_ipc_helpers::owed_message_delivery::{OnMessageOutcome, sent_report};
+use kangentic_ipc_helpers::automations::automation_failures::report_automation_failures;
+use kangentic_ipc_helpers::messages::exit_message_carry::{CarriedExitMessage, carry_exit_message};
+use kangentic_ipc_helpers::messages::exit_message_delivery::EXIT_BUDGET_ABORT_REASON;
+use kangentic_ipc_helpers::messages::owed_message_delivery::{OnMessageOutcome, sent_report};
 use kangentic_shared_types::{
     AutoCommandMode, AutomationTrigger, NotificationInput, OrUnknown, Swimlane, Task,
 };
@@ -21,7 +21,7 @@ use super::commit::{Live, Moved};
 use super::outside::ColumnGroup;
 use super::{Move, TaskMover, short};
 use crate::app::{Failure, KeptRepos, ProjectRepos, Repos};
-use crate::launches::TaskProject;
+use crate::sessions::launches::TaskProject;
 
 /// The messages of the old column that go to the agent when it is back.
 pub(super) type Carried = Rc<RefCell<Vec<CarriedExitMessage>>>;

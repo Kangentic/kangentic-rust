@@ -11,8 +11,8 @@ use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{AttachmentRepository, DevPortRepository, LocalAttachmentFiles};
 use kangentic_dev_ports::get_dev_port_for_task;
-use kangentic_ipc_handlers::git_stats_capture::resolve_default_base_branch;
-use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_ipc_handlers::tasks::git_stats_capture::resolve_default_base_branch;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_shared_content::artifacts::design_guide_block::design_guide_block;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::Task;
@@ -129,8 +129,8 @@ mod tests {
 
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_agent_common::Platform;
-    use kangentic_automations::turn_app::CommentHost as _;
-    use kangentic_ipc_handlers::captures::Captures;
+    use kangentic_automations::turn_end::turn_app::CommentHost as _;
+    use kangentic_ipc_handlers::browser::captures::Captures;
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::ProjectRemote;
     use tokio::runtime::Handle;

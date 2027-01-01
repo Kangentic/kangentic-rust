@@ -13,8 +13,8 @@ use kangentic_automations::{
     AutomationAgent, AutomationAgentJob, BackgroundCallMeta, BackgroundCalls,
     ResolvedAutomationAgent,
 };
-use kangentic_git_core::base_ref::is_option_shaped_ref;
-use kangentic_git_core::spawn_with_abort::KeepOutput;
+use kangentic_git_core::history::base_ref::is_option_shaped_ref;
+use kangentic_git_core::process::spawn_with_abort::KeepOutput;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BackgroundCallJob, GitDraftInput, GitDraftKind, GitDraftResult, Number,

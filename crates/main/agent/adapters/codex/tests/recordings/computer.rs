@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use jiff::tz::TimeZone;
 use kangentic_agent_adapters_shared::codex_aider::machine::Machine;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace,
 };
 use kangentic_agent_common::agent::wsl_distro::WslDistroFacts;

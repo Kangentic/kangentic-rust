@@ -17,8 +17,8 @@ paths:
   - "crates/shared/error-reporting/src/**"
   - "**/src/main.rs"
   - "**/src/bin/**"
-  - "crates/main/ipc/handlers/src/message_failures.rs"
-  - "crates/main/ipc/handlers/src/reported_starts.rs"
+  - "crates/main/ipc/handlers/src/register_all/message_failures.rs"
+  - "crates/main/ipc/handlers/src/sessions/reported_starts.rs"
   - "crates/libraries/page/src/faults.rs"
   - "scripts/port-symbols.mjs"
 ---
@@ -44,7 +44,7 @@ app that "just closed". A report that says too much sends a title or a path of t
 - **A part that stands in for a library says when it went wrong,** where the original's library would have thrown or logged. It takes
   `Faults::here()` of `crates/libraries/page`, or tells its user through an event, and gives two fixed words: its name and the fault. A fault is what should never happen.
   What also happens when a window closes is none. Keep all parts together under 25 faults, the number of different reports that a window sends.
-- **A question of the page that failed is reported by the core** (`ipc/handlers/src/message_failures.rs`), and the answer carries `SeenByCore`, so that the page
+- **A question of the page that failed is reported by the core** (`ipc/handlers/src/register_all/message_failures.rs`), and the answer carries `SeenByCore`, so that the page
   does not report it again. Its report is the one that has the message's name in its fingerprint, against `error-reporting.md`, because its
   error has no frame that tells two apart. The page reports the failure of a message that only this app has.
 

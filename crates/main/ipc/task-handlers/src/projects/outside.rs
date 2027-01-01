@@ -14,15 +14,17 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::git_exclude::{FileTracking, read_file_tracking};
 use kangentic_config::config::{BoardConfigManager, BoardWindow};
 use kangentic_db_repositories::RepositoryError;
-use kangentic_diagnostics::project_log::{current_project_log, run_with_project_log};
-use kangentic_git_core::git_checks::EnsureGitRepoResult;
-use kangentic_git_worktrees::git_queue::GitLockOptions;
-use kangentic_git_worktrees::remote_git_probe::{HostGitProbe, probe_git_on_host};
-use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
-use kangentic_git_worktrees::worktree_removal::{WorktreeRemovalOptions, WorktreeRemovalProfile};
+use kangentic_diagnostics::logs::project_log::{current_project_log, run_with_project_log};
+use kangentic_git_core::process::git_checks::EnsureGitRepoResult;
+use kangentic_git_worktrees::git::git_queue::GitLockOptions;
+use kangentic_git_worktrees::git::remote_git_probe::{HostGitProbe, probe_git_on_host};
+use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
+use kangentic_git_worktrees::removal::worktree_removal::{
+    WorktreeRemovalOptions, WorktreeRemovalProfile,
+};
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_i18n::Text;
-use kangentic_ipc_helpers::spare_worktrees::SpareSweeps;
+use kangentic_ipc_helpers::worktrees::spare_worktrees::SpareSweeps;
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
     BoardProfile, BoardProfileEntry, ConversationExpiredNotice, LaunchStartPath, Project,
@@ -36,7 +38,7 @@ use kangentic_workflows::app::Projects;
 use serde_json::{Map, Value};
 
 use crate::app::{Failure, MainWindow, OpenProject, SessionManager};
-use crate::directory_move::blocking;
+use crate::projects::directory_move::blocking;
 
 /// `context.projectRepo` and `context.projectGroupRepo`, as far as the messages here ask them.
 pub trait ProjectRows: Projects {
@@ -558,7 +560,7 @@ impl OpenedProjects {
 
     /// Takes the project out of both, as [`ProjectWork::forget_that_it_was_opened`] does.
     ///
-    /// [`ProjectWork::forget_that_it_was_opened`]: kangentic_ipc_helpers::hide_project::ProjectWork
+    /// [`ProjectWork::forget_that_it_was_opened`]: kangentic_ipc_helpers::projects::hide_project::ProjectWork
     pub fn forget(&self, project_id: &str) {
         let mut opened = self.0.borrow_mut();
         opened.recovered.remove(project_id);

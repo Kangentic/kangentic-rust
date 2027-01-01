@@ -4,7 +4,7 @@ title: Workflow tools
 description: "Workflows over MCP: routes, Waits and blockers, the task lock while a workflow runs, save, start, pause, resume, rename and delete, adding, linking and rerouting tasks, and request_project_access for a workflow's own agent."
 tags: [mcp, workflows]
 sources:
-  - resource: crates/main/agent/mcp-http/src/workflow_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/workflow_tools.rs
   - resource: crates/main/agent/commands/src/workflows.rs
 ---
 # Workflow tools

@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::ReadEnvironment;
-use kangentic_agent_common::agent::which::ProgramLookup;
+use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
+use kangentic_agent_common::agent::cli::which::ProgramLookup;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over, variable};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;

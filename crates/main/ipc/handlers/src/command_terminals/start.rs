@@ -5,26 +5,26 @@ use std::future::ready;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
-use kangentic_agent_common::agent::cli_target::{
+use kangentic_agent_common::agent::cli::agent_cli_not_found::AgentCliNotFoundError;
+use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, CliTarget, is_same_cli_place, shell_for_target, to_stored_cli_target,
 };
-use kangentic_agent_common::agent::npm_shim_target::NpmShims;
+use kangentic_agent_common::agent::cli::npm_shim_target::NpmShims;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::shared::paths::quote_arg_keeps_newlines;
 use kangentic_agent_launch::board_prompts::interpolate_prompt_without_task;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, ShimLaunch, ShimLaunchStrategy};
-use kangentic_agent_mcp_http::caller_url::append_caller_session;
+use kangentic_agent_mcp_http::request::caller_url::append_caller_session;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
 use kangentic_error_reporting::refusal::{RefusalError, SignInRefusedError};
+use kangentic_ipc_helpers::agents::spawn_failure::PreflightFailure;
 use kangentic_ipc_helpers::app::AgentSessionReport;
-use kangentic_ipc_helpers::command_terminal_background_session::{
+use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::{
     CommandTerminalConversation, held_by_live_session, settle_command_terminal_resume,
 };
-use kangentic_ipc_helpers::remote_command_terminals::TerminalLaunch;
-use kangentic_ipc_helpers::spawn_failure::PreflightFailure;
+use kangentic_ipc_helpers::command_terminals::remote_command_terminals::TerminalLaunch;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::StartRefusal;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_lifecycle::spawn::typed_launch_input::TypedLaunchSource;
@@ -38,7 +38,7 @@ use kangentic_shared_types::{
     SessionIdCreationOutcome, SessionStatus, SpawnSessionInput, SpawnSessionInputRestoredGrid,
     SpawnTransientSessionInput, SpawnTransientSessionResult,
 };
-use kangentic_transition_engine::resume_prompt_delivery::{
+use kangentic_transition_engine::resume::resume_prompt_delivery::{
     PromptLaunch, prompt_may_be_typed_instead, prompt_rides_command_line,
 };
 use kangentic_transition_engine::transition_engine::{
@@ -52,7 +52,7 @@ use super::{
     CliSearch, CommandTerminalError, CommandTerminalStartError, CommandTerminals, TerminalAgent,
 };
 use crate::app::Failure;
-use crate::detached::detach;
+use crate::register_all::detached::detach;
 use crate::register_all::messages::link_failure;
 
 /// A start that a window or a phone asks for.

@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use indexmap::IndexMap;
-use kangentic_accounts::env::build_session_env;
+use kangentic_accounts::homes::env::build_session_env;
 use kangentic_accounts::service;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_core::adapter::{self, AgentAdapter, Feature};
 use kangentic_agent_core::agent_list::workflow_agent_facts;
 use kangentic_agent_core::project_context::AppAgents;

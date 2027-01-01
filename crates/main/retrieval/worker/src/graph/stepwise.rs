@@ -1,6 +1,6 @@
 //! Work in steps, so that other requests get their turn in between (`stepwise.ts`).
 
-use kangentic_retrieval_index::write_budget::WorkClock;
+use kangentic_retrieval_index::store::write_budget::WorkClock;
 
 /// Work that is done one step at a time.
 pub trait Stepwise {

@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use kangentic_artifacts::browser::{DriverFiles, PageFrames};
-use kangentic_artifacts::live_page::PageFiles;
-use kangentic_artifacts::picture_size::PictureCrop;
+use kangentic_artifacts::page::browser::{DriverFiles, PageFrames};
+use kangentic_artifacts::page::live_page::PageFiles;
+use kangentic_artifacts::pictures::picture_size::PictureCrop;
 use kangentic_browser_cdp::{
     CommandError, DevTools, EventListener, FrameOptions, FrameReply, Host, Page, Reply,
     Subscription, Surface, WindowState,

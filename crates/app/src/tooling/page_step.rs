@@ -17,11 +17,11 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use kangentic_agent_claude::Machine;
-use kangentic_diagnostics::host_memory::{
+use kangentic_diagnostics::memory::host_memory::{
     HostMemorySource, MacPressure, MemoryHeadroom, SystemHostMemory, memory_headroom,
     sample_host_memory,
 };
-use kangentic_diagnostics::process_metrics::AppProcesses;
+use kangentic_diagnostics::memory::process_metrics::AppProcesses;
 use kangentic_shared_types::ProcessMetricsProcess;
 
 use crate::held_file::HeldFile;

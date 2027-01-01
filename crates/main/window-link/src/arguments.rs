@@ -4,7 +4,7 @@
 use std::env::consts::OS;
 
 use kangentic_app_link::window_arguments::{COMPUTER_ARGUMENT_PREFIX, WINDOW_ARGUMENTS};
-use kangentic_diagnostics::process_metrics::node_arch;
+use kangentic_diagnostics::memory::process_metrics::node_arch;
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_domain::i18n::{

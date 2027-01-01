@@ -3,9 +3,9 @@
 use std::sync::{Arc, OnceLock, Weak};
 
 use futures_util::future::BoxFuture;
-use kangentic_diagnostics::project_log::carry_project_log;
+use kangentic_diagnostics::logs::project_log::carry_project_log;
 use kangentic_git_core::error::Cause;
-use kangentic_git_worktrees::local_only_commits::PullRequests;
+use kangentic_git_worktrees::git::local_only_commits::PullRequests;
 use kangentic_shared_types::{Number, PRState};
 
 use super::{CreatePullRequestAvailability, PullRequestHeadLocation, PullRequestRegistry};

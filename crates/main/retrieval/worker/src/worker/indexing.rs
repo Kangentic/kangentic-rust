@@ -4,16 +4,16 @@ use std::sync::Arc;
 
 use kangentic_retrieval_embedder::change::ChangeReader;
 use kangentic_retrieval_embedder::sweep::Sweeps;
-use kangentic_retrieval_index::calls::RetrievalRequest;
-use kangentic_retrieval_index::connection::IndexDatabase;
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, adopt_remote_targets};
 use kangentic_retrieval_index::retrieval_service::{
     ArchiveSession, ArchiveSweep, ArchiveSweepResult, CodeStep, CodeSweepResult,
     IndexCommandTerminalConversation, IndexSession, IndexSweep, IndexSweepResult, Purge,
 };
+use kangentic_retrieval_index::store::connection::IndexDatabase;
 use kangentic_retrieval_index::store::reconcile_vec_orphans;
-use kangentic_retrieval_index::vec::has_vec_support;
-use kangentic_retrieval_index::write_budget::await_write_turn;
+use kangentic_retrieval_index::store::vec::has_vec_support;
+use kangentic_retrieval_index::store::write_budget::await_write_turn;
+use kangentic_retrieval_index::worker::calls::RetrievalRequest;
 use kangentic_shared_content::retrieval::answer_agent::CodeSweepPlan;
 use serde_json::{Value, json};
 

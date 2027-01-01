@@ -6,8 +6,8 @@ use std::fmt;
 use std::rc::Rc;
 
 use super::AbandonedTurns;
-use crate::abort::{AbortController, AbortReason, AbortSignal};
-use crate::move_message_outcome::MoveMessageOutcome;
+use crate::held_messages::move_message_outcome::MoveMessageOutcome;
+use crate::runner::abort::{AbortController, AbortReason, AbortSignal};
 
 const FOLLOW_UP_SUPERSEDED: &str = "move-follow-up:superseded";
 const FOLLOW_UP_HANDED_TO_RECOVERY: &str = "move-follow-up:handed-to-recovery";

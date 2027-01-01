@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_copilot as shared;
 use kangentic_agent_copilot::copilot::{COPILOT_REMOTE_SESSION_FILES, CopilotAdapter};
 use kangentic_agent_launch::conversation::{

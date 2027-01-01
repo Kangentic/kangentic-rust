@@ -13,7 +13,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_browser_cdp::capture_bounds::Point;
 use kangentic_browser_cdp::{EvaluateOptions, PageDriver};
-use kangentic_diagnostics::round_trip_probe::HostRoundTripReading;
+use kangentic_diagnostics::lag::round_trip_probe::HostRoundTripReading;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pty::RoundTripInput;
 use kangentic_shared_types::Number;

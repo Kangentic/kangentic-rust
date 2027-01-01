@@ -13,15 +13,15 @@ use kangentic_db_repositories::{
 use kangentic_pty_sessions::manager::EarlierRuns;
 use kangentic_pty_sessions::queue::{GatedInput, QueueGate, is_column_exempt};
 use kangentic_shared_types::{Number, Session};
-use kangentic_transition_engine::column_capacity::{
+use kangentic_transition_engine::spawn::column_capacity::{
     ColumnCapacityGate, ColumnCapacityReads, ColumnHolder, GatedStart,
 };
 use kangentic_usage_stats::{ToolCallTotals, merge_tool_breakdowns};
 use kangentic_workflows::app::Databases;
 
 use crate::app::Background;
-use crate::detached::detach;
-use crate::session_metrics::SessionMetrics;
+use crate::register_all::detached::detach;
+use crate::sessions::session_metrics::SessionMetrics;
 
 /// What the database of a project says, or `None` while it is closed.
 pub trait OpenRecords {

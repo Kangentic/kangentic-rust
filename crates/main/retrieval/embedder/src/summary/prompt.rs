@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_retrieval_index::query_text::{defuse_prompt_tags, prompt_tag_pattern};
+use kangentic_retrieval_index::search::query_text::{defuse_prompt_tags, prompt_tag_pattern};
 use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 

@@ -8,7 +8,7 @@ sources:
     title: EventType
   - resource: crates/main/agent/core/src/hook/event.rs
   - resource: crates/main/agent/core/src/hook/plan_approval.rs
-  - resource: crates/main/agent/adapters/claude/adapter/src/claude/hook_manager.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/launch/hook_manager.rs
   - resource: crates/main/activity-engine/tracking/src/plan_approval_gate.rs
   - resource: crates/main/activity-engine/tracking/src/plan_mode_trail.rs
   - resource: crates/main/activity-engine/engine/src/events.rs

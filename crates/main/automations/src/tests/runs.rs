@@ -21,7 +21,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_database::project_in_memory;
 use kangentic_db_repositories::{AutomationRunRepository, RepositoryError};
-use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
+use kangentic_remote_hosts::files::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_remote_link::protocol::messages::HostCommandResult;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_types::{
@@ -164,7 +164,7 @@ impl Parts {
         let reply = next.unwrap_or_default();
         let time_is_up = reply.after.map(|milliseconds| {
             let (sender, time_is_up) = oneshot::channel();
-            let delay = crate::started::timer_delay(milliseconds);
+            let delay = crate::runner::started::timer_delay(milliseconds);
             self.bench.timers.after(delay, move || _ = sender.send(()));
             time_is_up
         });

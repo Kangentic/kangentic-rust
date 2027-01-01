@@ -4,21 +4,21 @@ use std::fmt;
 use std::rc::Rc;
 
 use kangentic_activity_tracking::Timers;
-use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
-use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
+use kangentic_agent_common::agent::cli::cli_target::parse_stored_cli_target;
+use kangentic_agent_common::agent::prompt::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::SessionRepository;
-use kangentic_retrieval_index::calls::CallError;
+use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_workflows::app::Databases;
-use kangentic_workflows::turn_app::EndedTaskTurn;
+use kangentic_workflows::turn::turn_app::EndedTaskTurn;
 
 use super::{TypedMessages, short};
 use crate::app::Failure;
-use crate::errors::database_not_open;
-use crate::started::sleep;
-use crate::turn_app::{TurnQuery, TurnTranscripts};
+use crate::runner::errors::database_not_open;
+use crate::runner::started::sleep;
+use crate::turn_end::turn_app::{TurnQuery, TurnTranscripts};
 
 /// `AGENT_REPLY_TIMEOUT_MS`
 pub const AGENT_REPLY_TIMEOUT_MS: f64 = 15_000.0;

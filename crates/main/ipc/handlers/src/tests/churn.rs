@@ -7,20 +7,20 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
 use kangentic_git_core::GitError;
-use kangentic_git_core::diff_service::ChurnSummary;
+use kangentic_git_core::diff::diff_service::ChurnSummary;
 use kangentic_git_core::error::{GitDirectoryMissingError, PlainError};
-use kangentic_git_core::git_client::GitRunError;
-use kangentic_git_core::git_command_error::GitCommandError;
-use kangentic_ipc_helpers::agent_spawn::OpenBoard;
+use kangentic_git_core::process::git_client::GitRunError;
+use kangentic_git_core::process::git_command_error::GitCommandError;
+use kangentic_ipc_helpers::agents::agent_spawn::OpenBoard;
 use kangentic_shared_types::{AppConfig, Number};
-use kangentic_workflows::agent_app::Settings;
+use kangentic_workflows::agent::agent_app::Settings;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::metrics::Closing;
 use super::world::{FakeApp, World};
-use crate::git_stats_capture::{
+use crate::tasks::git_stats_capture::{
     CHURN_READ_WAIT, ChurnGit, GitStatsCapture, GitStatsParts, resolve_default_base_branch,
 };
 

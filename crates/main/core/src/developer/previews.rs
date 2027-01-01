@@ -15,7 +15,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::DevtoolsRegister;
 use kangentic_agent_mcp_http::ToolError;
-use kangentic_agent_mcp_http::diagnostics_tools::RunningApp as _;
+use kangentic_agent_mcp_http::tools::diagnostics_tools::RunningApp as _;
 use kangentic_browser_cdp::DiskShotFiles;
 use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::preview::clones::{
@@ -28,8 +28,8 @@ use kangentic_devtools_screens::mcp::bridge::LocalBridgeServers;
 use kangentic_devtools_screens::mcp::{
     FindWorktrees, PreviewToolParts, register_devtools_mcp_tools,
 };
-use kangentic_diagnostics::process_list::parent_of_the_core;
-use kangentic_ipc_helpers::task_cleanup::outside::WorktreePreviews;
+use kangentic_diagnostics::memory::process_list::parent_of_the_core;
+use kangentic_ipc_helpers::cleanup::task_cleanup::outside::WorktreePreviews;
 use kangentic_run_guard::RunGuard;
 use kangentic_workflows::app::Projects as _;
 
@@ -192,7 +192,7 @@ mod tests {
     use crate::desk::app_paths;
     use crate::outside::{FoldersOfReports, Log};
     use crate::tests::git_messages::{fill_repository, git};
-    use kangentic_git_worktrees::only_git::OnlyGit;
+    use kangentic_git_worktrees::git::only_git::OnlyGit;
 
     struct TrustsNothing;
 

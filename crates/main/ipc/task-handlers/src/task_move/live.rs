@@ -3,11 +3,11 @@
 use std::rc::Rc;
 
 use kangentic_agent_launch::prompt::{TemplateMove, interpolate_task_template};
-use kangentic_automations::row_guards;
+use kangentic_automations::runner::row_guards;
 use kangentic_automations::turn_end::{BackgroundPaste, PasteSource};
-use kangentic_ipc_helpers::exit_message_carry::CarriedTo;
-use kangentic_ipc_helpers::live_session_fate::LiveSessionFate;
-use kangentic_ipc_helpers::owed_message_delivery::{OnMessageOutcome, report_of_paste};
+use kangentic_ipc_helpers::agents::live_session_fate::LiveSessionFate;
+use kangentic_ipc_helpers::messages::exit_message_carry::CarriedTo;
+use kangentic_ipc_helpers::messages::owed_message_delivery::{OnMessageOutcome, report_of_paste};
 use kangentic_shared_content::automations::manifest::can_task_run_automations;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::{TaskTemplateVarName, template_uses_var};
@@ -15,18 +15,18 @@ use kangentic_shared_types::{
     AutoCommandMode, AutomationTrigger, ColumnAutomation, Project, Task, TaskUpdateInput,
 };
 use kangentic_transition_engine::agent::Agent;
-use kangentic_transition_engine::column_strategy::{
-    ColumnMessage, RowGuards, resolve_column_message, resolve_effective_auto_command,
-};
-use kangentic_transition_engine::injection_plan::{
+use kangentic_transition_engine::messages::injection_plan::{
     InjectionPlan, InjectionPlanInput, InjectionRestartReason, prepare_injection_plan,
     resolve_reported_effort, restart_phase_for,
 };
-use kangentic_transition_engine::session_isolation::{
+use kangentic_transition_engine::messages::terminal_submit_scheduler::ScheduleKeystrokesOptions;
+use kangentic_transition_engine::sessions::session_isolation::{
     resolve_force_fresh, resolve_isolated_swimlane_id,
 };
-use kangentic_transition_engine::spawn_progress::SpawnPhase;
-use kangentic_transition_engine::terminal_submit_scheduler::ScheduleKeystrokesOptions;
+use kangentic_transition_engine::spawn::column_strategy::{
+    ColumnMessage, RowGuards, resolve_column_message, resolve_effective_auto_command,
+};
+use kangentic_transition_engine::spawn::spawn_progress::SpawnPhase;
 
 use super::columns::{Carried, EnterGroup, mode_of, opened};
 use super::commit::{Live, Moved};
@@ -437,7 +437,7 @@ fn template_is(row: &ColumnMessage, task: &Task) -> bool {
 #[cfg(test)]
 mod tests {
     use kangentic_shared_types::ColumnAutomation;
-    use kangentic_transition_engine::column_strategy::RowGuards;
+    use kangentic_transition_engine::spawn::column_strategy::RowGuards;
     use serde_json::json;
 
     use super::Guards;

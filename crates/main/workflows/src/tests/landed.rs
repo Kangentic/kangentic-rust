@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::SystemProcesses;
@@ -18,16 +18,16 @@ use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases as AppDatabases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
+use kangentic_git_core::diff::line_count::line_count_client::line_count_policy_options;
 use kangentic_git_core::error::PlainError;
 use kangentic_git_core::git::{Git, GitParts};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
-use kangentic_git_core::worktree_head::WorktreeWork;
+use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::worktree::worktree_head::WorktreeWork;
 
 use crate::WorkflowError;
-use crate::agent_app::Folders;
+use crate::agent::agent_app::Folders;
 use crate::app::Databases;
-use crate::turn_app::Branches;
+use crate::turn::turn_app::Branches;
 
 fn databases(folder: &Path) -> AppDatabases {
     let text = |path: &Path| path.to_string_lossy().into_owned();

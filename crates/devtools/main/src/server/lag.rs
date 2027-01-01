@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use kangentic_diagnostics::event_loop_lag::EventLoopLagReport;
+use kangentic_diagnostics::lag::event_loop_lag::EventLoopLagReport;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::Serialize;

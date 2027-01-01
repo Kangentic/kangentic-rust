@@ -19,8 +19,8 @@ use super::{
     BranchReading, CodeStatusInput, DownloadProgress, IndexStatus, Inner, ProjectIndexRead,
     ReadIndexStatus,
 };
-use crate::calls::{CallTimeout, call};
-use crate::connection::lock;
+use crate::store::connection::lock;
+use crate::worker::calls::{CallTimeout, call};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum DownloadState {

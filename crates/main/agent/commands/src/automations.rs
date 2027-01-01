@@ -32,19 +32,19 @@ use kangentic_shared_types::{
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
-use crate::column_resolver::{
+use crate::columns::board_file_note;
+use crate::columns::column_resolver::{
     ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of,
 };
-use crate::columns::board_file_note;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{entries, number_of, quoted_cut, to_text};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::running_work_guard::{
+use crate::tasks::running_work_guard::{
     needs_running_work_check, refuse_running_work, teardown_of_column,
 };
-use crate::task_resolver::resolve_task;
+use crate::tasks::task_resolver::resolve_task;
 
 const RUN_HISTORY_LIMIT: u32 = 50;
 

@@ -18,7 +18,7 @@ use kangentic_ipc_handlers::register_all::messages::Answers;
 use kangentic_ipc_session_handlers::sessions::{summaries_of_project, summary_of_task};
 use kangentic_ipc_session_handlers::transcripts::TranscriptMessages;
 use kangentic_ipc_session_handlers::usage_stats::UsageStatsMessages;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, call};
+use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls, call};
 use kangentic_retrieval_worker::worker::requests::{ReadUsage, UsageRead};
 use kangentic_shared_types::{Number, SubagentUsageTotals};
 use kangentic_usage_stats::{
@@ -268,7 +268,7 @@ fn iso(window: &UsageWindow) -> (Option<String>, Option<String>) {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_retrieval_index::calls::WorkerFailure;
+    use kangentic_retrieval_index::worker::calls::WorkerFailure;
 
     use super::*;
     use crate::artifacts::design_app::gone::gone;

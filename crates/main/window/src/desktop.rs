@@ -16,8 +16,8 @@ use kangentic_ipc_handlers::accounts::KeyFilePicker;
 use kangentic_ipc_handlers::notifications::app_badge_display::BadgeWindow;
 use kangentic_ipc_handlers::notifications::badge_overlay_image::{DrawingPage, OverlayImage};
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, Picture};
-use kangentic_ipc_helpers::open_path::SystemShell;
+use kangentic_ipc_helpers::files::clipboard_image::{Clipboard, ClipboardEntry, Picture};
+use kangentic_ipc_helpers::files::open_path::SystemShell;
 use kangentic_ipc_session_handlers::system::clipboard::ClipboardText;
 use kangentic_ipc_session_handlers::system::dialogs::{Choice, OpenDialog, OpenDialogs};
 use kangentic_ipc_session_handlers::system::notifications::{

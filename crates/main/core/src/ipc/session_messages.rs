@@ -16,17 +16,17 @@ use kangentic_automations::stop_script::StopScripts;
 use kangentic_automations::turn_end::TurnEndPasses;
 use kangentic_config::config::apply_runtime_config;
 use kangentic_database::SystemStamps;
-use kangentic_ipc_handlers::browser_payload::CaptureRules;
+use kangentic_ipc_handlers::browser::browser_payload::CaptureRules;
 use kangentic_ipc_handlers::register_all::answers::{ClosedProjects, RecordsInApp};
 use kangentic_ipc_handlers::register_all::messages::SessionMessages;
-use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
-use kangentic_ipc_handlers::sessions_in_app::{AppRunMetrics, AppTaskSessions};
+use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
+use kangentic_ipc_handlers::sessions::sessions_in_app::{AppRunMetrics, AppTaskSessions};
+use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::agents::resume_miss::{LaunchOutputs, ResumeMisses};
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::command_terminal_history::CommandTerminalHistory;
-use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::resume_miss::{LaunchOutputs, ResumeMisses};
-use kangentic_ipc_helpers::session_file_delivery::SessionFiles;
-use kangentic_ipc_helpers::task_report::TaskReports;
+use kangentic_ipc_helpers::command_terminals::command_terminal_history::CommandTerminalHistory;
+use kangentic_ipc_helpers::files::session_file_delivery::SessionFiles;
+use kangentic_ipc_helpers::tasks::task_report::TaskReports;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_ipc_session_handlers::sessions::in_app::{
     AppArtifactNews, AppLaunchAccounts, AppLinkPaths, AppQueue,
@@ -37,20 +37,22 @@ use kangentic_ipc_session_handlers::sessions::tasks_in_app::{
 };
 use kangentic_ipc_session_handlers::sessions::trail::TrailHost;
 use kangentic_ipc_session_handlers::sessions::{AppSessions, SessionParts};
-use kangentic_ipc_task_handlers::launches_in_app::AppLaunches;
-use kangentic_ipc_task_handlers::session_grid_persistence::{TerminalGridParts, TerminalGrids};
-use kangentic_ipc_task_handlers::session_pause::SessionPauses;
-use kangentic_ipc_task_handlers::session_resume::SessionResumes;
-use kangentic_ipc_task_handlers::session_resume_on_open::ResumesOnOpen;
-use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
+use kangentic_ipc_task_handlers::sessions::launches_in_app::AppLaunches;
+use kangentic_ipc_task_handlers::sessions::session_grid_persistence::{
+    TerminalGridParts, TerminalGrids,
+};
+use kangentic_ipc_task_handlers::sessions::session_pause::SessionPauses;
+use kangentic_ipc_task_handlers::sessions::session_resume::SessionResumes;
+use kangentic_ipc_task_handlers::sessions::session_resume_on_open::ResumesOnOpen;
+use kangentic_ipc_task_handlers::sessions::session_transcript_path::TranscriptPaths;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_lifecycle::wsl::SystemWslTags;
 use kangentic_pty_sessions::events::Subscription;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
-use kangentic_retrieval_index::calls::RetrievalCalls;
-use kangentic_transition_engine::session_disk::SessionDisk;
-use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;
+use kangentic_retrieval_index::worker::calls::RetrievalCalls;
+use kangentic_transition_engine::messages::terminal_submit_scheduler::TerminalSubmitScheduler;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use kangentic_workflows::SessionRefresh;
 use serde_json::Value;
 

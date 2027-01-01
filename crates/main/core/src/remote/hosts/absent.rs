@@ -2,8 +2,8 @@
 
 use indexmap::IndexMap;
 use kangentic_remote_hosts::error::Result;
-use kangentic_remote_hosts::host_files::HostFiles;
-use kangentic_remote_hosts::host_transfer::HostCommandAccess;
+use kangentic_remote_hosts::files::host_files::HostFiles;
+use kangentic_remote_hosts::files::host_transfer::HostCommandAccess;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, HostFileWrite, HostWriteResult, JsonPatchRequest,

@@ -18,23 +18,23 @@ use serde_json::{Value, json};
 use super::description::{edits_of, updated_description};
 use super::{automations_disabled, forget_pull_request, resolve_link_state, task_named};
 use crate::app::MovedSettings;
-use crate::artifact_params::{
+use crate::artifacts::artifact_params::{
     ArtifactRename, already_linked_notes, check_artifact_room, format_artifact_lines,
     parse_artifact_inputs, parse_artifact_renames, parse_artifact_urls, unknown_artifact_urls,
 };
-use crate::attachments::{add_attachments, attachments_of_call, requested_count};
-use crate::background::start;
-use crate::backlog::{TITLE_MAX_LENGTH, cut_text};
+use crate::board::backlog::{TITLE_MAX_LENGTH, cut_text};
+use crate::columns::profiles::resolve_profile_selector;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{count, is_truthy, number_of, to_text};
-use crate::label_and_priority::{
+use crate::params::Params;
+use crate::response::CommandResponse;
+use crate::sessions::background::start;
+use crate::tasks::attachments::{add_attachments, attachments_of_call, requested_count};
+use crate::tasks::label_and_priority::{
     checked_priority, keep_label_colors, label_list, priority_scale_of, split_label_entries,
 };
-use crate::params::Params;
-use crate::profiles::resolve_profile_selector;
-use crate::response::CommandResponse;
-use crate::task_edit_note::{
+use crate::tasks::task_edit_note::{
     DescriptionChange, TaskEditNoteInput, build_task_edit_note, edit_note_failed_reply,
     edit_note_reply,
 };

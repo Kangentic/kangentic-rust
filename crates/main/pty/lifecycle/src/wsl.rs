@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use kangentic_agent_common::agent::cli_target::{WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli::cli_target::{WslShellSpec, WslTags};
 use kangentic_agent_common::agent::wsl_distro::WslExec;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;

@@ -27,11 +27,11 @@ use kangentic_db_repositories::{
     DevPortListeners, ProjectRepository, RepositoryError, WorkflowHomeLinks,
 };
 use kangentic_ipc_handlers::i18n::init_language;
-use kangentic_ipc_handlers::message_failures::MessageFailures;
+use kangentic_ipc_handlers::register_all::message_failures::MessageFailures;
 use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
 use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
-use kangentic_remote_hosts::remote_hosting::system_host_name;
-use kangentic_remote_hosts::ssh_setup::system_user_name;
+use kangentic_remote_hosts::hosting::remote_hosting::system_host_name;
+use kangentic_remote_hosts::ssh::ssh_setup::system_user_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput, SeenByCore};
 use kangentic_startup::files::{JsonDisk, JsonFiles, LocalJsonDisk, LocalReads, OpenReads};

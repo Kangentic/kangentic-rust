@@ -10,7 +10,7 @@ use kangentic_shared_types::{AutoCommandMode, SessionStatus};
 
 use super::{HeldMessages, OpeningRemainder};
 use crate::app::{Failure, InjectionOutcome, InjectionReport};
-use crate::turn_app::AgentMessage;
+use crate::turn_end::turn_app::AgentMessage;
 use crate::turn_end::{BackgroundMessage, short};
 
 /// Held messages that one delivery has. Nobody else sends them until it is settled, once.

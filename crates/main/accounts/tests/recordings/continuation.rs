@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
-use kangentic_accounts::continuation::{
+use kangentic_accounts::moves::continuation::{
     AccountContinuation, AccountContinuationHost, CONTINUE_PROMPT, LimitedSession,
 };
 use kangentic_agent_launch::accounts::AnyError;

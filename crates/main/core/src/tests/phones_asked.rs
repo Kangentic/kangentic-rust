@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_git_worktrees::local_only_commits::LocalBranch;
+use kangentic_git_worktrees::git::local_only_commits::LocalBranch;
 use kangentic_ipc_handlers::app::Background as _;
 use kangentic_mobile_bridge::app::ChecksFailure;
 use kangentic_mobile_bridge::phone_tasks::{PauseOutcome, PhoneMove, ToolCall, UnsavedWorkProbe};

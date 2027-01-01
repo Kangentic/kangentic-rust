@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_config::config::Values;
-use kangentic_ipc_helpers::task_windows::PopOutWindows;
+use kangentic_ipc_helpers::tasks::task_windows::PopOutWindows;
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::ipc;
 use kangentic_task_detail::is_task_left_open_in_background;
@@ -25,8 +25,8 @@ pub use terminals::{
 };
 
 use crate::app::{Failure, HANDLER_STEP, OpenProject, Reports};
-use crate::send_to_renderer::Renderer;
-use crate::task_detail_ownership::TaskDetails;
+use crate::register_all::send_to_renderer::Renderer;
+use crate::tasks::task_detail_ownership::TaskDetails;
 
 /// The names of a project's priority levels, from its settings (`setBoardPriorityLevelLookup`). `None` for a project
 /// that is gone, and for settings that say nothing of them.

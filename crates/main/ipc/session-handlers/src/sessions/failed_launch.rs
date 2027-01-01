@@ -3,12 +3,12 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use kangentic_agent_common::agent::cli_target::place_of_record;
+use kangentic_agent_common::agent::cli::cli_target::place_of_record;
 use kangentic_agent_core::adapter::Conversation;
 use kangentic_automations::AbortController;
 use kangentic_error_reporting::refusal::is_refusal;
-use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome};
-use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_helpers::agents::resume_miss::{FailedResume, ResumeMissOutcome};
+use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::AgentStartRefusedError;
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_pty_sessions::reports::launch::facts::is_user_setup_failure_class;
@@ -17,8 +17,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     LaunchStartPath, Session, SessionStatus, StartBlockedReason, SuspendedBy,
 };
-use kangentic_transition_engine::session_lifecycle::SessionRows;
-use kangentic_workflows::service_app::PauseOutcome;
+use kangentic_transition_engine::sessions::session_lifecycle::SessionRows;
+use kangentic_workflows::service::service_app::PauseOutcome;
 
 use super::AppSessions;
 use super::parts::{NothingStarted, PauseRequest, ResumeRequest, StartedAgent};

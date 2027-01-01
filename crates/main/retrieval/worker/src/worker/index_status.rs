@@ -9,16 +9,16 @@ use std::sync::Arc;
 
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_retrieval_embedder::summary::store::SummaryStore;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
-use kangentic_retrieval_index::corpora::{IndexCorpus, index_corpus};
-use kangentic_retrieval_index::index_counts::{IndexCountsOptions, read_index_counts};
 use kangentic_retrieval_index::retrieval_service::{
     IndexStatus, ProjectIndexRead, ReadIndexStatus,
 };
+use kangentic_retrieval_index::search::corpora::{IndexCorpus, index_corpus};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::index_counts::{IndexCountsOptions, read_index_counts};
+use kangentic_retrieval_index::store::timed_slices::time_sync_work;
+use kangentic_retrieval_index::store::vec::has_vec_support;
+use kangentic_retrieval_index::store::write_budget::WorkClock;
 use kangentic_retrieval_index::store::{CorpusTotals, RetrievalStore};
-use kangentic_retrieval_index::timed_slices::time_sync_work;
-use kangentic_retrieval_index::vec::has_vec_support;
-use kangentic_retrieval_index::write_budget::WorkClock;
 use kangentic_shared_content::retrieval::index_summary::is_indexed_project;
 use kangentic_shared_types::Number;
 

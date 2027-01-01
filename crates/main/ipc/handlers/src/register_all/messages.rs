@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::Request;
-use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_helpers::tasks::task_write_announce::SenderPage;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{from_value, to_value};

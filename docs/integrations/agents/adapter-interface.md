@@ -13,7 +13,7 @@ sources:
     title: AgentRuntime
   - resource: crates/main/pty/lifecycle/src/agent_parser.rs
     title: AgentParser
-  - resource: crates/main/transition-engine/engine/src/agent_resolver.rs
+  - resource: crates/main/transition-engine/engine/src/spawn/agent_resolver.rs
   - resource: crates/main/pty/lifecycle/src/lifecycle/agent_output_tracker.rs
     title: AGENT_START_CEILING_MS
   - resource: crates/main/agent/launch/src/prompt.rs
@@ -173,7 +173,7 @@ decides for them.
 
 ## Agent Resolution
 
-`crates/main/transition-engine/engine/src/agent_resolver.rs`
+`crates/main/transition-engine/engine/src/spawn/agent_resolver.rs`
 
 When a task moves to a column, `resolve_target_agent()` determines which agent to spawn:
 

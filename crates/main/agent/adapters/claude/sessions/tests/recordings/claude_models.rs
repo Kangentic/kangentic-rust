@@ -11,7 +11,7 @@ use kangentic_agent_claude_sessions::claude::model_list_handshake::*;
 use kangentic_agent_claude_sessions::claude::model_picker_probe::*;
 use kangentic_agent_claude_sessions::claude::trust_manager::ClaudeTrust;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli::agent_detector::DetectOptions;
 use kangentic_agent_common::process::{ChildEvent, NodeError};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, HostExecRequest};

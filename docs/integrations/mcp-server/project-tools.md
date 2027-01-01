@@ -4,10 +4,10 @@ title: Project tools
 description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), and kangentic_move_task_to_project (To Do tasks only, rolled back if an attachment fails to copy).
 tags: [mcp, projects, routing]
 sources:
-  - resource: crates/main/agent/mcp-http/src/project_tools.rs
-  - resource: crates/main/agent/mcp-http/src/project_resolver.rs
-  - resource: crates/main/agent/mcp-http/src/register_project.rs
-  - resource: crates/main/agent/mcp-http/src/task_tools.rs
+  - resource: crates/main/agent/mcp-http/src/tools/project_tools.rs
+  - resource: crates/main/agent/mcp-http/src/request/project_resolver.rs
+  - resource: crates/main/agent/mcp-http/src/request/register_project.rs
+  - resource: crates/main/agent/mcp-http/src/tools/task_tools.rs
     title: kangentic_move_task_to_project registration
 ---
 # Project tools

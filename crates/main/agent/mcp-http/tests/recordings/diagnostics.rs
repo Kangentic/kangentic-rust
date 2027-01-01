@@ -12,12 +12,12 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::clock::Clock;
 
 use kangentic_agent_common::platform::Platform;
-use kangentic_agent_mcp_http::diagnostics_tools::{self, BaseRefs, Diagnostics, RunningApp};
 use kangentic_agent_mcp_http::reports::ToolCaller;
+use kangentic_agent_mcp_http::tools::diagnostics_tools::{self, BaseRefs, Diagnostics, RunningApp};
 use kangentic_agent_mcp_http::{ToolError, Toolbox};
-use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
+use kangentic_git_worktrees::state::worktree_list::WorktreeBaseRefInput;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_shared_types::{ProcessMetrics, ProjectWorktrees, ValueLocation};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;

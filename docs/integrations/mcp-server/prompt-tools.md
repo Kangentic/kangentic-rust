@@ -4,8 +4,8 @@ title: Prompt tools
 description: "Saved prompts over MCP: list, create, update and delete the Prompts menu's entries, addressed by name or id, with a team or personal scope, built-in starters that save only what changed and hide on delete, unique names, Lucide icon names with closest-name refusals, and 1-based menu positions."
 tags: [mcp, prompts, board]
 sources:
-  - resource: crates/main/agent/mcp-http/src/prompt_tools.rs
-  - resource: crates/main/agent/commands/src/prompts.rs
+  - resource: crates/main/agent/mcp-http/src/tools/prompt_tools.rs
+  - resource: crates/main/agent/commands/src/board/prompts.rs
   - resource: crates/main/agent/launch/src/board_prompts/icons.rs
   - resource: crates/shared/content/src/board/prompts.rs
 ---

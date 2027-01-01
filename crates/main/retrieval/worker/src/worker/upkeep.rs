@@ -6,14 +6,14 @@ use std::fmt::Write as _;
 use kangentic_config::outside::SyncWorkTimer;
 use kangentic_database::write_transaction;
 use kangentic_retrieval_embedder::summary::store::SummaryStore;
-use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
-use kangentic_retrieval_index::index_builds::{
-    BuiltIndex, QuietGateTiming, QuietWait, build_missing_indexes_when_quiet,
-};
 use kangentic_retrieval_index::retrieval_service::{ConvertedTranscripts, RebuiltIndex};
 use kangentic_retrieval_index::store::RetrievalStore;
-use kangentic_retrieval_index::vec::{has_vec_support, vec_layout};
-use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn};
+use kangentic_retrieval_index::store::connection::{IndexDatabase, IndexError};
+use kangentic_retrieval_index::store::index_builds::{
+    BuiltIndex, QuietGateTiming, QuietWait, build_missing_indexes_when_quiet,
+};
+use kangentic_retrieval_index::store::vec::{has_vec_support, vec_layout};
+use kangentic_retrieval_index::store::write_budget::{WorkClock, await_write_turn};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, SummaryChoice};
 use rusqlite::types::{Value, ValueRef};
