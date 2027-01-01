@@ -29,7 +29,6 @@ Files are in `crates/shared/types/src/`.
 | `SwimlaneRole` | `swimlanes.rs` | database/board-tables.md |
 | `ThemeMode` | `theme.rs` | settings/app-config.md |
 | `EventType` and the activity of each | `activity.rs` | architecture/activity/event-types.md |
-| How an adapter tells activity, and its runtime | `agent_runtime.rs` | architecture/activity/activity-engine.md, integrations/agents/adapter-types.md |
 | `AppConfig` and its defaults | `config.rs` | settings/app-config.md (every key with its default, those of the Knowledge Graph, dictation, workflows and automations included) |
 | `BoardConfig`, `BoardColumnConfig` | `board_config.rs` | settings/board-config.md |
 | `KnowledgeGraphStatus`, its counts and its summaries | `knowledge_graph.rs` | architecture/ipc/session-channels.md (`knowledgeGraph:status` and `knowledgeGraph:graphSnapshot`), user-guide/knowledge-graph.md (the states of the Task summaries line), architecture/knowledge-graph.md (what the Index card and the map's Index panel add up) |
@@ -42,7 +41,7 @@ database/board-tables.md and settings/board-config.md say so. It is no gap in ar
 
 | Anchor | File | Target doc |
 |--------|------|------------|
-| Every channel, and the count of each group | `crates/shared/types/src/ipc.rs` (`channels!`, a comment heads each group) | architecture/ipc/board-channels.md, session-channels.md and app-channels.md. Each group is in one of them |
+| Every channel, and the count of each group | `crates/shared/types/src/ipc.rs` (`channels!`, a comment heads each group, but the `artifacts:` channels stand among those of `// Tasks` without one) | architecture/ipc/board-channels.md, session-channels.md and app-channels.md. Each group is in one of them |
 
 ## Database
 
@@ -50,7 +49,7 @@ database/board-tables.md and settings/board-config.md say so. It is no gap in ar
 |--------|------|------------|
 | Tables | `crates/main/db/database/src/schema/project.sql` and `global.sql` | database/board-tables.md, session-tables.md and knowledge-graph-tables.md (a project's), database/storage-model.md (the global ones) |
 | First rows | `crates/main/db/database/src/upkeep.rs` | database/storage-model.md (Default Seed Data) |
-| Repairs of older files | `crates/main/db/database/src/upkeep.rs` | database/migrations.md |
+| Repairs on each open | `crates/main/db/database/src/upkeep.rs` (rows), `schema.rs` (indexes and triggers made again or dropped) | database/migrations.md |
 | Handoff columns | `crates/main/db/repositories/src/handoffs.rs` | integrations/agents/handoff.md (Database Storage) |
 
 ## Settings and tools
@@ -67,8 +66,10 @@ Files are in `crates/renderer/components/settings/panel/src/settings/`.
 
 | Anchor | File | Target doc |
 |--------|------|------------|
-| Methods and required properties of `AgentAdapter` | `crates/main/agent/core/src/adapter.rs` | integrations/agents/adapter-interface.md |
-| Its optional properties | the same | integrations/agents/optional-properties.md |
+| Methods of `AgentAdapter` and the fields of `AgentFacts` | `crates/main/agent/core/src/adapter.rs` and `adapter/facts.rs` beside it | integrations/agents/adapter-interface.md |
+| Its optional members (`Feature`, and methods with a default) | the same two | integrations/agents/optional-properties.md |
+| How an adapter tells activity (`ActivitySource`, `SessionParser`) | `crates/main/activity-engine/tracking/src/session_telemetry/host.rs`, chosen in `crates/main/agent/bridge/src/agents/` and `claude.rs` beside it | architecture/activity/activity-engine.md |
+| Its runtime (`AgentRuntime`) | `crates/main/agent/bridge/src/runtime.rs` | integrations/agents/adapter-types.md |
 | Registered agents | `crates/main/agent/core/src/registry.rs` | integrations/agents/adapter-interface.md (Supported Agents) and integrations/agents/index.md (one concept for each) |
 | Permission modes and the flags of each | the agent's crate in `crates/main/agent/adapters/` | the agent's concept in integrations/agents/ (Permission Modes) |
 | Models and efforts it finds | the same | integrations/agents/adapter-types.md |
@@ -87,7 +88,7 @@ Files are in `crates/renderer/components/settings/panel/src/settings/`.
 | Anchor | File | Target doc |
 |--------|------|------------|
 | Automation types with fields, escaping, time limit and tries | `crates/shared/content/src/automations/manifest.rs` | architecture/automations/transition-engine.md (canonical), architecture/system-overview.md (the folders), settings/cascade.md and integrations/mcp-server/automation-tools.md (tables of the types) |
-| Board services | `crates/main/boards/registry/src/boards.rs` | integrations/boards.md (with stable or stub), user-guide/backlog.md (what can be imported) |
+| Board services | `crates/main/boards/registry/src/boards.rs`, and `status()` of each adapter | integrations/boards.md (with stable or stub), user-guide/backlog.md (what can be imported) |
 | Pull request connectors | `crates/main/pr/src/registry.rs` | integrations/pull-requests/connector-model.md (planned ones stay marked as planned) |
 | Events, properties and closed lists of the usage counts | `crates/main/analytics/src/analytics/usage.rs`, `run_uptime.rs`, `event.rs` | telemetry/usage-analytics.md |
 | Settings a user's counts may hold | `crates/main/analytics/src/analytics/settings_snapshot.rs` | telemetry/usage-analytics.md, and the Privacy paragraphs of user-guide/settings.md and settings/settings-panel.md. Users read there what is collected, so a gap is worse than a stale line |

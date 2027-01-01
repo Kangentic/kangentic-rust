@@ -1,11 +1,13 @@
 ---
 paths:
   - "crates/app/src/screen/**"
+  - "crates/renderer/app/**"
   - "crates/renderer/components/**"
   - "crates/renderer/hooks/**"
   - "crates/renderer/pop-out/**"
   - "crates/renderer/stores/**"
   - "crates/renderer/window-manager/**"
+  - "crates/shared/content/src/keybindings/**"
 ---
 # Rule: one control for one job on every screen
 
@@ -20,15 +22,15 @@ Paths without a folder are in `crates/renderer/components/common/src/`.
 **Menus and dialogs.**
 
 - **A menu is drawn over the page.** Its `OverlayPopover` has `portal: true`, and its place comes from `PopoverOptions::FIXED`
-  (`popover_position.rs`). Both defaults keep it inside its parent, where a scrolling list cuts it off. `KebabMenu` does it by itself.
+  (`popover_position.rs`). Without these two, the defaults keep the menu inside its parent, where a scrolling list cuts it off. `KebabMenu` sets both itself.
 - **A dialog is a `BaseDialog`** and a question is a `ConfirmDialog` (`dialogs/`). Whatever else covers the page calls
   `use_register_open_overlay` (`overlay_entry.rs`). Otherwise a toast over it takes the clicks.
 - **Escape closes the innermost thing alone,** so a menu takes the key before the dialog around it hears it.
 
 **Hints.**
 
-- **Hover text is a `Tooltip`** (`tooltip.rs`), and no element of the page has a `title` attribute. The system's own hint comes late, and
-  nobody who uses the keyboard sees it.
+- **Hover text is a `Tooltip`** (`tooltip.rs`), and no element of the page has a `title` attribute, but for the board's overlay for developers.
+  The system's own hint comes late, and nobody who uses the keyboard sees it.
 - It says what the control does not say already: no copy of a label, and no "Click to". A shortcut in it comes from the list of
   shortcuts and is not typed in, because people change them.
 
@@ -47,7 +49,7 @@ Paths without a folder are in `crates/renderer/components/common/src/`.
   picks it. Never draw a second one or sort the states again.
 - **An icon that turns into another element stands in an `IconSlot`** (`icon_slot.rs`). Without it a click that began on the old one is lost.
 - **Coming back is no entrance.** A window or a list that a project switch brings back uses `skip_enter_animation` or `skip_enter`, and a number that
-  belongs to another task or project now gets another `reset_key`.
+  switches to another task or project gets a new `reset_key`.
 
 **The board while a task goes to Done.** Tasks enter the store through `apply_task_list` (`crates/renderer/stores/board/src/board/lane_pins.rs`),
 and lanes are drawn from `lanes_of` of the board. A second way in shows the moving card in its old column for a moment.
@@ -55,15 +57,15 @@ and lanes are drawn from `lanes_of` of the board. A second way in shows the movi
 **Toasts** (`crates/renderer/stores/app/src/toasts.rs`).
 
 - One tells what the user cannot see on the screen. A success that shows needs none.
-- A button belongs to a toast that stays. The type sees to that when a toast is made. `update_toast` can still give one to a toast that closes by itself: do not.
+- A button belongs to a toast that stays. The type sees to that when a toast is made. `update_toast` can still give one to a toast that closes by itself. Never do that.
 - A question to the core that failed is told with `ipc_failure_toast_fields` (`crates/renderer/hooks/src/ipc_error.rs`), which adds that the error was reported.
 
 **Settings** (`crates/renderer/components/settings/panel/src/settings/`).
 
 - **A tab is built from `settings_card.rs`:** `SettingsCard` with tiles and rows such as `CardToggleRow` in it. Two to four short choices
   are a `CardChoiceRow`, and a longer list is a `Select`. A description is one sentence on one line.
-- **A control saves in the scope of its tab.** `setting_props!` takes it from the registry. With `use_scoped_update` you choose it by hand, and a
-  setting of a project on a tab that works without one is saved nowhere.
+- **A control saves in the scope of its tab.** You choose it by hand with `use_scoped_update`. `setting_props!` gives only the texts of the tile and the id its
+  search goes by. A setting of a project on a tab that works without one is saved nowhere.
 - **A text is saved when it is left or Enter is pressed** (`SettingTextInput`), not with each key. A save writes the settings file.
 - **A new notification gets its row** on the Notifications tab, or nobody can turn it off.
 
@@ -77,7 +79,7 @@ never looks like the chosen one.
 - **Test:** `each_setting_stands_on_a_tab_of_its_scope` of the settings panel compares each registered setting with its tab.
 - **Compiler:** a toast needs a title and a message, `use_value_pulse` a `reset_key`, and `setting_props!` an id that exists.
 - **Gap:** nothing fails on a new part that goes around these. `/code-review` looks for `title:` on an element, `add_event_listener` for a key,
-  a menu without `portal`, and a tab with rows of its own.
+  a menu without `portal`, a tab with rows of its own, and a `use_scoped_update` with another scope than the registry gives the setting.
 
 ## Scope
 

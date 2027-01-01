@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> これは [README.md](../README.md) の `4a7f30c` 時点の機械翻訳です。英語版が正式な版です。
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> これは [README.md](../README.md) の `e0a0568` 時点の機械翻訳です。英語版が正式な版です。
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic ロゴ" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-初回の起動は `dx` と Tailwind のために 2 回停止し、それぞれの入手方法を表示します。ソースからビルドしたアプリは、使用状況イベントもエラーレポートも送信しません。
+初回の起動は `dx` と Tailwind のために 2 回停止し、それぞれの入手方法を表示します。ソースからビルドしたアプリは、使用状況イベントもエラーレポートも送信しません。Linux では、[CONTRIBUTING.md](../CONTRIBUTING.md#setup) の説明に従って、ウィンドウを描画するプログラムを先にビルドしてください。
 
 アプリは [`crates/`](../crates/README.md) にあります。`app` はプログラム、`main` はウィンドウの背後で動く部分、`renderer` は画面です。`src/` は置き換え対象の Electron アプリで、比較のために変更せず残しています。詳しくは[開発者ガイド](../docs/contributing/developer-guide.md)をご覧ください。
 

@@ -188,8 +188,9 @@ Bolt, Whimsical, zeroheight, Granola and Azure DevOps have none in either set an
 ### Adding a platform
 
 Add one entry to `ARTIFACT_PLATFORMS` in `platforms.rs`, a mark keyed by its `id` in the marks data,
-and its row in the table above. `tests/unit/artifact-platforms.test.ts` reads this table and the
-logo count against the lists of 0.74.0, so keep a row for every platform.
+and its row in the table above. `cargo tools docs` compares the table, the number of logos and the list of
+platforms without one with the lists in the code. `tests/unit/artifact-platforms.test.ts` compares the table
+and the number of logos with the lists of 0.74.0.
 
 ## Names
 

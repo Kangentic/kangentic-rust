@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> 이 문서는 `4a7f30c` 시점의 [README.md](../README.md)를 기계 번역한 것입니다. 영어 버전이 정본입니다.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> 이 문서는 `e0a0568` 시점의 [README.md](../README.md)를 기계 번역한 것입니다. 영어 버전이 정본입니다.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic 로고" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-처음 시작할 때는 `dx`와 Tailwind 때문에 두 번 멈추며, 각각을 구하는 방법을 출력합니다. 소스에서 빌드한 앱은 사용 이벤트와 오류 보고서를 보내지 않습니다.
+처음 시작할 때는 `dx`와 Tailwind 때문에 두 번 멈추며, 각각을 구하는 방법을 출력합니다. 소스에서 빌드한 앱은 사용 이벤트와 오류 보고서를 보내지 않습니다. Linux에서는 [CONTRIBUTING.md](../CONTRIBUTING.md#setup)의 설명대로 창을 그리는 프로그램을 먼저 빌드하세요.
 
 앱은 [`crates/`](../crates/README.md)에 있습니다. `app`은 프로그램, `main`은 창 뒤에서 실행되는 부분, `renderer`는 화면입니다. `src/`는 이 앱이 대체하는 Electron 앱이며, 비교를 위해 그대로 두었습니다. 나머지는 [개발자 가이드](../docs/contributing/developer-guide.md)에 있습니다.
 

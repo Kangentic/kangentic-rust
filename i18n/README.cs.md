@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> Toto je strojový překlad souboru [README.md](../README.md) v revizi `4a7f30c`. Rozhodující je anglická verze.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> Toto je strojový překlad souboru [README.md](../README.md) v revizi `e0a0568`. Rozhodující je anglická verze.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Logo Kangentic" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-První spuštění se dvakrát zastaví, kvůli `dx` a kvůli Tailwind, a vypíše, jak každý z nich získat. Aplikace sestavená ze zdrojového kódu neodesílá žádné události o používání ani hlášení o chybách.
+První spuštění se dvakrát zastaví, kvůli `dx` a kvůli Tailwind, a vypíše, jak každý z nich získat. Aplikace sestavená ze zdrojového kódu neodesílá žádné události o používání ani hlášení o chybách. V Linuxu nejprve sestavte program, který kreslí okno, jak uvádí [CONTRIBUTING.md](../CONTRIBUTING.md#setup).
 
 Aplikace je v [`crates/`](../crates/README.md): `app` je program, `main` to, co běží za oknem, a `renderer` obrazovky. `src/` je aplikace v Electronu, kterou nahrazuje, beze změny, pro porovnání. Zbytek najdete v [příručce pro vývojáře](../docs/contributing/developer-guide.md).
 

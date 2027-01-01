@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> Ceci est une traduction automatique de [README.md](../README.md) à la révision `4a7f30c`. La version anglaise fait foi.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> Ceci est une traduction automatique de [README.md](../README.md) à la révision `e0a0568`. La version anglaise fait foi.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Logo de Kangentic" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-Le premier démarrage s'arrête deux fois, pour `dx` et pour Tailwind, et affiche comment obtenir chacun. Une application compilée à partir des sources n'envoie ni événements d'utilisation ni rapports d'erreurs.
+Le premier démarrage s'arrête deux fois, pour `dx` et pour Tailwind, et affiche comment obtenir chacun. Une application compilée à partir des sources n'envoie ni événements d'utilisation ni rapports d'erreurs. Sous Linux, compilez d'abord le programme qui dessine la fenêtre, comme l'indique [CONTRIBUTING.md](../CONTRIBUTING.md#setup).
 
 L'application se trouve dans [`crates/`](../crates/README.md) : `app` est le programme, `main` ce qui s'exécute derrière la fenêtre, `renderer` les écrans. `src/` est l'application Electron qu'elle remplace, inchangée, pour comparaison. Le [guide du développeur](../docs/contributing/developer-guide.md) contient le reste.
 

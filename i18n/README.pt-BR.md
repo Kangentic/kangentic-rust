@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> Esta é uma tradução automática de [README.md](../README.md) em `4a7f30c`. A versão em inglês é a canônica.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> Esta é uma tradução automática de [README.md](../README.md) em `e0a0568`. A versão em inglês é a canônica.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Logotipo do Kangentic" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-A primeira inicialização para duas vezes, por causa do `dx` e do Tailwind, e mostra como obter cada um. Um aplicativo compilado a partir do código-fonte não envia eventos de uso nem relatórios de erros.
+A primeira inicialização para duas vezes, por causa do `dx` e do Tailwind, e mostra como obter cada um. Um aplicativo compilado a partir do código-fonte não envia eventos de uso nem relatórios de erros. No Linux, compile primeiro o programa que desenha a janela, como explica o [CONTRIBUTING.md](../CONTRIBUTING.md#setup).
 
 O aplicativo está em [`crates/`](../crates/README.md): `app` é o programa, `main` o que roda por trás da janela, `renderer` as telas. `src/` é o aplicativo Electron que ele substitui, sem alterações, para comparação. O restante está no [guia do desenvolvedor](../docs/contributing/developer-guide.md).
 

@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> Dies ist eine maschinelle Übersetzung von [README.md](../README.md) mit Stand `4a7f30c`. Maßgeblich ist die englische Version.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> Dies ist eine maschinelle Übersetzung von [README.md](../README.md) mit Stand `e0a0568`. Maßgeblich ist die englische Version.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic-Logo" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-Der erste Start hält zweimal an, für `dx` und für Tailwind, und gibt aus, wie Sie beides bekommen. Eine aus dem Quellcode erstellte App sendet keine Nutzungsereignisse und keine Fehlerberichte.
+Der erste Start hält zweimal an, für `dx` und für Tailwind, und gibt aus, wie Sie beides bekommen. Eine aus dem Quellcode erstellte App sendet keine Nutzungsereignisse und keine Fehlerberichte. Unter Linux erstellen Sie zuerst das Programm, das das Fenster zeichnet, wie in [CONTRIBUTING.md](../CONTRIBUTING.md#setup) beschrieben.
 
 Die App liegt in [`crates/`](../crates/README.md): `app` ist das Programm, `main` das, was hinter dem Fenster läuft, `renderer` die Oberfläche. `src/` ist die Electron-App, die sie ersetzt, unverändert und zum Vergleich. Alles Weitere steht im [Entwicklerhandbuch](../docs/contributing/developer-guide.md).
 

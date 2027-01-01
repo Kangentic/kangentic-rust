@@ -234,7 +234,7 @@ fn tools_with(note: &str, definitions: &str) -> Names {
 
 /// The services in the list of artifact platforms, by their ID.
 pub fn platforms_of(code: &str) -> IndexMap<String, String> {
-    let one = pattern(r#"\bid: "(\w+)",\s+name: "([^"]+)""#);
+    let one = pattern(r#"\bid: "([^"]+)",\s+name: "([^"]+)""#);
     let read = one.captures_iter(code);
     read.map(|parts| (parts[1].to_owned(), parts[2].to_owned()))
         .collect()
@@ -245,7 +245,7 @@ pub fn logos_of(code: &str) -> Names {
     let after = code.split_once("ARTIFACT_PLATFORM_MARKS: [");
     let list = after.map_or("", |(_, after)| after);
     all_of(
-        r#"(?m)^ {4}\("(\w+)", VendorMark"#,
+        r#"(?m)^ {4}\("([^"]+)", VendorMark"#,
         list.split("\n];").next().unwrap_or_default(),
     )
 }

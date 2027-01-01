@@ -159,7 +159,7 @@ The [developer guide](docs/contributing/developer-guide.md) says what is in each
 
 All others are in [Working on the Rust app](docs/contributing/rust-app.md).
 
-**Worktrees need `npm install`** before any npm script, because git worktrees do not share `node_modules/`. Building and running the app needs none.
+**Worktrees need `npm install`** before any npm script, because git worktrees do not share `node_modules/`. Building and running the app needs none, but `package` takes libraries out of `node_modules`.
 
 **Never run `npm ci` in a worktree whose `node_modules` is a link.** `/preview --electron` makes it a junction
 into the main checkout. Measured on npm 12, `npm ci` there exits 0 and empties the main checkout's
@@ -227,8 +227,9 @@ All runtime data lives under `<project>/.kangentic/`, which ignores itself throu
 
 - `index.db` in the data folder has the list of projects, and `projects/<projectId>.db` each project's tasks, columns and sessions.
 - The data folder of an installed Kangentic is its configDir: `%APPDATA%/kangentic/` (Win), `~/Library/Application Support/kangentic/`
-  (Mac), `~/.config/kangentic/` (Linux). The Rust app never opens it. Its own is `kangentic-port`, in the system's place for app data.
-- What a file from 0.74.0 lacks is added when it opens: [Migrations](docs/database/migrations.md).
+  (Mac), `~/.config/kangentic/` (Linux). The Rust app never opens it. Its own is below `kangentic-port` in the system's place for app data, one folder for each checkout.
+- An open makes the missing indexes and triggers of a file again, and repairs the rows of a project's. A file without a table or column of
+  0.74.0 is refused: [Migrations](docs/database/migrations.md).
 - **Timestamps** are UTC text in ISO 8601 with milliseconds and a `Z`, never a default of SQLite. Only the page formats them for people.
 
 ### Testing
@@ -296,7 +297,7 @@ The rest describe the Electron code. A port keeps the behavior they protect, and
 - `toast-shape.md` - a toast reports only what the user cannot see, as a title over one line.
 - `popover-escapes-clipping.md` - a menu popover is drawn over the whole page.
 - `light-dismiss-denylist.md` - clicking outside a task window closes it.
-- `synchronous-shutdown.md` - the way out waits for nothing without a limit.
+- `synchronous-shutdown.md` - every wait on the way out has a limit.
 - `utc-timestamps.md` - DB writes use `new Date().toISOString()`.
 - `guarded-sync-writes.md` - a failed write of a file never ends the app.
 - `error-reporting.md` - a catch reports, rethrows, or says why not.

@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> Bu, [README.md](../README.md) dosyasının `4a7f30c` revizyonundaki halinin makine çevirisidir. Esas alınacak sürüm İngilizce sürümdür.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> Bu, [README.md](../README.md) dosyasının `e0a0568` revizyonundaki halinin makine çevirisidir. Esas alınacak sürüm İngilizce sürümdür.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic logosu" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-İlk başlatma, `dx` ve Tailwind için iki kez durur ve her birinin nasıl edinileceğini yazdırır. Kaynaktan derlenen bir uygulama kullanım olayı veya hata raporu göndermez.
+İlk başlatma, `dx` ve Tailwind için iki kez durur ve her birinin nasıl edinileceğini yazdırır. Kaynaktan derlenen bir uygulama kullanım olayı veya hata raporu göndermez. Linux'ta önce pencereyi çizen programı [CONTRIBUTING.md](../CONTRIBUTING.md#setup) içinde anlatıldığı gibi derleyin.
 
 Uygulama [`crates/`](../crates/README.md) içindedir: `app` programdır, `main` pencerenin arkasında çalışan kısımdır, `renderer` ekranlardır. `src/`, karşılaştırma için değiştirilmeden duran, yerini aldığı Electron uygulamasıdır. Gerisi [geliştirici kılavuzundadır](../docs/contributing/developer-guide.md).
 

@@ -679,7 +679,7 @@ const ARTIFACT_PAGE: &str = "docs/integrations/artifacts.md";
 /// right.
 fn platforms(pages: &[Page], facts: &Facts) -> Vec<String> {
     let Some(page) = pages.iter().find(|page| page.path == ARTIFACT_PAGE) else {
-        return Vec::new();
+        return vec![format!("{ARTIFACT_PAGE}: the page is not there")];
     };
     let rows: HashSet<&str> = page
         .text

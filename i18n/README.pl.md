@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> To jest tłumaczenie maszynowe pliku [README.md](../README.md) w wersji `4a7f30c`. Wersją kanoniczną jest wersja angielska.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> To jest tłumaczenie maszynowe pliku [README.md](../README.md) w wersji `e0a0568`. Wersją kanoniczną jest wersja angielska.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Logo Kangentic" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-Pierwsze uruchomienie zatrzymuje się dwa razy, z powodu `dx` i Tailwind, i wyświetla, jak zdobyć każde z nich. Aplikacja skompilowana ze źródeł nie wysyła zdarzeń użycia ani raportów o błędach.
+Pierwsze uruchomienie zatrzymuje się dwa razy, z powodu `dx` i Tailwind, i wyświetla, jak zdobyć każde z nich. Aplikacja skompilowana ze źródeł nie wysyła zdarzeń użycia ani raportów o błędach. W systemie Linux najpierw skompiluj program, który rysuje okno, zgodnie z [CONTRIBUTING.md](../CONTRIBUTING.md#setup).
 
 Aplikacja znajduje się w [`crates/`](../crates/README.md): `app` to program, `main` to, co działa za oknem, a `renderer` to ekrany. `src/` to aplikacja Electron, którą zastępuje, niezmieniona, do porównania. Resztę zawiera [przewodnik dla programistów](../docs/contributing/developer-guide.md).
 

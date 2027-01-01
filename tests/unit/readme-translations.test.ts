@@ -105,7 +105,7 @@ const readmeFiles: Array<{ file: string; locale: string }> = [
 ].filter(({ file }) => fs.existsSync(path.join(REPO_ROOT, file)));
 
 describe('the languages of the app', () => {
-  const locales = 'const ALL: [Self; 2] = [\n Self::En,\n Self::PtBr,\n];\nconst fn code(self) {\n Self::En => "en",\n Self::PtBr => "pt-BR",\n}';
+  const locales = 'const ALL: [Self; 2] = [\n Self::En,\n Self::PtBr,\n];\nimpl Locale {\n    const fn code(self) {\n        Self::En => "en",\n        Self::PtBr => "pt-BR",\n    }\n    fn other() { Self::En => "x" }\n}';
   const names = 'const fn locale_native_name(locale: Locale) {\n Locale::En => "English",\n Locale::PtBr => "Português",\n}\nfn other() { Locale::En => "x" }';
 
   it('come from its code, in its order', () => {

@@ -2,6 +2,8 @@
 paths:
   - "crates/app/src/window.rs"
   - "crates/libraries/terminal-view/**"
+  - "crates/main/agent/adapters/claude/**"
+  - "crates/main/core/src/transition_engine*"
   - "crates/main/core/src/transition_engine/**"
   - "crates/main/ipc/helpers/src/task_cleanup*"
   - "crates/main/ipc/helpers/src/task_cleanup/**"
@@ -31,7 +33,8 @@ as typing that lags, a card that says "running" for ever, or a dev server that s
 
 - It notes the agent, stops the user's input and then gives a young agent its exit keys and some time. An agent whose console may simply be closed says so through its adapter,
   as Claude does on Windows and Linux. Killing the program directly makes Claude believe that it crashed, and it starts in its plain look from then on.
-- `safe_kill_pty` elsewhere is for a terminal that never became a session.
+- `safe_kill_pty` has three other uses: a terminal that never became a session, a young agent whose time is over (`deferred_kill.rs`), and the end of the app, which
+  ends all sessions itself (`crates/main/startup/src/quit/sessions.rs`). Add no fourth.
 - **What ends a session also tells the windows,** with its new state or with its removal. A removal is a message of its own: a page that asks for all sessions neither brings
   an ended one back nor drops one it has heard of since.
 - **Whoever deletes a worktree waits until the terminal and its agent are gone.** Windows deletes no folder that a program stands in.
@@ -44,8 +47,8 @@ as typing that lags, a card that says "running" for ever, or a dev server that s
   (`crates/main/ipc/helpers/src/task_cleanup.rs`). It never ends a program with a window, one that is shared, or one in tmux.
 - **Nothing that reads the variables or the command line of a program writes them down or returns them.** They hold keys of other programs.
 
-**A terminal on another computer.** It has no process id here. That it cannot be asked says nothing about whether it runs, so a lost connection is a state and never an
-end. When the app closes, the agents there go on.
+**A terminal on another computer.** It has no process id here. One that cannot be reached may still run, so a lost connection is a state and never an end. When the app
+closes, the agents there go on.
 
 **One count of cells.** What works out where text stands takes `wcwidth_v11` of `crates/shared/domain`. Two tables differ for emoji, and the text beside one moves.
 
@@ -58,7 +61,7 @@ end. When the app closes, the agents there go on.
 - **Test:** `crates/main/ipc/helpers/src/tests/task_cleanup.rs` holds the order of the clean-up.
 - **Test:** `crates/libraries/terminal-view/tests/grid.rs` and `crates/main/pty/screen-grid/tests/answers.rs` hold what a terminal answers to a program. The emulator is built to
   stay silent where 0.74.0 does, so nobody has to switch that off.
-- **Gap:** nothing fails on blocking work in the host's thread, a key that goes through the core, a kill past the manager, an ending without the clean-up, or a line of the log with another
+- **Gap:** nothing fails on blocking work in the host's thread, a key that goes through the core, a new `safe_kill_pty` past the manager, an ending without the clean-up, or a line of the log with another
   program's variables. `/code-review` reads for these.
 
 ## Scope

@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> 本文是 [README.md](../README.md) 在 `4a7f30c` 版本的机器翻译。以英文版为准。
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> 本文是 [README.md](../README.md) 在 `e0a0568` 版本的机器翻译。以英文版为准。
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic 徽标" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-首次启动会因 `dx` 和 Tailwind 停止两次,并输出各自的获取方法。从源代码构建的应用不会发送使用事件,也不会发送错误报告。
+首次启动会因 `dx` 和 Tailwind 停止两次,并输出各自的获取方法。从源代码构建的应用不会发送使用事件,也不会发送错误报告。在 Linux 上，请先按照 [CONTRIBUTING.md](../CONTRIBUTING.md#setup) 的说明构建绘制窗口的程序。
 
 应用位于 [`crates/`](../crates/README.md):`app` 是程序,`main` 是在窗口背后运行的部分,`renderer` 是各个界面。`src/` 是它所取代的 Electron 应用,保持原样,用于对比。其余内容见[开发者指南](../docs/contributing/developer-guide.md)。
 

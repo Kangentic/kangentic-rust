@@ -235,6 +235,7 @@ describe('the copies in demo/from-app answer as the app does', () => {
     const answers = sameOver(ansiCopy.stripAnsiEscapes, stripAnsiEscapes, [
       [''], ['plain text'], ['\x1b[1;31mred\x1b[0m'], ['\x9b2Jcleared'], ['\x1b]0;title\x07after'], ['\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\'],
       ['\x1bPdata\x9cafter'], ['\x1b_app\x1b\\x\x1b^pm\x07y\x1bXsos\x07z'], ['\x1b7saved\x1b8'], ['bell\x07 and back\x08space\x7f\x85'],
+      ['\x9d0;title\x07after'], ['\x90data\x9cafter'], ['\x98sos\x9cx\x9epm\x07y\x9fapp\x1b\\z'],
       ['one\r\ntwo\rthree'], ['a\n\n\n\n\nb'], ['trailing   \t\nnext \t'], ['\ttab kept\tinside'], ['\x1b[?25l\x1b[38;5;208m\u2705 done\x1b[K\r\n'],
     ]);
     expect(new Set(answers).size).toBeGreaterThan(10);
@@ -254,8 +255,14 @@ describe('the copies in demo/from-app answer as the app does', () => {
       toolName, callCount, interruptedCount: 1, totalDurationMs: 10, ...more,
     });
     const groups: PerToolStat[][] = [
-      [row('Read', 2, { costUsd: 0.5, inputTokens: 10 }), row('Bash', 3), row('Edit', 3, { waitedCount: 1 })],
-      [row('Read', 4, { outputTokens: 7, resultTokens: 2 }), row('Edit', 0, { waitedCount: 2 }), row('Agent', 6)],
+      [
+        row('Read', 2, { waitedCount: 1, costUsd: 0.5, inputTokens: 10, outputTokens: 3, resultTokens: 4 }), row('Bash', 3),
+        row('Edit', 3, { waitedCount: 1, costUsd: 0.25, inputTokens: 5 }),
+      ],
+      [
+        row('Read', 4, { waitedCount: 2, costUsd: 0.25, inputTokens: 20, outputTokens: 7, resultTokens: 2 }),
+        row('Edit', 0, { outputTokens: 6, resultTokens: 8 }), row('Agent', 6),
+      ],
     ];
     const answers = sameOver(mergeToolBreakdowns, appMergeToolBreakdowns, [[groups], [[]], [[[]]]]);
     expect(answers[0]).toHaveLength(4);
@@ -280,8 +287,9 @@ describe('the copies in demo/from-app answer as the app does', () => {
     const annotation = { id: 'a', note: 'n', url: 'http://localhost/', items: [picked, drawn], captureId: null };
     const draft = { version: 1, annotations: [annotation], activeId: 'a' };
     const broken: unknown[] = [
-      { id: 1 }, { note: null }, { url: 2 }, { items: 'none' }, { captureId: 'xyz' }, { captureId: 7 },
+      { id: 1 }, { note: null }, { url: 2 }, { items: 'none' }, { captureId: 'xyz' }, { captureId: '0123' }, { captureId: 7 },
       { items: [{ ...picked, id: 3 }] }, { items: [{ ...picked, kind: 'other' }] }, { items: [{ ...drawn, strokes: [[{ x: 1 }]] }] },
+      { items: [{ ...drawn, strokes: [[{ y: 2 }]] }] }, { items: [{ ...picked, element: { ...element, computedStyles: [] } }] },
       ...['selector', 'tagName', 'classes', 'ancestors', 'computedStyles', 'outerHTML', 'rect'].map((field) => ({ items: [{ ...picked, element: { ...element, [field]: null } }] })),
       ...['x', 'y', 'width', 'height'].map((field) => ({ items: [{ ...picked, element: { ...element, rect: { ...element.rect, [field]: Infinity } } }] })),
     ];
@@ -289,6 +297,7 @@ describe('the copies in demo/from-app answer as the app does', () => {
       [draft], [null], [[]], [{ ...draft, version: 2 }], [{ ...draft, annotations: 'none' }], [{ ...draft, annotations: [] }],
       [{ ...draft, activeId: 'gone' }], [{ ...draft, activeId: 4 }],
       [{ ...draft, annotations: [{ ...annotation, captureId: '0123456789abcdef' }] }],
+      [{ ...draft, annotations: [annotation, { ...annotation, id: 1 }] }],
       ...broken.map((change): [unknown] => [{ ...draft, annotations: [{ ...annotation, ...(change as object) }] }]),
     ]);
     expect(answers.filter((answer) => answer === null)).toHaveLength(broken.length + 5);

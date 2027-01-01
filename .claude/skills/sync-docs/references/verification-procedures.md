@@ -24,7 +24,8 @@ YAML at the top of a concept is never part of the list.
 
 ## A struct or the settings
 
-1. Find `struct <Name>`. A field's name in a file or message is the camelCase of the Rust name, unless a `serde` attribute gives another.
+1. Find `struct <Name>`. A field's name in a file or message is the Rust name, unless a `serde` attribute gives another, such as
+   `#[serde(rename_all = "camelCase")]` above the struct.
 2. For `AppConfig` go into each nested struct and write its fields as a path, such as `terminal.fontSize`.
 3. Take the default of each from the `Default` in the same file.
 4. Compare the paths and the defaults with the tables of `docs/settings/app-config.md`. For `BoardConfig` and `BoardColumnConfig` it is
@@ -32,7 +33,8 @@ YAML at the top of a concept is never part of the list.
 
 ## Messages
 
-1. Read `channels!` in `crates/shared/types/src/ipc.rs`. A comment such as `// Projects` begins a group.
+1. Read `channels!` in `crates/shared/types/src/ipc.rs`. A comment such as `// Projects` begins a group. The `artifacts:` channels are a group
+   without a comment, inside `// Tasks`. All other channels up to the next comment belong to Tasks.
 2. Count the texts of each group.
 3. Find the group in one of the three concepts of `docs/architecture/ipc/`.
 4. Compare the texts, and the count in the group's heading.
@@ -45,7 +47,8 @@ constraints, and compare them with the table's section in `docs/database/`.
 **First rows.** `upkeep.rs` puts in the default columns (name, role, position, `is_archived`). No action, transition or automation is among them. Compare with
 Default Seed Data in `docs/database/storage-model.md`.
 
-**Repairs.** Compare what `upkeep.rs` changes in an older file with `docs/database/migrations.md`.
+**Repairs.** Compare what each open does to a file with `docs/database/migrations.md`: `upkeep.rs` repairs rows, and `schema.rs` makes indexes and triggers
+again and drops old ones.
 
 ## Settings
 

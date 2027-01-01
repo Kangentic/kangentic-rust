@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
-> Ez a(z) [README.md](../README.md) gépi fordítása a(z) `4a7f30c` változat alapján. Az angol nyelvű változat az irányadó.
+<!-- readme-translation source-blob=e0a0568233d215e5b10cd6004b491b765a1db946 -->
+> Ez a(z) [README.md](../README.md) gépi fordítása a(z) `e0a0568` változat alapján. Az angol nyelvű változat az irányadó.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic logó" width="96" /></a>
@@ -160,7 +160,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-Az első indítás kétszer megáll, a `dx` és a Tailwind miatt, és kiírja, hogyan szerezhetők be. A forráskódból buildelt alkalmazás nem küld használati eseményeket és hibajelentéseket.
+Az első indítás kétszer megáll, a `dx` és a Tailwind miatt, és kiírja, hogyan szerezhetők be. A forráskódból buildelt alkalmazás nem küld használati eseményeket és hibajelentéseket. Linuxon először buildelje az ablakot rajzoló programot, ahogy a [CONTRIBUTING.md](../CONTRIBUTING.md#setup) leírja.
 
 Az alkalmazás a [`crates/`](../crates/README.md) mappában van: az `app` a program, a `main` az, ami az ablak mögött fut, a `renderer` a képernyők. Az `src/` az Electron-alkalmazás, amelyet felvált, változatlanul, összehasonlításhoz. A többit a [fejlesztői útmutató](../docs/contributing/developer-guide.md) tartalmazza.
 

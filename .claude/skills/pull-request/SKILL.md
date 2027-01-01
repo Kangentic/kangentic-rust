@@ -132,7 +132,7 @@ GitHub compiles and plays the Rust code in a moment, so do none of that here fir
 1. If `node_modules` is missing (a fresh worktree - worktrees do not share it with the main repo), run `npm install`
    first. If it fails with EBUSY, a file is locked by a running process; report it and stop.
 2. Run `node scripts/port-format.mjs`. It writes the format, so what it changed goes into the next commit.
-3. When it changes a `.ts` or `.mjs` file outside `crates/`, run `npm run typecheck:src`.
+3. When it changes a `.ts` or `.mjs` file outside `crates/`, run `npm run typecheck`. GitHub does not check the types of the demo and its tests.
 
 Fix what these find. Do NOT run `node scripts/port-check.mjs` or a whole test folder.
 

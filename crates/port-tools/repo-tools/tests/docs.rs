@@ -484,8 +484,10 @@ fn platforms_wants_a_row_for_each_and_the_right_ones_without_a_logo() {
         &with("Bolt and", "Bolt, Figma and"),
         &["Figma is no platform without a logo"],
     );
-    // Only this page has the list.
-    finds(&found("platforms", ""), &[]);
+    finds(
+        &found("platforms", ""),
+        &["artifacts.md: the page is not there"],
+    );
 }
 
 #[test]
@@ -508,11 +510,11 @@ fn news_link_only_to_addresses_that_the_website_keeps() {
 
 #[test]
 fn takes_the_platforms_their_logos_and_the_addresses_from_the_code() {
-    let code = "[\n        Platform {\n            id: \"adobexd\",\n            name: \"Adobe XD\",\n            kind: Kind::Design,\n        },\n]";
-    let wanted = [("adobexd".to_owned(), "Adobe XD".to_owned())];
+    let code = "[\n        Platform {\n            id: \"adobe-xd\",\n            name: \"Adobe XD\",\n            kind: Kind::Design,\n        },\n]";
+    let wanted = [("adobe-xd".to_owned(), "Adobe XD".to_owned())];
     assert_eq!(platforms_of(code), IndexMap::from(wanted));
-    let marks = "const AGENT_MARKS: [X; 1] = [\n    (\"claude\", VendorMark { }),\n];\nconst ARTIFACT_PLATFORM_MARKS: [(&str, X); 1] = [\n    (\"figma\", VendorMark { }),\n];\nconst OTHER: [X; 1] = [\n    (\"x\", VendorMark { }),\n];";
-    assert_eq!(logos_of(marks), set(&["figma"]));
+    let marks = "const AGENT_MARKS: [X; 1] = [\n    (\"claude\", VendorMark { }),\n];\nconst ARTIFACT_PLATFORM_MARKS: [(&str, X); 1] = [\n    (\"fig-ma\", VendorMark { }),\n];\nconst OTHER: [X; 1] = [\n    (\"x\", VendorMark { }),\n];";
+    assert_eq!(logos_of(marks), set(&["fig-ma"]));
     let links = "pub const DOCS_BASE_URL: &str = \"https://a.test\";\n    A, \"a\" = \"/a/b/\";";
     assert_eq!(
         website_of(links),
@@ -627,8 +629,8 @@ fn refuses_a_page_that_is_not_there_and_does_not_call_it_fine() {
     assert!(ended.stderr.contains("docs/no-such-page.md is not there"));
 }
 
-/// A checkout with something for each list that the command reads from the code, and one page that names nothing.
-const CHECKOUT: [(&str, &str); 18] = [
+/// A checkout with something for each list that the command reads from the code, and the page that has to list the platforms.
+const CHECKOUT: [(&str, &str); 19] = [
     (
         "announcements.json",
         r#"{ "url": "https://kangentic.com/mobile/" }"#,
@@ -640,6 +642,10 @@ const CHECKOUT: [(&str, &str); 18] = [
     (
         "crates/renderer/components/common/src/marks/data.rs",
         "ARTIFACT_PLATFORM_MARKS: [X; 1] = [\n    (\"figma\", VendorMark",
+    ),
+    (
+        "docs/integrations/artifacts.md",
+        "| Figma | x |\n\n1 platforms have one.\n",
     ),
     (
         "crates/shared/types/src/docs_links.rs",
@@ -787,7 +793,7 @@ fn ends_with_1_for_each_thing_it_finds_and_for_a_list_that_came_out_empty() {
     let fine = docs(&[]);
     assert_eq!(
         (fine.code, fine.stdout.as_str()),
-        (0, "1 pages: all they name is there\n"),
+        (0, "2 pages: all they name is there\n"),
         "{}",
         fine.stderr
     );

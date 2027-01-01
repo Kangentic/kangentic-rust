@@ -4,6 +4,6 @@
 - `domain` has rules that several parts ask, such as when an agent counts as busy. No input, no output.
 - `content` has lists: shortcuts, automations, artifact platforms.
 - `i18n` has the texts in 15 languages, and how each writes numbers and dates. The build stops at an English text that is not there.
-- `core-link` carries messages between a window and the processes that outlive it, and `app-link` has the ones that only the window's program needs.
+- `core-link` carries messages between a window and the processes that outlive it, and `app-link` has what the page, the window and the core say to each other beside the other messages.
 
 What the page uses has to compile for WebAssembly, so there are no files, threads or programs in it.
