@@ -61,7 +61,7 @@ function identityInputs(): Array<[AgentAccount, AgentAccount[], LoginIdentity, b
   return inputs;
 }
 
-const lists: AgentAccount[][] = [
+export const lists: AgentAccount[][] = [
   [],
   [account('a', { position: 2 }), account('b', { position: 1 }), account('c', { position: 1 })],
   // By the longest window's reset, with a reading that says nothing last.

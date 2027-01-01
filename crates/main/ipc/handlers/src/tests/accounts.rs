@@ -1,4 +1,4 @@
-//! `fixtures/record/accounts.ts`. The parts of `kangentic-accounts` run for real on a runtime of this thread, whose
+//! `fixtures/record/accounts.ts`, and `fixtures/newer/record.ts`. The parts of `kangentic-accounts` run for real on a runtime of this thread, whose
 //! clock only a step moves.
 
 pub(super) mod account_world;
@@ -23,17 +23,23 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_pty::PtyEvent;
 use kangentic_automations::turn_end::{RecapKind, RecapTurns};
+use kangentic_diagnostics::logs::project_log::current_project_log;
 use kangentic_ipc_task_lifecycle::app::TaskLocks;
 use kangentic_port_fixtures::Case;
+use kangentic_port_fixtures::keep_every_line;
 use kangentic_pty_sessions::events::{Events, ManagerEvent, TurnEnded};
 use kangentic_pty_sessions::manager::AccountHome;
 use kangentic_shared_types::{Session, ipc};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::subscriber::set_default;
+use tracing::{Metadata, Subscriber};
 
 use super::accounts::account_world::{
     Agents, HeldRefreshes, Homes, JsonOn, LiveSessions, NothingRead, OfThisThread, Rows, Starts,
-    Terminals, Time, Watches, boot_settled, lock, use_app,
+    Terminals, Time, Watches, boot_settled, fake, lock, use_app,
 };
 use super::ask::{One, Said, ask, named};
 use super::bench::{Answer, Bench, NOW, Values, sorted};
@@ -520,8 +526,50 @@ async fn step(app: &App, index: usize, step: &[Value], happened: &Rc<RefCell<Hap
     }
 }
 
+/// Puts why a session stays where it is among the events, with the project whose log gets the line.
+struct StayedLines;
+
+struct Message(String);
+
+impl Visit for Message {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+impl Subscriber for StayedLines {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut line = Message(String::new());
+        event.record(&mut line);
+        if line.0.starts_with("[ACCOUNTS] session ") {
+            let project = current_project_log().map(|project| project.name.to_string());
+            fake().bench.log(json!(["log", project, line.0]));
+        }
+    }
+
+    fn enter(&self, _: &Id) {}
+
+    fn exit(&self, _: &Id) {}
+}
+
 async fn replay_case(case: &Case) {
     let bench = Bench::new();
+    keep_every_line();
+    let _listening = set_default(StayedLines);
     let app = app(&bench, case);
     let happened = Rc::new(RefCell::new(Happened::default()));
     let mut recorded = Vec::new();
@@ -609,13 +657,13 @@ fn a_working_session_moves_between_two_tools() {
 // runs-here: its terminals, CLIs and disk are fakes, and `call` shares its name with a function the scan suspects
 #[test]
 fn a_session_at_its_limit_goes_on_elsewhere() {
-    replay_accounts("account-limits");
+    replay_accounts("newer/account-limits");
 }
 
 // runs-here: its terminals, CLIs and disk are fakes, and `call` shares its name with a function the scan suspects
 #[test]
 fn an_account_without_a_plan_is_marked() {
-    replay_accounts("account-refusals");
+    replay_accounts("newer/account-refusals");
 }
 
 // runs-here: its terminals, CLIs and disk are fakes, and `call` shares its name with a function the scan suspects

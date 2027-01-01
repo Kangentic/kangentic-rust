@@ -43,7 +43,9 @@ fn live_windows(
 /// How far two reports of one window's reset can lie apart.
 pub const SAME_WINDOW_SLACK_SECONDS: f64 = 10.0 * 60.0;
 
-/// The new reading, except where it puts a full window below its limit before that window resets.
+/// The new reading, except where it puts a full window below its limit before that window resets. A session's report is
+/// the last value its agent knows, so it never lowers one. A read of our own can:
+/// [`keep_full_windows_of_idle_read`].
 #[must_use]
 pub fn keep_full_windows(
     previous: &[RateLimitWindow],
@@ -70,19 +72,53 @@ pub fn keep_full_windows(
         .collect()
 }
 
-/// From this use on a session looks for a point to move at.
+/// From this use on a window may be spent: an agent can show 99 for one that is. So such an account is read before a
+/// session is trusted to it, and no read this high lowers a stored 100.
 pub const NEAR_FULL_PERCENT: f64 = 95.0;
+
+/// [`keep_full_windows`] for a read of our own, which alone can show that the provider reset an account early. It lowers
+/// a full window when it is well under the limit and was fetched after the stored reading was written.
+#[must_use]
+pub fn keep_full_windows_of_idle_read(
+    previous: &[RateLimitWindow],
+    next: &[RateLimitWindow],
+    stored_at_ms: Option<Number>,
+    fetched_at_ms: Option<Number>,
+    now_seconds: Number,
+) -> Vec<RateLimitWindow> {
+    let kept = keep_full_windows(previous, next, now_seconds);
+    let is_newer =
+        matches!((stored_at_ms, fetched_at_ms), (Some(stored), Some(fetched)) if fetched > stored);
+    if !is_newer {
+        return kept;
+    }
+    kept.into_iter()
+        .zip(next)
+        .map(|(kept, reported)| {
+            if reported.used_percentage < NEAR_FULL_PERCENT {
+                reported.clone()
+            } else {
+                kept
+            }
+        })
+        .collect()
+}
 
 #[must_use]
 pub fn is_near_full(account: &AgentAccount, now_seconds: Number) -> bool {
     live_windows(account, now_seconds).any(|window| window.used_percentage >= NEAR_FULL_PERCENT)
 }
 
+/// Whether a window of the stored reading is full. Before it resets, only a read of our own can lower it.
+#[must_use]
+pub fn has_full_window(account: &AgentAccount, now_seconds: Number) -> bool {
+    live_windows(account, now_seconds).any(|window| window.used_percentage >= 100.0)
+}
+
 /// Whether a session can run on the account now.
 #[must_use]
 pub fn has_room(account: &AgentAccount, now_seconds: Number) -> bool {
-    account.status == AgentAccountStatus::Ok
-        && live_windows(account, now_seconds).all(|window| window.used_percentage < 100.0)
+    account.status == AgentAccountStatus::Ok && !has_full_window(account, now_seconds)
 }
 
 /// When the account's longest window resets, or `None` when its last reading does not say.
@@ -177,13 +213,11 @@ pub fn top_account_with_room<'rows>(
         .find(|account| has_room(account, now_seconds))
 }
 
-/// The next account down that has room, going round, and never another row of the current login.
-#[must_use]
-pub fn next_account_with_room<'rows>(
-    ordered: &[&'rows AgentAccount],
+/// The accounts a session can leave its own for: those below it, then from the top, and never another row of its login.
+fn other_logins_after<'list, 'rows: 'list>(
+    ordered: &'list [&'rows AgentAccount],
     current_account_id: &str,
-    now_seconds: Number,
-) -> Option<&'rows AgentAccount> {
+) -> impl Iterator<Item = &'rows AgentAccount> + use<'list, 'rows> {
     let index = ordered
         .iter()
         .position(|account| account.id == current_account_id);
@@ -192,11 +226,33 @@ pub fn next_account_with_room<'rows>(
         None => (&ordered[..0], ordered),
     };
     let current_login = index.map(|index| login_of(ordered[index]));
-    after.iter().chain(before).copied().find(|account| {
-        has_room(account, now_seconds)
-            && !current_login
-                .as_ref()
-                .is_some_and(|current| same_login(current, &login_of(account)))
+    after.iter().chain(before).copied().filter(move |account| {
+        !current_login
+            .as_ref()
+            .is_some_and(|current| same_login(current, &login_of(account)))
+    })
+}
+
+/// Where a session at its limit goes on.
+#[must_use]
+pub fn next_account_with_room<'rows>(
+    ordered: &[&'rows AgentAccount],
+    current_account_id: &str,
+    now_seconds: Number,
+) -> Option<&'rows AgentAccount> {
+    other_logins_after(ordered, current_account_id).find(|account| has_room(account, now_seconds))
+}
+
+/// The next account worth a read when none has room: one that is signed in and full by its stored reading, which an
+/// early reset can have made wrong.
+#[must_use]
+pub fn next_full_account<'rows>(
+    ordered: &[&'rows AgentAccount],
+    current_account_id: &str,
+    now_seconds: Number,
+) -> Option<&'rows AgentAccount> {
+    other_logins_after(ordered, current_account_id).find(|account| {
+        account.status == AgentAccountStatus::Ok && has_full_window(account, now_seconds)
     })
 }
 

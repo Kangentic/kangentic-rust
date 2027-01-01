@@ -21,13 +21,14 @@ use tokio::time::{Instant, MissedTickBehavior};
 
 use crate::error::AccountError;
 use crate::login::identity::filled;
-use crate::moves::order::multi_account_agents;
+use crate::moves::order::{has_full_window, multi_account_agents};
 use crate::report::{AccountReports, caught_of};
 use crate::service::background::{SerialQueue, Timer, begin};
 
 /// How often every account is read.
 pub const USAGE_REFRESH_INTERVAL: Duration = Duration::from_mins(15);
-/// A reading younger than this is not read again, unless it is asked for.
+/// A reading younger than this is not read again, unless it is asked for. For a full account only a read of our own
+/// counts, because the reports of its sessions keep the time of its row young and never lower it.
 pub const USAGE_FRESH: Duration = Duration::from_mins(1);
 /// A reading older than this does not say who comes first.
 pub const USAGE_STALE_FOR_RANKING: Duration = Duration::from_mins(20);
@@ -120,6 +121,8 @@ struct State {
     forced: HashSet<String>,
     /// The last usage read asked for of each account, under a number of its own, until it ends.
     pending_reads: HashMap<String, (u64, SharedAnswer<()>)>,
+    /// When the last usage read of an account ended, whether or not it brought anything.
+    read_settled_at: HashMap<String, Number>,
     /// When an account was last read because of its rank.
     ranking_read_at: HashMap<String, Number>,
     interval: Option<Timer>,
@@ -281,10 +284,45 @@ impl Inner {
         let Some(account) = accounts.iter().find(|account| account.id == account_id) else {
             return Ok(());
         };
-        if !is_forced && reading_is_current(account, self.host.now_ms(), USAGE_FRESH) {
+        let now_ms = self.host.now_ms();
+        let is_fresh = reading_is_current(account, now_ms, USAGE_FRESH)
+            && (!has_full_window(account, Number::new(now_ms.get() / 1000.0))
+                || self.read_just_settled(account_id));
+        if !is_forced && is_fresh {
             return Ok(());
         }
-        Ok(self.host.refresh_usage(account_id).await?)
+        let read = self.host.refresh_usage(account_id).await;
+        let settled_at = self.host.now_ms();
+        self.state()
+            .read_settled_at
+            .insert(account_id.to_owned(), settled_at);
+        Ok(read?)
+    }
+
+    /// Whether a usage read of the account ended within [`USAGE_FRESH`], also one that failed.
+    fn read_just_settled(&self, account_id: &str) -> bool {
+        let settled_at = self.state().read_settled_at.get(account_id).copied();
+        settled_at
+            .is_some_and(|settled_at| self.host.now_ms().get() - settled_at.get() < ms(USAGE_FRESH))
+    }
+
+    fn read_shared(self: &Arc<Self>, account_id: &str) -> SharedAnswer<()> {
+        {
+            let mut state = self.state();
+            if let Some((_, read)) = state.pending_reads.get(account_id) {
+                let read = read.clone();
+                // One that is not forced and has not begun could still find the reading young and leave it.
+                if state.queued.contains(account_id) {
+                    state.forced.insert(account_id.to_owned());
+                }
+                return read;
+            }
+        }
+        if self.read_just_settled(account_id) {
+            let done: Later<()> = Box::pin(std::future::ready(()));
+            return done.shared();
+        }
+        self.refresh_account(account_id, true)
     }
 
     /// Queues the reads of one pass.
@@ -474,6 +512,13 @@ impl AccountUsageRefresher {
     /// Reads the account's usage, unless its reading is young and `force` is false.
     pub fn refresh_account(&self, account_id: &str, force: bool) -> SharedAnswer<()> {
         self.0.refresh_account(account_id, force)
+    }
+
+    /// One read for all that ask at about the same time: joins the one under way, counts one that ended within the last
+    /// minute, and begins one otherwise. Reads run one after the other, so many sessions at one limit would else wait for
+    /// each other's.
+    pub fn read_shared(&self, account_id: &str) -> SharedAnswer<()> {
+        self.0.read_shared(account_id)
     }
 
     /// Runs a pass over every account, whether or not the answer is waited for. It is an error when the accounts

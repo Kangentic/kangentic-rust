@@ -230,6 +230,7 @@ fn usage_of(answer: Result<Value, AnyError>) -> Result<Option<IdleUsageReading>,
         return Ok(Some(IdleUsageReading {
             windows: windows(&answer["windows"]),
             absent_window_ids: serde_json::from_value(answer["absentWindowIds"].clone()).unwrap(),
+            fetched_at_ms: answer["fetchedAtMs"].as_f64().map(Number::new),
         }));
     }
     let reasons = [
@@ -1110,6 +1111,7 @@ fn serves_the_accounts_as_the_original() {
         "account-service-spawns",
         "account-service-cards",
         "account-service-mixed",
+        "newer/account-service-early-resets",
     ] {
         each_case(fixture, |case| {
             let disk = Arc::new(FakeDisk::of(case));

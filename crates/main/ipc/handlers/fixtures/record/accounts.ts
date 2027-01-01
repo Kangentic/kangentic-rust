@@ -17,6 +17,7 @@ import { whenBootSettled } from '../../../../../../src/main/boot-settle';
 import { PATHS } from '../../../../../../src/main/config/paths';
 import { getGlobalDb, projectDbs, resetGlobalDb } from '../../../../../../src/main/db/database';
 import { recordPush } from '../../../../../../src/main/diagnostics/ipc-recorder';
+import { getCurrentProjectLogName } from '../../../../../../src/main/diagnostics/project-log-context';
 import { registerAccountHandlers, stopAccounts } from '../../../../../../src/main/ipc/handlers/accounts';
 import { restartSessionForSettingsChange } from '../../../../../../src/main/ipc/handlers/session-reconcile';
 import { restartCommandTerminalOn } from '../../../../../../src/main/ipc/handlers/transient-sessions';
@@ -129,6 +130,12 @@ function app(world: World, plainLog: Log) {
     },
   });
 
+  // Why a session at a limit stays where it is, which only the newer original says.
+  const writeLine = console.log;
+  console.log = (...parts: unknown[]) => {
+    if (String(parts[0]).startsWith('[ACCOUNTS] session ')) log(['log', getCurrentProjectLogName(), parts[0]]);
+  };
+
   const sessions = () => (fake.quiet('sessions') ?? []) as Session[];
   const moved = (name: string): Move => async (_context, of, accountId, prompt, stillSafe, startContext) => {
     log(['still-safe', stillSafe()]);
@@ -239,6 +246,7 @@ function app(world: World, plainLog: Log) {
       for (const [of, added] of [[agentRegistry, members.registry], [retrievalClient, members.retrieval]] as const) for (const name of Object.keys(added)) Reflect.deleteProperty(of, name);
       Object.assign(hostSchedulingGap, { mark, since });
       Object.assign(accountsReporter, { report });
+      console.log = writeLine;
       crypto.randomUUID = makeId;
       os.homedir = homedir;
     },
@@ -298,8 +306,8 @@ function list(...rows: Array<[string, Columns?]>): string {
 }
 
 const NOW_SECONDS = 1_798_016_887;
-const DAY = 86_400;
-const week = (usedPercentage: number, resetsIn = 3 * DAY) => ({ id: 'seven-day', label: '7d weekly', iconKind: 'period', usedPercentage, resetsAt: NOW_SECONDS + resetsIn, windowDurationSeconds: 7 * DAY });
+export const DAY = 86_400;
+export const week = (usedPercentage: number, resetsIn = 3 * DAY) => ({ id: 'seven-day', label: '7d weekly', iconKind: 'period', usedPercentage, resetsAt: NOW_SECONDS + resetsIn, windowDurationSeconds: 7 * DAY });
 const read = (used: number, resetsIn?: number): Columns => ({ last_usage_json: JSON.stringify([week(used, resetsIn)]), last_usage_at: '2026-12-23T09:08:00.000Z' });
 const OWN: Columns = { kind: 'default' };
 const MANUAL = { orderMode: 'manual', autoSwitchAtLimit: true };
@@ -308,16 +316,16 @@ const limitsOf = (...rateLimits: object[]) => ({ ...usage(), rateLimits });
 const OUT = { signedIn: false, email: null, plan: null, hasSubscription: null };
 const holds = (name: string) => ({ email: `${name}@example.com`, orgId: null });
 const PAIR = list(['one', OWN], ['two']);
-const STORED: Call = ['stored'];
-const by = (values: object) => ({ $by: values });
-const later = (value: unknown = null, milliseconds = 10) => ({ $after: milliseconds, $value: value });
+export const STORED: Call = ['stored'];
+export const by = (values: object) => ({ $by: values });
+export const later = (value: unknown = null, milliseconds = 10) => ({ $after: milliseconds, $value: value });
 
 /** A task whose session runs on the first of two accounts. The order stays as it is. */
 const onOne = (answers: object = {}, rows: string[] = [card(), recordOf()]): World => given(rows, {
   'account-rows': PAIR, 'account-settings': MANUAL, sessions: [running('s', 't', { accountId: 'one', agentSessionId: 'c' })], 'agent-name': 'claude', activity: 'idle',
   restart: { session: 's2', sessions: [running('s2', 't', { accountId: 'two' })] }, ...answers,
 });
-const event = (type: string, more: object = {}, id = 's'): Call => ['event', id, { type, ...more }];
+export const event = (type: string, more: object = {}, id = 's'): Call => ['event', id, { type, ...more }];
 const tool = (toolId = 'call'): Call => event('tool_end', { tool: 'Bash', toolId });
 
 /** Two things run side by side here, so what happens in a step has no order that counts. */
@@ -459,10 +467,11 @@ const BETWEEN: Array<[World, Call[]]> = [
   [working({ 'agent-name': 'bare', 'account-rows': list(['one', { ...OWN, agent: 'bare' }], ['two', { agent: 'bare' }]) }), [['switch-to', 'two'], tool(), now('activity', 'idle'), ['turn-ended', 's']]],
 ];
 
-const FULL = [week(100)];
-const limited = (answers: object = {}, rows: string[] = [card(), recordOf({ prompt: 'Do it' })]) => onOne({ usage: by({ 'claude own': FULL, 'claude two': [week(10)] }), ...answers }, rows);
+export const FULL = [week(100)];
+export const limited = (answers: object = {}, rows: string[] = [card(), recordOf({ prompt: 'Do it' })]) => onOne({ usage: by({ 'claude own': FULL, 'claude two': [week(10)] }), ...answers }, rows);
 const resuming = { sessions: [running('s', 't', { accountId: 'one', resuming: true })], 'account-rows': list(['one', { ...OWN, ...read(100) }], ['two']) };
-const LIMITS: Array<[World, Call[]]> = [
+/** The newer original reads the full accounts again too, so these are recorded from it: `fixtures/newer/record.ts`. */
+export const LIMITS: Array<[World, Call[]]> = [
   [limited(), [event('turn_failed', { detail: 'limit reached' }), STORED]],
   [limited(), [event('turn_retrying', { detail: 'limit reached' })]],
   [limited(), [event('turn_failed', { detail: 'limit reached' }), event('turn_retrying', { detail: 'limit reached' }, 's2')]],
@@ -491,7 +500,8 @@ const NO_PLAN = later({ outcome: 'refused', text: 'no plan' });
 /** The check turn of a refused account takes longer than the look at where its session can go. */
 const refusing = (answers: object = {}) => sideBySide(limited({ plan: later({ outcome: 'answered' }), ...answers }));
 const CHECKED: Call = ['tick', 10];
-const REFUSALS: Array<[World, Call[]]> = [
+/** Recorded from the newer original, as `LIMITS`. */
+export const REFUSALS: Array<[World, Call[]]> = [
   [refusing(), [event('turn_failed', { detail: 'no plan for dev@example.com' }), STORED, CHECKED, STORED]],
   [refusing({ plan: NO_PLAN }), [event('turn_failed', { detail: 'no plan' }), STORED, CHECKED, STORED]],
   [refusing({ 'account-rows': list(['one', OWN]), plan: NO_PLAN }), [event('turn_failed', { detail: 'no plan' }), CHECKED, STORED, now('plan', null), ['check-plan', 'one'], STORED]],
@@ -547,7 +557,7 @@ const TOOL: Array<[World, Call[]]> = [
 ];
 
 const byText = (left: unknown, right: unknown) => (JSON.stringify(left) < JSON.stringify(right) ? -1 : 1);
-function recorded(inputs: Array<[World, Call[]]>) {
+export function recorded(inputs: Array<[World, Call[]]>) {
   const all = scenarios(app, inputs);
   const call = async (world: World, calls: Call[]) => {
     const steps = await all.call(world, calls) as unknown[][];
@@ -564,8 +574,6 @@ export default {
   'account-refreshes': recorded(REFRESHES),
   'account-switches': recorded(SWITCHES),
   'account-moves-between-tools': recorded(BETWEEN),
-  'account-limits': recorded(LIMITS),
-  'account-refusals': recorded(REFUSALS),
   'account-order-follows': recorded(FOLLOWS),
   'account-home-checks': recorded(HOME_CHECKS),
   'account-switch-tool': recorded(TOOL),
