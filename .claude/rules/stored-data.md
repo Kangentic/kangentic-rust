@@ -2,6 +2,7 @@
 paths:
   - "crates/main/config/**"
   - "crates/main/db/**"
+  - "crates/main/git/core/src/worktree/task_worktree_folder.rs"
   - "crates/main/git/worktrees/src/removal/project_ownership*"
   - "crates/main/git/worktrees/src/removal/project_ownership/**"
   - "crates/main/ipc/**"
