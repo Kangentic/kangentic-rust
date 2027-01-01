@@ -38,6 +38,12 @@ fn width_of(element: &WebElement) -> f64 {
     element.get_bounding_client_rect().width()
 }
 
+/// Whether the page waits for no font.
+fn are_loaded(fonts: &JsValue) -> bool {
+    let status = js_sys::Reflect::get(fonts, &"status".into());
+    status.is_ok_and(|status| status == "loaded")
+}
+
 fn first_text(node: &Node) -> Option<Node> {
     if node.node_type() == Node::TEXT_NODE {
         return Some(node.clone());
@@ -365,7 +371,11 @@ pub fn use_lane_width_motion(row: &ElementRef, lane_ids_key: String, change: Lan
         let life = Life::default();
         let ends = life.clone().end_on_drop();
         spawn(async move {
-            let ready = page::document().and_then(|document| document.fonts().ready().ok());
+            let fonts = page::document().map(|document| document.fonts());
+            // With all fonts here the measure after this drawing was right.
+            let ready = fonts
+                .filter(|fonts| !are_loaded(fonts))
+                .and_then(|fonts| fonts.ready().ok());
             let Some(ready) = ready else {
                 return;
             };

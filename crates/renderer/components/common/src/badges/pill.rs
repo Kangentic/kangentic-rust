@@ -202,6 +202,15 @@ pub fn LabelPillItems(
     #[props(into)] label_colors: Rc<IndexMap<String, String>>,
     #[props(default)] size: LabelPillSize,
 ) -> Element {
+    label_pill_items(labels, &label_colors, size)
+}
+
+/// [`LabelPillItems`] inside the component that calls it. A board has hundreds of these.
+pub(crate) fn label_pill_items(
+    labels: Vec<String>,
+    label_colors: &IndexMap<String, String>,
+    size: LabelPillSize,
+) -> Element {
     let size = match size {
         LabelPillSize::Sm => PillSize::Sm,
         LabelPillSize::Card => PillSize::Card,

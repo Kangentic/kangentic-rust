@@ -33,13 +33,13 @@ pub fn say_why_there_is_none(why: String) {
     tracing::warn!(why, "the first board did not come in one message");
 }
 
-/// How many tasks the longest column has.
-fn longest_column(board: &BoardState) -> usize {
+/// How many tasks each column has that has any.
+fn column_counts(board: &BoardState) -> Vec<usize> {
     let mut counts = HashMap::new();
     for task in board.tasks.iter() {
         *counts.entry(task.swimlane_id.as_str()).or_insert(0) += 1;
     }
-    counts.into_values().max().unwrap_or_default()
+    counts.into_values().collect()
 }
 
 /// Opens the gate once the first board is on the screen, or no project is open, or a person does something, or it takes
@@ -114,7 +114,7 @@ pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 
                 mark("board");
                 drop(open());
             }
-            fill.draw_the_rest(turn, move || longest_column(&board.get()));
+            fill.draw_the_rest(turn, move || column_counts(&board.get()));
         };
         // The first frame draws what changed, and the second comes once it is on the screen.
         next_frame(move || next_frame(drawn));

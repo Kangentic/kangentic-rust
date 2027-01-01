@@ -11,8 +11,11 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
-use dioxus::core::{AttributeValue, DynamicNode, TemplateAttribute, TemplateNode};
+use dioxus::core::{
+    AttributeValue, DynamicNode, TemplateAttribute, TemplateNode, queue_effect, schedule_update,
+};
 use dioxus::prelude::*;
 use kangentic_ui_utils_board::input::keybindings::{format_combo, format_combo_segments};
 use kangentic_ui_utils_text::input::rebind_state::RebindCapture;
@@ -68,6 +71,11 @@ struct Tip {
     rebind: Rc<RebindCapture>,
     /// `None` while no tip shows. Only the layer reads it, so opening a tip does not draw its trigger.
     shown: Signal<Option<Shown>>,
+    /// Whether a tip was ever asked for. Until then there is no layer, because a board has thousands of tooltips and
+    /// each part of one takes time when a project opens and again when it goes.
+    has_layer: Cell<bool>,
+    /// Draws the tooltip once more, with its layer.
+    redraw: Arc<dyn Fn() + Send + Sync>,
     is_hovered: Cell<bool>,
     /// The pointer already started or opened this tip.
     is_armed: Cell<bool>,
@@ -95,6 +103,8 @@ impl Tip {
             slot: window_wide::tip_slot(),
             rebind: window_wide::rebind_capture(),
             shown,
+            has_layer: Cell::default(),
+            redraw: schedule_update(),
             is_hovered: Cell::default(),
             is_armed: Cell::default(),
             is_hover_blocked: Cell::default(),
@@ -131,6 +141,9 @@ impl Tip {
         }
         let mut shown = self.shown;
         shown.set(Some(how));
+        if !self.has_layer.replace(true) {
+            (self.redraw)();
+        }
     }
 
     /// `warm` lets the next tip open at once.
@@ -481,15 +494,10 @@ pub fn Tooltip(
     let tab_focus = use_tab_focus();
     let rich = content.is_some() || header.is_some() || footer.is_some();
     let active = enabled && (!label.is_empty() || rich || !rows.is_empty() || list.is_some());
-    tip.is_enabled.set(active);
-    use_effect({
+    if tip.is_enabled.replace(active) && !active {
         let tip = Rc::clone(&tip);
-        use_reactive!(|active| {
-            if !active {
-                tip.disable();
-            }
-        })
-    });
+        queue_effect(move || tip.disable());
+    }
     use_drop({
         let tip = Rc::clone(&tip);
         move || {
@@ -501,9 +509,9 @@ pub fn Tooltip(
         }
     });
 
-    let is_mac = use_outside().is_mac();
+    let outside = use_outside();
     let combo = use_effective_combo(keys.as_deref());
-    let combo_keys = format_combo_segments(&combo, is_mac);
+    let is_mac = !combo.is_empty() && outside.is_mac();
     let description = |trigger_name: Option<&str>| {
         if !active {
             return String::new();
@@ -530,33 +538,38 @@ pub fn Tooltip(
         &description(trigger_name.as_deref()),
     ));
     let trigger = match (&trigger_name, trigger) {
-        (None, Ok(trigger)) => Ok(match name_of(&trigger) {
-            Some(name) => with_description(&trigger, &description(Some(&name))),
-            None => trigger,
+        // Without a name the label was read. Only a name that repeats it changes that.
+        (None, Ok(trigger)) if active && describe.is_none() => Ok(match name_of(&trigger) {
+            Some(name) if repeats_trigger_name(&label, Some(&name)) => {
+                with_description(&trigger, &description(Some(&name)))
+            }
+            _ => trigger,
         }),
         (_, trigger) => trigger,
     };
 
     rsx! {
         {trigger}
-        TipLayer {
-            shown,
-            tip: Held(tip),
-            rich,
-            label,
-            detail,
-            rows,
-            destination,
-            combo: combo_keys,
-            icon,
-            head_icon,
-            note,
-            content,
-            header,
-            footer,
-            list,
-            prefers_right,
-            test_id,
+        if tip.has_layer.get() {
+            TipLayer {
+                shown,
+                tip: Held(tip),
+                rich,
+                label,
+                detail,
+                rows,
+                destination,
+                combo: format_combo_segments(&combo, is_mac),
+                icon,
+                head_icon,
+                note,
+                content,
+                header,
+                footer,
+                list,
+                prefers_right,
+                test_id,
+            }
         }
     }
 }
@@ -708,7 +721,7 @@ impl PartialEq for Held {
     }
 }
 
-/// The tip itself. A component of its own, so opening it does not draw the trigger again.
+/// The tip itself. A component of its own, so only the first opening draws the trigger again.
 #[component]
 fn TipLayer(
     shown: Signal<Option<Shown>>,
