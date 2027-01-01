@@ -40,8 +40,9 @@ impl<P: Page> Viewer<P> {
     /// Asks each board that has not said its height.
     pub(super) fn ask_silent_boards(&mut self) {
         self.stop_asking();
-        // A picture is taken of one board, which is in view, and has a wait of its own.
-        if !self.still.on {
+        // A picture is taken of one board, which is in view, and has a wait of its own. A page that is read as a
+        // whole names no board.
+        if !self.still.on || self.page.query("b").is_none() {
             self.ask_turns = ASK_TURNS;
             self.ask_once_more();
         }
@@ -106,15 +107,21 @@ mod tests {
         let manifest = json!({ "title": "Two", "boards": [board("first"), board("second")] });
         let painted = |from: u32| json!({ "do": "message", "from": from, "data": { "kngBoardPainted": true } });
         let load = |nth: u32| json!({ "do": "load", "on": "iframe", "nth": nth });
-        let mut played = vec![
-            json!({ "do": "call", "command": "show", "with": [{ "version": 1 }] }),
+        // A page whose address names the version opens it by itself.
+        let show = json!({ "do": "call", "command": "show", "with": [{ "version": 1 }] });
+        let mut played = if query.contains("v=") {
+            vec![]
+        } else {
+            vec![show]
+        };
+        played.extend([
             json!({ "do": "answer", "url": "canvas.json", "status": 200, "text": manifest.to_string() }),
             load(0),
             height_of(0, 700),
             load(1),
             painted(0),
             painted(1),
-        ];
+        ]);
         for step in steps {
             played.extend([step.clone(), json!({ "do": "page" })]);
         }
@@ -162,6 +169,20 @@ mod tests {
             [
                 stands("501px", "loading"),
                 stands("500px", "loading"),
+                stands("501px", "loading"),
+                stands("1568px", "laid-out"),
+                stands("1568px", "laid-out"),
+            ]
+        );
+    }
+
+    /// Publishing reads all boards of a page that is out of sight, and takes its heights from it.
+    #[test]
+    fn asks_the_boards_of_a_page_that_is_read_as_a_whole() {
+        let steps = [wait(200), height_of(1, 1568), wait(150)];
+        assert_eq!(
+            after_each("&v=1&still=1", &steps),
+            [
                 stands("501px", "loading"),
                 stands("1568px", "laid-out"),
                 stands("1568px", "laid-out"),

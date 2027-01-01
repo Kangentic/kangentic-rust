@@ -209,7 +209,8 @@ shrink, or the eighth change stops the sizing: a board with a `100vh` section ke
 reached, and scrolls once it is made live. Chromium stops drawing a board far below the view, and one
 it never laid out before that measures nothing and stays silent. So once all boards have loaded, the viewer
 makes the frame of each silent one a pixel higher and takes it back, which that board hears as a resize. It does so
-three times at most (`viewer/silent.rs`).
+three times at most (`viewer/silent.rs`). The hidden page that Publish reads the boards from does it too, and a picture
+of one board does not.
 
 The same script posts the color that fills the page, and the viewer gives it to the box behind the
 board. Chromium draws a board in a process of its own and paints little more than the part in view,
