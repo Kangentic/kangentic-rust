@@ -35,6 +35,8 @@ const RELEASES = { newer: '/box/in', later: '/box/work/later', needsPackage: '/b
 /** A disk that this fills until it has less room than an unpack asks for. No program can start from there, so nothing may be unpacked. */
 const SMALL_DISK = '/dev/shm/versions';
 const FILLER = '/dev/shm/filler';
+/** What says where the updates of an app are. */
+const PLACE_FILE = 'app-update.yml';
 
 if (!isInstallBox()) throw new Error('This installs a package, so it runs in its container only: node scripts/port-box.mjs moves');
 const [way, given, before, after, later] = process.argv.slice(2);
@@ -156,6 +158,8 @@ async function throughHome(app, task) {
   assert.equal(ready.version, after);
   assert.equal(ready.passwordRequired, false, 'it needs no password');
   assert.ok(fs.existsSync(programOf(after)), 'the version lies in the home folder');
+  // As `install.sh` has it beside the package. In a release the deb holds it.
+  fs.copyFileSync(path.join(path.dirname(program), PLACE_FILE), path.join(path.dirname(programOf(after)), PLACE_FILE));
   say(`once there was room ${before} unpacked ${after} in the home folder`);
 
   await app.close();
