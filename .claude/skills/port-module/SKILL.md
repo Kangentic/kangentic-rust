@@ -72,6 +72,8 @@ one under `members` when no `*` there takes its folder in. A part that stands in
 `crates/libraries/`. The rule for those is in `rust-port.md`: each of its lines is run by a test of its own, and
 `node scripts/port-own-parts.mjs <part>` names the ones that are not.
 
+Where a module, a test and a helper go in the crate, and what an error and the first lines look like, is in `rust-port.md` under "Where new code goes".
+
 A function another unfinished task owns goes under
 `open = [{ name = "...", from = "src/..." }]`, and your code takes it as a trait or a closure.
 
