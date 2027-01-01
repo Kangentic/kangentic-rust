@@ -102,6 +102,7 @@ fn reporting(sdk: &Arc<Sdk>) -> ErrorReporting {
         executable_path: "C:\\Programs\\Kangentic\\Kangentic.exe".to_owned(),
         version: "0.39.0".to_owned(),
         is_packaged: true,
+        on_by_default: true,
         home_directory: "C:\\Users\\dev".to_owned(),
         hard_shutdown_deadline_ms: 6000,
         sqlite_busy_report_delay: Duration::from_secs(1),
