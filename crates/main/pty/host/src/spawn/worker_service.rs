@@ -533,5 +533,4 @@ async fn listen(shared: Weak<Shared>, mut news: UnboundedReceiver<FromWorker>) {
 }
 
 #[cfg(test)]
-#[path = "worker_service_tests.rs"]
 mod tests;

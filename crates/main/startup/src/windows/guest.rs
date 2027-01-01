@@ -568,5 +568,4 @@ impl PopupPane for PanePopups {
 }
 
 #[cfg(test)]
-#[path = "guest_tests.rs"]
 mod tests;

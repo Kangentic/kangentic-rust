@@ -1398,5 +1398,4 @@ const fn milliseconds(elapsed: i64) -> f64 {
 }
 
 #[cfg(test)]
-#[path = "../spare_worktree_tests.rs"]
 mod tests;

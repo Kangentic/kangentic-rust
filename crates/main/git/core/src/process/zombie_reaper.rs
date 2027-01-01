@@ -824,5 +824,4 @@ pub fn find_worktree_path_holders(
 }
 
 #[cfg(test)]
-#[path = "../zombie_reaper_tests.rs"]
 mod tests;

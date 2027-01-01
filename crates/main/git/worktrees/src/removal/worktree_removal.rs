@@ -935,5 +935,4 @@ impl WorktreeManager {
 }
 
 #[cfg(test)]
-#[path = "../worktree_removal_tests.rs"]
 mod tests;

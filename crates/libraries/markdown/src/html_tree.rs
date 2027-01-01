@@ -311,5 +311,4 @@ impl TreeSink for Sink {
 }
 
 #[cfg(test)]
-#[path = "html_tree_tests.rs"]
 mod tests;

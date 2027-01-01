@@ -17,7 +17,7 @@ use web_sys::{
 
 use crate::window::Answer;
 
-const WORKLET: &str = include_str!("../pcm-worklet.js");
+const WORKLET: &str = include_str!("pcm-worklet.js");
 const WORKLET_PROCESSOR_NAME: &str = "pcm-downsampler";
 const SAMPLE_RATE: f32 = 16_000.0;
 

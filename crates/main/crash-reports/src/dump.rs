@@ -482,5 +482,4 @@ fn version_note(version: &str, written: &mut Written) -> Result<Vec<u8>> {
 }
 
 #[cfg(test)]
-#[path = "dump_tests.rs"]
 mod tests;

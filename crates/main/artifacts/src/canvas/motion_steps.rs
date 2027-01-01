@@ -14,8 +14,8 @@ pub const MAX_PICTURE_LABEL_LENGTH: usize = 60;
 pub const MAX_WHEEL_DELTA: f64 = 5_000.0;
 const MAX_STEP_SELECTOR_LENGTH: usize = 500;
 
-const CLICK_SCRIPT: &str = include_str!("../scripts/step-click.js");
-const WHEEL_SCRIPT: &str = include_str!("../scripts/step-wheel.js");
+const CLICK_SCRIPT: &str = include_str!("scripts/step-click.js");
+const WHEEL_SCRIPT: &str = include_str!("scripts/step-wheel.js");
 
 /// A turn of the mouse wheel over an element, or over the middle of the board.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

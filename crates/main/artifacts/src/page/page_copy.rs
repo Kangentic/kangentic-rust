@@ -19,7 +19,7 @@ pub use written::{inline_files, kit_from_page, one_rule_per_line};
 pub const MAX_KIT_FRAGMENTS: usize = 20;
 
 /// The page runs it, so it stays JavaScript. The marks in it are where [`filled_script`] puts more.
-const SERIALIZE_PAGE: &str = include_str!("../scripts/serialize-page.js").trim_ascii_end();
+const SERIALIZE_PAGE: &str = include_str!("scripts/serialize-page.js").trim_ascii_end();
 
 #[derive(Default)]
 struct ScriptParts<'script> {
@@ -55,14 +55,14 @@ pub fn serialize_page_script(clean_copy: &str) -> String {
 pub fn serialize_kit_script(selectors: &[String]) -> String {
     let picks = &selectors[..selectors.len().min(MAX_KIT_FRAGMENTS)];
     let picks = Value::from(picks).to_string();
-    let mark = include_str!("../scripts/kit-mark.js")
+    let mark = include_str!("scripts/kit-mark.js")
         .trim_ascii_end()
         .replacen("/*selectors*/", &picks, 1);
     filled_script(&ScriptParts {
         clean_copy: "",
         mark: &mark,
-        strip: include_str!("../scripts/kit-strip.js").trim_ascii_end(),
-        collect: include_str!("../scripts/kit-collect.js").trim_ascii_end(),
+        strip: include_str!("scripts/kit-strip.js").trim_ascii_end(),
+        collect: include_str!("scripts/kit-collect.js").trim_ascii_end(),
         result: ", fragments",
     })
 }

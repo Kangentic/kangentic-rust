@@ -92,7 +92,7 @@ pub fn pick_script(x: f64, y: f64, size: Option<PickBox>) -> String {
             )
         },
     );
-    include_str!("../scripts/pick-on-board.js")
+    include_str!("scripts/pick-on-board.js")
         .trim_ascii_end()
         .replacen("BOX", &area, 1)
         .replacen("LEFT, TOP", &format!("{}, {}", number(x), number(y)), 1)

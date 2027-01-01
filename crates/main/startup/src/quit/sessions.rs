@@ -155,5 +155,4 @@ impl Shutdown for SessionShutdown {
 }
 
 #[cfg(test)]
-#[path = "sessions_tests.rs"]
 mod tests;

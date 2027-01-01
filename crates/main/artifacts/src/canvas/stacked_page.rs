@@ -7,10 +7,10 @@ use kangentic_shared_types::Number;
 /// The folder the boards are in, beside the page.
 pub const STACKED_BOARDS_FOLDER: &str = "boards";
 
-const STYLES: &str = include_str!("../styles/stacked-page.css");
+const STYLES: &str = include_str!("styles/stacked-page.css");
 /// It scales each frame to the page, and takes the height a board reports. The browser that opens a published
 /// page runs it, so it stays JavaScript.
-const FIT_SCRIPT: &str = include_str!("../scripts/stacked-page-fit.js");
+const FIT_SCRIPT: &str = include_str!("scripts/stacked-page-fit.js");
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StackedBoard {

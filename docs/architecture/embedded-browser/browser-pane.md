@@ -292,7 +292,7 @@ Two things cost time when forgotten:
 ## Test coverage
 
 - **The paste engine:** `crates/main/pty/sessions/src/recordings/typing.rs` compares the paste, its waits, the second Enter and the failures with recordings of 0.74.0.
-- **What a page may do:** `crates/main/startup/src/windows/guest_tests.rs` and the tests in `open_policy.rs`, `popup.rs` and `permissions.rs` beside it.
+- **What a page may do:** `crates/main/startup/src/windows/guest/tests.rs` and the tests in `open_policy.rs`, `popup.rs` and `permissions.rs` beside it.
 - **Sessions of the browser:** `crates/main/browser/sessions/tests/sessions/` has the driver and its refusals (`driving.rs`), turns (`turns.rs`), opening and closing (`opening.rs`), the registry, hidden pages, cookies, jars, downloads, drafts, passkeys, sizes and the terminal's keys, all with a fake page.
 - **The driver's protocol:** `crates/main/browser/cdp/tests/` has the mouse and key messages, focus, screenshots and that a watching call cannot act.
 - **The pane on the screen:** `crates/renderer/components/browser/tests/` has the annotation list, the addresses, the scripts, the canvas, the pictures and the markup. `crates/renderer/utils/board/tests/recorded/fields.rs` and `focus.rs` have the text targets, the chip's place and where dictation goes.

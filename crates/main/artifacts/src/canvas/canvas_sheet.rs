@@ -16,7 +16,7 @@ use crate::store::ArtifactFileInput;
 
 pub const CANVAS_SHEET_FILE: &str = "kangentic-canvas.css";
 /// The sheet, with what a design agent has to know to use it in its first comment.
-pub const CANVAS_SHEET: &str = include_str!("../styles/kangentic-canvas.css");
+pub const CANVAS_SHEET: &str = include_str!("styles/kangentic-canvas.css");
 
 /// A larger file is not the sheet.
 const MAX_COMPARED_BYTES: u64 = 256 * 1024;

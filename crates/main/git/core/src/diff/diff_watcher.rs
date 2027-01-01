@@ -749,5 +749,4 @@ impl Driver {
 }
 
 #[cfg(test)]
-#[path = "../diff_watcher_tests.rs"]
 mod tests;

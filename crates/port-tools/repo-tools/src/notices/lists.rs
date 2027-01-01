@@ -207,7 +207,7 @@ pub const PORTED_WITHOUT_PACKAGE: &[Part] = &[
     },
     Part {
         name: "Codicons",
-        at: &["crates/libraries/diff-editor/src/page/codicon.ttf"],
+        at: &["crates/libraries/diff-editor/src/page/dom/codicon.ttf"],
         texts: Texts::Files(&["crates/libraries/diff-editor/src/page/codicon-LICENSE.txt"]),
     },
     Part {

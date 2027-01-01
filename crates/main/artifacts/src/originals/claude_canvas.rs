@@ -49,14 +49,14 @@ const READ_MAX: Duration = Duration::from_secs(150);
 
 // claude.ai's page runs these, so they stay JavaScript.
 /// Fetches the canvas's own list of its boards.
-pub const READ_LIST_SCRIPT: &str = include_str!("../scripts/canvas-list.js").trim_ascii_end();
+pub const READ_LIST_SCRIPT: &str = include_str!("scripts/canvas-list.js").trim_ascii_end();
 /// The boards that are on the page.
-pub const READ_MARKUP_SCRIPT: &str = include_str!("../scripts/canvas-markup.js").trim_ascii_end();
+pub const READ_MARKUP_SCRIPT: &str = include_str!("scripts/canvas-markup.js").trim_ascii_end();
 /// Which board a frame is, and whether it is drawn.
-pub const READ_FRAME_SCRIPT: &str = include_str!("../scripts/canvas-frame.js").trim_ascii_end();
+pub const READ_FRAME_SCRIPT: &str = include_str!("scripts/canvas-frame.js").trim_ascii_end();
 /// Takes claude.ai's editor out of the copy of a board.
 pub const LEAVE_OUT_EDITOR_SCRIPT: &str =
-    concat!("\n", include_str!("../scripts/canvas-leave-out-editor.js"));
+    concat!("\n", include_str!("scripts/canvas-leave-out-editor.js"));
 
 /// A board of the canvas on claude.ai.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -838,5 +838,4 @@ fn current<'state>(
 }
 
 #[cfg(test)]
-#[path = "manager_tests.rs"]
 mod tests;

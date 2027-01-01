@@ -15,7 +15,7 @@ use super::{DecodedSide, KEPT_BYTES, PixelDiffOutcome, Sides, compute_pixel_diff
 use crate::app::{ChangesApp, ChangesParts, Elsewhere};
 use crate::diff_content::BrowserImages;
 
-#[path = "../../window/tests/shared/mod.rs"]
+#[path = "../../../window/tests/shared/mod.rs"]
 mod shared;
 
 struct Nowhere;

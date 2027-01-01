@@ -345,5 +345,4 @@ pub fn use_pixel_diff(
 }
 
 #[cfg(test)]
-#[path = "pixel_diff_client_tests.rs"]
 mod tests;

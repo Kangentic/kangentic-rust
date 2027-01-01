@@ -527,7 +527,7 @@ fn the_script_of_the_microphone_is_the_originals() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
     let original =
         std::fs::read_to_string(format!("{root}/src/renderer/audio/pcm-worklet.js")).unwrap();
-    let own = include_str!("../../src/pcm-worklet.js");
+    let own = include_str!("../../src/dictation/pcm-worklet.js");
     let lines = |script: &str| script.lines().map(str::to_owned).collect::<Vec<_>>();
     assert_eq!(lines(own), lines(&original));
 }

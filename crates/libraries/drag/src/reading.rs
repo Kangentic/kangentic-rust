@@ -84,5 +84,4 @@ pub(crate) fn is_outside(rect: Rect, window: Rect) -> bool {
 }
 
 #[cfg(test)]
-#[path = "reading_tests.rs"]
 mod tests;
