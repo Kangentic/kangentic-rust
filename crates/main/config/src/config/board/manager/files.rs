@@ -12,7 +12,7 @@ use std::sync::Arc;
 use kangentic_db_repositories::BoardRepository;
 use kangentic_shared_domain::missing_file::is_not_found;
 
-use super::{BoardFile, Inner, REPORT_SOURCE, State, Turn};
+use super::{BoardFile, Inner, Notice, REPORT_SOURCE, State, Turn};
 use crate::config::Values;
 use crate::config::board::file::{
     BoardFileError, hash_text, read_text, replace_file, serialize_board_json,
@@ -46,6 +46,9 @@ pub(super) struct Files {
     generation: u64,
 }
 
+pub(super) const DROPPED_BOARD_NOT_MOVED: &str =
+    "[BOARD_CONFIG] Moving a dropped board's settings in the local file failed:";
+
 /// Who writes, which decides what a failure does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Writer {
@@ -53,6 +56,9 @@ pub(super) enum Writer {
     Setting,
     WriteBack,
     DeletedColumn,
+    /// The settings of a board that the team's file does not list any more. The apply it belongs to has happened, so a
+    /// failure stops nothing else.
+    DroppedBoard,
 }
 
 /// A write that a turn decided on.
@@ -151,7 +157,7 @@ impl Inner {
     }
 
     /// Brings to the disk what a turn decided to write, one after the other. After a failure the rest is left out, and
-    /// everything of it is taken back.
+    /// everything of it is taken back. Only the move of a dropped board's settings is a write of its own.
     pub(super) fn write_out(&self, writes: Vec<PendingWrite>) -> Option<BoardFileError> {
         let mut failed: Option<BoardFileError> = None;
         // Each with whether its change is in the file.
@@ -165,14 +171,21 @@ impl Inner {
                 written.is_some_and(|written| *written > write.number)
             };
             let is_first_failure = failed.is_none();
+            let mut dropped_board_failed = None;
             if is_first_failure && !is_overtaken {
                 let written = replace_file(&*self.outside.disk, &write.path, &write.content);
-                failed = written.err().map(BoardFileError::from);
+                let error = written.err().map(BoardFileError::from);
+                if write.writer == Writer::DroppedBoard {
+                    dropped_board_failed = error;
+                } else {
+                    failed = error;
+                }
             }
+            let error = dropped_board_failed.as_ref().or(failed.as_ref());
             let mut state = self.state.lock();
-            state.files.end(&write, failed.is_none());
+            state.files.end(&write, error.is_none());
             self.written.notify_all();
-            let Some(error) = &failed else {
+            let Some(error) = error else {
                 // The newer text that overtook this one had the same changes in it, and more.
                 let boards = write.boards.take().filter(|_| !is_overtaken);
                 boards_in_writes.extend(boards.map(|boards| (boards, true)));
@@ -187,11 +200,13 @@ impl Inner {
                 Writer::Setting => {}
                 Writer::WriteBack => {
                     tracing::warn!("[BOARD_CONFIG] Write-back failed: {error}");
-                    let (reports, error) = (Arc::clone(&self.outside.reports), caught_error(error));
-                    state.notices.push_back(Box::new(move || {
-                        let tags = ReportTags::from([("stage", "write_back".to_owned())]);
-                        reports.report(REPORT_SOURCE, &error, tags, ReportLevel::Error);
-                    }));
+                    state.notices.push_back(self.report_of(error, "write_back"));
+                }
+                Writer::DroppedBoard => {
+                    tracing::warn!("{DROPPED_BOARD_NOT_MOVED} {error}");
+                    // Before those who hear of the apply, because it is a part of it.
+                    let report = self.report_of(error, "local_dropped_board");
+                    state.notices.push_front(report);
                 }
                 Writer::DeletedColumn => tracing::warn!(
                     "[BOARD_CONFIG] Removing a deleted column from the local file failed: {error}"
@@ -202,6 +217,14 @@ impl Inner {
             self.note_boards(&project_id, &boards, is_written);
         }
         failed
+    }
+
+    fn report_of(&self, error: &BoardFileError, stage: &'static str) -> Notice {
+        let (reports, error) = (Arc::clone(&self.outside.reports), caught_error(error));
+        Box::new(move || {
+            let tags = ReportTags::from([("stage", stage.to_owned())]);
+            reports.report(REPORT_SOURCE, &error, tags, ReportLevel::Error);
+        })
     }
 
     /// The changes of these boards are in the file now, or did not get there. An apply may have taken the text on its way
@@ -273,7 +296,9 @@ impl State {
             self.team = None;
             self.local = None;
         }
-        if let Some((project_id, before)) = &write.applied_before
+        // A newer text of the same file that still waits has its own.
+        if !self.files.is_waiting(&write.path)
+            && let Some((project_id, before)) = &write.applied_before
             && let Some(applied) = self.applied_local.get_mut(project_id)
         {
             applied.clone_from(before);

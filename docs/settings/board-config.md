@@ -237,7 +237,7 @@ path when you want a column retired without first emptying it.
 
 **But the file path does not clean up Board Profiles.** Deleting a column through the UI or
 `kangentic_delete_column` also prunes that column out of every profile: the uuid-keyed entry in
-`profiles[].columns`, and any `planExitTarget` naming it. (If `kangentic.json` cannot be read, the
+`profiles[].columns`, and any `planExitTarget` naming it on the same board. (If `kangentic.json` cannot be read, the
 delete still succeeds and the prune is skipped and logged, so the entries stay until the file is
 fixed. A prune whose write fails on disk is reported, and the delete succeeds too.) Removing the column by hand-editing the
 file (or letting an emptied ghost be reaped) does not - those entries are left pointing at a
@@ -292,6 +292,9 @@ them:
   board was deleted. In a project that has had a second board, Kangentic neither applies it nor
   writes to it, and the board says so. A file with no column ids still goes to the home board.
 - `kangentic.local.json` takes a `boards` list too, with only the id and the columns it overrides.
+  When the file drops the home board and another takes its place, the dropped board's local columns
+  move under its id in that list, so they do not change the board now at the top and apply again if
+  theirs comes back. If that write fails, the failure is reported and the board is applied all the same.
 
 A build from before version 7 applies the home board and never writes the file. Its database drops
 the other boards' empty columns and keeps a column that holds a task as a ghost. They come back

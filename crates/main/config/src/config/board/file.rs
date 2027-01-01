@@ -12,6 +12,7 @@ use kangentic_shared_domain::js::{
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use super::format::LOCAL_FILE;
 use crate::config::Values;
 use crate::disk::{Disk, DiskError, Syscall};
 
@@ -21,7 +22,8 @@ pub(crate) const MODIFIED_BY: &str = "_modifiedBy";
 /// Why a change did not reach a board's file.
 #[derive(Debug, thiserror::Error)]
 pub enum BoardFileError {
-    /// The file as it stands cannot be read, so it is not written over (`BoardConfigUnreadableError`).
+    /// The file as it stands cannot be read, so it is not written over (`BoardConfigUnreadableError`). Or it has a change
+    /// that the board has not.
     #[error(transparent)]
     Unreadable(RefusalError),
     #[error(transparent)]
@@ -39,6 +41,12 @@ impl BoardFileError {
                 "{file_name} could not be read, so this change was not saved to it. Fix the file and try again. {reason}"
             )
         }))
+    }
+
+    pub(crate) fn local_not_applied() -> Self {
+        Self::Unreadable(RefusalError::new(format!(
+            "{LOCAL_FILE} has changes that are not on the board yet. Apply or undo them, then copy the board."
+        )))
     }
 }
 

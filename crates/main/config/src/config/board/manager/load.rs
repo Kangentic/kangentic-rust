@@ -60,7 +60,7 @@ impl ReadProblem {
         matches!(self, Self::NewerFormat(_))
     }
 
-    fn refusal(&self, file: BoardFile) -> BoardFileError {
+    pub(super) fn refusal(&self, file: BoardFile) -> BoardFileError {
         BoardFileError::unreadable(
             file.name(),
             &self.reason(Text::english),

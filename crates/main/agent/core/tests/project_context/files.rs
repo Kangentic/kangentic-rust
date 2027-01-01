@@ -26,6 +26,7 @@ use kangentic_config::outside::{
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_types::{BoardPromptChange, BoardPromptInput, BoardPromptScope};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -266,7 +267,12 @@ async fn a_deleted_column_leaves_the_profiles_and_the_board_file_of_this_compute
     let saved = setup.files.set_board_profiles(vec![profile], &project);
     saved.expect("saved");
 
-    let pruned = setup.files.prune_deleted_column("gone", "Review", &project);
+    let gone = DeletedColumn {
+        id: "gone".to_owned(),
+        name: "Review".to_owned(),
+        board_column_ids: ["gone", "kept"].map(str::to_owned).into(),
+    };
+    let pruned = setup.files.prune_deleted_column(&gone, &project);
     assert_eq!(pruned.taken_out.removed_entries, 1);
     assert_eq!(pruned.taken_out.cleared_plan_exit_targets, 1);
     assert!(pruned.before[0]["columns"].get("gone").is_some());

@@ -20,6 +20,7 @@ use kangentic_shared_content::automations::final_line_match::AGENT_CONDITION_MAX
 use kangentic_shared_content::automations::first_message::{
     normalize_first_message, normalize_first_message_condition,
 };
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_domain::sessions::snap_spawn_strategy_to_target;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
@@ -617,9 +618,11 @@ pub(crate) fn delete_column(
         .len();
     let plan_exits =
         count("SELECT COUNT(*) as count FROM swimlanes WHERE plan_exit_target_id = ?")?;
+    let on_board = swimlanes.list_for_board(&column.board_id)?;
+    let deleted = DeletedColumn::new(&column.id, name, &on_board);
     swimlanes.delete(&column.id)?;
     drop(database);
-    let pruned = context.app.settings.prune_deleted_column(&column.id, name);
+    let pruned = context.app.settings.prune_deleted_column(&deleted);
     let not_saved = context.app.columns.deleted(&column);
 
     let entries = pruned.removed_entries;

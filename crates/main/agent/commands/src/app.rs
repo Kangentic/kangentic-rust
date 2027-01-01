@@ -37,6 +37,7 @@ use kangentic_remote_hosts::hosting::port_forward_plan::PortForwardPlan;
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
 use kangentic_retrieval_index::search::task_knowledge::TaskKnowledge;
 use kangentic_retrieval_index::worker::calls::RetrievalCalls;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
@@ -148,7 +149,7 @@ pub trait ProjectSettings {
 
     /// `pruneDeletedColumnFromProfiles`: takes a deleted column out of the Board Profiles. When their file cannot
     /// be written, nothing was taken out.
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str) -> PrunedReferences;
+    fn prune_deleted_column(&self, column: &DeletedColumn) -> PrunedReferences;
 
     /// `getDevServerPortRange`
     ///

@@ -16,6 +16,7 @@ use super::automations::{
     AutomationReading, holds_unreadable_automations, plan_column_automations,
 };
 use super::columns::StoredBoards;
+use super::import_columns::import_board_columns;
 use super::priorities::{PriorityLevel, board_priority_levels};
 use super::split::split_board_config;
 use crate::config::Values;
@@ -274,6 +275,33 @@ fn finds_the_board_at_the_top_of_a_file() {
             all("SELECT id, name, position, is_home FROM boards ORDER BY position, id"),
             all("SELECT id, board_id, name, is_ghost FROM swimlanes ORDER BY rowid"),
         ));
+    }
+}
+
+/// A copy into another project: the values of each column, what the project cannot read, and the first of two equal names.
+#[test]
+fn fills_a_new_board_with_the_columns_of_another() {
+    for case in load(CRATE, "newer/board-import") {
+        let stamps = CountedStamps::default();
+        let connection = project_in_memory(&stamps).unwrap();
+        connection
+            .execute_batch("INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('copy', 'Copy', 1, 0, 't')")
+            .unwrap();
+        let before = tables(&connection, true);
+        let log = quiet_log();
+        let levels: Vec<String> = case.argument(0);
+        let levels: Vec<PriorityLevel> = levels.into_iter().map(PriorityLevel).collect();
+        let context = ApplyContext {
+            connection: &connection,
+            stamps: &stamps,
+            log: &log,
+            unique_name: &unique_name,
+            priority_levels: &levels,
+            translate: Text::english,
+        };
+        let columns: Vec<Values> = case.argument(1);
+        let notes = import_board_columns(&context, "copy", &columns).unwrap();
+        case.assert_returns(&(notes, changes(&before, &tables(&connection, true))));
     }
 }
 

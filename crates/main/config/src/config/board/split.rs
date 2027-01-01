@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_shared_types::Swimlane;
+use kangentic_shared_types::{ProjectBoard, Swimlane};
 use serde_json::{Value, json};
 
 use super::columns::{
@@ -18,7 +18,7 @@ use super::json::{is_truthy, json_equal, keys, list, text};
 use super::merge::{
     EntryList, EntryPlace, is_ownership_key, local_entries_of, owns_column_automations,
 };
-use super::sections::plan_board_export;
+use super::sections::{file_columns_of, plan_board_export};
 use crate::config::Values;
 
 /// The two files as they should be.
@@ -118,6 +118,49 @@ pub(super) fn split_board_config(
         local_columns: (!keeps_columns).then_some(next_columns),
         local_boards: (!keeps_boards).then_some(next_boards),
     }
+}
+
+/// One board as the team's file has it, for a copy that must not carry one person's settings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TeamBoardColumns {
+    pub columns: Vec<Values>,
+    /// The names of the columns that only the local file has. They are not in `columns`.
+    pub personal_columns: Vec<String>,
+    /// The names of those in `columns` that the local file sets something of. They have the team's value there.
+    pub overridden_columns: Vec<String>,
+}
+
+/// It does not matter whether the team's file lists the board yet.
+pub(super) fn read_team_board_columns(
+    stored: &StoredBoards,
+    board: &ProjectBoard,
+    team: Option<&Values>,
+    local: Option<&Values>,
+) -> TeamBoardColumns {
+    let lanes = stored.board(&board.id);
+    let has_column = |id: &Value| id.as_str().is_some_and(|id| lanes.lane(id).is_some());
+    let board_id = Value::from(board.id.as_str());
+    let entries =
+        local.map(|local| local_entries_of(local, Some(&board_id), board.is_home, has_column));
+    let existing = file_columns_of(team, board, board.is_home);
+    let files = Files::new(&lanes, existing, entries.unwrap_or_default());
+    let mut read = TeamBoardColumns {
+        columns: Vec::new(),
+        personal_columns: Vec::new(),
+        overridden_columns: Vec::new(),
+    };
+    for lane in &lanes.lanes {
+        let (column, entry) = files.split_lane(lane);
+        let Some(column) = column else {
+            read.personal_columns.push(lane.name.clone());
+            continue;
+        };
+        read.columns.push(column);
+        if entry.is_some() {
+            read.overridden_columns.push(lane.name.clone());
+        }
+    }
+    read
 }
 
 /// What the two files have of one board, and which entries of them each column has.

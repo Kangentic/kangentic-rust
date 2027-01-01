@@ -26,6 +26,7 @@ use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_i18n::Locale;
 use kangentic_pr::linking::{PrLinkRequest, PrLinks};
 use kangentic_pr::registry::PullRequestRegistry;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_types::{
     BoardPromptChange, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles,
     BoardPromptScope, PrLinkResult, SwimlaneRole, Task, TaskArtifactSource,
@@ -130,18 +131,13 @@ impl SavedFiles for AppFiles {
             .set_board_profiles(profiles, Some(Path::new(project_path)))
     }
 
-    fn prune_deleted_column(
-        &self,
-        column_id: &str,
-        column_name: &str,
-        project_path: &str,
-    ) -> PrunedProfiles {
+    fn prune_deleted_column(&self, column: &DeletedColumn, project_path: &str) -> PrunedProfiles {
         let project = Some(Path::new(project_path));
         let before = self.boards.board_profiles(project);
         PrunedProfiles {
             taken_out: self
                 .boards
-                .prune_deleted_column(column_id, column_name, project),
+                .prune_deleted_columns(std::slice::from_ref(column), project),
             before,
             after: self.boards.board_profiles(project),
         }
@@ -165,8 +161,11 @@ impl SavedFiles for AppFiles {
     }
 
     fn remove_local_column(&self, project_id: &str, project_path: &str, column_id: &str) {
-        self.boards
-            .remove_local_column(project_id, Path::new(project_path), column_id);
+        self.boards.remove_local_columns(
+            project_id,
+            Path::new(project_path),
+            vec![column_id.to_owned()],
+        );
     }
 
     fn save_label_colors(&self, colors: &IndexMap<String, String>) {

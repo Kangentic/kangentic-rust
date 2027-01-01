@@ -10,7 +10,7 @@ use kangentic_db_repositories::{
     ActionRepository, AutomationRepository, BoardRepository, FailureLog, RepositoryError,
     SwimlanePlacement, SwimlaneRepository, delete_swimlane_row_with_references,
 };
-use kangentic_i18n::{Text, text};
+use kangentic_i18n::{Text, Value as Shown, text};
 use kangentic_shared_content::automations::filter::BOARD_FILTER_SHAPE;
 use kangentic_shared_content::automations::first_message::{
     FirstMessageConditionProblem, FirstMessageFields, read_first_message_config,
@@ -57,10 +57,17 @@ pub(crate) struct ApplyContext<'a> {
     pub unique_name: &'a UniqueName,
 }
 
+/// A board that the file's list leaves out, and the columns it had here. Those with tasks left are among them.
+pub(crate) struct DroppedBoard {
+    pub id: String,
+    pub column_ids: Vec<String>,
+}
+
 pub(crate) struct Applied {
     pub warnings: Vec<String>,
     /// False when the file as a whole cannot be used.
     pub is_applied: bool,
+    pub dropped_boards: Vec<DroppedBoard>,
 }
 
 /// Makes the database's boards, columns, automations, actions and transitions what the file says, all or nothing.
@@ -75,6 +82,7 @@ pub(crate) fn apply_board_config(
     let refused = |problem: String| Applied {
         warnings: vec![problem],
         is_applied: false,
+        dropped_boards: Vec::new(),
     };
     let boards = BoardRepository::new(context.connection, context.stamps);
     let swimlanes = SwimlaneRepository::new(context.connection, context.stamps);
@@ -112,7 +120,7 @@ pub(crate) fn apply_board_config(
     } else {
         Vec::new()
     };
-    write_transaction(context.connection, |_| {
+    let dropped_boards = write_transaction(context.connection, |_| {
         // A change of a board that this file does not list still has to reach a file.
         let needing_write = apply.boards.ids_needing_write()?;
         let lanes = apply.swimlanes.list_all()?;
@@ -148,11 +156,20 @@ pub(crate) fn apply_board_config(
         // The file has the boards that it lists, so nothing of theirs is left to write.
         let mut still_needing_write = needing_write;
         still_needing_write.retain(|id| !names_boards || !is_listed(id));
-        apply.boards.set_needing_write(&still_needing_write)
+        apply.boards.set_needing_write(&still_needing_write)?;
+        let dropped = dropped.into_iter().map(|id| {
+            let columns = existing.iter().filter(|lane| lane.board_id == id);
+            DroppedBoard {
+                column_ids: columns.map(|lane| lane.id.clone()).collect(),
+                id,
+            }
+        });
+        Ok::<Vec<_>, RepositoryError>(dropped.collect())
     })?;
     Ok(Applied {
         warnings: apply.warnings.lines,
         is_applied: true,
+        dropped_boards,
     })
 }
 
@@ -305,86 +322,33 @@ impl Apply<'_> {
     ) -> Result<(), RepositoryError> {
         for (index, column) in section.columns.iter().enumerate() {
             let id = text(column.get("id"));
-            let column = &self.stored_texts(column, existing)?;
             let lane = existing
                 .iter()
                 .find(|lane| id.is_some_and(|id| !id.is_empty() && id == lane.id));
-            let first_message = first_message_of(
-                column,
-                lane,
-                self.context.priority_levels,
-                &mut self.warnings,
-            );
+            let column = &stored_texts(self.context.connection, column, lane.is_none())?;
+            let (first_message, problem) =
+                read_first_message(column, lane, self.context.priority_levels);
+            if let Some(problem) = problem {
+                self.warnings
+                    .push(&first_message_warning(shown(column.get("name")), problem));
+            }
+            let Some(lane) = lane else {
+                let board_id = &section.board_id;
+                create_column(&self.swimlanes, board_id, column, index, first_message)?;
+                continue;
+            };
+            if lane.board_id != section.board_id {
+                self.swimlanes.set_board(&lane.id, &section.board_id)?;
+            }
             let fields = ColumnFields {
                 column,
-                lane,
-                resets: lane.and_then(|lane| self.resets.get(&lane.id)),
+                lane: Some(lane),
+                resets: self.resets.get(&lane.id),
             };
-            let position = Number::new(f64::from(u32::try_from(index).unwrap_or(u32::MAX)));
-            match lane {
-                Some(lane) => {
-                    if lane.board_id != section.board_id {
-                        self.swimlanes.set_board(&lane.id, &section.board_id)?;
-                    }
-                    self.swimlanes
-                        .update(fields.update(&lane.id, position, first_message))?;
-                }
-                None => {
-                    let placement = SwimlanePlacement {
-                        id: text(column.get("id")).map(str::to_owned),
-                        is_ghost: Some(false),
-                        role: fields.role(),
-                        position: Some(position),
-                    };
-                    let mut column = fields.create(first_message);
-                    column.board_id = Some(section.board_id.clone());
-                    self.swimlanes.create(column, placement)?;
-                }
-            }
+            self.swimlanes
+                .update(fields.update(&lane.id, position_of(index), first_message))?;
         }
         Ok(())
-    }
-
-    /// The column with each of its texts as the database stores it.
-    fn stored_texts(
-        &self,
-        column: &Values,
-        existing: &[Swimlane],
-    ) -> Result<Values, RepositoryError> {
-        let is_custom = !column.contains_key("role");
-        let is_new = !existing
-            .iter()
-            .any(|lane| column.get("id").and_then(Value::as_str) == Some(&lane.id));
-        let mut stored = column.clone();
-        for (key, value) in &mut stored {
-            let is_written = match key.as_str() {
-                "id" => is_new,
-                "description" | "color" | "icon" => true,
-                // To Do and Done have none of these, whatever the file says.
-                "permissionMode"
-                | "agentOverride"
-                | "modelOverride"
-                | "effortOverride"
-                | "sessionTarget"
-                | "sessionSpawnStrategy" => is_custom,
-                _ => false,
-            };
-            if !is_written {
-                continue;
-            }
-            // A new column takes its default for a color or an icon that is nothing to JavaScript.
-            *value =
-                if is_new && matches!(key.as_str(), "color" | "icon") && !is_truthy(Some(value)) {
-                    if value.is_null() {
-                        Value::Null
-                    } else {
-                        "".into()
-                    }
-                } else {
-                    stored_text(self.context.connection, value)?.into()
-                };
-        }
-        Ok(stored)
     }
 
     fn is_reset(&self, column_id: &str, key: &str) -> bool {
@@ -630,6 +594,74 @@ impl Apply<'_> {
     }
 }
 
+fn position_of(index: usize) -> Number {
+    Number::new(f64::from(u32::try_from(index).unwrap_or(u32::MAX)))
+}
+
+/// Adds a column with the file's values, and the default of each that the file leaves out, and answers its id. Its
+/// automations and the column after its plan are not in it, because both can name a column that is not there yet.
+///
+/// `column` comes from [`stored_texts`].
+pub(super) fn create_column(
+    swimlanes: &SwimlaneRepository<'_>,
+    board_id: &str,
+    column: &Values,
+    index: usize,
+    first_message: FirstMessageFields,
+) -> Result<String, RepositoryError> {
+    let fields = ColumnFields {
+        column,
+        lane: None,
+        resets: None,
+    };
+    let placement = SwimlanePlacement {
+        id: text(column.get("id")).map(str::to_owned),
+        is_ghost: Some(false),
+        role: fields.role(),
+        position: Some(position_of(index)),
+    };
+    let created = swimlanes.create(fields.create(board_id, first_message), placement)?;
+    Ok(created.id)
+}
+
+/// The column with each of its texts as the database stores it.
+pub(super) fn stored_texts(
+    connection: &Connection,
+    column: &Values,
+    is_new: bool,
+) -> Result<Values, RepositoryError> {
+    let is_custom = !column.contains_key("role");
+    let mut stored = column.clone();
+    for (key, value) in &mut stored {
+        let is_written = match key.as_str() {
+            "id" => is_new,
+            "description" | "color" | "icon" => true,
+            // To Do and Done have none of these, whatever the file says.
+            "permissionMode"
+            | "agentOverride"
+            | "modelOverride"
+            | "effortOverride"
+            | "sessionTarget"
+            | "sessionSpawnStrategy" => is_custom,
+            _ => false,
+        };
+        if !is_written {
+            continue;
+        }
+        // A new column takes its default for a color or an icon that is nothing to JavaScript.
+        *value = if is_new && matches!(key.as_str(), "color" | "icon") && !is_truthy(Some(value)) {
+            if value.is_null() {
+                Value::Null
+            } else {
+                "".into()
+            }
+        } else {
+            stored_text(connection, value)?.into()
+        };
+    }
+    Ok(stored)
+}
+
 /// `SQLite`'s own error for the row that the original tries to write.
 fn missing(column: &str) -> RepositoryError {
     let code = ffi::Error::new(ffi::SQLITE_CONSTRAINT_NOTNULL);
@@ -659,25 +691,35 @@ fn named<'lanes>(lanes: &'lanes [Swimlane], name: Option<&Value>) -> Option<&'la
     lanes.iter().rev().find(|lane| lane.name == name)
 }
 
-/// The column's first message. A Condition that cannot be read leaves the one the column has, and the message off when
-/// it was off. A new column has none to hold its message back, so it starts with the message off.
-fn first_message_of(
+/// The column's first message, and why its Condition could not be read. One that cannot be read leaves the one the
+/// column has, and the message off when it was off. A new column has none to hold its message back, so it starts with
+/// the message off.
+pub(super) fn read_first_message(
     column: &Values,
     lane: Option<&Swimlane>,
     priority_levels: &[PriorityLevel],
-    warnings: &mut Warnings,
-) -> FirstMessageFields {
+) -> (FirstMessageFields, Option<FirstMessageConditionProblem>) {
     if column.contains_key("role") {
-        return FirstMessageFields::default();
+        return (FirstMessageFields::default(), None);
     }
     let automations = column.get("automations");
     let read =
         read_first_message_config(automations, priority_levels, DEFAULT_SPAWN_PROMPT_TEMPLATE);
-    let Some(problem) = read.condition_problem else {
-        return read.fields;
+    if read.condition_problem.is_none() {
+        return (read.fields, None);
+    }
+    let current = lane.map(FirstMessageFields::from).unwrap_or_default();
+    let fields = FirstMessageFields {
+        first_message_enabled: read.fields.first_message_enabled
+            && lane.is_some_and(|lane| lane.first_message_enabled),
+        first_message: read.fields.first_message,
+        ..current
     };
-    let column_name = shown(column.get("name"));
-    let warning: Text = match problem {
+    (fields, read.condition_problem)
+}
+
+fn first_message_warning(column_name: Shown, problem: FirstMessageConditionProblem) -> Text {
+    match problem {
         FirstMessageConditionProblem::FilterShape => text!(
             "In \"{columnName}\", its first message has a filter that is not {shape}. Kept the column's current first message Condition.",
             columnName = column_name,
@@ -692,14 +734,6 @@ fn first_message_of(
             "In \"{columnName}\", its first message has a condition that is not text. Kept the column's current first message Condition.",
             columnName = column_name,
         ),
-    };
-    warnings.push(&warning);
-    let current = lane.map(FirstMessageFields::from).unwrap_or_default();
-    FirstMessageFields {
-        first_message_enabled: read.fields.first_message_enabled
-            && lane.is_some_and(|lane| lane.first_message_enabled),
-        first_message: read.fields.first_message,
-        ..current
     }
 }
 
@@ -866,9 +900,9 @@ impl ColumnFields<'_> {
         }
     }
 
-    fn create(&self, first_message: FirstMessageFields) -> SwimlaneCreateInput {
+    fn create(&self, board_id: &str, first_message: FirstMessageFields) -> SwimlaneCreateInput {
         SwimlaneCreateInput {
-            board_id: None,
+            board_id: Some(board_id.to_owned()),
             name: self.name(),
             description: Some(self.description()),
             color: self.color(),

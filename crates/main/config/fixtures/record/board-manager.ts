@@ -158,6 +158,13 @@ export async function run(steps: Step[]): Promise<Json> {
       rememberHostTeamFile: () => manager.rememberHostTeamFile(FOLDER, values[0] as string | null),
       writeBackForProject: () => manager.writeBackForProject(PROJECT, FOLDER),
       removeLocalColumn: () => manager.removeLocalColumn(PROJECT, FOLDER, values[0] as string),
+      // These came later.
+      removeLocalColumns: () => target.removeLocalColumns(PROJECT, FOLDER, values[0]),
+      assertTeamFileReadable: () => target.assertTeamFileReadable(FOLDER),
+      assertLocalColumnsCopyable: () => target.assertLocalColumnsCopyable(PROJECT, FOLDER),
+      teamColumnsOfBoard: () => target.teamColumnsOfBoard(PROJECT, FOLDER, values[0]),
+      // Whoever makes the board calls it in the same transaction.
+      copyLocalColumns: () => db.transaction(() => target.copyLocalColumns(PROJECT, FOLDER, values[0], values[1]))(),
       setStopScript: () => manager.setStopScript(FOLDER, values[0] as string | null),
       setBoardProfiles: () => target.setBoardProfiles(values[0], FOLDER),
       setPrompts: () => target.setPrompts(values[0], values[1], FOLDER),

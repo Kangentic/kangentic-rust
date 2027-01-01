@@ -11,6 +11,7 @@ mod columns;
 mod file;
 mod format;
 mod host;
+mod import_columns;
 mod json;
 mod manager;
 mod merge;
@@ -32,12 +33,13 @@ pub use host::{
     HostTeamProblem, HostTeamRead, HostTeamWrite, log_has_details_reason, team_not_applied_warning,
 };
 pub use manager::{
-    BoardApplied, BoardConfigManager, BoardConfigOutside, BoardContentApplied, BoardFile,
-    BoardPromptLists, BoardWindow, FileWatching,
+    BoardApplied, BoardConfigManager, BoardConfigOutside, BoardContentApplied, BoardCopyError,
+    BoardFile, BoardPromptLists, BoardWindow, CopiedColumn, FileWatching,
 };
 pub use merge::merge_board_configs;
 pub use priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};
 pub use prune::PrunedReferences;
+pub use split::TeamBoardColumns;
 pub use warnings::Translate;
 
 pub(crate) use json::is_truthy;

@@ -13,11 +13,12 @@ use kangentic_shared_types::ShortcutConfig;
 use serde_json::{Value, json};
 
 use super::apply::unreadable_automations_reason;
-use super::files::Writer;
+use super::files::{DROPPED_BOARD_NOT_MOVED, Writer};
 use super::host_file::HostText;
 use super::load::ReadProblem;
 use super::{BoardFile, Turn, WRITE_BACK_AFTER, WRITE_BACK_RETRIES, WRITE_BACK_RETRY_AFTER};
 use crate::config::Values;
+use crate::config::board::apply::DroppedBoard;
 use crate::config::board::check::validate_board_config;
 use crate::config::board::columns::{StoredBoards, json_of};
 use crate::config::board::file::{BoardFileError, MODIFIED_BY, content_matches};
@@ -25,7 +26,7 @@ use crate::config::board::format::{
     FORMAT_WITH_PROMPTS, LOCAL_FILE, TEAM_FILE, carries_columns, column_lists_mut,
 };
 use crate::config::board::host::HostTeamProblem;
-use crate::config::board::json::{is_truthy, json_equal, text};
+use crate::config::board::json::{is_truthy, json_equal, list, objects, text};
 use crate::config::board::sections::{
     is_unknown_board_file, unknown_board_reason, with_unwritten_team_boards,
 };
@@ -317,18 +318,23 @@ impl Turn<'_> {
         self.writer = Writer::WriteBack;
         let stored = self.store_board(project_id, project, is_active);
         self.writer = Writer::Setting;
-        if is_active {
-            self.forget_files();
-            if self.state.is_writing_back {
-                self.release_suppression_soon();
-            }
-        }
+        self.end_write(project_id, project);
         match stored {
             Ok(reason) => reason,
             Err(error) => {
                 tracing::warn!("[BOARD_CONFIG] Write-back failed: {error}");
                 self.report(caught_error(&*error), "write_back");
                 Some(write_back_failed())
+            }
+        }
+    }
+
+    /// Reads the open project's files again, and lets the watcher hear of the next change of the team's file.
+    pub(super) fn end_write(&mut self, project_id: &str, project: &Path) {
+        if self.is_active(project_id, project) {
+            self.forget_files();
+            if self.state.is_writing_back {
+                self.release_suppression_soon();
             }
         }
     }
@@ -413,6 +419,13 @@ impl Turn<'_> {
         Ok(())
     }
 
+    /// Whether the database has all that the local file says of columns. A project whose file this run did not apply
+    /// counts as such.
+    pub(super) fn is_local_applied(&self, project_id: &str, local: Option<&Values>) -> bool {
+        let applied = self.state.applied_local.get(project_id);
+        applied.is_none_or(|applied| has_same_columns(applied.as_ref(), local))
+    }
+
     /// The write itself. The answer is why the files were left as they are.
     fn store_board(
         &mut self,
@@ -445,13 +458,12 @@ impl Turn<'_> {
             return Ok(Some(reason));
         }
         let local = self.load_local(project);
-        let applied = self.state.applied_local.get(project_id);
         // The database holds what was applied. A local file that changed since is not split by, or written.
-        let is_local_applied =
-            applied.is_none_or(|applied| has_same_columns(applied.as_ref(), local.as_deref()));
+        let is_local_applied = self.is_local_applied(project_id, local.as_deref());
         let split_by = if is_local_applied {
             local.as_deref().cloned()
         } else {
+            let applied = self.state.applied_local.get(project_id);
             applied.cloned().flatten()
         };
         let (split, boards_not_written) = {
@@ -514,7 +526,7 @@ impl Turn<'_> {
         Ok(None)
     }
 
-    fn write_local_overrides(
+    pub(super) fn write_local_overrides(
         &mut self,
         project_id: &str,
         project: &Path,
@@ -532,11 +544,63 @@ impl Turn<'_> {
         Ok(())
     }
 
-    pub(super) fn remove_local_column(
+    /// Puts this computer's settings of boards that the team's file does not list any more under their own ids. The
+    /// columns at the top of the local file name no board, so the next open would add them to the board that is at the
+    /// top now. They are kept, because another branch may still have the board.
+    pub(super) fn keep_local_columns_of(
+        &mut self,
+        dropped_boards: &[DroppedBoard],
+        project_id: &str,
+        project: &Path,
+        mut local: Values,
+    ) {
+        if self.inner.outside.is_ephemeral {
+            return;
+        }
+        let Some(mut columns) = list(local.get("columns")).cloned() else {
+            return;
+        };
+        let count = columns.len();
+        let mut boards = list(local.get("boards")).cloned().unwrap_or_default();
+        for dropped in dropped_boards {
+            let is_its = |entry: &mut Value| {
+                let id = entry.as_object().and_then(|entry| text(entry.get("id")));
+                id.is_some_and(|id| dropped.column_ids.iter().any(|column| column == id))
+            };
+            let moved: Vec<Value> = columns.extract_if(.., is_its).collect();
+            if moved.is_empty() {
+                continue;
+            }
+            let mut sections = boards.iter_mut().filter_map(Value::as_object_mut);
+            match sections.find(|section| text(section.get("id")) == Some(&dropped.id)) {
+                Some(section) => {
+                    let own = objects(section.get("columns")).cloned().map(Value::Object);
+                    let own: Vec<Value> = own.chain(moved).collect();
+                    section.insert("columns".to_owned(), own.into());
+                }
+                None => boards.push(json!({ "id": dropped.id, "columns": moved })),
+            }
+        }
+        if columns.len() == count {
+            return;
+        }
+        local.insert("columns".to_owned(), columns.into());
+        local.insert("boards".to_owned(), boards.into());
+        self.writer = Writer::DroppedBoard;
+        let moved = self.write_local_overrides(project_id, project, local);
+        self.writer = Writer::Setting;
+        if let Err(error) = moved {
+            tracing::warn!("{DROPPED_BOARD_NOT_MOVED} {error}");
+            self.report(caught_error(&error), "local_dropped_board");
+        }
+        self.end_write(project_id, project);
+    }
+
+    pub(super) fn remove_local_columns(
         &mut self,
         project_id: &str,
         project: &Path,
-        column_id: &str,
+        column_ids: Vec<String>,
         attempt: u32,
     ) {
         if self.inner.outside.is_ephemeral {
@@ -545,9 +609,8 @@ impl Turn<'_> {
         if let Some(problem) = self.read_problem(project, BoardFile::Local) {
             if problem.is_transient() && attempt < WRITE_BACK_RETRIES {
                 let (project_id, project) = (project_id.to_owned(), project.to_path_buf());
-                let column_id = column_id.to_owned();
                 self.after_reading(WRITE_BACK_RETRY_AFTER, Some(project.clone()), move |turn| {
-                    turn.remove_local_column(&project_id, &project, &column_id, attempt + 1);
+                    turn.remove_local_columns(&project_id, &project, column_ids, attempt + 1);
                 });
             } else {
                 tracing::warn!(
@@ -558,26 +621,21 @@ impl Turn<'_> {
             return;
         }
         self.writer = Writer::DeletedColumn;
-        let dropped = self.drop_local_entry(project_id, project, column_id);
+        let dropped = self.drop_local_entries(project_id, project, &column_ids);
         self.writer = Writer::Setting;
         if let Err(error) = dropped {
             tracing::warn!(
                 "[BOARD_CONFIG] Removing a deleted column from the local file failed: {error}"
             );
         }
-        if self.is_active(project_id, project) {
-            self.forget_files();
-            if self.state.is_writing_back {
-                self.release_suppression_soon();
-            }
-        }
+        self.end_write(project_id, project);
     }
 
-    fn drop_local_entry(
+    fn drop_local_entries(
         &mut self,
         project_id: &str,
         project: &Path,
-        column_id: &str,
+        column_ids: &[String],
     ) -> Result<(), BoardFileError> {
         let mut config = self.existing_for_write(project, BoardFile::Local)?;
         let mut is_changed = false;
@@ -585,7 +643,7 @@ impl Turn<'_> {
             let count = columns.len();
             columns.retain(|column| {
                 let id = column.as_object().and_then(|column| text(column.get("id")));
-                id != Some(column_id)
+                !id.is_some_and(|id| column_ids.iter().any(|removed| removed == id))
             });
             is_changed |= columns.len() != count;
         }

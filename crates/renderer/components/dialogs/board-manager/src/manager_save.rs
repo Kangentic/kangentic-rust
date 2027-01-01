@@ -7,8 +7,11 @@ use std::collections::HashMap;
 
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::{ListForm, Locale, join_list, language, t, uppercase};
-use kangentic_shared_content::board::profile_references::prune_profile_references;
+use kangentic_shared_content::board::profile_references::{
+    DeletedColumn, prune_profile_references,
+};
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::project_boards::columns_on_same_board;
 use kangentic_shared_types::BoardProfile;
 use kangentic_ui_hooks::ipc_error::{
     as_sentence, describe_ipc_error, ipc_error_was_reported, rejection_message,
@@ -63,8 +66,8 @@ fn as_error(error: CaughtError) -> CaughtError {
     }
 }
 
-fn pruned(profiles: &[BoardProfile], column_id: &str, column_name: &str) -> Vec<BoardProfile> {
-    prune_profile_references(profiles, column_id, column_name).profiles
+fn pruned(profiles: &[BoardProfile], column: &DeletedColumn) -> Vec<BoardProfile> {
+    prune_profile_references(profiles, column).profiles
 }
 
 /// "a, b and c"
@@ -159,16 +162,18 @@ impl BoardSave {
             // Profiles name a column by it too, so it is English in every language.
             let name = start.originals.get(id);
             let name = name.map_or_else(|| "column".to_owned(), |column| column.name.clone());
+            let on_board = columns_on_same_board(start.originals.values(), Some(id));
+            let deleted = DeletedColumn::new(id, &name, on_board);
             match self.board.delete_swimlane(id, self.project()).await {
                 Ok(()) => {
-                    *profiles = pruned(profiles, id, &name);
+                    *profiles = pruned(profiles, &deleted);
                     saved.deletes += 1;
                     let id = id.clone();
                     take(Box::new(move |state| {
                         state.pending_delete_ids.shift_remove(&id);
                         state.originals.shift_remove(&id);
-                        state.profile_drafts = pruned(&state.profile_drafts, &id, &name);
-                        state.profile_originals = pruned(&state.profile_originals, &id, &name);
+                        state.profile_drafts = pruned(&state.profile_drafts, &deleted);
+                        state.profile_originals = pruned(&state.profile_originals, &deleted);
                     }));
                 }
                 Err(error) => {

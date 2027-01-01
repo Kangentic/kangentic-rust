@@ -4,14 +4,15 @@
 //! for ever while its card says that it is next.
 //!
 //! The cases follow each other on one board: each begins with the agents that the one before it left.
+use std::fs;
 use std::rc::Rc;
 
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::agents::{Desk, settings};
 use crate::board::{column_id, create_task, move_task, task_id};
-use crate::expect::{expect, poll};
+use crate::expect::{expect, poll, until_it_passes};
 use crate::folders::Data;
 use crate::locator::Find;
 use crate::page::Page;
@@ -34,6 +35,10 @@ pub const FILE: File = File::in_order(&[
     (
         "Column agent limit > turning the limit off starts what waits",
         starts_all_without_a_limit,
+    ),
+    (
+        "Column agent limit > a limit that leaves the board file starts what waits",
+        starts_all_when_the_file_has_no_limit,
     ),
 ]);
 
@@ -173,4 +178,44 @@ fn starts_all_without_a_limit() {
     comes_to(page, title, "queued");
     set_limit(page, None);
     comes_to(page, title, "running");
+}
+
+/// Agents run in Executing, and none waits. No session ends when a teammate takes the limit away, so the change of the file has to call the
+/// next one.
+fn starts_all_when_the_file_has_no_limit() {
+    let desk = desk();
+    let page = &desk.page;
+    let file = desk.project.path().join("kangentic.json");
+    let board = || -> Option<Value> { serde_json::from_str(&fs::read_to_string(&file).ok()?).ok() };
+    let limit = |board: &Value| {
+        let mut columns = board["columns"].as_array().into_iter().flatten();
+        let column = columns.find(|column| column["name"] == "Executing");
+        column.and_then(|column| column["maxAgents"].as_u64())
+    };
+    set_limit(page, Some(1));
+    poll(|| board().as_ref().and_then(limit))
+        .timeout(15_000)
+        .to_be(Some(1));
+    let title = "Limit from the file";
+    create_task(page, title, "Four");
+    move_to_top(page, title, "Executing");
+    comes_to(page, title, "queued");
+
+    // The program takes no notice of a change right after its own write, so another one comes until the task starts.
+    let mut attempt = 0;
+    until_it_passes(30_000, || {
+        attempt += 1;
+        let mut pulled = board().expect("a board file to change");
+        let columns = pulled["columns"].as_array_mut().into_iter().flatten();
+        for column in columns.filter_map(Value::as_object_mut) {
+            if column["name"] == "Executing" {
+                column.shift_remove("maxAgents");
+                column.insert("description".to_owned(), format!("Pull {attempt}").into());
+            }
+        }
+        fs::write(&file, format!("{pulled:#}")).expect("a board file");
+        poll(|| status(page, title))
+            .timeout(3_000)
+            .to_be(Some("running".to_owned()));
+    });
 }

@@ -7169,6 +7169,13 @@
   },
   {
     "file": "crates/main/core/src/ipc/session_messages.rs",
+    "function": "answer_the_manager",
+    "kind": "container",
+    "most": 3,
+    "reason": "It looks at the queue again after a board's file was applied. Only an agent that waits shows it, and agents start in the container: the end to end file column_agent_limit.rs takes a limit out of the file."
+  },
+  {
+    "file": "crates/main/core/src/ipc/session_messages.rs",
     "function": "OwnLines::is_there",
     "kind": "cannot-happen",
     "most": 3,
