@@ -34,6 +34,21 @@ const CARD: &str = "{
 }";
 /// The page asks for news every two and a half seconds.
 const NEWS: u64 = 10_000;
+/// The height of all turns and how much of it is below the view, once neither the place of the view nor the height changed for 20
+/// frames, which is longer than the 150 ms after which the list takes a scroll to be over. `null` when one of them still changes
+/// after two seconds of frames.
+const REST: &str = "async (element) => {
+  let last = '';
+  let still = 0;
+  for (let frame = 0; frame < 120; frame += 1) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const now = `${element.scrollTop}/${element.scrollHeight}`;
+    still = now === last ? still + 1 : 0;
+    last = now;
+    if (still === 20) return [element.scrollHeight, element.scrollHeight - element.clientHeight - element.scrollTop];
+  }
+  return null;
+}";
 
 struct Conversation {
     page: Page,
@@ -72,6 +87,21 @@ impl Conversation {
         pixels.as_f64().expect("a number of pixels")
     }
 
+    /// Waits until the view stands still with `is_there` true for what is below it, and gives back the height of all turns.
+    ///
+    /// The view scrolls by itself for some frames after it opens and while it follows a new turn, and as long as it does it takes
+    /// a scroll from here back to the end.
+    #[track_caller]
+    fn height_at_rest(&self, is_there: impl Fn(f64) -> bool) -> f64 {
+        let rest = poll(|| {
+            let rest = self.view.evaluate(REST);
+            serde_json::from_value::<Option<(f64, f64)>>(rest).expect("a height and what is below")
+        })
+        .timeout(NEWS)
+        .until(|rest| rest.is_some_and(|(_, below)| is_there(below)));
+        rest.expect("a view at rest").0
+    }
+
     /// The lowest place that the view reaches in the next 30 frames. A smooth scroll has not moved yet when it begins.
     #[track_caller]
     fn furthest(&self) -> f64 {
@@ -89,6 +119,11 @@ impl Conversation {
     }
 }
 
+/// Less than this below the view is its end: a page rounds where it scrolls to.
+const fn is_the_end(below: f64) -> bool {
+    below < 2.0
+}
+
 /// Both in one case, because a view that never follows would pass the second half alone, and one that always does the first.
 fn follows_at_the_end_only() {
     set_timeout(45_000);
@@ -100,31 +135,25 @@ fn follows_at_the_end_only() {
     } = &conversation;
     expect(&page.get_by_test_id("conversation-view")).to_be_visible();
     // It opens at the end, and there is something to scroll.
-    expect(jump_to_latest).to_have_count(0);
-    let before = conversation.pixels("scrollHeight");
+    let before = conversation.height_at_rest(is_the_end);
     assert!(before > conversation.pixels("clientHeight"));
+    expect(jump_to_latest).to_have_count(0);
 
     conversation.append(&["LIVE_APPEND_MARKER_ONE"]);
-    poll(|| conversation.pixels("scrollHeight"))
+    expect(&view.locator(r#"[data-turn-uuid="turn-added-0"]"#))
         .timeout(NEWS)
-        .until(|height| *height > before);
+        .to_be_visible();
+    // The new turn is below the view until the view has gone to it.
+    conversation.height_at_rest(is_the_end);
     expect(jump_to_latest).to_have_count(0);
 
     view.evaluate(
         "(element) => { element.scrollTop = 0; element.dispatchEvent(new Event('scroll')); }",
     );
     expect(jump_to_latest).to_be_visible();
-    // The height of the first rows was a guess until they were drawn. The right one can be less by more than a new turn adds, so the
-    // height counts only once it stands still.
+    // The height of the first rows was a guess until they were drawn. The right one can be less by more than a new turn adds.
     expect(&view.locator(r#"[data-index="0"]"#)).to_be_visible();
-    let mut height = -1.0;
-    poll(|| {
-        let last = height;
-        height = conversation.pixels("scrollHeight");
-        height == last
-    })
-    .pauses(&[100])
-    .to_be(true);
+    let height = conversation.height_at_rest(|_| true);
 
     conversation.append(&["LIVE_APPEND_MARKER_ONE", "LIVE_APPEND_MARKER_TWO"]);
     poll(|| conversation.pixels("scrollHeight"))
