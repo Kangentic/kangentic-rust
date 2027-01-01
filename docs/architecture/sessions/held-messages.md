@@ -87,8 +87,9 @@ producers call it.
   snapshot carries it.
 - **A person's message to an agent that is still starting.** A session's shell takes input seconds
   before the agent in it does, so `is_writable` alone let a phone's message be pasted into nothing
-  and lost (Sentry DESKTOP-7P, GitHub #1267). While `SessionManager::agent_start_pending` is true,
-  the phone's chat, a saved prompt, a Changes comment, a pull request's problems, and the Artifacts
+  and lost (Sentry DESKTOP-7P, GitHub #1267). `SessionManager::agent_start_pending` is true until the
+  agent makes a sign of its own. An event Kangentic made from the shell's output counts too, but only
+  once the shell ran the typed line, because before that no agent is there. While it is true, the phone's chat, a saved prompt, a Changes comment, a pull request's problems, and the Artifacts
   view's notes and Edit are held for that session (`sent_to_session`), and it gets them once its
   agent is up, after the first turn when the start had a prompt. The phone hears `delivered: true`
   at once, since it waits 10 s for an answer and a start can take longer. The last four ask
@@ -257,7 +258,8 @@ rather than being lost. A claim settles exactly once:
   ride once its session first runs (`commit_when_session_runs`). A queued session bakes its opening
   message into a command that runs later, so a ride commits at the promotion, and a session removed
   before it runs puts the messages back. A running PTY is only a shell, so for an adapter that
-  reports its start a ride waits for its agent to show it started (`agent-ran`). A launch that ended
+  reports its start a ride waits for its agent to show it started (`agent-ran`, sent when
+  `agent_start_pending` turns false, the test the one retry also uses). A launch that ended
   with no such sign puts them back, since a failed resume replays no prompt, unless it is a fresh
   launch marked failed. That one replays its record's prompt, which holds them, so they commit and
   go once. An adapter with no start signal commits at the first run, as it cannot say more.

@@ -26,7 +26,8 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js::round;
 use kangentic_shared_domain::sessions::{is_context_occupancy_known, is_context_window_known};
 use kangentic_shared_types::{
-    AppConfigContextBar, Number, RateLimitWindow, SessionInjectSettingsInput, SessionUsage,
+    AppConfigContextBar, Number, RateLimitWindow, SessionInjectSettingsInput, SessionStatus,
+    SessionUsage,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::overlays::tooltip::TooltipHeader;
@@ -674,7 +675,11 @@ pub fn ContextBar(
     let mut overflow_open = use_signal(|| false);
     let overflow_button = use_element_ref();
     let bar = use_element_ref();
-    let usage = usage.filter(|usage| !usage.model.display_name.is_empty());
+    // The start can name a model while a slow shell has not run the agent's command yet.
+    let is_start_slow = session.as_ref().is_some_and(|session| {
+        session.status == SessionStatus::Running && session.start_slow == Some(true)
+    });
+    let usage = usage.filter(|usage| !usage.model.display_name.is_empty() && !is_start_slow);
     let folded = use_context_bar_fold(&bar, usage.is_some(), overflow_open());
     let open_from = use_callback(move |from_overflow: bool| {
         let is_other = from_overflow != breakdown_from_overflow();
@@ -717,7 +722,9 @@ pub fn ContextBar(
     });
 
     let Some(usage) = usage else {
-        let unsupported = info.and_then(|info| info.live_telemetry_unsupported.clone());
+        let unsupported = info
+            .and_then(|info| info.live_telemetry_unsupported.clone())
+            .filter(|_| !is_start_slow);
         let is_resuming = session.is_some_and(|session| session.resuming);
         return match unsupported {
             Some(unsupported) => rsx! {

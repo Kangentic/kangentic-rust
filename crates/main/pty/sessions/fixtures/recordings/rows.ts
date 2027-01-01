@@ -197,12 +197,20 @@ const events = [
 
 const record = (fields: Partial<SessionRecord>) => fields;
 
+const asSession = (fields: Row) => toSession(row(fields));
+/** What the page is told of a session. Since 0.74.0 also whether its start is slow. */
+export const startSlow = {
+  'to-session': {
+    call: asSession,
+    inputs: [
+      ...[{}, everything, nothing, { pty: { pid: null } }, { designAgentFor: 'task' }, { designAgentFor: '', agentName: 'claude' }, { designAgentLastTurnMs: 0, commandTerminalLabel: '', accountId: '' }],
+      ...[true, false].flatMap((isSlow) => [{}, { agentOutputAt: START }, { agentRanAt: START }, { status: 'exited' as const }].map((fields) => ({ ...fields, startSlow: isSlow }))),
+    ].map((fields): [Row] => [fields as Row]),
+  },
+};
+
 export const recordings = {
   'session-registry': { call: registryStory, now: '2026-01-02T03:04:05.678Z', inputs: registrySteps.map((steps) => [steps]) },
-  'to-session': {
-    call: (fields: Row) => toSession(row(fields)),
-    inputs: [{}, everything, nothing, { pty: { pid: null } }, { designAgentFor: 'task' }, { designAgentFor: '', agentName: 'claude' }, { designAgentLastTurnMs: 0, commandTerminalLabel: '', accountId: '' }].map((fields) => [fields]),
-  },
   'suspend-db-action': {
     call: (stored: SessionRecord | null) => decideSuspendDbAction(stored ?? undefined),
     inputs: [null, ...['running', 'exited', 'queued', 'suspended', 'orphaned'].flatMap((status) => ['id', null, ''].map((id) => record({ status: status as SessionRecord['status'], agent_session_id: id })))].map((stored) => [stored]),

@@ -389,6 +389,12 @@ fn stories_match_the_original_on_linux() {
     compare("session-ids-linux", Platform::Linux);
 }
 
+/// The shell of another session may run its line at any time in these four minutes, and its agent then makes such a file too.
+#[test]
+fn a_line_that_may_still_run_keeps_a_found_id_from_being_taken() {
+    compare("newer/session-ids-longer-wait", Platform::Linux);
+}
+
 #[test]
 fn random_stories_match_the_original() {
     compare("session-ids-random", Platform::Linux);

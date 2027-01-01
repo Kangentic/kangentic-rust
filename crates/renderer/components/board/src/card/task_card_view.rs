@@ -240,6 +240,8 @@ pub struct TaskCardViewModel {
     /// Its terminal is the one that shows, or its window is a window of its own.
     pub is_highlighted: bool,
     pub is_resuming: bool,
+    /// Its shell is slow to run the agent's command, so the footer says that it starts.
+    pub is_start_slow: bool,
     pub activity_reason: Option<Shared<ActivityReason>>,
     pub display_state: SessionDisplayState,
     pub browser_alive: bool,
@@ -286,6 +288,7 @@ struct SessionFacts {
     session_id: Option<String>,
     is_active_session: bool,
     is_resuming: bool,
+    is_start_slow: bool,
     activity_reason: Option<Shared<ActivityReason>>,
     design_agent_works: bool,
     message_trail: Option<Shared<Vec<AssistantMessageTrailEntry>>>,
@@ -302,6 +305,7 @@ fn session_facts(state: &SessionState, task_id: &str) -> SessionFacts {
     SessionFacts {
         is_active_session: of_session.is_some() && of_session == state.active_session_id.as_deref(),
         is_resuming: session.is_some_and(|session| session.resuming),
+        is_start_slow: session.is_some_and(|session| session.start_slow == Some(true)),
         activity_reason: shown_id.and_then(|id| state.session_activity_reason.get(id).cloned()),
         design_agent_works: working_design_agent_id(state, task_id).is_some(),
         message_trail: of_session.and_then(|id| state.session_message_trails.get(id).cloned()),
@@ -393,6 +397,7 @@ pub fn use_task_card_view_model(task: &Task) -> TaskCardViewModel {
     TaskCardViewModel {
         is_highlighted: facts.is_active_session || popped_out,
         is_resuming: facts.is_resuming,
+        is_start_slow: facts.is_start_slow,
         browser_alive: facts.browser_alive,
         browser_crash: facts.browser_crash,
         title_mark,
@@ -609,13 +614,16 @@ pub fn NoModelFooter(
             }
         };
     }
-    let state = if resuming {
+    rsx! {
+        PendingFooter { state: starting_state(resuming), divider, test_id }
+    }
+}
+
+const fn starting_state(is_resuming: bool) -> PendingFooterState {
+    if is_resuming {
         PendingFooterState::Resuming
     } else {
         PendingFooterState::Starting
-    };
-    rsx! {
-        PendingFooter { state, divider, test_id }
     }
 }
 
@@ -854,6 +862,10 @@ fn task_card_footer(
     divider: bool,
 ) -> Element {
     match view.display_state {
+        // The start already named a model, which would read as an agent that runs at 0%.
+        SessionDisplayState::Running { .. } if view.is_start_slow => rsx! {
+            PendingFooter { state: starting_state(view.is_resuming), divider }
+        },
         SessionDisplayState::Running { usage, .. } => {
             let Some(usage) = usage.filter(|usage| !usage.model.display_name.is_empty()) else {
                 return rsx! {

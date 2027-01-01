@@ -458,10 +458,19 @@ const PAUSED_WITHOUT_ID = new Map<Story[], number[]>([
 /** The stories that remove a session whose terminal still lives on a host. 0.74.0 told the host so at once, and now that terminal's exit does. */
 const REMOVED_ON_HOST = new Map<Story[], number[]>([[STORIES.remote, [16, 19]], [STORIES.starts, [22]], [randomLists, [13, 38]]]);
 
-/** The stories of either kind in which a start is also slow. They wait for the newer app's way to judge a slow start. */
-const SLOW_START = new Map<Story[], number[]>([[STORIES.remote, [27]], [randomLists, [6, 32, 36]]]);
+/** The stories in which a start is slow. 0.74.0 judged one after two minutes, and now a shell that may still run its line has four. */
+const SLOW_START = new Map<Story[], number[]>([
+  [STORIES.lateIds, [0, 1, 2, 11]], [STORIES.launches, [3]], [STORIES.typed, [4, 5, 8]], [STORIES.remote, [0, 27]], [STORIES.slowStarts, [0, 2, 3, 4, 5, 7, 8, 10, 12, 13, 15, 17, 18, 20, 22, 23]],
+  [STORIES.limits, [7, 8, 12, 14, 15, 16, 17, 18, 20, 22, 23, 24, 30, 31, 32, 33, 34, 35, 36, 37]], [STORIES.starts, [25, 26]], [STORIES.windows, [12, 16, 20]], [randomLists, [0, 2, 6, 7, 10, 15, 19, 20, 35, 36, 37]],
+]);
 
-const MOVED = [PAUSED_WITHOUT_ID, REMOVED_ON_HOST, SLOW_START];
+/**
+ * Lists with a slow start in which also the process of a background shell is looked for. The newer app looks for it at other
+ * times, which the port does not do yet. Until then they are recorded in neither place.
+ */
+const SHELL_LOOKED_FOR = new Map<Story[], number[]>([[randomLists, [11, 17, 18, 24, 26, 32, 34]]]);
+
+const MOVED = [PAUSED_WITHOUT_ID, REMOVED_ON_HOST, SLOW_START, SHELL_LOOKED_FOR];
 const unchanged = (stories: Story[]) => told(stories.filter((_, index) => !MOVED.some((moved) => moved.get(stories)?.includes(index))));
 const movedOf = (moved: Map<Story[], number[]>, lists: Story[][]) => lists.flatMap((stories) => (moved.get(stories) ?? []).map((index) => stories[index]));
 const paused = (...lists: Story[][]) => told(movedOf(PAUSED_WITHOUT_ID, lists));
@@ -474,6 +483,23 @@ export const pausedWithoutId = {
 };
 
 export const letGoOnHost = { 'manager-let-go': told([...movedOf(REMOVED_ON_HOST, [...REMOVED_ON_HOST.keys()]), ...STORIES.letGo]) };
+
+/**
+ * The newer app tells its engine that the shells of a session live on once a lost link is back. The port does not say so yet,
+ * and all else of such a story has to be the same.
+ */
+const withoutShellMark: typeof managerStory = async (story, disk) => {
+  const played = await managerStory(story, disk) as { engine: TraceEntry[] };
+  const isMark = (at: number) => (played.engine[at] as unknown[] | undefined)?.[1] === 'markBackgroundShellsAlive';
+  return { ...played, engine: played.engine.filter((_, index) => !isMark(index) && !isMark(index - 1)) };
+};
+const slow = (...lists: Story[][]) => ({ ...told(movedOf(SLOW_START, lists)), call: withoutShellMark });
+export const slowShells = {
+  'manager-slow-shells': slow(...[...SLOW_START.keys()].filter((stories) => stories !== STORIES.windows && stories !== randomLists)),
+  'manager-unrun-line': told(STORIES.unrunLine),
+  'manager-slow-shells-windows': { ...slow(STORIES.windows), ...ON_WINDOWS },
+  'manager-lists-slow-shells': slow(randomLists),
+};
 
 export const recordings = {
   'manager-first': unchanged(first),

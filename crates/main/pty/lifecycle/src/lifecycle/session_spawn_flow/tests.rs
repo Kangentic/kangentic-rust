@@ -265,6 +265,28 @@ fn the_ids_in_what_an_agent_is_started_with_go_to_the_host_and_stay_with_the_ses
     }
 }
 
+/// What a shell shows is read against the line it was typed. A launcher file is started by a line of its own.
+#[test]
+fn the_line_that_a_shell_will_show_stays_with_the_session() {
+    for case in
+        kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "newer/spawn-flow-typed-line")
+    {
+        let story: Story = case.argument(0);
+        let fakes = fakes();
+        if let Some(shell) = story.shell {
+            *fakes.sessions.shell.borrow_mut() = Ok(shell);
+        }
+        let request = SpawnRequest {
+            input: input_of(&story.input),
+            agent: Some(Rc::new(PlainAgent)),
+        };
+        let rejoin = story.rejoin.map(|number| taken_back(number, &fakes));
+        assert!(fakes.start(request, rejoin).is_ok());
+        let typed = fakes.rows.typed.take().unwrap();
+        case.assert_returns(&fold_all(typed));
+    }
+}
+
 /// The second try comes only when the old terminal is gone. Else two agents would work in one folder.
 #[test]
 fn a_start_is_tried_again_once_the_terminal_that_was_let_go_of_is_gone() {

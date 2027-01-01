@@ -300,6 +300,23 @@ impl DesignerSessions for DesignApp {
         asked.await.unwrap_or_default()
     }
 
+    fn is_launch_line_pending(&self, session_id: &str) -> bool {
+        self.of(session_id, |manager, id| manager.is_launch_line_pending(id))
+            .unwrap_or_default()
+    }
+
+    async fn await_late_launch_line(&self, session_id: &str) -> bool {
+        let id = session_id.to_owned();
+        let given_up = CancellationToken::new();
+        // The caller may let go of this, and then the wait on the desk ends too.
+        let _guard = given_up.clone().drop_guard();
+        let asked = self.later(move |desk| {
+            let waiting = desk.manager.await_late_launch_line(&id);
+            async move { given_up.run_until_cancelled(waiting).await == Some(true) }.boxed_local()
+        });
+        asked.await.unwrap_or_default()
+    }
+
     async fn await_agent_ready(&self, session_id: &str, ceiling: Duration) -> bool {
         let id = session_id.to_owned();
         let asked =

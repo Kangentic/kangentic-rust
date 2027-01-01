@@ -29,8 +29,8 @@ use kangentic_shared_types::{
 
 use super::facts::{
     PutTag, agent_ended_at, agent_tag, ended_on_its_own, exit_fact_tags,
-    has_agent_own_run_evidence, is_identified_failure_class, label_of, launch_never_started,
-    runs_here, seconds_bucket, shell_label_of, start_path_of, typed_line_tag, yes_no,
+    is_identified_failure_class, label_of, launch_never_started, runs_here, seconds_bucket,
+    shell_label_of, start_path_of, typed_line_tag, typed_line_unseen, yes_no,
 };
 use super::tags::{hook_node_word, put_trust};
 use super::{
@@ -237,9 +237,7 @@ fn bucket_since(started_at: Option<f64>, captured_at: f64) -> &'static str {
 
 /// `readsAtOutcome(session, outcome)`: the typed line never ran, so what the window's read saw says nothing.
 fn reads_at_outcome(session: &ManagedSession, outcome: &SessionIdCaptureOutcome) -> bool {
-    is_never(outcome)
-        && session.agent_output_at.get().is_none()
-        && !has_agent_own_run_evidence(session)
+    is_never(outcome) && typed_line_unseen(session)
 }
 
 /// `mayHaveDiedAtStart(session, outcome, sessionStatus)`

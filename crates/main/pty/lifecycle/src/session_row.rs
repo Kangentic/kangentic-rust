@@ -102,7 +102,10 @@ pub struct RunningSession {
     pub cli_target: Option<StoredCliTarget>,
     pub last_pty_grid: Grid,
     pub typed_line_bytes: Option<usize>,
+    /// Not a launcher's line, and not a host session's.
     pub typed_line: Option<String>,
+    /// The line of every start, to compare with what the terminal echoes.
+    pub typed_line_echo: Option<String>,
     pub launcher_used: bool,
     pub typed_route: Option<TypedLaunchRoute>,
     pub launcher_path: Option<String>,

@@ -340,7 +340,9 @@ What each shell needs:
 | `WORKTREE_HOLDER_STOP_TIMEOUT` | 5 s | How long the removal of a worktree waits for one process that holds it. The removal is in its project's git queue, so that queue waits too |
 | `COMMAND_TERMINAL_REAP_DELAY` | 5 s | When the clean-up after an ended Command Terminal starts (`crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_leftovers.rs`) |
 | `AGENT_SPAWN_GRACE_MS` | 30 s | Before this no launch is judged to have no agent |
-| `AGENT_START_CEILING_MS` | 120 s | How long a launch with no sign of its agent waits past that, unless its output names a cause |
+| `AGENT_START_CEILING_MS` | 120 s | How long a launch with no sign of its agent waits past that, unless its output names a cause, once its shell ran the typed line, or shows it stopped and has been quiet for `STOPPED_QUIET_MS` |
+| `UNRUN_LINE_CEILING_MS` | 240 s | The same wait while the shell has not run the typed line and may still do so |
+| `STOPPED_QUIET_MS` | 60 s | How long a shell that looks stopped must print nothing before the wait for its line ends |
 | `LATE_LINE_START_GRACE_MS` | 60 s | How long an agent gets whose typed line ran late |
 | `AGENT_READY_CEILING_MS` | 15 s | When the launch overlay goes away without any sign of the agent (`crates/main/pty/lifecycle/src/lifecycle/agent_output_tracker.rs`) |
 | Idle timeout check | 60 s | How often sessions are checked against the idle timeout |

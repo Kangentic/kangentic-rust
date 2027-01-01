@@ -102,6 +102,9 @@ pub trait TaskAgents: Send + Sync {
     /// `hasAgentLeft`: the agent ended, and its shell is still open.
     async fn has_agent_left(&self, session_id: &str) -> bool;
 
+    /// `isLaunchLinePending`: its shell may still run the line that starts the agent.
+    fn is_launch_line_pending(&self, session_id: &str) -> bool;
+
     /// `retireAgentlessSession`
     fn retire(&self, session_id: &str);
 

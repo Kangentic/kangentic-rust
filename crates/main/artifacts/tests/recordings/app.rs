@@ -190,6 +190,10 @@ pub struct AgentState {
     pub is_writable: bool,
     pub is_starting: bool,
     pub has_left: bool,
+    /// Its shell may still run the line that starts it.
+    pub is_line_pending: bool,
+    /// It runs that line as somebody looks whether the agent left.
+    pub runs_line_in_look: bool,
     /// Its terminal stays open when it is retired.
     pub stays_writable: bool,
     pub reports_compaction: bool,
@@ -223,7 +227,12 @@ impl TaskAgents for FakeAgents {
     }
 
     async fn has_agent_left(&self, _session_id: &str) -> bool {
+        self.set(|state| state.is_line_pending &= !state.runs_line_in_look);
         self.state().has_left
+    }
+
+    fn is_launch_line_pending(&self, _session_id: &str) -> bool {
+        self.state().is_line_pending
     }
 
     fn retire(&self, session_id: &str) {

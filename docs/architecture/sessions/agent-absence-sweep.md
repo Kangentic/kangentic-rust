@@ -8,12 +8,15 @@ sources:
   - resource: crates/main/activity-engine/tracking/src/background_shell/process_tree.rs
   - resource: crates/main/pty/sessions/src/manager/launches.rs
     title: is_agent_absence_candidate, retire_agentless_session, start_bound_ms, check_pending_launch_output, can_tree_judge
+  - resource: crates/main/pty/sessions/src/manager/launches/unrun_line.rs
   - resource: crates/main/pty/sessions/src/registry/managed_session.rs
   - resource: crates/main/pty/sessions/src/reports/launch.rs
   - resource: crates/main/pty/sessions/src/reports/launch/facts.rs
+  - resource: crates/main/pty/sessions/src/reports/output_class.rs
+    title: shell_line_state_of
   - resource: crates/main/pty/host/src/processes/agent_presence.rs
   - resource: crates/main/pty/lifecycle/src/lifecycle/agent_output_tracker.rs
-    title: AGENT_START_CEILING_MS
+    title: AGENT_START_CEILING_MS and UNRUN_LINE_CEILING_MS
   - resource: crates/main/pty/output/src/buffer/manager.rs
     title: own_output_start
   - resource: crates/main/ipc/session-handlers/src/sessions/failed_launch.rs
@@ -81,11 +84,10 @@ undelivered. A later retry on the same install ran its agent 14s after spawn.
 
 So every launch now waits the same way. Past the grace, a session is a candidate in three cases:
 
-- It has evidence its agent ran (`has_agent_run_evidence`): its SessionStart, its first alt-screen
-  entry, any hook line or event, including the first-frame stand-in Kangentic makes for shell output,
-  or an id it reported.
+- Its agent made a sign of its own (`has_agent_own_run_evidence`): its SessionStart, its first
+  alt-screen entry, a hook line or an event of its own, or an id it reported.
 - Its start bound has passed (`AGENT_START_CEILING_MS`, 2 minutes, or later for a line that ran
-  late, below).
+  late or has not run yet, both below).
 - Its output already names a cause (`launch_failure_identified_at`). A launch that failed in words the
   classifier knows is still judged at the grace: a conversation the CLI could not find, a line the
   shell refused as too long, a missing command path.
@@ -104,9 +106,37 @@ sweep reports once, when it judges. A retry gets the same bound. Each read keeps
 the session (`launch_output_seen`), because a quit cannot read the host's output, and the report of an
 abandoned launch takes that class in its place (DESKTOP-2N, whose quit events all said `not_read`).
 
-The cost is an adapter that shows nothing (no hooks, no alt screen): its agent exiting inside the
-first two minutes is counted until the start bound. A launch that failed with no words the classifier
-knows waits for that bound before its retry.
+**A stand-in is not a sign.** For an agent read from its terminal output, the output tracker makes two
+events of its own: a Prompt when output starts, and an idle after 3 s of silence
+(`is_synthetic_session_event`). A shell's own output makes both. 0.74.0 counted them as the agent
+running, so on a slow Windows PowerShell an Antigravity launch printed at 5 s, read as an agent that
+ran at 8 s, and was ended at 33 s with its line still waiting (DESKTOP-4Z). A stand-in does not count
+once the shell runs the line (`agent_output_at`) either. It was made before the line, the shell's
+"command not found" sets that stamp too, and a `.ps1` shim leaves the tree empty for a while after it.
+Claude gets neither event, because an agent read from its hooks alone has no such tracker.
+
+`has_agent_left`, asked before a paste, still counts a stand-in. For a launch inside its start bound
+with no sign of its own, it looks for a missing process for 5 s before it says the agent is gone. For
+any other it looks once. A slow shell can take longer than 5 s, so whoever acts on that answer asks
+`is_launch_line_pending` first, and before the look, because the line can run during it. A Design
+agent's start whose line was pending waits for it up to the same bound (`await_late_launch_line`), then
+waits for the input box again before it calls the agent exited. A message to a task's agent is refused
+as still starting rather than as just exited. A message to a Design agent already handed over is
+refused the same way, and its session is kept rather than started again.
+
+That wait does not reach two cases, by decision. On an SSH host and under WSL no process tree can say
+the agent is missing, and a shell that has printed nothing gives `has_agent_left` no evidence to judge.
+Both answer false, so a Design agent's start hands the session over with its line still pending.
+Waiting whenever a line is pending would hold every healthy start to the bound on a shell whose clear
+is not recognized, since that shell never shows its line.
+
+The cost is an adapter that shows nothing of its own (no hooks, no alt screen): its agent exiting
+inside the first two minutes is counted until the start bound. On a shell whose clear is not
+recognized and whose prompt is not either, that is 4 minutes. A launch that failed with no words the
+classifier knows waits for that bound before its retry. At the bound, an adapter that does not report
+its start exits with no pause, even when its line never ran. An unset `agent_output_at` is not proof
+there, because a shell whose clear is not recognized never sets it, and a pause could restart a
+conversation its user had ended.
 
 **A line the shell ran late gets a grace of its own.** On 0.74.0 a Windows PowerShell under a CPU
 limit of 50 to 74% ran the typed line 100 s after the spawn (DESKTOP-2E). The launch was judged at
@@ -116,15 +146,58 @@ Claude was still starting is not known: PowerShell runs a `.ps1` shim in its own
 empty until the shim starts something. So the bound is now the later of the ceiling and
 `LATE_LINE_START_GRACE_MS` (60 s) after the shell ran the line (`agent_output_at`). `start_bound_ms` in
 `launches.rs` is the one place that works it out. The bound can move after a timer was armed, so each
-timer asks again as it fires and waits out what is left.
+timer asks again as it fires, and every 5 s from there until the bound is up.
 
 The grace is 60 s and not the 30 s spawn grace for two reasons. The launch above had already been
 silent for 24 s, so 30 s would have given it 6 s more, where 60 s is over 6 times what its retry took.
 And the wait between output reads reaches 45 s by the ceiling, so a shorter grace could end before a
-read owed at the ceiling was made. A line that ran in the first minute is judged at the ceiling, as is a
-line that never ran, and no launch waits past 3 minutes. The tracker stops looking for the line at the
-ceiling, so a line that runs later than that moves nothing. The cost is a late launch that failed in
-words nobody classified: its bare shell stays up to 60 s longer.
+read owed at the ceiling was made. A line that ran in the first minute is judged at the ceiling. The
+cost is a late launch that failed in words nobody classified: its bare shell stays up to 60 s longer.
+
+**A line that has not run yet is waited on for 4 minutes.** A Windows PowerShell on a throttled CPU had
+echoed the typed line and not run it at about 124 s (DESKTOP-2E). The launch was stopped there, and the
+one retry started an equally slow shell from zero and went the same way. So while the line has not run,
+the bound is `UNRUN_LINE_CEILING_MS` (4 minutes from the spawn). A line that runs inside it gets the
+60 s grace above, so the longest wait is 5 minutes, which is where the session-id ceiling sits. No
+report says when the incident's line would have run, so the 4 minutes is a judgment. The output tracker
+looks for the line for the same 4 minutes.
+
+A shell that has stopped will never run the line, and it is still judged at 2 minutes.
+`shell_line_state_of` (`reports/output_class.rs`) reads the launch's output and answers `Stopped` for a
+bare prompt, a question, or a line the shell refused. PowerShell quotes only the part of a refused line
+around the error, so that piece is compared with what was typed. Everything else is `Waiting`: nothing
+printed, a banner, or the echoed line with no handoff after it. Once the handoff clear is there the line
+ran, so an agent's own question is never read as the shell's. An echoed line that wraps is matched
+against the line that was typed (`typed_line_echo`, kept in the core and never sent), because a wrapped
+row can end on the prompt's own question mark.
+
+`arm_unrun_line_look` asks from 110 s, then every 5 s, sooner when the bound or the end of the quiet
+time comes first. It takes `Stopped` only from output that has been quiet for 60 s (`STOPPED_QUIET_MS`).
+PowerShell draws its prompt before it reads the line waiting for it, 2.7 s and 3.4 s before in the
+measurement below, on a fast computer. A shell that stopped in its first minute has been quiet that long
+by 2 minutes, so an ordinary failure is reported no later than before. One that stops later is judged
+once its 60 s are up. The answer sticks (`line_wait_over`), so a launch already judged is not taken back.
+A read that fails ends nothing. The cost is a launch that failed under a prompt the classifier does not
+recognize: it is reported after 4 minutes, not 2.
+
+Past 2 minutes the card says "Starting agent..." while the wait goes on (`Session::start_slow`, pushed
+on `session-changed`). On a resume the board card says "Resuming agent..." and the Agent Monitor's card
+keeps "Starting agent...", as each does before 2 minutes. A column that sets a model names it at the
+spawn, so without the flag the card showed that model at 0%. The flag clears when the line runs, the
+agent shows a sign, or the wait ends. It is not set while the agent's own program runs under the shell,
+which is an agent that started behind a clear the output scan did not recognize. A paired phone gets no
+such flag and still shows the named model at 0%.
+
+The stale-thinking watchdog, due after 3 minutes of silence, is held until the line runs or the wait
+ends (`is_activity_held`), or the task would read idle before its agent started. An automated message
+waits in the [automated keys guard](../automations/command-injection.md) until the shell has started the
+agent, so it is never typed into the waiting shell.
+
+A launch that waits out the whole 4 minutes is not retried, because the same shell would cost another 4.
+`may_retry_launch` says no, and the card shows the failed start with Resume. Every other failed launch
+keeps its one retry. A retry never runs beside the first launch: the sweep ends the first shell before
+it is decided. A shell that exits while it is waited on is reported as `shell_exit`, as at any other
+time.
 
 **Measured: the line is late, never lost.** `scripts/probe-powershell-slow-shell-typed-line.js` measured
 it with the code of 0.74.0. It starts `powershell.exe -NoLogo` in a real ConPTY, types a line built as the
@@ -149,7 +222,20 @@ the quoting writes as `'` on purpose (`escape_for_double_quoted_shell`). The las
 finding: the tracker stopped looking 15 s after the first output (the launch overlay's
 `AGENT_READY_CEILING_MS`), so a line that ran later was never seen. The launch then logged no
 `typed_line_ran` and read `shell_printed=before_launch`. The tracker now looks until
-`AGENT_START_CEILING_MS`.
+`UNRUN_LINE_CEILING_MS`.
+
+A later run of the same measurement also read the output through the desktop app's own
+`shellLineStateOf` every 10 s, as the start bound does. Windows PowerShell 5.1 with a 7,649-byte line,
+both prompts whole:
+
+| Shell held | Prompt drawn | First key of the line echoed | Typed-line detector | Agent started | Line state during the hold |
+|---|---|---|---|---|---|
+| 20 s | 22.4 s | 25.2 s | 26.1 s | 27.2 s | waiting |
+| 150 s | 150.7 s | 154.1 s | 155.2 s | 157.1 s | waiting |
+
+Between the prompt and the first key the state reads stopped, which is what the 60 s of quiet is for.
+The held shell echoed nothing, where the incident's had its line on the screen. A sleeping profile is
+not a throttled CPU, so that half was not reproduced, and the tests cover it with the echoed line.
 
 ## Command Terminals
 
@@ -427,7 +513,7 @@ the same candidate test. A launch already reported (`launch_failure_noted`) was 
 and its pause is under way, so a restore leaves it alone.
 
 **Known gaps.** A host launch from an adapter that reports its start, whose output names no cause and whose
-prompt never came back, is reported at the ceiling and left running. An adapter with no start signal is
+prompt never came back, is reported at its start bound and left running. An adapter with no start signal is
 neither judged nor reported there. A host agent that exits after it ran keeps a `running` row, since only
 the sweep notices that. The program on the host can list its processes, but no such request is sent to a
 host (`request_route` in `crates/main/remote/hosts/src/hosting/host_routes.rs`), and the watcher keys every session
@@ -470,11 +556,11 @@ starts them fresh before the spawn. This notice covers what that check cannot pr
 evidence is gone, a WSL path), and it stays a notice rather than a restart.
 
 **It reports a launch that never started.** Nothing fails when a typed command never runs, so the sweep
-sees what nothing else does. `launch_never_started` (`crates/main/pty/sessions/src/reports/launch/facts.rs`)
+sees what nothing else does. `launch_showed_no_agent` (`crates/main/pty/sessions/src/reports/launch/facts.rs`)
 asks for an adapter that declares `reports_agent_start`, on a session with none of the evidence of
-`has_agent_run_evidence`: a SessionStart, an alt-screen entry, a SessionEnd signal, any other hook event, the
-first-frame stand-in Kangentic makes for shell output, or a session id the agent gave itself (from a hook,
-its status line, its output or a file it wrote; an id a caller assigned at spawn proves nothing). The report
+`has_agent_own_run_evidence`: a SessionStart, an alt-screen entry, a SessionEnd signal, any other hook line or
+event of the agent's own, or a session id the agent gave itself (from a hook, its status line, its output or a
+file it wrote; an id a caller assigned at spawn proves nothing). The report
 is `stage: never_started`, one of the stages in [Error reporting](../../telemetry/error-reporting.md).
 
 **It also reports a run that started and ended with nothing to resume.** An agent that ran, ended on its own
@@ -485,7 +571,7 @@ deliberate stop to that check: it carries exit code 0, the CLI's own end seen la
 keeps the row does not count.
 
 - **The minute is counted to the shell's last output**, its prompt as the agent ended, and not to the kill,
-  because a launch with no sign it ran is judged only at the 120 s start ceiling. A last output from before
+  because a launch with no sign it ran is judged only at its start bound, 2 minutes or more in. A last output from before
   the agent ran tells nothing about its end, so the exit time stands then. Codex 0.171.0 dead 6 s in under
   PowerShell was killed 116 s after it ran (task #1182).
 - **The minute can still miss one.** The sweep retires a shell only after two looks a minute apart, and a
@@ -549,7 +635,8 @@ The 15 s is not every shell's time to run a line: a zsh whose instant prompt dra
 after the spawn while its profile loads (DESKTOP-2J). So a pause or kill before the typed line ran, sooner
 than the slowest time an earlier launch of the same shell (its path, place and host) took to run its line in
 this run, is counted and not reported (`stopped_before_shells_usual_line`). A line that ran at or past the
-120 s start ceiling is not kept, so one launch held up for hours cannot silence a shell for the run. A launch
+120 s start ceiling is not kept. It came from a very slow shell or a computer that slept after the spawn, the
+time cannot say which, and it would keep later stops of that shell from reporting. A launch
 nobody stops still reaches `never_started`. A lost terminal host, a hidden agent and a quit are left out
 here; a quit's launches are written to disk with what began it (`quit_by`).
 
@@ -614,10 +701,15 @@ on a fresh terminal (`LaunchStartPath::Retry`). These causes get no retry:
   shows the shell's own sentence.
 - **A resume the CLI said found no conversation** and whose record was left without a mark (see "A failed
   resume is not marked" below), except on an SSH host.
+- **A launch that waited out its 4 minutes** with the line never run. The same shell would cost another 4.
 
 A cause nobody identified retries, since it may be ours. The answer waits for the report's read of the output.
 The evidence is read after the pause, because a late hook can land while the session goes down, so no prompt
-runs twice and no second paid turn starts. The notice waits for that outcome. A retry is never retried, so a
+runs twice and no second paid turn starts. That test is wider than the sweep's: once the typed line ran, a
+stand-in counts as a sign too (`launch_owes_agent_sign`), so a Droid with nothing but a stand-in pauses and is
+not retried. With no sign the line ran it retries, because no agent should have had the prompt. A shell whose
+clear is not recognized gives no such sign either, so a Droid that ran there with its start hook, its alt
+screen and its id all missing could get its prompt twice. The notice waits for that outcome. A retry is never retried, so a
 second failure stays paused and raises it. The first failure reports at once with `attempt: 1`, a second with
 `attempt: 2`. Every way out of `recover_failed_launch` also logs one word for what became of the retry
 (`LaunchRetryOutcome`, [Error reporting](../../telemetry/error-reporting.md)).

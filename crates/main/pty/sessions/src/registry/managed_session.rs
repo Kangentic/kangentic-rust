@@ -112,6 +112,9 @@ pub struct ManagedSession {
     pub typed_line_bytes: Option<usize>,
     /// Holds the task's prompt, so no report sends it.
     pub typed_line: Option<String>,
+    /// The line of every start, a launcher's and an SSH host's too. It is only compared with what the terminal
+    /// echoes, and no report sends it either.
+    pub typed_line_echo: Option<String>,
     pub launcher_used: bool,
     #[cfg_attr(
         test,
@@ -153,6 +156,13 @@ pub struct ManagedSession {
     /// Somebody typed, pasted or sent something into the session.
     pub has_user_input: Cell<bool>,
     pub start_stalled: Cell<bool>,
+    /// Two minutes have passed, and the shell may still run the typed line.
+    pub start_slow: Cell<bool>,
+    /// The shell's output showed it stopped before the typed line. Never taken back, since the start may have been
+    /// judged by it already.
+    pub line_wait_over: Cell<bool>,
+    /// The start was judged at the end of the longest wait, and its line never ran. It gets no second try.
+    pub unrun_line_ceiling_passed: Cell<bool>,
     pub design_agent_turn_started_at: RefCell<Option<String>>,
     pub design_agent_last_turn_ms: Cell<Option<Number>>,
     pub agent_session_id: RefCell<Option<String>>,
@@ -277,6 +287,7 @@ impl ManagedSession {
             cli_target: None,
             typed_line_bytes: None,
             typed_line: None,
+            typed_line_echo: None,
             launcher_used: false,
             typed_route: None,
             launcher_path: None,
@@ -306,6 +317,9 @@ impl ManagedSession {
             command_terminal_respawn: Cell::default(),
             has_user_input: Cell::default(),
             start_stalled: Cell::default(),
+            start_slow: Cell::default(),
+            line_wait_over: Cell::default(),
+            unrun_line_ceiling_passed: Cell::default(),
             design_agent_turn_started_at: RefCell::default(),
             design_agent_last_turn_ms: Cell::default(),
             agent_session_id: RefCell::default(),
@@ -382,6 +396,7 @@ impl ManagedSession {
             command_terminal_respawn: shown(self.command_terminal_respawn.get()),
             has_user_input: shown(self.has_user_input.get()),
             start_stalled: shown(self.start_stalled.get()),
+            start_slow: self.shown_start_slow(),
             design_agent_name: is_design_agent.then(|| self.agent_name.clone()),
             design_agent_turn_started_at: self.design_agent_turn_started_at.borrow().clone(),
             design_agent_last_turn_ms: self.design_agent_last_turn_ms.get(),
@@ -395,6 +410,11 @@ impl ManagedSession {
             agent_session_id: self.agent_session_id.borrow().clone(),
             account_id: self.account_id.borrow().clone(),
         }
+    }
+
+    /// `startSlowOf(session)`: only a session that runs has a start to be slow.
+    pub(crate) fn shown_start_slow(&self) -> Option<bool> {
+        (self.status.get() == SessionStatus::Running && self.start_slow.get()).then_some(true)
     }
 
     /// `Date.parse(session.startedAt)`
@@ -462,6 +482,7 @@ impl From<NewSession> for ManagedSession {
             cli_target: running.cli_target,
             typed_line_bytes: running.typed_line_bytes,
             typed_line: running.typed_line,
+            typed_line_echo: running.typed_line_echo,
             launcher_used: running.launcher_used,
             typed_route: running.typed_route,
             launcher_path: running.launcher_path,

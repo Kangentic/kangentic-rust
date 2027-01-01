@@ -43,7 +43,7 @@ pub use session_id::{CaptureChecks, Check, OutputReadMoment};
 
 use self::facts::{
     PutTag, agent_tag, is_identified_failure_class, is_user_setup_failure_class, label_of,
-    place_of, place_tag_of, shell_label_of, typed_line_tag, yes_no,
+    place_of, place_tag_of, shell_label_of, start_wait_tag, typed_line_tag, yes_no,
 };
 use self::session_id::CaptureReports;
 use super::network::{NetworkCheck, NetworkState};
@@ -520,6 +520,7 @@ impl LaunchReporter {
         let mut tags = self.launch_tags_of(&session);
         if stage == LaunchStage::NeverStarted {
             tags.put("typed_line_s", typed_line_tag(&session));
+            tags.put("start_wait_s", start_wait_tag(&session, self.now_ms()));
         }
         tags.extend(extra_tags);
 

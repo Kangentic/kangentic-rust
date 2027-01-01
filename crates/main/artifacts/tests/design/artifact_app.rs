@@ -186,6 +186,8 @@ pub struct FakeSessions {
     pub input_ready: Answers<bool>,
     pub startup_drawn: Answers<()>,
     pub agent_left: Answers<bool>,
+    pub is_line_pending: AtomicBool,
+    pub late_line: Answers<bool>,
     pub exits: Answers<()>,
     pub on_kill: Mutex<Option<OnKill>>,
     /// What is done as it is asked whether the task of a session is open.
@@ -307,6 +309,15 @@ impl DesignerSessions for FakeSessions {
     async fn has_agent_left(&self, session_id: &str) -> bool {
         self.log(format!("agent_left {session_id}"));
         self.agent_left.next(self, session_id, false).await
+    }
+
+    fn is_launch_line_pending(&self, _session_id: &str) -> bool {
+        self.is_line_pending.load(Ordering::Relaxed)
+    }
+
+    async fn await_late_launch_line(&self, session_id: &str) -> bool {
+        self.log(format!("late_line {session_id}"));
+        self.late_line.next(self, session_id, true).await
     }
 
     async fn await_agent_ready(&self, session_id: &str, ceiling: Duration) -> bool {

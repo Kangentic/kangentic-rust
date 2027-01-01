@@ -320,6 +320,7 @@ impl LaunchReporter {
         };
         let typed = TypedInput {
             typed_line: session.typed_line.as_deref(),
+            typed_line_echo: session.typed_line_echo.as_deref(),
             command_head: session.agent_cli_path.as_deref(),
             user_typed: session.has_user_input.get(),
             on_host: filled(session.host_id.as_ref()).is_some(),

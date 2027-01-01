@@ -9,12 +9,16 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_pty_host::processes::agent_presence::{
     AgentProcessPresence, agent_process_presence_of,
 };
-use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_START_CEILING_MS;
+use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::{
+    AGENT_START_CEILING_MS, UNRUN_LINE_CEILING_MS,
+};
 use kangentic_pty_lifecycle::session_host::PtyExit;
 use kangentic_pty_output::process_tag::tag::parse_wsl_shell_spec;
 use kangentic_shared_domain::pty::PTY_HOST_LOST_EXIT_CODE;
 use kangentic_shared_domain::sessions::{is_command_terminal_session, is_workflow_agent_session};
 use kangentic_shared_types::{EventType, LaunchStartPath, SessionEvent, SessionStatus};
+
+mod unrun_line;
 
 use super::SessionManager;
 use crate::events::ManagerEvent;
@@ -22,6 +26,7 @@ use crate::registry::{AgentRanBy, ManagedSession};
 use crate::reports::launch::facts::{
     PutTag, ended_on_its_own, exit_fact_tags, has_agent_own_run_evidence, has_agent_run_evidence,
     is_identified_failure_class, is_launch_retry_pointless, label_of, launch_never_started,
+    launch_owes_agent_sign, launch_showed_no_agent, typed_line_unseen,
 };
 use crate::reports::launch::{
     LAUNCH_ABANDON_MS, LaunchEndedBy, LaunchRetryOutcome, LaunchStage, LaunchStep, OutputReader,
@@ -72,16 +77,23 @@ fn started_at(session: &ManagedSession) -> Option<f64> {
     Some(session.started_at_ms()).filter(|at| at.is_finite())
 }
 
-/// `launchStartBoundMs(session)`: an agent that has not shown itself by then did not start.
+/// `launchStartBoundMs(session)`: an agent that has not shown itself by then did not start. It moves when the
+/// shell runs the typed line, and when the wait for that line is over.
 fn start_bound_ms(session: &ManagedSession) -> f64 {
+    let unrun_line_bound = if session.line_wait_over.get() {
+        AGENT_START_CEILING_MS
+    } else {
+        UNRUN_LINE_CEILING_MS
+    };
     let (Some(started_at), Some(line_ran_at)) =
         (started_at(session), session.agent_output_at.get())
     else {
-        return AGENT_START_CEILING_MS;
+        return unrun_line_bound;
     };
     let line_ran_after = line_ran_at - started_at;
-    if line_ran_after >= AGENT_START_CEILING_MS {
-        return AGENT_START_CEILING_MS;
+    // A line that ran once the wait was over moves nothing, so a start that was judged stays judged.
+    if line_ran_after >= unrun_line_bound {
+        return unrun_line_bound;
     }
     AGENT_START_CEILING_MS.max(line_ran_after + LATE_LINE_START_GRACE_MS)
 }
@@ -137,7 +149,8 @@ impl SessionManager {
             let elapsed = manager.launch_elapsed_ms(&session).unwrap_or(f64::INFINITY);
             let remaining = start_bound_ms(&session) - elapsed;
             if remaining > 0.0 {
-                manager.check_unjudged_launch_after(session, remaining);
+                let delay = remaining.min(unrun_line::LOOK_INTERVAL_MS);
+                manager.check_unjudged_launch_after(session, delay);
                 return;
             }
             if manager.is_on_host_with_link_down(&session) {
@@ -159,7 +172,9 @@ impl SessionManager {
         let session = self
             .registry
             .get(session_id)
-            .filter(|session| session.start_path != Some(LaunchStartPath::Retry));
+            .filter(|session| session.start_path != Some(LaunchStartPath::Retry))
+            // The same shell would take the same four minutes again.
+            .filter(|session| !session.unrun_line_ceiling_passed.get());
         let manager = self.clone();
         async move {
             let Some(session) = session else {
@@ -172,7 +187,7 @@ impl SessionManager {
                 return false;
             }
             !manager.is_shutting_down()
-                && (launch_never_started(&session)
+                && (launch_owes_agent_sign(&session)
                     || (session.shell_died_before_launch.get()
                         && !has_agent_run_evidence(&session)))
         }
@@ -259,7 +274,7 @@ impl SessionManager {
     #[must_use]
     pub fn agent_start_pending(&self, session_id: &str) -> bool {
         let session = self.registry.get(session_id);
-        session.is_some_and(|session| launch_never_started(&session))
+        session.is_some_and(|session| launch_owes_agent_sign(&session))
     }
 
     /// `noteAgentExitedAtStart(sessionId)`
@@ -381,6 +396,9 @@ impl SessionManager {
     }
 
     pub(super) fn note_agent_ran(&self, session: &Rc<ManagedSession>, by: AgentRanBy) {
+        if !typed_line_unseen(session) {
+            self.set_start_slow(session, false);
+        }
         if session.agent_ran_at.get().is_some() {
             return;
         }
@@ -561,7 +579,7 @@ impl SessionManager {
         else {
             return false;
         };
-        has_agent_run_evidence(&session)
+        has_agent_own_run_evidence(&session)
             || elapsed >= start_bound_ms(&session)
             || session.launch_failure_identified_at.get().is_some()
     }
@@ -569,7 +587,7 @@ impl SessionManager {
     pub(super) fn awaits_launch_start(&self, session: &ManagedSession) -> bool {
         if session.agent.is_none()
             || !runs(session)
-            || has_agent_run_evidence(session)
+            || has_agent_own_run_evidence(session)
             || session.launch_failure_identified_at.get().is_some()
         {
             return false;
@@ -585,7 +603,7 @@ impl SessionManager {
         let Some(session) = self.registry.get(session_id) else {
             return;
         };
-        if session.agent.is_none() || has_agent_run_evidence(&session) {
+        if session.agent.is_none() || has_agent_own_run_evidence(&session) {
             return;
         }
         let is_tree_judged = self.can_tree_judge(&session);
@@ -631,7 +649,7 @@ impl SessionManager {
     }
 
     fn look_at_bound(self: &Rc<Self>, session: &Rc<ManagedSession>) {
-        if !runs(session) || has_agent_run_evidence(session) {
+        if !runs(session) || has_agent_own_run_evidence(session) {
             return;
         }
         let Some(started_at) = started_at(session) else {
@@ -639,7 +657,8 @@ impl SessionManager {
         };
         let bound_at = started_at + start_bound_ms(session);
         if self.now() < bound_at {
-            self.look_at(session.clone(), bound_at, Self::look_at_bound);
+            let look_again_at = bound_at.min(self.now() + unrun_line::LOOK_INTERVAL_MS);
+            self.look_at(session.clone(), look_again_at, Self::look_at_bound);
             return;
         }
         self.telemetry.request_agent_absence_check(&session.id);
@@ -678,11 +697,12 @@ impl SessionManager {
     }
 
     fn pause_output_checks(&self, session: Rc<ManagedSession>, check: Rc<OutputCheck>) {
-        let interval = self
-            .launch_elapsed_ms(&session)
-            .map_or(OUTPUT_CHECK_INTERVAL_MS, |elapsed| {
-                OUTPUT_CHECK_INTERVAL_MS.max((elapsed - AGENT_SPAWN_GRACE_MS) / 2.0)
-            });
+        let interval =
+            self.launch_elapsed_ms(&session)
+                .map_or(OUTPUT_CHECK_INTERVAL_MS, |elapsed| {
+                    let until_ceiling = elapsed.min(AGENT_START_CEILING_MS);
+                    OUTPUT_CHECK_INTERVAL_MS.max((until_ceiling - AGENT_SPAWN_GRACE_MS) / 2.0)
+                });
         self.after(milliseconds(interval), move |manager| {
             let current = manager.output_checks.borrow().get(&session.id).cloned();
             if !current.is_some_and(|current| Rc::ptr_eq(&current, &check)) {
@@ -721,7 +741,9 @@ impl SessionManager {
             && !is_on_ssh_host(session)
     }
 
-    /// `hasAgentLeft(sessionId)`: the terminal is open, and no process of its agent is in it.
+    /// `hasAgentLeft(sessionId)`: the terminal is open, and no process of its agent is in it. A slow shell that has
+    /// not started the agent yet looks the same, so whoever acts on it asks `is_launch_line_pending` first. The
+    /// line can run during this look.
     pub fn has_agent_left(self: &Rc<Self>, session_id: &str) -> Answer<bool> {
         let judged = self.registry.get(session_id).filter(|session| {
             session.agent.is_some()
@@ -736,7 +758,7 @@ impl SessionManager {
         let may_still_start = !has_agent_own_run_evidence(&session)
             && self
                 .launch_elapsed_ms(&session)
-                .is_some_and(|elapsed| elapsed < AGENT_SPAWN_GRACE_MS);
+                .is_some_and(|elapsed| elapsed < start_bound_ms(&session));
         let wait = if may_still_start {
             AGENT_PROCESS_WAIT_MS
         } else {
@@ -776,7 +798,7 @@ impl SessionManager {
         output_class == LaunchOutputClass::Other
             && judges_by_output(session)
             && !self.is_on_host_with_link_down(session)
-            && launch_never_started(session)
+            && launch_showed_no_agent(session)
             && is_other_after_agent()
             && shell_at_bare_prompt(raw)
     }
@@ -784,7 +806,7 @@ impl SessionManager {
     fn is_host_launch_failure_identified(&self, session: &ManagedSession) -> bool {
         runs(session)
             && !self.is_on_host_with_link_down(session)
-            && launch_never_started(session)
+            && launch_showed_no_agent(session)
             && session.launch_failure_identified_at.get().is_some()
             && self
                 .launch_elapsed_ms(session)
@@ -869,6 +891,14 @@ impl SessionManager {
         let Some(session) = self.registry.get(session_id) else {
             return;
         };
+        let is_past_longest_wait = || {
+            let elapsed = self.launch_elapsed_ms(&session);
+            elapsed.is_some_and(|elapsed| elapsed >= UNRUN_LINE_CEILING_MS)
+        };
+        if !session.line_wait_over.get() && typed_line_unseen(&session) && is_past_longest_wait() {
+            session.unrun_line_ceiling_passed.set(true);
+        }
+        // A start with a stand-in is left out: this takes its one report even when it sends nothing.
         if !session.reports_agent_start && !has_agent_run_evidence(&session) {
             let options = ReportOptions {
                 extra_tags: tags([("judge", "sweep")]),
@@ -877,7 +907,7 @@ impl SessionManager {
             };
             self.report_launch_of(&session, LaunchStage::NeverStarted, options);
         }
-        if launch_never_started(&session) && !session.launch_failure_noted.get() {
+        if launch_showed_no_agent(&session) && !session.launch_failure_noted.get() {
             let judge = if session.launch_failure_by_prompt.get() {
                 "prompt_back"
             } else {

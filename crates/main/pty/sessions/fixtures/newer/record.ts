@@ -1,7 +1,10 @@
 // What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../../../../activity-engine/tracking/fixtures/record/no-builtin-modules';
-import { letGoOnHost, managerStory, pausedWithoutId, type Step, type Story } from '../recordings/manager';
+import { longerWait } from '../recordings/launches';
+import { letGoOnHost, managerStory, pausedWithoutId, slowShells, type Step, type Story } from '../recordings/manager';
 import { AT_HOST, stream } from '../recordings/manager-stories';
+import { shellLineStates } from '../recordings/outputs';
+import { startSlow } from '../recordings/rows';
 
 const ONE = 'session-1';
 const QUOTED = '019d60ac-b67c-7a22-bcbb-af55c8295c38';
@@ -73,6 +76,10 @@ const files = { '/project/file': '', '/bin/bash': '', '/home/dev/file': '' };
 export default {
   ...pausedWithoutId,
   ...letGoOnHost,
+  ...slowShells,
+  ...longerWait,
+  ...shellLineStates,
+  ...startSlow,
   'manager-sent-ids': {
     call: managerStory, platform: 'linux' as const, files: (_story: Story, disk: Record<string, string>) => disk,
     inputs: stories.map((story): [Story, Record<string, string>] => [story, files]),

@@ -45,6 +45,13 @@ pub trait DesignerSessions: Sessions {
     /// `hasAgentLeft`: the agent ended, and its shell is still open.
     async fn has_agent_left(&self, session_id: &str) -> bool;
 
+    /// `isLaunchLinePending`: its shell may still run the line that starts the agent. Until then the agent looks
+    /// gone to [`Self::has_agent_left`].
+    fn is_launch_line_pending(&self, session_id: &str) -> bool;
+
+    /// `awaitLateLaunchLine`: whether that line ran after all, or the agent showed itself.
+    async fn await_late_launch_line(&self, session_id: &str) -> bool;
+
     /// `awaitAgentReady(sessionId, ceilingMs)`
     async fn await_agent_ready(&self, session_id: &str, ceiling: Duration) -> bool;
 

@@ -1,6 +1,6 @@
 // Stories of the session manager, a group for each part of it.
 import { START } from './app';
-import type { Step, Story } from './manager';
+import type { Answer, Step, Story } from './manager';
 
 type Fields = Record<string, unknown>;
 
@@ -517,6 +517,68 @@ const limits: Story[] = [
   { agent: hooks, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), host(seen(ONE)), wait(90_000), look(), upAndRunning(ONE), wait(60_000), look()] },
 ];
 
+const PROGRAM = { agentCliPath: '/opt/agent/claude' };
+/** The shell, and a program of its profile. */
+const IN_PROFILE = { value: [...SHELL_ONLY.value, { pid: 4500, ppid: 4001, comm: 'starship' }] };
+const BEHIND_ANOTHER = { value: [...SHELL_ONLY.value, { pid: 4500, ppid: 4001, comm: 'script' }, { pid: 5000, ppid: 4500, comm: 'claude' }] };
+const PRINTED = { nothing: '', banner: 'Welcome to the shell\r\n', prompt: 'dev@host:~$ ', question: 'Update the theme now? [Y/n] ', echoed: 'dev@host:~$ clear; claude --resume abc' };
+const pending = call('isLaunchLinePending', ONE);
+const awaitsLine: Step = ['signalled', 'wait', 'awaitLateLaunchLine', ONE];
+const ran = (): Step => host(seen(ONE), line(ONE));
+const runs = (printed: string, processes: Answer = IN_PROFILE) => ({ getRawScrollback: [{ value: printed }], listProcesses: [processes] });
+/** A shell that takes long to run the line that starts its agent. 0.74.0 gives it two minutes, and the version after it four. */
+const unrunLine: Story[] = [
+  // What it has printed, and nothing more comes. It is looked at just before and after each limit.
+  ...Object.values(PRINTED).flatMap((printed): Story[] => [hooks, { activity: 'hooks' } as const].map((agent) => ({
+    agent, answers: runs(printed), steps: [spawn(ONE, PROGRAM), ...(printed ? [host(seen(ONE))] : []), wait(119_999), pending, look(), wait(2), pending, look(), wait(119_998), pending, look(), wait(2), pending, look(), wait(60_000), look()],
+  }))),
+  // The line runs late, and its agent comes up, says nothing, or is gone.
+  ...[40_000, 125_000, 150_000, 200_000, 239_999].flatMap((after): Story[] => [[upAndRunning(ONE)], [ran()], [ran(), ['answers', 'listProcesses', [SHELL_ONLY]]] as Step[]].map((end) => ({
+    agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(after), ...end, wait(1), look(), pending, call('mayRetryLaunch', ONE), wait(29_999), look(), wait(95_000), look(), pending],
+  }))),
+  // It ran and its output names the cause, or the shell ends while the line waits.
+  { agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(200_000), ['answers', 'getRawScrollback', [{ value: typedLine + NOT_FOUND }]], ran(), wait(6_000), look(), wait(60_000), look()] },
+  ...[60_000, 130_000, 239_000].map((after): Story => ({ agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(after), exit(ONE, 1, 1), wait(1_000), look(), wait(200_000), look()] })),
+  // It stops at a question only after two minutes, at a prompt that turns out to be busy, or prints while it is read.
+  { agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(135_000), ['answers', 'getRawScrollback', [{ value: PRINTED.question }]], host(seen(ONE)), wait(59_999), look(), wait(2), look(), pending, wait(60_000), look()] },
+  { agent: hooks, answers: runs(PRINTED.prompt), steps: [spawn(ONE, PROGRAM), wait(70_000), host(seen(ONE)), wait(50_001), look(), wait(5_000), upAndRunning(ONE), wait(130_000), look()] },
+  { agent: hooks, answers: { ...runs(PRINTED.prompt), getRawScrollback: [{ value: PRINTED.prompt, after: 3_000 }] }, steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(111_000), host(seen(ONE)), wait(20_000), look(), wait(70_000), look()] },
+  { agent: hooks, answers: { ...runs(PRINTED.prompt), getRawScrollback: [{ value: PRINTED.prompt, after: 3_000 }] }, steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(111_000), host(line(ONE)), wait(20_000), look(), wait(70_000), look()] },
+  // Its output cannot be read, once and ever, or its processes cannot.
+  ...[[{ fails: 'The terminal host is busy' }, { value: PRINTED.prompt }], [{ fails: 'timeout' as const }]].map((getRawScrollback): Story => ({ agent: hooks, answers: { ...runs(''), getRawScrollback }, steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(112_000), look(), wait(10_000), look(), wait(130_000), look()] })),
+  { agent: hooks, answers: { ...runs(PRINTED.echoed), listProcesses: [{ fails: 'The terminal host is busy' }] }, steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(130_000), look(), call('automatedKeysScreenBlocker', ONE), wait(120_000), look()] },
+  // The agent is up in a shell whose clear nobody recognized, under the shell or behind another program. No path, no proof.
+  ...[PROGRAM, {}].flatMap((program) => [WITH_AGENT, BEHIND_ANOTHER, IN_PROFILE, SHELL_ONLY].map((processes): Story => ({
+    agent: { activity: 'hooks' }, answers: runs(PRINTED.echoed, processes), steps: [spawn(ONE, program), host(seen(ONE)), wait(20_000), call('automatedKeysScreenBlocker', ONE), wait(105_000), look(), call('automatedKeysScreenBlocker', ONE), wait(120_000), look(), call('automatedKeysScreenBlocker', ONE)],
+  }))),
+  // The line runs while the processes are listed for the keys.
+  { agent: { activity: 'hooks' }, answers: { ...runs(PRINTED.echoed), listProcesses: [{ ...IN_PROFILE, after: 500 }] }, steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(20_000), call('automatedKeysScreenBlocker', ONE), wait(100), ran(), wait(1_000), call('automatedKeysScreenBlocker', ONE), wait(1_000)] },
+  // Its agent shows itself without that line: on the alternate screen, by its hooks, or by a stand-in of the app.
+  ...[host(alt(ONE)), host(stream(ONE, [{ type: 'session_start' }])), host(made), host({ type: 'agentSessionId', sessionId: ONE, capturedId: 'agent-9' })].flatMap((sign): Story[] => [hooks, { activity: 'hooks' } as const].map((agent) => ({ agent, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(126_000), look(), sign, look(), pending, wait(6_000), look(), wait(120_000), look()] }))),
+  // The profile prints early, which the app reads as the agent's first work. Nothing is ended for it, before its line ran and soon after.
+  ...[hooks, { activity: 'hooks' } as const].flatMap((agent) => [IN_PROFILE, SHELL_ONLY].map((processes): Story => ({
+    agent, answers: runs(PRINTED.banner, processes), steps: [spawn(ONE, PROGRAM), wait(5_000), host(seen(ONE)), wait(3_000), host(made), wait(22_001), look(), call('hasAgentLeft', ONE), wait(40_000), look(), ran(), wait(20_000), look(), upAndRunning(ONE), wait(10_000), look()],
+  }))),
+  // Somebody waits for the line: it runs, its session ends, leaves or is paused, or the wait is over.
+  ...[[ran()], [upAndRunning(ONE)], [exit(ONE, 1, 1)], [call('remove', ONE)], [call('suspend', ONE, {})], [host(alt(ONE))], [wait(240_000)]].map((end): Story => ({ agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), awaitsLine, wait(100_000), pending, ...end, wait(3_000), look()] })),
+  { agent: hooks, steps: [pending, awaitsLine, call('automatedKeysScreenBlocker', ONE), wait(1_000)] },
+  // It has no agent at all, or a message waits for the agent.
+  { answers: runs(PRINTED.echoed), steps: [spawn(ONE, { bare: true, agentName: undefined, agentSessionId: undefined, mintedAgentSessionId: undefined, openingPrompt: undefined }), host(seen(ONE)), pending, wait(130_000), call('automatedKeysScreenBlocker', ONE), look(), wait(120_000), look()] },
+  // Somebody finds it gone, ends it, or asks whether it may start once more.
+  ...[20_000, 125_000, 241_000].flatMap((after): Story[] => [call('hasAgentLeft', ONE), call('retireAgentlessSession', ONE), call('kill', ONE), call('parkFailedLaunch', ONE)].map((ask) => ({
+    agent: hooks, answers: runs(PRINTED.echoed, SHELL_ONLY), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(after), ask, wait(1_000), look(), call('mayRetryLaunch', ONE), wait(10_000), look()],
+  }))),
+  // On a host, whose processes nobody can see here: its line waits, it stops, or its link is down at the time of the look.
+  ...[PRINTED.echoed, PRINTED.prompt].map((printed): Story => ({ agent: hooks, answers: { spawn: [STARTED], getRawScrollback: [{ value: printed }] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE)), wait(119_999), look(), wait(2), look(), call('automatedKeysScreenBlocker', ONE), wait(60_000), look(), wait(60_000), look()] })),
+  { agent: hooks, answers: { spawn: [STARTED], getRawScrollback: [{ value: PRINTED.prompt }] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE)), wait(100_000), host(link(HOST, 'reconnecting')), wait(30_000), look(), wait(120_000), look()] },
+  // A Command Terminal, a Design agent, one that nobody took yet, and a resumed agent.
+  ...[terminal, { designAgentFor: TASKS[0], taskId: 'design-1' }, { hiddenUntilAdopted: true }, { resuming: true }].map((kind): Story => ({ agent: hooks, answers: runs(PRINTED.echoed, SHELL_ONLY), steps: [spawn(ONE, { ...PROGRAM, ...kind }), host(seen(ONE)), wait(125_000), look(), wait(120_000), look(), wait(60_000), look()] })),
+  // The session starts again while the looks at its first start go on.
+  { agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(100_000), exit(ONE, 1, 1), spawn(ONE, PROGRAM), host(seen(ONE)), wait(30_000), look(), wait(100_000), look(), wait(120_000), look()] },
+  // A question of the shell holds the activity as long as its line waits.
+  { agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE), stream(ONE, [{ type: 'prompt' }])), call('getActivityReason', ONE), wait(190_000), call('getActivityReason', ONE), look(), wait(60_000), call('getActivityReason', ONE), look()] },
+];
+
 const STILL_LIVE: Step = ['settler', { outcome: 'still_live', ranForMs: 5_000, liveSessionIds: ['session-8'] }];
 const DESIGN = { designAgentFor: TASKS[0], taskId: 'design-1' };
 /** Starts that are refused, that fail or that take a grid over, and agents on a host that go quiet. */
@@ -865,4 +927,4 @@ const lateIds: Story[] = [
   { agent: { ...hooks, givesId: 'hook' }, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...noId }), host(seen(ONE), line(ONE)), host({ type: 'agentSessionId', sessionId: ONE, capturedId: '../other' }), wait(10_000), look()] },
 ];
 
-export const STORIES = { files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, starts, windows };
+export const STORIES = { files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, unrunLine, starts, windows };

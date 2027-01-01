@@ -565,7 +565,7 @@ Two cases put an event into the activity log that no agent sent (`on_synthetic_e
 | `idle_stability_window_ms` | 400 | The wait before an idle is reported |
 | `is_development` | false | Whether terminal output is counted for the overlay |
 
-The engine asks its owner whether a session is held (`is_held`). It is while the link to its SSH host is down, because silence proves nothing then. A watchdog that comes due waits instead of forcing idle, and asks again every 5 s (`HELD_RECHECK_MS`). When the link is back, the time the silence counts from starts anew.
+The engine asks its owner whether a session is held (`is_held`). It is while its silence proves nothing. That is while the link to its SSH host is down, and while its shell has not run the line that starts the agent ([a slow start](../sessions/agent-absence-sweep.md)), whose wait outlasts the 180 s watchdog. A watchdog that comes due waits instead of forcing idle, and asks again every 5 s (`HELD_RECHECK_MS`). When the link is back, the time the silence counts from starts anew. After a slow start the line's own output does that.
 
 ### Global setting
 

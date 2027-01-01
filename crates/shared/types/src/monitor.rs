@@ -107,6 +107,10 @@ pub struct MonitorSessionRow {
     pub track: Option<MonitorRowTrack>,
     /// The agent has reported its model.
     pub model_reported: bool,
+    /// Its shell is slow to run the agent's command (`Session.startSlow`), so the card says it is
+    /// starting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_slow: Option<bool>,
     /// Why this row's start never reached an agent, for the card's footer.
     #[serde(deserialize_with = "required")]
     pub start_blocked_reason: Option<OrUnknown<StartBlockedReason>>,

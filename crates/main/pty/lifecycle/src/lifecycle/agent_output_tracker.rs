@@ -15,6 +15,10 @@ pub const AGENT_READY_CEILING_MS: u64 = 15_000;
 /// the typed line late and never loses it.
 pub const AGENT_START_CEILING_MS: f64 = 120_000.0;
 
+/// How long a launch may go without its shell running the typed line, unless the output shows that shell
+/// stopped. A line that runs at its end still gets its minute before the wait for the agent's session id is over.
+pub const UNRUN_LINE_CEILING_MS: f64 = 240_000.0;
+
 struct Watch {
     /// The shell's prompt or banner has arrived.
     shell_text_seen: bool,
@@ -56,7 +60,7 @@ impl AgentOutputTracker {
                 carry: String::new(),
                 started_at_ms: now_ms,
             });
-        if now_ms - watch.started_at_ms > AGENT_START_CEILING_MS {
+        if now_ms - watch.started_at_ms > UNRUN_LINE_CEILING_MS {
             self.finish(session_id);
             return false;
         }
@@ -115,7 +119,16 @@ mod tests {
 
     #[test]
     fn stories_match_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "agent-output") {
+        compare("agent-output");
+    }
+
+    #[test]
+    fn a_line_that_runs_within_four_minutes_still_starts_the_agents_output() {
+        compare("newer/agent-output-longer-wait");
+    }
+
+    fn compare(fixture: &str) {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {
             let mut tracker = AgentOutputTracker::default();
             let mut now_ms = 0.0;
             let mut story = Vec::new();

@@ -78,7 +78,7 @@ fn row(fields: &Value) -> ManagedSession {
 
 #[test]
 fn a_row_is_shown_as_the_original_shows_it() {
-    for case in load("to-session") {
+    for case in load("newer/to-session") {
         case.assert_returns(&row(&case.argument(0)).to_session());
     }
 }

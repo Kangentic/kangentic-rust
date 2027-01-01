@@ -10,6 +10,7 @@ import {
   reportPreflightFailure, reportPtyPortFailure, reportSessionIdCaptureOutcome, reportSessionLaunchFailure, reportStalledStart, resetLaunchReports, shellLabelOf, stoppedBeforeShellsUsualLine,
   type LaunchEndedBy, type LaunchOutputReader, type LaunchRetryOutcome, type LaunchStage, type LaunchStep,
 } from '../../../../../../src/main/pty/agent-launch-report';
+import * as launchReport from '../../../../../../src/main/pty/agent-launch-report';
 import { reportUnrecognizedHistoryView, resetHistoryViewReports } from '../../../../../../src/main/pty/history-view-report';
 import { PtyHostExitedError, PtyHostTimeoutError, noteTimeoutFacts, type PtyHostLateAnswer } from '../../../../../../src/main/pty/host/pty-host-request-errors';
 import { networkStateIfKnown, networkStateNow, resetNetworkState } from '../../../../../../src/main/pty/launch-network-state';
@@ -21,6 +22,7 @@ import { UserConfigurationError } from '../../../../../../src/shared/error-repor
 import type { LaunchStartPath, SessionIdHookLoadEvidence, SessionIdLoginEvidence, SessionIdStoreEvidence } from '../../../../../../src/shared/types';
 import { START, aroundSteps, randomOf, rest, scene, type Random } from './app';
 import { agentOf, type Agent } from './outputs';
+import { casesAt, casesBesides } from './places';
 
 type Row = Partial<Omit<ManagedSession, 'agentParser'>> & { agentParser?: Agent };
 type Step = [string, ...unknown[]];
@@ -146,6 +148,8 @@ const launchStory = (rows: Record<string, Row>, steps: Step[], _files: Record<st
         launcherTag(row), placeTagOf(row), hasAgentRunEvidence(row), hasAgentOwnRunEvidence(row), launchNeverStarted(row), exitFactTags(row), { ...hookTrustTagsOf(row), ...folderTrustTagsOf(row) }, row.launchFailureNoted === true,
       ];
     },
+    // Which signs of its agent a launch still owes. 0.74.0 does not ask so.
+    owes: (id: string) => ['launchShowedNoAgent', 'launchOwesAgentSign', 'typedLineUnseen'].map((name) => (launchReport as unknown as Record<string, (row: ManagedSession) => boolean>)[name](session[id])),
     classified: (id: string, text: string) => { const { outputClass, readTags } = classifiedOutputOf(session[id], text); return [outputClass, readTags]; },
     launch: (id: string, stage: LaunchStage, read: Read, more: { extraTags?: Record<string, string>; onlyWhenIdentified?: boolean; agentProcess?: [string, number?]; unwatched?: boolean } = {}) => {
       const { agentProcess, ...rest } = more;
@@ -525,9 +529,32 @@ const files = (_rows: unknown, _steps: unknown, disk: Record<string, string>) =>
 
 const classes = ['other', 'not_read', 'unreadable', 'startup_screen', 'login_required', 'bad_configuration', 'line_too_long', 'command_not_found'] as const;
 
+const stories = { call: launchStory, files, platform: 'linux' as const, inputs: [...madeStories, ...randomStories(240, 1, false)] };
+const storiesOnWindows = { call: launchStory, files, platform: 'win32' as const, inputs: [...windowsStories, ...randomStories(240, 1_000, true)] };
+
+/** The report of a launch that never started also says how long it was waited on. */
+const LONGER_WAIT = [0, 1, 144, 162, 186, 234, 297, 315];
+const LONGER_WAIT_ON_WINDOWS = [45, 111, 123, 150, 225];
+
+const signs: Row[] = [{}, { agentOutputAt: at(1_000) }, { agentHookObservedAt: at(2_000) }, { agentOutputAt: at(1_000), agentHookObservedAt: at(2_000) }, { agentStartObservedAt: at(2_000) }, { altScreenEnteredAt: at(2_000) }, { agentOwnEventAt: at(2_000) }, { agentRanAt: at(2_000) }];
+const typedLine = 'Clear-Host; claude "the prompt of a task"';
+const waitedStories: Story[] = [
+  ...[119_999, 120_000, 149_999, 150_000, 179_999, 180_000, 239_999, 240_000].map((waited): Story => [{ a: claude }, [['wait', waited], ['launch', 'a', 'never_started', null]], {}]),
+  [{ a: { ...claude, startedAt: 'nonsense' } }, [['launch', 'a', 'never_started', null]], {}],
+  [{ a: claude }, [['wait', 150_000], ['launch', 'a', 'shell_exit', null]], {}],
+  // The last row is known as the typed line by the text that was typed.
+  ...[typedLine, undefined].map((typedLineEcho): Story => [{ a: { ...claude, shell: 'pwsh', typedLineEcho } as Row }, [['launch', 'a', 'never_started', { text: 'PS C:\\dev> Clear-Host; claude\r\n"the prompt of a task"' }]], {}]),
+  ...[true, false].map((reportsAgentStart): Story => [Object.fromEntries(signs.map((sign, index) => [`r${index}`, { ...claude, ...sign, reportsAgentStart }])), signs.map((_, index): Step => ['owes', `r${index}`]), {}]),
+];
+
+export const longerWait = {
+  'launch-stories': { ...stories, inputs: [...casesAt(stories, LONGER_WAIT).inputs, ...waitedStories] },
+  'launch-stories-windows': casesAt(storiesOnWindows, LONGER_WAIT_ON_WINDOWS),
+};
+
 export const recordings = {
-  'launch-stories': { call: launchStory, files, platform: 'linux' as const, inputs: [...madeStories, ...randomStories(240, 1, false)] },
-  'launch-stories-windows': { call: launchStory, files, platform: 'win32' as const, inputs: [...windowsStories, ...randomStories(240, 1_000, true)] },
+  'launch-stories': casesBesides(stories, LONGER_WAIT),
+  'launch-stories-windows': casesBesides(storiesOnWindows, LONGER_WAIT_ON_WINDOWS),
   'launch-preflight': { call: launchStory, files, platform: 'linux' as const, inputs: preflightStories },
   'launch-network': { call: launchStory, files, platform: 'linux' as const, inputs: networkStories },
   'launch-words': {

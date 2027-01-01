@@ -136,6 +136,10 @@ pub struct Session {
     /// Artifacts button says it waits.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub start_stalled: Option<bool>,
+    /// A start has waited two minutes, and its shell has still not run the agent's command. The card
+    /// then says the agent is starting, even where the model's name is already known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_slow: Option<bool>,
     /// The agent a Design agent's session runs, which Settings may have changed since.
     #[serde(
         default,

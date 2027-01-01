@@ -535,21 +535,29 @@ impl DesignAgents {
             .until_ended(sessions.await_agent_ready(session_id, waits.agent_ready))
             .await?;
         self.check_resume(plan, session_id, abort).await?;
-        let input = sessions.await_input_ready(session_id, waits.opening_input);
-        let is_at_input = abort.until_ended(input).await?;
-        self.check_resume(plan, session_id, abort).await?;
-        if is_at_input {
-            abort
-                .until_ended(sessions.await_startup_drawn(session_id))
-                .await?;
-        }
+        let mut is_at_input = self.reach_input(plan, session_id, abort).await?;
         if has_exited() {
             return Err(exited_as_it_started().into());
         }
-        if abort
+        // A slow shell that has not run the line yet looks like one whose agent is gone. Its agent starts once the
+        // line runs, during this look or after it, so all of it is asked again then.
+        let was_pending = sessions.is_launch_line_pending(session_id);
+        let mut has_left = abort
             .until_ended(sessions.has_agent_left(session_id))
-            .await?
+            .await?;
+        let may_run_late =
+            was_pending && (has_left || !sessions.is_launch_line_pending(session_id));
+        if may_run_late
+            && abort
+                .until_ended(sessions.await_late_launch_line(session_id))
+                .await?
         {
+            is_at_input = self.reach_input(plan, session_id, abort).await?;
+            has_left = abort
+                .until_ended(sessions.has_agent_left(session_id))
+                .await?;
+        }
+        if has_left {
             return Err(match plan.resumed {
                 Some(_) => plan.resume_failed(DesignAgentResumeCause::Exited),
                 None => exited_as_it_started().into(),
@@ -569,6 +577,24 @@ impl DesignAgents {
             }
         }
         Ok(())
+    }
+
+    /// `reachInput()`: whether the agent shows its input box.
+    async fn reach_input(
+        &self,
+        plan: &Plan,
+        session_id: &str,
+        abort: &Abort,
+    ) -> Result<bool, LaunchError> {
+        let sessions = &self.parts.sessions;
+        let input = sessions.await_input_ready(session_id, self.parts.waits.opening_input);
+        let is_at_input = abort.until_ended(input).await?;
+        self.check_resume(plan, session_id, abort).await?;
+        if is_at_input {
+            let drawn = sessions.await_startup_drawn(session_id);
+            abort.until_ended(drawn).await?;
+        }
+        Ok(is_at_input)
     }
 
     /// `failResume()`: fails when the agent could not go on in its conversation.
