@@ -46,6 +46,13 @@ pub trait WorkflowCalls {
         label: &'a str,
     ) -> LocalBoxFuture<'a, Result<(), CommandError>>;
 
+    /// `describeAutomationAgentForReply`: what to tell the user when no agent can judge the steps in these projects.
+    /// Empty when one can.
+    fn automation_agent_for_reply<'a>(
+        &'a self,
+        project_ids: &'a [String],
+    ) -> LocalBoxFuture<'a, Result<String, CommandError>>;
+
     /// `savePlan`
     fn save_plan(
         &self,
@@ -184,6 +191,13 @@ impl WorkflowCalls for Workflows {
         label: &'a str,
     ) -> LocalBoxFuture<'a, Result<(), CommandError>> {
         Box::pin(async move { Ok(self.check_planned_model(home, task, label).await?) })
+    }
+
+    fn automation_agent_for_reply<'a>(
+        &'a self,
+        project_ids: &'a [String],
+    ) -> LocalBoxFuture<'a, Result<String, CommandError>> {
+        Box::pin(async move { Ok(self.automation_agent_for_reply(project_ids).await?) })
     }
 
     fn save_plan(

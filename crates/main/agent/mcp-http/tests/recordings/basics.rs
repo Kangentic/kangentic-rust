@@ -27,7 +27,7 @@ use kangentic_agent_mcp_http::request::tool_call_logging::{
 };
 use kangentic_agent_mcp_http::request::workflow_agent_scope::workflow_agent_may_use;
 use kangentic_agent_mcp_http::server_instructions::{
-    BrowserInstructions, build_server_instructions,
+    BrowserInstructions, ServerInstructionsOptions, build_server_instructions,
 };
 use kangentic_agent_mcp_http::tools::answer_searches::{
     AnswerSearchEvent, AnswerSearches, search_doc_keys,
@@ -623,7 +623,7 @@ fn pane(recorded: &Value) -> BrowserPaneStatus {
 
 #[test]
 fn tells_the_agent_about_the_server() {
-    for case in cases("server-instructions") {
+    for case in cases("newer/server-instructions") {
         let projects = World::new(case.argument(0))
             .resolver
             .list_projects()
@@ -643,12 +643,33 @@ fn tells_the_agent_about_the_server() {
                 .and_then(|browser| browser["owner"].as_str()),
             panes,
         });
-        case.assert_returns(&build_server_instructions(
-            &projects,
+        let options = ServerInstructionsOptions {
             browser,
-            case.argument::<DesignRole>(2),
-        ));
+            design_role: case.argument::<DesignRole>(2),
+            can_start_workflows: case.argument(3),
+        };
+        case.assert_returns(&build_server_instructions(&projects, options));
     }
+}
+
+/// An agent of Claude keeps 2048 characters, so what it has to know comes before that.
+#[test]
+fn names_the_tool_that_saves_a_workflow_before_the_list_of_projects() {
+    let projects = World::new(json!({})).resolver.list_projects().unwrap();
+    let text = |can_start_workflows| {
+        let options = ServerInstructionsOptions {
+            browser: None,
+            design_role: DesignRole::Unset,
+            can_start_workflows,
+        };
+        build_server_instructions(&projects, options)
+    };
+    let everyone = text(true);
+    let line = everyone.find("WORKFLOWS: ").unwrap();
+    assert!(everyone[line..].contains("kangentic_start_workflow once they ask to start"));
+    assert!(line < everyone.find("Registered projects").unwrap());
+    // The agent that plans one workflow has no tool to start it.
+    assert!(!text(false).contains("kangentic_start_workflow"));
 }
 
 #[tokio::test]

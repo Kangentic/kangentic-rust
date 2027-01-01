@@ -88,6 +88,13 @@ pub struct ConditionGap {
 
 /// The Automation agent, which judges prose: `checkAutomationConditions`, with the project's `conditionCheckDeps`.
 pub trait Judge {
+    /// `automationAgentGap`: what keeps the steps of a project from being judged, or `None` when an agent is ready.
+    /// It starts no agent.
+    fn gap<'a>(
+        &'a self,
+        project_path: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, Option<ConditionGapCause>>;
+
     fn check<'a>(
         &'a self,
         questions: StepQuestions<'a>,

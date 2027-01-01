@@ -333,6 +333,9 @@ pub trait Deliveries {
 
 /// Who hears what a workflow did.
 pub trait Notices {
+    /// `trackFeatureUsed('workflow')`: a workflow started, from the page or by an agent.
+    fn workflow_started(&self);
+
     /// `boardEvents.emitBoardChanged` with the change `task-updated` and no ids.
     ///
     /// # Errors

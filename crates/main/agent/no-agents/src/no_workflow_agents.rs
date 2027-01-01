@@ -197,6 +197,13 @@ impl Deliveries for NoTurns {
 }
 
 impl Judge for NoTurns {
+    fn gap<'a>(
+        &'a self,
+        _project_path: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, Option<ConditionGapCause>> {
+        soon(Some(ConditionGapCause::Unavailable))
+    }
+
     fn check<'a>(
         &'a self,
         _questions: StepQuestions<'a>,

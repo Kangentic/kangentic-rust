@@ -19,15 +19,15 @@ fn message(method: &str, params: &Value) -> String {
     json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string()
 }
 
-/// An answer as the recorder keeps it.
-fn short(answer: &Answer) -> Value {
+/// An answer as the recorder keeps it. `words` is what it keeps of the instructions.
+fn short(answer: &Answer, words: fn(&Value) -> Value) -> Value {
     if answer.body.is_empty() {
         return json!({ "status": answer.status });
     }
     let body: Value = serde_json::from_str(&answer.body).unwrap();
     let result = &body["result"];
     if let Some(instructions) = result.get("instructions") {
-        return json!({ "status": answer.status, "instructions": instructions });
+        return json!({ "status": answer.status, "instructions": words(instructions) });
     }
     let Some(tools) = result["tools"].as_array() else {
         return json!({ "status": answer.status, "result": result });
@@ -40,7 +40,16 @@ fn short(answer: &Answer) -> Value {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn each_caller_gets_what_the_original_gives_it() {
-    for case in load(env!("CARGO_MANIFEST_DIR"), "server-callers") {
+    plays("server-callers", |_| json!("told")).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_caller_is_told_about_the_tools_it_has() {
+    plays("newer/server-instructions-of-callers", Value::clone).await;
+}
+
+async fn plays(recording: &str, words: fn(&Value) -> Value) {
+    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         let scene: Value = case.argument(0);
         let served = Served::start(&scene).await;
         let mut answers = Vec::new();
@@ -57,6 +66,7 @@ async fn each_caller_gets_what_the_original_gives_it() {
                     &served
                         .post(post[0].as_str().unwrap(), &body.to_string())
                         .await,
+                    words,
                 );
             }
             let mut log = served.log.take();

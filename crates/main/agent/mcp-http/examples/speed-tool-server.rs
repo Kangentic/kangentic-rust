@@ -46,7 +46,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::server_instructions::{
-    BrowserInstructions, build_server_instructions,
+    BrowserInstructions, ServerInstructionsOptions, build_server_instructions,
 };
 use kangentic_agent_mcp_http::tools::artifact_tools::ArtifactTools;
 use kangentic_agent_mcp_http::tools::browser_tools::BrowserTools;
@@ -119,7 +119,12 @@ impl ToolHost for Host {
             panes: &[],
         };
         let projects = resolver.list_projects().unwrap();
-        let instructions = build_server_instructions(&projects, Some(pane), DesignRole::Unset);
+        let options = ServerInstructionsOptions {
+            browser: Some(pane),
+            design_role: DesignRole::Unset,
+            can_start_workflows: true,
+        };
+        let instructions = build_server_instructions(&projects, options);
         let mut tools = Toolbox::new(
             instructions,
             Arc::clone(&world.reports),

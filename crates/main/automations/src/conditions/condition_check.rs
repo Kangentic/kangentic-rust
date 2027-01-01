@@ -13,7 +13,8 @@ use serde::Serialize;
 use tokio::sync::oneshot;
 
 use crate::automation_agent::{
-    AutomationAgent, AutomationAgentGapCause, AutomationAgentJob, ResolvedAutomationAgent,
+    AutomationAgent, AutomationAgentGap, AutomationAgentGapCause, AutomationAgentJob,
+    ResolvedAutomationAgent,
 };
 use crate::background_calls::BackgroundCallMeta;
 use crate::conditions::condition_prompt::{
@@ -198,10 +199,9 @@ impl ConditionChecks {
         }
     }
 
-    /// `automationAgentUnavailableReason`: why no condition can be checked with these settings.
-    pub async fn unavailable_reason(&self, config: &AppConfig) -> Option<String> {
-        let agent = self.agent.resolve(config, AutomationAgentJob::Check).await;
-        agent.err().map(|gap| gap.reason)
+    /// What keeps a condition from being checked with these settings, or `None` when an agent is ready.
+    pub async fn gap(&self, config: &AppConfig) -> Option<AutomationAgentGap> {
+        self.agent.gap(config, AutomationAgentJob::Check).await
     }
 
     /// `checkAutomationConditions`. A reply that leaves some out is asked for those once more. The agent's run

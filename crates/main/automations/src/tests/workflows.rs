@@ -405,3 +405,41 @@ fn a_judge_says_whether_there_is_an_agent_or_it_failed() {
     assert_eq!(gap.cause, ConditionGapCause::Failed);
     assert!(gap.reason.ends_with("It fell over") && gap.call_id.is_some());
 }
+
+#[test]
+fn a_judge_says_what_is_missing_with_the_settings_of_the_project() {
+    let missing = json!({ "agents": [], "automation": { "agent": "fake" } });
+    let broken = json!({ "agents": [{ "detect": ["fails"] }] });
+    for (world, project_path, asked, cause) in [
+        (json!({}), Some("/repo"), json!("/repo"), None),
+        (
+            missing,
+            None,
+            Value::Null,
+            Some(ConditionGapCause::Unavailable),
+        ),
+        (
+            broken,
+            Some(""),
+            Value::Null,
+            Some(ConditionGapCause::Failed),
+        ),
+    ] {
+        let bench = Bench::new();
+        let agents = agent::app(&bench, serde_json::from_value(world).unwrap());
+        let judge = StepJudge {
+            checks: agents.checks.clone(),
+            settings: Rc::new(ProjectSettings(bench.clone(), agents.config.clone())),
+        };
+        let seen = Seen::default();
+        let outcome = Rc::clone(&seen);
+        bench.spawn(Box::pin(async move {
+            *outcome.borrow_mut() = Some(judge.gap(project_path).await);
+        }));
+        bench.settle();
+        assert_eq!(seen.take().unwrap(), cause);
+        let events = bench.events();
+        assert_eq!(events[0], json!(["settings", asked]));
+        assert!(!events.iter().any(|event| event[0] == "ask"), "{events:?}");
+    }
+}

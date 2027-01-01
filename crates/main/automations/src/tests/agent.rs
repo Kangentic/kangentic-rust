@@ -402,7 +402,10 @@ impl TestApp {
                 })
             }
             "unavailable" => {
-                Answer::later(async move { Ok(json!(checks.unavailable_reason(&config).await)) })
+                // The app no longer has this function. Its answer is the gap of a check, and the recording holds that.
+                Answer::later(
+                    async move { Ok(json!(checks.gap(&config).await.map(|gap| gap.reason))) },
+                )
             }
             "name" => {
                 let (prompt, call): (String, Value) = (values.get(0), values.get(1));
@@ -581,4 +584,40 @@ fn a_check_that_is_called_off_while_its_agent_is_looked_for_asks_nothing() {
     );
     let events = bench.events();
     assert!(!events.iter().any(|event| event[0] == "ask"), "{events:?}");
+}
+
+/// A reply about a workflow asks only what is missing, which starts no agent. Kept as the answer for the next step, it
+/// would judge that step without an effort for five minutes.
+#[test]
+fn asking_what_is_missing_leaves_the_effort_levels_to_the_next_run() {
+    use futures_util::FutureExt as _;
+    let bench = Bench::new();
+    let world = World {
+        agents: vec![FakeAgent {
+            capabilities: Some(json!({ "model": false, "effort": true, "defaultEffort": "low" })),
+            discover: Some([json!({ "effortLevels": ["low", "high"] })].into()),
+            ..FakeAgent::default()
+        }],
+        ..World::default()
+    };
+    let app = app(&bench, world);
+    let gap = || {
+        let gap = app.agent.gap(&app.config, AutomationAgentJob::Check);
+        gap.now_or_never().expect("nothing to wait for")
+    };
+    let started = || {
+        let events = bench.events();
+        let started = events.iter().filter(|event| event[0] != "elapsed");
+        started.map(|event| event[0].clone()).collect::<Vec<_>>()
+    };
+    assert!(gap().is_none());
+    assert_eq!(started(), ["detect"]);
+
+    let resolving = app.agent.resolve(&app.config, AutomationAgentJob::Check);
+    let agent = resolving.now_or_never().expect("nothing to wait for");
+    assert_eq!(agent.ok().unwrap().effort.as_deref(), Some("low"));
+    assert_eq!(started(), ["detect", "discover"]);
+
+    assert!(gap().is_none());
+    assert!(started().is_empty());
 }

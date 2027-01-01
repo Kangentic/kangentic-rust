@@ -214,6 +214,20 @@ impl WorkflowCalls for World {
         })
     }
 
+    /// The recordings are of 0.74.0, which does not ask. So only a world that answers it writes it down.
+    fn automation_agent_for_reply<'a>(
+        &'a self,
+        project_ids: &'a [String],
+    ) -> LocalBoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let answer = self.said_to("automation-agent")?;
+            if !answer.is_null() {
+                self.note(json!(["automation-agent", project_ids]));
+            }
+            Ok(answer.as_str().unwrap_or_default().to_owned())
+        })
+    }
+
     fn save_plan(&self, home: &str, workflow_id: &str, input: &PlanInput) -> Result<Workflow> {
         let saved = self.flow("save", json!(["save", home, workflow_id, plan(input)]))?;
         Ok(self.workflow_now(workflow_id, &saved))

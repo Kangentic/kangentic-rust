@@ -348,12 +348,21 @@ fn a_start_asks_for_the_tasks_it_resets() {
         assert_eq!(resets.len(), 1);
         assert_eq!(resets[0].task_id, first.id);
 
+        // Only a start that went through is counted, and once.
+        let counted = || {
+            let asked = boards.asked();
+            asked
+                .iter()
+                .filter(|line| *line == "counted a start")
+                .count()
+        };
         assert!(calls.start("a", &id, &[]).await.is_err());
-        boards.asked();
+        assert_eq!(counted(), 0);
         calls
             .start("a", &id, std::slice::from_ref(&first.id))
             .await
             .unwrap();
+        assert_eq!(counted(), 1);
         assert_eq!(
             boards.task("a", "Add the button").swimlane_id,
             boards.column_id("a", "To Do")

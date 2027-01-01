@@ -11,8 +11,8 @@ use kangentic_agent_common::agent::prompt::agent_reply::AgentReply;
 use kangentic_db_repositories::AutomationRunRepository;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
-    ActivityState, AutoCommandMode, AutomationTrigger, ColumnAutomation, SessionResumer, Swimlane,
-    Task,
+    ActivityState, AppConfig, AutoCommandMode, AutomationTrigger, ColumnAutomation, SessionResumer,
+    Swimlane, Task,
 };
 use kangentic_workflows::agent::agent_app::Settings;
 use kangentic_workflows::app::{AutomationRules, Deliveries};
@@ -28,6 +28,7 @@ use kangentic_workflows::{
 use tokio_util::sync::CancellationToken;
 
 use crate::app::Failure;
+use crate::automation_agent::AutomationAgentGapCause;
 use crate::conditions::condition_check::{
     ConditionCheckCall, ConditionCheckGapCause, ConditionCheckJob, ConditionCheckLimits,
     ConditionChecks,
@@ -257,17 +258,37 @@ pub struct StepJudge {
     pub settings: Rc<dyn Settings>,
 }
 
+impl StepJudge {
+    /// The settings of the project in this folder, and the app's own without one.
+    fn config(&self, project_path: Option<&str>) -> Rc<AppConfig> {
+        match project_path.filter(|path| !path.is_empty()) {
+            Some(path) => self.settings.effective(path),
+            None => self.settings.global(),
+        }
+    }
+}
+
 impl Judge for StepJudge {
+    fn gap<'a>(
+        &'a self,
+        project_path: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, Option<ConditionGapCause>> {
+        let config = self.config(project_path);
+        Box::pin(async move {
+            let gap = self.checks.gap(&config).await?;
+            Some(match gap.cause {
+                AutomationAgentGapCause::Unavailable => ConditionGapCause::Unavailable,
+                AutomationAgentGapCause::Failed => ConditionGapCause::Failed,
+            })
+        })
+    }
+
     fn check<'a>(
         &'a self,
         questions: StepQuestions<'a>,
         signal: &'a CancellationToken,
     ) -> LocalBoxFuture<'a, Result<StepAnswers, ConditionGap>> {
-        let project_path = questions.project_path.filter(|path| !path.is_empty());
-        let config = project_path.map_or_else(
-            || self.settings.global(),
-            |path| self.settings.effective(path),
-        );
+        let config = self.config(questions.project_path);
         let rows = questions.rows.iter().map(|row| ConditionPromptRow {
             automation_id: row.automation_id.clone(),
             name: row.name.clone(),

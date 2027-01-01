@@ -25,6 +25,7 @@ use kangentic_agent_mcp_http::tools::spawn_override_validation::{
     SpawnOverrides, validate_spawn_overrides,
 };
 use kangentic_analytics::analytics::handled_report::is_expected_failure;
+use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
 use kangentic_automations::app::Reports as _;
 use kangentic_automations::workflows::RowRules;
 use kangentic_automations::{ChokepointReports, StoppedMarks};
@@ -260,7 +261,7 @@ impl WorkflowSide {
             databases: Rc::new(shared.projects.clone()),
             sessions: Rc::clone(&shared.agents.of_workflows),
             deliveries: parts.deliveries,
-            notices: Rc::new(NoticesToWindows::new(desk, shared)),
+            notices: Rc::new(NoticesToWindows::new(desk, shared, &git.usage_of_parts)),
             automation_rules: Rc::new(RowRules),
             board_profiles: rules.clone(),
             agents: known.clone(),
@@ -358,8 +359,10 @@ impl Reports for EngineReports {
     }
 }
 
-/// Who hears what a workflow did: the windows, the desktop, the phones, and whoever follows the boards.
+/// Who hears what a workflow did: the windows, the desktop, the phones, whoever follows the boards, and the count of
+/// what is used.
 struct NoticesToWindows {
+    usage: Arc<UsageAnalytics>,
     pushes: Pushes,
     board: BoardBus,
     announcer: TaskWriteAnnouncer,
@@ -369,8 +372,9 @@ struct NoticesToWindows {
 }
 
 impl NoticesToWindows {
-    fn new(desk: &Desk, shared: &Shared) -> Self {
+    fn new(desk: &Desk, shared: &Shared, usage: &Arc<UsageAnalytics>) -> Self {
         Self {
+            usage: Arc::clone(usage),
             pushes: desk.pushes.clone(),
             board: shared.board.clone(),
             announcer: shared.announcer(),
@@ -386,6 +390,10 @@ impl NoticesToWindows {
 }
 
 impl Notices for NoticesToWindows {
+    fn workflow_started(&self) {
+        self.usage.track_feature_used(AnalyticsFeature::Workflow);
+    }
+
     fn board_changed(&self, project_id: &str) -> Result<()> {
         let change = TaskBoardChange {
             change: BoardChange::TaskUpdated,
@@ -593,6 +601,8 @@ pub mod tests {
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_analytics::analytics::caught::Caught;
     use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+    use kangentic_analytics::analytics::umami::UmamiProps;
+    use kangentic_analytics::analytics::usage::UsageEvents;
     use kangentic_automations::app::{StoppedTasks, TaskStop};
     use kangentic_db_repositories::{AutomationRunRepository, WorkflowTask};
     use kangentic_run_guard::RunGuard;
@@ -603,10 +613,35 @@ pub mod tests {
     use super::*;
     use crate::agent::agent_parts::AgentParts;
     use crate::artifacts::design_app::gone::gone;
+    use crate::git::NoUsage;
     use crate::shared::Facts;
     use crate::tests::pushes_heard::heard;
     use kangentic_agent_no_agents::no_agents::NoAgents;
     use kangentic_window::desktop::PageNumbers;
+
+    /// Keeps what is counted, which the core itself drops.
+    #[derive(Default)]
+    struct Counted(Mutex<Vec<String>>);
+
+    impl UsageEvents for Counted {
+        fn track_event(&self, name: &str, props: Option<UmamiProps>) {
+            let line = format!("{name} {}", json!(props));
+            self.0.lock().unwrap().push(line);
+        }
+
+        fn client_id(&self) -> Option<String> {
+            None
+        }
+    }
+
+    fn counting(counted: &Arc<Counted>) -> Arc<UsageAnalytics> {
+        Arc::new(UsageAnalytics::new(
+            counted.clone(),
+            Arc::new(kangentic_analytics::outside::SystemClock),
+            Arc::new(kangentic_analytics::outside::SystemFiles),
+            Box::new(NoUsage),
+        ))
+    }
 
     #[derive(Default)]
     struct Marks(RefCell<Vec<(String, Option<TaskStop>)>>);
@@ -633,7 +668,7 @@ pub mod tests {
         let (shared, notices) = LocalSet::new()
             .run_until(async {
                 let shared = Shared::new(&desk, PageNumbers::default(), parts);
-                let notices = NoticesToWindows::new(&desk, &shared);
+                let notices = NoticesToWindows::new(&desk, &shared, &counting(&Arc::default()));
                 (shared, notices)
             })
             .await;
@@ -672,7 +707,11 @@ pub mod tests {
     #[tokio::test]
     async fn the_windows_and_the_board_hear_what_a_workflow_did() {
         let gone = gone().await;
-        let notices = NoticesToWindows::new(&gone.desk, &gone.shared);
+        let counted = Arc::<Counted>::default();
+        let notices = NoticesToWindows::new(&gone.desk, &gone.shared, &counting(&counted));
+        notices.workflow_started();
+        let used = r#"feature_used {"feature":"workflow"}"#;
+        assert_eq!(*counted.0.lock().unwrap(), [used]);
         let completed = json!({
             "workflowId": "w", "title": "Paint", "taskCount": 2, "projectId": "p",
         });

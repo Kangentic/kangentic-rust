@@ -22,7 +22,7 @@ use kangentic_agent_mcp_http::request::tool_call_logging::{
     ToolArgumentNotices, log_mcp_tool_arguments,
 };
 use kangentic_agent_mcp_http::server_instructions::{
-    BrowserInstructions, build_server_instructions,
+    BrowserInstructions, ServerInstructionsOptions, build_server_instructions,
 };
 use kangentic_agent_mcp_http::tools::artifact_tools::{self, ArtifactTools};
 use kangentic_agent_mcp_http::tools::browser_capture_file::{
@@ -252,8 +252,14 @@ impl ToolsOfCaller {
         workflow_id: &str,
         notices: &Arc<ToolArgumentNotices>,
     ) -> Result<Toolbox, ToolError> {
-        let instructions =
-            build_server_instructions(&resolver.list_projects()?, None, DesignRole::Unset);
+        let instructions = build_server_instructions(
+            &resolver.list_projects()?,
+            ServerInstructionsOptions {
+                browser: None,
+                design_role: DesignRole::Unset,
+                can_start_workflows: false,
+            },
+        );
         let instructions = format!("{instructions}\n\n{PLANNING_INSTRUCTIONS}");
         let reports = Arc::clone(&self.parts.reports);
         let mut tools = Toolbox::for_workflow_agent(instructions, reports, workflow_id);
@@ -302,11 +308,14 @@ impl ToolsOfCaller {
         let panes = (browser.config)().enabled.then(|| browser.registry.list());
         let instructions = build_server_instructions(
             &resolver.list_projects()?,
-            panes.as_deref().map(|panes| BrowserInstructions {
-                owner: owner.as_deref(),
-                panes,
-            }),
-            design_role,
+            ServerInstructionsOptions {
+                browser: panes.as_deref().map(|panes| BrowserInstructions {
+                    owner: owner.as_deref(),
+                    panes,
+                }),
+                design_role,
+                can_start_workflows: true,
+            },
         );
         let captures = self.captures_of(resolver, request, running.as_ref());
 

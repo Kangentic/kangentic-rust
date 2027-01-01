@@ -55,7 +55,7 @@ import {
   resolveUmamiUrl,
 } from '../../../../src/main/analytics/umami';
 import {
-  ANALYTICS_FEATURES,
+  type ANALYTICS_FEATURES,
   ONBOARDING_MILESTONES,
   bucketTaskCount,
   claimArtifactDomainReport,
@@ -289,7 +289,7 @@ const analyticsRecordings = {
     call: () => ({
       heartbeat: HEARTBEAT_INTERVAL_MS, stringLength: MAX_ANALYTICS_STRING_LENGTH, clientIdLength: CLIENT_ID_LENGTH, reloadArm: WINDOW_RELOAD_ARM_MS,
       checkpoint: RUN_UPTIME_CHECKPOINT_INTERVAL_MS, website: UMAMI_DESKTOP_WEBSITE_ID, url: UMAMI_DEFAULT_URL, host: UMAMI_DESKTOP_HOSTNAME, queue: UMAMI_QUEUE_LIMIT,
-      features: ANALYTICS_FEATURES, milestones: ONBOARDING_MILESTONES,
+      milestones: ONBOARDING_MILESTONES,
     }),
     inputs: [[]],
   },

@@ -19,7 +19,7 @@ interface Session {
   reports?: boolean;
 }
 
-interface Scene {
+export interface Scene {
   /** Missing while the app starts. */
   sessions?: Record<string, Session>;
   /** The project has a Design agent. */
@@ -74,15 +74,16 @@ function ask(token: string, address: string, message: Message): Promise<Written>
 }
 
 /** Tools are compared by name, and in full where the caller changes their words. `agent-mcp-http` compares the rest. */
-function short({ status, body }: Written): unknown {
+function short({ status, body }: Written, words: (instructions: string) => unknown): unknown {
   if (!body) return { status };
   const { result } = JSON.parse(body) as { result: { instructions?: string; tools?: { name: string }[] } };
-  if (result.instructions !== undefined) return { status, instructions: result.instructions };
+  // fixtures/newer has the words, which are newer than 0.74.0.
+  if (result.instructions !== undefined) return { status, instructions: words(result.instructions) };
   if (!result.tools) return { status, result };
   return { status, names: result.tools.map(({ name }) => name), tools: result.tools.filter(({ name }) => TOOLS_OF_A_ROLE.includes(name)) };
 }
 
-async function served({ sessions, design, noBrowser, panes = [], world = {}, posts }: Scene): Promise<unknown> {
+export async function served({ sessions, design, noBrowser, panes = [], world = {}, posts }: Scene, words: (instructions: string) => unknown): Promise<unknown> {
   const { resolver, log } = open(world);
   const refuse = async (): Promise<never> => { throw new Error('no case gets here'); };
   const sessionManager = Object.assign(new EventEmitter(), {
@@ -129,7 +130,7 @@ async function served({ sessions, design, noBrowser, panes = [], world = {}, pos
     for (const [address, message, times = 1] of posts) {
       let written: Written | undefined;
       for (let time = 0; time < times; time += 1) { log.length = 0; written = await ask(handle.token, address, message); }
-      answers.push({ ...short(written!) as object, log: log.filter((entry) => !('read' in entry)) });
+      answers.push({ ...short(written!, words) as object, log: log.filter((entry) => !('read' in entry)) });
     }
     handle.close();
     return { answers, listeners: sessionManager.listenerCount('activity') };
@@ -141,7 +142,7 @@ async function served({ sessions, design, noBrowser, panes = [], world = {}, pos
 }
 
 const TASK = '11111111-0000-4000-8000-000000000001';
-const HELLO: Message = { method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'trial', version: '1' } } };
+export const HELLO: Message = { method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'trial', version: '1' } } };
 const LIST: Message = { method: 'tools/list' };
 const tool = (name: string, args: object = {}): Message => ({ method: 'tools/call', params: { name: `kangentic_${name}`, arguments: args } });
 const at = (session?: string): string => (session ? `${OWN}/${session}` : OWN);
@@ -157,7 +158,7 @@ const CALLERS = [undefined, 'own', 'quiet', 'terminal', 'designer', 'gone', 'ans
 const both = (addresses: string[]): Post[] => addresses.flatMap((address): Post[] => [[address, HELLO], [address, LIST]]);
 const PANES = [TASK, designAgentBrowserOwner(TASK), commandTerminalBrowserOwner(OWN, 'slot-2'), 'other-task'];
 
-const SCENES: Scene[] = [
+export const SCENES: Scene[] = [
   { sessions: SESSIONS, posts: both(CALLERS) },
   { sessions: SESSIONS, design: true, posts: both(CALLERS) },
   { sessions: SESSIONS, noBrowser: true, panes: PANES, posts: both([at('own')]) },
@@ -186,6 +187,6 @@ const SCENES: Scene[] = [
 ];
 
 export const recordings = {
-  'server-callers': { call: served, now: '2026-08-04T12:00:00.000Z', inputs: SCENES.map((scene): [Scene] => [scene]) },
+  'server-callers': { call: (scene: Scene) => served(scene, () => 'told'), now: '2026-08-04T12:00:00.000Z', inputs: SCENES.map((scene): [Scene] => [scene]) },
   'command-names': { call: () => Object.keys(commandHandlers), inputs: [[]] },
 };

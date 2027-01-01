@@ -942,20 +942,29 @@ pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
 
 /// The same in a world that says this.
 pub(super) fn answers_in(state: Map<String, Value>, commands: &[(&str, Value)]) -> Vec<Value> {
+    let steps = steps_in(state, commands).into_iter();
+    steps.map(|(answer, _)| answer).collect()
+}
+
+/// The same, each with what it asked of the rest of the app.
+pub(super) fn steps_in(
+    state: Map<String, Value>,
+    commands: &[(&str, Value)],
+) -> Vec<(Value, Vec<Value>)> {
     let app = TestApp::new(state);
     on_one_thread(async {
         app.serve_index();
-        let mut answers = Vec::new();
+        let mut steps = Vec::new();
         for (command, params) in commands {
             let mut entry = app.step(command, params.as_object().unwrap()).await;
-            answers.push(
-                entry
-                    .remove("answer")
-                    .or_else(|| entry.remove("threw"))
-                    .unwrap(),
-            );
+            let answer = entry.remove("answer").or_else(|| entry.remove("threw"));
+            let asked = match entry.remove("asked") {
+                Some(Value::Array(asked)) => asked,
+                _ => Vec::new(),
+            };
+            steps.push((answer.unwrap(), asked));
         }
-        answers
+        steps
     })
 }
 
