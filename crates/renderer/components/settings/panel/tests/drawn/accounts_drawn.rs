@@ -22,24 +22,35 @@ fn app() -> kangentic_ui_settings_panel::app::StatsAccountsApp {
 /// What the original drew under UTC, as it is where this test runs. The rows read the computer's own clock.
 fn in_this_zone(original: &str, shown: &RowCase) -> String {
     let refused = shown.account.refused_at.as_deref();
-    let refused =
-        refused.map(|moment| [TimeZone::UTC, TimeZone::system()].map(|zone| write(zone, moment)));
+    let refused = refused.map(|moment| [recorded(moment), here(moment)]);
     let windows = shown.account.last_usage.iter().flatten();
     let resets = windows.map(|window| {
-        [TimeZone::UTC, TimeZone::system()].map(|zone| write(zone, window.resets_at.get() * 1000.0))
+        let moment = window.resets_at.get() * 1000.0;
+        [recorded(moment), here(moment)]
     });
     let mut text = original.to_owned();
-    for [utc, here] in refused.into_iter().chain(resets) {
-        if !utc.is_empty() {
-            text = text.replace(&utc, &here);
+    for [recorded, here] in refused.into_iter().chain(resets) {
+        if !recorded.is_empty() {
+            text = text.replace(&recorded, &here);
         }
     }
     text
 }
 
-fn write<'a>(zone: TimeZone, moment: impl Into<Moment<'a>>) -> String {
+/// A time as the recording has it: in UTC, and drawn in 2026, so without the year when it is of that one.
+fn recorded<'a>(moment: impl Into<Moment<'a>>) -> String {
     let local = LocalTime {
-        zone,
+        now: 1_792_518_660_000.0,
+        zone: TimeZone::UTC,
+        ..LocalTime::now()
+    };
+    local.format_month_day_time(moment)
+}
+
+/// The same time as the port draws it now.
+fn here<'a>(moment: impl Into<Moment<'a>>) -> String {
+    let local = LocalTime {
+        zone: TimeZone::system(),
         ..LocalTime::now()
     };
     local.format_month_day_time(moment)
