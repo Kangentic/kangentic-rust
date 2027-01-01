@@ -225,10 +225,15 @@ pub fn written_to_session(page: &Page, session: &str) -> String {
 
 /// Tells the page that the agent of a session is on screen. The mock writes nothing to a terminal, so without it the terminal
 /// stays behind its cover and never opens.
+///
+/// The core says it too. The page asks it for all sessions as it starts, and an answer that comes after the mark replaces it.
 #[track_caller]
 pub fn mark_first_output(page: &Page, session: &str) {
     page.evaluate_with(
-        "(id) => { window.__zustandStores.session.getState().markFirstOutput(id); }",
+        "(id) => {
+          window.__mockFirstOutputSessions = { ...window.__mockFirstOutputSessions, [id]: true };
+          window.__zustandStores.session.getState().markFirstOutput(id);
+        }",
         session,
     );
 }
