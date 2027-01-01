@@ -12,7 +12,7 @@ use kangentic_browser_pane::PaneSystem;
 #[cfg(webkit)]
 use kangentic_core::BROWSER_FOLDER;
 use kangentic_core::{CoreProgram, build_of, find_core, open_project, stop_core};
-use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
+use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotAfter, SnapshotOf, TerminalId};
 use kangentic_program::ProgramError;
 use kangentic_program::identity::{APP_ID, TITLE};
 use kangentic_run_guard::RunGuard;
@@ -193,17 +193,23 @@ fn request(pages: &Pages, invoke: Invoke) {
                 }
                 return;
             }
+            let respond = move |answer: Result<String, Failure>| {
+                answer
+                    .map(|json| Response::new(answered(json, in_bytes)))
+                    .map_err(|failure| InvokeError::from(refusal(&failure)))
+            };
+            if name == SnapshotAfter::NAME {
+                let answer = behind.snapshot_after(&params);
+                let resolver = invoke.resolver;
+                return resolver.respond_async(async move { respond(answer.await) });
+            }
             let answer = if name == SnapshotOf::NAME {
                 behind.terminals().request(name, params)
             } else {
                 behind.core.request(name, params)
             };
-            invoke.resolver.respond_async(async move {
-                answer
-                    .await
-                    .map(|json| Response::new(answered(json, in_bytes)))
-                    .map_err(|failure| InvokeError::from(refusal(&failure)))
-            });
+            let resolver = invoke.resolver;
+            resolver.respond_async(async move { respond(answer.await) });
         }
         Err(why) => invoke
             .resolver

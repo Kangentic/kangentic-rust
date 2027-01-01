@@ -421,6 +421,14 @@ async fn a_terminal_sends_more_only_when_the_last_is_drawn() {
     assert_eq!(snapshot["data"], "a session");
     let place = &snapshot["place"];
     assert_eq!(place["terminal"], core.terminal);
+    let params = json!({
+        "name": "add", "params": 7, "snapshot": { "sessionId": "another", "settle": true },
+    });
+    let asked = json!({ "name": "pty-host:snapshotAfter", "params": params.to_string() });
+    page.call(7, "core_request", asked).await;
+    let both: Value = serde_json::from_str(page.read().await["ok"].as_str().unwrap()).unwrap();
+    assert_eq!(both[0], 1, "what the core says to the first question");
+    assert_eq!(both[1]["data"], "another");
     page.call(
         1,
         "terminal_join",

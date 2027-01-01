@@ -6,6 +6,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Number, SessionResizeResult};
 use kangentic_ui_stores_board::Running;
@@ -27,6 +28,9 @@ const CONFORM_MAX_SCALE: f64 = 1.0;
 
 /// The size a fit gave, or why it gave none.
 pub(super) type FitOutcome = Result<TerminalGrid, FitBailReason>;
+
+/// What a session printed before, once it comes.
+pub(super) type Scrollback = LocalBoxFuture<'static, Result<String, CaughtError>>;
 
 /// What a pane knows of its terminal's size.
 #[derive(Default)]
@@ -212,6 +216,41 @@ impl TerminalPane {
         grid: TerminalGrid,
         origin: &str,
     ) -> Running<Result<SessionResizeResult, CaughtError>> {
+        self.ask_for_grid(session_id, grid, origin, |size| {
+            Box::pin(self.frame.ask(size))
+        })
+    }
+
+    /// The same, and asks for what the session printed before at once. `None` when that has to be asked afterwards.
+    pub(super) fn request_grid_and_scrollback(
+        self: &Rc<Self>,
+        session_id: &str,
+        grid: TerminalGrid,
+        origin: &str,
+    ) -> (
+        Running<Result<SessionResizeResult, CaughtError>>,
+        Option<Scrollback>,
+    ) {
+        let mut scrollback = None;
+        let asked = self.ask_for_grid(session_id, grid, origin, |size| {
+            match self.page.line.resize_and_get_scrollback(&size) {
+                Some(both) => {
+                    scrollback = Some(both.scrollback);
+                    both.resized
+                }
+                None => Box::pin(self.frame.ask(size)),
+            }
+        });
+        (asked, scrollback)
+    }
+
+    fn ask_for_grid(
+        self: &Rc<Self>,
+        session_id: &str,
+        grid: TerminalGrid,
+        origin: &str,
+        ask: impl FnOnce(Resize) -> LocalBoxFuture<'static, Result<SessionResizeResult, CaughtError>>,
+    ) -> Running<Result<SessionResizeResult, CaughtError>> {
         let TerminalGrid { cols, rows } = grid;
         self.page.trace.trace_with(
             Some(session_id),
@@ -223,7 +262,7 @@ impl TerminalPane {
         if let Some(wait) = self.repaint_wait() {
             wait.note_pty_resize();
         }
-        let asked = self.frame.ask(Resize {
+        let asked = ask(Resize {
             session_id: session_id.to_owned(),
             cols: cols.into(),
             rows: rows.into(),

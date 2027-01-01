@@ -20,6 +20,7 @@ use kangentic_ui_utils_text::terminal::terminal_clipboard::strip_osc52_sequences
 use serde_json::{Value, json};
 
 use super::TerminalPane;
+use super::held_grid::Scrollback;
 use super::page_terminal::PageTerminal;
 use super::replay_width::{ReplayWidth, ReplayWidthDecision, resolve_replay_width_action};
 
@@ -237,8 +238,13 @@ impl TerminalPane {
         self.trace("fit", || {
             self.describe_fit("initial", Some(cols_before), &outcome)
         });
-        let asked = self.request_grid(session_id, terminal.grid(), "mount");
-        self.run_replay(replay, session_id, Some(asked), !is_suppressed);
+        let grid = terminal.grid();
+        let (asked, scrollback) = if is_suppressed {
+            (self.request_grid(session_id, grid, "mount"), None)
+        } else {
+            self.request_grid_and_scrollback(session_id, grid, "mount")
+        };
+        self.run_replay(replay, session_id, Some(asked), scrollback, !is_suppressed);
         took
     }
 
@@ -267,17 +273,24 @@ impl TerminalPane {
         self.trace("fit", || {
             self.describe_fit("reload-initial", Some(cols_before), &outcome)
         });
-        let asked = (!options.skip_resize)
-            .then(|| self.request_grid(&session_id, terminal.grid(), "reload"));
-        self.run_replay(replay, &session_id, asked, true);
+        let (asked, scrollback) = if options.skip_resize {
+            (None, None)
+        } else {
+            let (asked, scrollback) =
+                self.request_grid_and_scrollback(&session_id, terminal.grid(), "reload");
+            (Some(asked), scrollback)
+        };
+        self.run_replay(replay, &session_id, asked, scrollback, true);
     }
 
-    /// Asks for the session's output once the program has the size, and writes it.
+    /// Writes the session's output from after the program got the size. It is asked for here unless it was asked with the
+    /// size.
     fn run_replay(
         self: &Rc<Self>,
         replay: Replay,
         session_id: &str,
         asked: Option<Running<Result<SessionResizeResult, CaughtError>>>,
+        scrollback: Option<Scrollback>,
         is_wanted: bool,
     ) {
         let (pane, session_id) = (Rc::clone(self), session_id.to_owned());
@@ -286,7 +299,9 @@ impl TerminalPane {
                 if let Some(asked) = asked {
                     asked.await?;
                 }
-                if is_wanted {
+                if let Some(scrollback) = scrollback {
+                    scrollback.await
+                } else if is_wanted {
                     pane.page.line.get_scrollback(&session_id).await
                 } else {
                     Ok(String::new())

@@ -12,7 +12,9 @@ use std::time::Duration;
 use kangentic_browser_pane::PaneError;
 #[cfg(own_browser)]
 use kangentic_browser_pane::PaneSystem;
-use kangentic_core_link::{Request, Role, Window as CoreWindow};
+use kangentic_core_link::{
+    Failure, Request, Role, SnapshotAfter, SnapshotOf, Window as CoreWindow,
+};
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::windows::is_first_party_permission_allowed;
 use serde::Serialize;
@@ -100,6 +102,31 @@ impl Behind {
                 }
             })
         })
+    }
+
+    /// Answers a [`SnapshotAfter`]. The question to the core is in its queue when this returns.
+    pub fn snapshot_after(
+        self: &Arc<Self>,
+        params: &str,
+    ) -> impl Future<Output = Result<String, Failure>> + Send + use<> {
+        let asked = serde_json::from_str::<SnapshotAfter>(params)
+            .map_err(|error| Failure::new("TypeError", error.to_string()))
+            .map(|asked| {
+                let first = self.core.request(asked.name, asked.params.to_string());
+                (first, asked.snapshot)
+            });
+        let behind = Arc::clone(self);
+        async move {
+            let (first, snapshot) = asked?;
+            let first = first.await?;
+            let params = serde_json::to_string(&snapshot)
+                .map_err(|error| Failure::new("LinkError", error.to_string()))?;
+            let snapshot = behind
+                .terminals()
+                .request(SnapshotOf::NAME.to_owned(), params)
+                .await?;
+            Ok(format!("[{first},{snapshot}]"))
+        }
     }
 
     pub fn forget_page(&self) {
@@ -548,7 +575,94 @@ pub fn color(text: &str) -> Color {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_core_link::{Services, TerminalSnapshot, claim};
+    use serde::Deserialize;
+    use tokio::runtime::Handle;
+    use tokio::sync::oneshot;
+
     use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct NewSize(u32);
+
+    impl Request for NewSize {
+        const NAME: &'static str = "new-size";
+        type Answer = u32;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_picture_is_asked_for_once_the_core_has_answered() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let core = claim(&guard, Role::Core).unwrap();
+        let host = claim(&guard, Role::Terminals).unwrap();
+        let (let_core_answer, may_answer) = oneshot::channel::<()>();
+        let may_answer = Mutex::new(Some(may_answer));
+        let order = Arc::new(Mutex::new(Vec::new()));
+        let (of_core, of_host) = (Arc::clone(&order), Arc::clone(&order));
+        let mut services = Services::new();
+        services
+            .answer(move |_, NewSize(columns)| {
+                let may_answer = may_answer.lock().unwrap().take();
+                let order = Arc::clone(&of_core);
+                async move {
+                    let Some(may_answer) = may_answer else {
+                        return Err(Failure::new("Error", "no such session"));
+                    };
+                    may_answer.await.unwrap();
+                    order.lock().unwrap().push("size");
+                    Ok(columns)
+                }
+            })
+            .unwrap();
+        tokio::spawn(core.serve(services, std::future::pending()));
+        let mut services = Services::new();
+        services
+            .answer(move |_, SnapshotOf { session_id, .. }| {
+                of_host.lock().unwrap().push("picture");
+                async move {
+                    Ok(TerminalSnapshot {
+                        data: session_id,
+                        place: None,
+                    })
+                }
+            })
+            .unwrap();
+        tokio::spawn(host.serve(services, std::future::pending()));
+        let looks = guard.clone();
+        let bridge = Bridge::start(Handle::current(), Some(TRIES), move |_| {
+            let guard = looks.clone();
+            async move { Ok(CoreWindow::connect(&guard, Role::Core).await.unwrap()) }
+        });
+        let runtime = RuntimeHandle::Tokio(Handle::current());
+        let behind = Arc::new(Behind::new(bridge, runtime, guard));
+        // The way to the host is open, so a question sent too early would be there first.
+        let early = r#"{"sessionId":"early","settle":false}"#.to_owned();
+        let early = behind
+            .terminals()
+            .request(SnapshotOf::NAME.to_owned(), early);
+        early.await.unwrap();
+        order.lock().unwrap().clear();
+
+        let params =
+            r#"{"name":"new-size","params":109,"snapshot":{"sessionId":"a","settle":true}}"#;
+        let answer = tokio::spawn(behind.snapshot_after(params));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(
+            order.lock().unwrap().is_empty(),
+            "the core has not answered"
+        );
+        let_core_answer.send(()).unwrap();
+        let answer = answer.await.unwrap().unwrap();
+        assert_eq!(answer, r#"[109,{"data":"a","place":null}]"#);
+        assert_eq!(*order.lock().unwrap(), ["size", "picture"]);
+
+        let refused = behind.snapshot_after(params).await.unwrap_err();
+        assert_eq!(refused.message, "no such session");
+        assert_eq!(order.lock().unwrap().len(), 2, "nobody asks for a picture");
+        let unreadable = behind.snapshot_after("{}").await.unwrap_err();
+        assert_eq!(unreadable.name, "TypeError");
+    }
 
     #[test]
     fn a_label_says_which_page_it_is() {
