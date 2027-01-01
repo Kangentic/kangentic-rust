@@ -28,8 +28,12 @@ if(color&&element.checkVisibility?.({opacityProperty:true,visibilityProperty:tru
 let last=-1;
 let lastColor;
 let lastFrame=-1;
+let boxWait=50;
+let boxTimer=0;
+const lookAgain=()=>{if(last>=0||boxTimer)return;boxTimer=setTimeout(()=>{boxTimer=0;
+post();},boxWait);boxWait=Math.min(boxWait*2,1000);};
 const post=()=>{const frame=(document.scrollingElement||document.documentElement).clientHeight;
-if(frame===0||document.documentElement.getBoundingClientRect().width===0)return;
+if(frame===0||document.documentElement.getBoundingClientRect().width===0)return lookAgain();
 const {bottom,wide}=measure();
 const height=Math.round(bottom);
 if(document.readyState!=='complete'&&(height===0||document.fonts?.status==='loading'))return;

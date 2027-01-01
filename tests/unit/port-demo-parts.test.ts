@@ -372,7 +372,12 @@ describe('the copies in demo/from-app answer as the app does', () => {
   });
 
   it('puts the same script into a board', () => {
-    expect(reporterCopy.boardHeightReporter()).toBe(reporter.boardHeightReporter('*'));
+    // The script is newer than 0.74.0, so it is compared with what was recorded of the desktop app.
+    const recorded = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'crates', 'main', 'artifacts', 'fixtures', 'newer', 'board-height-reporter.json'), 'utf8')) as {
+      cases: Array<{ input: [string, { gestures: boolean }?]; output: string }>;
+    };
+    const played = recorded.cases.find(({ input: [origin, options] }) => origin === '*' && options?.gestures === true);
+    expect(reporterCopy.boardHeightReporter()).toBe(played?.output);
     sameOver(reporterCopy.beforeBodyEnd, reporter.beforeBodyEnd, [
       ['<html><body>one</body></html>', '<i>'], ['<BODY>one</BODY>', '<i>'], ['a</body>b</body>c', '<i>'], ['no end', '<i>'], ['', '<i>'], ['\u0130\u0130</body>', '<i>'],
     ]);

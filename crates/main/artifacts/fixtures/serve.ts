@@ -31,7 +31,7 @@ const bytesOf = (held: Held): Buffer => (typeof held === 'string' ? Buffer.from(
 
 const PORT = 5000;
 
-async function serveSteps(steps: Step[]): Promise<unknown> {
+async function playSteps(steps: Step[]): Promise<unknown> {
   const reports: unknown[] = [];
   const reporter = (serverModule as unknown as { artifactServerReporter: { report: (error: Error, options: { tags: unknown }) => boolean } }).artifactServerReporter;
   reporter.report = (_error, options) => { reports.push(options.tags); return true; };
@@ -185,11 +185,15 @@ const PATHS = [
 ];
 const RANGES = ['bytes=0-', 'bytes=10-19', 'bytes=90-500', 'bytes=-10', 'bytes=-500', 'bytes=-0', 'bytes=100-', 'bytes=99-', 'bytes=20-10', 'bytes=0-1,5-6', 'items=0-1', 'bytes=-', 'bytes=a-b', ' bytes=0-1 ', 'bytes= 0-1', 'Bytes=0-1', 'bytes=99999999999999999999999-', 'bytes=0-99999999999999999999999', 'bytes=-99999999999999999999999', 'bytes=007-08', ''];
 
-export const serve = {
+/** An answer with a board in it has the length of the board's script, which is newer than 0.74.0: `newer/` records these. */
+export const serveSteps = {
   'serve-steps': {
-    now: '2026-01-02T03:04:05.678Z', platform: 'linux', call: serveSteps, inputs: SERVE_STEPS.map((steps) => [steps]),
+    now: '2026-01-02T03:04:05.678Z', platform: 'linux', call: playSteps, inputs: SERVE_STEPS.map((steps) => [steps]),
     files: { '/app/viewer/index.html': '<!doctype html><p>viewer</p>', '/app/viewer/viewer.css': 'p{}', '/app/viewer/folder/x.json': '{}', '/app/outside.txt': 'outside' },
   },
+};
+
+export const serve = {
   'request-paths': { call: parseArtifactRequestPath, inputs: PATHS.map((path) => [path]) },
   'requested-range': { call: requestedRange, inputs: [[undefined, 100], ...RANGES.flatMap((range) => [[range, 100], [range, 0]])] },
   'allowed-host': { call: isAllowedHost, inputs: ['127.0.0.1:5000', 'localhost:5000', 'LOCALHOST:5000', 'evil.example:5000', '127.0.0.1:5001', '127.0.0.1', '', undefined].map((host) => [host, 5000]) },

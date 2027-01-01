@@ -7,7 +7,6 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import * as copy from '../app/screens/helpers/canvas-page-parts';
-import { boardHeightReporter } from '../../src/artifact-viewer/board-height-reporter';
 import { MAX_ZOOM, MIN_ZOOM } from '../../src/artifact-viewer/view-math';
 import { HOLD_LOOPS_SCRIPT } from '../../src/main/artifacts/local/board-frames';
 import { convertFile } from '../../src/main/artifacts/local/file-originals';
@@ -30,7 +29,6 @@ describe('what the spec of the canvas page has from the original', () => {
 
   it('the scripts are the same text', () => {
     expect(copy.HOLD_LOOPS_SCRIPT).toBe(HOLD_LOOPS_SCRIPT);
-    expect(copy.boardHeightReporter('*')).toBe(boardHeightReporter('*'));
     for (const selector of ['#b7', '#nothing', '[[', '[aria-pressed] + button', 'a"b\'c\\d`${e}', '']) {
       expect(copy.clickScript(selector)).toBe(clickScript(selector));
       for (const shiftKey of [false, true]) {

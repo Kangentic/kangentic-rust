@@ -225,7 +225,7 @@ fn head_of(target: String, asked: &Value) -> Head {
 
 #[tokio::test]
 async fn answers_requests_as_the_original_does() {
-    for case in load("serve-steps") {
+    for case in load("newer/serve-steps") {
         let folder = TempDir::new().unwrap();
         for (path, text) in case.files() {
             let file = folder.path().join(path.trim_start_matches("/"));
