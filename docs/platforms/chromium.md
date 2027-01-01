@@ -10,6 +10,7 @@ sources:
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/main/browser/app-window/src/
   - resource: crates/main/browser/chromium/src/lib.rs
+  - resource: crates/main/browser/chromium/src/app_side/ahead.rs
   - resource: crates/main/browser/chromium/src/app_side/window/win32/picture.rs
   - resource: crates/main/browser/chromium/src/compile_ahead.rs
   - resource: crates/main/browser/chromium/src/helper.rs
@@ -51,8 +52,9 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
 - **It asks for nothing by itself.** `SWITCHES` and `FEATURES_OFF` of `crates/main/browser/chromium/src/helper.rs` turn off what Chromium
   sends without a page, and `QuietProfile` of `helper/page.rs` the look-up of a password. After a new version of Chromium play
   `chromium_pane_check quiet`, because Chromium ignores a name it no longer knows.
-- **The app's page has a profile of its own,** `kng-app`, in the folder `panes` of the data folder. Cleaning up the jars of a project leaves it alone. It keeps no
-  cookies, except in a preview, whose server learns from one which build the page runs.
+- **The app's page has the first profile,** `Default` in the folder `panes` of the data folder. Chromium makes that one at each start whether it is used or not, and a
+  second one would make the start longer. No Browser pane has it, and it keeps no cookies. In a preview the page has the profile `kng-app`, which keeps them, because the server of the preview learns
+  from one which build the page runs. Cleaning up the jars of a project leaves both alone.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
 
 ## What is compiled before the page asks for it
@@ -71,6 +73,15 @@ names these in a note, the section `metadata.code.compilation_priority`, and Chr
 - **Nothing compiled is kept for the next start.** Chromium keeps code only for a page whose answers carry the time they were made, and those from our own files have none. So the note helps each start.
 - **No spare process.** Chromium likes to keep a renderer ready for the next site. That feature is off, as in Electron, because the spare one starts before the page's own and would take the switch.
   The app then holds some 65 MB less at rest. In return a change to another site inside a Browser pane takes some 25 ms longer, and so does a further page in the same cookie jar. A pane of another task takes as long as with the spare, and so does a change within one site.
+
+## The first picture of a window
+
+Both are for Windows.
+
+- **The library is read ahead.** Chromium's library has 280 MB. After the computer was turned on none of it is in memory, and Windows reads it in small pieces, each when it is needed. So the
+  app has Windows read it as a whole while the browser's program starts (`ahead.rs` of `chromium`). Nothing waits for that. When the library is in memory already, it costs next to nothing.
+- **A color lies over the page until it has drawn.** Windows shows white in the window of a page that has not drawn yet. So one pixel of the page's own color is laid over it, as large as the page,
+  before the window of the page shows. It goes once the page has spoken and drawn, or after five seconds.
 
 ## A window that nobody sees
 

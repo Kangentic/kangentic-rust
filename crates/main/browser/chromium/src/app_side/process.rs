@@ -62,6 +62,8 @@ impl Launcher for Program {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
+        #[cfg(windows)]
+        super::ahead::read_library(&self.path);
         let mut child = command.spawn().map_err(failed)?;
         let process = child.id();
         let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {

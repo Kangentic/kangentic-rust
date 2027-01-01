@@ -485,15 +485,20 @@ pub(super) fn devtools(pane: PaneId, message: &[u8]) {
 
 // ---- Pages that come and go ----
 
+/// The profile of a page. The app's own page needs no cookies, and gets the one that Chromium makes at each start whether somebody
+/// uses it or not. A second one would make the start longer, most of all the first one, which has to make its folder.
 fn profile(folder: &str, has_cookies: bool) -> Option<RequestContext> {
+    let first = request_context_get_global_context()?;
+    if !has_cookies {
+        ask_nothing_about_passwords(&first);
+        return Some(first);
+    }
     if let Some(profile) = PROFILES.with(|profiles| profiles.borrow().get(folder).cloned()) {
         return Some(profile);
     }
-    let root = request_context_get_global_context()
-        .and_then(|_| DATA_DIR.with(|data_dir| data_dir.borrow().clone()))?;
+    let root = DATA_DIR.with(|data_dir| data_dir.borrow().clone())?;
     let settings = RequestContextSettings {
         cache_path: path_text(&root.join(folder)),
-        cookieable_schemes_exclude_defaults: i32::from(!has_cookies),
         ..Default::default()
     };
     let mut quiet = QuietProfile::new();
@@ -515,17 +520,23 @@ wrap_request_context_handler! {
     impl RequestContextHandler {
         /// Before that a profile takes no setting. Its first page waits for it too.
         fn on_request_context_initialized(&self, profile: Option<&mut RequestContext>) {
-            let (Some(profile), Some(mut off)) = (profile, value_create()) else {
-                return;
-            };
-            off.set_bool(0);
-            // CEF does nothing without a place for its error, and `CefString::default()` is none. An error comes only where
-            // Chromium no longer has the setting, and then the check `quiet` sees whom it asks.
-            let mut error = CefString::from("");
-            let name = ASKS_ABOUT_PASSWORDS.into();
-            profile.set_preference(Some(&name), Some(&mut off), Some(&mut error));
+            if let Some(profile) = profile {
+                ask_nothing_about_passwords(profile);
+            }
         }
     }
+}
+
+fn ask_nothing_about_passwords(profile: &RequestContext) {
+    let Some(mut off) = value_create() else {
+        return;
+    };
+    off.set_bool(0);
+    // CEF does nothing without a place for its error, and `CefString::default()` is none. An error comes only where
+    // Chromium no longer has the setting, and then the check `quiet` sees whom it asks.
+    let mut error = CefString::from("");
+    let name = ASKS_ABOUT_PASSWORDS.into();
+    profile.set_preference(Some(&name), Some(&mut off), Some(&mut error));
 }
 
 thread_local! {

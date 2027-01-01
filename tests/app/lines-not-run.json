@@ -1289,6 +1289,27 @@
   },
   {
     "file": "crates/main/browser/chromium/src/app_side/window.rs",
+    "function": "HostWindows::cover",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Linux and macOS lay no color over a page. Windows has its own."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window/win32/picture.rs",
+    "function": "cover",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows gives the size of every window that is there."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/ahead.rs",
+    "function": "read_library",
+    "kind": "library",
+    "most": 6,
+    "reason": "It starts a thread for read_as_program, which has tests. Only process.rs calls it, where the real browser is started."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window.rs",
     "function": "HostWindows::keep_picture",
     "kind": "other-system",
     "most": 1,
