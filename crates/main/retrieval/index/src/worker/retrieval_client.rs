@@ -604,12 +604,13 @@ impl Inner {
             }
             FromWorkerMessage::Reply(reply) => {
                 let method = state.pending.get(&reply.id).map(|call| call.method);
+                let db_file_exists = reply.db_file_exists;
                 let (id, answer) = answer_of(reply);
                 let failure = answer.as_ref().err().cloned();
                 state.settle(id, answer.map_err(CallError::Failed));
                 drop(state);
                 if let (Some(failure), Some(method)) = (failure, method) {
-                    self.reports.failed_call(method, &failure);
+                    self.reports.failed_call(method, &failure, db_file_exists);
                 }
             }
             FromWorkerMessage::HandledError(relayed) => {

@@ -86,6 +86,19 @@ pub fn is_busy(error: &rusqlite::Error) -> bool {
     extended_code(error) == Some(ffi::SQLITE_BUSY)
 }
 
+/// Whether a code of [`sqlite_code`] says that our statement was wrong: SQL that is, or a row a constraint
+/// refused. Every other code is the machine's doing: a lock, a full disk, a file that would not open.
+#[must_use]
+pub fn is_statement_defect(code: &str) -> bool {
+    const KINDS: [&str; 5] = ["ERROR", "MISUSE", "RANGE", "MISMATCH", "CONSTRAINT"];
+    code.strip_prefix("SQLITE_").is_some_and(|name| {
+        KINDS.iter().any(|kind| {
+            name.strip_prefix(kind)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+        })
+    })
+}
+
 /// `SQLite`'s message alone. rusqlite's own text for a mistake in the SQL adds the statement to it.
 #[must_use]
 pub fn sqlite_message(error: &rusqlite::Error) -> String {
@@ -183,6 +196,38 @@ mod tests {
         assert!(!is_busy(&failure(517)));
         assert!(!is_busy(&failure(261)));
         assert!(!is_busy(&failure(6)));
+    }
+
+    #[test]
+    fn wrong_sql_and_a_refused_row_are_ours_and_the_rest_is_the_machines() {
+        for code in [
+            "SQLITE_ERROR",
+            "SQLITE_ERROR_MISSING_COLLSEQ",
+            "SQLITE_MISUSE",
+            "SQLITE_RANGE",
+            "SQLITE_MISMATCH",
+            "SQLITE_CONSTRAINT",
+            "SQLITE_CONSTRAINT_UNIQUE",
+        ] {
+            assert!(is_statement_defect(code), "{code}");
+        }
+        for code in [
+            "SQLITE_BUSY",
+            "SQLITE_BUSY_SNAPSHOT",
+            "SQLITE_LOCKED",
+            "SQLITE_CANTOPEN",
+            "SQLITE_CANTOPEN_ISDIR",
+            "SQLITE_FULL",
+            "SQLITE_IOERR",
+            "SQLITE_READONLY",
+            "SQLITE_CORRUPT",
+            "SQLITE_NOTADB",
+            "SQLITE_ERRORS",
+            "ERROR",
+            "EACCES",
+        ] {
+            assert!(!is_statement_defect(code), "{code}");
+        }
     }
 
     #[test]

@@ -35,6 +35,15 @@ pub(super) struct ProcessHost {
     pub post: Post,
 }
 
+impl ProcessHost {
+    /// Whether a project's database is there, when it failed with a code that says it would not open. It only looks:
+    /// to open the file and close it again would drop this process's locks on it, on macOS and Linux.
+    pub(super) fn is_unopened_file_there(&self, code: &str, project_id: &str) -> Option<bool> {
+        let path = || self.databases.paths().project_database(project_id);
+        code.starts_with("SQLITE_CANTOPEN").then(|| path().exists())
+    }
+}
+
 impl ProjectDatabases for ProcessHost {
     type Database = DatabaseHandle;
 
