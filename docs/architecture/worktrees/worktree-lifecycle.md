@@ -653,7 +653,7 @@ file open in it). Then the worktree is removed in place as before, with the sche
 next project open sweeps the folder. Project relocation stops it before the folder moves, and a
 project delete runs it to the end, without the gate, before it removes `.kangentic/`. A Done move
 that lands while the deleter is stopping starts no new one inside that folder; the next open
-deletes its copy. A copy that fails to delete, or whose delete ends in a defect of the code, is
+deletes its copy. A copy that fails to delete, or whose delete ends in a panic, is
 skipped for the rest of that run and retried at the next open.
 
 A link that will not come out refuses the removal. When a `node_modules` junction or symlink, or a

@@ -707,6 +707,9 @@ mod tests {
             (ErrorKind::WriteZero, "EIO"),
             (ErrorKind::UnexpectedEof, "EIO"),
             (ErrorKind::InvalidData, "EINVAL"),
+            // `read_link` on Windows, for a folder with a mark that is no link, such as one a cloud drive sets. Node
+            // gives the same code, and by it the folder counts as no link.
+            (ErrorKind::Other, "EINVAL"),
         ] {
             assert_eq!(DiskError::new(&kind.into(), "read", "a").code(), code);
         }
