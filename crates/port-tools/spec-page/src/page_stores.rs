@@ -266,6 +266,7 @@ fn window_view(name: &'static str, manager: &WindowManager) -> Box<dyn StoreView
             "closeWindow"(id: String) => done!(windows.close_window(&id)),
             "focusWindow"(id: String) => done!(windows.focus_window(&id)),
             "parkWindow"(id: String) => done!(windows.park_window(&id)),
+            "unparkWindow"(id: String) => done!(windows.unpark_window(&id)),
             "maximizeWindow"(id: String) => done!(windows.maximize_window(&id)),
             "setGeometry"(id: String, geometry: FractionalRect) => done!(windows.set_geometry(&id, geometry)),
             "setTileTreeRect"(rect: FractionalRect) => done!(windows.set_tile_tree_rect(rect)),

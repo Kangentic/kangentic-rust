@@ -1341,6 +1341,12 @@ pub(super) fn ArtifactDetail(
         ThemeBase::Light => ViewerTheme::Light,
     };
     let has_canvas = shown.is_some();
+    // The page goes with its frame, and the next one has to load before it draws an edge.
+    use_effect_on(showing && has_canvas, move |has_page| {
+        if !has_page {
+            put(state.page_draws_edge, false);
+        }
+    });
     let canvas = match shown.clone() {
         None => rsx! {
             div { class: "flex flex-1 items-center justify-center px-6 text-center text-sm text-fg-muted",

@@ -9,12 +9,13 @@ use super::artifacts_view::{
     AGENT_BAR, AGENT_BODY, BACK, CARD, FIELD, FIRST, FIT_WIDTH, LINKS, LIVE, LIVE_PAGE, OPENING,
     SECOND, SENDING, SHOW_TIMELINE, SLIDER, TIMELINE, TITLE_BAR, TOGGLE, VIEW, VIEWER, WINDOW,
     click, expect_attribute, expect_gone, expect_pressed, expect_shown, expect_view_stands,
-    expect_words, hold, link_card, live_page_says, plan, press_in_view, send_message,
+    expect_words, go_live, hold, link_card, live_page_says, original, park_and_show_again, plan,
+    press_in_view, send_message, unsaved,
 };
 use crate::app::fill;
 use crate::artifacts::{
-    PROJECT, SESSION, TASK, designer, one, open_task, open_window, set_activity, set_designer,
-    stub_viewer, two, viewer, window_params,
+    PROJECT, SESSION, TASK, designer, of_task, one, open_task, open_window, push, set_activity,
+    set_designer, stub_viewer, two, viewer, window_params,
 };
 use crate::expect::{expect, poll};
 use crate::locator::{Click, Find, Locator, Role, pattern};
@@ -35,6 +36,10 @@ pub const FILE: File = File::free(&[
     (
         "a link that opens has the sign, and the line of its live page is cut out of that page while the Designer works",
         edge_on_a_link,
+    ),
+    (
+        "a board that shows the live page of its link has the sign over that page",
+        edge_on_a_live_board,
     ),
     (
         "a project switched away from and back to mid-turn has the sign at once, and never fades it in",
@@ -383,6 +388,7 @@ fn works_from_the_first_message(page: &Page) {
     send_message(page, "Bigger title");
     expect_shown(page, AGENT_BAR);
     designer_says(page, BUTTON_WORKING);
+    expect_attribute(page, FIELD, "placeholder", "Sending");
     // Its activity still is that of one who waits, and the mark says that it works all the same.
     expect_bar_mark(page, "agent-working", "text-active");
     expect(&bar_mark(page)).to_have_accessible_name("Working");
@@ -616,6 +622,7 @@ fn sign_of_the_designer() {
     expect(&page.get_by_test_id(EDGE)).to_be_attached();
     expect(&page.get_by_test_id(DOTS)).to_be_attached();
     assert_eq!(sign(&page), layers(OF_OVERVIEW, 1, BREATHES));
+    expect_in_step(&page, OF_OVERVIEW);
     dots_move_with_the_canvas(&page);
 
     // The one with three versions, for the Timeline.
@@ -632,6 +639,7 @@ fn sign_of_the_designer() {
     sign_without_animations(&page);
     sign_with_less_motion(&page);
     sign_ends_with_the_turn(&page);
+    notes_come_before_the_designer(&page);
 }
 
 /// The dots in the accent color lie on the gray ones, wherever somebody moves the canvas.
@@ -688,6 +696,8 @@ fn edge_beside_terminal_and_timeline(page: &Page) {
     };
     click(page, AGENT_BAR);
     expect_attribute(page, AGENT_BAR, "aria-expanded", "true");
+    // The gap is as small before the terminal comes up, so that comes first here too.
+    poll(|| page.get_by_test_id(AGENT_BODY).bounding_box().height).until(|height| *height > 279.0);
     poll(gap_to_bar).until(|gap| *gap < 6.0);
     click(page, AGENT_BAR);
     // The gap is as small before the terminal goes down, so its end comes first.
@@ -770,8 +780,10 @@ fn canvas_page_is_told(page: &Page) {
         .evaluate("(element) => new URL(element.getAttribute('src')).searchParams.get('accent')");
     assert_eq!(in_address, accent);
     let in_theme = format!(r#""accent":"{accent}""#);
-    poll(|| viewer(page, "themeCalls"))
-        .until(|calls| calls.to_string().replace("\\\"", "\"").contains(&in_theme));
+    poll(|| viewer(page, "themeCalls")).until(|calls| {
+        let last = calls.as_array().and_then(|calls| calls.last()?.as_str());
+        last.is_some_and(|last| last.contains(&in_theme))
+    });
 }
 
 /// Changes what the Designer does and reads the layers one frame after they know of it. All of it is in the page, because a question
@@ -805,8 +817,59 @@ fn breath_under_the_fade(page: &Page) {
     let going = json!({ "working": "false", "isBreathing": true, "isFading": true });
     assert_eq!(change_and_read(page, "idle"), json!([going, going]));
     expect_sign(page, 0, &[]);
-    set_activity(page, DESIGNER, "thinking");
+    fade_in_has_a_start_of_its_own(page);
     expect_sign(page, 1, BREATHES);
+}
+
+/// Only the breath is put in step. A fade that got the start of the breath would jump. This one is slow, so that it still runs when it
+/// is read.
+fn fade_in_has_a_start_of_its_own(page: &Page) {
+    let are_own = page.evaluate_with(
+        "async ([session, layer]) => {
+          const slow = document.createElement('style');
+          slow.textContent = `${layer} { transition-duration: 60s !important; }`;
+          document.head.append(slow);
+          window.__zustandStores.session.setState((state) => ({
+            sessionActivity: { ...state.sessionActivity, [session]: 'thinking' },
+          }));
+          const layers = () => [...document.querySelectorAll(layer)];
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          for (let count = 0; count < 20 && layers().some((one) => one.dataset.working !== 'true'); count += 1) await frame();
+          await frame();
+          const are = await Promise.all(layers().map(async (one) => {
+            const moving = one.getAnimations({ subtree: true });
+            const breath = moving.find((animation) => animation instanceof CSSAnimation);
+            const fade = moving.find((animation) => animation instanceof CSSTransition);
+            if (!breath || !fade) return 'not both';
+            await Promise.all([breath.ready, fade.ready]);
+            const isOwn = fade.startTime !== breath.startTime;
+            fade.finish();
+            return isOwn;
+          }));
+          slow.remove();
+          return are;
+        }",
+        [DESIGNER, LAYER],
+    );
+    assert_eq!(are_own, json!([true, true]));
+}
+
+/// Each breath began a whole number of breaths after 1970, as it does on the page of the canvas.
+#[track_caller]
+fn expect_in_step(page: &Page, count: usize) {
+    // How far off each one is, in milliseconds.
+    let off_beat = || -> Vec<f64> {
+        page.read(
+            "(layer) => [...document.querySelectorAll(layer)].map((one) => {
+              const breath = one.getAnimations({ subtree: true }).find((animation) => animation instanceof CSSAnimation);
+              if (typeof breath?.startTime !== 'number') return 5000;
+              const past = (performance.timeOrigin + breath.startTime) % 5000;
+              return Math.min(past, 5000 - past);
+            })",
+            LAYER,
+        )
+    };
+    poll(off_beat).until(|off| off.len() == count && off.iter().all(|one| *one < 5.0));
 }
 
 #[track_caller]
@@ -832,19 +895,7 @@ fn sign_without_animations(page: &Page) {
     expect_sign(page, 1, &[]);
     set_animations(page, true);
     expect_told(page, "true, false");
-    // How far each breath begins from a whole number of breaths since 1970, in milliseconds.
-    let off_beat = || -> Vec<f64> {
-        page.read(
-            "(layer) => [...document.querySelectorAll(layer)].map((one) => {
-              const breath = one.getAnimations({ subtree: true }).find((animation) => animation instanceof CSSAnimation);
-              if (typeof breath?.startTime !== 'number') return 5000;
-              const past = (performance.timeOrigin + breath.startTime) % 5000;
-              return Math.min(past, 5000 - past);
-            })",
-            LAYER,
-        )
-    };
-    poll(off_beat).until(|off| off.len() == OF_ARTIFACT && off.iter().all(|one| *one < 5.0));
+    expect_in_step(page, OF_ARTIFACT);
 }
 
 /// The web demo hears this wish from the browser of its visitor.
@@ -882,6 +933,23 @@ fn sign_ends_with_the_turn(page: &Page) {
     expect_pause_tone(page, "text-active");
     assert_eq!(sign(page), layers(OF_ARTIFACT, 0, &[]));
     expect_attribute(page, FIELD, "placeholder", PLACEHOLDER_QUIET);
+}
+
+/// With a note at hand the field asks for a message to it, also while the Designer works.
+fn notes_come_before_the_designer(page: &Page) {
+    set_activity(page, DESIGNER, "thinking");
+    expect_attribute(page, FIELD, "placeholder", PLACEHOLDER_WORKING);
+    push(
+        page,
+        &json!({
+            "type": "stroke", "board": 0, "boardTitle": "Pricing", "points": [{ "x": 10, "y": 300 }, { "x": 110, "y": 340 }],
+            "boardWidth": 1280, "boardHeight": 800,
+        }),
+    );
+    let note = page.get_by_test_id("artifact-mark-note-input");
+    note.fill("Make the line blue");
+    note.press("Enter");
+    expect_attribute(page, FIELD, "placeholder", "Add a message");
 }
 
 fn own_window() {
@@ -947,42 +1015,81 @@ fn edge_on_a_link() {
     poll(sides).to_be(all(true));
 }
 
+/// The live page of a board covers the edge that is on the canvas.
+fn edge_on_a_live_board() {
+    let checkout = original("web", Some("https://example.com/checkout"));
+    let page = open_task(
+        &of_task(&[unsaved("art-signin", "Checkout", &checkout)]),
+        &[&a_designer("thinking", true)],
+    );
+    click(&page, TOGGLE);
+    page.get_by_test_id(CARD).first().click();
+    stub_viewer(&page);
+    go_live(&page);
+    let edge = page.get_by_test_id(LIVE).get_by_test_id(EDGE);
+    expect(&edge).to_have_attribute("data-working", "true");
+    set_activity(&page, DESIGNER, "idle");
+    expect(&edge).to_have_attribute("data-working", "false");
+}
+
 /// What the app draws over a page that is a window is not seen. The app's page cannot tell that by itself, so a test says it.
 fn edge_in_a_window_of_the_canvas() {
+    set_timeout(45_000);
     let page = open_task(&one(), &[&a_designer("thinking", true)]);
     click(&page, TOGGLE);
     page.get_by_test_id(CARD).first().click();
     expect_attribute(&page, EDGE, "data-working", "true");
+    canvas_becomes_a_window(&page);
+    expect_told(&page, "true, false");
+    // A page that loads again is a new one.
+    page.get_by_test_id(VIEWER)
+        .dispatch_event("dom-ready", &json!({}));
+    poll(|| viewer(&page, "edgeCalls")).to_be(json!(["true", "true"]));
 
+    let expect_picture_of = |message: &str| {
+        page.evaluate("() => { window.__viewerStub.picture.length = 0; }");
+        send_message(&page, message);
+        poll(|| viewer(&page, "picture")).to_be(json!([
+            "edge false",
+            "showMarks",
+            "capture",
+            "edge true",
+            "returnFromMarks"
+        ]));
+        expect_gone(&page, EDGE);
+    };
+    expect_picture_of("Bigger title");
+    // The edge comes back after a picture that failed, too.
+    page.evaluate("() => { window.__isPictureRefused = true; }");
+    expect_picture_of("Smaller title");
+
+    // A hidden window has no canvas. Once it shows again the app has the edge, until the new page draws it.
+    park_and_show_again(&page);
+    expect_attribute(&page, EDGE, "data-working", "true");
+    canvas_becomes_a_window(&page);
+
+    // The overview is the app's own page.
+    click(&page, BACK);
+    expect(&page.get_by_test_id(EDGE)).to_be_attached();
+}
+
+/// From here on the page of the canvas says that it is a window, and draws the edge. The app then has none, or a still picture of the
+/// canvas, which has the edge of that page, would get a second one.
+#[track_caller]
+fn canvas_becomes_a_window(page: &Page) {
     page.get_by_test_id(VIEWER).evaluate(
         "(element) => {
           element.isOwnWindow = () => true;
           element.capturePage = () => {
             window.__viewerStub.picture.push('capture');
+            if (window.__isPictureRefused) return Promise.reject(new Error('no picture'));
             return Promise.resolve({ toDataURL: () => 'data:image/png;base64,AAAA', getSize: () => ({ width: 1, height: 1 }) });
           };
         }",
     );
-    stub_viewer(&page);
-    poll(|| viewer(&page, "edgeCalls")).to_be(json!(["true"]));
-    expect_told(&page, "true, false");
-    // Else a still picture of the canvas, which has the edge of that page, would get a second one.
-    expect_gone(&page, EDGE);
-
-    page.evaluate("() => { window.__viewerStub.picture.length = 0; }");
-    send_message(&page, "Bigger title");
-    poll(|| viewer(&page, "picture")).to_be(json!([
-        "edge false",
-        "showMarks",
-        "capture",
-        "edge true",
-        "returnFromMarks"
-    ]));
-    expect_gone(&page, EDGE);
-
-    // The overview is the app's own page.
-    click(&page, BACK);
-    expect(&page.get_by_test_id(EDGE)).to_be_attached();
+    stub_viewer(page);
+    poll(|| viewer(page, "edgeCalls")).to_be(json!(["true"]));
+    expect_gone(page, EDGE);
 }
 
 const OTHER: &str = "proj-other";
