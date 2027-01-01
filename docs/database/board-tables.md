@@ -29,7 +29,7 @@ A project's boards. Each column is on one of them, through `swimlanes.board_id`.
 
 Index: `idx_boards_home` on (is_home) UNIQUE WHERE `is_home = 1`.
 
-- `is_home` marks exactly one board: the one 0.74.0 knows about, and the one a column with no `board_id` is on. It is separate from `position`, so putting the boards in another order never moves a column.
+- `is_home` marks exactly one board: the one a column with no `board_id` is on, such as a column that 0.74.0 added. It is separate from `position`, so putting the boards in another order never moves a column.
 - `name` is null until the project has a second board, when the home board is named Default. It is never shown for a project with one board.
 - `needs_write` marks a board whose change has not reached `kangentic.json` yet, and `unwritten_team_columns` holds a duplicated board's team columns until they do. Both clear once the file is written.
 
