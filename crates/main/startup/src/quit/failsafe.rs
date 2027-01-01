@@ -208,9 +208,11 @@ mod tests {
             let folder = tempfile::tempdir().unwrap();
             let file = folder.path().join("program");
             let mut app = std::process::Command::new(std::env::current_exe().unwrap());
+            // What it printed would land in the middle of the lines by which the container counts the tests.
             app.args(["quit::failsafe::tests::hangs_until_it_ends_itself"])
                 .args(["--exact", "--ignored"])
-                .env(HUNG_APP, &file);
+                .env(HUNG_APP, &file)
+                .stdout(std::process::Stdio::null());
             if leads_a_group {
                 app.process_group(0);
             }
