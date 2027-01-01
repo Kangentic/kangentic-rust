@@ -77,7 +77,8 @@ names these in a note, the section `metadata.code.compilation_priority`, and Chr
 ## The library is read ahead
 
 Chromium's library has 280 MB on Windows. After the computer was turned on none of it is in memory, and Windows reads it in small pieces, each when it is needed. So the app has Windows read it
-as a whole while the browser's program starts (`ahead.rs` of `chromium`). Nothing waits for that. When the library is in memory already, it costs next to nothing.
+as a whole while the browser's program starts (`ahead.rs` of `chromium`). When Windows has loaded the library before, that costs nothing.
+The first start of a freshly copied version pays for it: on a fast computer, which still has the files in memory from the copying, the board shows some 170 ms later.
 
 ## A window that nobody sees
 
