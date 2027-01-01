@@ -381,6 +381,7 @@ impl AccountMessages {
             ManagerEvent::Event { session_id, event } => self.heard_agent(session_id, event),
             ManagerEvent::Activity { session_id, .. } => self.check_move_soon(session_id),
             ManagerEvent::TurnEnded(turn) => {
+                self.continuation.note_answered(&turn.session_id);
                 self.check_home_of(&turn.session_id);
                 self.check_move_soon(&turn.session_id);
                 // A listener may take itself away.
@@ -431,6 +432,12 @@ impl AccountMessages {
             // Not now: whoever started the session may still have the task's lock, which a move takes.
             Some(EventType::SessionStart) => {
                 self.soon(move |app| drop(app.continuation.on_session_started(&id)));
+            }
+            // Its own agent's alone, because a subagent's call can come from an answer before the limit.
+            Some(EventType::ToolStart)
+                if event.subagent_id.as_deref().is_none_or(str::is_empty) =>
+            {
+                self.continuation.note_answered(session_id);
             }
             Some(kind @ (EventType::TurnFailed | EventType::TurnRetrying)) => {
                 let detail = event.detail.clone().unwrap_or_default();

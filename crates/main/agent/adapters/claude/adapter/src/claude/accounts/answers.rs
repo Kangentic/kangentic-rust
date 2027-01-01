@@ -183,6 +183,7 @@ pub fn read_claude_cached_usage(
     Ok(IdleUsageReading {
         windows,
         absent_window_ids: Some(absent),
+        fetched_at_ms: Some(Number::new(fetched_at_ms)),
     })
 }
 

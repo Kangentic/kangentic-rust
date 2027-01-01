@@ -484,8 +484,10 @@ fn asks_what_an_account_has_left() {
     let result = json!({ "config": { "creditUsagePercent": 12 } });
     let billing = json!({ "jsonrpc": "2.0", "id": 2, "result": result });
     let (answer, run, _) = ask_for_usage(Some("/accounts/2"), answers_billing(billing));
-    let windows = answer.unwrap().unwrap().windows;
-    assert_eq!(json!(windows)[0]["usedPercentage"], 12);
+    let reading = answer.unwrap().unwrap();
+    assert_eq!(json!(reading.windows)[0]["usedPercentage"], 12);
+    // A percentage that Grok leaves out is read as 0, which must not pass for an early reset.
+    assert_eq!(reading.fetched_at_ms, None);
     assert_eq!(sent_ids(&run), [1, 2]);
     let methods = run
         .messages

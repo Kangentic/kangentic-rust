@@ -70,7 +70,8 @@ Order alone: under Automatic the account you chose stays on top until it reaches
 plan is refused, it is signed out or you remove it, then Automatic order takes over again.
 **Automatically switch accounts at the usage limit** (on by default) lets a task's session that
 reaches its usage limit continue on the next account in the list. A resume that starts on a spent
-account moves to the next one too. How accounts share history and usage is in
+account moves to the next one too. When every account is at its limit, the session waits and
+continues by itself once one has room. How accounts share history and usage is in
 [Agent accounts](../integrations/accounts.md).
 
 ## Search

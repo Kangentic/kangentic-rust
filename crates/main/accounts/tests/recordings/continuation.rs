@@ -1,11 +1,12 @@
-//! The recordings of `fixtures/record/continuation.ts`.
+//! The recordings of `fixtures/record/continuation.ts` and `fixtures/newer/continuation.ts`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_accounts::moves::continuation::{
-    AccountContinuation, AccountContinuationHost, CONTINUE_PROMPT, LimitedSession,
+    AccountContinuation, AccountContinuationHost, CONTINUE_PROMPT, LimitedSession, NotMoved,
+    UsageFreshness,
 };
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_config::outside::Later;
@@ -94,10 +95,14 @@ impl AccountContinuationHost for World {
             .cloned())
     }
 
-    fn read_usage_now(&self, account_id: &str) -> Later<Result<(), AnyError>> {
+    fn read_usage_now(
+        &self,
+        account_id: &str,
+        freshness: UsageFreshness,
+    ) -> Later<Result<(), AnyError>> {
         let (facts, id) = (Arc::clone(&self.facts), account_id.to_owned());
         self.outside
-            .later(json!(["readUsageNow", account_id]), move || {
+            .later(json!(["readUsageNow", account_id, freshness]), move || {
                 let mut facts = lock(&facts);
                 let fresh = facts.fresh.get(&id).copied();
                 let row = facts
@@ -160,6 +165,12 @@ impl AccountContinuationHost for World {
         self.outside.tell(json!(["waiting", session.session_id]));
     }
 
+    fn log_not_moved(&self, session: &LimitedSession, outcome: NotMoved, reason: &str) {
+        let (id, account_id) = (&session.session_id, &session.account_id);
+        self.outside
+            .tell(json!(["logNotMoved", id, account_id, outcome, reason]));
+    }
+
     fn now_seconds(&self) -> Number {
         NOW_SECONDS
     }
@@ -202,11 +213,15 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
     let sent = Arc::new(Sent::default());
     let continuation =
         AccountContinuation::new(Arc::new(world), sent.reports_into(), Handle::current());
-    let handling = || {
+    let of = |is: &dyn Fn(&str) -> bool| {
         let live = lock(&facts).live.keys().cloned().collect::<Vec<String>>();
-        let handled = live.into_iter().filter(|id| continuation.is_handling(id));
-        json!(handled.collect::<Vec<String>>())
+        json!(
+            live.into_iter()
+                .filter(|id| is(id))
+                .collect::<Vec<String>>()
+        )
     };
+    let handling = || of(&|id| continuation.is_handling(id));
     let mut steady = Vec::new();
     for step in steps {
         if let Some(session_id) = step["failed"].as_str() {
@@ -218,6 +233,8 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
         } else if step.get("recheck").is_some() {
             let asked = continuation.recheck();
             outside.answer(Ok(async move { asked.await.map(|()| Value::Null) }));
+        } else if let Some(session_id) = step["answered"].as_str() {
+            continuation.note_answered(session_id);
         } else if let Some(session_id) = step["forget"].as_str() {
             continuation.forget_session(session_id);
         } else if let Some(live) = step.get("live") {
@@ -245,6 +262,8 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
         let mut taken = outside.take();
         taken.insert("handling".to_owned(), at_once);
         taken.insert("handlingAfter".to_owned(), handling());
+        let at_limit = of(&|id| continuation.is_waiting_at_limit(id));
+        taken.insert("atLimit".to_owned(), at_limit);
         steady.push(Value::Object(taken));
     }
     steady.push(json!({ "reported": sent.stages() }));
@@ -253,7 +272,7 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
 
 #[test]
 fn continues_sessions_as_the_original() {
-    each_case("account-continuation", |case| {
+    each_case("newer/account-continuation", |case| {
         let steps = case.argument::<Vec<Value>>(1);
         case.assert_returns(&replay(run(&case.argument(0), &steps)));
     });

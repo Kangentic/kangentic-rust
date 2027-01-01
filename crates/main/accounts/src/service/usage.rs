@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use indexmap::IndexMap;
+use jiff::tz::TimeZone;
 use kangentic_agent_launch::accounts::{
     AgentAccountSupport, EmptyUsageReadError, EmptyUsageReadReason, IdleUsageReading,
     UsageReadError,
@@ -21,7 +22,7 @@ use super::plan::{DoubtCause, DoubtCheckOutcome};
 use super::{HostGapStreak, Inner, REPORTED_REPEATS, SchedulingGap, facts};
 use crate::error::AccountError;
 use crate::login::identity::{filled, login_of, same_login};
-use crate::moves::order::keep_full_windows;
+use crate::moves::order::{keep_full_windows, keep_full_windows_of_idle_read};
 use crate::report::{AccountProblem, AccountProblemCountReason, caught_of};
 
 /// How long a stale read waits for the check turn it asked for, to report both together.
@@ -34,6 +35,14 @@ pub(super) struct EmptyUsageStreak {
     serial: u64,
     reason: EmptyUsageReadReason,
     streak: HostGapStreak,
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a JavaScript date is a whole number a double holds"
+)]
+fn number_of(date_ms: i64) -> Number {
+    Number::new(date_ms as f64)
 }
 
 fn stored_window(window: &RateLimitWindow) -> RateLimitWindow {
@@ -272,6 +281,7 @@ impl Inner {
         let IdleUsageReading {
             windows,
             absent_window_ids,
+            fetched_at_ms,
         } = match reading {
             Some(reading) if !reading.windows.is_empty() => reading,
             reading => {
@@ -294,13 +304,23 @@ impl Inner {
             self.refresh_identity(account_id).await?;
             return Ok(false);
         }
-        let mut stored = self
-            .account(account_id)?
-            .and_then(|account| account.last_usage)
-            .unwrap_or_default();
+        // Read again, because a session can have reported its usage while the CLI ran.
+        let row = self.account(account_id)?;
+        let stored_at_ms = row
+            .as_ref()
+            .and_then(|row| filled(row.last_usage_at.as_deref()))
+            .and_then(|time| js::parse_date(time, &TimeZone::system()))
+            .map(number_of);
+        let mut stored = row.and_then(|row| row.last_usage).unwrap_or_default();
         let absent = absent_window_ids.as_deref();
         stored.retain(|window| !absent.is_some_and(|absent| absent.contains(&window.id)));
-        let next = keep_full_windows(&stored, &windows, self.now_seconds());
+        let next = keep_full_windows_of_idle_read(
+            &stored,
+            &windows,
+            stored_at_ms,
+            fetched_at_ms,
+            self.now_seconds(),
+        );
         self.rows(|rows| {
             rows.update_usage(account_id, &next, absent, Some(AccountUsageSource::Idle))
         })?;

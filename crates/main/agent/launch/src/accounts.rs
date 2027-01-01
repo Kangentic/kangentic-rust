@@ -11,7 +11,7 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::cli_output_shape::UnreadableCliOutput;
 use kangentic_agent_common::utility_process::off_main_exec::ExecRunFailure;
-use kangentic_shared_types::{AgentUsageWindowShape, RateLimitWindow};
+use kangentic_shared_types::{AgentUsageWindowShape, Number, RateLimitWindow};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -467,6 +467,9 @@ pub struct IdleUsageReading {
     /// The ids of the windows its plan does not have. One that was only not opened yet is not here. `None` when
     /// the read says nothing about them, which leaves what is stored as it is.
     pub absent_window_ids: Option<Vec<String>>,
+    /// When the provider gave the reading, in milliseconds since 1970. An adapter whose CLI can answer from a cache
+    /// that is minutes old sets it. `None` never lowers a window that was full.
+    pub fetched_at_ms: Option<Number>,
 }
 
 impl From<Vec<RateLimitWindow>> for IdleUsageReading {
@@ -474,6 +477,7 @@ impl From<Vec<RateLimitWindow>> for IdleUsageReading {
         Self {
             windows,
             absent_window_ids: None,
+            fetched_at_ms: None,
         }
     }
 }

@@ -148,6 +148,8 @@ impl GrokAccounts {
             return Ok(None);
         };
         match parse_grok_billing(&self.machine, &result) {
+            // Without the time of the read, because a percentage that Grok leaves out is taken as 0 here. That guess must
+            // never look like an early reset.
             Some(windows) => Ok(Some(windows.into())),
             None => {
                 let keys = match &result {

@@ -24,6 +24,7 @@ use kangentic_agent_launch::accounts::{
     SharedHow, UsageReadError,
 };
 use kangentic_port_fixtures::Case;
+use kangentic_shared_types::Number;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -531,6 +532,11 @@ async fn reads_the_usage_a_run_brought() {
         .collect();
     assert_eq!(windows, ["seven-day"]);
     assert_eq!(reading.absent_window_ids.unwrap(), ["five-hour"]);
+    // When Claude read it, which tells an early reset from an old answer.
+    assert_eq!(
+        reading.fetched_at_ms,
+        RECORDED_AT_MS.to_string().parse().ok().map(Number::new)
+    );
     assert_eq!(*accounts.tracked.lock().unwrap(), [STATE]);
     assert_eq!(
         accounts.runs.lines(),

@@ -179,7 +179,7 @@ function adaptersOf(facts: World, outside: Outside): AgentAdapter[] {
 type Stored = ReturnType<AgentAccountRepository['list']>[number];
 
 /** Drives one service with the steps. Its rows are in a database, and its folders on a disk, both in memory. */
-async function runService(sql: string, start: Partial<World>, steps: Step[]): Promise<unknown[]> {
+export async function runService(sql: string, start: Partial<World>, steps: Step[]): Promise<unknown[]> {
   const memory = (globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer> } }).portRecordFiles.files;
   const outside = new Outside();
   const facts: World = { ...world(), ...start, says: { ...start.says } };
@@ -294,12 +294,12 @@ async function runService(sql: string, start: Partial<World>, steps: Step[]): Pr
 }
 
 type Columns = Record<string, string | number | null>;
-type Script = [string, Partial<World>, Step[]];
+export type Script = [string, Partial<World>, Step[]];
 
 const literal = (value: string | number | null): string => (value === null ? 'NULL' : typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`);
 
 /** The rows in their order. Each is a folder account of Claude's with an email of its own, unless it says otherwise. */
-function list(...rows: Array<[string, Columns?]>): string {
+export function list(...rows: Array<[string, Columns?]>): string {
   const inserts = rows.map(([id, more], index) => {
     const agent = more?.agent ?? 'claude';
     const own = more?.kind === undefined || more.kind === 'folder' ? { folder_path: `/config/accounts/${agent}/${id}` } : {};
@@ -311,18 +311,18 @@ function list(...rows: Array<[string, Columns?]>): string {
 
 /** The id of the nth row the service adds. */
 const id = (count: number): string => `00000000-0000-4000-8000-${String(count).padStart(12, '0')}`;
-const call = (name: string, ...values: unknown[]): Step => ({ call: name, values });
-const says = (of: string, what: unknown): Step => ({ says: { [of]: what } });
+export const call = (name: string, ...values: unknown[]): Step => ({ call: name, values });
+export const says = (of: string, what: unknown): Step => ({ says: { [of]: what } });
 const signedIn = (name: string, more: Partial<AccountIdentity> = {}): AccountIdentity => ({ signedIn: true, email: `${name}@example.com`, plan: 'max', hasSubscription: true, ...more });
 const holds = (name: string, orgId: string | null = null): unknown => ({ email: `${name}@example.com`, orgId });
 const SIGNED_OUT: AccountIdentity = { signedIn: false, email: null, plan: null, hasSubscription: null };
-const OWN: Columns = { kind: 'default' };
+export const OWN: Columns = { kind: 'default' };
 const HIDDEN: Columns = { ...OWN, hidden_at: '2026-01-02T00:00:00.000Z' };
 const usageOf = (...windows: RateLimitWindow[]): Columns => ({ last_usage_json: JSON.stringify(windows), last_usage_at: 't' });
 const PAIR = list(['own', OWN], ['two']);
 const THREE = list(['own', OWN], ['two'], ['three']);
 const refresh = (name: string): Step => call('refreshIdentity', name);
-const usage = (name: string): Step => call('refreshUsage', name);
+export const usage = (name: string): Step => call('refreshUsage', name);
 const timeout = { kind: 'timeout', exitCode: null };
 const spawn = (agent = 'claude', ...more: unknown[]): Step => call('resolveForSpawn', agent, ...more);
 const RESUME = { agentSessionId: 'talk', cwd: '/repo' };
@@ -331,7 +331,7 @@ const answersOf = (name: string, login: string, more: Partial<AccountIdentity> =
 const both = (name: string, login: string, more: Partial<AccountIdentity> = {}): Step => ({ says: answersOf(name, login, more) });
 /** Each home holds the login its row names. */
 const IN_STEP = { ...answersOf('own', 'own'), ...answersOf('two', 'two'), ...answersOf('three', 'three') };
-const inStep = (all: Script[]): Script[] => all.map(([rows, start, steps]) => [rows, { ...start, says: IN_STEP }, steps]);
+export const inStep = (all: Script[]): Script[] => all.map(([rows, start, steps]) => [rows, { ...start, says: IN_STEP }, steps]);
 
 const signInScripts: Script[] = [
   // One read, in every shape.
@@ -590,7 +590,7 @@ function makeUp(choices: Choices): Script {
   return [rows, { says: IN_STEP }, steps];
 }
 
-const scriptsOf = (inputs: Script[]): object => ({ call: runService, inputs, files: FILES, now: NOW, platform: 'linux' as const });
+export const scriptsOf = (inputs: Script[]): object => ({ call: runService, inputs, files: FILES, now: NOW, platform: 'linux' as const });
 
 export default {
   'account-service-sign-ins': scriptsOf(signInScripts),

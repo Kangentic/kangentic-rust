@@ -10,7 +10,9 @@ use kangentic_accounts::homes::folder::{
 };
 use kangentic_accounts::homes::inherited_home::DefaultHomeOrigin;
 use kangentic_accounts::login::AccountLoginListener;
-use kangentic_accounts::moves::continuation::{AccountContinuationHost, LimitedSession};
+use kangentic_accounts::moves::continuation::{
+    AccountContinuationHost, LimitedSession, NotMoved, UsageFreshness,
+};
 use kangentic_accounts::moves::order::multi_account_agents;
 use kangentic_accounts::moves::order_follow::AutomaticOrderFollowerHost;
 use kangentic_accounts::moves::session_move::{
@@ -434,10 +436,17 @@ impl AccountContinuationHost for Host {
         Ok(self.outside.account(account_id)?)
     }
 
-    fn read_usage_now(&self, account_id: &str) -> Later<Result<(), AnyError>> {
+    fn read_usage_now(
+        &self,
+        account_id: &str,
+        freshness: UsageFreshness,
+    ) -> Later<Result<(), AnyError>> {
         let account_id = account_id.to_owned();
         self.later(Ok(()), move |app| async move {
-            app.usage.refresh_account(&account_id, true).await;
+            match freshness {
+                UsageFreshness::Now => app.usage.refresh_account(&account_id, true).await,
+                UsageFreshness::Shared => app.usage.read_shared(&account_id).await,
+            }
             Ok(())
         })
     }
@@ -524,6 +533,16 @@ impl AccountContinuationHost for Host {
         let session_id = session.session_id.clone();
         self.main
             .tell(move |app| app.parts.recaps.pause_wait(&session_id));
+    }
+
+    fn log_not_moved(&self, session: &LimitedSession, outcome: NotMoved, reason: &str) {
+        let project_id = session.project_id.clone();
+        let (session_id, account_id) =
+            (js::first_units(&session.session_id, 8), &session.account_id);
+        let line =
+            format!("[ACCOUNTS] session {session_id} on account {account_id} {outcome}: {reason}");
+        self.main
+            .tell(move |app| app.log_for_project(&project_id, &line));
     }
 
     fn now_seconds(&self) -> Number {

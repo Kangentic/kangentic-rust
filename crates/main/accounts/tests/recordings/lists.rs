@@ -1,4 +1,4 @@
-//! The recordings of `fixtures/record/lists.ts`.
+//! The recordings of `fixtures/record/lists.ts`, and of the lists in `fixtures/newer/record.ts`.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -11,8 +11,9 @@ use kangentic_accounts::login::identity::{
 };
 use kangentic_accounts::moves::move_notice::{account_move_delivery, account_move_notice};
 use kangentic_accounts::moves::order::{
-    automatic_order, first_reset, frees_at, has_room, is_near_full, keep_full_windows,
-    multi_account_agents, next_account_with_room, ordering_reset, top_account_with_room,
+    automatic_order, first_reset, frees_at, has_full_window, has_room, is_near_full,
+    keep_full_windows, keep_full_windows_of_idle_read, multi_account_agents,
+    next_account_with_room, next_full_account, ordering_reset, top_account_with_room,
 };
 use kangentic_accounts::service::listed_agents::{
     listed_agents_path, read_listed_agents_file, write_listed_agents_file,
@@ -112,6 +113,36 @@ fn orders_accounts_as_the_original() {
             &case.argument::<Vec<RateLimitWindow>>(0),
             &case.argument::<Vec<RateLimitWindow>>(1),
             case.argument(2),
+        ));
+    });
+}
+
+#[test]
+fn reads_full_accounts_again_as_the_original() {
+    each_case("newer/next-full-account", |case| {
+        let accounts = case.argument::<Vec<AgentAccount>>(0);
+        let now = case.argument::<Number>(1);
+        let ordered = automatic_order(&accounts, now);
+        let next: Map<String, Value> = ids(&accounts)
+            .into_iter()
+            .chain(["gone"])
+            .map(|id| {
+                let next = next_full_account(&ordered, id, now).map(|account| &account.id);
+                (id.to_owned(), json!(next))
+            })
+            .collect();
+        let full = accounts.iter().map(|row| has_full_window(row, now));
+        case.assert_returns(&json!({ "next": next, "full": full.collect::<Vec<bool>>() }));
+    });
+    each_case("newer/keep-full-windows-of-idle-read", |case| {
+        let times = case.argument::<Value>(2);
+        let time = |name: &str| times[name].as_f64().map(Number::new);
+        case.assert_returns(&keep_full_windows_of_idle_read(
+            &case.argument::<Vec<RateLimitWindow>>(0),
+            &case.argument::<Vec<RateLimitWindow>>(1),
+            time("storedAtMs"),
+            time("fetchedAtMs"),
+            case.argument(3),
         ));
     });
 }

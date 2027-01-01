@@ -9,7 +9,9 @@ use kangentic_accounts::moves::session_move::{
     BETWEEN_TOOLS_SAFE_FOR, RestartOutcome, RunningSession, RunningSessionKind, SafePoint,
 };
 use kangentic_accounts::moves::task_switch::SessionToRestart;
-use kangentic_diagnostics::logs::project_log::{ProjectLogTarget, with_project_log};
+use kangentic_diagnostics::logs::project_log::{
+    ProjectLogTarget, run_with_project_log, with_project_log,
+};
 use kangentic_ipc_task_lifecycle::agents::idle_restart::SettingsRestart;
 use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
 use kangentic_retrieval_index::worker::calls::{CallTimeout, call};
@@ -103,6 +105,19 @@ impl AccountMessages {
                 with_project_log(project, work).await
             }
             None => work.await,
+        }
+    }
+
+    /// Writes one line to the log of the project rather than to that of the open one.
+    pub(super) fn log_for_project(&self, project_id: &str, line: &str) {
+        // Without an answer about the project the line goes to the log of the open one, which beats losing it.
+        let project = self.parts.repos.projects.get(project_id).ok().flatten();
+        match project {
+            Some(project) => {
+                let project = ProjectLogTarget::new(&project.name, Some(&project.path));
+                run_with_project_log(project, || tracing::info!("{line}"));
+            }
+            None => tracing::info!("{line}"),
         }
     }
 

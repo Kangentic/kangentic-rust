@@ -1,4 +1,4 @@
-//! The recordings of `fixtures/record/usage.ts`, and the cases of `tests/unit/account-usage-refresher.test.ts` that
+//! The recordings of `fixtures/record/usage.ts` and `fixtures/newer/usage.ts`, and the cases of `tests/unit/account-usage-refresher.test.ts` that
 //! say what is reported.
 
 use std::sync::{Arc, Mutex};
@@ -126,6 +126,12 @@ async fn run(accounts: Vec<Value>, steps: &[Value]) -> Vec<Value> {
                 asked.await;
                 Ok(Value::Null)
             }));
+        } else if let Some(account_id) = step["share"].as_str() {
+            let asked = refresher.read_shared(account_id);
+            outside.answer(Ok::<_, AnyError>(async move {
+                asked.await;
+                Ok(Value::Null)
+            }));
         } else if let Some(account_id) = step["checkHome"].as_str() {
             let asked = refresher.check_home(account_id);
             outside.answer(Ok::<_, AnyError>(async move {
@@ -168,7 +174,7 @@ async fn run(accounts: Vec<Value>, steps: &[Value]) -> Vec<Value> {
 
 #[test]
 fn reads_the_usage_as_the_original() {
-    each_case("account-usage-refresher", |case| {
+    each_case("newer/account-usage-refresher", |case| {
         let steps = case.argument::<Vec<Value>>(1);
         case.assert_returns(&replay(run(case.argument(0), &steps)));
     });
