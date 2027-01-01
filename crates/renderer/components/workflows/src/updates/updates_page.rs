@@ -112,7 +112,7 @@ fn HeaderAction(status: Shared<UpdateStatus>) -> Element {
             let button = move |tip: Vec<Attribute>| {
                 let updater = updater.clone();
                 let label = t!("Restart to update");
-                let restart = move |_| updater.restart_to_update();
+                let restart = move |_| drop(updater.restart_to_update());
                 header_button(
                     PRIMARY_BUTTON_CLASS,
                     "updates-restart",

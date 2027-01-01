@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 use kangentic_shared_types::{
     AnnouncementArchiveEntry, LeftoverStopOutcome, MobileBridgeStatus, MobileCapabilityVerb,
     MobilePairedDevice, MobileStartPairingResult, PopOutDescriptor, ReleaseHistoryResult,
-    UpdateStatus,
+    UpdateInstallAnswer, UpdateStatus,
 };
 use kangentic_ui_stores::announcements::{AnnouncementsWindow, select_unread_announcement_count};
 use kangentic_ui_stores::leftover_processes::LeftoverProcessesWindow;
@@ -131,7 +131,7 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
             nothing(updater.set(|state| state.toggle_expanded(given.text(0))))
         }
         "updater.checkNow" => later(updater.check_now()),
-        "updater.restartToUpdate" => nothing(updater.restart_to_update()),
+        "updater.restartToUpdate" => nothing(drop(updater.restart_to_update())),
         "updater.cancelRestart" => nothing(updater.cancel_restart()),
         "updater.setNewUpdateToastId" => {
             nothing(updater.set(|state| state.set_new_update_toast_id(given.at(0))))
@@ -235,7 +235,7 @@ impl UpdaterWindow for FakeWindow {
         self.call("updater.checkForUpdate", Vec::new())
     }
 
-    fn install_update(&self) -> Answer<()> {
+    fn install_update(&self) -> Answer<UpdateInstallAnswer> {
         self.call("updater.installUpdate", Vec::new())
     }
 

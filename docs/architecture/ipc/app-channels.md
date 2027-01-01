@@ -286,7 +286,7 @@ The app sends no usage analytics, which 0.74.0 did. It sends error reports only 
 |---------|---------|---------|
 | `updater:getStatus` | invoke | The updater's current `UpdateStatus` (phase, version, notes, release date, waiting count, blocked reason, `passwordRequired`, `supported`), read by the page at boot and after a live update. A package without the file that names its feed answers `supported: false`, and every package from this repository is one |
 | `updater:check` | invoke | Check now. Resolves once the check settles; the outcome arrives on `updater:status`. A check the user asks for always runs; a wake, unlock or network check within a minute of the last one does not |
-| `updater:install` | invoke | Restart into the downloaded update: at once when no local agent works, else status `waiting` until every one is at a safe point through a short settle |
+| `updater:install` | invoke | Restart into the downloaded update. Answers `restarting` when no local agent works, `waiting` when the restart waits until every one is at a safe point through a short settle, and `unavailable` when nothing can be installed |
 | `updater:cancelInstall` | invoke | Stop a waiting Restart to update; the status goes back to `ready` |
 | `updater:releaseHistory` | invoke | Published releases for the Updates page's Earlier releases, newest first, from GitHub's releases list, fetched once per run and again only when a newer version appears. A failure answers `{ ok: false }` and is not cached, so a later call fetches again |
 | `updater:status` | push | Every `UpdateStatus` change, to the main window. |

@@ -550,7 +550,7 @@ settings! {
         ["test connection", "connected", "failed", "reach", "wsl", "distro", "mcp"];
     Global Behavior "autoUpdate":
         "Automatic updates",
-        "Install new versions on their own while no agent is working.",
+        "Install new versions when you close or open Kangentic.",
         ["update", "upgrade", "auto update", "install", "restart", "new version", "release", "download"];
     Global Behavior "autoFocusIdleSession" in "Sessions":
         "Auto-focus idle sessions",

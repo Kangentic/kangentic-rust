@@ -13,6 +13,7 @@ use kangentic_core_link::Request;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ConfigPatch, ConfigSetResult, ProjectRelocateOptions, ProjectRelocateResult,
+    UpdateInstallAnswer,
 };
 use kangentic_ui_hooks::input::panel_drag::PanelCursor;
 use kangentic_ui_hooks::reactive::Live;
@@ -62,6 +63,8 @@ pub trait FrameHost {
     fn set_divider_ratio(&self, task_id: &str, ratio: f64);
     /// `focusTopBoardTerminal`
     fn focus_top_board_terminal(&self);
+    /// `useUpdaterStore().restartToUpdate`, which reports its own failure and then has no answer.
+    fn restart_to_update(&self) -> Running<Option<UpdateInstallAnswer>>;
 }
 
 /// The page around these hooks.

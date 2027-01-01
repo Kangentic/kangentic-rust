@@ -1,6 +1,6 @@
 /**
  * The app is built from `crates/shared/i18n/locales/`, so that it builds without `src/`. A text of 0.74.0 reads the same
- * in both apps, so nobody changes one or takes it out. A text that came after 0.74.0 is in `crates/` alone, and so is the
+ * in both apps, so nobody changes one or takes it out, but for those in `REPLACED`. A text that came after 0.74.0 is in `crates/` alone, and so is the
  * translation of one that 0.74.0 shows in English.
  */
 import fs from 'node:fs';
@@ -20,6 +20,15 @@ function filesOf(folder: string): Map<string, string> {
 function entriesOf(file: string): Map<string, string> {
   const entries = file.trimEnd().split('\n\n');
   return new Map(entries.map((entry) => [entry.slice(0, entry.indexOf('\nmsgstr ')).split('\n').filter((line) => !line.startsWith('#')).join('\n'), entry]));
+}
+
+/** Texts that the desktop app itself took out or says in other words since 0.74.0. `crates/shared/i18n/src/tests.rs` has the same two. */
+const REPLACED = ['Install new versions on their own while no agent is working.', 'See update'];
+
+/** The original without those. */
+function withoutReplaced(original: string): string {
+  const entries = [...entriesOf(original)].filter(([name]) => !REPLACED.some((text) => name === `msgid "${text}"`));
+  return `${entries.map(([, entry]) => entry).join('\n\n')}\n`;
 }
 
 const isUntranslated = (entry: string): boolean => /^msgstr ""$(?!\n")/m.test(entry);
@@ -48,8 +57,14 @@ describe('the catalogs of the app', () => {
   it('have every text of the original, word for word and in its order', () => {
     expect(original.size).toBeGreaterThan(200);
     expect([...taken.keys()].sort()).toEqual([...original.keys()].sort());
-    const different = [...original].filter(([file, text]) => withoutNewer(taken.get(file) ?? '', text) !== asItWas(text));
+    const kept = [...original].map(([file, text]) => [file, withoutReplaced(text)] as const);
+    const different = kept.filter(([file, text]) => withoutNewer(taken.get(file) ?? '', text) !== asItWas(text));
     expect(different.map(([file]) => file)).toEqual([]);
+  });
+
+  it('have none of the texts that were replaced', () => {
+    const files = (catalogs: Map<string, string>, text: string): number => [...catalogs.values()].filter((file) => entriesOf(file).has(`msgid "${text}"`)).length;
+    for (const text of REPLACED) expect([files(original, text), files(taken, text)], text).toEqual([15, 0]);
   });
 
   it('have each newer text in every language', () => {

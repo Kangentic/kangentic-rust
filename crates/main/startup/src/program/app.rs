@@ -301,7 +301,7 @@ pub trait ProgramApp {
     /// `recordMcpServerStartFailure`, and a report. The app goes on without the server.
     fn tool_server_failed(&self, error: &StepError);
 
-    /// `trackUpdateOutcome`
+    /// `trackUpdateOutcome`. Who sends it asks `InstallRecordFile::trigger_for` what began the install.
     fn track_update_outcome(&self, version: &str, global_database_existed: bool);
 
     /// `resolveClientId`

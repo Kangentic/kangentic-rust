@@ -108,7 +108,7 @@ impl UpdaterWindow for FakeWindow {
         fn update_status() -> UpdateStatus = "updater.getStatus";
         fn release_history() -> ReleaseHistoryResult = "updater.getReleaseHistory";
         fn check_for_update() -> () = "updater.checkForUpdate";
-        fn install_update() -> () = "updater.installUpdate";
+        fn install_update() -> UpdateInstallAnswer = "updater.installUpdate";
         fn cancel_install() -> () = "updater.cancelInstall";
     }
 }

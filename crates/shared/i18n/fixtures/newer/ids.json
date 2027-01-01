@@ -15,6 +15,7 @@
     {"input":["kangentic.json has a board whose name or id is not text.",null],"output":"jqrpVl"},
     {"input":["kangentic.json holds columns of a deleted board, so it was not applied and edits are not saved to it.",null],"output":"s9Eq3n"},
     {"input":["A board named \"{name}\" already exists.",null],"output":"ws99VX"},
-    {"input":["kangentic.json has a board value that is not an object.",null],"output":"xuDcXq"}
+    {"input":["kangentic.json has a board value that is not an object.",null],"output":"xuDcXq"},
+    {"input":["Install new versions when you close or open Kangentic.",null],"output":"zOFx6o"}
   ]
 }

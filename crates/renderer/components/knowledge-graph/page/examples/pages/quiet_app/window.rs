@@ -278,7 +278,7 @@ impl UpdaterWindow for Quiet {
         fn update_status() -> Answer<UpdateStatus>;
         fn release_history() -> Answer<ReleaseHistoryResult>;
         fn check_for_update() -> Answer<()>;
-        fn install_update() -> Answer<()>;
+        fn install_update() -> Answer<UpdateInstallAnswer>;
         fn cancel_install() -> Answer<()>;
     }
 }

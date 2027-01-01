@@ -15,7 +15,8 @@ use kangentic_shared_types::{
     ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult, ReleaseHistoryResult,
     SshClearHostDataResult, SshClientStatus, SshConfigHost, SshDetectClientOptions,
     SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram, SshHostStatus,
-    SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode, UpdateStatus, UpdaterCheckForUpdateReason,
+    SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode, UpdateInstallAnswer, UpdateStatus,
+    UpdaterCheckForUpdateReason,
 };
 use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::announcements::AnnouncementsWindow;
@@ -508,7 +509,7 @@ impl UpdaterWindow for AppWindow {
         })
     }
 
-    fn install_update(&self) -> Answer<()> {
+    fn install_update(&self) -> Answer<UpdateInstallAnswer> {
         self.ask(updater::InstallUpdate {})
     }
 

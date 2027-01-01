@@ -551,7 +551,8 @@ impl UsageEvents for RecordingEvents {
 fn usage() {
     let recordings = cases("usage")
         .into_iter()
-        .chain(cases("usage-with-client-id"));
+        .chain(cases("usage-with-client-id"))
+        .chain(cases("newer/usage"));
     for case in recordings {
         let events = Arc::new(RecordingEvents {
             client_id: case.argument(0),
@@ -576,7 +577,9 @@ fn usage() {
                     usage.track_milestone(OnboardingMilestone::from_text(step.text(1)).unwrap());
                 }
                 "update" => {
-                    usage.track_update_outcome(step.text(1), step.value(2).as_bool().unwrap());
+                    let trigger = step.value(3).as_str().unwrap_or("unknown").to_owned();
+                    let existed = step.value(2).as_bool().unwrap();
+                    usage.track_update_outcome(step.text(1), existed, &trigger);
                 }
                 "domain" => answers.push(json!(usage.claim_artifact_domain_report(step.text(1)))),
                 "domains" => {

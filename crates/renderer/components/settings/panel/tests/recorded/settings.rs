@@ -62,13 +62,22 @@ fn registry() {
     let settings: Vec<Value> = registry_of(false)
         .map(|setting| {
             let props = setting.props();
+            let mut description = props.description;
+            if setting.id == "autoUpdate" {
+                // An update waits for an end or a start of the app since 0.74.0, and the setting says so.
+                assert_eq!(
+                    description,
+                    "Install new versions when you close or open Kangentic."
+                );
+                description = "Install new versions on their own while no agent is working.".into();
+            }
             json!([
                 setting.id,
                 setting.tab.as_str(),
                 setting.scope.as_str(),
                 setting.section.map(|section| section.show()),
                 setting.keywords,
-                { "searchId": props.search_id, "label": props.label, "description": props.description }
+                { "searchId": props.search_id, "label": props.label, "description": description }
             ])
         })
         .collect();

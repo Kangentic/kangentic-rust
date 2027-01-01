@@ -912,6 +912,7 @@ impl ProgramApp for CoreApp {
 
     fn tool_server_failed(&self, _error: &StepError) {}
 
+    /// This build sends no use counts, so nothing reads what began the install (`InstallRecordFile::trigger_for`).
     fn track_update_outcome(&self, _version: &str, _global_database_existed: bool) {}
 
     /// Only for what is sent. A build that sends nothing reads no number of this computer.
@@ -1376,7 +1377,18 @@ impl AppProgram {
             if this.app.may_end_for_an_update() {
                 // On macOS the window's program is still there, and would start another core.
                 this.app.end_for_the_update(After::Ends);
+                return;
             }
+            // The page tells of an update that macOS has not unpacked yet, and whoever quits then would wait for days.
+            let waits = Rc::downgrade(&this);
+            this.app.news.engine.once_unpacked(move || {
+                if let Some(this) = waits.upgrade()
+                    && this.app.window.borrow().is_none()
+                    && this.app.may_end_for_an_update()
+                {
+                    this.app.end_for_the_update(After::Ends);
+                }
+            });
         }));
         let this = Rc::downgrade(self);
         self.app.desktop.on_crashed(Rc::new(move |gone| {
@@ -1601,8 +1613,10 @@ impl AppProgram {
         if self.program.before_quit() == QuitAnswer::Hold {
             self.app.ends_now.notified().await;
         }
-        if !system_ends {
-            self.app.news.engine.install_at_the_end();
+        let news = &self.app.news;
+        if !system_ends && news.engine.waits_for_the_end() {
+            news.updater.note_install_on_quit(0);
+            news.engine.install_at_the_end();
         }
     }
 }

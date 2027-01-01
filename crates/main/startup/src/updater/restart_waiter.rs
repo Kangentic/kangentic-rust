@@ -10,7 +10,6 @@ use kangentic_pty_sessions::events::ManagerEvent;
 use kangentic_pty_sessions::typing::safe_point::{
     QuickSafePoint, SafePointReader, quick_safe_point,
 };
-use kangentic_shared_types::UpdatePhase;
 
 /// The sessions, for [`count_working_local_agents`].
 pub trait WorkingAgentReader: SafePointReader {
@@ -203,30 +202,6 @@ impl RestartWaiter {
     }
 }
 
-/// How long nobody may have touched the computer before the app restarts by itself.
-pub const AUTO_RESTART_IDLE_SECONDS: f64 = 15.0 * 60.0;
-/// How often it looks.
-pub const AUTO_RESTART_POLL: Duration = Duration::from_secs(60);
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct AutoRestartInputs {
-    pub phase: UpdatePhase,
-    pub auto_update_enabled: bool,
-    pub password_required: bool,
-    pub system_idle_seconds: f64,
-    pub working_agents: usize,
-}
-
-/// `shouldAutoRestart(inputs)`
-#[must_use]
-pub fn should_auto_restart(inputs: AutoRestartInputs) -> bool {
-    inputs.auto_update_enabled
-        && inputs.phase == UpdatePhase::Ready
-        && !inputs.password_required
-        && inputs.system_idle_seconds >= AUTO_RESTART_IDLE_SECONDS
-        && inputs.working_agents == 0
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,20 +296,6 @@ mod tests {
                 }));
             }
             case.assert_returns(&seen);
-        }
-    }
-
-    #[test]
-    fn restarts_by_itself_when_the_original_does() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "auto-restart") {
-            let inputs: Value = case.argument(0);
-            case.assert_returns(&should_auto_restart(AutoRestartInputs {
-                phase: serde_json::from_value(inputs["phase"].clone()).unwrap(),
-                auto_update_enabled: inputs["autoUpdateEnabled"] == true,
-                password_required: inputs["passwordRequired"] == true,
-                system_idle_seconds: inputs["systemIdleSeconds"].as_f64().unwrap(),
-                working_agents: usize::try_from(inputs["workingAgents"].as_u64().unwrap()).unwrap(),
-            }));
         }
     }
 

@@ -146,6 +146,7 @@ pub fn publish_ended_toast(
     let retry = ToastAction {
         label: t!("Retry"),
         icon: Some(ToastActionIcon::Retry),
+        tip: None,
         on_click: Callback::new(options.retry),
     };
     let title = t!(

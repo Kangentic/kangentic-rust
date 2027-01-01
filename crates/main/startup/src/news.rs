@@ -55,8 +55,6 @@ pub struct Outside {
     pub off_main: Arc<OffMain>,
     /// Whether the user may write into a folder.
     pub can_write: fn(&Path) -> bool,
-    /// How long ago somebody touched the keyboard or the mouse.
-    pub idle_seconds: fn() -> f64,
 }
 
 impl UpdaterOutside for Outside {
@@ -105,10 +103,6 @@ impl UpdaterOutside for Outside {
     fn can_write(&self, folder: &str) -> LocalBoxFuture<'static, bool> {
         let can_write = (self.can_write)(Path::new(folder));
         Box::pin(std::future::ready(can_write))
-    }
-
-    fn idle_seconds(&self) -> f64 {
-        (self.idle_seconds)()
     }
 }
 
@@ -203,7 +197,6 @@ mod tests {
             http: server.clone(),
             off_main: off_main(programs),
             can_write: Path::is_dir,
-            idle_seconds: || 7.0,
         }
     }
 
@@ -277,8 +270,6 @@ mod tests {
         assert_eq!(outside.folder_entries(&gone), None);
         assert_eq!(outside.read_text(&file).as_deref(), Some("a line"));
         assert_eq!(outside.read_text(&gone), None);
-
-        assert!((outside.idle_seconds() - 7.0).abs() < f64::EPSILON);
 
         let options = ExecOptions {
             cwd: Some(here.clone()),

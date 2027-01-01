@@ -27,7 +27,8 @@ use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::release::{RELEASES_PAGE_URL, release_page_url};
 use kangentic_shared_types::{
-    Number, ReleaseHistoryResult, UpdateBlockedInfo, UpdatePhase, UpdateStatus, ipc,
+    Number, ReleaseHistoryResult, UpdateBlockedInfo, UpdateInstallAnswer, UpdatePhase,
+    UpdateStatus, ipc,
 };
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -40,15 +41,13 @@ use super::errors::{
     is_sudo_fallback_failure, is_transient_updater_error, signature_requirement_report,
     strip_url_queries, without_url_queries,
 };
+use super::install_record::{InstallRecord, UpdateInstallRecord, UpdateTrigger, UpdateTriggerWord};
 use super::linux_command::{has_system_command, linux_install_command};
 use super::mac_signing::{
     RunningAppSigning, bundle_path_from_executable, read_running_app_signing,
 };
 use super::release_history::{RawReleaseNotes, ReleaseHistory, Releases, normalize_release_notes};
-use super::restart_waiter::{
-    AUTO_RESTART_POLL, AgentActivitySource, AutoRestartInputs, RestartWaiter, WaiterEvents,
-    should_auto_restart,
-};
+use super::restart_waiter::{AgentActivitySource, RestartWaiter, WaiterEvents};
 use super::setting::AutoUpdateSetting;
 use crate::quit::{QuitBy, QuitCause};
 use crate::web::JsonAnswer;
@@ -97,7 +96,7 @@ pub trait UpdateEngine {
     /// `downloadUpdate()`, in the same way.
     fn download_update(&self) -> LocalBoxFuture<'static, Result<(), String>>;
 
-    /// `autoInstallOnAppQuit`
+    /// `autoInstallOnAppQuit`. The engine asks for it once more right after it told of a download.
     fn set_installs_on_quit(&self, installs: bool);
 
     /// `quitAndInstall(true, true)`: quits the app, installs without a window and starts the new version.
@@ -129,9 +128,6 @@ pub trait UpdaterOutside {
 
     /// Whether the user may write into the folder.
     fn can_write(&self, folder: &str) -> LocalBoxFuture<'static, bool>;
-
-    /// `powerMonitor.getSystemIdleTime()`: seconds since anybody touched the computer.
-    fn idle_seconds(&self) -> f64;
 }
 
 pub const RELEASE_HISTORY_HEADERS: [(&str, &str); 2] = [
@@ -164,6 +160,7 @@ pub struct UpdaterParts {
     pub settings: UpdaterSettings,
     pub engine: Rc<dyn UpdateEngine>,
     pub outside: Rc<dyn UpdaterOutside>,
+    pub record: Rc<dyn InstallRecord>,
     pub timers: Rc<Timers>,
     pub tasks: Rc<dyn Tasks>,
     pub quit_cause: Arc<QuitCause>,
@@ -287,10 +284,15 @@ pub struct Updater {
     release_history: Rc<ReleaseHistory>,
     window: RefCell<Option<Rc<dyn MessageTarget>>>,
     status: RefCell<UpdateStatus>,
+    /// The setting, as it was last told.
+    is_automatic: Cell<bool>,
     installs_on_quit: Cell<bool>,
+    /// The update arrived while the end of the app could install it. One that came before has to be announced again.
+    download_installs_on_quit: Cell<bool>,
+    /// "Restart to update" began an install, so the quit that follows is not the user's own.
+    is_install_started: Cell<bool>,
     first_check: Cell<Option<TimerId>>,
     checks: Cell<Option<TimerId>>,
-    auto_restart: Cell<Option<TimerId>>,
     /// The first try failed, and an error of the second is not worth another report.
     is_check_retrying: Cell<bool>,
     is_download_retrying: Cell<bool>,
@@ -348,10 +350,12 @@ impl Updater {
             deps,
             window: RefCell::default(),
             status: RefCell::new(status),
+            is_automatic: Cell::new(true),
             installs_on_quit: Cell::new(true),
+            download_installs_on_quit: Cell::default(),
+            is_install_started: Cell::default(),
             first_check: Cell::default(),
             checks: Cell::default(),
-            auto_restart: Cell::default(),
             is_check_retrying: Cell::default(),
             is_download_retrying: Cell::default(),
             is_downloaded: Cell::default(),
@@ -393,10 +397,8 @@ impl Updater {
             return;
         }
         self.set_status(|status| status.supported = true);
-        self.set_installs_on_quit(*platform != Platform::Linux);
-        if let Some(deps) = &self.deps {
-            self.follow_auto_update_setting((deps.is_auto_update_enabled)());
-        }
+        let deps = self.deps.as_ref();
+        self.follow_auto_update_setting(deps.is_none_or(|deps| (deps.is_auto_update_enabled)()));
         let this = self.this.clone();
         setting.set_listener(Some(Rc::new(move |enabled| {
             if let Some(this) = this.upgrade() {
@@ -420,10 +422,6 @@ impl Updater {
             this.checks.set(Some(checks));
         });
         self.first_check.set(Some(first_check));
-        if self.deps.is_some() {
-            let auto_restart = self.every(AUTO_RESTART_POLL, Self::auto_restart_if_idle);
-            self.auto_restart.set(Some(auto_restart));
-        }
     }
 
     fn after(&self, delay: Duration, work: impl FnOnce(&Self) + 'static) -> TimerId {
@@ -459,7 +457,7 @@ impl Updater {
 
     /// `stopUpdaterTimers()`
     pub fn stop_timers(&self) {
-        for timer in [&self.first_check, &self.checks, &self.auto_restart] {
+        for timer in [&self.first_check, &self.checks] {
             if let Some(timer) = timer.take() {
                 self.parts.timers.clear(timer);
             }
@@ -526,10 +524,74 @@ impl Updater {
         self.parts.engine.set_installs_on_quit(installs);
     }
 
-    /// `followAutoUpdateSetting(enabled)`. On Linux an install asks for a password, so none starts at a quit.
+    /// `quitMayInstall()`. On Linux an install asks for a password, so none starts at a quit.
+    fn quit_may_install(&self) -> bool {
+        self.is_automatic.get() && self.parts.settings.platform != Platform::Linux
+    }
+
+    /// `downloadNeedsArming()`: the update arrived while a quit could not install it, and now a quit may.
+    fn download_needs_arming(&self) -> bool {
+        self.quit_may_install() && self.is_downloaded.get() && !self.download_installs_on_quit.get()
+    }
+
+    /// `followAutoUpdateSetting(enabled)`. Turned off, it counts at once. Turned on after an update arrived, the engine
+    /// has to announce that one again, because on macOS only then it is unpacked. A blocked one is left alone.
     pub fn follow_auto_update_setting(&self, enabled: bool) {
-        if self.status.borrow().supported {
-            self.set_installs_on_quit(enabled && self.parts.settings.platform != Platform::Linux);
+        self.is_automatic.set(enabled);
+        if !self.status.borrow().supported {
+            return;
+        }
+        if !self.download_needs_arming() {
+            self.set_installs_on_quit(self.quit_may_install());
+            return;
+        }
+        if self.phase() == UpdatePhase::Blocked {
+            return;
+        }
+        tracing::info!("[UPDATER] Automatic updates turned on: arming the downloaded update.");
+        let first_try = self.parts.engine.download_update();
+        self.spawn(async move |this| {
+            // An error of it was an event before. One that was just ending answers and announces nothing.
+            if first_try.await.is_ok()
+                && this.download_needs_arming()
+                && this.phase() != UpdatePhase::Blocked
+            {
+                let second_try = this.parts.engine.download_update();
+                // The engine told of its failure as an event before it answered.
+                let _ = second_try.await;
+            }
+        });
+    }
+
+    /// `saveUpdateTrigger(word)`, before the app ends.
+    fn save_trigger(&self, word: UpdateTriggerWord) {
+        let Some(version) = self.status.borrow().version.clone() else {
+            return;
+        };
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the clock gives whole milliseconds"
+        )]
+        let started_at = self.parts.timers.now_ms() as i64;
+        self.parts.record.patch(&UpdateInstallRecord {
+            trigger: Some(UpdateTrigger {
+                word,
+                version,
+                started_at: started_at.into(),
+                installer_pid: None,
+            }),
+            ..UpdateInstallRecord::default()
+        });
+    }
+
+    /// `noteInstallOnQuit(exitCode)`: the app ends, and that installs the update. macOS does not look at the setting
+    /// again, because it has unpacked the update by then.
+    pub fn note_install_on_quit(&self, exit_code: i32) {
+        let is_armed = self.is_downloaded.get()
+            && self.download_installs_on_quit.get()
+            && (self.parts.settings.platform == Platform::MacOs || self.installs_on_quit.get());
+        if exit_code == 0 && !self.is_install_started.get() && is_armed {
+            self.save_trigger(UpdateTriggerWord::Quit);
         }
     }
 
@@ -620,15 +682,16 @@ impl Updater {
         deps.map_or(0, |deps| deps.agents.count_working())
     }
 
-    /// `requestRestart()`: at once, or when the last agent is done.
-    pub fn request_restart(&self) {
+    /// `requestRestart()`: at once, or when the last agent is done. The answer says to the toast whether to open the page,
+    /// which shows the wait.
+    pub fn request_restart(&self) -> UpdateInstallAnswer {
         if !self.is_downloaded.get() || self.phase() == UpdatePhase::Blocked {
-            return;
+            return UpdateInstallAnswer::Unavailable;
         }
         let deps = self.deps.as_ref();
         let Some(deps) = deps.filter(|_| self.count_working() > 0) else {
             self.install_and_quit();
-            return;
+            return UpdateInstallAnswer::Restarting;
         };
         let waiter = self
             .restart_waiter
@@ -640,6 +703,7 @@ impl Updater {
             })
             .clone();
         waiter.start();
+        UpdateInstallAnswer::Waiting
     }
 
     /// `cancelRestart()`
@@ -657,38 +721,11 @@ impl Updater {
         }
     }
 
-    fn auto_restart_if_idle(&self) {
-        let Some(deps) = &self.deps else { return };
-        let (phase, password_required) = {
-            let status = self.status.borrow();
-            (status.phase, status.password_required)
-        };
-        // Neither the idle time nor the agents are looked up when the answer is known without them.
-        if !self.is_downloaded.get()
-            || phase != UpdatePhase::Ready
-            || password_required
-            || !(deps.is_auto_update_enabled)()
-        {
-            return;
-        }
-        let restarts = should_auto_restart(AutoRestartInputs {
-            phase,
-            auto_update_enabled: true,
-            password_required,
-            system_idle_seconds: self.parts.outside.idle_seconds(),
-            working_agents: deps.agents.count_working(),
-        });
-        if restarts {
-            tracing::info!(
-                "[UPDATER] Automatic updates: restarting into the downloaded update while idle."
-            );
-            self.install_and_quit();
-        }
-    }
-
     fn install_and_quit(&self) {
         self.end_waiting();
         self.parts.quit_cause.note(QuitBy::Update);
+        self.is_install_started.set(true);
+        self.save_trigger(UpdateTriggerWord::Restart);
         self.parts.engine.quit_and_install();
     }
 
@@ -804,6 +841,14 @@ impl Updater {
         tracing::info!("[UPDATER] Update downloaded: {version}");
         self.is_downloaded.set(true);
         self.downloaded_file.replace(file);
+        // The engine reads it right after this event.
+        let installs_on_quit = self.quit_may_install();
+        self.download_installs_on_quit.set(installs_on_quit);
+        self.set_installs_on_quit(installs_on_quit);
+        self.parts.record.patch(&UpdateInstallRecord {
+            downloaded_version: Some(version.clone()),
+            ..UpdateInstallRecord::default()
+        });
         let is_known = self.status.borrow().version.as_ref() == Some(&version);
         if self.phase() == UpdatePhase::Blocked && is_known {
             // On macOS the system unpacks the download next, and that is what the disk had no room for.
@@ -838,6 +883,11 @@ impl Updater {
     /// Counts and reports an error, or says why not. Most are of the network or of the computer.
     fn failed(&self, error: &Caught) {
         tracing::error!("[UPDATER] Error: {}", strip_url_queries(&error.to_string()));
+        // The app stays open after an install that failed, so a quit later is the user's. Not once the app is ending,
+        // because a check can still fail then.
+        if !self.parts.reports.is_shutting_down() {
+            self.is_install_started.set(false);
+        }
         if self.is_check_retrying.get() || self.is_download_retrying.get() {
             return;
         }

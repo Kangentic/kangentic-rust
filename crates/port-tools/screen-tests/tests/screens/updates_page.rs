@@ -17,7 +17,7 @@ use crate::terminal::open_command_terminal;
 
 pub const FILE: File = File::free(&[
     (
-        "a ready update leads from its toast to the Updates page, which shows each state and acts on it",
+        "a ready update is told by a toast, and the Updates page shows each state and acts on it",
         from_the_toast,
     ),
     (
@@ -101,7 +101,7 @@ fn notes() -> String {
 }
 
 /// This version can be installed.
-fn ready(version: &str) -> Value {
+pub fn ready(version: &str) -> Value {
     json!({
         "phase": "ready",
         "version": version,
@@ -147,7 +147,7 @@ fn launch_with(status: &Value, history: &Value) -> Page {
 
 /// The core says this of the update.
 #[track_caller]
-fn say(page: &Page, status: &Value) {
+pub fn say(page: &Page, status: &Value) {
     page.evaluate_with(
         "(status) => { window.__mockFireUpdateStatus(status); }",
         status,
@@ -156,7 +156,7 @@ fn say(page: &Page, status: &Value) {
 
 /// How often the page asked the core for this.
 #[track_caller]
-fn calls(page: &Page, name: &str) -> usize {
+pub fn calls(page: &Page, name: &str) -> usize {
     page.read("(name) => (window[name] ?? []).length", name)
 }
 
@@ -180,7 +180,7 @@ fn all_of(elements: &Locator, attribute: &str) -> Value {
     elements.evaluate_all(&names)
 }
 
-fn updates_page(page: &Page) -> Locator {
+pub fn updates_page(page: &Page) -> Locator {
     page.get_by_test_id("updates-page")
 }
 
@@ -196,13 +196,13 @@ fn new_mark(page: &Page, version: &str) -> Locator {
 }
 
 /// The notice of an update. It stays until somebody closes it, so to wait until it is gone says something.
-fn update_toast(page: &Page) -> Locator {
+pub fn update_toast(page: &Page) -> Locator {
     page.get_by_test_id("toast").having_text(NEW_UPDATE)
 }
 
 /// Waits until what the page was just asked for is drawn, and no animation that has an end still runs.
 #[track_caller]
-fn settle(page: &Page) {
+pub fn settle(page: &Page) {
     settle_frames(page, 2);
     let running = || {
         page.evaluate(
@@ -222,7 +222,7 @@ fn from_the_toast() {
     expect(&toast).to_be_visible();
     expect(&toast.get_by_test_id("toast-body")).to_have_text("Version 0.2.0 is ready to install.");
     poll(|| saved(&page, TOLD)).to_be("0.2.0");
-    toast.get_by_test_id("toast-action").click();
+    page.get_by_test_id("update-available-button").click();
     expect(&updates_page(&page)).to_be_visible();
     expect(&toast).that_stays().to_have_count(0);
 
@@ -762,7 +762,7 @@ fn ways_off_the_page() {
     say(&page, &ready("0.2.0"));
     let toast = update_toast(&page);
     expect(&toast).to_be_visible();
-    toast.get_by_test_id("toast-action").click();
+    page.get_by_test_id("update-available-button").click();
     expect(&updates).to_be_visible();
 
     // A notice of the system that names a project and no task.

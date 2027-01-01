@@ -137,10 +137,10 @@ const hooks: Record<string, (props: Fields) => unknown> = {
   workflowAgent: ({ workflow }) => useWorkflowAgentWorking(workflow as string | null),
 };
 
-type Action = { onClick?: () => void; label?: string; icon?: string };
-type Toast = Fields & { action?: Action; onDismiss?: () => void };
+type Action = { onClick?: () => void; label?: string; icon?: string; tip?: string };
+type Toast = Fields & { action?: Action; onDismiss?: () => void; onOpen?: () => void };
 
-function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]> {
+export function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]> {
   return withUnhandled(() => play(steps, (scene) => {
     const main = (window as unknown as { electronAPI: Record<string, Record<string, (...values: unknown[]) => Promise<unknown>>> }).electronAPI;
     note = scene.note;
@@ -172,8 +172,8 @@ function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]
       addToast: (toast: Toast) => {
         toastNumber += 1;
         const id = `toast-${toastNumber}`;
-        const { action, onDismiss, reported, ...plain } = toast;
-        scene.note('toast', { ...plain, ...(action ? { action: [action.label, action.icon] } : {}), ...(plain.variant === 'error' ? { reported: reported === true } : {}) });
+        const { action, onDismiss, onOpen, reported, ...plain } = toast;
+        scene.note('toast', { ...plain, ...(action ? { action: [action.label, action.icon, ...(action.tip ? [action.tip] : [])] } : {}), ...(plain.variant === 'error' ? { reported: reported === true } : {}) });
         shown.set(id, toast);
         useToastStore.setState((state) => ({ toasts: [...state.toasts, { id, ...toast } as never] }));
         return id;
@@ -221,6 +221,9 @@ function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]
       toTerminal: (session: string, prompt: string) => { sender?.toCommandTerminal(session, prompt); },
       element: (isThere: boolean) => { pulsed?.(isThere ? element as unknown as HTMLElement : null); },
       clickToast: (id: string) => { shown.get(id)?.action?.onClick?.(); scene.note('page', useUpdaterStore.getState().pageOpen); },
+      openToast: (id: string) => { shown.get(id)?.onOpen?.(); scene.note('page', useUpdaterStore.getState().pageOpen); },
+      buttons: () => { scene.note('buttons', useToastStore.getState().toasts.map(({ id, action }) => [id, action?.label, action?.icon, (action as Action | undefined)?.tip ?? null])); },
+      page: () => { scene.note('page', useUpdaterStore.getState().pageOpen); },
       dismissToast: (id: string) => {
         useToastStore.setState((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
         shown.get(id)?.onDismiss?.();
@@ -237,15 +240,15 @@ const lane = (id: string, more: Fields = {}): Fields => ({ id, name: id, color: 
 const project = (id: string, more: Fields = {}): Fields => ({ id, name: id, default_agent: 'claude', default_model: null, default_effort: null, ...more });
 const queued = (sessionId: string | null, id = `task-${sessionId}`): Fields => ({ taskId: id, sessionId, projectId: 'p', projectName: 'p', title: id, displayId: null });
 const own = (id: string, name: string): Fields => ({ id, name, message: 'Do it' });
-const ready = (version: string, phase = 'ready'): Fields => ({ status: { phase, version, passwordRequired: false, supported: true } });
-const result: Step = ['result'];
+export const ready = (version: string, phase = 'ready', passwordRequired = false): Fields => ({ status: { phase, version, passwordRequired, supported: true } });
+export const result: Step = ['result'];
 const dialog: Step = ['dialog'];
 /** Moves the pointer there, one after the other, with a look at each. */
 const moves = (...all: number[]): Step[] => all.flatMap((at): Step[] => [['move', at], result]);
 const moving = project('p', { name: 'Port "one"', path: 'C:\\code\\one\\' });
 const progress = (projectId: string, phase: string, copiedEntries: number, totalEntries: number): Step => ['push', 'projects.onMoveProgress', { projectId, phase, copiedEntries, totalEntries }];
-const wait = (milliseconds: number): Step => ['wait', milliseconds];
-const go: Step = ['mount'];
+export const wait = (milliseconds: number): Step => ['wait', milliseconds];
+export const go: Step = ['mount'];
 
 const inputs: Array<[string, Fields, Step[]]> = [
   ['now', { interval: 1000, enabled: true }, [go, result, wait(999), result, wait(1), result, wait(2500), result, ['props', { interval: 1000, enabled: false }], wait(5000), result, ['props', { interval: 300, enabled: true }], result, wait(300), result, ['unmount'], wait(1000)]],
@@ -353,17 +356,6 @@ const inputs: Array<[string, Fields, Step[]]> = [
     ['lay', 'config', { onboardingStepsCompleted: { p: ['taskDetailOpened'], q: [] } }], result,
     ['lay', 'projects', { currentProject: project('q') }], result,
   ]],
-  ['updateToasts', {}, [go, result, ['lay', 'updater', ready('1.0.0')], result, ['lay', 'config', { loading: false }], result, ['toasts'],
-    ['answer', 'test.updateConfig', { persisted: true }], ['lay', 'config', { config: { lastSeenReleaseNotesVersion: '1.0.0' } }], ['lay', 'updater', ready('1.0.0', 'waiting')],
-    ['lay', 'updater', ready('1.1.0')], ['toasts'], ['fail', 'test.updateConfig', 'disk full'], ['dismissToast', 'toast-1'], result,
-    ['lay', 'updater', ready('1.2.0')], result, ['clickToast', 'toast-2'], result, ['toasts'],
-    ['lay', 'updater', ready('1.3.0')], ['toasts'], ['lay', 'updater', { pageOpen: false }], result,
-  ]],
-  ['updateToasts', {}, [['lay', 'config', { loading: false, appVersion: '2.0.0' }], ['lay', 'updater', { landing: true, pageOpen: true, ...ready('2.1.0') }], go,
-    ['landing'], ['lay', 'updater', { pageOpen: false }], wait(16), ['landing'], ['fail', 'test.updateConfig', 'disk full'], ['toasts'],
-  ]],
-  ['updateToasts', {}, [['lay', 'config', { loading: false }], ['lay', 'updater', { landing: true, pageOpen: false, ...ready('3.1.0', 'downloading') }], go, wait(16), ['landing'], ['lay', 'updater', ready('')], ['toasts']]],
-  ['updateToasts', {}, [['lay', 'config', { loading: false }], ['lay', 'updater', { landing: true, pageOpen: false, ...ready('3.1.0', 'waiting') }], go, wait(16), ['landing'], ['answer', 'test.updateConfig', { persisted: true }], ['toasts']]],
   // The sidebar: dragged, folded, opened again, and pressed with no drag.
   ['sidebar', { visible: true, width: 300 }, [go, result, wait(16), result, ['press', 300], ...moves(304, 305, 260, 200, 150, 99, 60, 120, 390, 500), ['up'], result, wait(16), ['toggle'], result, ['toggle'], result]],
   ['sidebar', { visible: true, width: 250 }, [go, ['press', 250], ['move', 253], ['up'], result, wait(16), ['press', 250], ...moves(100, 20, 10), ['up'], result, wait(16), ['toggle'], result, ['toggle'], ['toggle'], result]],

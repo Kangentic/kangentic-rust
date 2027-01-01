@@ -11,30 +11,12 @@ use windows::Win32::Security::WinTrust::{
     WTHelperGetProvCertFromChain, WTHelperGetProvSignerFromChain, WTHelperProvDataFromStateData,
     WinVerifyTrust,
 };
-use windows::Win32::System::SystemInformation::GetTickCount;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::core::PCWSTR;
 
 use crate::install::NoSigner;
 
 fn size_of<T>() -> u32 {
     u32::try_from(std::mem::size_of::<T>()).unwrap_or_default()
-}
-
-pub fn idle_seconds() -> f64 {
-    let mut last = LASTINPUTINFO {
-        cbSize: size_of::<LASTINPUTINFO>(),
-        dwTime: 0,
-    };
-    // SAFETY: `last` says its own size and lives through the call.
-    let asked = unsafe { GetLastInputInfo(&raw mut last) };
-    if !asked.as_bool() {
-        return 0.0;
-    }
-    // SAFETY: it only reads a number.
-    let now = unsafe { GetTickCount() };
-    // Both begin at zero again after 49 days.
-    f64::from(now.wrapping_sub(last.dwTime)) / 1000.0
 }
 
 /// Windows says what a user may do with a folder only once somebody tries.

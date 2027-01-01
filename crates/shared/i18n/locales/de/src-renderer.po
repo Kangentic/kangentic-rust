@@ -2013,11 +2013,6 @@ msgstr "Änderungen zuerst speichern?"
 msgid "Searching files and folders..."
 msgstr "Dateien und Ordner werden durchsucht..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-#, fuzzy
-msgid "See update"
-msgstr "Update anzeigen"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 #, fuzzy
 msgid "Session"

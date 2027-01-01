@@ -1619,10 +1619,6 @@ msgstr "Save changes first?"
 msgid "Searching files and folders..."
 msgstr "Searching files and folders..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-msgid "See update"
-msgstr "See update"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 msgid "Session"
 msgstr "Session"

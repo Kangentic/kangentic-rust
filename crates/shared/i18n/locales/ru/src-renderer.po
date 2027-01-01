@@ -2013,11 +2013,6 @@ msgstr "Сначала сохранить изменения?"
 msgid "Searching files and folders..."
 msgstr "Поиск файлов и папок..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-#, fuzzy
-msgid "See update"
-msgstr "Подробнее"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 #, fuzzy
 msgid "Session"

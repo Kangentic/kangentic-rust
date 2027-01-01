@@ -2013,11 +2013,6 @@ msgstr "먼저 변경 내용을 저장할까요?"
 msgid "Searching files and folders..."
 msgstr "파일 및 폴더 검색 중..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-#, fuzzy
-msgid "See update"
-msgstr "업데이트 보기"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 #, fuzzy
 msgid "Session"

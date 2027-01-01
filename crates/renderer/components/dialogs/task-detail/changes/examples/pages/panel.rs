@@ -216,6 +216,10 @@ impl FrameHost for Around {
         start(|rest| self.0.screens.spawn(rest), pending())
     }
 
+    fn restart_to_update(&self) -> Running<Option<UpdateInstallAnswer>> {
+        start(|rest| self.0.screens.spawn(rest), pending())
+    }
+
     fn leave_settings(&self) -> bool {
         false
     }

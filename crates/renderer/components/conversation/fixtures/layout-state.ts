@@ -29,7 +29,8 @@ export interface ToastGiven {
   opens?: boolean;
   durationMs?: number;
   persistent?: boolean;
-  action?: { label: string; icon?: ToastActionIcon };
+  /** `lock` and `tip` are of the desktop app after 0.74.0. */
+  action?: { label: string; icon?: ToastActionIcon | 'lock'; tip?: string };
 }
 
 /** Only what is given changes. */

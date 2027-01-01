@@ -25,6 +25,9 @@ sources:
   - resource: crates/main/startup/src/updater/linux_command.rs
   - resource: crates/main/startup/src/updater/mac_signing.rs
   - resource: crates/main/startup/src/updater/setting.rs
+  - resource: crates/main/startup/src/updater/install_record.rs
+    title: What began an install, for the next start
+  - resource: crates/renderer/app/src/hooks/use_update_toasts.rs
   - resource: crates/renderer/components/workflows/src/updates/updates_page.rs
   - resource: crates/renderer/components/workflows/src/updates/release_sections.rs
   - resource: crates/renderer/components/workflows/src/updates/earlier_releases.rs
@@ -84,13 +87,15 @@ What follows is what an app with that file does:
 
 **Finding a release.** The updater checks 5 seconds after the start, then every 15 minutes, and again when the computer wakes or unlocks and when the network comes back. A wake, an unlock or the network within a minute of the last check asks for none. Check for updates on the Updates page always checks. A found update downloads in the background. A later check that finds the version already downloaded changes nothing, so a blocked install stays blocked. The one exception is a full disk, which each check tries again. A download that fails twice puts the status back, so the next check tries again.
 
-**What the user sees.** One status goes to every window: checking, downloading, ready, waiting, up to date, or blocked. The rail's Update item is always there, and its cloud is that status with no badge. A downloaded version raises one toast that stays, "A new update to Kangentic is available", with See update, once per version (`lastSeenReleaseNotesVersion`). Nothing toasts while the Updates page is open.
+**What the user sees.** One status goes to every window: checking, downloading, ready, waiting, up to date, or blocked. The rail's Update item is always there, and its cloud is that status with no badge. A downloaded version raises one toast that stays, "A new update to Kangentic is available", with Restart to update, once per version (`lastSeenReleaseNotesVersion`). The button restarts at once. While agents work it opens the Updates page, which shows the wait and Cancel, and after a Cancel the toast does not come back. A click beside the button opens that page too. Where installing asks for a password the button has a lock and the tip "Asks for your password", and the toast stays after the click, because a cancelled prompt leaves the app open. A newer version changes the toast in place, a blocked install closes it, and nothing toasts while the Updates page is open.
 
 **The Updates page** has a card with the status, the version, the release date and one action: Restart to update (with a lock and "Asks for your password" where installing needs one), Cancel while it waits for agents, or Check for updates. Below are the release's notes in the changelog's sections and order (Breaking changes, Features, Fixes, Other), each with a count. A section longer than six lines shows five and Show N more. Earlier releases are closed rows. They come from GitHub's list of releases, asked once per run (`crates/main/startup/src/updater/release_history.rs`) and again only when a newer version appears. A failed load is not kept, so the next open of the page tries again. The Automatic updates switch in the header is the one of Settings > Behavior.
 
 **Restart to update waits for agents.** With an agent working, the restart waits ("N agents are still working. Kangentic restarts when they finish.") and runs once every local agent is at a safe point and has stayed there for 3 seconds (`crates/main/startup/src/updater/restart_waiter.rs`). It counts again on each change of a session, on each task start's progress, and every 5 seconds, so a start that was given up cannot hold it. A session on an SSH host does not hold it, because a quit leaves those running. An update ends the core, and with it the local agents. The next start takes them back.
 
-**Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and so does closing the window when no agent runs or starts and no terminal runs, because the app would otherwise go on without a window for days. Once a minute the updater restarts into a ready update by itself when no agent is working and the computer has had no input for 15 minutes. It never does this where installing asks for a password: on Linux, or on a Mac whose app folder the user cannot write. Off: it still checks and downloads, and installs only on Restart to update. A version that was downloaded while it was off waits for that click also when it is on again.
+**Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and so does closing the window when no agent runs or starts and no terminal runs, because the app would otherwise go on without a window for days. On a Mac whose window is closed before macOS has unpacked the update, the app ends as soon as that is done, unless a window is open again. Off: it still checks and downloads, and installs only on Restart to update. Turning the setting on also takes in a version that was downloaded while it was off. The updater announces the package it has once more, and a quit installs it. The app never restarts by itself for an update. 0.74.0 did, after 15 minutes without input.
+
+**What began an install** is written to `update-install.json` in the data folder before it runs: `quit` or `restart`, with the version. The next start can then say how people get their updates. The desktop app keeps the same file, so each of the two leaves alone what it does not know in it.
 
 **After an update** the first start of a new version opens on the Updates page, however it was installed. The project, its windows and its agents come back underneath, and Escape, the rail's Projects, another page, the Command Terminal shortcut or opening a task leaves it. The version counts as seen when the user leaves the page (`lastWhatsNewShownVersion`, see [App config keys](../settings/app-config.md#top-level)), so a restart nobody watched opens on it again. A fresh install never does. Until the user leaves, or a check has answered, the header says Updated. Each earlier release newer than the version they came from is marked New to you, for the whole run. The board never shows ahead of the page. The running version's notes come from GitHub's list, or, when that cannot be read, from `RELEASE_NOTES.md`, which is compiled into the page (`crates/renderer/components/workflows/src/updates/baked_release_notes.rs`).
 
@@ -136,8 +141,7 @@ to install this update." This block ends by itself: each check that finds the sa
 
 When the user cannot write to the app's folder, macOS asks for an administrator's password. The usual case is an app that an administrator put
 into /Applications, run by another user. A Cancel says nothing, because the user just chose it. A refusal turns the
-status `blocked`, because it would come back on every try. Such a Mac also counts as one that asks for a password, so Restart to update has the lock and
-Automatic updates never restarts it.
+status `blocked`, because it would come back on every try. Such a Mac also counts as one that asks for a password, so Restart to update has the lock.
 
 ### macOS signature mismatch
 
@@ -149,7 +153,7 @@ links to the latest release. A copy with our signature is not blocked, because a
 ### Linux auto-update
 
 - **A system password prompt appears on install,** because the package manager always needs one. On a desktop with a polkit agent this is a normal dialog.
-- **Nothing installs on quit, and nothing restarts by itself.** A prompt that comes up as the window goes away is confusing, and can lose a race with the end of the sessions. The update waits until the user restarts.
+- **Nothing installs on quit.** A prompt that comes up as the window goes away is confusing, and can lose a race with the end of the sessions. The update waits until the user restarts.
 - **A desktop with no graphical prompt installs from a terminal.** The updater runs `sudo -n true` to see whether `sudo` needs a password. If it does, the page says "No graphical password prompt, such as pkexec, is installed." with the command that installs the downloaded package and a Copy button (`crates/main/startup/src/updater/linux_command.rs`): `sudo apt install <file>` for a deb, or `dnf`, `zypper` or `yum` for an rpm. It finds the manager by its file in the system's folders. With no manager for the package, the page links the release.
 - **A dismissed prompt is no fault.** Exit 126 and 127 of the prompt's program are counted and not reported.
 - **An install that pacman owns never starts the updater.** An Arch package that repacks our deb looks like a deb. The updater reads `/var/lib/pacman/local` when it starts, and when a package named `kangentic` or `kangentic-*` has the running files, it stops, and the page says that this build does not update itself. It reads pacman's claim and not dpkg's absence on purpose: a wrong answer here changes nothing, and a wrong answer on a check for dpkg would end updates on every Debian and Ubuntu.

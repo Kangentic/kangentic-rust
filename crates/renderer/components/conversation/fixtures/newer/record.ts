@@ -3,4 +3,8 @@
 import { NOW } from '../record/page';
 import { draw, toastCases } from '../record/layout-markup';
 
-export default { toasts: { call: draw, inputs: toastCases, now: NOW } };
+const asksForPassword: (typeof toastCases)[number] = ['ToastContainer', {
+  toasts: [{ title: 'Ready', message: 'Install it', persistent: true, opens: true, action: { label: 'Restart', icon: 'lock', tip: 'Asks for your password' } }],
+}];
+
+export default { toasts: { call: draw, inputs: [...toastCases, asksForPassword], now: NOW } };

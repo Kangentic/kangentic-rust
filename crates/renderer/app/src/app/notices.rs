@@ -78,6 +78,7 @@ fn receive_leftovers(app: &MainWindow, push: leftover_processes::OnReport) {
         let action = ToastAction {
             label: t!("Review"),
             icon: Some(ToastActionIcon::Review),
+            tip: None,
             on_click: open_list,
         };
         NewToast {

@@ -9,7 +9,7 @@ use kangentic_shared_types::Number;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::{Frame, Timeout, use_element_ref};
 use kangentic_ui_hooks::format::datetime::LocalTime;
-use kangentic_ui_kit::icon::{BUG, CHECK, COPY, DOWNLOAD, LIST, ROTATE_CW, SETTINGS, X};
+use kangentic_ui_kit::icon::{BUG, CHECK, COPY, DOWNLOAD, LIST, LOCK, ROTATE_CW, SETTINGS, X};
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::{Toast, ToastActionIcon};
@@ -73,6 +73,7 @@ const fn action_icon(icon: ToastActionIcon) -> IconData {
         ToastActionIcon::Settings => SETTINGS,
         ToastActionIcon::Retry => ROTATE_CW,
         ToastActionIcon::Update => DOWNLOAD,
+        ToastActionIcon::Lock => LOCK,
     }
 }
 
@@ -326,15 +327,24 @@ pub fn ToastItem(
                 }
                 if let Some(action) = toast.action.clone() {
                     div { class: "mt-1.5 flex items-center justify-end gap-2",
-                        button {
-                            r#type: "button",
-                            onclick: move |_| action.on_click.run(),
-                            "data-testid": "toast-action",
-                            class: "{action_class} inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-edge-input bg-surface-hover/45 px-2.5 text-xs text-fg-secondary transition-colors hover:bg-surface-hover",
-                            if let Some(icon) = action.icon {
-                                Icon { icon: action_icon(icon), size: 13.0, "aria-hidden": "true" }
-                            }
-                            {action.label.clone()}
+                        Tooltip {
+                            label: action.tip.clone().unwrap_or_default(),
+                            draw: move |tip: Vec<Attribute>| {
+                                let pressed = action.on_click.clone();
+                                rsx! {
+                                    button {
+                                        r#type: "button",
+                                        onclick: move |_| pressed.run(),
+                                        "data-testid": "toast-action",
+                                        class: "{action_class} inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-edge-input bg-surface-hover/45 px-2.5 text-xs text-fg-secondary transition-colors hover:bg-surface-hover",
+                                        ..tip,
+                                        if let Some(icon) = action.icon {
+                                            Icon { icon: action_icon(icon), size: 13.0, "aria-hidden": "true" }
+                                        }
+                                        {action.label.clone()}
+                                    }
+                                }
+                            },
                         }
                     }
                 }

@@ -391,7 +391,17 @@ fn drag(app: &Rc<FakeApp>, drag: PanelDrag) {
 
 #[test]
 fn hooks_do_what_the_original_did() {
-    check("hooks", |case| {
+    plays("hooks");
+}
+
+/// The toast of an update restarts from its button since 0.74.0, and a click on it opens the page.
+#[test]
+fn hooks_do_what_the_newer_original_did() {
+    plays("newer/hooks");
+}
+
+fn plays(name: &str) {
+    check(name, |case| {
         let (name, first): (String, Value) = (case.argument(0), case.argument(1));
         let app = FakeApp::new();
         let frame = app.frame();
@@ -515,6 +525,24 @@ fn hooks_do_what_the_original_did() {
                     action.unwrap().on_click.run();
                     app.window
                         .note(json!(["page", frame.updater.get().page_open]));
+                }
+                "openToast" => {
+                    let opens = toast(text(0)).and_then(|toast| toast.on_open.clone());
+                    opens.unwrap().run();
+                    app.window
+                        .note(json!(["page", frame.updater.get().page_open]));
+                }
+                "page" => app
+                    .window
+                    .note(json!(["page", frame.updater.get().page_open])),
+                "buttons" => {
+                    let toasts = frame.toasts.get().toasts.clone();
+                    let shown = toasts.iter().map(|toast| {
+                        let action = toast.action.as_ref().unwrap();
+                        json!([toast.id, action.label, action.icon, action.tip])
+                    });
+                    app.window
+                        .note(json!(["buttons", shown.collect::<Vec<_>>()]));
                 }
                 "dismissToast" => {
                     let shown = toast(text(0)).unwrap();

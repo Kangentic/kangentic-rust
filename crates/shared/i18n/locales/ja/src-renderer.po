@@ -2013,11 +2013,6 @@ msgstr "先に変更を保存しますか?"
 msgid "Searching files and folders..."
 msgstr "ファイルとフォルダーを検索しています..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-#, fuzzy
-msgid "See update"
-msgstr "アップデートを表示"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 #, fuzzy
 msgid "Session"

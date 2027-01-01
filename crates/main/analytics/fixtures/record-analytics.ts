@@ -73,9 +73,9 @@ import { noteWake, resetWakeClockForTests } from '../../../../src/main/browser/w
 import { noteQuitBy, resetQuitBy } from '../../../../src/main/quit-cause';
 
 /** A step of a state machine: its name, then its arguments. */
-type Step = [string, ...unknown[]];
+export type Step = [string, ...unknown[]];
 
-const START = Date.parse('2026-01-01T23:30:00.000Z');
+export const START = Date.parse('2026-01-01T23:30:00.000Z');
 const FLAGS = '/data/analytics-usage.json';
 const RUN = '/data/analytics-run.json';
 /** Makes the folder exist, since the files in memory have no empty folders. */
@@ -101,15 +101,15 @@ function startAnalytics(clientId?: string): void {
   umamiClient!.track = (name, props) => { trackedEvents.push(props === undefined ? [name] : [name, props]); };
 }
 
-async function runUsage(clientId: string | null, steps: Step[]): Promise<unknown> {
+export async function runUsage(clientId: string | null, steps: Step[]): Promise<unknown> {
   startAnalytics(clientId ?? undefined);
   resetUsageAnalyticsForTests();
   const answers: unknown[] = [];
-  for (const [what, first, second] of steps) {
+  for (const [what, first, second, third] of steps) {
     if (what === 'init') initUsageAnalytics(FLAGS);
     if (what === 'feature') trackFeatureUsed(first as (typeof ANALYTICS_FEATURES)[number]);
     if (what === 'milestone') trackMilestone(first as (typeof ONBOARDING_MILESTONES)[number]);
-    if (what === 'update') trackUpdateOutcome(first as string, { globalDbExistedAtLaunch: second as boolean });
+    if (what === 'update') trackUpdateOutcome(first as string, { globalDbExistedAtLaunch: second as boolean, updateTrigger: third ?? 'unknown' } as { globalDbExistedAtLaunch: boolean });
     if (what === 'domain') answers.push(claimArtifactDomainReport(first as string));
     if (what === 'domains') for (let index = 0; index < (first as number); index += 1) claimArtifactDomainReport(`d${index}.example`);
     if (what === 'first-run') answers.push(firstRunAfterUpdate());
@@ -251,7 +251,7 @@ const sanitizeInputs = [
 ];
 
 const regOutput = '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    1A2B3C4D-0000-4000-8000-ABCDEF012345\r\n\r\n';
-const usageFile = (flags: unknown): string => (typeof flags === 'string' ? flags : JSON.stringify(flags));
+export const usageFile = (flags: unknown): string => (typeof flags === 'string' ? flags : JSON.stringify(flags));
 
 /** One usage case: what the flags file holds (`null` for no file), then the steps. */
 const usageCases: [string | null, Step[]][] = [
@@ -272,11 +272,9 @@ const usageCases: [string | null, Step[]][] = [
   // Names and values this version does not know stay. Other members go.
   [usageFile({ extra: 1, reportedArtifactDomains: ['a.example', 5, 'b.example'], milestones: { old_step: { deep: [1.5, 1e21, {}, []] }, first_task: false, first_spawn: 0, first_project: '' }, featureFirstUse: { settings: null, backlog: 'yes', dictation: -0 }, lastRunVersion: '0.73.0' }),
     [['init'], ['milestone', 'first_task'], ['milestone', 'first_spawn'], ['milestone', 'first_project'], ['feature', 'settings'], ['feature', 'backlog'], ['feature', 'dictation'], ['domain', 'b.example'], ['domain', 'c.example']]],
-  ...['0.73.0', '0.74.0', '0.75.0', '0.74', '0.74.0.1', '1', '', 'x', '0.9.0', '0.74.0-beta', ' 0.74.0', '0.-1.0', '0.+80.0', '0.0x50.0', '0.1e9.0'].map((version): [string, Step[]] =>
-    [usageFile({ milestones: {}, featureFirstUse: {}, lastRunVersion: version }), [['init'], ['update', '0.74.0', false], ['first-run']]]),
 ];
 const usageInputs = (clientId: string | null) => usageCases.map(([file, steps]) => [clientId, steps, file]);
-const usageFiles = (_clientId: unknown, _steps: unknown, file: string | null) => (file === null ? folder : { ...folder, [FLAGS]: file });
+export const usageFiles = (_clientId: unknown, _steps: unknown, file: string | null) => (file === null ? folder : { ...folder, [FLAGS]: file });
 
 const runRecords: unknown[] = [
   '{ not json', 'null', '7', '[]', { uptimeSeconds: '3600', exit: 'clean' }, { uptimeSeconds: 3600, exit: 'clean' }, { uptimeSeconds: 42, exit: 'clean', at: 12345 },

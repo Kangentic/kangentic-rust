@@ -203,7 +203,11 @@ fn assert_drawn_alike(recording: &str) {
     for (case, original) in load(recording) {
         let (tab, state): (String, Value) = (case.argument(0), case.argument(1));
         let name = format!("{tab} {:.300}", state.to_string());
-        let original = in_this_zone(original, &state);
+        // An update waits for an end or a start of the app since 0.74.0, and its setting says so.
+        let original = in_this_zone(original, &state).replace(
+            "Install new versions on their own while no agent is working.",
+            "Install new versions when you close or open Kangentic.",
+        );
         let difference = difference(&draw(tab, state), &original);
         wrong.extend(difference.map(|difference| format!("{name}, {difference}")));
     }
