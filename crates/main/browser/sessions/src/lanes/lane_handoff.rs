@@ -1,8 +1,9 @@
 //! Keeps an agent's page when the user closes the window around its pane, and gives it back.
 //!
-//! A pane's page ends with the pane. For an agent that still works, the app keeps the page itself as a lane when it
-//! can, and else a lane opens at the same address, as in the original. When the owner's pane comes back, it has the kept
-//! page again, and any other lane closes.
+//! A pane's page ends with the pane. For an agent that still works and has the page, the app keeps the page itself as a
+//! lane when it can, and else a lane opens at the same address, as in the original. A page that only the user has used,
+//! or that they took back with a press, ends with its pane. When the owner's pane comes back, it has the kept page
+//! again, and any other lane closes.
 
 use std::sync::Arc;
 
@@ -69,12 +70,15 @@ fn hand_off(
         return;
     };
     let owner = entry.task_id.clone();
-    if !host.has_live_session(&owner) || lanes.has_lane_for(&owner) {
+    if !host.has_live_session(&owner)
+        || !lanes.is_under_agent_control(&project_id, &owner)
+        || lanes.has_lane_for(&owner)
+    {
         return;
     }
     let lane = OpenLane {
         task_id: owner.clone(),
-        project_id,
+        project_id: project_id.clone(),
         owner_session_id: entry.owner_session_id.clone(),
         url: url.clone(),
     };
@@ -86,8 +90,10 @@ fn hand_off(
             reason.as_str()
         );
         // The session can have ended just before there was a lane for it to close.
-        if !host.has_live_session(&owner) {
-            lanes.destroy(&lane_id, PaneUnregisterReason::LaneDestroyed);
+        if !host.has_live_session(&owner)
+            && lanes.destroy(&lane_id, PaneUnregisterReason::LaneDestroyed)
+        {
+            lanes.forget_control(&project_id, &owner);
         }
         return;
     }
@@ -98,7 +104,9 @@ fn hand_off(
         match opening.await {
             // Nothing closes a lane whose agent ended before there was one.
             Ok(lane) if !host.has_live_session(&owner) => {
-                opener.destroy(&lane.lane_id, PaneUnregisterReason::LaneDestroyed);
+                if opener.destroy(&lane.lane_id, PaneUnregisterReason::LaneDestroyed) {
+                    opener.forget_control(&project_id, &owner);
+                }
                 tracing::info!(
                     "[browser-pane] handoff task={task} lane={} closed at once (the agent ended while the lane opened)",
                     lane.lane_id

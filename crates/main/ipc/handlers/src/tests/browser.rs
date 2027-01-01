@@ -132,8 +132,14 @@ impl BrowserSurfaces for FakeApp {
         self.tell("unregister", json!([guest, reason_of(reason)]))
     }
 
-    fn owner_of(&self, guest: GuestId) -> Option<String> {
-        self.quiet("owner", &guest.to_string())
+    fn owner_of(&self, guest: GuestId) -> Option<(Option<String>, String)> {
+        let owner = self.quiet("owner", &guest.to_string())?;
+        Some((Some("p".to_owned()), owner))
+    }
+
+    fn forget_agent_control(&self, project_id: Option<&str>, owner: &str) {
+        let forgotten = format!("{} {owner}", project_id.unwrap_or("none"));
+        self.now_answers("forgotten", json!(forgotten));
     }
 
     fn clear_reason(&self, owner: &str) {
@@ -800,6 +806,28 @@ fn plain_app(bench: &Rc<Bench>) -> App {
     let world =
         json!({ "open": { "id": "p", "path": "/p" }, "answers": { "live-for-task": true } });
     app(bench, serde_json::from_value(world).unwrap())
+}
+
+/// Who closes a page takes it back from the agent, so that the owner's next page is the user's.
+#[test]
+fn a_page_the_user_closes_is_no_agents_any_more() {
+    for closes in [
+        (|app: &App| app.messages.close_pane(Number::from(7))) as fn(&App),
+        |app| assert!(app.messages.close_offscreen("task-1", None).unwrap()),
+    ] {
+        let bench = Bench::new();
+        let world = json!({
+            "open": { "id": "p", "path": "/p" },
+            "answers": {
+                "owner": "task-1", "destroy-lane": true,
+                "pages-of": [{ "sessionId": "lane_1", "kind": "lane" }],
+            },
+        });
+        let app = app(&bench, serde_json::from_value(world).unwrap());
+        closes(&app);
+        let forgotten: Option<String> = app.fake.quiet("forgotten", "");
+        assert_eq!(forgotten.as_deref(), Some("p task-1"));
+    }
 }
 
 /// The original has one thread. Here the browser asks from its own, and the app answers on the main one.

@@ -141,8 +141,10 @@ impl OpenerHost for FakeApp {
         self.change(|app| app.details.iter().any(|task| task == task_id))
     }
     fn request_open(&self, project_id: &str, owner: &str, purpose: BrowserPaneOpenPurpose) -> bool {
-        let jar = browser_partition_for_owner(Some(project_id), Some(owner));
-        let guarded = if self.passkeys.is_under_agent_control(&jar) {
+        let guarded = if self
+            .passkeys
+            .is_under_agent_control(Some(project_id), owner)
+        {
             " guarded"
         } else {
             ""
@@ -320,6 +322,11 @@ impl Desk {
 
     pub async fn open(&self, input: OpenPaneInput) -> Result<OpenPaneData, DriveRefusal> {
         self.opener.open(input).await
+    }
+
+    /// Whether an agent has the task's page.
+    pub fn is_agents(&self, owner: &str) -> bool {
+        self.passkeys.is_under_agent_control(Some(PROJECT), owner)
     }
 
     pub fn guest_of(&self, handle: &str) -> Arc<Guest> {

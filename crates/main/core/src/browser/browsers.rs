@@ -103,7 +103,7 @@ pub struct BrowserSide {
     )]
     pub jars: Arc<PaneCookieJars>,
     pub upkeep: BrowserUpkeep,
-    passkeys: Arc<PasskeyGuard>,
+    pub passkeys: Arc<PasskeyGuard>,
     shown: Arc<ShownPanes>,
     /// The desk holds the one of them, and all else only finds it.
     _popups: Rc<Popups>,
@@ -314,6 +314,7 @@ impl BrowserSide {
             lanes: Arc::clone(&lanes),
             guests: Arc::clone(&guests),
             reasons: Arc::clone(&reasons),
+            passkeys: Arc::clone(&passkeys),
             crashes,
             overrides,
             viewports: Arc::clone(&viewports),

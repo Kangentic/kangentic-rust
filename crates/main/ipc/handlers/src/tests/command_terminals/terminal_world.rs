@@ -825,6 +825,8 @@ impl TerminalBrowsers for FakeApp {
 
     fn destroy_lanes(&self, _: &str) {}
 
+    fn forget_agent_control(&self, _: &str, _: &str) {}
+
     fn forget_idle_close(&self, _: &str) {}
 
     fn clear_reason(&self, _: &str) {}

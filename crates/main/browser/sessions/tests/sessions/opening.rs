@@ -196,12 +196,15 @@ async fn says_why_no_pane_came() {
         "No loading page was found after 10s, so the Browser pane probably did not mount and the address is probably \
          not the cause. Retry, or call kangentic_browser_list_panes to see what is open."
     );
+    assert!(!desk.is_agents(TASK), "the user's next pane is theirs");
     add(GuestKind::Pane, TASK);
     assert_eq!(
         time_out().await,
         "A page was still loading when the 10s wait ran out, so it may be slow or not answering. Retry, or call \
          kangentic_browser_list_panes to see what is open."
     );
+
+    assert!(desk.is_agents(TASK), "that page is the agent's");
 
     // The Command Terminals of a project share a jar, and a page that registered has loaded.
     let desk = Desk::new();
@@ -230,6 +233,18 @@ async fn says_why_no_pane_came() {
     let refusal = desk.open(asks(TASK, Some(APP))).await.unwrap_err();
     assert_eq!(refusal.detail, "The Kangentic window is not available.");
     assert_eq!(desk.saved(TASK).as_deref(), Some(APP));
+    assert!(!desk.is_agents(TASK));
+
+    // A hidden page still waits for the pane, and it is the agent's.
+    let desk = Desk::new();
+    desk.lane(TASK, LANE_URL).await;
+    desk.app
+        .change(|app| (app.mounts, app.details) = (false, vec![TASK.to_owned()]));
+    for has_window in [true, false] {
+        desk.app.change(|app| app.has_window = has_window);
+        assert!(desk.open(asks(TASK, Some(APP))).await.is_err());
+        assert!(desk.is_agents(TASK));
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -521,8 +536,7 @@ async fn opens_a_designers_page_away_from_the_tasks() {
         desk.saved(TASK).as_deref(),
         Some("http://localhost:4321/orders")
     );
-    let jar = browser_partition_for_owner(Some(PROJECT), Some(TASK));
-    assert!(!desk.passkeys.is_under_agent_control(&jar));
+    assert!(!desk.is_agents(TASK));
 
     desk.app.change(|app| {
         app.overrides = Some(BrowserOverrides {
@@ -658,7 +672,7 @@ async fn lets_a_page_that_closed_itself_stay_closed() {
     assert_eq!(desk.registry.len(), 1);
     desk.opener
         .retire_page_that_closed_itself(opened.pane.guest);
-    assert!(desk.registry.is_empty());
+    assert!(desk.registry.is_empty() && !desk.is_agents(TASK));
     assert_eq!(desk.reasons.get(TASK), None);
     assert_eq!(desk.saved(TASK), None);
     assert_eq!(desk.heard(), ["close proj-1 task-1", "window closed"]);
@@ -694,11 +708,11 @@ async fn closes_an_idle_page_and_keeps_its_address() {
     desk.heard();
     desk.app.change(|app| app.has_window = false);
     assert!(!desk.opener.close_idle(&opened.pane.entry));
-    assert_eq!(desk.registry.len(), 1);
+    assert!(desk.registry.len() == 1 && desk.is_agents(TASK));
     desk.app
         .change(|app| (app.has_window, app.closes) = (true, false));
     assert!(desk.opener.close_idle(&opened.pane.entry));
-    assert!(desk.registry.is_empty());
+    assert!(desk.registry.is_empty() && !desk.is_agents(TASK));
     assert_eq!(desk.heard().last().unwrap(), "close proj-1 task-1");
     assert_eq!(desk.saved(TASK).as_deref(), Some(APP));
     assert_eq!(desk.reasons.get(TASK), None);
@@ -718,7 +732,7 @@ async fn closes_an_idle_page_and_keeps_its_address() {
         let lane = desk.lane(TASK, url).await;
         let entry = desk.registry.get(&lane).unwrap();
         assert!(desk.opener.close_idle(&entry));
-        assert!(desk.windows.at(0).is_closed());
+        assert!(desk.windows.at(0).is_closed() && !desk.is_agents(TASK));
         assert_eq!(desk.saved(TASK).as_deref(), saved);
         assert!(!desk.opener.close_idle(&entry));
         assert_eq!(desk.heard(), Vec::<String>::new());
@@ -792,7 +806,11 @@ async fn closes_the_callers_own_page() {
     let (desk, [own, second, foreign, _]) = crowd().await;
     desk.open(asks(TASK, None)).await.unwrap();
     desk.heard();
+    for (project, owner) in [(PROJECT, TASK), (PROJECT, "task-2"), ("proj-2", "task-3")] {
+        desk.passkeys.mark_agent_control(Some(project), Some(owner));
+    }
     let closed = desk.opener.close(close(TASK)).await.unwrap();
+    assert!(!desk.is_agents(TASK) && desk.is_agents("task-2"));
     assert_eq!(
         serde_json::to_value(&closed).unwrap(),
         json!({
@@ -819,6 +837,11 @@ async fn closes_the_callers_own_page() {
     assert_eq!(desk.heard(), Vec::<String>::new());
     let closed = desk.opener.close(everywhere(named)).await.unwrap();
     assert_eq!(closed.closed[0].session_id, foreign);
+    assert!(
+        !desk
+            .passkeys
+            .is_under_agent_control(Some("proj-2"), "task-3")
+    );
     assert_eq!(
         (closed.scope, closed.other_project_pane_count),
         (CloseScope::AllProjects, 1)
@@ -967,7 +990,9 @@ async fn closes_the_window_a_pane_is_in() {
         session_id: None,
     };
     desk.reasons.set(TASK, reason);
+    desk.passkeys.mark_agent_control(Some(PROJECT), Some(TASK));
     let closed = desk.opener.close(close(TASK)).await.unwrap();
+    assert!(!desk.is_agents(TASK));
     assert_eq!(desk.reasons.get(TASK), None);
     assert!(closed.closed.is_empty());
     assert_eq!(

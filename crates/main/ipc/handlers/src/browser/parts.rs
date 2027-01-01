@@ -9,6 +9,7 @@ use kangentic_browser_pane::{PaneSystem, ProfileName};
 use kangentic_browser_sessions::cookies::jar_seeder::JarSeeder;
 use kangentic_browser_sessions::cookies::jar_sweep::{SavedJars, project_partitions};
 use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
+use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
 use kangentic_browser_sessions::drive::viewport::Viewports;
 use kangentic_browser_sessions::lanes::LaneManager;
 use kangentic_browser_sessions::lanes::design_browser::DesignBrowser;
@@ -19,7 +20,7 @@ use kangentic_browser_sessions::pane::pop_out::{PopOutWindows, relay_link_to_pop
 use kangentic_browser_sessions::registry::guest_stores::{
     GuestCrashes, GuestId, ViewportOverride, ViewportOverrides,
 };
-use kangentic_browser_sessions::registry::guests::Guests;
+use kangentic_browser_sessions::registry::guests::{GuestOwner, Guests};
 use kangentic_browser_sessions::registry::state_files::{
     BrowserUrlStore, CommandTerminalBrowserStore,
 };
@@ -105,8 +106,11 @@ pub trait BrowserSurfaces {
         false
     }
 
-    /// `browserPaneRegistry.ownerKeyForWebContents`
-    fn owner_of(&self, guest: GuestId) -> Option<String>;
+    /// `browserPaneRegistry.getByWebContentsId`: the project and the owner of a page.
+    fn owner_of(&self, guest: GuestId) -> Option<(Option<String>, String)>;
+
+    /// `forgetAgentControl`: the user closed the owner's page, so its next one is theirs.
+    fn forget_agent_control(&self, project_id: Option<&str>, owner: &str);
 
     /// `clearBrowserPaneReason`
     fn clear_reason(&self, owner: &str);
@@ -233,6 +237,7 @@ pub struct AppBrowser {
     pub lanes: Arc<LaneManager>,
     pub guests: Arc<Guests>,
     pub reasons: Arc<PaneReasons>,
+    pub passkeys: Arc<PasskeyGuard>,
     pub crashes: Arc<GuestCrashes>,
     pub overrides: Arc<ViewportOverrides>,
     pub viewports: Arc<Viewports>,
@@ -255,7 +260,11 @@ impl BrowserSurfaces for AppBrowser {
     }
 
     fn register(&self, surface: RegisterSurface) -> String {
-        self.registry.register(surface).session_id
+        let entry = self.registry.register(surface);
+        if let Some((guest, project_id)) = self.guests.live(entry.guest).zip(entry.project_id) {
+            guest.bind_owner(GuestOwner::new(&project_id, &entry.task_id));
+        }
+        entry.session_id
     }
 
     fn unregister(&self, guest: GuestId, reason: PaneUnregisterReason) {
@@ -266,8 +275,13 @@ impl BrowserSurfaces for AppBrowser {
         self.ahead.lives_on(page, guest)
     }
 
-    fn owner_of(&self, guest: GuestId) -> Option<String> {
-        self.registry.owner_key_of(guest)
+    fn owner_of(&self, guest: GuestId) -> Option<(Option<String>, String)> {
+        let entry = self.registry.by_guest(guest)?;
+        Some((entry.project_id, entry.task_id))
+    }
+
+    fn forget_agent_control(&self, project_id: Option<&str>, owner: &str) {
+        self.passkeys.forget_agent_control(project_id, owner);
     }
 
     fn clear_reason(&self, owner: &str) {

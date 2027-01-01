@@ -378,9 +378,12 @@ impl BrowserMessages {
             return;
         };
         let surfaces = &self.parts.surfaces;
-        let owner = given(surfaces.owner_of(guest));
+        let (project_id, owner) = surfaces.owner_of(guest).unzip();
+        let owner = given(owner);
         if let Some(owner) = &owner {
             surfaces.clear_reason(owner);
+            // Who closes a page takes it back.
+            surfaces.forget_agent_control(project_id.flatten().as_deref(), owner);
         }
         surfaces.unregister(guest, PaneUnregisterReason::UserClosed);
         // Two windows can show the pane of one Command Terminal.
@@ -518,6 +521,7 @@ impl BrowserMessages {
         }
         if is_closed {
             surfaces.clear_reason(task_id);
+            surfaces.forget_agent_control(Some(&project_id), task_id);
         }
         Ok(is_closed)
     }
