@@ -324,7 +324,12 @@ impl Running {
                 self.host.is_closed(project_id)
             })
         });
-        (self.host.post)(FromWorkerMessage::Reply(reply_of(id, reply)));
+        let mut reply = reply_of(id, reply);
+        reply.db_file_exists = reply.error_code.as_deref().and_then(|code| {
+            let project_id = asked["projectId"].as_str()?;
+            self.host.is_unopened_file_there(code, project_id)
+        });
+        (self.host.post)(FromWorkerMessage::Reply(reply));
     }
 }
 
@@ -342,6 +347,7 @@ fn reply_of(id: u64, answered: Result<Value, WorkerError>) -> ReplyMessage {
         error: Some(error),
         error_name: None,
         error_code: None,
+        db_file_exists: None,
     };
     match answered {
         Ok(result) => ReplyMessage {
@@ -351,6 +357,7 @@ fn reply_of(id: u64, answered: Result<Value, WorkerError>) -> ReplyMessage {
             error: None,
             error_name: None,
             error_code: None,
+            db_file_exists: None,
         },
         // The original answers this one without an error of its own.
         Err(error @ WorkerError::UnknownMethod(_)) => failed(error.to_string()),

@@ -148,6 +148,47 @@ async fn it_answers_over_the_databases_of_the_app_and_lets_go_of_them() {
     );
 }
 
+/// Gone, or there with something that keeps it shut. Without this the two look the same to the app.
+#[tokio::test]
+async fn it_says_whether_a_database_that_would_not_open_was_there() {
+    let folder = tempfile::tempdir().unwrap();
+    let app = owner(folder.path());
+    app.project("p").unwrap();
+    // A folder in the place of the file is there, and is no file to open.
+    std::fs::create_dir(app.paths().project_database("shut")).unwrap();
+    std::fs::write(app.paths().project_database("torn"), "torn".repeat(1_000)).unwrap();
+    let (to_worker, messages) = unbounded_channel();
+    let (sent, mut received) = unbounded_channel();
+    let post = Arc::new(move |message| drop(sent.send(message)));
+    let work = async {
+        let serving = spawn_local(serve(setup(folder.path()), messages, post));
+        to_worker.send(init(app.paths())).unwrap();
+        assert_eq!(next(&mut received).await, json!({ "type": "ready" }));
+        for (at, (project, code, exists)) in [
+            ("gone", "SQLITE_CANTOPEN", json!(false)),
+            ("shut", "SQLITE_CANTOPEN", json!(true)),
+            // Any other failure says nothing of the file.
+            ("torn", "SQLITE_NOTADB", Value::Null),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let read = json!({ "projectId": project, "read": "getEarliestTurnMs", "args": [] });
+            let id = at as u64;
+            to_worker.send(request(id, "usage.read", read)).unwrap();
+            let reply = next(&mut received).await;
+            assert_eq!(reply["id"], id, "{reply}");
+            // Windows adds to the code that it is a folder.
+            let told = reply["errorCode"].as_str().unwrap_or_default();
+            assert!(told.starts_with(code), "{reply}");
+            assert_eq!(reply["dbFileExists"], exists, "{reply}");
+        }
+        to_worker.send(ToWorkerMessage::Shutdown).unwrap();
+        assert_eq!(serving.await.unwrap(), Ok(()));
+    };
+    LocalSet::new().run_until(work).await;
+}
+
 #[tokio::test]
 async fn it_opens_nothing_in_another_folder() {
     let (folder, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

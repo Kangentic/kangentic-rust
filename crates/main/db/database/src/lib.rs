@@ -7,7 +7,7 @@
 //!   the same time, because both take the write lock first and wait for it.
 //!   [`set_after_commit_hook`], [`set_write_hold_observer`] and [`set_transaction_timer`] are told of it.
 //! - [`DatabaseError`], [`sqlite_code`] and [`is_busy`] give an error the text and the name the app
-//!   gives it.
+//!   gives it. [`is_statement_defect`] tells our mistakes from the failures of the machine.
 
 mod connection;
 mod error;
@@ -21,7 +21,9 @@ pub use connection::{
     open_project, project_database_path, project_in_memory, project_in_memory_of_0_74_0,
     set_wal_auto_checkpoint,
 };
-pub use error::{DatabaseError, Differences, is_busy, sqlite_code, sqlite_message};
+pub use error::{
+    DatabaseError, Differences, is_busy, is_statement_defect, sqlite_code, sqlite_message,
+};
 pub use schema::DatabaseKind;
 pub use stamps::{Stamps, SystemStamps};
 pub use transaction::{

@@ -512,7 +512,8 @@ async fn a_started_task_goes_to_another_project_after_the_owners_yes_and_leaves_
 
     add_answer_of_a_tool(&conversation, &question);
     let asked = format!(
-        "This moves task #{number} \"Fix the door\" from {} to garden.\nDo you want to move it?",
+        "This moves task #{number} \"Fix the door\" from the project \"{}\" to the project \"garden\".\n\
+         Do you want to move it?",
         project.name
     );
     say_in(&conversation, 2, "assistant", &asked);

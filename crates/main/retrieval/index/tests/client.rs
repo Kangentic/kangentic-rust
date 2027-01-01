@@ -595,6 +595,172 @@ async fn reports_a_defect_of_a_method_once_and_without_its_words() {
     );
 }
 
+/// What is reported of a method that failed like this, by a client that has reported nothing yet.
+async fn report_of(method: &'static str, failure: Value) -> Value {
+    let setup = Setup::new();
+    let worker = setup.ready_worker().await;
+    let answer = setup.ask_for(method, CallTimeout::Never).await;
+    let mut failure = failure;
+    failure["error"] = json!("failed");
+    worker.fails(failure).await;
+    assert!(matches!(answer.await.unwrap(), Err(CallError::Failed(_))));
+    let mut reported = setup.reported();
+    assert_eq!(reported.len(), 1, "{method}: {reported:?}");
+    reported.remove(0)
+}
+
+fn cannot_open() -> Value {
+    json!({ "errorName": "SqliteError", "errorCode": "SQLITE_CANTOPEN" })
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_pass_that_nobody_waits_for_and_the_machine_stopped_is_a_warning() {
+    for method in [
+        "index.session",
+        "index.sweep",
+        "index.commandTerminalConversation",
+        "index.offTaskAgentTurns",
+        "index.buildWhenQuiet",
+        "archive.session",
+        "archive.sweep",
+        "transcripts.convertLegacy",
+        "vec.migrateLayout",
+        "embed.nextBatch",
+        "embed.write",
+        "summary.fingerprint",
+        "summary.candidates",
+        "summary.save",
+        "graph.requestRegionNames",
+    ] {
+        let report = report_of(method, cannot_open()).await;
+        assert_eq!(report["level"], "warning", "{method}");
+        assert_eq!(
+            report["fingerprint"],
+            json!([
+                "retrieval-call",
+                method,
+                "SqliteError",
+                "SQLITE_CANTOPEN",
+                "warning"
+            ])
+        );
+    }
+    for code in ["SQLITE_BUSY", "SQLITE_FULL", "SQLITE_CANTOPEN_ISDIR"] {
+        let stopped = json!({ "errorName": "SqliteError", "errorCode": code });
+        let report = report_of("index.session", stopped).await;
+        assert_eq!(report["level"], "warning", "{code}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_call_that_somebody_waits_for_stays_an_error() {
+    for method in [
+        "search.conversations",
+        "search.commits",
+        "search.commandTerminalConversations",
+        "related.rank",
+        "answer.prepare",
+        "graph.snapshot",
+        "graph.refresh",
+        "transcript.page",
+        "transcript.task",
+        "usage.read",
+        "task.knowledge",
+        "summary.forTask",
+        "sessions.summaries",
+        "projects.summaries",
+        "status.indexAll",
+        "index.rebuild",
+        "index.rebuildPlan",
+        "project.close",
+    ] {
+        let report = report_of(method, cannot_open()).await;
+        assert_eq!(report["level"], "error", "{method}");
+        assert_eq!(
+            report["fingerprint"],
+            json!(["retrieval-call", method, "SqliteError", "SQLITE_CANTOPEN"])
+        );
+    }
+}
+
+/// Ours to mend, whoever waits.
+#[tokio::test(start_paused = true)]
+async fn a_mistake_of_the_code_in_the_background_stays_an_error() {
+    for failure in [
+        json!({ "errorName": "TypeError" }),
+        json!({ "errorName": "SqliteError", "errorCode": "SQLITE_ERROR" }),
+        json!({ "errorName": "SqliteError", "errorCode": "SQLITE_CONSTRAINT_UNIQUE" }),
+        json!({ "errorName": "SqliteError", "errorCode": "SQLITE_MISUSE" }),
+    ] {
+        let report = report_of("index.session", failure).await;
+        assert_eq!(report["level"], "error", "{report}");
+        assert_eq!(report["fingerprint"].as_array().unwrap().len(), 4);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_database_that_would_not_open_says_whether_its_file_was_there() {
+    for (told, expected) in [
+        (json!(true), json!("yes")),
+        (json!(false), json!("no")),
+        (Value::Null, Value::Null),
+        // Only yes or no is passed on.
+        (json!(r"C:\Users\dev\project.db"), Value::Null),
+    ] {
+        let mut failure = cannot_open();
+        failure["dbFileExists"] = told;
+        let report = report_of("index.session", failure).await;
+        assert_eq!(report["tags"]["db_file_exists"], expected);
+        assert!(!report.to_string().contains("Users"), "{report}");
+        // The file does not split the group.
+        assert_eq!(report["fingerprint"].as_array().unwrap().len(), 5);
+    }
+}
+
+/// A worker that starts again loads the library again.
+#[tokio::test(start_paused = true)]
+async fn a_late_load_that_worked_does_not_silence_one_that_did_not() {
+    let setup = Setup::new();
+    let worker = setup.ready_worker().await;
+    for late_load in [
+        Some("loaded"),
+        Some("loaded"),
+        None,
+        Some("bad_image"),
+        Some("loaded"),
+    ] {
+        let mut failed = json!({
+            "type": "handledError", "code": "sqlite_vec_load",
+            "errorName": "Error", "errorCode": "ERR_DLOPEN_FAILED",
+        });
+        if let Some(late_load) = late_load {
+            failed["lateLoad"] = json!(late_load);
+        }
+        worker.says(failed).await;
+    }
+    // Another code with the same word is none that the worker got over.
+    worker
+        .says(json!({ "type": "handledError", "code": "index_failed", "lateLoad": "loaded" }))
+        .await;
+    let sent: Vec<(Value, Value)> = setup
+        .reported()
+        .into_iter()
+        .map(|mut report| (report["level"].take(), report["fingerprint"].take()))
+        .collect();
+    let load = ["retrieval-worker", "sqlite_vec_load", "ERR_DLOPEN_FAILED"];
+    assert_eq!(
+        sent,
+        [
+            (
+                json!("warning"),
+                json!([load[0], load[1], load[2], "warning"])
+            ),
+            (json!("error"), json!(load)),
+            (json!("error"), json!([load[0], "index_failed", "none"])),
+        ]
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn reports_what_the_worker_relays_once_for_each_code() {
     let setup = Setup::new();
@@ -707,10 +873,17 @@ async fn says_in_fixed_words_why_the_extension_did_not_load() {
         let reported = setup.reported();
         assert_eq!(reported.len(), 1);
         assert_eq!(reported[0]["tags"], tags);
-        assert_eq!(
-            reported[0]["fingerprint"],
-            json!(["retrieval-worker", "sqlite_vec_load", "ERR_DLOPEN_FAILED"])
-        );
+        let (level, last) = if expected["vec_late_load"] == "loaded" {
+            ("warning", Some("warning"))
+        } else {
+            ("error", None)
+        };
+        let fingerprint: Vec<&str> = ["retrieval-worker", "sqlite_vec_load", "ERR_DLOPEN_FAILED"]
+            .into_iter()
+            .chain(last)
+            .collect();
+        assert_eq!(reported[0]["fingerprint"], json!(fingerprint));
+        assert_eq!(reported[0]["level"], level);
         assert!(!reported[0].to_string().contains("secret"));
     }
 }

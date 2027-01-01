@@ -24,6 +24,7 @@ sources:
   - resource: crates/app/src/window/page_recovery.rs
   - resource: crates/app/src/window/crashes.rs
   - resource: crates/main/core/src/reports.rs
+  - resource: crates/main/retrieval/index/src/worker/retrieval_client/reports.rs
   - resource: crates/main/ipc/handlers/src/register_all/message_failures.rs
   - resource: crates/main/ipc/handlers/src/sessions/reported_starts.rs
   - resource: crates/app/src/screen/reports.rs
@@ -74,7 +75,7 @@ core that never lives long enough to send.
 | The process of the app's page crashed | `'renderer' process crashed` | fatal | `exit.reason` |
 | That process ended in another way | `'renderer' process exited with '<reason>'` | fatal, and warning for `abnormal-exit` | `exit.reason` |
 | A page of a Browser pane crashed | `A Browser pane page crashed` | warning | `exit.reason` |
-| A failure that the code handled | `Handled <source> failure: <Name>` | as in 0.74.0 | as in 0.74.0 |
+| A failure that the code handled | `Handled <source> failure: <Name>` | as in 0.74.0, but for the warnings below | as in 0.74.0 |
 | A fault of a part that stands in for a library | `Handled <part>_<fault> failure: Error` | error | `area` = the part, `op` = the fault |
 
 `part` is the crate that the place lies in. A panic is grouped by its place. In 0.74.0 the parts of the app that are a crate here were
@@ -92,6 +93,22 @@ says so to the page (`SeenByCore`), which then sends no second report, also when
 stack of the place it was made at, so such a report is grouped by the name of its message. A failure of the computer, with an error code of the
 system or of SQLite, is grouped by its name and code, as in 0.74.0. A start of an agent that was reported as
 `agent_launch` is not reported again as the message that asked for it (`ipc/handlers/src/sessions/reported_starts.rs`). A message that only this app has is not among them, and the page reports its failure.
+
+## Warnings that are errors in 0.74.0
+
+An error is for what somebody has to mend, or what a person noticed. What the machine stopped for a moment while nobody waited is a warning. Its
+fingerprint ends in `warning`, so the two never share a group.
+
+- **A pass of the search worker.** `BACKGROUND_METHODS` in `retrieval_client/reports.rs` lists the calls that only the app's own passes make: indexing, the archive, the
+  upkeep of the files, embedding, writing summaries and naming regions of the map. Such a pass runs again by itself. When SQLite stopped one with a lock, a full disk or a
+  file that would not open, the report is a warning. A call that is not on the list has somebody waiting for it and stays an error. So does a mistake of the code: a
+  panic, wrong SQL, or a row that a constraint refused (`is_statement_defect` in `crates/main/db/database/src/error.rs`).
+- **The library for vectors that came late.** When it was loaded in the end, search by meaning works and the report is a warning. Each code is sent once in a
+  run for this and once for a load that failed for good. Otherwise the first would silence the second after a restart of the worker. The library is part of
+  the program here, so it never comes late and the worker of this app sends no such report. The app would take one.
+
+A project's database that would not open adds the tag `db_file_exists`. `no` means that the file was gone, or in a folder the worker may not read. `yes` means that it was there, and
+it or a file beside it would not open. The worker only looks whether it is there. To open and close it once more would drop the worker's locks on macOS and Linux.
 
 ## The parts that stand in for a library
 

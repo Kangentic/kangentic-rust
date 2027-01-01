@@ -83,6 +83,13 @@ pub struct ReplyMessage {
     pub error_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
+    /// Comes when a project's database would not open: whether its file was there.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "none_when_unreadable"
+    )]
+    pub db_file_exists: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
