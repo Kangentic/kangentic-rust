@@ -12,6 +12,8 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
 
+use kangentic_shared_domain::missing_file::is_not_found;
+
 use super::version_of;
 use crate::fault::Fault;
 
@@ -56,7 +58,7 @@ fn lead(link: &Path, folder: &Path) -> io::Result<()> {
     }
     let part = link.with_file_name(format!("{CURRENT}.tmp.{}", std::process::id()));
     match std::fs::remove_file(&part) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        Err(error) if !is_not_found(&error) => return Err(error),
         _ => {}
     }
     make(&part, folder)?;
