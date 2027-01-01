@@ -148,7 +148,8 @@ included (`replays_the_end_of_a_task`).
 What kept an entry on the disk is told apart in `removal_block.rs`. A project delete on a real folder is in
 `crates/main/ipc/task-lifecycle/src/tests/real_git.rs`: with one denied entry only that entry and its parents stay
 (`a_denied_folder_of_a_removed_project_keeps_nothing_beside_it`), and a held `.kangentic/` is left empty
-(`a_held_folder_of_a_removed_project_is_left_empty`).
+(`a_held_folder_of_a_removed_project_is_left_empty`). A link that is still inside goes as a link
+(`a_link_left_in_a_removed_project_is_not_gone_through`).
 
 ## Git queue (`git_queue.rs`)
 
