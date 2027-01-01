@@ -227,7 +227,7 @@ A part compiles nothing. It loads the image of the container, takes four artifac
   compiles them itself, as it does on your computer, and in a run by hand.
 - **The page of the app,** from a job of its own. The tests play it from its folder, in Chromium beside the real core, and never open the
   window of the program. So these programs have no page inside, and both are built at the same time.
-- **The page for canvases,** from the same job. The screen tests have a file for it, and take the same artifact. Both pages are built at once, each in
+- **The page for canvases,** from the same job. The screen tests have files for it, and take the same artifact. Both pages are built at once, each in
   a target folder of its own, because Cargo lets one build at a time into a folder.
 - **The frozen Electron code,** in `.vite/build`, from the job of the programs. The helpers of the tests do not start without it. `main` keeps it
   in a cache, and the job builds it when what it is made of is not the same.
