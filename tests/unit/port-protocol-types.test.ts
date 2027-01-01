@@ -26,7 +26,8 @@ export function parseCount(value: unknown): number { return Number(value); }
   return made;
 }
 
-describe('port-protocol-types: what the package of the phone app says', () => {
+// Each case has the TypeScript compiler read a package, which takes longer than the usual limit while other builds run.
+describe('port-protocol-types: what the package of the phone app says', { timeout: 30_000 }, () => {
   it('names each member, each list of texts, each value and what reads a message', async () => {
     const types = await packageTypes(packageWith('whole', 'parts?: Part[]; notes: Record<string, string>; action?: undefined'));
     expect(types).toEqual({
@@ -55,6 +56,11 @@ describe('port-protocol-types: what the package of the phone app says', () => {
 
   it('refuses a type that no message can hold', async () => {
     await expect(packageTypes(packageWith('function', 'onDone: () => void'))).rejects.toThrow('PaintRequest.onDone is a function');
+  });
+
+  it('refuses two types that would take one name, so that neither drops out of the list', async () => {
+    const made = packageWith('same', 'shape: { width: number } | { width: string }');
+    await expect(packageTypes(made)).rejects.toThrow('two types would be called PaintRequest.shape');
   });
 
   it('refuses an export that has no place in the list', async () => {
