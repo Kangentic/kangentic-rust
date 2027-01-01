@@ -1281,6 +1281,19 @@ async fn a_look_at_the_board_file_that_broke_is_an_error() {
     assert_eq!(setup.read_both()[0].as_deref(), Some(PULLED));
 }
 
+/// The write after the change would take away what the database did not take over.
+#[tokio::test]
+async fn a_database_that_fails_while_the_board_file_is_taken_over_is_an_error() {
+    let setup = setup_with(PULLED);
+    let full = "CREATE TRIGGER full BEFORE INSERT ON swimlanes \
+                BEGIN SELECT RAISE(ABORT, 'the disk is full'); END;";
+    let connection = setup.databases.project(PROJECT).unwrap();
+    connection.execute_batch(full).unwrap();
+    drop(connection);
+    let why = catch_up(&setup).await.unwrap_err();
+    assert!(why.to_string().contains("the disk is full"), "{why}");
+}
+
 /// A project on a host would be taken for one on this computer, and its file there read by nobody.
 #[tokio::test]
 async fn a_project_of_which_nobody_can_say_where_it_is_is_not_changed() {
