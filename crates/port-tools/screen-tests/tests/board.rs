@@ -147,3 +147,17 @@ pub fn seed_unrelated_sign_in(page: &Page, seed: &UnrelatedSignIn) {
         seed,
     );
 }
+
+/// Pastes a picture of one pixel into a description.
+#[track_caller]
+pub fn paste_picture(text: &Locator) {
+    text.evaluate(
+        "(field) => {
+          const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+          const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+          const clipboardData = new DataTransfer();
+          clipboardData.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
+          field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+        }",
+    );
+}

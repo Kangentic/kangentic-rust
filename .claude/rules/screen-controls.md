@@ -25,7 +25,7 @@ Paths without a folder are in `crates/renderer/components/common/src/`.
   (`overlays/popover_position.rs`). Without these two, the defaults keep the menu inside its parent, where a scrolling list cuts it off. `KebabMenu` sets both itself.
 - **A dialog is a `BaseDialog`** and a question is a `ConfirmDialog` (`dialogs/`). Whatever else covers the page calls
   `use_register_open_overlay` (`overlays/overlay_entry.rs`). Otherwise the card and the button of a toast over it take the clicks. Its X and Copy
-  work over everything.
+  work over every dialog and picture.
 - **A backdrop that closes on a click gets it from `use_backdrop_press`** (`backdrop_press.rs`), and any other listener for a click outside asks
   `is_press_on_toast` first. A toast lets the press through to what is under it, so without these a click on its text closes that. A menu needs neither.
 - **Escape closes the innermost thing alone,** so a menu takes the key before the dialog around it hears it.

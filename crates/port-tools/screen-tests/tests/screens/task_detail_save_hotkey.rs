@@ -2,7 +2,7 @@
 //! saved twice or while its branch name is wrong, or the key saves the form below the dialog that the user is in.
 use serde_json::{Value, json};
 
-use crate::board::{let_any_close_finish, wait_for_sessions};
+use crate::board::{let_any_close_finish, paste_picture, wait_for_sessions};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role, pattern};
 use crate::monitor_writes::{self, Task, open_monitor, session_id_of};
@@ -494,18 +494,7 @@ fn key_in_the_delete_question() {
 
 fn key_over_a_picture() {
     let window = Window::open(&in_to_do());
-    window
-        .dialog
-        .get_by_test_id("task-description")
-        .evaluate(
-            "(field) => {
-              const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
-              const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
-              const clipboardData = new DataTransfer();
-              clipboardData.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
-              field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-            }",
-        );
+    paste_picture(&window.dialog.get_by_test_id("task-description"));
     window.dialog.get_by_test_id("attachment-open").click();
     let picture = window.page.get_by_test_id("attachment-preview-overlay");
     expect(&picture).to_be_visible();

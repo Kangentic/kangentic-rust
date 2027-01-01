@@ -3,8 +3,8 @@ const ENTITIES: Record<string, string> = { '&quot;': '"', '&#x27;': "'", '&lt;':
 const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
 
 /**
- * The markup as a list of tags and texts. The order of attributes and extra spaces in a class say nothing. Only as text does
- * React ask for a picture early, with a `link` before everything else.
+ * The markup as a list of tags and texts. The order of attributes and extra spaces in a class say nothing. When React draws to
+ * text, it puts a preload `link` for each picture before everything else. A page never has it, so it is left out.
  */
 export const pieces = (html: string): string[] => (html.replace(/<link rel="preload"[^>]*>/g, '').match(/<[^>]*>|[^<]+/g) ?? []).flatMap((piece) => {
   if (!piece.startsWith('<')) return [plain(piece)];
