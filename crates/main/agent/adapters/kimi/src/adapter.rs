@@ -14,7 +14,6 @@ use kangentic_agent_common::agent::cli::cli_target::{
 use kangentic_agent_common::agent::prompt::auto_name::{
     build_summarize_prompt, run_cli_print_summarize,
 };
-use kangentic_agent_common::files::is_not_found;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::folders::SharedFolderHolds;
@@ -186,7 +185,8 @@ impl KimiAdapter {
         self.detector.invalidate_cache();
     }
 
-    /// Whether Kimi can reach a model: it is signed in, or its config names one. `None` when that cannot be read.
+    /// Whether the user set Kimi up, for the hint to sign in: there is a login, or its config names a model. `None`
+    /// when that cannot be read. Whether Kimi would take a prompt is stricter: `KimiHome::login_evidence`.
     pub async fn probe_auth(&self, cli_path: &str) -> Option<bool> {
         let targets = &self.services.detection.targets;
         let target = targets
@@ -487,16 +487,12 @@ impl KimiHome {
     /// The part of `probeAuth` that reads the disk.
     #[must_use]
     pub fn is_signed_in(&self, place: Option<&CliPlace>) -> Option<bool> {
-        match self
-            .machine
-            .disk
-            .names_in(&self.credentials_directory(place))
-        {
-            Ok(names) if names.iter().any(|name| name.ends_with(".json")) => return Some(true),
-            Err(error) if !is_not_found(&error) => return None,
-            _ => {}
+        match self.has_credential(place) {
+            Ok(true) => Some(true),
+            Ok(false) => Some(!self.config(place).models.is_empty()),
+            // With no answer no hint to sign in is shown.
+            Err(_) => None,
         }
-        Some(!self.config(place).models.is_empty())
     }
 }
 

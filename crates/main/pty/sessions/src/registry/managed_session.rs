@@ -153,7 +153,7 @@ pub struct ManagedSession {
     pub command_terminal_named_by_user: Cell<Option<bool>>,
     /// This terminal ends to start again in its slot.
     pub command_terminal_respawn: Cell<bool>,
-    /// Somebody typed, pasted or sent something into the session.
+    /// Somebody typed into the session, or something was pasted into it, by the app too.
     pub has_user_input: Cell<bool>,
     pub start_stalled: Cell<bool>,
     /// Two minutes have passed, and the shell may still run the typed line.
@@ -214,7 +214,8 @@ pub struct ManagedSession {
     pub ready_ceiling_at: Cell<Option<f64>>,
     /// When a prompt first reached the agent.
     pub prompt_observed_at: Cell<Option<f64>>,
-    /// The app itself sent the agent a message.
+    /// The app itself typed a command into the session, key by key. A long text it pastes, which sets only
+    /// `has_user_input`, so unset does not mean that nothing was sent.
     pub has_system_submit: Cell<bool>,
     /// What the agent's status records say of its turns.
     pub program_status: Cell<Option<ProgramStatusFacts>>,

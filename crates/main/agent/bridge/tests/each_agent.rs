@@ -347,6 +347,14 @@ async fn a_login_is_looked_for_where_the_session_ran() {
     assert_eq!(antigravity(query("/agy", None)).await, SignedIn);
     // One whose help nobody read is not asked.
     assert_eq!(antigravity(query("/other", None)).await, Unknown);
+
+    let kimi = bench.session("kimi").session_id_login().unwrap();
+    assert_eq!(kimi(query("/kimi", None)).await, Unknown);
+    let home = bench.computer.home().join(".kimi-code");
+    std::fs::create_dir_all(&home).unwrap();
+    assert_eq!(kimi(query("/kimi", None)).await, SignedOut);
+    write(&home.join("credentials").join("a-login.json"), "{}");
+    assert_eq!(kimi(query("/kimi", None)).await, SignedIn);
 }
 
 #[tokio::test]

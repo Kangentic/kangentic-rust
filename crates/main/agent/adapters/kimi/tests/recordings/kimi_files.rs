@@ -15,8 +15,8 @@ use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageRea
 use kangentic_agent_launch::hooks::KangenticMcpRelay;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{
-    PermissionMode, SessionIdStoreEvidence, TranscriptPageDirection,
-    TranscriptPageUnavailableReason,
+    PermissionMode, SessionIdLoginEvidence, SessionIdStoreEvidence, StoredCliTarget,
+    TranscriptPageDirection, TranscriptPageUnavailableReason,
 };
 use serde_json::{Value, json};
 
@@ -854,6 +854,41 @@ fn says_only_when_the_file_of_the_server_stays() {
         disk.fail("remove", config, kind);
         let ((), lines) = logged(|| remove_kimi_project_mcp_config(&disk, LINUX, "/p"));
         assert_eq!(lines.len(), said, "{lines:?}");
+    }
+}
+
+/// Kimi refuses a prompt without a model, and then no id ever comes. Only a Kimi that is proven to have none may keep
+/// that from being reported, so all that cannot be told is unknown.
+#[test]
+fn says_whether_kimi_could_take_a_prompt() {
+    for (fixture, platform) in [
+        ("newer/kimi-login", LINUX),
+        ("newer/kimi-login-elsewhere", WINDOWS),
+    ] {
+        each_case(fixture, |case| {
+            let mut computer = Computer::of(platform, case);
+            if let Some(model) = case.argument::<Option<String>>(3) {
+                computer = computer.with_variable("KIMI_MODEL_NAME", &model);
+            }
+            let cli_path: Option<String> = case.argument(1);
+            let cli_target: Option<StoredCliTarget> = case.argument(2);
+            let home = KimiHome::new(computer.machine);
+            case.assert_returns(&home.login_evidence(cli_path.as_deref(), cli_target.as_ref()));
+        });
+    }
+    // The recorder's disk refuses nothing.
+    for (call, path) in [
+        ("list", "/home/dev/.kimi-code/credentials"),
+        ("read", "/home/dev/.kimi-code/config.toml"),
+        ("stat", "/home/dev/.kimi-code"),
+    ] {
+        let computer = Computer::new(LINUX, FakeDisk::default());
+        computer.disk.put_folder("/home/dev/.kimi-code");
+        let home = KimiHome::new(computer.machine);
+        let asked = || home.login_evidence(Some("/usr/bin/kimi"), None);
+        assert_eq!(asked(), SessionIdLoginEvidence::SignedOut);
+        computer.disk.fail(call, path, ErrorKind::PermissionDenied);
+        assert_eq!(asked(), SessionIdLoginEvidence::Unknown, "{call}");
     }
 }
 
