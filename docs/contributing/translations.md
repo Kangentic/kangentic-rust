@@ -67,7 +67,7 @@ An entry with a translation and no flag counts as reviewed. The harness never ch
    (`crates/shared/i18n/build/main.rs`).
 6. Commit the PO files. Every language is compiled into the app, so the correction shows after the next
    build. `tests/unit/port-locales.test.ts` fails while a text of 0.74.0 reads differently, and that one is
-   frozen. So a correction can land only for a newer text, before the maintainers let the two differ.
+   frozen. So until the maintainers let the two differ, a correction can land only for a newer text.
 
 A reviewed entry stays reviewed until its English changes. Rewording a string gives it a new ID,
 so every language gets a fresh draft, and the old translation goes along as a hint (below).

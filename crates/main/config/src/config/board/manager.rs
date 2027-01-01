@@ -439,6 +439,11 @@ fn not_caught_up() -> RepositoryError {
     RepositoryError::Failed("The board file could not be read, so nothing was changed.".to_owned())
 }
 
+/// The projects cannot be read. Taken for one on this computer, a project on a host would be changed without a look at its file.
+fn host_not_known(error: CaughtError) -> RepositoryError {
+    RepositoryError::Failed(error.message)
+}
+
 impl Turn<'_> {
     fn next_number(&mut self) -> u64 {
         self.state.last_number += 1;
@@ -853,14 +858,14 @@ impl BoardConfigManager {
         self.change(Some(project), |turn| turn.exists(project)).0
     }
 
-    /// Applies the files of a project that is not open, before an agent changes its board. The write after that change puts
-    /// the database in the file, and the database has not seen what a pull brought since the project was open last. The open
-    /// project hears of a pull by itself.
+    /// Applies the files of a project that is not open, before an agent or a save of the page changes its board. The write
+    /// after that change puts the database in the file, and the database has not seen what a pull brought since the project
+    /// was open last. The open project hears of a pull by itself.
     ///
     /// A file that cannot be read or applied is no error: the write leaves it alone too.
     ///
     /// # Errors
-    /// When the database fails.
+    /// When the database fails, or nobody can say whether the project is on a host.
     pub async fn catch_up_with_files(
         &self,
         project_id: &str,
@@ -872,10 +877,14 @@ impl BoardConfigManager {
         let (id, folder) = (project_id.to_owned(), project.to_path_buf());
         let begun = self.later(move |manager| {
             // Nothing here has read the file of a project on a host yet.
-            let read = manager.inner.turn(|turn| {
-                let is_open = turn.is_open(&id);
-                (!is_open).then(|| turn.read_host_file(&folder)).flatten()
-            });
+            let read = manager.inner.turn(|turn| -> Result<_, RepositoryError> {
+                if turn.is_open(&id) {
+                    return Ok(None);
+                }
+                turn.find_host_file(&folder)
+                    .map_err(|error| host_not_known(*error))?;
+                Ok(turn.read_host_file(&folder))
+            })?;
             match read {
                 Some(read) => Ok(Some(read)),
                 None => manager.apply_unless_open(&id, &folder).map(|()| None),
@@ -894,8 +903,13 @@ impl BoardConfigManager {
     /// that never reached it would undo the edit, which the next write sends.
     fn apply_unless_open(&self, project_id: &str, project: &Path) -> Result<(), RepositoryError> {
         let apply = |turn: &mut Turn<'_>| {
-            let has_unsaved_edit = |file: &mut host_file::HostFile| file.has_unsaved_edit;
-            if turn.is_open(project_id) || turn.host_file(project).is_some_and(has_unsaved_edit) {
+            if turn.is_open(project_id) {
+                return Ok(());
+            }
+            let host_file = turn
+                .find_host_file(project)
+                .map_err(|error| host_not_known(*error))?;
+            if host_file.is_some_and(|file| file.has_unsaved_edit) {
                 return Ok(());
             }
             turn.apply_config(project_id, project, Text::show).map(drop)

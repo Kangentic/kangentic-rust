@@ -1565,9 +1565,8 @@ fn count_asked(events: &[Value], name: &str) -> usize {
     events.iter().filter(|event| event[0] == name).count()
 }
 
-/// A user and an agent delete one project at the same time. To open it then would make its database again.
 #[test]
-fn two_deletions_that_overlap_are_one_and_nobody_opens_the_project_meanwhile() {
+fn two_deletions_that_overlap_are_one() {
     let bench = Bench::new();
     let slow = json!({ "remove-folder": { "$after": 500 } });
     let app = app(&bench, one_project(slow));
@@ -1576,12 +1575,6 @@ fn two_deletions_that_overlap_are_one_and_nobody_opens_the_project_meanwhile() {
     assert!(both.iter().all(|told| told.borrow().is_none()));
     let before = bench.events();
     assert_eq!(count_asked(&before, "delete"), 1, "{before:?}");
-
-    let why = app.messages.open("p").unwrap_err();
-    assert!(why.is::<RefusalError>());
-    assert_eq!(why.to_string(), "PROJECT_BEING_DELETED:p");
-    assert_eq!(app.desk.id(), None);
-    assert_eq!(bench.events(), [Value::Null; 0]);
 
     bench.tick(500.0);
     bench.settle();
@@ -1592,6 +1585,38 @@ fn two_deletions_that_overlap_are_one_and_nobody_opens_the_project_meanwhile() {
     assert_eq!(count_asked(&before, "remove-folder"), 1, "{before:?}");
     assert_eq!(count_asked(&after, "remove-folder"), 0, "{after:?}");
     assert_eq!(count_asked(&after, "delete"), 0, "{after:?}");
+}
+
+/// Its row is there until all that runs in it has ended, and to open it would make its database again. With its folder gone, the page
+/// must not ask where the folder is now.
+#[test]
+fn a_project_that_is_being_deleted_is_not_opened_with_its_folder_or_without() {
+    for has_folder in [true, false] {
+        let bench = Bench::new();
+        let slow = json!({ "close-index": { "$after": 500 } });
+        let mut given = one_project(slow);
+        if !has_folder {
+            given.files.retain(|path, _| !path.starts_with("/p/"));
+        }
+        let app = app(&bench, given);
+        let told = begin_to_delete_p(&bench, &app);
+        assert!(told.borrow().is_none());
+        assert_eq!(
+            count_asked(&bench.events(), "delete"),
+            0,
+            "its row is there"
+        );
+
+        let why = app.messages.open("p").unwrap_err();
+        assert!(why.is::<RefusalError>());
+        assert_eq!(why.to_string(), "PROJECT_BEING_DELETED:p");
+        assert_eq!(bench.events(), [Value::Null; 0]);
+
+        bench.tick(500.0);
+        bench.settle();
+        assert!(told.take().unwrap().is_ok());
+        assert_eq!(count_asked(&bench.events(), "delete"), 1);
+    }
 }
 
 #[test]

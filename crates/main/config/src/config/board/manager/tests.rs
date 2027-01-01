@@ -1204,6 +1204,10 @@ async fn an_app_that_keeps_nothing_takes_over_no_board_file() {
 async fn a_board_file_that_cannot_be_read_stops_no_agent() {
     let setup = setup_with("{ broken");
     catch_up(&setup).await.unwrap();
+    let why = setup
+        .manager
+        .write_back_for_project(PROJECT, &setup.project);
+    assert!(why.is_some());
     assert_eq!(setup.read_both()[0].as_deref(), Some("{ broken"));
 }
 
@@ -1213,6 +1217,20 @@ async fn a_pull_on_a_host_is_read_from_the_host() {
     setup.host.lock().text = Some(PULLED.to_owned());
     catch_up(&setup).await.unwrap();
     assert!(has_pulled_column(&setup));
+    assert_eq!(setup.host.lock().asked.len(), 1);
+}
+
+/// Else no agent could change a board while its host is down. The edit goes to the host when it answers again.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_does_not_answer_stops_no_agent() {
+    let setup = Setup::new(true, false);
+    {
+        let mut host = setup.host.lock();
+        host.text = Some(PULLED.to_owned());
+        host.answers = "nothing".to_owned();
+    }
+    catch_up(&setup).await.unwrap();
+    assert!(!has_pulled_column(&setup));
     assert_eq!(setup.host.lock().asked.len(), 1);
 }
 
@@ -1261,4 +1279,14 @@ async fn a_look_at_the_board_file_that_broke_is_an_error() {
     let why = catch_up(&setup).await.unwrap_err();
     assert!(matches!(why, RepositoryError::Failed(_)), "{why}");
     assert_eq!(setup.read_both()[0].as_deref(), Some(PULLED));
+}
+
+/// A project on a host would be taken for one on this computer, and its file there read by nobody.
+#[tokio::test]
+async fn a_project_of_which_nobody_can_say_where_it_is_is_not_changed() {
+    let setup = setup_with(PULLED);
+    setup.host.lock().answers = "no projects".to_owned();
+    let why = catch_up(&setup).await.unwrap_err();
+    assert_eq!(why.to_string(), "the database is locked");
+    assert!(!has_pulled_column(&setup));
 }
