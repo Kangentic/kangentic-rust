@@ -172,6 +172,11 @@ impl Files for MemoryDisk {
     }
     fn real_path(&self, path: &str) -> io::Result<String> {
         self.check_allowed(path)?;
+        let files = self.files();
+        let mut above = path.match_indices('/').map(|(end, _)| &path[..end]);
+        if above.any(|parent| files.contains_key(parent)) {
+            return Err(ErrorKind::NotADirectory.into());
+        }
         self.kind_of(path).ok_or(ErrorKind::NotFound)?;
         Ok(path.to_owned())
     }

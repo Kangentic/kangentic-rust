@@ -78,6 +78,7 @@ fn orphaned_worktrees_are_told_apart() {
         case.assert_returns(&answer);
     }
 }
+
 #[test]
 fn processes_of_finished_tasks_are_looked_for_once() {
     for case in cases("left-process-sweeps") {
