@@ -32,8 +32,9 @@ const TITLE = 'Add a search box';
 const LONGEST_UPDATE_MS = 300_000;
 /** The packages of each release that is offered. `install.sh` makes the last two out of the first. */
 const RELEASES = { newer: '/box/in', later: '/box/work/later', needsPackage: '/box/work/needs-package' };
-/** A disk with less room than an unpack asks for. Docker gives it 1 GB, and no program can start from there. */
+/** A disk that this fills until it has less room than an unpack asks for. No program can start from there, so nothing may be unpacked. */
 const SMALL_DISK = '/dev/shm/versions';
+const FILLER = '/dev/shm/filler';
 
 if (!isInstallBox()) throw new Error('This installs a package, so it runs in its container only: node scripts/port-box.mjs moves');
 const [way, given, before, after, later] = process.argv.slice(2);
@@ -127,7 +128,17 @@ function runsAtHome(app, version) {
   assert.equal(fs.realpathSync(path.join(versions, 'current')), path.dirname(programOf(version)), 'the folder that agents are told');
 }
 
+/** Leaves room for twice the size of the deb. An unpack asks for five times as much as that size. */
+function fillSmallDisk() {
+  const deb = fs.readdirSync(RELEASES.newer).find((name) => name.endsWith('.deb'));
+  const { bavail, bsize } = fs.statfsSync(path.dirname(FILLER));
+  const size = bavail * bsize - 2 * fs.statSync(path.join(RELEASES.newer, deb)).size;
+  assert.ok(size > 0, 'the small disk is smaller than that already');
+  fs.writeFileSync(FILLER, Buffer.alloc(size));
+}
+
 async function throughHome(app, task) {
+  fillSmallDisk();
   await offer(app, RELEASES.newer);
   const blocked = await reaches(app, 'blocked');
   assert.equal(blocked.version, after);
@@ -135,6 +146,7 @@ async function throughHome(app, task) {
   say(`the disk had no room for ${after}, and the app said so: ${blocked.blocked.message}`);
 
   fs.unlinkSync(versions);
+  fs.rmSync(FILLER);
   await check(app);
   const ready = await reaches(app, 'ready');
   assert.equal(ready.version, after);
@@ -236,7 +248,7 @@ try {
 } finally {
   app?.kill();
   updates.close();
-  fs.rmSync(SMALL_DISK, { recursive: true, force: true });
+  for (const made of [SMALL_DISK, FILLER]) fs.rmSync(made, { recursive: true, force: true });
   if (passed) fs.rmSync(home, { recursive: true, force: true });
 }
 // What a failed step left behind keeps nobody here.

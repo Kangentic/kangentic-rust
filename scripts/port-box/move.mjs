@@ -79,7 +79,9 @@ try {
     old = await openOldApp({ program, data, env, log, port: oldPort });
   }
   await updateIsReady(old.page, version);
-  assert.ok(updates.asked.at(-1).endsWith(`.${kind}`), `it loaded the ${kind} last: ${updates.asked.join(', ')}`);
+  // It looks for news by its own clock too, which can come after the package.
+  const loaded = updates.asked.filter((asked) => !asked.endsWith('.yml'));
+  assert.ok(loaded.at(-1)?.endsWith(`.${kind}`), `it loaded the ${kind} last: ${updates.asked.join(', ')}`);
   const { passwordRequired } = await old.page.evaluate(() => window.electronAPI.updater.getStatus());
   assert.equal(passwordRequired, true, 'it says that it needs the password');
   say(`it loaded ${version}, and asked for: ${updates.asked.join(', ')}`);
