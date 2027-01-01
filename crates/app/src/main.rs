@@ -149,9 +149,11 @@ fn opens_from_home(guard: &kangentic_run_guard::RunGuard) -> bool {
         return false;
     }
     let core = || {
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_io();
         // Without an answer the record decides.
-        let runtime = runtime.build().ok()?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .ok()?;
         runtime.block_on(program_of(guard, Role::Core))
     };
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
