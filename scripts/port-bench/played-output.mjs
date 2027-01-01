@@ -10,7 +10,7 @@
 //   --rounds <n>       starts of each program, in turns (default 3)
 //   --agents <n>       busy agents in all, with the ones that are looked at, so 2 at least (default 8)
 //   --only <list>      output, open, change, key
-//   --profile          also says in which functions the page spends its time during a flood
+//   --profile          also says in which functions the page spends its time during a flood, and with --follow in each opening
 //   --trace            the same for the browser's own work
 //   --follow           also says what the port's page asks and hears in each opening of a task, from the press to the picture
 //   --out <folder>     where table.md and results.json go (default a new temporary folder)
@@ -25,6 +25,7 @@ import { format, median, summarizeFrames } from './numbers.mjs';
 import { BLOCK_COLORS, framesBetween, pageNow, readWatch, startFrameLog, stopFrameLog, watchForBlock, watchForSwap } from './page-probes.mjs';
 import { inPlayedWindow, inTurns, preparePlayed } from './played-window.mjs';
 import { profilePage } from './profile.mjs';
+import { followPage } from '../port-actions/profile.mjs';
 import { tracePage } from './trace.mjs';
 
 /** What one `F` prints (`FLOOD` in `crates/main/pty/host/examples/replay/agent.rs`). */
@@ -157,12 +158,17 @@ function measure(opened, only) {
       const at = await place(screen.cardOf(taskId), 'the card', true);
       const isFollowed = options.follow && opened.program.kind === 'port';
       if (isFollowed) await page.evaluate(() => { Object.assign(window.__played, { asked: [], pieces: [] }); });
+      const profiled = isFollowed && options.profile ? await followPage(page) : null;
       const { seen, pagePressedAt } = await timeLaunch(page, {
         event: 'pointerdown',
         signs: { window: { present: [TASK_WINDOW] }, picture: { mark: 'picture', within: TASK_WINDOW } },
         press: () => page.click(at),
       });
       if (isFollowed) console.log((await wayOfOpening(page, pagePressedAt, seen)).join('\n'));
+      if (profiled) {
+        profiled.mark(name, { pressedAt: pagePressedAt, shownAt: pagePressedAt + seen.picture });
+        fs.appendFileSync(path.join(path.resolve(options.out), 'openings.json'), `${JSON.stringify(await profiled.end(), null, 1)}\n`);
+      }
       if (!name) return;
       put(`${name}, window, ms`, seen.window);
       put(`${name}, picture, ms`, seen.picture);
