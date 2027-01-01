@@ -1,5 +1,6 @@
 //! The projects and the hosts they can be on.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -12,7 +13,7 @@ use kangentic_shared_types::{
     SshHostProgram, SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe,
 };
 use kangentic_ui_stores::projects::{
-    PausedTasks, ProjectWindow, ProjectsState, merge_paused_tasks,
+    OpenProjectOutcome, PausedTasks, ProjectWindow, ProjectsState, merge_paused_tasks,
 };
 use kangentic_ui_stores::ssh::{SshState, SshWindow};
 use kangentic_ui_stores::window::{Answer, Window as _};
@@ -131,6 +132,36 @@ fn act_on_hosts(Stage { ssh, .. }: &Stage, name: &str, given: &Arguments) -> Opt
 recorded! {
     projects "projects",
     ssh "ssh",
+}
+
+/// The recordings are of 0.74.0, which has no such answer. Its row stays listed until the deletion ends, so a new list would say
+/// nothing.
+#[test]
+fn a_project_that_is_being_deleted_is_said_to_be_and_the_list_is_not_read_again() {
+    let window = Rc::new(FakeWindow::new(Value::Null));
+    let stage = Stage::new(&window, &Value::Null);
+    let outcome = Rc::new(Cell::new(None));
+    let (opens, ended) = (stage.projects.open_project("p"), Rc::clone(&outcome));
+    window.spawn(Box::pin(async move { ended.set(Some(opens.await)) }));
+    window.run();
+    let why = "Error invoking remote method 'project:open': RefusalError: PROJECT_BEING_DELETED:p";
+    window.settle_call("projects.open", 0, Err(why.to_owned()));
+    window.run();
+
+    assert!(matches!(outcome.take(), Some(OpenProjectOutcome::Failed)));
+    let toasts = stage.toasts.get();
+    let told = toasts
+        .toasts
+        .iter()
+        .map(|toast| (&*toast.title, &*toast.message));
+    assert_eq!(
+        told.collect::<Vec<_>>(),
+        [("Couldn't open project", "This project is being deleted.")]
+    );
+    assert_eq!(
+        *window.log.borrow(),
+        [json!(["call", "projects.open", "p"])]
+    );
 }
 
 /// The identity cases of `tests/unit/project-store-paused-tasks.test.ts`: the sidebar draws a project's row

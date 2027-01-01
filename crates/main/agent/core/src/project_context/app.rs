@@ -81,6 +81,16 @@ pub trait SavedFiles {
     /// `getBoardProfiles`
     fn board_profiles(&self, project_path: &str) -> Vec<Values>;
 
+    /// `catchUpWithFiles`: takes over what a pull brought to the board's files of a project that is not open.
+    ///
+    /// # Errors
+    /// When the database fails.
+    fn catch_up<'a>(
+        &'a self,
+        project_id: &'a str,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), ContextError>>;
+
     /// `setBoardProfiles`
     ///
     /// # Errors

@@ -26,6 +26,7 @@ use kangentic_config::outside::{
 };
 use kangentic_db_repositories::{AttachmentFiles, RepositoryError};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::process::git_checks::EnsureGitRepoResult;
 use kangentic_git_worktrees::git::remote_git_probe::HostGitProbe;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
@@ -46,7 +47,7 @@ use kangentic_ipc_task_lifecycle::tasks::task_windows::{PopOutWindows, TaskBrows
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
     BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectCreateInput,
-    ProjectFolderLeft, ProjectGroup, ProjectRelocateOptions, Task,
+    ProjectDeleteResult, ProjectFolderLeft, ProjectGroup, ProjectRelocateOptions, Task,
 };
 use kangentic_transition_engine_session_startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
 use kangentic_workflows::WorkflowError;
@@ -1532,23 +1533,78 @@ fn one_project(answers: Value) -> ProjectWorld {
     .unwrap()
 }
 
-/// Deletes `p` to the end: what was left of its folder, and what was asked on the way.
-fn delete_p(bench: &Rc<Bench>, app: &App) -> (Option<ProjectFolderLeft>, Vec<Value>) {
+/// What a deletion answered, once it has.
+type Deleted = Rc<RefCell<Option<Result<ProjectDeleteResult, Failure>>>>;
+
+/// Begins to delete `p`, and lets it go on as far as it can.
+fn begin_to_delete_p(bench: &Rc<Bench>, app: &App) -> Deleted {
     use kangentic_workflows::agent::agent_app::Background as _;
 
-    let (messages, told) = (app.messages.clone(), Rc::new(RefCell::new(None)));
+    let (messages, told) = (app.messages.clone(), Deleted::default());
     let keep = told.clone();
-    bench.events();
     bench.spawn(Box::pin(async move {
         keep.replace(Some(messages.delete("p").await));
     }));
     bench.settle();
+    told
+}
+
+/// Deletes `p` to the end: what was left of its folder, and what was asked on the way.
+fn delete_p(bench: &Rc<Bench>, app: &App) -> (Option<ProjectFolderLeft>, Vec<Value>) {
+    bench.events();
+    let told = begin_to_delete_p(bench, app);
     let answer = told.take().unwrap().unwrap();
     (answer.folder_left, bench.events())
 }
 
 fn asked(events: &[Value], name: &str) -> bool {
     events.iter().any(|event| event[0] == name)
+}
+
+fn count_asked(events: &[Value], name: &str) -> usize {
+    events.iter().filter(|event| event[0] == name).count()
+}
+
+/// A user and an agent delete one project at the same time. To open it then would make its database again.
+#[test]
+fn two_deletions_that_overlap_are_one_and_nobody_opens_the_project_meanwhile() {
+    let bench = Bench::new();
+    let slow = json!({ "remove-folder": { "$after": 500 } });
+    let app = app(&bench, one_project(slow));
+    bench.events();
+    let both = [(); 2].map(|()| begin_to_delete_p(&bench, &app));
+    assert!(both.iter().all(|told| told.borrow().is_none()));
+    let before = bench.events();
+    assert_eq!(count_asked(&before, "delete"), 1, "{before:?}");
+
+    let why = app.messages.open("p").unwrap_err();
+    assert!(why.is::<RefusalError>());
+    assert_eq!(why.to_string(), "PROJECT_BEING_DELETED:p");
+    assert_eq!(app.desk.id(), None);
+    assert_eq!(bench.events(), [Value::Null; 0]);
+
+    bench.tick(500.0);
+    bench.settle();
+    for told in both {
+        assert!(told.take().unwrap().unwrap().folder_left.is_none());
+    }
+    let after = bench.events();
+    assert_eq!(count_asked(&before, "remove-folder"), 1, "{before:?}");
+    assert_eq!(count_asked(&after, "remove-folder"), 0, "{after:?}");
+    assert_eq!(count_asked(&after, "delete"), 0, "{after:?}");
+}
+
+#[test]
+fn a_deletion_that_failed_can_be_tried_again() {
+    let bench = Bench::new();
+    let locked = json!({ "delete": { "$throws": "the database is locked" } });
+    let app = app(&bench, one_project(locked));
+    for _ in 0..2 {
+        bench.events();
+        let why = begin_to_delete_p(&bench, &app).take().unwrap().unwrap_err();
+        assert_eq!(why.to_string(), "the database is locked");
+        assert_eq!(count_asked(&bench.events(), "delete"), 1);
+    }
 }
 
 /// A link may hide in a folder that nobody could list, and what it points at would go with `.kangentic`.

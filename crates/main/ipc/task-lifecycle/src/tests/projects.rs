@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::io::{self, ErrorKind};
+use std::pin::pin;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -18,6 +19,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_config::config::Values as SettingValues;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -692,4 +694,45 @@ fn a_deletion_that_ends_leaves_the_others_to_be_called_off() {
         matches!(first, futures_util::future::Either::Left(_)),
         "nobody called the long one off"
     );
+}
+
+/// An error cannot be copied. What is a refusal for the first is one for the other too, or it would be reported as a defect.
+#[test]
+fn a_deletion_that_fails_is_the_same_failure_for_all_who_wait_and_can_be_tried_again() {
+    for is_refusal in [true, false] {
+        let deletions = ProjectDeletions::new(Platform::Linux);
+        let (release, released) = tokio::sync::oneshot::channel::<()>();
+        let failing = async move {
+            released.await.unwrap();
+            Err(if is_refusal {
+                RefusalError::new("No.").into()
+            } else {
+                Failure::from("No.")
+            })
+        };
+        let mut first = pin!(deletions.once("p", failing));
+        let mut second = pin!(deletions.once("p", async { unreachable!("one is under way") }));
+        assert!(first.as_mut().now_or_never().is_none());
+        assert!(second.as_mut().now_or_never().is_none());
+        assert!(deletions.is_deleting("p") && !deletions.is_deleting("other"));
+
+        release.send(()).unwrap();
+        for waits in [first.now_or_never(), second.now_or_never()] {
+            let error = waits.unwrap().unwrap_err();
+            assert_eq!(error.to_string(), "No.");
+            assert_eq!(error.is::<RefusalError>(), is_refusal);
+        }
+        assert!(!deletions.is_deleting("p"));
+    }
+}
+
+/// Else nobody could open the project again.
+#[test]
+fn a_deletion_that_nobody_waits_for_any_more_is_over() {
+    let deletions = ProjectDeletions::new(Platform::Linux);
+    let mut waits = Box::pin(deletions.once("p", std::future::pending()));
+    assert!(waits.as_mut().now_or_never().is_none());
+    assert!(deletions.is_deleting("p"));
+    drop(waits);
+    assert!(!deletions.is_deleting("p"));
 }

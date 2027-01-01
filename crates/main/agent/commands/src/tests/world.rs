@@ -498,6 +498,13 @@ impl ProjectSettings for World {
         self.part("profiles")
     }
 
+    /// Not in the list of what was asked, because the recordings are of a version without it.
+    fn catch_up_with_files(&self) -> LocalBoxFuture<'_, Result<(), CommandError>> {
+        let failure: Option<String> = self.part("catchUpFails");
+        let caught_up = failure.map_or(Ok(()), |why| Err(CommandError::App(why.into())));
+        Box::pin(std::future::ready(caught_up))
+    }
+
     fn set_board_profiles(&self, mut profiles: Vec<Values>) -> Result<(), CommandError> {
         self.file_refusal()?;
         self.note(json!(["profiles", profiles]));

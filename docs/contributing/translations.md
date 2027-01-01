@@ -26,16 +26,16 @@ sources:
 # Translations
 
 Kangentic's UI text lives in Lingui PO catalogs, one file per area per locale
-(`crates/shared/i18n/locales/<locale>/<area>.po`). The app is built from these. They are the same, byte for
-byte, as those of 0.74.0 in `src/locales/`, which the harness reads and writes. [Display language and i18n](../architecture/i18n.md) covers the
+(`crates/shared/i18n/locales/<locale>/<area>.po`). The app is built from these. They have every text
+of 0.74.0 as it stands in `src/locales/`, which the harness reads and writes, and the texts that came after it. [Display language and i18n](../architecture/i18n.md) covers the
 layout and the runtime. This guide covers how the translations in those files get written, and how
 the translated READMEs are made.
 
 A machine drafts every translation first, and people correct it. Claude drafts the first pass for
 every language. A local model refills the strings that change after that, so a contributor who
 rewords a string can keep the other 14 languages current on their own machine. The harness takes the English texts
-from the code of 0.74.0, which is frozen, so it does not see a text that only `crates/` has. Such a text stops the build of the app
-([Working on the Rust app](rust-app.md)).
+from the code of 0.74.0, which is frozen, so it does not see a text that only `crates/` has. A text that is in no catalog stops the build of the app
+([Working on the Rust app](rust-app.md#texts) says how to add one).
 
 ## The review mark
 
@@ -66,8 +66,8 @@ An entry with a translation and no flag counts as reviewed. The harness never ch
    keeps one translation per message, so its build stops while two copies differ
    (`crates/shared/i18n/build/main.rs`).
 6. Commit the PO files. Every language is compiled into the app, so the correction shows after the next
-   build. `tests/unit/port-locales.test.ts` fails while a file differs from the one of 0.74.0, and that one is
-   frozen. So no correction can land before the maintainers let the two differ.
+   build. `tests/unit/port-locales.test.ts` fails while a text of 0.74.0 reads differently, and that one is
+   frozen. So a correction can land only for a newer text, before the maintainers let the two differ.
 
 A reviewed entry stays reviewed until its English changes. Rewording a string gives it a new ID,
 so every language gets a fresh draft, and the old translation goes along as a hint (below).

@@ -399,6 +399,79 @@ async fn an_agent_adds_a_project_only_inside_the_test_folder() {
     assert_eq!(names_in(&outside), before);
 }
 
+/// The cases of `mcp-closed-project-files.test.ts`. A change writes the database to the board's file, and the database of a
+/// project that is not open has not seen the pull.
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_change_in_a_closed_project_keeps_what_a_pull_brought_to_its_board_file() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let closed = Path::new(&desktop.project_path().await).with_file_name("closed");
+    std::fs::create_dir_all(&closed).unwrap();
+    fill_repository(&closed);
+    let asked = json!({ "path": closed.display().to_string(), "name": "Closed" });
+    agent.does("kangentic_register_project", asked).await;
+    let does = async |tool: &str, mut asked: Value| {
+        asked["project"] = json!("Closed");
+        agent.does(tool, asked).await;
+    };
+    // The first change writes the file.
+    does("kangentic_create_column", json!({ "name": "First" })).await;
+
+    let file = closed.join("kangentic.json");
+    let read = || serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap();
+    let pulled_settings =
+        |number: usize| json!({ format!("Pulled {number}"): { "effort": "high" } });
+    let changes = [
+        (
+            "kangentic_update_column",
+            json!({ "column": "Planning", "color": "#abcdef" }),
+        ),
+        ("kangentic_create_column", json!({ "name": "QA" })),
+        (
+            "kangentic_delete_column",
+            json!({ "column": "Code Review" }),
+        ),
+        (
+            "kangentic_set_automations",
+            json!({ "column": "Planning", "automations": [] }),
+        ),
+        (
+            "kangentic_create_board_profile",
+            json!({ "name": "Heavy", "columns": pulled_settings(4) }),
+        ),
+        (
+            "kangentic_update_board_profile",
+            json!({ "profile": "Heavy", "columns": pulled_settings(5) }),
+        ),
+        (
+            "kangentic_delete_board_profile",
+            json!({ "profile": "Heavy" }),
+        ),
+    ];
+    for (number, (tool, asked)) in changes.into_iter().enumerate() {
+        let mut pulled = read();
+        let column = json!({
+            "id": format!("pulled-{number}"),
+            "name": format!("Pulled {number}"),
+            "color": "#123456",
+        });
+        pulled["columns"].as_array_mut().unwrap().insert(1, column);
+        std::fs::write(&file, pulled.to_string()).unwrap();
+
+        does(tool, asked).await;
+
+        let kept = read();
+        let ids = kept["columns"].as_array().unwrap().iter();
+        let ids: Vec<&str> = ids.filter_map(|column| column["id"].as_str()).collect();
+        for earlier in 0..=number {
+            let id = format!("pulled-{earlier}");
+            assert!(ids.contains(&&*id), "{tool} lost {id}: {ids:?}");
+        }
+    }
+    assert_eq!(read()["columns"][1]["id"], json!("pulled-6"));
+}
+
 /// What is in a folder.
 fn names_in(folder: &Path) -> std::collections::BTreeSet<std::ffi::OsString> {
     let entries = std::fs::read_dir(folder).unwrap();

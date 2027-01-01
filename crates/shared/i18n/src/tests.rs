@@ -26,6 +26,13 @@ fn recorded(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
 }
 
+/// What 0.74.0 has, and then what came after it.
+fn recorded_of_all_texts(name: &str) -> Vec<Case> {
+    let mut cases = recorded(name);
+    cases.extend(recorded(&format!("newer/{name}")));
+    cases
+}
+
 fn in_every_language(write: impl Fn(Locale) -> String) -> Vec<String> {
     Locale::ALL.into_iter().map(write).collect()
 }
@@ -47,7 +54,7 @@ fn message(case: &Case) -> Message {
 
 #[test]
 fn every_message_has_the_id_lingui_gives_it() {
-    let cases = recorded("ids");
+    let cases = recorded_of_all_texts("ids");
     let found: BTreeSet<&str> = cases
         .iter()
         .map(|case| {
@@ -57,7 +64,8 @@ fn every_message_has_the_id_lingui_gives_it() {
             message.id()
         })
         .collect();
-    // The recording has every message, and the catalog has no other.
+    // The recordings have every message, and the catalog has no other. After a new text play
+    // `node crates/shared/i18n/fixtures/record-electron.mjs --newer`.
     assert_eq!(found.len(), cases.len());
     assert_eq!(found.len(), crate::catalog::message_count());
     assert_eq!(Message::from_id("nosuch"), None);
@@ -66,7 +74,7 @@ fn every_message_has_the_id_lingui_gives_it() {
 #[test]
 fn every_text_reads_the_same_in_every_language() {
     let mut seen = BTreeSet::new();
-    for case in recorded("texts") {
+    for case in recorded_of_all_texts("texts") {
         let message = message(&case);
         seen.insert(message.id());
         let samples: Option<Map<String, Json>> = case.argument(2);

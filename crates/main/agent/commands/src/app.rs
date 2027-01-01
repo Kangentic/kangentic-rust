@@ -133,6 +133,13 @@ pub trait ProjectSettings {
     /// `getBoardProfiles`
     fn board_profiles(&self) -> Vec<Values>;
 
+    /// `catchUpWithFiles`: takes over what a pull brought to the board's files while the project was not open. A change of the
+    /// board writes the files again, and would write over it.
+    ///
+    /// # Errors
+    /// When the board cannot be read or written.
+    fn catch_up_with_files(&self) -> LocalBoxFuture<'_, Result<(), CommandError>>;
+
     /// `setBoardProfiles`, which gives a profile without an id one, and tells the windows and the running agents.
     ///
     /// # Errors

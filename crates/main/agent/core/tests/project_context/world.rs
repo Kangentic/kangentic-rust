@@ -233,6 +233,14 @@ impl SavedFiles for World {
         serde_json::from_value(profiles).unwrap_or_default()
     }
 
+    fn catch_up<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), ContextError>> {
+        unreachable!("the commands ask for it, and none runs here")
+    }
+
     fn set_board_profiles(
         &self,
         profiles: Vec<Values>,

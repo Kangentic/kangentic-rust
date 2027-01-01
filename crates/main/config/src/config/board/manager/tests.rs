@@ -187,6 +187,7 @@ fn link_is_down() -> Option<CaughtError> {
 
 impl HostTeamFiles for Host {
     fn place_of(&self, project: &Path) -> Result<Option<HostTeamFile>, Box<CaughtError>> {
+        assert_ne!(self.state.lock().answers, "breaks");
         if self.state.lock().answers == "no projects" {
             return Err(Box::new(caught_error(&io::Error::other(
                 "the database is locked",
@@ -1149,4 +1150,115 @@ async fn the_host_is_not_polled_while_a_change_made_here_is_written() {
         .filter(|entry| entry[0] == "read")
         .collect();
     assert_eq!(asked.len(), 1, "{asked:?}");
+}
+
+/// A board file after a pull: with a column that the database has not seen.
+const PULLED: &str =
+    r#"{ "version": 1, "columns": [{ "id": "pulled-column", "name": "Pulled" }] }"#;
+
+fn has_pulled_column(setup: &Setup) -> bool {
+    let connection = setup.databases.project(PROJECT).unwrap();
+    let sql = "SELECT COUNT(*) FROM swimlanes WHERE name = 'Pulled'";
+    let count: u32 = connection.query_row(sql, [], |row| row.get(0)).unwrap();
+    count == 1
+}
+
+async fn catch_up(setup: &Setup) -> Result<(), RepositoryError> {
+    let manager = &setup.manager;
+    manager.catch_up_with_files(PROJECT, &setup.project).await
+}
+
+#[tokio::test]
+async fn what_a_pull_brought_to_a_project_that_is_not_open_is_taken_over() {
+    let setup = setup_with(PULLED);
+    catch_up(&setup).await.unwrap();
+    assert!(has_pulled_column(&setup));
+    let why = setup
+        .manager
+        .write_back_for_project(PROJECT, &setup.project);
+    assert_eq!(why, None);
+    assert!(setup.read_both()[0].as_ref().unwrap().contains("Pulled"));
+}
+
+/// Its watchers ask the user about a change, if they want to be asked.
+#[tokio::test]
+async fn the_open_project_does_not_take_over_its_file_for_an_agent() {
+    let setup = setup_with(PULLED);
+    let manager = &setup.manager;
+    manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    setup.until_watched();
+    catch_up(&setup).await.unwrap();
+    assert!(!has_pulled_column(&setup));
+}
+
+#[tokio::test]
+async fn an_app_that_keeps_nothing_takes_over_no_board_file() {
+    let setup = Setup::new(false, true);
+    std::fs::write(setup.file("team"), PULLED).unwrap();
+    catch_up(&setup).await.unwrap();
+    assert!(!has_pulled_column(&setup));
+}
+
+/// The write leaves such a file alone, and says why.
+#[tokio::test]
+async fn a_board_file_that_cannot_be_read_stops_no_agent() {
+    let setup = setup_with("{ broken");
+    catch_up(&setup).await.unwrap();
+    assert_eq!(setup.read_both()[0].as_deref(), Some("{ broken"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_pull_on_a_host_is_read_from_the_host() {
+    let setup = Setup::new(true, false);
+    setup.host.lock().text = Some(PULLED.to_owned());
+    catch_up(&setup).await.unwrap();
+    assert!(has_pulled_column(&setup));
+    assert_eq!(setup.host.lock().asked.len(), 1);
+}
+
+/// The host still has the text from before the edit, and that would undo it.
+#[tokio::test(start_paused = true)]
+async fn an_edit_that_did_not_reach_the_host_is_not_undone() {
+    let setup = Setup::new(true, false);
+    setup.host.lock().text = Some(PULLED.to_owned());
+    let manager = &setup.manager;
+    manager.remember_host_team_file(&setup.project, Some(PULLED.to_owned()));
+    manager.inner.turn(|turn| {
+        turn.host_file(&setup.project).unwrap().has_unsaved_edit = true;
+    });
+    catch_up(&setup).await.unwrap();
+    assert!(!has_pulled_column(&setup));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_project_that_is_opened_while_its_host_answers_is_left_alone() {
+    let setup = Setup::new(true, false);
+    {
+        let mut host = setup.host.lock();
+        host.text = Some(PULLED.to_owned());
+        host.held_reads = 1;
+    }
+    let opens = async {
+        while setup.host.lock().releases.is_empty() {
+            setup.wait(1).await;
+        }
+        let window = Arc::new(setup.events.clone());
+        setup.manager.attach(PROJECT, &setup.project, window);
+        setup.until_watched();
+        let release = setup.host.lock().releases.remove(0);
+        release.send(()).unwrap();
+    };
+    let (caught_up, ()) = tokio::join!(catch_up(&setup), opens);
+    caught_up.unwrap();
+    assert!(!has_pulled_column(&setup));
+}
+
+/// Without an answer nobody knows what is in the file, and the change that follows would write over it.
+#[tokio::test]
+async fn a_look_at_the_board_file_that_broke_is_an_error() {
+    let setup = setup_with(PULLED);
+    setup.host.lock().answers = "breaks".to_owned();
+    let why = catch_up(&setup).await.unwrap_err();
+    assert!(matches!(why, RepositoryError::Failed(_)), "{why}");
+    assert_eq!(setup.read_both()[0].as_deref(), Some(PULLED));
 }

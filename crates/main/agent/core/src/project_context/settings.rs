@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{
     AgentSlots, AgentSlotsReading, BacklogDisplay, ProjectSettings, RemoteProject,
@@ -77,6 +78,11 @@ impl ProjectSettings for ProjectContext {
     /// Of this project, whichever is open.
     fn board_profiles(&self) -> Vec<Values> {
         self.app.files.board_profiles(&self.project_path)
+    }
+
+    fn catch_up_with_files(&self) -> LocalBoxFuture<'_, Result<(), CommandError>> {
+        let files = &self.app.files;
+        Box::pin(async move { Ok(files.catch_up(&self.project_id, &self.project_path).await?) })
     }
 
     /// Nobody hears of profiles that were not written.

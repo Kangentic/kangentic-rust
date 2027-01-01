@@ -8,7 +8,9 @@ use crate::next_project::next_project_to_open;
 use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_types::ipc::{PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX};
+use kangentic_shared_types::ipc::{
+    PROJECT_BEING_DELETED_PREFIX, PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX,
+};
 use kangentic_shared_types::{
     PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult,
     ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
@@ -397,6 +399,14 @@ impl Projects {
                 },
             );
             return OpenProjectOutcome::NotFound;
+        }
+        // Its row is listed until the delete ends, so there is nothing to read again.
+        if error.message.contains(PROJECT_BEING_DELETED_PREFIX) {
+            toast_error(
+                t!("Couldn't open project"),
+                t!("This project is being deleted."),
+            );
+            return OpenProjectOutcome::Failed;
         }
         self.toast_open_failure(error)
     }

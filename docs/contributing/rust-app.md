@@ -458,6 +458,10 @@ says how one is made.
 The English stays in the code, in `t!("...")`. A text that is not in `crates/shared/i18n/locales/en/` stops the build, so there is no
 command to extract or check them. `crates/shared/i18n/src/lib.rs` has every form.
 
+The texts of 0.74.0 stay as they are. A new one goes into the same file of every language, with `#, fuzzy` above a translation that
+nobody has reviewed. Then play `node crates/shared/i18n/fixtures/record-electron.mjs --newer`. It writes down what Lingui answers for
+the new texts, and the tests of `kangentic-i18n` fail without it.
+
 ## Disk
 
 Cargo never deletes an old copy of a crate, and the caches for quick rebuilds grow with each crate you work on. One worktree

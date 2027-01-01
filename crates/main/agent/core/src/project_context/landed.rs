@@ -109,6 +109,18 @@ impl SavedFiles for AppFiles {
         self.boards.board_profiles(Some(Path::new(project_path)))
     }
 
+    fn catch_up<'a>(
+        &'a self,
+        project_id: &'a str,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), ContextError>> {
+        Box::pin(async move {
+            let project = Path::new(project_path);
+            let caught_up = self.boards.catch_up_with_files(project_id, project);
+            caught_up.await.map_err(app_failed)
+        })
+    }
+
     fn set_board_profiles(
         &self,
         profiles: Vec<Values>,

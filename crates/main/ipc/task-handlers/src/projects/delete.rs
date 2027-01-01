@@ -263,11 +263,18 @@ impl ProjectParts {
 }
 
 impl ProjectMessages {
-    /// `PROJECT_DELETE`
+    /// `PROJECT_DELETE`. Two that overlap are one deletion, and both get its answer.
     ///
     /// # Errors
     /// When the projects cannot be read or written, or something of the project does not end.
     pub async fn delete(&self, project_id: &str) -> Result<ProjectDeleteResult, Failure> {
+        let (messages, id) = (self.clone(), project_id.to_owned());
+        let deletion = async move { messages.run_delete(&id).await };
+        self.parts.deletions.once(project_id, deletion).await
+    }
+
+    /// `runProjectDelete`
+    async fn run_delete(&self, project_id: &str) -> Result<ProjectDeleteResult, Failure> {
         let parts = &self.parts;
         let Some(project) = parts.rows.get(project_id)? else {
             parts.rows.delete(project_id)?;
