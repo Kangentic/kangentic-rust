@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use kangentic_analytics::analytics::handled_report::ReportDetails;
 use kangentic_config::config::WriteFailureNotices;
@@ -169,6 +170,38 @@ async fn an_unpacked_version_is_listed_and_the_next_start_may_open_it() {
     assert!(!updater.is_installed("1.2.0"));
     fs::remove_dir_all(computer.root.join("1.1.0")).unwrap();
     assert!(!updater.is_installed("1.1.0"));
+}
+
+/// Nothing says what it left behind, so the updater tries it once more.
+#[tokio::test]
+async fn an_unpack_that_stops_in_the_middle_was_cut_off_and_the_next_one_works() {
+    let mut computer = Computer::new();
+    computer.unpacks("1.1.0");
+    let programs = Arc::get_mut(&mut computer.programs).unwrap();
+    let (leaves, is_first) = (programs.leaves.take().unwrap(), AtomicBool::new(true));
+    programs.leaves = Some(Box::new(move |name, arguments| {
+        assert!(!is_first.swap(false, Ordering::Relaxed), "it stops");
+        leaves(name, arguments);
+    }));
+    let (deb, updater) = (computer.deb(), computer.updater(None));
+    let error = updater.install("1.1.0", &deb).await.unwrap_err();
+    assert_eq!(error.facts().killed, Some(true));
+    assert!(!updater.is_installed("1.1.0"));
+    let unpacked = updater.install("1.1.0", &deb).await.unwrap();
+    assert_eq!(unpacked, Unpacked::Ready);
+    assert_eq!(computer.folders(), names(&["1.1.0"]));
+}
+
+#[tokio::test]
+async fn a_version_that_cannot_run_from_the_home_folder_is_not_listed() {
+    let mut computer = Computer::new();
+    computer.unpacks("1.1.0");
+    Arc::get_mut(&mut computer.programs).unwrap().glibc = Some("2.31");
+    let (deb, updater) = (computer.deb(), computer.updater(None));
+    let unpacked = updater.install("1.1.0", &deb).await.unwrap();
+    assert_eq!(unpacked, Unpacked::UnsupportedSystem);
+    assert!(computer.listed().is_empty() && computer.folders().is_empty());
+    assert!(held(&updater.home.prunes).is_none());
 }
 
 #[tokio::test]
@@ -353,6 +386,34 @@ fn nothing_is_deleted_by_a_record_that_cannot_be_read_or_written() {
     fs::write(computer.root.join("state.json"), "{\"versions\":").unwrap();
     assert!(computer.app(None).prune().is_err());
     assert!(computer.root.join("1.1.0").exists());
+}
+
+/// The app goes on, and the next start tries again.
+#[tokio::test(start_paused = true)]
+async fn a_record_that_cannot_be_read_is_told_and_stays_as_it_is() {
+    let computer = Computer::new();
+    computer.has(&json!({ "1.1.0": { "failed": true } }));
+    let state = computer.root.join("state.json");
+    fs::write(&state, "{\"versions\":").unwrap();
+    let updater = computer.updater(None);
+    updater.select("1.1.0");
+    assert_eq!(computer.warned(), ["select"]);
+    assert_eq!(fs::read_to_string(&state).unwrap(), "{\"versions\":");
+
+    updater.home.confirm(&Handle::current());
+    tokio::time::sleep(PRUNES_AFTER + Duration::from_millis(1)).await;
+    while held(&computer.reports.0).is_empty() {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(computer.warned(), ["prune"]);
+    assert!(computer.root.join("1.1.0").exists());
+
+    fs::remove_file(&state).unwrap();
+    fs::create_dir(&state).unwrap();
+    // One run tells the same failure once, so this is the next one.
+    computer.updater(None).select("1.1.0");
+    assert_eq!(computer.warned(), ["select"]);
+    assert!(state.is_dir());
 }
 
 #[test]

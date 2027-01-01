@@ -482,6 +482,18 @@ async fn no_second_installer_starts_just_after_the_first() {
 }
 
 #[tokio::test]
+async fn the_app_opens_after_a_silent_install_whose_package_is_gone() {
+    for age in [SECONDS, TOO_LONG] {
+        let mut world = World::new().await;
+        world.began("quit", "1.1.0", age);
+        std::fs::remove_file(world.pending().join(NAME)).unwrap();
+        world.programs.is_held = true;
+        assert_eq!(world.launches().await, Launch::Opens);
+        assert!(world.started().is_empty() && !world.note().exists());
+    }
+}
+
+#[tokio::test]
 async fn a_later_start_installs_what_the_end_of_the_app_did_not() {
     let mut world = World::new().await;
     world.began("quit", "1.1.0", TOO_LONG);

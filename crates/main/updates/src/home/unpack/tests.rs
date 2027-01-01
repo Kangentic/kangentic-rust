@@ -266,6 +266,51 @@ fn what_does_not_hold_the_version_or_cannot_start_is_refused() {
     assert!(computer.folders().is_empty());
 }
 
+#[test]
+fn a_version_whose_program_does_not_answer_is_refused() {
+    let mut computer = Computer::new();
+    let fails = Ended {
+        code: Some(126),
+        errors: "Permission denied".to_owned(),
+        ..Ended::default()
+    };
+    computer.programs.ends_for = Some(("--version", fails));
+    let error = computer.unpack().unwrap_err();
+    assert!(
+        matches!(error, UnpackError::Failed { code: 126, .. }),
+        "{error}"
+    );
+    assert!(computer.folders().is_empty());
+}
+
+#[test]
+fn a_package_that_is_gone_is_told_with_the_word_of_the_system() {
+    let computer = Computer::new();
+    fs::remove_file(&computer.deb).unwrap();
+    let error = computer.unpack().unwrap_err().caught();
+    assert_eq!(serde_json::to_value(&error.error().code).unwrap(), "ENOENT");
+    assert!(computer.folders().is_empty());
+}
+
+/// What the unpack itself said counts, and not that there was nothing left to remove.
+#[test]
+fn a_folder_that_somebody_removed_during_an_unpack_hides_no_failure() {
+    let mut computer = Computer::new();
+    computer.programs.leaves = Some(Box::new(|_, arguments| {
+        fs::remove_dir_all(&arguments[2]).unwrap();
+    }));
+    let fails = Ended {
+        code: Some(2),
+        ..Ended::default()
+    };
+    computer.programs.ends = [("dpkg-deb", fails)].into();
+    let error = computer.unpack().unwrap_err();
+    assert!(
+        matches!(error, UnpackError::Failed { code: 2, .. }),
+        "{error}"
+    );
+}
+
 /// The updater tries again what was cut off, waits for room on a full disk, and leaves the rest to the package manager.
 #[test]
 fn an_unpack_that_fails_says_in_which_way() {

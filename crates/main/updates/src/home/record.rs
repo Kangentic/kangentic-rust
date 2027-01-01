@@ -471,15 +471,23 @@ mod tests {
             "laterTop": { "nested": 1 }, "autoUpdate": "no", "selectedVersion": 7, "base": base(),
             "versions": { "1.1.0": {
                 "laterVersion": true, "confirmed": "yes", "unconfirmedStarts": "2", "failed": 1,
-            } },
+            }, "1.2.0": 7 },
         }));
         record.note_start("1.1.0");
         let expected = json!({
             "laterTop": { "nested": 1 }, "base": base(),
-            "versions": { "1.1.0": { "laterVersion": true, "unconfirmedStarts": 1 } },
+            "versions": {
+                "1.1.0": { "laterVersion": true, "unconfirmedStarts": 1 }, "1.2.0": {},
+            },
         });
         assert_eq!(saved(folder.path(), &record), expected);
+        // One of an rpm, with a time that the Electron app wrote in parts of a millisecond.
+        let mut of_rpm = base();
+        of_rpm["packageType"] = "rpm".into();
+        of_rpm["modifiedMs"] = 1_798_000_000_123.5.into();
+        assert_eq!(Base::read(of_rpm.clone()).unwrap().written(), of_rpm);
         // A base that lacks something is none.
+        assert_eq!(Base::read(json!("/usr/lib/App/app")), None);
         for member in [
             "executable",
             "version",

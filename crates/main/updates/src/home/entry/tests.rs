@@ -27,16 +27,22 @@ struct Computer {
     became: RefCell<Vec<Start>>,
     waited: Cell<Duration>,
     has_helper: Cell<bool>,
+    /// The system does not say whether a program still runs.
+    says_nothing: Cell<bool>,
 }
 
 struct Running {
     does: Does,
     root: PathBuf,
     asked: Duration,
+    says_nothing: bool,
 }
 
 impl Started for Running {
     fn ended(&mut self) -> io::Result<Option<End>> {
+        if self.says_nothing {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let end = (self.does)(&self.root, self.asked);
         self.asked += LOOKS_EVERY;
         Ok(end)
@@ -56,6 +62,7 @@ impl EntrySystem for Computer {
             does,
             root: self.root.clone(),
             asked: Duration::ZERO,
+            says_nothing: self.says_nothing.get(),
         }))
     }
 
@@ -101,6 +108,7 @@ impl Computer {
             became: RefCell::default(),
             waited: Cell::default(),
             has_helper: Cell::default(),
+            says_nothing: Cell::default(),
         };
         computer.installs("1.0.0");
         computer
@@ -407,6 +415,33 @@ fn a_version_that_neither_opens_nor_ends_is_left_alone_after_a_while() {
     assert_eq!(starts(computer.state("1.1.0")), 1);
 }
 
+/// A second version beside it could be the worse end.
+#[test]
+fn a_version_that_nobody_can_ask_about_counts_as_started() {
+    let computer = Computer::new();
+    computer.has(&json!({ "1.1.0": { "confirmed": true }, "1.2.0": {} }));
+    computer.says_nothing.set(true);
+    computer.plays([opens("1.2.0")]);
+    assert_eq!(computer.launch(), Next::Ends);
+    assert_eq!(computer.started(), [computer.of("1.2.0")]);
+    assert_eq!(starts(computer.state("1.2.0")), 1);
+}
+
+/// `npx kangentic` can do that while a version starts.
+#[test]
+fn a_version_that_was_forgotten_while_it_started_is_not_listed_again() {
+    let computer = Computer::new();
+    computer.has(&json!({ "1.1.0": {} }));
+    computer.plays([Some(Box::new(|root: &Path, _| {
+        let mut record = Record::load(root).unwrap();
+        record.keep_only(|_, _| false);
+        record.save(root).unwrap();
+        Some(End::Code(1))
+    }) as Does)]);
+    assert_eq!(computer.launch(), Next::Opens);
+    assert_eq!(computer.state("1.1.0"), None);
+}
+
 /// The window was closed and the core works on with its agents. Another version would end it.
 #[test]
 fn the_app_opens_with_the_version_whose_core_runs() {
@@ -494,6 +529,32 @@ fn a_program_starts_with_the_helper_and_in_a_session_of_its_own() {
     assert_eq!(error.kind(), io::ErrorKind::NotFound);
     for file in [missing, folder.path().join("says")] {
         assert!(!ThisSystem.runs_as_root(&file));
+    }
+}
+
+/// The helper of a package that is gone would keep a version's page from starting. One that the user named is theirs.
+// runs-here: it builds the command and reads it, and starts nothing.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_version_without_the_helper_forgets_only_the_apps_own() {
+    let start = Start {
+        program: "/versions/1.1.0/app".into(),
+        arguments: Vec::new(),
+        helper: None,
+    };
+    for (named, is_removed) in [
+        ("/usr/lib/Kangentic/chromium/chrome-sandbox", true),
+        ("/opt/browser/chrome-sandbox", false),
+        ("", false),
+    ] {
+        let command = super::linux::command(&start, named);
+        let removed: Vec<_> = command.get_envs().collect();
+        let expected: &[_] = if is_removed {
+            &[("CHROME_DEVEL_SANDBOX".as_ref(), None)]
+        } else {
+            &[]
+        };
+        assert_eq!(removed, expected, "{named}");
     }
 }
 

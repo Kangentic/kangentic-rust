@@ -1012,10 +1012,10 @@ impl Updater {
         if self.is_unpacking.replace(true) {
             return;
         }
-        let unpacking = home.install(&arrived.version, &deb);
+        let (home, unpacking) = (Rc::clone(home), home.install(&arrived.version, &deb));
         self.spawn(async move |this| {
             let unpacked = unpacking.await;
-            let is_offered = this.may_be_offered(&arrived.version, unpacked);
+            let is_offered = this.may_be_offered(&*home, &arrived.version, unpacked);
             this.is_unpacking.set(false);
             if !is_offered {
                 return;
@@ -1029,10 +1029,12 @@ impl Updater {
     }
 
     /// What an unpack left to do. The answer is whether the update is offered, from the home folder or for the package manager.
-    fn may_be_offered(&self, version: &str, unpacked: Result<Unpacked, Caught>) -> bool {
-        let Some(home) = &self.parts.home else {
-            return false;
-        };
+    fn may_be_offered(
+        &self,
+        home: &dyn HomeUpdates,
+        version: &str,
+        unpacked: Result<Unpacked, Caught>,
+    ) -> bool {
         let error = match unpacked {
             Ok(unpacked) => {
                 tracing::info!("[UPDATER] Unpack of the update for the home folder: {unpacked:?}");

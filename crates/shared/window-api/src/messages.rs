@@ -349,6 +349,9 @@ mod tests {
             ),
         ];
 
+        /// What the desktop app answers since 0.74.0, where it answered nothing before.
+        const ANSWERS_SINCE: [(&str, &str); 1] = [("updater.installUpdate", "UpdateInstallAnswer")];
+
         let written = written();
         let mut compared = 0;
         let mut named_here = 0;
@@ -424,6 +427,12 @@ mod tests {
                 assert_eq!(
                     (one.gives, &output["gives"]),
                     (Some("()"), &json!("void")),
+                    "{method}"
+                );
+            } else if let Some((_, since)) = ANSWERS_SINCE.iter().find(|(of, _)| *of == method) {
+                assert_eq!(
+                    (one.gives, &output["gives"]),
+                    (Some(*since), &json!("void")),
                     "{method}"
                 );
             } else if let Some(gives) = one.gives {

@@ -103,8 +103,6 @@ declare global {
     /** Updater mock hooks (task #1264). See mock-electron-api.js. */
     /** Records `installUpdate()` calls (Restart to update button). */
     __mockInstallUpdateCalls?: unknown[];
-    __mockInstallUpdateAnswer?: 'restarting' | 'waiting' | 'unavailable';
-    __mockInstallUpdateError?: string;
     /** Records `checkForUpdate()` calls (Check for updates button, the online event). */
     __mockCheckForUpdateCalls?: unknown[];
     /** Records `cancelInstall()` calls (Cancel while waiting for agents). */
