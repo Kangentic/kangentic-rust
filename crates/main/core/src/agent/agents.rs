@@ -69,7 +69,8 @@ use kangentic_git_core::process::push_command::HOOK_DETAIL_CAP;
 use kangentic_pty_lifecycle::wsl::{RunRelays, SystemWslTags, run_wsl};
 
 use super::starting::{SeenByAgents, Starting};
-use crate::shipped::{HOOK_PROGRAM, beside_this_program};
+use crate::shipped::HOOK_PROGRAM;
+use crate::startup::home_install::folder_for_agents;
 use crate::startup::own_homes::OwnHomes;
 use kangentic_agent_core::transcripts::on_hosts::{
     AgentsWithTranscripts, HostTranscripts, host_transcripts,
@@ -176,7 +177,7 @@ impl AgentSide {
             &temp,
         ));
         let tails = Arc::new(TranscriptTailCache::default());
-        let shipped = beside_this_program()?;
+        let shipped = folder_for_agents()?;
         let program = shipped.join(format!("{HOOK_PROGRAM}{EXE_SUFFIX}"));
         let hook = AgentHook::new(&program.to_string_lossy(), platform);
         let plugins = opencode_goose::PluginFolders {
