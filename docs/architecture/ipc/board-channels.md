@@ -301,7 +301,7 @@ Replaced the `action:*` and `transition:*` channels, which no screen called.
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
 | `automation:list` | invoke | Fetch every column's automations. An optional `projectId` reads another registered project's board, and an unregistered one reads as empty |
-| `automation:replaceForColumn` | invoke | Replace one column's whole list (the Column Manager's Save). An optional `projectId` names the board, whose `kangentic.json` is written back |
+| `automation:replaceForColumn` | invoke | Replace one column's whole list (the Column Manager's Save). An optional `projectId` names the board, whose `kangentic.json` is written back. The file of a board that is not open is read into its database first, so a pull is not written over |
 | `automation:runsForTask` | invoke | Run history for a task, newest first |
 | `automation:runAgain` | invoke | Re-run ONE automation against the task's current state, writing a fresh run row |
 | `automation:runFailed` | on | Push event when a run failed or was interrupted, rationed per automation |
