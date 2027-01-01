@@ -387,11 +387,8 @@ async fn prepares_the_page_before_the_work() {
             let takes_pane = capability != DriveTier::Observe;
             let waited = 50 * (u128::from(!is_attached) + u128::from(takes_pane));
             assert_eq!(ready, (waited, true, 1, usize::from(takes_pane)));
-            let jar = kangentic_shared_domain::browser::browser_partition_for_owner(
-                Some("p1"),
-                Some("task-a"),
-            );
-            assert_eq!(world.passkeys.is_under_agent_control(&jar), takes_pane);
+            let is_marked = world.passkeys.is_under_agent_control(Some("p1"), "task-a");
+            assert_eq!(is_marked, takes_pane);
             let entry = world.registry.get("pane_a").unwrap();
             assert_eq!(entry.last_used_at - entry.registered_at, 60_000);
             assert!(page.did().is_empty());

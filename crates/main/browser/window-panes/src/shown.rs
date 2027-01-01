@@ -44,7 +44,7 @@ use kangentic_browser_sessions::registry::PaneUnregisterReason;
 use kangentic_browser_sessions::registry::guest_stores::GuestCrashes;
 use kangentic_browser_sessions::registry::guest_stores::{GuestId, ViewportSize};
 use kangentic_browser_sessions::registry::guests::Guests;
-use kangentic_browser_sessions::registry::guests::{Guest, GuestKind, GuestPage};
+use kangentic_browser_sessions::registry::guests::{Guest, GuestKind, GuestOwner, GuestPage};
 use kangentic_ipc_handlers::browser::PagesAhead;
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
@@ -286,7 +286,7 @@ impl ShownPanes {
             || self.get(guest).is_some_and(|pane| {
                 let owner = pane.app.owner();
                 owner.is_some_and(|owner| is_design_agent_browser_owner(&owner.key))
-                    || self.parts.passkeys.is_under_agent_control(&pane.guest.jar)
+                    || self.parts.passkeys.is_page_under_agent_control(&pane.guest)
             })
     }
 
@@ -674,6 +674,10 @@ impl ShownPanes {
             Some(made) => made,
             None => self.blank(window, &asked.partition).await?,
         };
+        let owner = asked
+            .owner
+            .as_ref()
+            .map(|owner| GuestOwner::new(&owner.project_id, &owner.key));
         // Set once, here.
         let _ = app.asked.set(AskedFor {
             owner: asked.owner,
@@ -686,8 +690,11 @@ impl ShownPanes {
             Arc::clone(&page) as Arc<dyn kangentic_browser_sessions::registry::guests::GuestPage>,
         );
         self.parts.seeder.follow(&guest);
+        if let Some(owner) = owner {
+            guest.bind_owner(owner);
+        }
         // Before its first load, or a sign-in page asks the person for a passkey in the middle of an agent's work.
-        if self.parts.passkeys.is_under_agent_control(&guest.jar) {
+        if self.parts.passkeys.is_page_under_agent_control(&guest) {
             self.parts
                 .passkeys
                 .arm(&guest, PasskeyGuardSurface::Created)
@@ -1219,7 +1226,7 @@ impl PaneGuest for GuestOfApp {
 
     fn is_under_agent_control(&self) -> bool {
         self.parts()
-            .is_some_and(|parts| parts.passkeys.is_under_agent_control(&self.guest.jar))
+            .is_some_and(|parts| parts.passkeys.is_page_under_agent_control(&self.guest))
     }
 
     /// It is done already, because the first load has to wait for it.

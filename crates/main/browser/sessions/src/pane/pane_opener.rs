@@ -635,7 +635,14 @@ impl PaneOpener {
             // The pane takes this page as it is, and loads nothing.
             drop(kept.page.load(&url));
         }
+        // With no pane the next page here is the user's. A hidden page that still waits for its pane is the agent's.
+        let forget_if_nothing_opened = || {
+            if !self.parts.lanes.has_lane_for(owner) {
+                self.forget_control(Some(project), owner);
+            }
+        };
         if !host.request_open(project, owner, input.purpose) {
+            forget_if_nothing_opened();
             return refuse("app-not-ready", APP_WINDOW_GONE);
         }
         let awaited = AwaitedPane {
@@ -653,6 +660,7 @@ impl PaneOpener {
                     "A page was still loading when the {waited} wait ran out, so it may be slow or not answering."
                 )
             } else {
+                forget_if_nothing_opened();
                 format!(
                     "No loading page was found after {waited}, so the Browser pane probably did not mount and the \
                      address is probably not the cause."
@@ -667,6 +675,11 @@ impl PaneOpener {
         let pane =
             pane.ok_or_else(|| gone("The Browser pane closed immediately after opening."))?;
         Ok(OpenPaneData::shown(true, true, url, pane))
+    }
+
+    /// The owner's page is closed, so the next one it opens is the user's.
+    fn forget_control(&self, project: Option<&str>, owner: &str) {
+        self.parts.passkeys.forget_agent_control(project, owner);
     }
 
     fn pop_out_of(project: &str, owner: &str) -> PopOutOwner {
@@ -712,6 +725,7 @@ impl PaneOpener {
             return;
         };
         self.parts.reasons.clear(&entry.task_id);
+        self.forget_control(entry.project_id.as_deref(), &entry.task_id);
         self.parts
             .registry
             .unregister_guest(guest, PaneUnregisterReason::PageClosed);
@@ -749,6 +763,7 @@ impl PaneOpener {
             self.parts.registry.unregister(&entry.session_id, IDLE);
         }
         self.parts.reasons.clear(owner);
+        self.forget_control(Some(project), owner);
         true
     }
 
@@ -853,14 +868,17 @@ impl PaneOpener {
                 outcome.closed.push(lane.into());
             }
         }
-        let window_owners = windows.iter().map(|window| window.task_id.as_str());
-        for owner in targets
+        let closing = targets
             .iter()
-            .map(|pane| pane.task_id.as_str())
-            .chain(window_owners.clone())
-        {
+            .map(|pane| (pane.project_id.as_deref(), pane.task_id.as_str()));
+        let of_windows = windows
+            .iter()
+            .map(|window| (Some(window.project_id.as_str()), window.task_id.as_str()));
+        for (project, owner) in closing.chain(of_windows) {
             self.parts.reasons.clear(owner);
+            self.forget_control(project, owner);
         }
+        let window_owners = windows.iter().map(|window| window.task_id.as_str());
         if panes.is_empty() && windows.is_empty() {
             return Ok(outcome);
         }

@@ -148,9 +148,7 @@ async fn moves_a_pane_into_its_own_window() {
     );
     // It asks only for an open, which takes no focus.
     assert_eq!(desk.pop_outs.did(), ["open task-1"]);
-    let jar =
-        kangentic_shared_domain::browser::browser_partition_for_owner(Some(PROJECT), Some(TASK));
-    assert!(desk.passkeys.is_under_agent_control(&jar));
+    assert!(desk.is_agents(TASK));
 
     // One that is there is only sized.
     let again = pop_out(&desk, plain(TASK)).await.unwrap();

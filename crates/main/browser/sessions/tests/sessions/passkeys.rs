@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use kangentic_browser_sessions::drive::passkeys::PasskeyGuardSurface;
 use kangentic_browser_sessions::host::outside::{FailureLevel, FailureSource, HandledFailure};
-use kangentic_browser_sessions::registry::guests::Guest;
+use kangentic_browser_sessions::registry::guests::{Guest, GuestOwner};
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 
 use crate::fakes::{Answer, FakePage, World};
@@ -23,33 +23,49 @@ fn page_of_task(world: &World) -> (Arc<Guest>, FakePage) {
 }
 
 #[tokio::test(start_paused = true)]
-async fn marks_an_owner_by_its_cookie_jar() {
+async fn marks_an_owner_and_nobody_who_shares_its_jar() {
     let world = World::new();
     let guard = &world.passkeys;
-    let task = jar("project-1", "task-1");
+    let is_marked = |owner| guard.is_under_agent_control(PROJECT, owner);
     guard.mark_agent_control(None, TASK);
     guard.mark_agent_control(PROJECT, None);
     guard.mark_agent_control(Some(""), TASK);
     // It uses the task's jar, and the pane the user signs in with is the task's.
-    assert_eq!(jar("project-1", "design-agent::task-1"), task);
     guard.mark_agent_control(PROJECT, Some("design-agent::task-1"));
-    assert!(!guard.is_under_agent_control(&task));
+    assert!(!is_marked("task-1") && !is_marked("design-agent::task-1"));
 
-    guard.mark_agent_control(PROJECT, TASK);
-    guard.mark_agent_control(PROJECT, Some("task-2"));
-    guard.mark_agent_control(PROJECT, Some("command-terminal::project-1::slot-1"));
-    let terminals = jar("project-1", "command-terminal::project-1::slot-9");
-    assert!(guard.is_under_agent_control(&task));
-    assert!(guard.is_under_agent_control(&terminals));
-    assert!(!guard.is_under_agent_control(&jar("project-2", "task-1")));
+    let (one, another) = (
+        "command-terminal::project-1::slot-1",
+        "command-terminal::project-1::slot-9",
+    );
+    assert_eq!(jar("project-1", one), jar("project-1", another));
+    for owner in ["task-1", "task-2", one] {
+        guard.mark_agent_control(PROJECT, Some(owner));
+        assert!(is_marked(owner));
+    }
+    assert!(!is_marked(another));
+    assert!(!guard.is_under_agent_control(Some("project-2"), "task-1"));
+    assert!(!guard.is_under_agent_control(None, "task-1"));
 
     guard.forget_agent_control(None, "task-1");
     guard.forget_agent_control(Some("project-2"), "task-1");
-    assert!(guard.is_under_agent_control(&task));
+    assert!(is_marked("task-1"));
     guard.forget_agent_control(PROJECT, "task-1");
-    assert!(!guard.is_under_agent_control(&task));
-    assert!(guard.is_under_agent_control(&terminals));
-    assert!(guard.is_under_agent_control(&jar("project-1", "task-2")));
+    assert!(!is_marked("task-1") && is_marked("task-2") && is_marked(one));
+}
+
+/// A pane is a page of the owner it was opened for, and of the one that it registers with after that.
+#[tokio::test(start_paused = true)]
+async fn knows_whose_page_a_pane_shows() {
+    let world = World::new();
+    let guard = &world.passkeys;
+    let (guest, _page) = page_of_task(&world);
+    guard.mark_agent_control(PROJECT, TASK);
+    assert!(!guard.is_page_under_agent_control(&guest), "no pane");
+    guest.bind_owner(GuestOwner::new("project-2", "task-1"));
+    assert!(!guard.is_page_under_agent_control(&guest));
+    guest.bind_owner(GuestOwner::new("project-1", "task-1"));
+    assert!(guard.is_page_under_agent_control(&guest));
 }
 
 #[tokio::test(start_paused = true)]
@@ -115,26 +131,29 @@ async fn gives_the_page_back_when_the_user_presses_in_it() {
     let world = World::new();
     let guard = &world.passkeys;
     let (guest, page) = page_of_task(&world);
+    guest.bind_owner(GuestOwner::new("project-1", "task-1"));
     guard.mark_agent_control(PROJECT, TASK);
+    guard.mark_agent_control(PROJECT, Some("task-2"));
     assert!(guard.arm(&guest, PasskeyGuardSurface::Drive).await);
 
     // During a call the key is the agent's, or one that goes to the terminal.
     let _ = world.input.begin(guest.id, true);
     guard.release_agent_control(&guest);
     assert!(page.sent("WebAuthn.disable").is_empty());
-    assert!(guard.is_under_agent_control(&guest.jar));
+    assert!(guard.is_page_under_agent_control(&guest));
     world.input.end(guest.id);
     tokio::time::sleep(Duration::from_secs(1)).await;
 
     guard.release_agent_control(&guest);
     // Sent already, ahead of the click.
     assert_eq!(page.sent("WebAuthn.disable").len(), 1);
-    assert!(!guard.is_under_agent_control(&guest.jar));
+    assert!(!guard.is_page_under_agent_control(&guest));
+    assert!(guard.is_under_agent_control(PROJECT, "task-2"));
 
     guard.mark_agent_control(PROJECT, TASK);
     page.destroy();
     guard.release_agent_control(&guest);
-    assert!(guard.is_under_agent_control(&guest.jar));
+    assert!(guard.is_page_under_agent_control(&guest));
 }
 
 /// The report is the one way to see which kind of page was left without the guard.

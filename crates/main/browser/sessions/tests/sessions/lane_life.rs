@@ -51,7 +51,21 @@ impl HandoffHost for FakeApp {
 fn handed_off() -> (World, Arc<FakeApp>) {
     let world = World::new();
     let app = hands_off(&world);
+    marks(&world, "project-2");
     (world, app)
+}
+
+/// An agent has the page of the project's `task-1`.
+fn marks(world: &World, project: &str) {
+    world
+        .passkeys
+        .mark_agent_control(Some(project), Some("task-1"));
+}
+
+fn is_marked(world: &World) -> bool {
+    world
+        .passkeys
+        .is_under_agent_control(Some("project-2"), "task-1")
 }
 
 fn hands_off(world: &World) -> Arc<FakeApp> {
@@ -139,6 +153,13 @@ async fn replaces_no_page_somebody_meant_to_close() {
         app.live.lock().unwrap().clear()
     })
     .await;
+    // Only the user has used it, or they took it back with a press.
+    nothing_opens(pane(7), GuestDestroyed, &|world, _| {
+        world
+            .passkeys
+            .forget_agent_control(Some("project-2"), "task-1");
+    })
+    .await;
     nothing_opens(pane(7), GuestDestroyed, &|_, app| {
         app.is_closing.store(true, Ordering::Relaxed);
     })
@@ -176,7 +197,7 @@ async fn closes_the_lane_of_an_agent_that_ended_meanwhile() {
     assert!(world.lanes.has_lane_for("task-1"));
     app.live.lock().unwrap().clear();
     sleep(Duration::from_secs(1)).await;
-    assert!(!world.lanes.has_lane_for("task-1"));
+    assert!(!world.lanes.has_lane_for("task-1") && !is_marked(&world));
     assert!(world.windows.at(0).is_closed());
 }
 
@@ -199,6 +220,7 @@ async fn gives_the_page_back_to_a_pane_that_returns() {
         ..pane(guest.id)
     });
     assert!(!world.lanes.has_lane_for("task-1"));
+    assert!(is_marked(&world), "the same agent goes on in the pane");
     settle().await;
     assert_eq!(world.windows.count(), 1);
 }
@@ -255,6 +277,7 @@ async fn a_kept_page_loads_the_address_an_agent_opens_a_pane_with() {
     for url in [None, Some("http://localhost:4200/next")] {
         let desk = Desk::new();
         let _app = hands_off(&desk);
+        marks(&desk, PROJECT);
         let of_task = RegisterSurface {
             owner_session_id: Some(SESSION.to_owned()),
             task_id: TASK.to_owned(),
@@ -386,7 +409,7 @@ async fn a_page_is_not_kept_for_an_agent_that_ends_in_the_same_moment() {
     world
         .registry
         .unregister_guest(guest.id, PaneUnregisterReason::RendererUnmount);
-    assert!(window.is_closed());
+    assert!(window.is_closed() && !is_marked(&world));
     assert!(!world.lanes.has_lane_for("task-1") && world.registry.is_empty());
 }
 
@@ -395,7 +418,7 @@ async fn a_page_is_not_kept_for_an_agent_that_ends_in_the_same_moment() {
 async fn a_kept_page_ends_with_its_agent_or_by_itself() {
     let (world, _guest, _page, window) = kept();
     assert_eq!(world.lanes.destroy_for_session("session-1"), 1);
-    assert!(window.is_closed() && world.registry.is_empty());
+    assert!(window.is_closed() && world.registry.is_empty() && !is_marked(&world));
 
     let (world, _guest, page, _window) = kept();
     page.destroy();

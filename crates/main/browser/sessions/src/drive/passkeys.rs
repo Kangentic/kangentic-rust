@@ -4,15 +4,14 @@
 //! the browser has handed to the system never comes back, so the authenticator has to be in place before the
 //! page's first load. That is why an owner is marked before its page exists.
 
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-use kangentic_shared_domain::browser::{
-    browser_partition_for_owner, is_design_agent_browser_owner,
-};
+use kangentic_shared_domain::browser::is_design_agent_browser_owner;
 
 use crate::drive::agent_input::AgentInputSignal;
 use crate::host::outside::{FailureLevel, FailureSource, HandledFailure, Reports};
-use crate::registry::guests::Guest;
+use crate::registry::guests::{Guest, GuestOwner};
 use crate::sync::lock;
 
 /// Where an authenticator was asked for.
@@ -37,8 +36,9 @@ impl PasskeyGuardSurface {
 }
 
 pub struct PasskeyGuard {
-    /// The cookie jars of the owners an agent has.
-    jars: Mutex<Vec<String>>,
+    /// Whose pages an agent had since the user last pressed in one. Never by cookie jar, because the Command
+    /// Terminals of a project share one.
+    marked: Mutex<HashSet<GuestOwner>>,
     input: Arc<AgentInputSignal>,
     reports: Arc<dyn Reports>,
 }
@@ -51,14 +51,14 @@ impl PasskeyGuard {
     #[must_use]
     pub fn new(input: Arc<AgentInputSignal>, reports: Arc<dyn Reports>) -> Self {
         Self {
-            jars: Mutex::default(),
+            marked: Mutex::default(),
             input,
             reports,
         }
     }
 
-    /// An agent has this owner's pages now. A Design agent is never marked: its page uses the task's jar, so a
-    /// mark would reach the pane the user opens to sign in.
+    /// An agent has this owner's pages now. A Design agent is never marked: its page is a hidden one, which has
+    /// its authenticator before the first load and which nobody presses in.
     pub fn mark_agent_control(&self, project: Option<&str>, owner: Option<&str>) {
         let (Some(project), Some(owner)) = (given(project), given(owner)) else {
             return;
@@ -66,25 +66,28 @@ impl PasskeyGuard {
         if is_design_agent_browser_owner(owner) {
             return;
         }
-        let jar = browser_partition_for_owner(Some(project), Some(owner));
-        let mut jars = lock(&self.jars);
-        if !jars.contains(&jar) {
-            jars.push(jar);
-        }
+        lock(&self.marked).insert(GuestOwner::new(project, owner));
     }
 
-    /// The owner's work ended.
+    /// The owner's page or its work ended, so the next page it opens is the user's.
     pub fn forget_agent_control(&self, project: Option<&str>, owner: &str) {
         if let Some(project) = given(project) {
-            let jar = browser_partition_for_owner(Some(project), Some(owner));
-            lock(&self.jars).retain(|marked| *marked != jar);
+            lock(&self.marked).remove(&GuestOwner::new(project, owner));
         }
     }
 
-    /// Whether a page with this cookie jar belongs to a marked owner.
+    /// Whether an agent had this owner's pages since the user last pressed in one.
     #[must_use]
-    pub fn is_under_agent_control(&self, jar: &str) -> bool {
-        lock(&self.jars).iter().any(|marked| marked == jar)
+    pub fn is_under_agent_control(&self, project: Option<&str>, owner: &str) -> bool {
+        given(project)
+            .is_some_and(|project| lock(&self.marked).contains(&GuestOwner::new(project, owner)))
+    }
+
+    /// The same for the owner of a page. False for a page without one.
+    #[must_use]
+    pub fn is_page_under_agent_control(&self, guest: &Guest) -> bool {
+        let owner = guest.owner();
+        owner.is_some_and(|owner| lock(&self.marked).contains(&owner))
     }
 
     /// Connects to the page first when nothing is connected. False when no authenticator is in place.
@@ -117,6 +120,8 @@ impl PasskeyGuard {
         }
         // Goes on by itself.
         drop(guest.driver.remove_virtual_authenticator());
-        lock(&self.jars).retain(|marked| *marked != guest.jar);
+        if let Some(owner) = guest.owner() {
+            lock(&self.marked).remove(&owner);
+        }
     }
 }

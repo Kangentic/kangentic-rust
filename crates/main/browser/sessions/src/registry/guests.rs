@@ -79,6 +79,23 @@ pub enum GuestKind {
     OwnWindow,
 }
 
+/// Whose page a pane shows: a task or a Command Terminal of a project.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct GuestOwner {
+    pub project_id: String,
+    pub key: String,
+}
+
+impl GuestOwner {
+    #[must_use]
+    pub fn new(project_id: &str, key: &str) -> Self {
+        Self {
+            project_id: project_id.to_owned(),
+            key: key.to_owned(),
+        }
+    }
+}
+
 /// One page.
 pub struct Guest {
     pub id: GuestId,
@@ -91,6 +108,8 @@ pub struct Guest {
     pub(crate) entering: tokio::sync::Mutex<()>,
     /// The same for the calls that wait for the stand-in for passkeys. One that only watches does not.
     pub(crate) arming: tokio::sync::Mutex<()>,
+    /// None for a page that is no pane's, such as a hidden one or the artifact viewer's.
+    owner: Mutex<Option<GuestOwner>>,
     machine: Arc<dyn Machine>,
     /// What listens to the page for as long as it is there.
     kept: Mutex<Vec<Subscription>>,
@@ -100,6 +119,17 @@ impl Guest {
     #[must_use]
     pub fn is_destroyed(&self) -> bool {
         self.page.is_destroyed()
+    }
+
+    #[must_use]
+    pub fn owner(&self) -> Option<GuestOwner> {
+        lock(&self.owner).clone()
+    }
+
+    /// Says whose page this is: when the pane is made, and again when it registers. By then the core knows the
+    /// project of its session, and a call marks the owner under that one.
+    pub fn bind_owner(&self, owner: GuestOwner) {
+        *lock(&self.owner) = Some(owner);
     }
 
     /// Arms how the next dialog is answered, or every later one. `false` when no agent drives the page.
@@ -164,6 +194,7 @@ impl Guests {
             page,
             entering: tokio::sync::Mutex::default(),
             arming: tokio::sync::Mutex::default(),
+            owner: Mutex::default(),
             machine: Arc::clone(&self.machine),
             kept: Mutex::default(),
         });

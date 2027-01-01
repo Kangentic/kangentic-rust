@@ -52,6 +52,12 @@ impl World {
     }
 
     /// Each page the registry took out from now on, with the reason.
+    /// Whether an agent has the page of `lane()`'s owner.
+    fn is_marked(&self) -> bool {
+        self.passkeys
+            .is_under_agent_control(Some("project-1"), "task-1")
+    }
+
     fn retired(&self) -> Arc<Mutex<Vec<(String, PaneUnregisterReason)>>> {
         let retired = Arc::<Mutex<Vec<_>>>::default();
         let hears = Arc::clone(&retired);
@@ -113,7 +119,7 @@ async fn opens_a_page_agents_can_drive() {
         (entry.task_id.as_str(), entry.url.as_deref()),
         ("task-1", Some(URL))
     );
-    assert!(world.passkeys.is_under_agent_control(&jar));
+    assert!(world.is_marked());
     // A lane is no use of the Browser pane, and its crash is not the app's own.
     assert_eq!(
         world.told.take(),
@@ -186,6 +192,7 @@ async fn closes_a_page_that_does_not_load() {
     );
     assert!(world.windows.at(0).is_closed() && world.registry.is_empty());
     assert!(!world.lanes.has_lane_for("task-1"));
+    assert!(!world.is_marked(), "the user's next page is theirs");
 
     world
         .windows
@@ -203,7 +210,11 @@ async fn closes_a_page_that_does_not_load() {
 
     // No window at all reads the same.
     *world.windows.refuses.lock().unwrap() = Some("no window");
+    world
+        .passkeys
+        .mark_agent_control(Some("project-1"), Some("task-1"));
     assert_eq!(kind(world.lanes.open(lane()).await), "lane-load-failed");
+    assert!(!world.is_marked());
     *world.windows.refuses.lock().unwrap() = None;
     world.windows.loads(0, Ok(()));
     world.lane(lane()).await;
@@ -235,6 +246,9 @@ async fn leaves_no_window_of_an_opening_that_was_stopped() {
             world.windows.loads(5_000, Ok(()));
             let opening = world.lanes.open(lane());
             pass(stopped_at).await;
+            world
+                .passkeys
+                .mark_agent_control(Some("project-1"), Some("task-1"));
             match stop {
                 "all" => world.lanes.destroy_all(),
                 "owner" => _ = world.lanes.destroy_for_owner("task-1", DESTROYED),
@@ -243,6 +257,8 @@ async fn leaves_no_window_of_an_opening_that_was_stopped() {
             assert!(!world.lanes.has_lane_for("task-1"));
             let refusal = opening.await.err().unwrap();
             assert_eq!(refusal.kind, "lane-swept", "{stop} at {stopped_at}");
+            // Else a pane can take the page's place, for the same agent.
+            assert_eq!(world.is_marked(), stop != "session");
             assert!(
                 refusal
                     .detail
@@ -366,6 +382,14 @@ async fn says_whose_page_closed_itself() {
     page.go();
     assert_eq!(owners.lock().unwrap().len(), 3);
 
+    let owners_before = owners.lock().unwrap().len();
+    world.lane(lane()).await;
+    assert!(world.is_marked());
+    world.windows.at(3).page.go();
+    assert!(!world.is_marked());
+    assert_eq!(owners.lock().unwrap().len(), owners_before + 1);
+    owners.lock().unwrap().pop();
+
     // One that somebody closed did not close itself.
     let opened = world.lane(lane_of(DESIGNER, "session-design")).await;
     world.lanes.destroy(&opened.lane_id, DESTROYED);
@@ -487,7 +511,7 @@ async fn looks_at_a_page_once() {
     assert_eq!(window.page.did(), [format!("load {URL}")]);
     // Nobody can drive it, and the owner's pane is not marked.
     assert_eq!(world.told.take(), ["browser guest 1"]);
-    assert!(world.registry.is_empty() && !world.passkeys.is_under_agent_control(&jar));
+    assert!(world.registry.is_empty() && !world.is_marked());
     assert!(world.guests.all_live().is_empty());
 
     let failed = world

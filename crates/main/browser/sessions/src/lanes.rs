@@ -134,6 +134,7 @@ impl StillPage {
 struct Lane {
     lane_id: String,
     owner: String,
+    project_id: String,
     owner_session_id: Option<String>,
     guest: Arc<Guest>,
     window: Arc<dyn HiddenPage>,
@@ -146,6 +147,7 @@ struct Opening {
     /// A later opening of the same owner has another number.
     number: u64,
     owner: String,
+    project_id: String,
     owner_session_id: Option<String>,
 }
 
@@ -291,6 +293,7 @@ impl LaneManager {
         let lane = Lane {
             lane_id: lane_id.clone(),
             owner: input.task_id.clone(),
+            project_id: input.project_id.clone(),
             owner_session_id: input.owner_session_id.clone(),
             guest: Arc::clone(&guest),
             window: Arc::clone(&window),
@@ -490,6 +493,7 @@ impl LaneManager {
         state.opening.push(Opening {
             number,
             owner: input.task_id.clone(),
+            project_id: input.project_id.clone(),
             owner_session_id: input.owner_session_id.clone(),
         });
         Ok(number)
@@ -519,7 +523,10 @@ impl LaneManager {
         };
         let window = match self.parts.windows.open(request).await {
             Ok(window) => window,
-            Err(error) if lock(&self.state).is_opening(number) => return Err(did_not_load(&error)),
+            Err(error) if lock(&self.state).is_opening(number) => {
+                self.forget_control(&input.project_id, &input.task_id);
+                return Err(did_not_load(&error));
+            }
             Err(_) => return Err(swept()),
         };
         let guest = self
@@ -551,6 +558,8 @@ impl LaneManager {
             }
             return Err(
                 if self.destroy(&lane_id, PaneUnregisterReason::LaneDestroyed) {
+                    // There is no page now, so the next one here is the user's.
+                    self.forget_control(&input.project_id, &input.task_id);
                     did_not_load(&error)
                 } else {
                     swept()
@@ -605,6 +614,7 @@ impl LaneManager {
         state.lanes.push(Lane {
             lane_id: lane_id.to_owned(),
             owner: input.task_id.clone(),
+            project_id: input.project_id.clone(),
             owner_session_id: input.owner_session_id.clone(),
             guest: Arc::clone(guest),
             window: Arc::clone(window),
@@ -630,10 +640,11 @@ impl LaneManager {
 
     fn page_ended(&self, guest: GuestId, lane_id: &str, owner: &str) {
         // Whoever closes a lane takes it off the list first.
-        let closed_itself = lock(&self.state).take_lane(lane_id).is_some();
+        let closed_itself = lock(&self.state).take_lane(lane_id);
         let mut reason = PaneUnregisterReason::GuestDestroyed;
-        if closed_itself {
+        if let Some(lane) = closed_itself {
             reason = PaneUnregisterReason::PageClosed;
+            self.forget_control(&lane.project_id, owner);
             let listener = lock(&self.closed_itself).clone();
             if let Some(listener) = listener {
                 guarded("[browser-lane] closed-itself listener", || listener(owner));
@@ -644,7 +655,20 @@ impl LaneManager {
         self.announce();
     }
 
-    /// Whether there was such a lane.
+    pub(crate) fn forget_control(&self, project: &str, owner: &str) {
+        self.parts
+            .passkeys
+            .forget_agent_control(Some(project), owner);
+    }
+
+    /// Whether an agent had the owner's page since the user last pressed in it.
+    pub(crate) fn is_under_agent_control(&self, project: &str, owner: &str) -> bool {
+        self.parts
+            .passkeys
+            .is_under_agent_control(Some(project), owner)
+    }
+
+    /// Whether there was such a lane. The agent keeps its control, because a pane can take the page's place.
     pub fn destroy(&self, lane_id: &str, reason: PaneUnregisterReason) -> bool {
         let Some(lane) = lock(&self.state).take_lane(lane_id) else {
             return false;
@@ -655,32 +679,37 @@ impl LaneManager {
         true
     }
 
+    /// Answers the ones it closed.
     fn destroy_where(
         &self,
         reason: PaneUnregisterReason,
         is_meant: impl Fn(&Lane) -> bool,
-    ) -> usize {
-        let meant: Vec<_> = lock(&self.state)
-            .lanes
-            .iter()
-            .filter(|lane| is_meant(lane))
-            .map(|lane| lane.lane_id.clone())
-            .collect();
+    ) -> Vec<Lane> {
+        let mut meant = lock(&self.state).lanes.clone();
+        meant.retain(|lane| is_meant(lane) && self.destroy(&lane.lane_id, reason));
         meant
-            .iter()
-            .filter(|lane_id| self.destroy(lane_id, reason))
-            .count()
     }
 
-    /// The agent's session ended. Answers how many windows it closed.
+    /// The agent's session ended, and its control of the pages with it. Answers how many windows it closed.
     pub fn destroy_for_session(&self, session_id: &str) -> usize {
         let is_owner = |owner: &Option<String>| owner.as_deref() == Some(session_id);
-        lock(&self.state)
-            .opening
-            .retain(|opening| !is_owner(&opening.owner_session_id));
-        self.destroy_where(PaneUnregisterReason::LaneDestroyed, |lane| {
+        let opening: Vec<_> = {
+            let mut state = lock(&self.state);
+            let its = state
+                .opening
+                .extract_if(.., |opening| is_owner(&opening.owner_session_id));
+            its.collect()
+        };
+        for opening in opening {
+            self.forget_control(&opening.project_id, &opening.owner);
+        }
+        let closed = self.destroy_where(PaneUnregisterReason::LaneDestroyed, |lane| {
             is_owner(&lane.owner_session_id)
-        })
+        });
+        for lane in &closed {
+            self.forget_control(&lane.project_id, &lane.owner);
+        }
+        closed.len()
     }
 
     /// Closes the owner's lane, also one that is only being made. Answers how many windows it closed.
@@ -688,7 +717,7 @@ impl LaneManager {
         lock(&self.state)
             .opening
             .retain(|opening| opening.owner != owner);
-        self.destroy_where(reason, |lane| lane.owner == owner)
+        self.destroy_where(reason, |lane| lane.owner == owner).len()
     }
 
     /// Closes every hidden window inside this call. One that fails keeps none of the others open.

@@ -86,7 +86,7 @@ This matters when the agent needs the user in the pane. To have the user sign in
 
 A sign-in page often asks for a passkey as it loads (passkey autofill), so a saved one can show in its email field. A script in every frame of a page holds that request on every surface, an agent's or a person's, so it never opens the operating system's passkey dialog (decision 51). An explicit request, from a person pressing "Sign in with a passkey" or from a page script, still reaches the OS (Windows' "Choose a passkey"), and on an agent's surface nobody is there to answer it. So while an agent controls a surface, its explicit passkey (WebAuthn) requests go to an empty virtual authenticator instead (`crates/main/browser/sessions/src/drive/passkeys.rs`, decision 47 in the [decision log](../../architecture/embedded-browser/decision-log.md)). No OS dialog opens. A passkey sign-in fails at once with `NotAllowedError` or `OperationError`, so an agent reads a failure rather than waiting on a prompt, and the `open_pane` and `navigate` tool descriptions say so. The agent signs in another way, or asks the user to sign in in the pane. A passkey the page creates while the agent drives works when the page asks for it by credential id, and is gone when the user takes the pane back.
 
-The authenticator is in place before the page's first load, because a request already handed to the OS never moves: a lane is armed before it loads, every call to a tool that locks the pane arms the surface it drives, and a pane `open_pane` mounts (or a pop-out, dock or lane reclaim builds) is armed as its page is created. It comes off at the user's first mouse press or key in the page outside a drive, so their own passkey sign-ins reach Windows Hello and their phone as before, and the agent's next locking call puts it back. A read (a screenshot, `wait`) does not put it back, because the user has the pane, so the OS passkey dialog can open for the user while the agent only watches. A page that only offers passkeys through autofill needs no reload after the user takes the pane back, because its request is still pending. A pane only the user has used is never armed. The arm does not cover an explicit request from an OAuth popup a pane opens; the popup's autofill request is held like any other.
+The authenticator is in place before the page's first load, because a request already handed to the OS never moves: a lane is armed before it loads, every call to a tool that locks the pane arms the surface it drives, and a pane `open_pane` mounts (or a pop-out, dock or lane reclaim builds) is armed as its page is created. It comes off at the user's first mouse press or key in the page outside a drive, so their own passkey sign-ins reach Windows Hello and their phone as before, and the agent's next locking call puts it back. A read (a screenshot, `wait`) does not put it back, because the user has the pane, so the OS passkey dialog can open for the user while the agent only watches. The agent's control also ends with the page: when it is closed, by whomever, when its session or Command Terminal ends, and when an `open_pane` brought no page. Control belongs to one task or one Command Terminal, so an agent in one terminal changes nothing in the pane of another. A page that only offers passkeys through autofill needs no reload after the user takes the pane back, because its request is still pending. A pane only the user has used is never armed. The arm does not cover an explicit request from an OAuth popup a pane opens; the popup's autofill request is held like any other.
 
 ### kangentic_browser_open_pane
 
@@ -192,7 +192,7 @@ the browser tools get the other key (`caller_browser_owner`).
   `localStorage` stay.
 - **It uses the task's cookie jar.** Nobody can sign in on a hidden page, so its instructions tell
   it to stop at a sign-in page and ask the owner to sign in at that address in the task's Browser
-  pane, then try again. Its drives never mark the task's jar for the virtual passkey authenticator,
+  pane, then try again. Its drives never mark the task as under an agent's control,
   so the pane the user signs in with still reaches the OS passkey dialog.
 
 Its `BROWSER` section in the MCP instructions is its own: the policy line, then that its browser is
@@ -206,7 +206,7 @@ task detail, move around the board, and switch projects without disconnecting an
 verifying something.
 
 A pane can go while an agent uses its page. A detach into a pop-out takes the page along, with its handle. When no other pane takes the page,
-such as after a task-detail window that had to be dropped, and the task still has a live agent session, the core
+such as after a task-detail window that had to be dropped, and the task still has a live agent session that controls the page, the core
 keeps the page as an offscreen lane, registered under a NEW `lane_` handle for the same task. It is the same
 document, so nothing reloads. A page that cannot be kept, such as one that crashed, is replaced by a new lane at the
 same URL, which is a fresh document in the same cookie jar. An agent that omits `sessionId` resolves to the lane
@@ -218,7 +218,7 @@ closes. Either way the hand-off lane is gone then, because the visible pane is t
 ambiguous. `open_pane` does the same only when the task's detail is open: with it closed, a pane
 would be just as hidden as the lane, so the lane stays and the call returns it. A
 pane the agent put away with `close_pane` is never handed off, and neither is a page that closed
-itself (below).
+itself (below), nor one that only the user has used or took back with a press or a key. `open_pane` opens that one again.
 
 This is distinct from retention, which keeps the
 page open, hidden, so it never closes at all: across a project switch, when the user closes a

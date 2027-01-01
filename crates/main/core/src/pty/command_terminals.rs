@@ -340,6 +340,7 @@ fn slot_browsers(live: &LiveAgents, browsers: &BrowserSide) -> SlotBrowsers {
         registry: Arc::clone(&browsers.registry),
         lanes: Arc::clone(&browsers.lanes),
         reasons: Arc::clone(&browsers.reasons),
+        passkeys: Arc::clone(&browsers.passkeys),
         viewports: Arc::clone(&parts.viewports),
         throttles: Arc::clone(&parts.throttles),
         addresses: Arc::clone(&browsers.app.addresses),

@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use futures_util::future::{LocalBoxFuture, join};
 use kangentic_activity_tracking::{TimerId, Timers};
+use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
 use kangentic_browser_sessions::drive::throttle::Throttles;
 use kangentic_browser_sessions::drive::viewport::Viewports;
 use kangentic_browser_sessions::lanes::LaneManager;
@@ -57,6 +58,9 @@ pub trait TerminalBrowsers {
     /// `destroyLanesForTask`
     fn destroy_lanes(&self, owner_key: &str);
 
+    /// `forgetAgentControl`
+    fn forget_agent_control(&self, project_id: &str, owner_key: &str);
+
     /// `browserPaneRegistry.forgetIdleClose`
     fn forget_idle_close(&self, owner_key: &str);
 
@@ -93,6 +97,7 @@ pub struct SlotBrowsers {
     pub registry: Arc<PaneRegistry>,
     pub lanes: Arc<LaneManager>,
     pub reasons: Arc<PaneReasons>,
+    pub passkeys: Arc<PasskeyGuard>,
     pub viewports: Arc<Viewports>,
     pub throttles: Arc<Throttles>,
     pub addresses: Arc<BrowserUrlStore>,
@@ -128,6 +133,11 @@ impl TerminalBrowsers for SlotBrowsers {
     fn destroy_lanes(&self, owner_key: &str) {
         self.lanes
             .destroy_for_owner(owner_key, PaneUnregisterReason::LaneDestroyed);
+    }
+
+    fn forget_agent_control(&self, project_id: &str, owner_key: &str) {
+        self.passkeys
+            .forget_agent_control(Some(project_id), owner_key);
     }
 
     fn forget_idle_close(&self, owner_key: &str) {
@@ -363,6 +373,8 @@ impl CommandTerminalBrowserCleanup {
             parts.pop_outs.close_browser(project_id, &owner_key)?;
         }
         parts.browsers.destroy_lanes(&owner_key);
+        // The slot's next terminal opens its pane as the user's page.
+        parts.browsers.forget_agent_control(project_id, &owner_key);
         parts.browsers.forget_idle_close(&owner_key);
         parts.browsers.clear_reason(&owner_key);
         self.release_pages(&ended.session_id);

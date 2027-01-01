@@ -511,6 +511,10 @@ impl TerminalBrowsers for FakeApp {
         self.tell("destroy-lanes", json!([owner_key]))
     }
 
+    fn forget_agent_control(&self, project_id: &str, owner_key: &str) {
+        self.now_answers("forgotten", json!(format!("{project_id} {owner_key}")));
+    }
+
     fn forget_idle_close(&self, owner_key: &str) {
         self.tell("forget-idle-close", json!([owner_key]))
     }
@@ -947,6 +951,9 @@ fn says_when_the_pages_of_a_closed_terminal_cannot_be_set_back() {
     bench.settle();
     let said = "[browser-release] Could not reset viewports or throttles for session a1:";
     log.assert_says(&[said, "The page is gone"], &[]);
+    // And the slot's next terminal opens its pane as the user's page.
+    let forgotten: Option<String> = app.fake.quiet("forgotten", "");
+    assert_eq!(forgotten.as_deref(), Some("p command-terminal::p::slot-1"));
 }
 
 /// The app's databases, until they no longer open.
