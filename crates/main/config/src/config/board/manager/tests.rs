@@ -6,8 +6,9 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+use kangentic_db_repositories::{BoardRepository, RepositoryError};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_port_fixtures::{Case, load};
+use kangentic_port_fixtures::Case;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -16,7 +17,7 @@ use tokio::time::Instant;
 use super::*;
 use crate::config::board::format::parse_config_json;
 use crate::config::board::host::{HostTeamFile, HostTeamProblem, HostTeamRead, HostTeamWrite};
-use crate::config::board::tests::{CountedStamps, changes, tables, unique_name};
+use crate::config::board::tests::{CountedStamps, changes, recorded, tables, unique_name};
 use crate::config::{AppPaths, LaunchEnvironment};
 use crate::databases::{ProjectAccess, SoftDatabase};
 use crate::disk::{DiskError, FileStamp, LocalDisk, Syscall};
@@ -264,6 +265,7 @@ struct Setup {
     disk: Arc<BusyDisk>,
     watches: Watches,
     host: Arc<Mutex<HostState>>,
+    stamps: Arc<CountedStamps>,
     _root: tempfile::TempDir,
 }
 
@@ -326,6 +328,7 @@ impl Setup {
             disk,
             watches,
             host: host_state,
+            stamps,
             _root: root,
         }
     }
@@ -570,6 +573,9 @@ async fn replay(case: &Case) {
     let steps: Vec<Vec<Value>> = case.argument(0);
     let has = |name: &str| steps.iter().any(|step| step[0] == name);
     let setup = Setup::new(has("remote"), has("ephemeral"));
+    if case.is_newer() {
+        setup.stamps.with_the_home_board();
+    }
     let mut messages = BTreeSet::new();
     let mut recorded = Vec::new();
     for step in &steps {
@@ -579,7 +585,7 @@ async fn replay(case: &Case) {
             continue;
         }
         let files = setup.read_both();
-        let rows = tables(&setup.databases.project(PROJECT).unwrap());
+        let rows = tables(&setup.databases.project(PROJECT).unwrap(), case.is_newer());
         let answer = setup.step(step).await;
         setup.wait(1).await;
         let mut written = Values::new();
@@ -592,7 +598,10 @@ async fn replay(case: &Case) {
             without_parser_text(answer, &messages),
             without_parser_text(setup.take_told().into(), &messages),
             written.into(),
-            changes(&rows, &tables(&setup.databases.project(PROJECT).unwrap())),
+            changes(
+                &rows,
+                &tables(&setup.databases.project(PROJECT).unwrap(), case.is_newer()),
+            ),
         ];
         if has("remote") {
             result.push(std::mem::take(&mut setup.host.lock().asked).into());
@@ -610,7 +619,7 @@ fn runtime() -> tokio::runtime::Runtime {
 
 #[test]
 fn does_with_a_boards_files_what_the_original_does() {
-    let cases = load(env!("CARGO_MANIFEST_DIR"), "board-manager");
+    let cases = recorded("board-manager");
     std::thread::scope(|scope| {
         for cases in cases.chunks(cases.len().div_ceil(4)) {
             scope.spawn(|| {
@@ -624,7 +633,7 @@ fn does_with_a_boards_files_what_the_original_does() {
 
 #[test]
 fn keeps_the_file_on_a_host_as_the_original_does() {
-    for case in load(env!("CARGO_MANIFEST_DIR"), "board-manager-host") {
+    for case in recorded("board-manager-host") {
         runtime().block_on(replay(&case));
     }
 }
@@ -635,7 +644,7 @@ fn keeps_the_file_on_a_host_as_the_original_does() {
 fn logs_why_a_change_did_not_reach_the_host() {
     let log = Log::listen();
     let heard = tracing::dispatcher::get_default(tracing::Dispatch::clone);
-    for case in load(env!("CARGO_MANIFEST_DIR"), "board-manager-host") {
+    for case in recorded("board-manager-host") {
         let heard = heard.clone();
         let mut builder = tokio::runtime::Builder::new_current_thread();
         builder.enable_time().start_paused(true);
@@ -886,6 +895,91 @@ async fn a_write_that_fails_leaves_the_text_of_the_file() {
         manager.stop_script_for_path(project).as_deref(),
         Some("kept")
     );
+}
+
+/// Two boards, of which the second still has to get into the file.
+const WITH_A_SECOND_BOARD: &str = "UPDATE boards SET name = 'Default';
+    INSERT INTO boards (id, name, position, is_home, created_at, needs_write) VALUES ('bugs', 'Bugfix', 1, 0, 't', 1);
+    INSERT INTO swimlanes (id, board_id, name, position, role, color, created_at) VALUES
+    ('bugs-todo', 'bugs', 'To Do', 0, 'todo', '#6b7280', 't'), ('bugs-done', 'bugs', 'Done', 1, 'done', '#10b981', 't')";
+
+fn run_sql(setup: &Setup, sql: &str) {
+    let connection = setup.databases.project(PROJECT).unwrap();
+    connection.execute_batch(sql).unwrap();
+}
+
+fn boards_not_written(setup: &Setup) -> Vec<String> {
+    let connection = setup.databases.project(PROJECT).unwrap();
+    let repository = BoardRepository::new(&connection, setup.databases.stamps());
+    repository.ids_not_written().unwrap()
+}
+
+/// The original writes at once. Here a second write can be asked for while the disk is still busy with the first.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_board_is_marked_until_its_file_is_on_the_disk() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    run_sql(&setup, WITH_A_SECOND_BOARD);
+    let slow = setup.disk.slow.hold();
+    let folder = project.clone();
+    let first = manager.later(move |manager| manager.write_back_for_project(PROJECT, &folder));
+    until_writing(&setup, 1).await;
+    assert_eq!(manager.write_back_for_project(PROJECT, &project), None);
+    assert_eq!(
+        boards_not_written(&setup),
+        ["bugs"],
+        "the file is not there yet"
+    );
+    drop(slow);
+    assert_eq!(first.await.unwrap(), None);
+    assert_eq!(boards_not_written(&setup), [""; 0]);
+    assert!(setup.read_both()[0].as_ref().unwrap().contains("Bugfix"));
+}
+
+/// An apply that runs while the text is on its way reads that text, and finds the board in it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_board_whose_write_failed_is_marked_again() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    run_sql(&setup, WITH_A_SECOND_BOARD);
+    let slow = setup.disk.slow.hold();
+    let folder = project.clone();
+    let first = manager.later(move |manager| manager.write_back_for_project(PROJECT, &folder));
+    until_writing(&setup, 1).await;
+    manager.apply_config(PROJECT, &project).unwrap();
+    assert_eq!(boards_not_written(&setup), [""; 0]);
+    setup.disk.is_full.store(true, Ordering::Relaxed);
+    drop(slow);
+    assert!(first.await.unwrap().is_some());
+    assert_eq!(boards_not_written(&setup), ["bugs"]);
+    setup.disk.is_full.store(false, Ordering::Relaxed);
+    assert_eq!(manager.write_back_for_project(PROJECT, &project), None);
+    assert!(setup.read_both()[0].as_ref().unwrap().contains("Bugfix"));
+}
+
+#[tokio::test]
+async fn a_mark_that_cannot_be_cleared_stays_for_the_next_write() {
+    let setup = setup_with(STOPS);
+    run_sql(&setup, WITH_A_SECOND_BOARD);
+    run_sql(
+        &setup,
+        "CREATE TRIGGER full BEFORE UPDATE ON boards BEGIN SELECT RAISE(ABORT, 'the disk is full'); END",
+    );
+    let log = Log::listen();
+    let inner = &setup.manager.inner;
+    // A project that was deleted while its file was written is none of its business.
+    inner.note_boards("gone", &["bugs".to_owned()], true);
+    let write_back = || {
+        setup
+            .manager
+            .write_back_for_project(PROJECT, &setup.project)
+    };
+    assert_eq!(write_back(), None);
+    log.assert_says(&["WARN", "[BOARD_CONFIG]", "the disk is full"], &["gone"]);
+    assert_eq!(boards_not_written(&setup), ["bugs"]);
+    run_sql(&setup, "DROP TRIGGER full");
+    assert_eq!(write_back(), None);
+    assert_eq!(boards_not_written(&setup), [""; 0]);
 }
 
 /// The original does the work before another message can open a project.

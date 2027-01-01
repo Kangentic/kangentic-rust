@@ -9,13 +9,14 @@ import { closeProjectDb, getProjectDb } from '../../../../../src/main/db/databas
 
 type Json = unknown;
 /** `sql` prepares what follows, and `levels` names the priorities. Neither is recorded. */
-type Step = [step: 'sql' | 'levels' | 'apply' | 'split', ...values: Json[]];
+export type Step = [step: 'sql' | 'levels' | 'apply' | 'split', ...values: Json[]];
 type Row = Record<string, Json>;
 type Tables = Record<string, Map<number, Row>>;
 
 const NOW = '2026-12-23T09:08:07.654Z';
 const PROJECT = 'p';
-const TABLES = ['swimlanes', 'column_automations', 'actions', 'swimlane_transitions'];
+/** The newer recorder adds the boards. */
+export const TABLES = ['swimlanes', 'column_automations', 'actions', 'swimlane_transitions'];
 
 const read = (db: Database.Database): Tables => Object.fromEntries(TABLES.map((table) => {
   const rows = db.prepare(`SELECT rowid AS row_number, * FROM ${table}`).all() as Array<Row & { row_number: number }>;
@@ -49,7 +50,7 @@ export function snapshot(db: Database.Database): Tables {
   return tables;
 }
 
-function run(steps: Step[]): Json {
+export function run(steps: Step[]): Json {
   Object.assign(PATHS, { configDir: '/data', projectDb: () => ':memory:' });
   closeProjectDb(PROJECT);
   setBoardPriorityLevelLookup(null);
@@ -67,14 +68,14 @@ function run(steps: Step[]): Json {
     if (step === 'split') {
       const [team, local] = structuredClone(values) as [BoardConfig | null, Partial<BoardConfig> | null];
       const split = buildSplitBoardConfigFromDb({ projectId: PROJECT, existingTeamConfig: team, existingLocalOverrides: local, fingerprint: 'me' });
-      recorded.push([split.team, split.localColumns]);
+      recorded.push([split.team, split.localColumns, ...(TABLES.includes('boards') ? [(split as unknown as { localBoards: Json }).localBoards] : [])]);
       continue;
     }
     const before = snapshot(db);
     const resets = Object.entries((values[1] ?? {}) as Record<string, (keyof BoardColumnConfig)[]>);
     let answer: Json;
     try {
-      const { warnings, applied } = applyBoardConfigToDb(PROJECT, structuredClone(values[0]) as BoardConfig, { resetFields: new Map(resets.map(([id, keys]) => [id, new Set(keys)])) });
+      const { warnings, applied } = applyBoardConfigToDb(PROJECT, structuredClone(values[0]) as BoardConfig, { resetFields: new Map(resets.map(([id, keys]) => [id, new Set(keys)])), ...(values[2] ? { teamConfig: structuredClone(values[2]) } : {}) });
       answer = [applied, warnings];
     } catch (error) {
       if (!(error instanceof Error)) throw error;
@@ -144,6 +145,26 @@ const wide = board(...Array.from({ length: 40 }, (_, index) => ({ id: `column-${
 /** One column with a guard on what it does and on its first message. */
 const guarded = (row: Row, firstMessage: Row) => board({ ...bare, automations: { firstMessage: { message: 'Hi', ...firstMessage }, onTurnEnd: [move(row)] } }, review);
 
+const ofVersion = (version: number): Step[] => [
+  ['apply', board({ ...bare, permissionMode: 'plan', automations: { onEnter: [say()] } })],
+  ['apply', { ...board({ ...bare, permissionMode: 'manual', permissionStrategy: 'manual', autoCommand: '/old' }), version, actions: [{ name: 'X' }], transitions: [{ from: '*', to: 'Build', actions: ['X'] }], shortcuts: [{ display: 'menu' }] }],
+  ['apply', { ...board({ ...bare, automations: { onEnter: [say({ later: 1 })] } }), version, actions: null, shortcuts: [{ label: 'x' }] }],
+];
+
+/** What a later version answers otherwise. `fixtures/newer/record.ts` plays these. */
+export const laterLists: Step[][] = [
+  // To Do and Done take none of it.
+  [['levels', 'Low', 'High'], ['apply', file([{ ...full, ...toDo }, { ...full, ...done, planExitTarget: 'To Do' }])], ['split', null, null]],
+  ofVersion(7),
+  // The first message's Condition.
+  [
+    ['levels', 'Low', 'High'],
+    ['apply', board({ ...bare, automations: { firstMessage: { filter: { priorities: ['High'] }, condition: 'Is it?' } } })],
+    ...[{ filter: 'x', message: 'New' }, { filter: { priorities: ['Low', 'Gone', 'Too'] }, enabled: false }, { condition: 5 }].map((firstMessage): Step => ['apply', board({ ...bare, automations: { firstMessage } }, { ...review, automations: { firstMessage } })]),
+    ['apply', board(bare)],
+  ],
+];
+
 const lists: Step[][] = [
   // A board of its own, and one written by hand with no ids.
   [['split', null, null], ['split', { version: 9, columns: 'text', shortcuts: 'text', serve: { command: 'a', url: 'b' } }, { columns: [] }]],
@@ -156,8 +177,6 @@ const lists: Step[][] = [
   [['levels', 'Low', 'High'], ['apply', all], ['apply', board({ ...bare, description: null, color: null, archived: null, autoSpawn: null, planExitTarget: null, automations: {}, agentOverride: '', icon: '' }, review)]],
   [['levels', 'Low', 'High'], ['apply', all], ['apply', board(bare, review), { build: Object.keys(full) }], ['split', null, null]],
   [['apply', board({ ...bare, archived: 'yes', autoSpawn: 0, handoffContext: 1, maxAgents: 0.5, planApproval: 'later', permissionMode: 'later' })], ['split', null, null]],
-  // To Do and Done take none of it.
-  [['levels', 'Low', 'High'], ['apply', file([{ ...full, ...toDo }, { ...full, ...done, planExitTarget: 'To Do' }])], ['split', null, null]],
 
   // The places of To Do and Done.
   [['apply', file([{ id: 'a', name: 'A' }])], ['apply', file([done, { id: 'a', name: 'A' }, toDo])]],
@@ -166,11 +185,7 @@ const lists: Step[][] = [
   [['sql', "DELETE FROM swimlanes WHERE role IS NOT NULL"], ['apply', file([{ id: 'a', name: 'A' }])]],
 
   // A newer format, and what each version no longer reads.
-  ...[2, 5, 7].map((version): Step[] => [
-    ['apply', board({ ...bare, permissionMode: 'plan', automations: { onEnter: [say()] } })],
-    ['apply', { ...board({ ...bare, permissionMode: 'manual', permissionStrategy: 'manual', autoCommand: '/old' }), version, actions: [{ name: 'X' }], transitions: [{ from: '*', to: 'Build', actions: ['X'] }], shortcuts: [{ display: 'menu' }] }],
-    ['apply', { ...board({ ...bare, automations: { onEnter: [say({ later: 1 })] } }), version, actions: null, shortcuts: [{ label: 'x' }] }],
-  ]),
+  ...[2, 5].map(ofVersion),
 
   // Columns that are gone, with and without tasks.
   [
@@ -195,13 +210,6 @@ const lists: Step[][] = [
     ['apply', board({ ...bare, automations: {} }, review)],
     ['apply', board({ ...bare, automations: { onEnter: [say()] } }, review)],
     ['apply', board(bare, review), { build: ['automations'], gone: ['automations'] }],
-  ],
-  // The first message's Condition.
-  [
-    ['levels', 'Low', 'High'],
-    ['apply', board({ ...bare, automations: { firstMessage: { filter: { priorities: ['High'] }, condition: 'Is it?' } } })],
-    ...[{ filter: 'x', message: 'New' }, { filter: { priorities: ['Low', 'Gone', 'Too'] }, enabled: false }, { condition: 5 }].map((firstMessage): Step => ['apply', board({ ...bare, automations: { firstMessage } }, { ...review, automations: { firstMessage } })]),
-    ['apply', board(bare)],
   ],
   // The names a row has twice.
   [['apply', board({ ...bare, automations: { onEnter: [say(), say({ name: 'say' })], onExit: [say()] } })], ['split', null, null]],

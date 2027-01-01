@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
-    AutomationRepository, FailureLog, RepositoryError, SwimlaneRepository,
+    AutomationRepository, BoardRepository, FailureLog, RepositoryError, SwimlaneRepository,
 };
 use kangentic_shared_content::automations::filter::task_filter_to_board;
 use kangentic_shared_content::automations::final_line_match::board_condition_of;
@@ -15,17 +15,21 @@ use kangentic_shared_content::automations::manifest::{
     AUTOMATION_TRIGGERS, automation_manifest, automation_trigger_file_key, is_retired_action_type,
 };
 use kangentic_shared_domain::js::in_property_order;
+use kangentic_shared_domain::project_boards::board_name_of;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
-use kangentic_shared_types::{AutomationTrigger, AutomationType, ColumnAutomation, Swimlane};
+use kangentic_shared_types::{
+    AutomationTrigger, AutomationType, ColumnAutomation, ProjectBoard, Swimlane,
+};
 use rusqlite::Connection;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::automations::{fits_config, is_understood_row_key};
 use super::file::MODIFIED_BY;
 use super::format::{FIRST_MESSAGE_KEY, file_format_version_for, trigger_keys};
-use super::json::{is_nothing, is_truthy, list, object, objects, text};
+use super::json::{is_nothing, is_truthy, list, object, text};
 use super::priorities::PriorityLevel;
+use super::sections::{BoardExportPlan, file_columns_of, plan_board_export};
 use crate::config::Values;
 
 /// What a key that is not in the file stands for (`COLUMN_FIELD_DEFAULTS`). None for a key that has no default.
@@ -61,23 +65,27 @@ pub(super) fn json_of(value: &impl Serialize) -> Value {
     serde_json::to_value(value).unwrap_or_default()
 }
 
-/// The columns of a project's database, as the file has them.
-pub(super) struct BoardLanes {
-    /// The columns the board shows, in their order.
+/// All boards of a project's database.
+pub(super) struct StoredBoards {
+    pub boards: Vec<ProjectBoard>,
+    home: ProjectBoard,
+    /// Whether a board has a change that never reached a file.
+    pub needs_write: bool,
+    /// The columns of every board, and the ghosts among them.
     pub lanes: Vec<Swimlane>,
-    pub automations: HashMap<String, Vec<ColumnAutomation>>,
-    pub priority_levels: Vec<PriorityLevel>,
+    automations: HashMap<String, Vec<ColumnAutomation>>,
+    priority_levels: Vec<PriorityLevel>,
 }
 
-impl BoardLanes {
+impl StoredBoards {
     pub fn read(
         connection: &Connection,
         stamps: &dyn Stamps,
         log: &dyn FailureLog,
         priority_levels: Vec<PriorityLevel>,
     ) -> Result<Self, RepositoryError> {
-        let mut lanes = SwimlaneRepository::new(connection, stamps).list()?;
-        lanes.retain(|lane| !lane.is_ghost);
+        let repository = BoardRepository::new(connection, stamps);
+        let lanes = SwimlaneRepository::new(connection, stamps).list_all()?;
         let mut automations: HashMap<String, Vec<ColumnAutomation>> = HashMap::new();
         for automation in AutomationRepository::new(connection, stamps, log).list_all()? {
             automations
@@ -86,17 +94,56 @@ impl BoardLanes {
                 .push(automation);
         }
         Ok(Self {
+            boards: repository.list()?,
+            home: repository.home()?,
+            needs_write: !repository.ids_needing_write()?.is_empty(),
             lanes,
             automations,
             priority_levels,
         })
     }
 
-    pub fn lane(&self, id: &str) -> Option<&Swimlane> {
-        self.lanes.iter().find(|lane| lane.id == id)
+    pub const fn home(&self) -> &ProjectBoard {
+        &self.home
     }
 
-    pub fn automations_of(&self, lane: &Swimlane) -> &[ColumnAutomation] {
+    pub fn board(&self, id: &str) -> BoardLanes<'_> {
+        let lanes = self.lanes.iter();
+        BoardLanes {
+            lanes: lanes
+                .filter(|lane| lane.board_id == id && !lane.is_ghost)
+                .collect(),
+            automations: &self.automations,
+            priority_levels: &self.priority_levels,
+        }
+    }
+
+    /// The whole of the team's file, for a project with no local columns (`buildBoardConfigFromDb`).
+    pub fn team_config(&self, existing: Option<&Values>, fingerprint: &str) -> Values {
+        let plan = plan_board_export(self, existing);
+        export_boards(
+            &plan,
+            existing,
+            fingerprint,
+            |board, existing_columns, _| self.board(&board.id).team_columns(existing_columns),
+        )
+    }
+}
+
+/// The columns of one board, as the file has them.
+pub(super) struct BoardLanes<'a> {
+    /// The columns the board shows, in their order.
+    pub lanes: Vec<&'a Swimlane>,
+    automations: &'a HashMap<String, Vec<ColumnAutomation>>,
+    priority_levels: &'a [PriorityLevel],
+}
+
+impl<'a> BoardLanes<'a> {
+    pub fn lane(&self, id: &str) -> Option<&'a Swimlane> {
+        self.lanes.iter().copied().find(|lane| lane.id == id)
+    }
+
+    fn automations_of(&self, lane: &Swimlane) -> &'a [ColumnAutomation] {
         self.automations.get(&lane.id).map_or(&[], Vec::as_slice)
     }
 
@@ -105,22 +152,21 @@ impl BoardLanes {
         serialize_first_message(
             lane.role.as_ref(),
             &fields,
-            &self.priority_levels,
+            self.priority_levels,
             DEFAULT_SPAWN_PROMPT_TEMPLATE,
         )
         .map(|config| json_of(&config))
     }
 
-    /// The whole of the team's file, for a board with no local columns (`buildBoardConfigFromDb`).
-    pub fn team_config(&self, existing: Option<&Values>, fingerprint: &str) -> Values {
-        let existing_columns: Vec<&Values> =
-            objects(existing.and_then(|existing| existing.get("columns"))).collect();
+    fn team_columns(&self, existing: Option<&Vec<Value>>) -> Vec<Value> {
+        let existing = existing.into_iter().flatten();
+        let existing: Vec<&Values> = existing.filter_map(Value::as_object).collect();
         let columns = self.lanes.iter().map(|lane| {
-            let existing_column = find_existing_column(&existing_columns, lane);
+            let existing_column = find_existing_column(&existing, lane);
             let name_of = |id: &str| self.lane(id).map(|lane| lane.name.clone());
             self.column(lane, existing_column, name_of).into()
         });
-        assemble_board_config(columns.collect(), existing, fingerprint)
+        columns.collect()
     }
 
     /// One column of the file. A value that is the default is left out (`serializeColumn`).
@@ -273,8 +319,7 @@ impl BoardLanes {
         if !automation.enabled {
             set("enabled", false.into());
         }
-        if let Some(filter) =
-            task_filter_to_board(automation.filter.as_ref(), &self.priority_levels)
+        if let Some(filter) = task_filter_to_board(automation.filter.as_ref(), self.priority_levels)
         {
             set("filter", json_of(&filter));
         }
@@ -416,20 +461,59 @@ pub(super) fn read_column_field(
     })
 }
 
+/// The team's file, with the columns of each board that it lists. `columns_of` makes them from a board, the columns
+/// that the file has for it now, and whether it is the one at the top.
+pub(super) fn export_boards(
+    plan: &BoardExportPlan<'_>,
+    existing: Option<&Values>,
+    fingerprint: &str,
+    mut columns_of: impl FnMut(&ProjectBoard, Option<&Vec<Value>>, bool) -> Vec<Value>,
+) -> Values {
+    let columns = columns_of(plan.top, file_columns_of(existing, plan.top, true), true);
+    let boards = plan.others.as_ref().map(|others| {
+        let mut top = Values::from_iter([
+            ("id".to_owned(), plan.top.id.as_str().into()),
+            ("name".to_owned(), board_name_of(plan.top).into()),
+        ]);
+        if plan.top_position > 0 {
+            top.insert("position".to_owned(), plan.top_position.into());
+        }
+        let others = others.iter().map(|board| {
+            let columns = columns_of(board, file_columns_of(existing, board, false), false);
+            json!({ "id": board.id, "name": board_name_of(board), "columns": columns })
+        });
+        (top, others.collect())
+    });
+    assemble_board_config(columns, boards, existing, fingerprint)
+}
+
 /// The whole file: these columns, and what else the file has that the board does not (`assembleBoardConfig`).
+/// `boards` has what the file says of the home board, and the other boards.
 ///
 /// The original writes a fixed list of keys, so any other key at the top of the file is lost. So is one of a
 /// column that this build does not know.
-pub(super) fn assemble_board_config(
+fn assemble_board_config(
     columns: Vec<Value>,
+    boards: Option<(Values, Vec<Value>)>,
     existing: Option<&Values>,
     fingerprint: &str,
 ) -> Values {
     let of = |key: &str| existing.and_then(|existing| existing.get(key));
     let mut config = Values::new();
-    let version = file_format_version_for(&columns, of("prompts"), of("serve"));
+    let (board, boards) = boards
+        .map(|(board, boards)| (Value::Object(board), Value::Array(boards)))
+        .unzip();
+    let version = file_format_version_for(&columns, of("prompts"), of("serve"), boards.as_ref());
     config.insert("version".to_owned(), version.into());
-    config.insert("columns".to_owned(), columns.into());
+    for (key, value) in [
+        ("board", board),
+        ("columns", Some(columns.into())),
+        ("boards", boards),
+    ] {
+        if let Some(value) = value {
+            config.insert(key.to_owned(), value);
+        }
+    }
     let filled_list = |key: &str| list(of(key)).filter(|entries| !entries.is_empty());
     if let Some(shortcuts) = filled_list("shortcuts") {
         let mut shortcuts = shortcuts.clone();

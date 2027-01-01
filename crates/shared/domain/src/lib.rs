@@ -31,6 +31,7 @@ pub mod missing_file;
 pub mod mobile_bridge;
 pub mod notifications;
 pub mod pop_out;
+pub mod project_boards;
 pub mod pty;
 pub mod release;
 pub mod remote;

@@ -90,7 +90,7 @@ pub(super) fn is_blank(raw: &str) -> bool {
 pub(super) fn empty_config(file: BoardFile) -> Values {
     let mut config = Values::new();
     if file == BoardFile::Team {
-        let version = file_format_version_for(&[], None, None);
+        let version = file_format_version_for(&[], None, None, None);
         config.insert("version".to_owned(), version.into());
         for list in ["columns", "actions", "transitions"] {
             config.insert(list.to_owned(), json!([]));

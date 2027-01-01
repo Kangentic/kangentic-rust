@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use kangentic_database::{Stamps, project_in_memory, project_in_memory_of_0_74_0};
 use kangentic_db_repositories::{BoardRepository, RepositoryError, SwimlaneRepository};
 use kangentic_i18n::Text;
-use kangentic_port_fixtures::load;
+use kangentic_port_fixtures::{Case, load};
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 use serde_json::{Value, json};
@@ -15,7 +15,7 @@ use super::apply::{ApplyContext, ColumnFieldResets, apply_board_config};
 use super::automations::{
     AutomationReading, holds_unreadable_automations, plan_column_automations,
 };
-use super::columns::BoardLanes;
+use super::columns::StoredBoards;
 use super::priorities::{PriorityLevel, board_priority_levels};
 use super::split::split_board_config;
 use crate::config::Values;
@@ -23,12 +23,21 @@ use crate::databases::SoftDatabase;
 use crate::fakes::{Quitting, Reports};
 
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
-const TABLES: [&str; 4] = [
+/// The tables of a recording. Those of 0.74.0 end before the boards.
+const TABLES: [&str; 5] = [
     "swimlanes",
     "column_automations",
     "actions",
     "swimlane_transitions",
+    "boards",
 ];
+
+/// What 0.74.0 answers, and then what 0.77.0 does with what came later.
+pub(crate) fn recorded(name: &str) -> Vec<Case> {
+    let mut cases = load(CRATE, name);
+    cases.extend(load(CRATE, &format!("newer/{name}")));
+    cases
+}
 
 /// `uniqueName`, which another crate ports.
 pub(crate) fn unique_name(base: &str, taken: &[String]) -> String {
@@ -50,6 +59,11 @@ impl CountedStamps {
     /// Takes the home board's id back out of the count. 0.74.0 made no board, so its next row has that number.
     pub(crate) fn without_the_home_board(&self) {
         self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+
+    /// Counts it again, for a recording of a later version.
+    pub(crate) fn with_the_home_board(&self) {
+        self.0.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -82,7 +96,7 @@ fn sorted(value: Value) -> Value {
 #[test]
 fn reads_a_columns_automations() {
     let levels = ["None", "Low", "High"].map(|level| PriorityLevel(level.to_owned()));
-    for case in load(CRATE, "board-column-automations") {
+    for case in recorded("board-column-automations") {
         let version: Value = case.argument(1);
         let reading = AutomationReading {
             format_version: Some(&version),
@@ -92,20 +106,32 @@ fn reads_a_columns_automations() {
         };
         let column: Value = case.argument(0);
         let plan = plan_column_automations(column.as_object().unwrap(), reading);
-        let columns = json!([null, column]);
         case.assert_returns(&(
             plan.keep_existing,
             plan.warnings,
             sorted(json!(plan.rows)),
-            holds_unreadable_automations(Some(&columns), reading),
+            holds_unreadable_automations(column.as_object().into_iter(), reading),
         ));
     }
 }
 
-pub(crate) type Tables = Vec<BTreeMap<i64, Values>>;
+pub(crate) type Tables = Vec<(&'static str, BTreeMap<i64, Values>)>;
 
-pub(crate) fn tables(connection: &Connection) -> Tables {
-    TABLES.map(|table| rows(connection, table)).into()
+pub(crate) fn tables(connection: &Connection, is_newer: bool) -> Tables {
+    let tables = TABLES.iter().take(if is_newer { 5 } else { 4 });
+    tables
+        .map(|table| (*table, rows(connection, table)))
+        .collect()
+}
+
+fn cell(value: ValueRef<'_>) -> Value {
+    match value {
+        ValueRef::Null => Value::Null,
+        ValueRef::Integer(number) => json!(number),
+        ValueRef::Real(number) => json!(number),
+        ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
+        ValueRef::Blob(bytes) => json!(bytes),
+    }
 }
 
 fn rows(connection: &Connection, table: &str) -> BTreeMap<i64, Values> {
@@ -115,14 +141,7 @@ fn rows(connection: &Connection, table: &str) -> BTreeMap<i64, Values> {
     let rows = statement.query_map([], |row| {
         let mut values = Values::new();
         for (index, column) in columns.iter().enumerate().skip(1) {
-            let value = match row.get_ref(index)? {
-                ValueRef::Null => Value::Null,
-                ValueRef::Integer(number) => json!(number),
-                ValueRef::Real(number) => json!(number),
-                ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
-                ValueRef::Blob(bytes) => json!(bytes),
-            };
-            values.insert(column.clone(), value);
+            values.insert(column.clone(), cell(row.get_ref(index)?));
         }
         if table == "column_automations" {
             let config: Value =
@@ -137,7 +156,7 @@ fn rows(connection: &Connection, table: &str) -> BTreeMap<i64, Values> {
 /// The same as `changes` of the recording.
 pub(crate) fn changes(before: &Tables, after: &Tables) -> Value {
     let mut changed = Values::new();
-    for (table, (before, after)) in TABLES.iter().zip(before.iter().zip(after)) {
+    for ((table, before), (_, after)) in before.iter().zip(after) {
         let mut numbers: Vec<&i64> = before.keys().chain(after.keys()).collect();
         numbers.sort_unstable();
         numbers.dedup();
@@ -190,63 +209,148 @@ fn misses_a_key(config: Option<&Values>) -> bool {
 
 #[test]
 fn leaves_the_same_board_and_the_same_files() {
-    for case in load(CRATE, "board-database") {
-        let stamps = CountedStamps::default();
-        let connection = project_in_memory_of_0_74_0(&stamps).unwrap();
-        let (reports, quitting) = (Reports::default(), Quitting::default());
-        let log = SoftDatabase::new(std::sync::Arc::new(reports), std::sync::Arc::new(quitting));
-        let mut levels = board_priority_levels(None, "p");
-        let mut answers = Vec::new();
-        for step in case.argument::<Vec<Vec<Value>>>(0) {
-            let texts = || {
-                step[1..]
-                    .iter()
-                    .map(|value| value.as_str().unwrap().to_owned())
-            };
-            let values = |index: usize| step.get(index).and_then(Value::as_object);
-            match step[0].as_str().unwrap() {
-                "sql" => {
-                    for sql in texts() {
-                        connection.execute_batch(&sql).unwrap();
-                    }
-                }
-                "levels" => levels = texts().map(PriorityLevel).collect(),
-                "split" => {
-                    let board =
-                        BoardLanes::read(&connection, &stamps, &log, levels.clone()).unwrap();
-                    let split = split_board_config(&board, values(1), values(2), "me");
-                    answers.push(json!([split.team, split.local_columns]));
-                }
-                "apply" => {
-                    let before = tables(&connection);
-                    let context = ApplyContext {
-                        connection: &connection,
-                        stamps: &stamps,
-                        log: &log,
-                        priority_levels: &levels,
-                        translate: Text::english,
-                        unique_name: &unique_name,
-                    };
-                    let resets: ColumnFieldResets = step
-                        .get(2)
-                        .map(|resets| serde_json::from_value(resets.clone()).unwrap())
-                        .unwrap_or_default();
-                    let answer =
-                        match apply_board_config(&context, values(1).unwrap().clone(), &resets) {
-                            Ok(applied) => json!([applied.is_applied, applied.warnings]),
-                            // The recording's SQLite takes no missing key, where the real one makes it a null.
-                            Err(error @ RepositoryError::Sqlite(_)) if !misses_a_key(values(1)) => {
-                                json!(["failed", error.to_string()])
-                            }
-                            Err(_) => json!("failed"),
-                        };
-                    answers.push(json!([answer, changes(&before, &tables(&connection))]));
-                }
-                step => panic!("no step {step}"),
-            }
-        }
-        case.assert_returns(&answers);
+    for case in recorded("board-database") {
+        leaves_the_same(&case);
     }
+}
+
+/// The board at the top of a file is found by its id, then by the columns it shares with one, then by its name.
+/// A wrong answer writes one board over another for the whole team, so every mix of the three is here.
+#[test]
+fn finds_the_board_at_the_top_of_a_file() {
+    for case in load(CRATE, "newer/board-resolution") {
+        let stamps = CountedStamps::default();
+        let connection = project_in_memory(&stamps).unwrap();
+        connection
+            .execute_batch(
+                "DELETE FROM swimlanes; UPDATE boards SET id = 'home';
+                 INSERT INTO swimlanes (id, board_id, name, position, role, color, created_at) VALUES
+                 ('todo', 'home', 'To Do', 0, 'todo', '#111111', 't'), ('a', 'home', 'A', 1, NULL, '#111111', 't'),
+                 ('done', 'home', 'Done', 2, 'done', '#111111', 't')",
+            )
+            .unwrap();
+        if case.argument::<bool>(0) {
+            connection
+                .execute_batch(
+                    "UPDATE boards SET name = 'Default';
+                     INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugfix', 1, 0, 't');
+                     INSERT INTO swimlanes (id, board_id, name, position, role, color, created_at) VALUES
+                     ('b-todo', 'bugs', 'To Do', 0, 'todo', '#111111', 't'), ('b', 'bugs', 'B', 1, NULL, '#111111', 't'),
+                     ('b-done', 'bugs', 'Done', 2, 'done', '#111111', 't')",
+                )
+                .unwrap();
+        }
+        let log = quiet_log();
+        let levels = board_priority_levels(None, "p");
+        let context = ApplyContext {
+            connection: &connection,
+            stamps: &stamps,
+            log: &log,
+            unique_name: &unique_name,
+            priority_levels: &levels,
+            translate: Text::english,
+        };
+        let applied = apply_board_config(
+            &context,
+            case.argument(1),
+            None,
+            &ColumnFieldResets::default(),
+        )
+        .unwrap();
+        let all = |sql: &str| {
+            let mut statement = connection.prepare(sql).unwrap();
+            let width = statement.column_count();
+            let rows = statement.query_map([], |row| {
+                (0..width)
+                    .map(|index| row.get_ref(index).map(cell))
+                    .collect()
+            });
+            let rows: Vec<Vec<Value>> = rows.unwrap().map(Result::unwrap).collect();
+            json!(rows)
+        };
+        case.assert_returns(&(
+            applied.is_applied,
+            applied.warnings,
+            all("SELECT id, name, position, is_home FROM boards ORDER BY position, id"),
+            all("SELECT id, board_id, name, is_ghost FROM swimlanes ORDER BY rowid"),
+        ));
+    }
+}
+
+fn quiet_log() -> SoftDatabase {
+    let (reports, quitting) = (Reports::default(), Quitting::default());
+    SoftDatabase::new(std::sync::Arc::new(reports), std::sync::Arc::new(quitting))
+}
+
+fn leaves_the_same(case: &Case) {
+    let stamps = CountedStamps::default();
+    let open = if case.is_newer() {
+        project_in_memory
+    } else {
+        project_in_memory_of_0_74_0
+    };
+    let connection = open(&stamps).unwrap();
+    let log = quiet_log();
+    let mut levels = board_priority_levels(None, "p");
+    let mut answers = Vec::new();
+    for step in case.argument::<Vec<Vec<Value>>>(0) {
+        let texts = || {
+            step[1..]
+                .iter()
+                .map(|value| value.as_str().unwrap().to_owned())
+        };
+        let values = |index: usize| step.get(index).and_then(Value::as_object);
+        match step[0].as_str().unwrap() {
+            "sql" => {
+                for sql in texts() {
+                    connection.execute_batch(&sql).unwrap();
+                }
+            }
+            "levels" => levels = texts().map(PriorityLevel).collect(),
+            "split" => {
+                let stored =
+                    StoredBoards::read(&connection, &stamps, &log, levels.clone()).unwrap();
+                let split = split_board_config(&stored, values(1), values(2), "me");
+                let mut answer = vec![json!(split.team), json!(split.local_columns)];
+                answer.extend(case.is_newer().then(|| json!(split.local_boards)));
+                answers.push(answer.into());
+            }
+            "apply" => {
+                let before = tables(&connection, case.is_newer());
+                let context = ApplyContext {
+                    connection: &connection,
+                    stamps: &stamps,
+                    log: &log,
+                    priority_levels: &levels,
+                    translate: Text::english,
+                    unique_name: &unique_name,
+                };
+                let resets: ColumnFieldResets = step
+                    .get(2)
+                    .map(|resets| serde_json::from_value(resets.clone()).unwrap())
+                    .unwrap_or_default();
+                let answer = match apply_board_config(
+                    &context,
+                    values(1).unwrap().clone(),
+                    values(3),
+                    &resets,
+                ) {
+                    Ok(applied) => json!([applied.is_applied, applied.warnings]),
+                    // The recording's SQLite takes no missing key, where the real one makes it a null.
+                    Err(error @ RepositoryError::Sqlite(_)) if !misses_a_key(values(1)) => {
+                        json!(["failed", error.to_string()])
+                    }
+                    Err(_) => json!("failed"),
+                };
+                answers.push(json!([
+                    answer,
+                    changes(&before, &tables(&connection, case.is_newer()))
+                ]));
+            }
+            step => panic!("no step {step}"),
+        }
+    }
+    case.assert_returns(&answers);
 }
 
 /// Every row of a table as text, in the order of its key.
@@ -321,7 +425,7 @@ fn a_file_of_the_home_board_leaves_the_other_board_alone() {
     let Value::Object(file) = file else {
         unreachable!("the file is an object")
     };
-    let applied = apply_board_config(&context, file, &ColumnFieldResets::default()).unwrap();
+    let applied = apply_board_config(&context, file, None, &ColumnFieldResets::default()).unwrap();
     assert!(applied.is_applied);
 
     assert_eq!(tables.map(of_bugs), before);

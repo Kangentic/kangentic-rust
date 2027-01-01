@@ -678,6 +678,31 @@ msgstr "kangentic.json konnte nicht gelesen werden. Board-Änderungen werden dah
 
 #: src/main/config/board-config/config-helpers.ts
 #, fuzzy
+msgid "kangentic.json has a board that is not an object."
+msgstr "kangentic.json enthält ein Board, das kein Objekt ist."
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a board value that is not an object."
+msgstr "kangentic.json enthält einen board-Wert, der kein Objekt ist."
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a board whose name or id is not text."
+msgstr "kangentic.json enthält ein Board, dessen Name oder ID kein Text ist."
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a board with no name."
+msgstr "kangentic.json enthält ein Board ohne Namen."
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a boards value that is not a list."
+msgstr "kangentic.json enthält einen boards-Wert, der keine Liste ist."
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
 msgid "kangentic.json has a column that is not an object."
 msgstr "kangentic.json enthält eine Spalte, die kein Objekt ist."
 
@@ -723,6 +748,11 @@ msgstr "kangentic.json enthält den doppelten Aktionsnamen \"{actionName}\"."
 
 #: src/main/config/board-config/config-helpers.ts
 #, fuzzy
+msgid "kangentic.json has duplicate board name \"{boardName}\"."
+msgstr "kangentic.json enthält den doppelten Boardnamen \"{boardName}\"."
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
 msgid "kangentic.json has duplicate column name \"{columnName}\"."
 msgstr "kangentic.json enthält den doppelten Spaltennamen \"{columnName}\"."
 
@@ -736,10 +766,20 @@ msgstr "In kangentic.json sind keine Spalten definiert."
 msgid "kangentic.json has not been read from the host yet."
 msgstr "kangentic.json wurde noch nicht vom Host gelesen."
 
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has two boards with the same id."
+msgstr "kangentic.json enthält zwei Boards mit derselben ID."
+
 #: src/main/config/board-config-manager.ts
 #, fuzzy
 msgid "kangentic.json holds automations this build cannot read, so board edits are not saved to it until the file is fixed."
 msgstr "kangentic.json enthält Automatisierungen, die dieser Build nicht lesen kann. Board-Änderungen werden daher erst wieder darin gespeichert, wenn die Datei korrigiert ist."
+
+#: src/main/config/board-config/board-sections.ts
+#, fuzzy
+msgid "kangentic.json holds columns of a deleted board, so it was not applied and edits are not saved to it."
+msgstr "kangentic.json enthält Spalten eines gelöschten Boards. Die Datei wurde daher nicht angewendet, und Änderungen werden nicht darin gespeichert."
 
 #: src/main/remote/remote-board-config.ts
 #, fuzzy
@@ -770,6 +810,11 @@ msgstr "kangentic.json verwendet {key}, was Dateiformat {version} nicht mehr lie
 #, fuzzy
 msgid "kangentic.json uses a shortcut display, which file format {version} no longer reads. Every shortcut shows in the header and the menu."
 msgstr "kangentic.json verwendet eine Anzeigeoption für Shortcuts, die Dateiformat {version} nicht mehr liest. Alle Shortcuts werden in der Kopfzeile und im Menü angezeigt."
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json uses one column id for \"{columnName}\" on two boards. Remove the id from the copy."
+msgstr "kangentic.json verwendet für \"{columnName}\" auf zwei Boards dieselbe Spalten-ID. Entfernen Sie die ID aus der Kopie."
 
 #: src/main/config/board-config/config-helpers.ts
 #, fuzzy

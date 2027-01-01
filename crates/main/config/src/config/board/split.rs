@@ -5,95 +5,160 @@
 
 use std::collections::HashMap;
 
-use indexmap::IndexSet;
+use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_types::Swimlane;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::columns::{
-    BoardLanes, FieldRead, assemble_board_config, column_field_default, existing_automations,
+    BoardLanes, FieldRead, StoredBoards, column_field_default, existing_automations, export_boards,
     find_existing_column, read_column_field,
 };
-use super::format::trigger_keys;
-use super::json::{is_truthy, json_equal, keys, list, objects, text};
-use super::merge::{is_ownership_key, owns_column_automations};
+use super::format::{all_file_columns, trigger_keys};
+use super::json::{is_truthy, json_equal, keys, list, text};
+use super::merge::{
+    EntryList, EntryPlace, is_ownership_key, local_entries_of, owns_column_automations,
+};
+use super::sections::plan_board_export;
 use crate::config::Values;
 
 /// The two files as they should be.
 pub(super) struct SplitBoardConfig {
     pub team: Values,
     /// The `columns` of the local file, or None when they stay as they are.
-    pub local_columns: Option<Vec<Value>>,
+    pub local_columns: Option<Value>,
+    /// The same for its `boards`.
+    pub local_boards: Option<Value>,
 }
 
 pub(super) fn split_board_config(
-    board: &BoardLanes,
+    stored: &StoredBoards,
     existing_team: Option<&Values>,
     existing_local: Option<&Values>,
     fingerprint: &str,
 ) -> SplitBoardConfig {
-    let local = existing_local.and_then(|local| list(local.get("columns")));
-    let Some(local) = local.filter(|columns| !columns.is_empty()) else {
+    // With no local columns there is nothing to keep out, and the team's file has all of each board.
+    let local = existing_local.filter(|local| all_file_columns(local).next().is_some());
+    let Some(local) = local else {
         return SplitBoardConfig {
-            team: board.team_config(existing_team, fingerprint),
+            team: stored.team_config(existing_team, fingerprint),
             local_columns: None,
+            local_boards: None,
         };
     };
-    let files = Files::new(board, existing_team, local);
-    let mut team_columns: Vec<Value> = Vec::new();
-    let mut local_columns = local.clone();
-    let mut new_entries: Vec<Value> = Vec::new();
-    for lane in &board.lanes {
-        let (column, entry) = files.split_lane(lane);
-        team_columns.extend(column.map(Value::Object));
-        let Some(entry) = entry.map(Value::Object) else {
-            continue;
-        };
-        let place = files.entry_by_lane.get(lane.id.as_str()).copied();
-        match place.and_then(|index| local_columns.get_mut(index)) {
-            Some(existing) => *existing = entry,
-            None => new_entries.push(entry),
-        }
-    }
-    local_columns.extend(new_entries);
-    let is_unchanged = local.len() == local_columns.len()
-        && local
-            .iter()
-            .zip(&local_columns)
-            .all(|(left, right)| json_equal(left, right));
+    let plan = plan_board_export(stored, existing_team);
+    let mut rewritten: HashMap<EntryPlace, Value> = HashMap::new();
+    // The entries of columns that had none, by their board.
+    let mut added: IndexMap<String, Vec<Value>> = IndexMap::new();
+    let team = export_boards(
+        &plan,
+        existing_team,
+        fingerprint,
+        |board, existing, is_top| {
+            let lanes = stored.board(&board.id);
+            let has_column = |id: &Value| id.as_str().is_some_and(|id| lanes.lane(id).is_some());
+            let board_id = Value::from(board.id.as_str());
+            let entries = local_entries_of(local, Some(&board_id), is_top, has_column);
+            let files = Files::new(&lanes, existing, entries);
+            let mut team_columns: Vec<Value> = Vec::new();
+            for lane in &lanes.lanes {
+                let (column, entry) = files.split_lane(lane);
+                team_columns.extend(column.map(Value::Object));
+                let Some(entry) = entry.map(Value::Object) else {
+                    continue;
+                };
+                match files.entry_place(lane) {
+                    Some(place) => {
+                        rewritten.insert(place, entry);
+                    }
+                    None => added.entry(board.id.clone()).or_default().push(entry),
+                }
+            }
+            team_columns
+        },
+    );
+
+    // The local file keeps its own order and every entry that this write did not touch. One that is no object is among
+    // them, because a stray value that somebody wrote by hand is no reason to write the file.
+    let next_entries = |entries: Option<&Value>, place: EntryList, added: Option<Vec<Value>>| {
+        let entries = list(entries).into_iter().flatten().enumerate();
+        let entries =
+            entries.map(|(index, entry)| rewritten.get(&(place, index)).unwrap_or(entry).clone());
+        Value::from_iter(entries.chain(added.into_iter().flatten()))
+    };
+    let columns = local.get("columns");
+    let next_columns = next_entries(columns, EntryList::Top, added.shift_remove(&plan.top.id));
+    let has_next = next_columns.as_array().is_some_and(|next| !next.is_empty());
+    let keeps_columns = columns.is_some_and(|columns| json_equal(columns, &next_columns))
+        || (list(columns).is_none() && !has_next);
+
+    let boards = local.get("boards");
+    let sections = list(boards).into_iter().flatten().enumerate();
+    let mut next_boards: Vec<Value> = sections
+        .map(|(index, section)| {
+            let Some(members) = section.as_object() else {
+                return section.clone();
+            };
+            let added = text(members.get("id")).and_then(|id| added.shift_remove(id));
+            let columns = next_entries(members.get("columns"), EntryList::Board(index), added);
+            let mut members = members.clone();
+            members.insert("columns".to_owned(), columns);
+            members.into()
+        })
+        .collect();
+    next_boards.extend(
+        added
+            .into_iter()
+            .map(|(id, columns)| json!({ "id": id, "columns": columns })),
+    );
+    let has_boards = !next_boards.is_empty();
+    let next_boards = Value::from(next_boards);
+    let keeps_boards = !has_boards || boards.is_some_and(|boards| json_equal(boards, &next_boards));
     SplitBoardConfig {
-        team: assemble_board_config(team_columns, existing_team, fingerprint),
-        local_columns: (!is_unchanged).then_some(local_columns),
+        team,
+        local_columns: (!keeps_columns).then_some(next_columns),
+        local_boards: (!keeps_boards).then_some(next_boards),
     }
 }
 
-/// The two files as they are, and which entries of them each column has.
+/// What the two files have of one board, and which entries of them each column has.
 struct Files<'a> {
-    board: &'a BoardLanes,
+    board: &'a BoardLanes<'a>,
     team: Vec<&'a Values>,
-    local: &'a [Value],
+    /// The entries that are objects, each with its place in the local file.
+    local: Vec<(EntryPlace, &'a Values)>,
     /// The place in `local` of a column's entry, by the column's id.
     entry_by_lane: HashMap<&'a str, usize>,
 }
 
 impl<'a> Files<'a> {
-    fn new(board: &'a BoardLanes, existing_team: Option<&'a Values>, local: &'a [Value]) -> Self {
+    fn new(
+        board: &'a BoardLanes<'a>,
+        existing_team: Option<&'a Vec<Value>>,
+        local: Vec<(EntryPlace, &'a Value)>,
+    ) -> Self {
+        let team = existing_team.into_iter().flatten();
+        let local = local.into_iter();
         let mut files = Self {
             board,
-            team: objects(existing_team.and_then(|team| team.get("columns"))).collect(),
-            local,
+            team: team.filter_map(Value::as_object).collect(),
+            local: local
+                .filter_map(|(place, entry)| Some((place, entry.as_object()?)))
+                .collect(),
             entry_by_lane: HashMap::new(),
         };
-        for lane in &board.lanes {
-            let has_id = |entry: &Value| text(entry.get("id")) == Some(&lane.id);
-            if let Some(index) = local.iter().position(has_id) {
+        for lane in board.lanes.iter().copied() {
+            let mut entries = files.local.iter();
+            let index = entries.position(|(_, entry)| text(entry.get("id")) == Some(&lane.id));
+            if let Some(index) = index {
                 files.entry_by_lane.insert(&lane.id, index);
             }
         }
-        for lane in &board.lanes {
+        for lane in board.lanes.iter().copied() {
             if files.entry_by_lane.contains_key(lane.id.as_str()) || files.is_team_lane(lane) {
                 continue;
             }
-            let index = local.iter().enumerate().position(|(index, entry)| {
+            let entries = files.local.iter().enumerate();
+            let index = entries.clone().position(|(index, (_, entry))| {
                 !is_truthy(entry.get("id"))
                     && text(entry.get("name")) == Some(&lane.name)
                     && !files
@@ -110,7 +175,12 @@ impl<'a> Files<'a> {
 
     fn entry(&self, lane: &Swimlane) -> Option<&'a Values> {
         let index = self.entry_by_lane.get(lane.id.as_str())?;
-        self.local.get(*index)?.as_object()
+        self.local.get(*index).map(|(_, entry)| *entry)
+    }
+
+    fn entry_place(&self, lane: &Swimlane) -> Option<EntryPlace> {
+        let index = self.entry_by_lane.get(lane.id.as_str())?;
+        self.local.get(*index).map(|(place, _)| *place)
     }
 
     /// The team's column with this id. The last one, if there are two.

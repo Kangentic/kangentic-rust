@@ -126,12 +126,24 @@ const rowInputs: Json[] = [
   ]),
 ];
 
-const versions: Json[] = [1, 2, 7];
+const versions: Json[] = [1, 2, 8];
 
 const pointers = {
   onEnter: [message()],
   onTurnEnd: [move({ targetColumn: 'A' }), move({ targetColumn: 'B' }), move({ targetColumn: 5 }), null],
   onExit: 'text',
+};
+
+/** What a later version answers otherwise. `fixtures/newer/record.ts` plays these. */
+export const later = {
+  'board-file-version': {
+    call: ({ version }: { version?: Json }) => [
+      isNewerFileFormat(version),
+      englishText(newerFormatReason(version)),
+      (Object.keys(LEGACY_FILE_KEYS) as LegacyFileKey[]).map((key) => legacyKeyReadable(key, version)),
+    ],
+    inputs: [{}, ...[null, 1, 2, 4, 5, 6, 7, 1.5, 0, -1, '1', 'later', true, {}, [1]].map((version) => ({ version }))].map((config) => [config]),
+  },
 };
 
 export default {
@@ -164,15 +176,6 @@ export default {
       [[column({ firstMessage: { condition: 'x' } })], [{ id: 'one' }], null],
       [[], [null], { command: ' npm start ', url: ' http://localhost:{{port}} ' }],
     ] as Json[][],
-  },
-
-  'board-file-version': {
-    call: ({ version }: { version?: Json }) => [
-      isNewerFileFormat(version),
-      englishText(newerFormatReason(version)),
-      (Object.keys(LEGACY_FILE_KEYS) as LegacyFileKey[]).map((key) => legacyKeyReadable(key, version)),
-    ],
-    inputs: [{}, ...[null, 1, 2, 4, 5, 6, 7, 1.5, 0, -1, '1', 'later', true, {}, [1]].map((version) => ({ version }))].map((config) => [config]),
   },
 
   'board-migrate-columns': {

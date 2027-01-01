@@ -15,8 +15,10 @@ use crate::config::Values;
 use crate::config::board::apply::{ApplyContext, ColumnFieldResets, apply_board_config};
 use crate::config::board::automations::{AutomationReading, holds_unreadable_automations};
 use crate::config::board::columns::column_field_default;
-use crate::config::board::format::{LOCAL_FILE, TEAM_FILE, migrate_board_column_fields};
-use crate::config::board::json::{objects, text};
+use crate::config::board::format::{
+    LOCAL_FILE, TEAM_FILE, all_file_columns, migrate_board_column_fields,
+};
+use crate::config::board::json::text;
 use crate::config::board::merge::{is_ownership_key, owns_column_automations};
 use crate::config::board::warnings::Translate;
 
@@ -33,8 +35,11 @@ fn is_resettable(key: &str) -> bool {
     column_field_default(key).is_some() || matches!(key, "planExitTarget" | AUTOMATIONS)
 }
 
+/// The columns of every board in the file.
 fn columns_by_id(config: Option<&Values>) -> HashMap<&str, &Values> {
-    objects(config.and_then(|config| config.get("columns")))
+    config
+        .into_iter()
+        .flat_map(all_file_columns)
         .filter_map(|column| Some((text(column.get("id"))?, column)))
         .collect()
 }
@@ -103,7 +108,7 @@ impl Turn<'_> {
             translate: Text::english,
             unique_name: &*self.inner.outside.unique_name,
         };
-        holds_unreadable_automations(config.get("columns"), reading)
+        holds_unreadable_automations(all_file_columns(config), reading)
     }
 
     pub(super) fn apply_config(
@@ -158,6 +163,7 @@ impl Turn<'_> {
         let applied = self.apply_to_database(
             project_id,
             config.map(Arc::unwrap_or_clone),
+            team.as_deref(),
             &resets,
             translate,
         )?;
@@ -177,6 +183,7 @@ impl Turn<'_> {
         &mut self,
         project_id: &str,
         config: Option<Values>,
+        team: Option<&Values>,
         resets: &ColumnFieldResets,
         translate: Translate,
     ) -> Result<BoardApplied, RepositoryError> {
@@ -192,7 +199,7 @@ impl Turn<'_> {
                 translate,
                 unique_name: &*outside.unique_name,
             };
-            let applied = apply_board_config(&context, config, resets)?;
+            let applied = apply_board_config(&context, config, team, resets)?;
             answer.warnings = applied.warnings;
             answer.is_applied = applied.is_applied;
         }
@@ -233,6 +240,7 @@ impl Turn<'_> {
         let applied = self.apply_to_database(
             project_id,
             Some(team),
+            None,
             &ColumnFieldResets::new(),
             Text::english,
         )?;

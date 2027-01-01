@@ -180,6 +180,12 @@ impl Case {
         &self.files
     }
 
+    /// Whether a later version than 0.74.0 answered.
+    #[must_use]
+    pub const fn is_newer(&self) -> bool {
+        self.is_newer
+    }
+
     /// The original left exactly these files.
     ///
     /// # Panics

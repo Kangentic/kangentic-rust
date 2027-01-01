@@ -1,11 +1,13 @@
 ---
 type: Reference
 title: Board config files
-description: How kangentic.json and kangentic.local.json define the shared board, which way each sync runs, how a hand edit ghosts or deletes a column, the file schema with its onEnter, onTurnEnd and onExit arrays and a column's firstMessage, the file format version and what an older build does with a newer file, which bad rows are skipped or keep their column, and where Shortcuts, saved Prompts and Board Profiles are stored.
+description: How kangentic.json and kangentic.local.json define the shared board, which way each sync runs, how a hand edit ghosts or deletes a column, the file schema with its boards, onEnter, onTurnEnd and onExit arrays and a column's firstMessage, the file format version and what an older build does with a newer file, which bad rows are skipped or keep their column, and where Shortcuts, saved Prompts and Board Profiles are stored.
 tags: [board, kangentic-json, sync, profiles, shortcuts, prompts]
 sources:
   - resource: crates/main/config/src/config/board/
   - resource: crates/main/config/src/config/board/manager.rs
+  - resource: crates/main/db/repositories/src/boards.rs
+  - resource: crates/shared/domain/src/project_boards.rs
   - resource: crates/shared/types/src/board_config.rs
     title: BoardConfig, BoardColumnConfig, BoardFirstMessageConfig, BoardAutomationFilter, TaskFilterList, BoardProfile
   - resource: crates/renderer/utils/text/src/tasks/template_vars.rs
@@ -102,6 +104,9 @@ Profiles are authored in the Column Manager and stored under a `profiles` key in
 `tasks.profile_id` is resolved on every machine that opens the board, so a personal-only profile
 would leave teammates with tasks pointing at an id they cannot resolve. Boards with no profiles omit
 the key entirely. A profile may also carry an optional `description` string.
+
+A project with several boards still has one `profiles` list. An entry is keyed by column id, so one
+profile holds the settings of columns on any of the project's boards.
 
 ```json
 "profiles": [
@@ -254,6 +259,43 @@ its `profiles[].columns` entries in the same edit.
   saving it applies it over whatever the database picked up meanwhile. Two exceptions write over
   a file that holds no board: an empty file, and the `"columns": []` stub a settings save creates
   on a project that had no `kangentic.json`.
+
+### Several boards
+
+A project with one board writes the file it always wrote. From the second board on, the file names
+them:
+
+```json
+{
+  "version": 7,
+  "board": { "id": "uuid", "name": "Default" },
+  "columns": [{ "id": "uuid", "name": "To Do", "role": "todo" }],
+  "boards": [
+    { "id": "uuid", "name": "Bugfix", "columns": [{ "id": "uuid", "name": "To Do", "role": "todo" }] }
+  ]
+}
+```
+
+- The top-level `columns` are the home board's, and `board` is its id and name. Its `position` is
+  written only when it is not first.
+- `boards` lists the others, in order, each with its own `columns` in the same shape. Column names
+  only have to be unique within a board, and `planExitTarget` and a move row's `targetColumn` name a
+  column of the same board.
+- The home board matches one in the database by `id`, then by the columns it shares, then by `name`.
+  The others match by `id`, then by `name`. A teammate whose single board has no name takes the
+  file's id and name for it.
+- A file with no `boards` key says nothing about them, so checking out an older branch deletes no
+  board, and opening it writes none into it. Only a change of one of those boards does. `"boards": []`
+  says there are none, which is how a delete reaches a teammate. A board that still holds tasks is
+  kept, as a column is, and so is one whose change never reached a file.
+- A file with neither `board` nor `boards`, whose column ids match no board here, is from before a
+  board was deleted. In a project that has had a second board, Kangentic neither applies it nor
+  writes to it, and the board says so. A file with no column ids still goes to the home board.
+- `kangentic.local.json` takes a `boards` list too, with only the id and the columns it overrides.
+
+A build from before version 7 applies the home board and never writes the file. Its database drops
+the other boards' empty columns and keeps a column that holds a task as a ghost. They come back
+from the file the next time a current build opens the project.
 
 ### File Watching and Reconciliation
 
@@ -500,8 +542,8 @@ teammate who resets the row reaches every machine. A message equal to the defaul
 message. The reader (`read_first_message_config`) takes `enabled`, `message`, `filter` and
 `condition`: anything but `false` is on, and a message that is not non-blank text is the default. A
 `filter` it cannot read, a priority level the project does not have, or a `condition` that is not
-text warns and keeps the column's current Condition, and the write-back leaves the file alone until
-it reads (`holds_unreadable_automations`). To Do and Done never carry it, and the apply resets theirs to the default.
+text warns and keeps the column's current Condition. A new column has none, so its first message is
+off. The write-back leaves the file alone until it reads (`holds_unreadable_automations`). To Do and Done never carry it, and the apply resets theirs to the default.
 The database holds the value, so the export never carries the file's own `firstMessage` across as
 an unknown key. See [The column's first message](../architecture/automations/transition-engine.md#the-columns-first-message).
 
@@ -525,7 +567,9 @@ top-level `prompts` list and stopped writing a shortcut's `display`. The export 
 the file holds a prompt. A version 4 build reads a shortcut with no `display` as shown in both
 places, which is what every shortcut now does. Version 6 (#1495) added the top-level `serve`
 command. The export stamps it only when the file names one, and a version 5 build carries no serve
-command, so its Design agent captures no served page.
+command, so its Design agent captures no served page. Version 7 (#1075) added `board` and `boards`,
+and the export stamps it only when the project has, or has had, a second board
+([Several boards](#several-boards)).
 
 A build that opens a file of a newer version than it reads:
 
@@ -643,7 +687,10 @@ settings save writes on a project that had no `kangentic.json`.
 
 The file's own lists are stricter. A `columns`, `actions`, or `transitions` value that is not a
 list, an entry in one that is not an object, a column with no name, or a transition whose
-`actions` is not a list rejects the whole file, and the board loads from the local database. In
+`actions` is not a list rejects the whole file, and the board loads from the local database. So does
+a `board` that is not an object, a `boards` that is not a list of objects, a listed board with no
+name, a name or id that is not text, two boards with one name or id, and one column id on two
+boards. In
 `kangentic.local.json`, any of those values that is not a list is ignored instead, and so is any
 entry that is not an object. A `shortcuts` or `profiles` value that is not a list reads as none.
 

@@ -16,6 +16,7 @@ mod manager;
 mod merge;
 mod priorities;
 mod prune;
+mod sections;
 mod split;
 mod warnings;
 
