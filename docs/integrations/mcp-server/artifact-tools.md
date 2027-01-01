@@ -58,6 +58,7 @@ sources:
   - resource: crates/main/artifacts/src/service.rs
   - resource: crates/shared/content/src/artifacts/canvas_manifest.rs
   - resource: crates/renderer/artifact-page/src/viewer.rs
+  - resource: crates/renderer/artifact-page/src/viewer/silent.rs
   - resource: crates/main/artifacts/src/board_script.rs
   - resource: crates/renderer/artifact-page/src/board_reuse.rs
   - resource: crates/renderer/artifact-page/src/view_math.rs
