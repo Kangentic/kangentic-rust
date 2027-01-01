@@ -71,6 +71,16 @@ impl SessionManager {
             self.emit_removed(session);
         }
         self.registry.delete(session_id);
+        // The exit of a terminal that still ends on a host removes the session there. Without it an older program of
+        // the host would let a second agent of the task start beside this one. An app that quits before that exit
+        // never sends the removal, and the host keeps the ended session's output until its program starts again.
+        let at_exit = session.as_ref();
+        let at_exit = at_exit.filter(|_| self.parts.host.has_live_remote_pty(session_id));
+        if let Some(session) = at_exit {
+            session.remove_from_host_at_exit.set(true);
+        } else {
+            self.remove_from_host(session_id);
+        }
         self.clear_session_caches(session_id);
         // One that still runs stays hidden until its exit.
         if session.is_none_or(|session| session.status.get() != SessionStatus::Running) {
@@ -78,10 +88,13 @@ impl SessionManager {
         }
     }
 
-    fn clear_session_caches(&self, session_id: &str) {
+    fn remove_from_host(&self, session_id: &str) {
         self.post(HostCommand::RemoveSession {
             session_id: session_id.to_owned(),
         });
+    }
+
+    fn clear_session_caches(&self, session_id: &str) {
         self.telemetry.remove_session(session_id);
         self.first_output.remove_session(session_id);
         self.in_alt_screen.borrow_mut().remove(session_id);
@@ -246,6 +259,7 @@ impl SessionManager {
             self.session_ids.remove_session(&row.id);
             dispose_adapter_attachment(&*row);
             self.session_files.remove_session(&row.id);
+            self.remove_from_host(&row.id);
             self.clear_session_caches(&row.id);
             self.emit_removed(&row);
         }

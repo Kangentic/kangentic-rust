@@ -193,13 +193,16 @@ impl State {
 }
 
 /// Which terminals [`RemoteHostService::end_sessions_left_running`] ends, and how long it waits.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct EndSessions {
     pub timeout: Duration,
     pub poll: Duration,
     pub keep: HashSet<String>,
     /// Only these, when given.
     pub only: Option<HashSet<String>>,
+    /// The sessions this app has a terminal for and has let go of, which are ended too. Asked after each look at the
+    /// host, so that one taken into use meanwhile is spared.
+    pub let_go: Option<Arc<dyn Fn() -> HashSet<String> + Send + Sync>>,
 }
 
 impl Default for EndSessions {
@@ -209,6 +212,7 @@ impl Default for EndSessions {
             poll: LEFT_RUNNING_POLL,
             keep: HashSet::new(),
             only: None,
+            let_go: None,
         }
     }
 }
@@ -680,7 +684,7 @@ impl RemoteHostService {
         )
     }
 
-    /// Hangs up the projects' terminals on the host that this app does not hold, waits until they are gone,
+    /// Hangs up the projects' terminals on the host that this app does not hold or has let go of, waits until they are gone,
     /// and says how many there were.
     pub async fn end_sessions_left_running(
         &self,
@@ -692,17 +696,19 @@ impl RemoteHostService {
             .into_iter()
             .map(|route| route.session_id)
             .collect();
-        let is_left = |record: &HelperSessionRecord| {
+        let is_left = |record: &HelperSessionRecord, let_go: &HashSet<String>| {
             let id = &record.session_id;
             record.alive
                 && project_ids.contains(&record.project_id)
-                && !held_here.contains(id)
+                && (!held_here.contains(id) || let_go.contains(id))
                 && !options.keep.contains(id)
                 && options.only.as_ref().is_none_or(|only| only.contains(id))
         };
         let left_running = async || -> Result<Vec<HelperSessionRecord>> {
             let mut sessions = self.snapshot(host_id).await?.sessions;
-            sessions.retain(is_left);
+            let let_go = options.let_go.as_ref().map(|let_go| let_go());
+            let let_go = let_go.unwrap_or_default();
+            sessions.retain(|record| is_left(record, &let_go));
             Ok(sessions)
         };
         let sessions = left_running().await?;

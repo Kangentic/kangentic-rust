@@ -719,6 +719,53 @@ async fn the_live_terminals_of_one_host_are_listed() {
     .await;
 }
 
+/// A host ignores each kill after the first, so a later one says nothing about how long the terminal had.
+#[tokio::test(start_paused = true)]
+async fn a_terminal_keeps_the_time_of_its_first_kill() {
+    on_local_set(async {
+        let rig = starting(4321);
+        rig.start("local-1", None).await;
+        let pty = rig.start("a-1", Some("host-a")).await;
+        assert_eq!(pty.kill_sent_at_ms(), None);
+        pty.kill().unwrap();
+        let first = pty.kill_sent_at_ms().unwrap();
+        assert!(first >= FIRST_SEND_MS);
+        tokio::time::advance(Duration::from_secs(3)).await;
+        pty.kill().unwrap();
+        assert_eq!(pty.kill_sent_at_ms(), Some(first));
+
+        let live = rig.client.live_remote_ptys_of("host-a");
+        assert_eq!(live.len(), 1);
+        assert!(Rc::ptr_eq(&live[0], &pty));
+        assert!(rig.client.has_live_remote_pty("a-1"));
+        assert!(!rig.client.has_live_remote_pty("local-1"));
+        rig.emit(exit_event(&pty, 0)).await;
+        assert!(!rig.client.has_live_remote_pty("a-1"));
+        assert!(rig.client.live_remote_ptys_of("host-a").is_empty());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_terminal_its_host_says_is_gone_ends_once() {
+    on_local_set(async {
+        let rig = starting(4321);
+        for (session_id, exit_code, told) in [("a-1", None, -2), ("a-2", Some(129), 129)] {
+            let pty = rig.start(session_id, Some("host-a")).await;
+            let (exits, _keep) = rig.await_exit(&pty);
+            rig.client.settle_gone_remote_pty(&pty, exit_code);
+            assert!(pty.has_exited());
+            assert_eq!(*exits.borrow(), [exit(told)]);
+            assert!(rig.client.live_remote_ptys_of("host-a").is_empty());
+            // An exit that comes all the same, and a second look at the host, find nothing.
+            rig.emit(exit_event(&pty, 0)).await;
+            rig.client.settle_gone_remote_pty(&pty, None);
+            assert_eq!(exits.borrow().len(), 1);
+        }
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_host_that_dies_ends_its_own_terminals_and_leaves_those_far_away() {
     on_local_set(async {

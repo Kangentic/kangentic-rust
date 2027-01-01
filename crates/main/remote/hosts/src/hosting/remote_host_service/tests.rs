@@ -100,6 +100,12 @@ enum Step {
         poll_ms: Option<u64>,
         keep: Option<HashSet<String>>,
         only: Option<HashSet<String>>,
+        /// Whether what was let go of is ended too.
+        #[serde(default)]
+        let_go: bool,
+    },
+    LetGo {
+        ids: HashSet<String>,
     },
     Forget {
         host: String,
@@ -216,6 +222,8 @@ struct Run {
     installs: Held<InstalledHost>,
     requests: Held<Option<Value>>,
     service: RemoteHostService,
+    /// What the app has let go of.
+    let_go: Arc<Mutex<HashSet<String>>>,
 }
 
 fn at(started: Instant) -> u64 {
@@ -317,6 +325,7 @@ impl Run {
             installs,
             requests,
             service: RemoteHostService::new(deps),
+            let_go: Arc::default(),
         }
     }
 
@@ -382,6 +391,7 @@ impl Run {
                 poll_ms,
                 keep,
                 only,
+                let_go,
             } => {
                 let defaults = EndSessions::default();
                 let options = EndSessions {
@@ -389,6 +399,10 @@ impl Run {
                     poll: poll_ms.map_or(defaults.poll, Duration::from_millis),
                     keep: keep.unwrap_or_default(),
                     only,
+                    let_go: let_go.then(|| -> Arc<dyn Fn() -> HashSet<String> + Send + Sync> {
+                        let ids = self.let_go.clone();
+                        Arc::new(move || lock(&ids).clone())
+                    }),
                 };
                 let service = service.clone();
                 self.watch(r#as, async move {
@@ -398,6 +412,7 @@ impl Run {
                     ended.map(|ended| json!(ended))
                 });
             }
+            Step::LetGo { ids } => *lock(&self.let_go) = ids,
             Step::Forget { host } => service.forget_program(&host),
             Step::Look { host } => {
                 let version = service
@@ -418,7 +433,17 @@ impl Run {
 
 #[tokio::test(start_paused = true)]
 async fn asks_and_answers_as_the_original_does() {
-    for case in load(env!("CARGO_MANIFEST_DIR"), "host-service") {
+    plays("host-service").await;
+}
+
+/// The app still holds such a terminal, as it does each one that a session works in.
+#[tokio::test(start_paused = true)]
+async fn ends_a_terminal_that_was_let_go_of_and_none_that_is_used() {
+    plays("newer/host-service-let-go").await;
+}
+
+async fn plays(recording: &str) {
+    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         let run = Run::new(case.argument(0));
         for step in case.argument::<Vec<Step>>(1) {
             run.step(step).await;

@@ -13,6 +13,7 @@ mod grids;
 mod host_events;
 mod input;
 mod launches;
+mod let_go;
 mod link;
 mod outside;
 mod processes;
@@ -58,6 +59,7 @@ use kangentic_pty_lifecycle::lifecycle::session_file_manager::{Readers, SessionF
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdManager;
 use kangentic_pty_lifecycle::lifecycle::session_parts::LiveParts;
 use kangentic_pty_lifecycle::main_thread::MainThread;
+use kangentic_pty_lifecycle::pty_handle::PtyId;
 use kangentic_pty_lifecycle::readers::session_history_reader::SessionHistoryReader;
 use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileReader;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::WslHooks;
@@ -266,6 +268,8 @@ pub struct SessionManager {
     repaint_restores: RefCell<IndexMap<String, RepaintRestore>>,
     resting_grid_timers: RefCell<IndexMap<String, TimerId>>,
     agent_end_timers: RefCell<IndexMap<String, TimerId>>,
+    /// Terminals that their host says are gone, while their own exit may still come.
+    gone_terminal_timers: RefCell<HashMap<PtyId, TimerId>>,
     output_checks: RefCell<HashMap<String, Rc<OutputCheck>>>,
 
     idle_positions: RefCell<HashMap<String, IdlePosition>>,
@@ -397,6 +401,7 @@ impl SessionManager {
                 repaint_restores: RefCell::default(),
                 resting_grid_timers: RefCell::default(),
                 agent_end_timers: RefCell::default(),
+                gone_terminal_timers: RefCell::default(),
                 output_checks: RefCell::default(),
                 idle_positions: RefCell::default(),
                 open_turns: RefCell::default(),
@@ -614,6 +619,9 @@ impl SessionManager {
             timers.clear(restore.timer);
         }
         for (_, timer) in self.agent_end_timers.take() {
+            timers.clear(timer);
+        }
+        for (_, timer) in self.gone_terminal_timers.take() {
             timers.clear(timer);
         }
     }

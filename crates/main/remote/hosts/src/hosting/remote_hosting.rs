@@ -47,7 +47,7 @@ use crate::report::Reporter;
 use crate::sessions::host_agent_probe::{
     HostAgentProbe, HostCommandRunner, SpawnAgentProbe, probe_agent_on_host,
 };
-use crate::sessions::live_spawn_refusal::{HangUp, LiveRefusalHost};
+use crate::sessions::live_spawn_refusal::{HangUp, LetGoTerminals, LiveRefusalHost};
 use crate::sessions::remote_launch::{LaunchHosts, RemoteLaunchResolver};
 use crate::sessions::remote_session_relay::{RemoteSessionRelay, RemoteSessionRelayDeps};
 use crate::ssh::ssh_client::default_ssh_client_paths;
@@ -156,6 +156,8 @@ pub struct RemoteHostingDeps {
     pub send: SendToLinks,
     /// `sessionManager.liveRemotePtys`
     pub live_sessions: LiveSessions,
+    /// What the session manager knows of the terminals it has let go of.
+    pub let_go: Arc<dyn LetGoTerminals>,
     pub events: Arc<dyn HostEvents>,
     /// The sessions an update of a host's program has to wait for. `None` never updates one.
     pub update_sessions: Option<Arc<dyn UpdateSessions>>,
@@ -275,7 +277,9 @@ impl UpdateHost for Updates {
 struct Refusals {
     service: RemoteHostService,
     live_sessions: LiveSessions,
+    let_go: Arc<dyn LetGoTerminals>,
     projects: Arc<dyn HostedProjects>,
+    clock: Clock,
 }
 
 impl LiveRefusalHost for Refusals {
@@ -291,19 +295,31 @@ impl LiveRefusalHost for Refusals {
             .collect()
     }
 
+    fn let_go(&self) -> &dyn LetGoTerminals {
+        &*self.let_go
+    }
+
+    fn now_ms(&self) -> i64 {
+        i64::try_from((self.clock)()).unwrap_or(i64::MAX)
+    }
+
     fn running_record_ids(&self, project_id: &str) -> Result<HashSet<String>> {
         let running = self.projects.running_remote_records(project_id)?;
         running.ok_or_else(|| HostError::new("the project's records are not open"))
     }
 
     fn hang_up(&self, terminals: HangUp) -> Later<Result<usize>> {
-        let service = self.service.clone();
+        let (service, let_go) = (self.service.clone(), self.let_go.clone());
         Box::pin(async move {
             let projects = HashSet::from([terminals.project_id]);
+            let host_id = terminals.host_id.clone();
             let options = EndSessions {
                 timeout: terminals.wait,
                 keep: terminals.keep_session_ids,
                 only: Some(terminals.session_ids),
+                let_go: Some(Arc::new(move || {
+                    let_go.let_go(&host_id).into_keys().collect()
+                })),
                 ..EndSessions::default()
             };
             service
@@ -366,6 +382,7 @@ impl RemoteHosting {
             leases,
             send,
             live_sessions,
+            let_go,
             events,
             update_sessions,
             is_rename_onto_held_file,
@@ -423,7 +440,7 @@ impl RemoteHosting {
                 app_version: Arc::new(move || app_version(&assets)),
                 reporter: reporter.clone(),
                 log: log.clone(),
-                clock,
+                clock: clock.clone(),
                 timing: ProgramUpdateTiming::default(),
             })
         });
@@ -526,7 +543,9 @@ impl RemoteHosting {
             refusals: Arc::new(Refusals {
                 service: service.clone(),
                 live_sessions,
+                let_go,
                 projects,
+                clock,
             }),
             service,
             run_command,

@@ -19,7 +19,8 @@ use crate::pty_handle::{PtyDisposable, PtyHandle, PtyId};
 
 /// How long after its exit keys an agent is ended.
 pub const KILL_GRACE_MS: f64 = KILL_GRACE.as_secs_f64() * 1_000.0;
-const KILL_GRACE: Duration = Duration::from_millis(1_500);
+/// The time a young agent has to exit by itself, and a terminal after its kill.
+pub const KILL_GRACE: Duration = Duration::from_millis(1_500);
 
 /// How long after its first full-screen frame a session is still young.
 pub const YOUNG_AFTER_ALT_SCREEN_MS: f64 = 12_000.0;
@@ -194,6 +195,12 @@ impl DeferredKillRegistry {
             .collect()
     }
 
+    /// Whether this terminal is still inside its grace: its exit keys were sent, and its end was not.
+    #[must_use]
+    pub fn is_parked(&self, pty_id: PtyId) -> bool {
+        self.parked.borrow().contains_key(&pty_id)
+    }
+
     #[must_use]
     pub fn len(&self) -> usize {
         self.parked.borrow().len()
@@ -333,5 +340,24 @@ mod tests {
             }
             case.assert_returns(&story);
         }
+    }
+
+    #[test]
+    fn a_terminal_is_parked_until_its_kill_is_sent() {
+        let (clock, timers) = ManualClock::with_timers();
+        let registry = DeferredKillRegistry::new(timers.clone());
+        registry.schedule(DeferredKill {
+            session_id: "session-1".to_owned(),
+            task_id: None,
+            pty: FakePty::ending(7, || {}),
+            pid: None,
+            disposables: Vec::new(),
+        });
+        assert!(registry.is_parked(PtyId(7)));
+        assert!(!registry.is_parked(PtyId(8)));
+        clock.advance(&timers, 1_499);
+        assert!(registry.is_parked(PtyId(7)));
+        clock.advance(&timers, 1);
+        assert!(!registry.is_parked(PtyId(7)));
     }
 }

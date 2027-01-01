@@ -4,7 +4,7 @@
 //! It remembers which host holds which PTY and session, and forgets them when a session ends, is lost or its
 //! host is removed. Focus and tap commands go to every host, and a host added later is told them first.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -87,10 +87,13 @@ enum Output {
 #[derive(Default)]
 struct State {
     links: IndexMap<String, RemoteLink>,
+    /// Each PTY's host, until its exit. It outlives a removed session, whose kill can still be on its way.
     pty_hosts: HashMap<u64, String>,
     /// In the order they were routed, which is the order they are forgotten in.
     session_hosts: IndexMap<String, String>,
     session_ptys: HashMap<String, u64>,
+    /// Starts the host has not answered. The routes of their sessions outlive a `removeSession` until the answer.
+    unanswered_spawns: HashSet<u64>,
     ports: IndexMap<u64, Arc<dyn RendererPort>>,
     renderer_focus: IndexMap<u64, Vec<String>>,
     tapped: Vec<String>,
@@ -126,6 +129,16 @@ impl State {
         self.session_hosts.shift_remove(session_id);
         self.session_ptys.remove(session_id);
         self.tell(HubOutput::SessionEnded(session_id.to_owned()));
+    }
+
+    /// The session is removed. Its PTY keeps its route, or a kill that follows would reach no host and the agent would
+    /// run on. While the start is unanswered the session keeps its own too: the host may hold nothing of it to
+    /// remove yet, and the app sends the `removeSession` again after the answer.
+    fn note_removed(&mut self, session_id: &str) {
+        let pty_id = self.session_ptys.get(session_id);
+        if !pty_id.is_some_and(|pty_id| self.unanswered_spawns.contains(pty_id)) {
+            self.drop_session_route(session_id);
+        }
     }
 
     fn link_of_pty(&self, pty_id: Option<u64>) -> Option<RemoteLink> {
@@ -423,7 +436,7 @@ impl LinkHub {
                 if command.kind() == "removeSession"
                     && let Some(session_id) = command.text("sessionId")
                 {
-                    self.0.with(|state| state.forget_session(session_id));
+                    self.0.with(|state| state.note_removed(session_id));
                 }
             }
         }
@@ -478,6 +491,7 @@ impl LinkHub {
         let link = self.0.with(|state| {
             let link = state.links.get(host_id).cloned()?;
             state.route(host_id, &session);
+            state.unanswered_spawns.insert(session.pty_id);
             Some(link)
         });
         let Some(link) = link else {
@@ -501,9 +515,12 @@ impl LinkHub {
                 // It is a few bytes, which always fit.
                 let _ = link.post(PtyCommand(event(kill).0));
             }
-            if started != Ok(true) {
-                hub.with(|state| state.forget_pty(&session));
-            }
+            hub.with(|state| {
+                state.unanswered_spawns.remove(&session.pty_id);
+                if started != Ok(true) {
+                    state.forget_pty(&session);
+                }
+            });
             answer
         })
     }

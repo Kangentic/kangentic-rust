@@ -15,7 +15,7 @@ use crate::pty_handle::PtyHandle;
 use crate::session_host::PtyExit;
 use crate::session_row::{Grid, SessionRow};
 use crate::spawn::spawn_failure_handler::SpawnRequest;
-use crate::spawn::start_error::{LiveRefusal, LiveRefusalOutcome, SpawnFailure};
+use crate::spawn::start_error::{LiveRefusal, LiveRefusalOutcome, OldKill, SpawnFailure};
 use crate::testing::failures::Failure;
 use crate::testing::main_thread::FakeMain;
 use crate::testing::pty::FakePty;
@@ -62,6 +62,7 @@ struct FailedStart {
 struct Settled {
     outcome: LiveRefusalOutcome,
     ran_for_ms: i64,
+    old_kill: Option<OldKill>,
     live_session_ids: Option<Vec<String>>,
 }
 
@@ -264,6 +265,58 @@ fn the_ids_in_what_an_agent_is_started_with_go_to_the_host_and_stay_with_the_ses
     }
 }
 
+/// The second try comes only when the old terminal is gone. Else two agents would work in one folder.
+#[test]
+fn a_start_is_tried_again_once_the_terminal_that_was_let_go_of_is_gone() {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "newer/spawn-flow-let-go")
+    {
+        let story: Story = case.argument(0);
+        let fakes = fakes();
+        *fakes.refusals.settled.borrow_mut() = story.settled.map(live_refusal);
+        *fakes.host.starts.borrow_mut() = starts_of(story.starts);
+        let request = SpawnRequest {
+            input: input_of(&story.input),
+            agent: Some(Rc::new(PlainAgent)),
+        };
+        let answer = fakes
+            .log
+            .with_warnings(|| answer_of(&fakes.start(request, None)));
+        let calls = fakes.recorded_calls();
+        let named = |name: &str| {
+            calls
+                .iter()
+                .filter(|call| call[0] == name)
+                .cloned()
+                .collect()
+        };
+        let (starts, built): (Vec<Value>, Vec<Value>) = (named("host.spawn"), named("exit"));
+        case.assert_returns(&json!({ "answer": answer, "starts": starts.len(), "built": built }));
+    }
+}
+
+fn live_refusal(settled: Settled) -> LiveRefusal {
+    LiveRefusal {
+        outcome: settled.outcome,
+        ran_for_ms: settled.ran_for_ms,
+        old_kill: settled.old_kill,
+        live_session_ids: settled.live_session_ids,
+    }
+}
+
+fn starts_of(starts: Option<VecDeque<Started>>) -> VecDeque<Result<u64, SpawnFailure>> {
+    let starts = starts.unwrap_or_else(|| [Started::Terminal(1)].into());
+    starts
+        .into_iter()
+        .map(|start| match start {
+            Started::Terminal(number) => Ok(number),
+            Started::Failed(start) => Err(SpawnFailure {
+                error: start.failure.start_error(),
+                previous_scrollback: start.previous_scrollback,
+            }),
+        })
+        .collect()
+}
+
 fn replays(fixture: &str, platform: Platform) {
     for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {
         let story: Story = case.argument(0);
@@ -285,24 +338,8 @@ fn replays(fixture: &str, platform: Platform) {
         sessions.cancelled_from.set(story.cancelled_from);
         sessions.pauses_at_end.set(story.paused_at_end);
         *fakes.remote.failure.borrow_mut() = story.register.map(|failure| failure.start_error());
-        *fakes.refusals.settled.borrow_mut() = story.settled.map(|settled| LiveRefusal {
-            outcome: settled.outcome,
-            ran_for_ms: settled.ran_for_ms,
-            live_session_ids: settled.live_session_ids,
-        });
-        let starts = story
-            .starts
-            .unwrap_or_else(|| [Started::Terminal(1)].into());
-        *fakes.host.starts.borrow_mut() = starts
-            .into_iter()
-            .map(|start| match start {
-                Started::Terminal(number) => Ok(number),
-                Started::Failed(start) => Err(SpawnFailure {
-                    error: start.failure.start_error(),
-                    previous_scrollback: start.previous_scrollback,
-                }),
-            })
-            .collect();
+        *fakes.refusals.settled.borrow_mut() = story.settled.map(live_refusal);
+        *fakes.host.starts.borrow_mut() = starts_of(story.starts);
         *fakes.host.held.borrow_mut() = story.held;
         *fakes.host.scrollback.borrow_mut() = story.scrollback;
         *fakes.parts.branch.borrow_mut() = story.branch;
@@ -531,6 +568,7 @@ fn a_quit_skips_the_second_try() {
     *fakes.refusals.settled.borrow_mut() = Some(LiveRefusal {
         outcome: LiveRefusalOutcome::Cleared,
         ran_for_ms: 10,
+        old_kill: None,
         live_session_ids: None,
     });
     *fakes.refusals.during_settle.borrow_mut() = Some(quit(&fakes));

@@ -323,6 +323,11 @@ pub fn call(
             None => now(Value::Null),
         },
         "liveRemotePtys" => now(manager.host().live_remote_ptys(text(1))),
+        "letGoRemoteTerminals" => now(manager.let_go_remote_terminals(text(1))),
+        "killLetGoRemoteTerminal" => nothing(manager.kill_let_go_remote_terminal(text(1), text(2))),
+        "settleGoneRemoteTerminal" => {
+            nothing(manager.settle_gone_remote_terminal(text(1), text(2), get(step, at + 3)))
+        }
         "remoteHostRequest" => asked(manager.remote_host_request(get(step, at + 1))),
 
         "getScrollback" => asked(manager.scrollback(text(1))),

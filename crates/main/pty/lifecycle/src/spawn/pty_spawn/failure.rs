@@ -249,6 +249,9 @@ pub fn record_spawn_failure(
         if let Some(refusal) = refusal {
             let ran_for = ran_for_bucket(refusal.ran_for_ms).as_str();
             tags.insert("ran_for".to_owned(), ran_for.to_owned());
+            if let Some(old_kill) = refusal.old_kill {
+                tags.insert("old_kill".to_owned(), old_kill.as_str().to_owned());
+            }
         }
     }
     let Some(tags) = launches.claim_spawn_report(cause, tags) else {

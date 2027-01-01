@@ -321,14 +321,6 @@ const look = (session: string): Step => ({ do: 'look', session });
 const post = (command: Record<string, unknown>): Step => ({ do: 'post', command });
 
 export const HUB_SCRIPTS: Script[] = [
-  // Two hosts: each spawn, command and request goes to its own.
-  [HUB, [add('a'), add('b'), advance(20), spawn('one', 's1', 1, 'a'), spawn('two', 's2', 2, 'b'), on('a', reply(2, { ok: true, pid: 1 })), on('b', reply(2, { ok: true, pid: 2 })), look('s1'), look('s2'), look('s3'),
-    post(write(1)), post(write(2)), post(write(3)), post({ type: 'setActivity', sessionId: 's2', activity: 'idle' }), post({ type: 'cliStop', id: 'x' }), post({ type: 'shutdown' }),
-    { do: 'request', as: 'scrollback', method: 'getScrollback', params: { sessionId: 's2' } }, on('b', reply(3, 'text')), { do: 'request', as: 'drain', method: 'drainWrites', params: { ptyId: 1 } }, on('a', reply(3)),
-    ...[['getDiagnostics', {}], ['getScrollback', { sessionId: 's9' }], ['drainWrites', { ptyId: 9 }], ['ping', {}], ['remote', {}]].map(([method, params], index): Step => ({ do: 'request', as: `core ${index}`, method: method as string, params: params as Record<string, unknown> })),
-    { do: 'owns', command: write(1) }, { do: 'owns', command: write(9) }, { do: 'owns', command: { type: 'removeSession', sessionId: 's1' } }, { do: 'owns', command: { type: 'setTapped', sessionIds: [] } }, { do: 'owns', command: { type: 'shutdown' } },
-    { do: 'owns', method: 'spawn', params: { hostId: 'z' } }, { do: 'owns', method: 'spawn', params: {} }, { do: 'owns', method: 'getScrollback', params: { sessionId: 's1' } }, { do: 'owns', method: 'drainWrites', params: { ptyId: 9 } }, { do: 'owns', method: 'ping', params: {} },
-    post({ type: 'removeSession', sessionId: 's1' }), look('s1'), post(write(1)), post({ type: 'removeSession', sessionId: 's1' })]],
   // Spawns that come to nothing: refused, unanswered, on no host, and naming none.
   [{ ...HUB, requestTimeoutMs: 500 }, [spawn('unknown', 's9', 9, 'z'), spawn('none', 's8', 8), spawn('empty', 's7', 7, ''), add('a'), advance(20), spawn('refused', 's1', 1, 'a'), on('a', reply(2, { ok: false, error: { message: 'busy' } })), look('s1'), spawn('silent', 's2', 2, 'a'), look('s2'), advance(600), look('s2')]],
   [HUB, [add('a'), advance(20), spawn('no result', 's1', 1, 'a'), look('s1'), on('a', reply(2)), look('s1')]],
@@ -350,4 +342,29 @@ export const HUB_SCRIPTS: Script[] = [
   [HUB, [add('a'), add('b'), advance(20), spawn('one', 's1', 1, 'a'), { do: 'shutdownHub' }, advance(50)]],
   // The links count their handled errors apart.
   [HUB, [add('a'), add('b'), ...['a', 'a', 'b'].map((host) => on(host, part(1)))]],
+];
+
+const kill = (ptyId: number) => post({ type: 'kill', ptyId });
+const remove = (sessionId: string) => post({ type: 'removeSession', sessionId });
+
+/** What the desktop app does since a removed session no longer takes its terminal's way to the host with it. */
+export const HUB_SCRIPTS_NEWER: Script[] = [
+  // Two hosts: each spawn, command and request goes to its own.
+  [HUB, [add('a'), add('b'), advance(20), spawn('one', 's1', 1, 'a'), spawn('two', 's2', 2, 'b'), on('a', reply(2, { ok: true, pid: 1 })), on('b', reply(2, { ok: true, pid: 2 })), look('s1'), look('s2'), look('s3'),
+    post(write(1)), post(write(2)), post(write(3)), post({ type: 'setActivity', sessionId: 's2', activity: 'idle' }), post({ type: 'cliStop', id: 'x' }), post({ type: 'shutdown' }),
+    { do: 'request', as: 'scrollback', method: 'getScrollback', params: { sessionId: 's2' } }, on('b', reply(3, 'text')), { do: 'request', as: 'drain', method: 'drainWrites', params: { ptyId: 1 } }, on('a', reply(3)),
+    ...[['getDiagnostics', {}], ['getScrollback', { sessionId: 's9' }], ['drainWrites', { ptyId: 9 }], ['ping', {}], ['remote', {}]].map(([method, params], index): Step => ({ do: 'request', as: `core ${index}`, method: method as string, params: params as Record<string, unknown> })),
+    { do: 'owns', command: write(1) }, { do: 'owns', command: write(9) }, { do: 'owns', command: { type: 'removeSession', sessionId: 's1' } }, { do: 'owns', command: { type: 'setTapped', sessionIds: [] } }, { do: 'owns', command: { type: 'shutdown' } },
+    { do: 'owns', method: 'spawn', params: { hostId: 'z' } }, { do: 'owns', method: 'spawn', params: {} }, { do: 'owns', method: 'getScrollback', params: { sessionId: 's1' } }, { do: 'owns', method: 'drainWrites', params: { ptyId: 9 } }, { do: 'owns', method: 'ping', params: {} },
+    post({ type: 'removeSession', sessionId: 's1' }), look('s1'), post(write(1)), post({ type: 'removeSession', sessionId: 's1' })]],
+  // A session that is removed before its kill: the kill still goes to the host, until the terminal has exited.
+  [HUB, [add('a'), advance(20), spawn('one', 's1', 1, 'a'), on('a', reply(2, { ok: true })), remove('s1'), look('s1'), { do: 'owns', command: { type: 'kill', ptyId: 1 } }, kill(1), on('a', exit('s1', 1)), { do: 'owns', command: { type: 'kill', ptyId: 1 } }, kill(1)]],
+  // Removed while the host has not answered its start: the session keeps its way too, and a second removal after the answer ends it.
+  [HUB, [add('a'), advance(20), spawn('one', 's1', 1, 'a'), remove('s1'), look('s1'), on('a', reply(2, { ok: true })), look('s1'), remove('s1'), look('s1'), kill(1), on('a', exit('s1', 1)), look('s1')]],
+  // The same with a start the host refuses, one it never answers, and one its session's next start comes before.
+  [HUB, [add('a'), advance(20), spawn('one', 's1', 1, 'a'), remove('s1'), on('a', reply(2, { ok: false, error: { message: 'busy' } })), look('s1'), kill(1)]],
+  [{ ...HUB, requestTimeoutMs: 500 }, [add('a'), advance(20), spawn('silent', 's1', 1, 'a'), remove('s1'), look('s1'), advance(600), look('s1'), kill(1)]],
+  [HUB, [add('a'), advance(20), spawn('one', 's1', 1, 'a'), on('a', reply(2, { ok: true })), spawn('again', 's1', 2, 'a'), remove('s1'), look('s1'), on('a', reply(3, { ok: true })), remove('s1'), look('s1'), kill(1), kill(2)]],
+  // A removed session that the host then says it lost.
+  [HUB, [add('a'), advance(20), spawn('one', 's1', 1, 'a'), on('a', reply(2, { ok: true })), remove('s1'), on('a', drop), advance(300), look('s1'), kill(1)]],
 ];

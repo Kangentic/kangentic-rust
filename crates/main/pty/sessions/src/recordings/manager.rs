@@ -1106,6 +1106,13 @@ fn a_session_on_a_host_runs_there() {
     assert_all_play("manager-remote", Platform::Linux);
 }
 
+/// The task's next start waits for such a terminal or ends it. One that counts as let go and is not would end an
+/// agent at work, and one that is missed holds the task for ever.
+#[test]
+fn a_terminal_on_a_host_that_was_let_go_is_known_and_ended() {
+    assert_all_play("newer/manager-let-go", Platform::Linux);
+}
+
 #[test]
 fn a_slow_start_is_judged_by_what_it_printed() {
     assert_all_play("manager-slow-starts", Platform::Linux);

@@ -222,6 +222,7 @@ impl LiveRefusals for PlayedSettler {
         let settlement = LiveRefusal {
             outcome: serde_json::from_value(self.settlement["outcome"].clone()).unwrap(),
             ran_for_ms: self.settlement["ranForMs"].as_i64().unwrap(),
+            old_kill: serde_json::from_value(self.settlement["oldKill"].clone()).unwrap(),
             live_session_ids: serde_json::from_value(self.settlement["liveSessionIds"].clone())
                 .unwrap(),
         };

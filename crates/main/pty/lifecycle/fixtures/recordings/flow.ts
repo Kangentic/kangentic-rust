@@ -228,7 +228,7 @@ const failure = (message: string, more: Partial<Failure> & { previousScrollback?
 
 const ssh = { kind: 'ssh', hostId: 'host-a', home: '/home/dev', shellName: 'zsh', localHome: '/mirror', roots: [{ local: '/project', host: '/srv/api' }], linuxCliPath: 'claude' };
 export const remote = { ...outputs, cliTarget: ssh, remote: { hostId: 'host-a', cwd: '/srv/api', shellName: 'zsh' }, env: { AGENT_HOME: '/accounts/2' }, agentName: 'claude' };
-const refusedLive = failure('refused: a live PTY', { code: 'SPAWN_REFUSED_LIVE', previousScrollback: 'kept' });
+export const refusedLive = failure('refused: a live PTY', { code: 'SPAWN_REFUSED_LIVE', previousScrollback: 'kept' });
 const farRow: Seed = { ...older, id: 'session-000c' };
 const deepRoots = [{ local: '/project', host: `/srv/${'x'.repeat(1_000)}` }];
 

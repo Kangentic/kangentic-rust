@@ -8,6 +8,8 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::protocol::messages::SPAWN_REFUSED_LIVE_CODE;
 
+use crate::remote_sessions::LetGoTerminal;
+
 /// An error of the terminal host or of an SSH host, with what the code that waited for it knows of it.
 ///
 /// The original looks each of these up by the error object. Here they travel with the error.
@@ -77,8 +79,60 @@ pub trait TimeoutFacts {
 pub struct LiveRefusal {
     pub outcome: LiveRefusalOutcome,
     pub ran_for_ms: i64,
+    /// Set when a terminal this app had let go of was alive beside the start.
+    pub old_kill: Option<OldKill>,
     /// The task's terminals the host still had when it was last asked. `None` when it never answered.
     pub live_session_ids: Option<Vec<String>>,
+}
+
+/// What had been sent to a terminal that was let go of when a start was refused beside it, and how long before. It tells
+/// one that nothing ever ended from one whose kill was lost or not enough.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum OldKill {
+    #[serde(rename = "none")]
+    Never,
+    #[serde(rename = "parked")]
+    Parked,
+    #[serde(rename = "under_5s")]
+    Under5Seconds,
+    #[serde(rename = "under_1m")]
+    Under1Minute,
+    #[serde(rename = "under_10m")]
+    Under10Minutes,
+    #[serde(rename = "over_10m")]
+    Over10Minutes,
+}
+
+impl OldKill {
+    /// `oldKillOf(terminal, nowMs)`
+    #[must_use]
+    pub fn of(terminal: LetGoTerminal, now_ms: i64) -> Self {
+        let Some(sent_at_ms) = terminal.kill_sent_at_ms.filter(|_| !terminal.parked) else {
+            return if terminal.parked {
+                Self::Parked
+            } else {
+                Self::Never
+            };
+        };
+        match now_ms.saturating_sub(sent_at_ms) {
+            ..5_000 => Self::Under5Seconds,
+            5_000..60_000 => Self::Under1Minute,
+            60_000..600_000 => Self::Under10Minutes,
+            600_000.. => Self::Over10Minutes,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Never => "none",
+            Self::Parked => "parked",
+            Self::Under5Seconds => "under_5s",
+            Self::Under1Minute => "under_1m",
+            Self::Under10Minutes => "under_10m",
+            Self::Over10Minutes => "over_10m",
+        }
+    }
 }
 
 /// `LiveRefusalOutcome`
@@ -88,6 +142,10 @@ pub enum LiveRefusalOutcome {
     Cleared,
     ClearedByWait,
     EndedUnowned,
+    /// A terminal that was let go of outlived its time to exit and was ended.
+    EndedLetGo,
+    /// The same, and it was still alive afterwards.
+    LetGoOutlived,
     PendingTakeBack,
     StillLive,
     HangupFailed,
@@ -104,6 +162,8 @@ impl LiveRefusalOutcome {
             Self::Cleared => "cleared",
             Self::ClearedByWait => "cleared_by_wait",
             Self::EndedUnowned => "ended_unowned",
+            Self::EndedLetGo => "ended_let_go",
+            Self::LetGoOutlived => "let_go_outlived",
             Self::PendingTakeBack => "pending_take_back",
             Self::StillLive => "still_live",
             Self::HangupFailed => "hangup_failed",
@@ -119,7 +179,7 @@ impl LiveRefusalOutcome {
     pub const fn is_cleared(self) -> bool {
         matches!(
             self,
-            Self::Cleared | Self::ClearedByWait | Self::EndedUnowned
+            Self::Cleared | Self::ClearedByWait | Self::EndedUnowned | Self::EndedLetGo
         )
     }
 }

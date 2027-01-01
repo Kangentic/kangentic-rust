@@ -21,7 +21,7 @@ use crate::Platform;
 use crate::launch_reports::{FailureReports, LaunchPlace, LaunchReports};
 use crate::session_row::SessionRow;
 use crate::spawn::start_error::{
-    HostRequestCause, LiveRefusal, LiveRefusalOutcome, StartError, TimeoutFacts,
+    HostRequestCause, LiveRefusal, LiveRefusalOutcome, OldKill, StartError, TimeoutFacts,
 };
 
 /// `Failure` of the recordings.
@@ -41,6 +41,7 @@ pub struct Failure {
 struct RecordedRefusal {
     outcome: LiveRefusalOutcome,
     ran_for_ms: i64,
+    old_kill: Option<OldKill>,
 }
 
 impl Failure {
@@ -58,6 +59,7 @@ impl Failure {
             live_refusal: self.live_refusal.as_ref().map(|refusal| LiveRefusal {
                 outcome: refusal.outcome,
                 ran_for_ms: refusal.ran_for_ms,
+                old_kill: refusal.old_kill,
                 live_session_ids: None,
             }),
             ..self.error().into()

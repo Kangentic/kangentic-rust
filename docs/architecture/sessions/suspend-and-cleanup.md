@@ -119,6 +119,10 @@ the task index entry, and every per-session map entry keyed on the id (`remove_s
   `session_usage` entry filled a context bar under a black terminal. A removal and a status change
   cannot share one message.
 
+For a terminal on an SSH host that has not exited yet, `remove` leaves the host's session in place and
+the terminal's exit drops it, so a kill still inside its grace reaches the host. A quit before that exit
+leaves a dead entry there until the host's program restarts.
+
 The page also refuses to show a session for a task in a `todo`-role lane, whatever row the store
 holds (`lane_holds_session` and the lane-aware `task_detail_surface_for` in
 `crates/renderer/utils/board/src/board/task_progress.rs`; `use_task_session_state` resolves such a task's

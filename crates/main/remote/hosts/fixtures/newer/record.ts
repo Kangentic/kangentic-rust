@@ -1,7 +1,9 @@
-// What the desktop app at 62d359c82 does, which is newer than 0.74.0. Record it with `--original <clone>`.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import { takeAwayDisk } from '../empty-disk';
+import { hostAccessNewer } from '../host-access';
 import { adopters } from '../rejoin';
+import { routingNewer } from '../routing';
 
 takeAwayDisk();
 
-export default adopters;
+export default { ...adopters, ...routingNewer, ...hostAccessNewer };
