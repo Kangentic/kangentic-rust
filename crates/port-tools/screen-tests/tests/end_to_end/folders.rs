@@ -170,7 +170,7 @@ pub fn git(folder: &Path, arguments: &[&str]) -> String {
     String::from_utf8_lossy(&done.stdout).into_owned()
 }
 
-/// The port opens only a project inside `test-projects` of its data folder (`crates/main/run-guard`), and a test makes its own in
+/// The port opens only a project inside `test-projects` of its data folder (`crates/shared/run-guard`), and a test makes its own in
 /// `tests/.tmp`. So the folder moves in there, and a link stays where it was. Only a folder of the tests is ever moved.
 pub fn put_inside_test_projects(folder: &Path, data: &Path) {
     let is_folder = fs::symlink_metadata(folder).is_ok_and(|about| about.is_dir());

@@ -26,7 +26,7 @@ commands and a certificate that nobody trusts. The accounts themselves first wor
 
 ## Before the first one
 
-1. **Take out both limits of the port.** `crates/main/run-guard` keeps the app away from the data and the projects of its users, so a released app would
+1. **Take out both limits of the port.** `crates/shared/run-guard` keeps the app away from the data and the projects of its users, so a released app would
    refuse to start. A maintainer decides that. The workflow refuses to build while the limits are in.
 2. **Take the tag out of the triggers of `release.yml`.** Publishing a draft makes its tag, and that workflow builds the Electron app for each new tag `v*`.
 3. **Set what is missing.** The secrets of the Electron app's release are used as they are: `APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`,

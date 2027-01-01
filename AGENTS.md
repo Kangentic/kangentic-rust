@@ -121,17 +121,18 @@ crates/             # The app
   main/             # What runs behind the window, one folder for each subsystem
     core/           #   connects the parts and answers the page
     program/        #   what each process knows of itself: data folder, kind of build
-    run-guard/      #   keeps the app off live data and off programs it did not start
     agent/          #   starting and watching agents, one crate for each in adapters/, the MCP server
     pty/            #   terminals and sessions
     activity-engine/  transition-engine/  automations/  workflows/   # busy or waiting, a move, what a column does
     db/  config/  git/  ipc/       # tables, settings and board file, worktrees, the handlers of the messages
     browser/  remote/  retrieval/  transcription/  mobile-bridge/  boards/  pr/  artifacts/ ...
-  renderer/         # The screens: kit/ (look, icons), components/, stores/, hooks/, utils/, window-manager/
+  renderer/         # The screens: kit/ (look, icons), components/, stores/, hooks/, utils/, window-manager/,
+                    #   and artifact-page/, the page of a saved canvas
   shared/           # What core and page both use: types/, domain/, content/, i18n/ and the links between them
+    window-api/     #   the table of all messages
+    run-guard/      #   keeps the app off live data and off programs it did not start
   libraries/        # What stands in for a JavaScript library. None knows anything of the app
   protocol/         # What phone and desktop say to each other
-  artifact-viewer/  # The page of a saved canvas, and the table of all messages
   devtools/         # The inspection server, in development builds only
   port-tools/       # What tests, measures and checks. None of it ships
 src/                # The Electron app of 0.74.0, unchanged, to compare with
