@@ -4,8 +4,8 @@
 //   drive   crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
 //   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's. Then once more with
 //           "graphics acceleration" off in the settings
-//   starts  crates/app/drive-starts.mjs: a second start, a core that is killed under an open window, a broken database and a data
-//           folder that cannot be used
+//   starts  crates/app/drive-starts.mjs: a second start, a core that is killed under an open window, what the page keeps by itself, a
+//           broken database and a data folder that cannot be used
 //   installed  crates/app/drive-installed.mjs: the program of the deb that `port-box.mjs package` made of this commit, with an agent
 //   agent   crates/app/drive-agent-page.mjs: a mock agent that runs beside a real page, and what is sent to it from there
 //   system  window-system.mjs: the title bar, the edges, the menu, files, the microphone, a picture of the page, and movement

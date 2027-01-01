@@ -12,8 +12,8 @@
  *
  * On Linux, in the container (`node scripts/port-box.mjs window starts`), because this ends a process and asks for the
  * keyboard: a second start brings no second window, and a core that is killed under an open window comes back under it, with
- * what was typed still there. A list of the projects that is broken asks before there is a board and is left as it is, and a
- * data folder that cannot be used is named.
+ * what was typed still there. The next window has what the page kept by itself. A list of the projects that is broken asks
+ * before there is a board and is left as it is, and a data folder that cannot be used is named.
  *
  * It runs on a new data folder of its own.
  */
@@ -145,6 +145,20 @@ async function aProgramThatClosesAllClosesIt() {
   say('a close message to every window closed the app');
 }
 
+/** The browser writes it into its folder when it ends, and another one reads it there. */
+async function theNextWindowHasWhatThePageKept() {
+  app = await openWindow({ program, env });
+  const first = app.pid;
+  await app.page.evaluate(() => localStorage.setItem('drive-starts', 'kept'));
+  await app.close();
+  app = await openWindow({ program, env });
+  assert.notEqual(app.pid, first);
+  assert.equal(await app.page.evaluate(() => localStorage.getItem('drive-starts')), 'kept');
+  await app.close();
+  app = null;
+  say('the next window has what the page kept by itself');
+}
+
 async function aSecondStartOpensNoWindow() {
   const windows = () => processesOf(fs.realpathSync(program), (words) => words[0]?.startsWith('--')).map(({ pid }) => pid);
   const before = windows();
@@ -269,6 +283,7 @@ try {
     await aCoreThatDiesComesBack();
     await app.close();
     app = null;
+    await theNextWindowHasWhatThePageKept();
     await aBrokenListOfProjectsAsks();
     await aFolderThatCannotBeUsedIsNamed();
   } else {
