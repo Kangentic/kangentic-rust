@@ -11,6 +11,8 @@ mod asks;
 mod client;
 #[cfg(target_os = "linux")]
 mod driven;
+#[cfg(windows)]
+mod ground;
 #[cfg(target_os = "macos")]
 pub(crate) mod in_app;
 mod own;

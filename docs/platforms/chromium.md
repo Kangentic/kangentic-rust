@@ -14,6 +14,7 @@ sources:
   - resource: crates/main/browser/chromium/src/app_side/window/win32/picture.rs
   - resource: crates/main/browser/chromium/src/compile_ahead.rs
   - resource: crates/main/browser/chromium/src/helper.rs
+  - resource: crates/main/browser/chromium/src/helper/ground.rs
   - resource: crates/main/browser/chromium/src/helper/own.rs
   - resource: crates/main/browser/chromium/src/helper/page.rs
   - resource: crates/main/browser/chromium/src/helper/driven.rs
@@ -55,6 +56,9 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
 - **The app's page has the first profile,** `Default` in the folder `panes` of the data folder. Chromium makes that one at each start whether it is used or not, and a
   second one would make the start longer. No Browser pane has it, and it keeps no cookies. In a preview the page has the profile `kng-app`, which keeps them, because the server of the preview learns
   from one which build the page runs. Cleaning up the jars of a project leaves both alone.
+- **The page's color before its first picture.** Windows shows the app's window before the page has a picture, and Chromium fills the page's window with white until then. So
+  `helper/ground.rs` paints the color of the page over that white (Windows). On a slow computer without a graphics card the white is still seen for a moment now and then: in 3 of 64
+  starts on GitHub, before in 21.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
 
 ## What is compiled before the page asks for it

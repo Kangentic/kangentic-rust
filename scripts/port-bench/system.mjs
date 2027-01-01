@@ -39,6 +39,10 @@ export const MOVE_ONLY_IN_DEPTH = 0x0001 | 0x0002 | 0x0010;
 export const KEEP_ITS_DEPTH = 0x0004 | 0x0010;
 
 const WM_CLOSE = 0x0010;
+/** `RedrawWindow`: all of the window, and before the call comes back. */
+const ALL_AT_ONCE = 0x0101;
+/** `GetPixel` for a place that cannot be read. */
+const NO_COLOR = 0xffffffff;
 export const SHOW_WITHOUT_FOCUS = 4;
 const WITH_ITS_WEB_PAGE = 2;
 const isLinux = process.platform === 'linux';
@@ -80,6 +84,8 @@ function api() {
     paintWindow: user32.func('int PrintWindow(intptr_t, intptr_t, uint32_t)'),
     screenContext: user32.func('intptr_t GetDC(intptr_t)'),
     releaseContext: user32.func('int ReleaseDC(intptr_t, intptr_t)'),
+    paintAgain: user32.func('int RedrawWindow(intptr_t, intptr_t, intptr_t, uint32_t)'),
+    colorAt: gdi32.func('uint32_t GetPixel(intptr_t, int, int)'),
     deviceCapability: gdi32.func('int GetDeviceCaps(intptr_t, int)'),
     pictureContext: gdi32.func('intptr_t CreateCompatibleDC(intptr_t)'),
     deleteContext: gdi32.func('int DeleteDC(intptr_t)'),
@@ -464,6 +470,25 @@ function headerOf(width, height) {
   header.writeUInt16LE(1, 12);
   header.writeUInt16LE(32, 14);
   return header;
+}
+
+/**
+ * The red, green and blue that our window has below its page, after Windows had the page's window painted again. The browser's own
+ * picture covers them, so a person sees them only before there is one.
+ */
+export function colorBelowPage(window) {
+  const { nextOfClass, paintAgain, screenContext, releaseContext, colorAt } = api();
+  let page = window;
+  for (const className of ['AppChromiumPane', 'CefBrowserWindow', 'Chrome_WidgetWin_1']) {
+    page = nextOfClass(page, 0, className, 0);
+    if (Number(page) === 0) throw new Error(`the window has no ${className}`);
+  }
+  paintAgain(page, 0, 0, ALL_AT_ONCE);
+  const context = screenContext(page);
+  const color = colorAt(context, 200, 200);
+  releaseContext(page, context);
+  if (color === NO_COLOR) throw new Error('the color below the page cannot be read');
+  return [color & 0xff, (color >> 8) & 0xff, (color >> 16) & 0xff];
 }
 
 /** What a window shows, also behind others: its pixels in rows from the top, each as blue, green, red and one that says nothing. */

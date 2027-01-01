@@ -726,6 +726,10 @@ fn ready(pane: PaneId) {
     let early = with(pane, |page| std::mem::take(&mut page.early));
     if let Some(host) = host(pane) {
         system::made(host.window_handle());
+        #[cfg(windows)]
+        if let Some(color) = with(pane, |page| page.own.as_ref()?.background).flatten() {
+            system::give_ground(host.window_handle(), color);
+        }
         #[cfg(target_os = "linux")]
         if is_own(pane) {
             system::watch_around(host.window_handle());

@@ -96,7 +96,7 @@ mod windows_system {
         WS_THICKFRAME,
     };
 
-    use super::super::{on_ui, page};
+    use super::super::{ground, on_ui, page};
     use crate::link::PaneId;
 
     pub(crate) const SWITCHES: [(&str, &str); 0] = [];
@@ -161,6 +161,14 @@ mod windows_system {
                 // The page then keeps the size of the screen until its next change of size.
                 let _ = SetWindowPos(page, None, 0, 0, inside.right, inside.bottom, flags);
             }
+        }
+    }
+
+    /// The color of the page's own window until the page has a picture.
+    pub(crate) fn give_ground(window: sys::cef_window_handle_t, color: [u8; 3]) {
+        // SAFETY: the call only reads, and takes any window.
+        if let Ok(page) = unsafe { GetWindow(native(window), GW_CHILD) } {
+            ground::give(page, color);
         }
     }
 
