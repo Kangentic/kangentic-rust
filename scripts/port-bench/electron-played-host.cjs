@@ -18,7 +18,9 @@ utilityProcess.fork = function forkPlayed(file, ...rest) {
 };
 
 const noTerminals = { spawn: () => { throw new Error('the played terminal host is gone, and no real terminal starts in its place'); } };
+/** `require` asks for the name, and `import()` for the file that the name leads to. */
+const isNodePty = (request) => request === 'node-pty' || /[\\/]node-pty[\\/]lib[\\/]index\.js$/.test(request);
 const load = Module._load;
 Module._load = function loadNoTerminals(request, ...rest) {
-  return request === 'node-pty' ? noTerminals : load.call(this, request, ...rest);
+  return isNodePty(request) ? noTerminals : load.call(this, request, ...rest);
 };

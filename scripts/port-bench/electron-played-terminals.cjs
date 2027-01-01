@@ -220,9 +220,11 @@ const played = {
     return terminal;
   },
 };
+/** `require` asks for the name, and `import()` for the file that the name leads to. */
+const isNodePty = (request) => request === 'node-pty' || /[\\/]node-pty[\\/]lib[\\/]index\.js$/.test(request);
 const load = Module._load;
 Module._load = function loadPlayed(request, ...rest) {
-  return request === 'node-pty' ? played : load.call(this, request, ...rest);
+  return isNodePty(request) ? played : load.call(this, request, ...rest);
 };
 
 require(process.env.PORT_BENCH_TERMINAL_HOST);
