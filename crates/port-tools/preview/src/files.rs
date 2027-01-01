@@ -14,7 +14,7 @@ use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 
-use crate::held_file::HeldFile;
+use kangentic_run_guard::held_file::HeldFile;
 
 /// How a preview ended. It lies outside the worktree, so it outlives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,7 +44,7 @@ impl Files {
         Self::with_temp(worktree, port, &temp())
     }
 
-    pub(super) fn with_temp(worktree: &Path, port: u16, temp: &Path) -> Self {
+    pub fn with_temp(worktree: &Path, port: u16, temp: &Path) -> Self {
         Self {
             inside: inside(worktree),
             outside: shared_folder(temp),
@@ -215,7 +215,6 @@ impl Files {
 }
 
 /// The state of the preview whose app asks for a restart through this file.
-#[cfg(any(test, feature = "devtools"))]
 pub fn state_beside(restart_file: &str) -> Option<PathBuf> {
     let file = Path::new(restart_file);
     let port = file

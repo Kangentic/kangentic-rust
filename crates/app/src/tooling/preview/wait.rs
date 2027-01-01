@@ -6,8 +6,8 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::files::{Files, is_alive, running_previews};
 use crate::error::AppError;
+use kangentic_preview::files::{Files, is_alive, running_previews};
 
 /// The preview may have been started just now.
 const ATTACH: Duration = Duration::from_secs(5);

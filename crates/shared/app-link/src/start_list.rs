@@ -364,12 +364,12 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "Git, Cargo, the server of the page and its styles, which only the preview command runs",
     ),
     (
-        "app/src/tooling/preview/follow.rs",
+        "port-tools/preview/src/follow.rs",
         1,
         "the wait for Ctrl+C, in the command that stays in the terminal beside the app",
     ),
     (
-        "app/src/tooling/preview/front.rs",
+        "port-tools/preview/src/front.rs",
         4,
         "the server that a preview's window takes its page from, in the same command",
     ),

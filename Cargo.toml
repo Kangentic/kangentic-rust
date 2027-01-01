@@ -208,6 +208,7 @@ kangentic-pixelmatch = { path = "crates/libraries/pixelmatch" }
 kangentic-pop-out = { path = "crates/main/pop-out" }
 kangentic-port-fixtures = { path = "crates/port-tools/port-fixtures" }
 kangentic-pr = { path = "crates/main/pr" }
+kangentic-preview = { path = "crates/port-tools/preview" }
 kangentic-program = { path = "crates/main/program" }
 kangentic-protocol = { path = "crates/protocol" }
 kangentic-pty-host = { path = "crates/main/pty/host" }

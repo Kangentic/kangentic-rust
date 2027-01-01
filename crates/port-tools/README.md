@@ -8,6 +8,6 @@ Nobody installs any of this.
 - `port-fixtures` and `quiet-sessions` are helpers that the tests of other crates use.
 - `library-features` keeps one set of features for the libraries that most crates need, so that Cargo compiles each only once.
 - `demo-page` is the page of the web demo, `spec-page` the one that the screen tests play, and `box-window` stands in for the window in the container.
-- `speed-kit`, `speed-pages` and `page-counters` measure, `page-patch` makes live updates small, and `symbols` turns the addresses of a crash into names.
+- `speed-kit`, `speed-pages` and `page-counters` measure, `page-patch` makes live updates small, `preview` is what a preview knows and serves, and `symbols` turns the addresses of a crash into names.
 
 More: [Working on the Rust app](../../docs/contributing/rust-app.md#tests).

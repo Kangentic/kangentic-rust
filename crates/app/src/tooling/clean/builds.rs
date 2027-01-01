@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 
 use super::units::{entries, useless};
 use super::{Freed, is_older};
-use crate::held_file::HeldFile;
+use kangentic_run_guard::held_file::HeldFile;
 
 /// Something else may still have an eye on what is younger: a person, or a test that runs from it.
 const SETTLED: Duration = Duration::from_secs(40 * 60);

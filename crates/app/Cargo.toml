@@ -102,10 +102,6 @@ arboard = { version = "3.7", default-features = false, features = ["image-data"]
 base64.workspace = true
 futures-util.workspace = true
 global-hotkey = "0.11"
-# Serves the page of a preview (`preview/front.rs`). They are those of Tauri and of the tools' server.
-http-body-util.workspace = true
-hyper.workspace = true
-hyper-util.workspace = true
 image.workspace = true
 jiff.workspace = true
 kangentic-agent-bridge.workspace = true
@@ -119,6 +115,7 @@ kangentic-core.workspace = true
 kangentic-crash-reports.workspace = true
 kangentic-diagnostics.workspace = true
 kangentic-page-patch.workspace = true
+kangentic-preview.workspace = true
 kangentic-program.workspace = true
 kangentic-pty-host.workspace = true
 kangentic-pty-screen-grid.workspace = true
@@ -133,14 +130,11 @@ opener = { version = "0.9", features = ["reveal"] }
 # The handle of a window, as the system has it, for the panes in it.
 raw-window-handle.workspace = true
 rfd = "0.18"
-sha1.workspace = true
 sha2.workspace = true
 sysinfo.workspace = true
 tauri.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-tungstenite.workspace = true
-tokio-util.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 

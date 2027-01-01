@@ -190,7 +190,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::tooling::preview::files::is_alive;
+    use kangentic_preview::files::is_alive;
 
     /// A program that waits, and has started another one that waits. It says the number of that one.
     fn program_that_waits() -> Command {

@@ -57,8 +57,6 @@ fn main() {
 mod command;
 #[cfg(not(target_family = "wasm"))]
 mod error;
-#[cfg(not(target_family = "wasm"))]
-mod held_file;
 #[cfg(test)]
 #[path = "../tests/rules.rs"]
 mod rules;

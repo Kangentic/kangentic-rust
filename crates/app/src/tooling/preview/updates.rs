@@ -9,13 +9,13 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::core_updates::{Build, CoreUpdates, Found};
-use super::files::{Files, now_iso};
 use super::kept_page::READ_AT_THE_START;
 use super::page_builder::{InPage, PageBuilder, Pages, words_since};
-use super::parts::{RunBy, run_by, shows_in_page};
 use super::saves::Saves;
-use super::state::{Report, Screen, State};
 use crate::error::AppError;
+use kangentic_preview::files::{Files, now_iso};
+use kangentic_preview::parts::{RunBy, run_by, shows_in_page};
+use kangentic_preview::state::{Report, Screen, State};
 
 /// How long the system may take to tell of a save. Whoever asks for the state has saved just before.
 const TOLD_WITHIN: Duration = Duration::from_millis(400);
@@ -579,8 +579,8 @@ mod tests {
     use kangentic_core::build_of;
 
     use super::*;
-    use crate::tooling::preview::front::Heard;
     use crate::tooling::preview::saves::{SETTLES, TOLD_LATE};
+    use kangentic_preview::front::Heard;
 
     /// A page and its builder, as a test says they are.
     #[derive(Default)]

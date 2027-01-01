@@ -25,7 +25,6 @@ use super::agents::{give, write_mock_agent};
 use super::children::{Builder, Pace};
 use super::core_updates::{Build, CoreUpdates};
 use super::data;
-use super::files::{Files, now_iso};
 use super::kept_page::{Found, MadeFrom, START};
 use super::kept_program;
 use super::launcher::watch_with;
@@ -40,6 +39,7 @@ use crate::error::AppError;
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 use crate::tooling::live::{self, FOLDER, Tools, plain, say_to, viewer_build};
+use kangentic_preview::files::{Files, now_iso};
 
 /// The app of the task gives a preview 1500 ms to say that it heard the stop.
 const LOOK_FOR_STOP: Duration = Duration::from_millis(250);

@@ -9,9 +9,9 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::files::{Files, Running, is_alive, running_previews};
-use super::state::{Report, State};
 use crate::error::AppError;
+use kangentic_preview::files::{Files, Running, is_alive, running_previews};
+use kangentic_preview::state::{Report, State};
 
 const LOOK_AGAIN: Duration = Duration::from_millis(50);
 /// A supervisor that runs answers within a second. It can be at the end of a page, which takes some.

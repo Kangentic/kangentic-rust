@@ -5017,9 +5017,6 @@ dependencies = [
  "futures-util",
  "global-hotkey",
  "gtk",
- "http-body-util",
- "hyper",
- "hyper-util",
  "image",
  "indexmap",
  "jiff",
@@ -5045,6 +5042,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-library-features",
  "kangentic-page-patch",
+ "kangentic-preview",
  "kangentic-program",
  "kangentic-pty-host",
  "kangentic-pty-screen-grid",
@@ -5100,7 +5098,6 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
- "sha1 0.11.0",
  "sha2",
  "sysinfo",
  "tauri",
@@ -5108,8 +5105,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
- "tokio-tungstenite 0.30.0",
- "tokio-util",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -7071,6 +7066,31 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "kangentic-preview"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "jiff",
+ "kangentic-agent-claude",
+ "kangentic-agent-common",
+ "kangentic-library-features",
+ "kangentic-run-guard",
+ "kangentic-shared-domain",
+ "notify",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "tauri",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tokio-util",
 ]
 
 [[package]]

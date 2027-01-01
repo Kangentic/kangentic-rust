@@ -6,7 +6,7 @@
 //!
 //! - The launcher (`launcher.rs`) starts a preview and returns. `--stop`, `--wait`, `--status`
 //!   and `--restart` are launchers too.
-//! - The supervisor (`supervisor.rs`) runs until the preview ends. It serves the page (`front.rs`), has its builder, the
+//! - The supervisor (`supervisor.rs`) runs until the preview ends. It serves the page (`front.rs` of `crates/port-tools/preview`), has its builder, the
 //!   styles and the window as its children, knows whether the last save is on the screen (`updates.rs`), and takes the data
 //!   away.
 //! - The sweeper deletes the data once the preview has ended, because that takes a minute on a busy computer, and the app
@@ -22,23 +22,16 @@
 mod agents;
 mod ask;
 mod children;
-mod code;
 mod core_updates;
 mod data;
-mod files;
-mod follow;
-mod front;
 mod kept_page;
 mod kept_program;
 mod launcher;
-mod markup;
 mod options;
 mod page_builder;
-mod parts;
 mod saves;
 mod shelf;
 mod stale;
-mod state;
 mod stop;
 mod supervisor;
 mod together;
@@ -49,11 +42,12 @@ mod window;
 use std::process::ExitCode;
 
 pub use kangentic_core::PreviewAgents;
+#[cfg(feature = "devtools")]
+use kangentic_preview::{files, state};
 use kangentic_program::ProgramError;
 
 pub use self::core_updates::named_in;
 pub use self::data::{SWEEPER, TRASH};
-pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
 pub use self::kept_page::{Kept as KeptPages, is_code};
 pub use self::launcher::SUPERVISOR;
 pub use self::options::{
@@ -64,6 +58,7 @@ pub use self::window::{
     EPHEMERAL_ARGUMENT, OPEN_ELSEWHERE, OfTheCore, WINDOW, hear_the_supervisor, show_minimized,
     task_of_window, task_title_argument,
 };
+pub use kangentic_preview::files::{is_alive, shared_folder, turn_to_start_if_free};
 
 use crate::error::AppError;
 use crate::place::{Place, checkout_around};
