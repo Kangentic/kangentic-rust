@@ -21,6 +21,7 @@ use super::looks;
 use crate::manager::{CommandSettings, EndCommandTerminal, SessionManager, TaskOfReap, TaskStop};
 use crate::registry::SuspendedPlaceholderInput;
 use crate::testing::outside::Step;
+use crate::typing::TypingSessions;
 
 /// What a call gave.
 pub enum Reply {
@@ -239,7 +240,8 @@ pub fn call(
             nothing(manager.write(text(1), text(2), origin))
         }
         "writeRaw" => nothing(manager.write_raw(text(1), text(2))),
-        "noteSentText" => nothing(manager.note_sent_text(text(1), text(2))),
+        // Through the trait, as the paste engine tells it. A name alone takes the manager's own method.
+        "noteSentText" => nothing(TypingSessions::note_sent_text(&**manager, text(1), text(2))),
         "drain" => later(manager.drain(text(1))),
         "markUserInput" if flag(2, "messageSent") => nothing(manager.mark_user_message(text(1))),
         "markUserInput" => nothing(manager.mark_user_input(text(1))),
