@@ -7,8 +7,8 @@
 #   install.sh play deb|rpm    without a network: installs it again, drives its window and its panes, and takes it away
 #   install.sh move deb|rpm    without a network, for `port-box.mjs moves`: installs the app of Electron in /box/in/old, which then updates
 #                              itself to the package as it does at a person, and takes that away
-#   install.sh update deb|rpm  without a network, for the same: installs the version of /box/in/before, which then updates itself to the
-#                              package, and takes that away
+#   install.sh update deb|rpm  without a network, for the same: installs the version of /box/in/before, which then updates itself in the home
+#                              folder, and takes it away. Then once more with a deb that needs a newer package, so that the system installs it
 set -euo pipefail
 
 what=$1 kind=$2
@@ -102,12 +102,12 @@ if [ "$what" = fetch ]; then
     apt-get remove -y -qq "$name" > /dev/null
     check_gone
     apt-get install -y -qq --no-install-recommends \
-      ca-certificates curl git xz-utils procps xvfb xauth dbus openbox x11-utils xdotool > /dev/null
+      binutils ca-certificates curl git xz-utils procps xvfb xauth dbus openbox x11-utils xdotool > /dev/null
   else
     dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
     check_gone
     dnf install -y -q --setopt=install_weak_deps=False \
-      ca-certificates curl git xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
+      binutils ca-certificates curl git xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
       xwininfo xdotool > /dev/null
   fi
   if [ -n "$old" ]; then
@@ -176,32 +176,83 @@ DRIVE
     bash /tmp/drive.sh "$@"
 }
 
-if [ "$what" = update ]; then
-  before=$(find /box/in/before -name "*.$kind")
-  [ -f "$before" ] || fail "there is not one package of the version before: $before"
-  from=$(version_of "$before") to=$(version_of "$package")
-  [ "$from" != "$to" ] || fail "both packages have the version $to, and nobody updates to the one that is there"
-  answer_passwords
-  forget_sources
-  feed=$(cd /box/in/checkout && node --input-type=module -e "import { FEED_PORT } from './scripts/port-old-app.mjs'; console.log(FEED_PORT);")
+# The deb of /box/in once more as `$2`, with these members in its manifest. Each system takes it as it takes the first one.
+repack() {
+  local tree manifest
+  tree=$(mktemp -d /box/work/repack-XXXXXX)
+  mkdir -p "$(dirname "$2")" "$tree/files"
+  (cd "$tree" && ar x "$deb")
+  tar --extract --xz --preserve-permissions --same-owner --file "$tree/data.tar.xz" --directory "$tree/files"
+  manifest=$(find "$tree/files" -path '*/resources/linux-base.json')
+  [ -f "$manifest" ] || fail "the deb has not one manifest: $manifest"
+  node -e '
+    const [file, members] = process.argv.slice(1);
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), ...JSON.parse(members) }));
+  ' "$manifest" "$1"
+  tar --create --numeric-owner --directory "$tree/files" . | xz -0 --threads=0 > "$tree/data.tar.xz"
+  (cd "$tree" && ar rc "$2" debian-binary control.tar.* data.tar.xz)
+  rm -rf "$tree"
+}
+
+# The package of the version before, which looks for updates on this computer.
+install_before() {
   if [ "$kind" = deb ]; then dpkg --install "$before" > /dev/null; else rpm --install --nosignature "$before"; fi
   find_folder
   [ ! -e "$folder/app-update.yml" ] || fail 'the package says where its updates are, and a package of the port never does'
   [ "$(cat "$folder/package-type")" = "$kind" ] || fail "the package says that it is $(cat "$folder/package-type")"
   printf 'provider: generic\nurl: http://127.0.0.1:%s/\nupdaterCacheDirName: %s-updater\n' "$feed" "$name" > "$folder/app-update.yml"
-  status=0
-  on_a_desktop scripts/port-box/update.mjs "$program" "$from" "$to" || status=$?
+}
+
+# One way of `update.mjs`, and how often it asked for a password.
+updates() {
+  local status=0 way=$1 passwords=$2
+  shift 2
+  : > /box/work/asked.txt
+  on_a_desktop scripts/port-box/update.mjs "$way" "$program" "$from" "$to" "$@" || status=$?
   say "what asked for a password: $(cat /box/work/asked.txt)"
   [ "$status" = 0 ] || fail "the update ended with $status"
-  [ "$(version_of_installed)" = "$to" ] || fail "the system has $(version_of_installed), and not $to"
-  [ "$(wc -l < /box/work/asked.txt)" = 1 ] || fail 'it did not ask for the password once'
-  find_folder
-  check_sandbox
-  say "$from updated itself to $to"
-  rm "$folder/app-update.yml"
+  [ "$(wc -l < /box/work/asked.txt)" = "$passwords" ] || fail "it did not ask for the password $passwords times"
+}
+
+take_away() {
+  rm -f "$folder/app-update.yml"
   files > /tmp/files.txt
   if [ "$kind" = deb ]; then dpkg --remove "$name" > /dev/null; else rpm --erase "$name"; fi
   check_gone
+}
+
+if [ "$what" = update ]; then
+  before=$(find /box/in/before -name "*.$kind")
+  [ -f "$before" ] || fail "there is not one package of the version before: $before"
+  from=$(version_of "$before") to=$(version_of "$package")
+  [ "$from" != "$to" ] || fail "both packages have the version $to, and nobody updates to the one that is there"
+  deb=$(find /box/in -maxdepth 1 -name '*.deb')
+  [ -f "$deb" ] || fail "there is not one deb, which every system unpacks in the home folder: $deb"
+  later=${to%.*}.$((${to##*.} + 1))
+  repack "{\"version\":\"$later\"}" "/box/work/later/$(basename "${deb/$to/$later}")"
+  repack '{"revision":99}' "/box/work/needs-package/$(basename "$deb")"
+  if [ "$kind" = rpm ]; then
+    cp "$package" "/box/work/later/$(basename "${package/$to/$later}")"
+    cp "$package" /box/work/needs-package/
+  fi
+  answer_passwords
+  forget_sources
+  feed=$(cd /box/in/checkout && node --input-type=module -e "import { FEED_PORT } from './scripts/port-old-app.mjs'; console.log(FEED_PORT);")
+
+  install_before
+  updates home 0 "$later"
+  [ "$(version_of_installed)" = "$from" ] || fail "the system has $(version_of_installed), and nobody asked it for another"
+  say "$from updated itself in the home folder, and no package changed"
+  take_away
+  rm -rf "/home/dev/.local/share/$name"
+
+  install_before
+  updates system 1
+  [ "$(version_of_installed)" = "$to" ] || fail "the system has $(version_of_installed), and not $to"
+  find_folder
+  check_sandbox
+  say "$from updated itself to $to"
+  take_away
   echo "== $kind: passed"
   exit 0
 fi

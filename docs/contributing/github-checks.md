@@ -194,6 +194,13 @@ own. Ubuntu holds programs back that want to shut their pages in, so the script 
 All three also install this version and let it update itself to the next one. No package of the port says where its updates
 are, so the script writes that file into the installed app, with an address of the computer itself.
 
+On Linux that is `scripts/port-box/update.mjs`, and it goes two ways. First the next version is unpacked in the home folder, where the disk is full at the first try, and nobody may be asked for a
+password. Its window is closed and the installed package is started again, which has to open the version that still runs. Then that version updates itself once more, to
+the same program under a higher number. The second way is a version that says it needs a newer package, so the package manager installs it and asks for the password
+once. An rpm system tries the deb first here too, and loads the rpm at its next start.
+
+The job that builds the Linux packages also runs `node scripts/port-box.mjs refuse`. Ubuntu 20.04 and AlmaLinux 8 are too old for the app, and have to refuse the packages for that reason.
+
 A trial can be of one system: `-f system=linux`, `windows` or `macos`. That takes a third of the computers, so take it while you mend one of them. For users it
 is always all three.
 

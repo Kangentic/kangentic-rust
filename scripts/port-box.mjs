@@ -461,6 +461,9 @@ async function install(docker, systems, { folder, output, isMove }) {
     fs.mkdirSync(checkout, { recursive: true });
     fs.copyFileSync(one, path.join(input, 'in', path.basename(one)));
     if (old) {
+      // Every release has it, and an app in the home folder is unpacked from it on an rpm system too.
+      const deb = packageIn(packages, 'deb', 'Run package first');
+      fs.copyFileSync(deb, path.join(input, 'in', path.basename(deb)));
       const before = packageIn(path.join(output, 'before'), kind, 'Put the packages of an earlier version there');
       for (const [name, file] of [['old', old], ['before', before]]) {
         fs.mkdirSync(path.join(input, 'in', name));
