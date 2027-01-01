@@ -57,6 +57,8 @@ fn main() {
 mod command;
 #[cfg(not(target_family = "wasm"))]
 mod error;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+mod own_hypot;
 #[cfg(test)]
 #[path = "../tests/rules.rs"]
 mod rules;

@@ -402,6 +402,7 @@ mod tests {
         OldestSystem {
             glibc: "2.35".to_owned(),
             glibcxx: None,
+            libraries: [("libc.so.6".to_owned(), "GLIBC_2.35".to_owned())].into(),
         }
     }
 

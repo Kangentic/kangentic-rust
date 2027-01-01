@@ -25,10 +25,10 @@
 //       [--built-screens]                     with the page that lies in this checkout already, as on a computer with ARM
 //   node scripts/port-box.mjs install [deb|rpm|system]
 //                                             installs each of those on plain systems, starts it, takes it away. The systems are
-//                                             ubuntu-22.04, debian-12, ubuntu-24.04 and fedora
+//                                             ubuntu-22.04, debian-12, ubuntu-24.04, almalinux-9 and fedora
 //   node scripts/port-box.mjs refuse [deb|rpm] tries each of those on a system that is too old for it, which has to refuse it
 //   node scripts/port-box.mjs moves [deb|rpm|system]
-//                                             updates an installed app of Electron to those packages, as the old app does it by itself. The
+//                                             on the same systems, almalinux-9 left out: updates an installed app of Electron to those packages, as the old app does it by itself. The
 //                                             old packages of scripts/port-old-app.mjs lie in dist/port-box/old. Then it
 //                                             updates the packages in dist/port-box/before, of an earlier version of this app. A phone
 //                                             connects by the program in dist/port-box/phone
@@ -86,7 +86,7 @@ import { parseShardArgument } from './ui-shard-plan.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package [--built-screens], install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], refuse [deb|rpm], moves [the same], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package [--built-screens], install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|almalinux-9|fedora], refuse [deb|rpm], moves [the same without almalinux-9], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -138,7 +138,8 @@ export function readArguments([what, ...rest]) {
   if ((what === 'shell' || what === 'package') && words.length === 0) return { what, inside: [] };
   if (what === 'image' && words.length === 1) return { what, inside: [], file: words[0] };
   if ((what === 'install' || what === 'moves') && words.length <= 1) {
-    const systems = Object.keys(INSTALL_BASES).filter((system) => words.every((word) => word === system || word === INSTALL_BASES[system].kind));
+    const offered = Object.keys(INSTALL_BASES).filter((system) => what === 'install' || !INSTALL_BASES[system].isInstallOnly);
+    const systems = offered.filter((system) => words.every((word) => word === system || word === INSTALL_BASES[system].kind));
     if (systems.length > 0) return { what, inside: systems };
   }
   const kinds = Object.keys(REFUSED_BASES);

@@ -32,8 +32,9 @@ if [ "$kind" = deb ]; then
   reason="libc6 (>= $oldest)"
 else
   name=$(rpm --query --package --queryformat '%{NAME}' "$package" 2> /dev/null) || fail 'the package cannot be read'
-  oldest=$(rpm --query --package --requires "$package" 2> /dev/null | sed -nE 's/^libc\.so\.6\(GLIBC_([0-9.]+)\)\(64bit\)$/\1/p')
-  reason="libc.so.6(GLIBC_$oldest)"
+  # It asks for each library of glibc by itself.
+  oldest=$(rpm --query --package --requires "$package" 2> /dev/null | sed -nE 's/^.+\(GLIBC_([0-9.]+)\)\(64bit\)$/\1/p' | sort --version-sort | tail -n 1)
+  reason="(GLIBC_$oldest)"
 fi
 [ -n "$oldest" ] || fail 'the package does not say which C library it needs'
 # It refuses before it downloads, so it has to ask for the same.

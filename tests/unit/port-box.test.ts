@@ -241,9 +241,9 @@ describe('the container of port-box', () => {
   });
 
   it('has a system that is too old refuse a package, and tells it what the launcher asks for', () => {
-    const asked = refuseContainer({ kind: 'deb', files: { script: 'script', package: 'app.deb' }, launcher: '2.35' });
+    const asked = refuseContainer({ kind: 'deb', files: { script: 'script', package: 'app.deb' }, launcher: '2.34' });
     const args = createArguments(asked);
-    expect(args.slice(-5)).toEqual(['bash', '/refuse.sh', 'deb', '/package.deb', '2.35']);
+    expect(args.slice(-5)).toEqual(['bash', '/refuse.sh', 'deb', '/package.deb', '2.34']);
     expect(args).not.toContain('--mount');
     expect(asked.takes).toEqual([['script', '/refuse.sh'], ['app.deb', '/package.deb']]);
     for (const { base } of Object.values(REFUSED_BASES)) expect(base).toMatch(/^[a-z]+@sha256:[0-9a-f]{64}$/);
@@ -531,11 +531,12 @@ describe('port-box.mjs', () => {
     expect(readArguments(['tools', 'phone'])).toEqual({ what: 'tools', inside: ['phone'] });
     expect(readArguments(['shell'])).toEqual({ what: 'shell', inside: [] });
     expect(readArguments(['package'])).toEqual({ what: 'package', inside: [] });
-    expect(readArguments(['install'])).toEqual({ what: 'install', inside: ['ubuntu-22.04', 'debian-12', 'ubuntu-24.04', 'fedora'] });
+    expect(readArguments(['install'])).toEqual({ what: 'install', inside: ['ubuntu-22.04', 'debian-12', 'ubuntu-24.04', 'almalinux-9', 'fedora'] });
     expect(readArguments(['install', 'deb']).inside).toEqual(['ubuntu-22.04', 'debian-12', 'ubuntu-24.04']);
-    expect(readArguments(['install', 'rpm']).inside).toEqual(['fedora']);
+    expect(readArguments(['install', 'rpm']).inside).toEqual(['almalinux-9', 'fedora']);
     expect(readArguments(['install', 'debian-12']).inside).toEqual(['debian-12']);
     expect(readArguments(['moves', 'rpm'])).toEqual({ what: 'moves', inside: ['fedora'] });
+    expect(() => readArguments(['moves', 'almalinux-9'])).toThrow('port-box: use');
     expect(readArguments(['image', 'dist/image.tar'])).toEqual({ what: 'image', inside: [], file: 'dist/image.tar' });
     expect(readArguments(['ignored'])).toEqual({ what: 'ignored', inside: [] });
     expect(readArguments(['bench'])).toEqual({ what: 'bench', inside: [], profiles: false });

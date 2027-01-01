@@ -26,7 +26,7 @@ const MINIMUM_DARWIN_MAJOR = 22;
 
 // The oldest glibc the app's Linux programs run on. The deb and the rpm ask for the
 // one their own files need; `node scripts/port-box.mjs refuse` fails on another one here.
-const MINIMUM_GLIBC = '2.35';
+const MINIMUM_GLIBC = '2.34';
 
 // --- Platform detection ---
 
