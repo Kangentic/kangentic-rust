@@ -31,14 +31,14 @@ use wasm_bindgen_futures::spawn_local;
 use crate::pane_messages::{ExpectPane, PaneTells};
 
 #[cfg(feature = "element-panes")]
-use super::element_panes::ElementPanes;
+use crate::screen::element_panes::ElementPanes;
 #[cfg(not(feature = "element-panes"))]
-use super::page_panes::PagePanes;
+use crate::screen::page_panes::PagePanes;
 
 #[cfg(feature = "element-panes")]
-pub use super::element_panes::{ElementPane as AppPane, ElementPanes as AppPanes};
+pub use crate::screen::element_panes::{ElementPane as AppPane, ElementPanes as AppPanes};
 #[cfg(not(feature = "element-panes"))]
-pub use super::page_panes::{PagePane as AppPane, PagePanes as AppPanes};
+pub use crate::screen::page_panes::{PagePane as AppPane, PagePanes as AppPanes};
 
 /// What a pane tells, as a Browser pane knows it. It hears nothing of the others.
 pub fn webview_event(told: &PaneTells) -> Option<WebviewEvent> {

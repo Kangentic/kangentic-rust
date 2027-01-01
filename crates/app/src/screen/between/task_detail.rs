@@ -55,8 +55,8 @@ use kangentic_ui_terminal::shell_pane::ShellPane;
 use kangentic_ui_terminal::terminal_tab::{LinkBrowser, TerminalTab};
 use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 
-use super::app::Links;
 use super::browser::expect_browser;
+use crate::screen::app::Links;
 
 /// The conversation of a finished task.
 #[component]

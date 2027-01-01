@@ -55,10 +55,10 @@ use kangentic_window_api::messages::projects::SearchEntries;
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlTextAreaElement;
 
-use super::app::is_mac;
-use super::app::{App, Links};
 use super::pop_out::CONFIG;
 use crate::dev::IS_DEV;
+use crate::screen::app::is_mac;
+use crate::screen::app::{App, Links};
 
 // A shared component reads them while it is drawn, and is drawn again when one of them changes.
 static PR_SIGN_INS: GlobalSignal<Rc<PrSignInState>> = Signal::global(Rc::default);

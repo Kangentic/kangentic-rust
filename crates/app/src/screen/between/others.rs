@@ -45,7 +45,7 @@ use kangentic_ui_workflows::progress::workflow_strip::{
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use kangentic_window_api::messages::monitor::RevealTask;
 
-use super::app::Links;
+use crate::screen::app::Links;
 
 /// The form asks before it throws away what was typed, however it is closed.
 #[component]

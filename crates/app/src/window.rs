@@ -275,14 +275,14 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|error| error.to_string())
 }
 
-/// The page asks for it where its browser does not know `-webkit-app-region` (`screen/title_bar_drag.rs`).
+/// The page asks for it where its browser does not know `-webkit-app-region` (`screen/desktop/title_bar_drag.rs`).
 #[tauri::command]
 fn window_drag(window: WebviewWindow) -> Result<(), String> {
     let moves = window.start_dragging();
     moves.map_err(|error| error.to_string())
 }
 
-/// The page has these two in the place of WebKit's own (`screen/page_clipboard.rs`).
+/// The page has these two in the place of WebKit's own (`screen/desktop/page_clipboard.rs`).
 #[cfg(webkit)]
 #[tauri::command(async)]
 fn clipboard_read(clipboard: State<'_, KeptClipboard>) -> String {
@@ -295,7 +295,7 @@ fn clipboard_write(text: String, clipboard: State<'_, KeptClipboard>) -> Result<
     tokio::task::block_in_place(|| clipboard.write_text(text)).map_err(|error| error.to_string())
 }
 
-/// The page has it in the place of `queryLocalFonts` (`screen/installed_fonts.rs`).
+/// The page has it in the place of `queryLocalFonts` (`screen/desktop/installed_fonts.rs`).
 #[cfg(webkit)]
 #[tauri::command]
 async fn font_families(window: WebviewWindow) -> Result<Vec<String>, String> {

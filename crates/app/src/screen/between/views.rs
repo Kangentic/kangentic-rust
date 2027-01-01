@@ -31,9 +31,9 @@ use kangentic_ui_window_manager::views::{
 use kangentic_ui_window_manager::{ManagedWindow, TaskDetailRenderInput};
 use kangentic_ui_workflows::progress::task_workflow_panel::TaskWorkflowPanel;
 
-use super::app::Links;
-use super::developer;
-use super::frame::Page;
+use crate::screen::app::Links;
+use crate::screen::developer;
+use crate::screen::frame::Page;
 
 impl WindowViews for Links {
     fn use_conversation(&self, of: ConversationInput) -> ConversationView {

@@ -699,7 +699,7 @@ await check('a large photo that is pasted into a new task is made smaller', asyn
 
 const dropped = path.join(home, 'dropped file é.txt');
 fs.writeFileSync(dropped, 'twelve bytes');
-/** What a screen gets of the file: its name and its bytes, and where it is, as `screen/file_paths.rs` asks. */
+/** What a screen gets of the file: its name and its bytes, and where it is, as `screen/desktop/file_paths.rs` asks. */
 const listen = () => page.evaluate(() => {
   window.given = [];
   window.hovered = null;

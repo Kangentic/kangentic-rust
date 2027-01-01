@@ -18,7 +18,7 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::Element;
 
-use super::browser::webview_event;
+use super::between::browser::webview_event;
 use crate::pane_messages::PaneTells;
 
 pub type Hears = Rc<dyn Fn(&PaneTells)>;

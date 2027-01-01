@@ -1,5 +1,5 @@
 //! The system's own menu on a right click: Copy, Paste and Select All, and another one over a picture. The page tells of
-//! the click when nothing in it took it (`screen/system_menu.rs`).
+//! the click when nothing in it took it (`screen/desktop/system_menu.rs`).
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;

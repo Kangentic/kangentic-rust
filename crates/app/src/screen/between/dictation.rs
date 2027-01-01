@@ -19,7 +19,7 @@ use kangentic_ui_utils_board::dictation::dictation_target::resolve_dictation_tar
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_window_api::messages::{browser, dictation as messages};
 
-use super::app::App;
+use crate::screen::app::App;
 
 struct CoreDictation(Frame);
 

@@ -27,7 +27,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{future_to_promise, spawn_local};
 use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
-use super::browser::webview_event;
+use super::between::browser::webview_event;
 use crate::pane_messages::{
     ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace,
     PagePaneTint, PaneOwner, PaneStill, PaneTells, PixelRect, RunInPane, Wheel,
