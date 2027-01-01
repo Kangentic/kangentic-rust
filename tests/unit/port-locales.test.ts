@@ -1,6 +1,7 @@
 /**
  * The app is built from `crates/shared/i18n/locales/`, so that it builds without `src/`. A text of 0.74.0 reads the same
- * in both apps, so nobody changes one or takes it out. A text that came after 0.74.0 is in `crates/` alone.
+ * in both apps, so nobody changes one or takes it out. A text that came after 0.74.0 is in `crates/` alone, and so is the
+ * translation of one that 0.74.0 shows in English.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,11 +22,24 @@ function entriesOf(file: string): Map<string, string> {
   return new Map(entries.map((entry) => [entry.slice(0, entry.indexOf('\nmsgstr ')).split('\n').filter((line) => !line.startsWith('#')).join('\n'), entry]));
 }
 
-/** What is left of a file without the entries that the original does not have. */
+const isUntranslated = (entry: string): boolean => /^msgstr ""$(?!\n")/m.test(entry);
+
+/** An entry without the lines that say where its text is used. The app reads none of them, and a newer screen can use an old text. */
+const withoutPlaces = (entry: string): string => entry.split('\n').filter((line) => !line.startsWith('#: ')).join('\n');
+
+/** What is left of a file without what came later: entries that the original does not have, and translations where it has none. */
 function withoutNewer(taken: string, original: string): string {
   const known = entriesOf(original);
-  return `${[...entriesOf(taken)].filter(([name]) => known.has(name)).map(([, entry]) => entry).join('\n\n')}\n`;
+  const entries = [...entriesOf(taken)].flatMap(([name, entry]) => {
+    const before = known.get(name);
+    if (before === undefined) return [];
+    return [isUntranslated(before) ? before : entry];
+  });
+  return `${entries.map(withoutPlaces).join('\n\n')}\n`;
 }
+
+/** The original in the same form. */
+const asItWas = (original: string): string => withoutNewer(original, original);
 
 describe('the catalogs of the app', () => {
   const original = filesOf('src/locales');
@@ -34,7 +48,7 @@ describe('the catalogs of the app', () => {
   it('have every text of the original, word for word and in its order', () => {
     expect(original.size).toBeGreaterThan(200);
     expect([...taken.keys()].sort()).toEqual([...original.keys()].sort());
-    const different = [...original].filter(([file, text]) => withoutNewer(taken.get(file) ?? '', text).trimEnd() !== text.trimEnd());
+    const different = [...original].filter(([file, text]) => withoutNewer(taken.get(file) ?? '', text) !== asItWas(text));
     expect(different.map(([file]) => file)).toEqual([]);
   });
 
@@ -50,7 +64,7 @@ describe('the catalogs of the app', () => {
       for (const language of languages) {
         const translated = file.replace('en/', `${language}/`);
         expect(newer(translated), translated).toEqual(newer(file));
-        for (const name of newer(file)) expect(entriesOf(taken.get(translated) ?? '').get(name), translated).not.toMatch(/^msgstr ""$(?!\n")/m);
+        for (const name of newer(file)) expect(isUntranslated(entriesOf(taken.get(translated) ?? '').get(name) ?? ''), translated).toBe(false);
       }
     }
   });
@@ -58,10 +72,13 @@ describe('the catalogs of the app', () => {
   it('are compared entry by entry, so a changed, a moved and a missing text are noticed', () => {
     const entry = (name: string, text: string): string => `#: a.ts\nmsgid "${name}"\nmsgstr "${text}"`;
     const file = (...entries: string[]): string => `${entries.join('\n\n')}\n`;
-    const before = file(entry('One', 'Eins'), entry('Two', 'Zwei'));
-    expect(withoutNewer(file(entry('One', 'Eins'), entry('New', 'Neu'), entry('Two', 'Zwei')), before)).toBe(before);
-    expect(withoutNewer(file(entry('One', 'Anders'), entry('Two', 'Zwei')), before)).not.toBe(before);
-    expect(withoutNewer(file(entry('Two', 'Zwei'), entry('One', 'Eins')), before)).not.toBe(before);
-    expect(withoutNewer(file(entry('One', 'Eins')), before)).not.toBe(before);
+    const before = file(entry('One', 'Eins'), entry('Two', 'Zwei'), entry('Three', ''));
+    const isSame = (...entries: string[]): boolean => withoutNewer(file(...entries), before) === asItWas(before);
+    expect(isSame(entry('One', 'Eins'), entry('New', 'Neu'), entry('Two', 'Zwei'), entry('Three', ''))).toBe(true);
+    expect(isSame(entry('One', 'Eins'), `#: b.ts\n${entry('Two', 'Zwei')}`, entry('Three', 'Drei'))).toBe(true);
+    expect(isSame(entry('One', 'Anders'), entry('Two', 'Zwei'), entry('Three', ''))).toBe(false);
+    expect(isSame(entry('One', ''), entry('Two', 'Zwei'), entry('Three', ''))).toBe(false);
+    expect(isSame(entry('Two', 'Zwei'), entry('One', 'Eins'), entry('Three', ''))).toBe(false);
+    expect(isSame(entry('One', 'Eins'), entry('Three', ''))).toBe(false);
   });
 });

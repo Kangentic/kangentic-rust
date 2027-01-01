@@ -2,10 +2,10 @@
 // number, list, date and relative time through Electron's own Intl.
 //
 //   node crates/shared/i18n/fixtures/record-electron.mjs            what 0.74.0 shows
-//   node crates/shared/i18n/fixtures/record-electron.mjs --newer    the texts that only locales/ of this crate has
+//   node crates/shared/i18n/fixtures/record-electron.mjs --newer    the texts that only locales/ of this crate has, and those it alone translates
 //
 // The second one reads the PO files beside this folder and writes newer/ids.json and newer/texts.json alone. Play it
-// after you added a text.
+// after you added a text or translated one that 0.74.0 shows in English.
 //
 // This does not go through scripts/port-record.mjs, for two reasons. That one runs in Node, and
 // Node's Intl does not answer like Electron's. At the same ICU version it writes `AM` where Electron
@@ -62,10 +62,20 @@ const { setupI18n } = await import('@lingui/core');
 const { compileMessageOrThrow, compileMessage } = await import('@lingui/message-utils/compileMessage');
 
 const config = getConfig({ cwd: root });
-/** Ids of 0.74.0, for a run that records only what came after it. */
-const known = new Set();
+/** What the PO files themselves say: id -> its text in each language, and nothing where it is not translated. */
+async function written(list) {
+  const texts = new Map();
+  for (const locale of APP_LOCALES) {
+    for (const catalog of list) {
+      for (const [id, entry] of Object.entries((await catalog.read(locale)) ?? {})) texts.set(id, [...(texts.get(id) ?? []), entry.translation]);
+    }
+  }
+  return texts;
+}
+/** The texts of 0.74.0, for a run that records only what came after it. */
+let known = new Map();
 if (isNewer) {
-  for (const catalog of await getCatalogs(config)) for (const id of Object.keys((await catalog.read('en')) ?? {})) known.add(id);
+  known = await written(await getCatalogs(config));
   config.catalogs = config.catalogs.map((catalog) => ({ ...catalog, path: catalog.path.replace('/src/locales/', '/crates/shared/i18n/locales/') }));
 }
 const catalogs = await getCatalogs(config);
@@ -124,11 +134,15 @@ function samples(message) {
   }));
 }
 
-const ids = [...english].filter(([id]) => !known.has(id)).sort(([left], [right]) => (left < right ? -1 : 1));
+const all = [...english].sort(([left], [right]) => (left < right ? -1 : 1));
+const ids = all.filter(([id]) => !known.has(id));
+// A text that is translated since then has its old id and another answer.
+const now = isNewer ? await written(catalogs) : new Map();
+const texts = all.filter(([id]) => !known.has(id) || JSON.stringify(known.get(id)) !== JSON.stringify(now.get(id)));
 const everyLanguage = (id, values) => APP_LOCALES.map((locale) => translators[locale]._(id, values));
 const [folder, source] = isNewer ? ['newer/', 'crates/shared/i18n/locales'] : ['', 'src/locales'];
 write(`${folder}ids`, [source], ids.map(([id, { message, context }]) => ({ input: [message, context], output: id })));
-write(`${folder}texts`, ['lingui.config.ts', source], ids.flatMap(([id, { message, context }]) => samples(message).map((values) => ({ input: [message, context, values], output: everyLanguage(id, values) }))));
+write(`${folder}texts`, ['lingui.config.ts', source], texts.flatMap(([id, { message, context }]) => samples(message).map((values) => ({ input: [message, context, values], output: everyLanguage(id, values) }))));
 // All below comes from Lingui and Electron, and not from a catalog.
 if (isNewer) process.exit(0);
 

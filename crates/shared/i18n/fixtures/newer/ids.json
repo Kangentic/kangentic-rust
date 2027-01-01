@@ -1,6 +1,7 @@
 {
   "sources": ["crates/shared/i18n/locales"],
   "cases": [
+    {"input":["Designer is working. Send a message",null],"output":"GLtBFC"},
     {"input":["This project is being deleted.",null],"output":"Z88NTv"}
   ]
 }
