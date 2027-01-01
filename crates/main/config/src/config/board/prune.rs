@@ -2,6 +2,7 @@
 //!
 //! It works on the file's own JSON, so what this build does not know in a profile is kept.
 
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::js::trim;
 use serde::Serialize;
 use serde_json::Value;
@@ -21,16 +22,18 @@ pub struct PrunedReferences {
     pub cleared_plan_exit_targets: usize,
 }
 
-/// Takes the column out of `profiles`, and writes them when that changed one. A write that fails is only
-/// logged, because the column is gone by then.
-pub(crate) fn prune_deleted_column(
+/// Takes the columns out of `profiles`, and writes them once when that changed one. A write that fails is only
+/// logged, because the columns are gone by then.
+pub(crate) fn prune_deleted_columns(
     mut profiles: Vec<Values>,
-    column_id: &str,
-    column_name: &str,
+    columns: &[DeletedColumn],
     reports: &dyn ErrorReports,
     write: impl FnOnce(Vec<Values>) -> Result<(), BoardFileError>,
 ) -> PrunedReferences {
-    let pruned = prune(&mut profiles, column_id, column_name);
+    let mut pruned = PrunedReferences::default();
+    for column in columns {
+        prune(&mut profiles, column, &mut pruned);
+    }
     if pruned == PrunedReferences::default() {
         return pruned;
     }
@@ -71,16 +74,17 @@ fn entries(value: Option<Value>) -> Values {
     }
 }
 
-fn prune(profiles: &mut [Values], column_id: &str, column_name: &str) -> PrunedReferences {
+fn prune(profiles: &mut [Values], column: &DeletedColumn, pruned: &mut PrunedReferences) {
     let normalized = |name: &str| trim(name).to_lowercase();
-    let deleted = normalized(column_name);
-    let mut pruned = PrunedReferences::default();
+    let deleted = normalized(&column.name);
     for profile in profiles {
         let mut columns = entries(profile.get_mut("columns").map(Value::take));
-        if columns.shift_remove(column_id).is_some() {
+        if columns.shift_remove(&column.id).is_some() {
             pruned.removed_entries += 1;
         }
-        for entry in columns.values_mut().filter_map(Value::as_object_mut) {
+        let on_board = columns.iter_mut();
+        let on_board = on_board.filter(|(id, _)| column.board_column_ids.contains(*id));
+        for entry in on_board.filter_map(|(_, entry)| entry.as_object_mut()) {
             let target = entry.get("planExitTarget").and_then(Value::as_str);
             if target.is_some_and(|target| normalized(target) == deleted) {
                 entry.shift_remove("planExitTarget");
@@ -89,7 +93,6 @@ fn prune(profiles: &mut [Values], column_id: &str, column_name: &str) -> PrunedR
         }
         profile.insert("columns".to_owned(), columns.into());
     }
-    pruned
 }
 
 #[cfg(test)]
@@ -103,19 +106,48 @@ mod tests {
     #[test]
     fn takes_the_column_out_of_every_profile() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "board-prune-profiles") {
-            let (id, name): (String, String) = (case.argument(1), case.argument(2));
+            let profiles: Vec<Values> = case.argument(0);
+            // 0.74.0 had one board, with every column.
+            let every = profiles.iter().cloned().flat_map(|mut profile| {
+                entries(profile.get_mut("columns").map(Value::take)).into_iter()
+            });
+            let column = DeletedColumn {
+                id: case.argument(1),
+                name: case.argument(2),
+                board_column_ids: every.map(|(id, _)| id).collect(),
+            };
             let mut written = Value::Null;
-            let pruned = prune_deleted_column(
+            let pruned =
+                prune_deleted_columns(profiles, &[column], &Reports::default(), |profiles| {
+                    written = json!(profiles);
+                    Ok(())
+                });
+            case.assert_returns(&(pruned, written));
+        }
+    }
+
+    /// Two boards can have a column of the same name. Several columns go in one write.
+    #[test]
+    fn a_plan_exit_target_goes_for_the_board_of_the_column() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "newer/board-prune-columns") {
+            let columns: Vec<(String, String, Vec<String>)> = case.argument(1);
+            let columns = columns.into_iter().map(|(id, name, board)| DeletedColumn {
+                id,
+                name,
+                board_column_ids: board.into_iter().collect(),
+            });
+            let columns: Vec<DeletedColumn> = columns.collect();
+            let mut writes = Vec::new();
+            let pruned = prune_deleted_columns(
                 case.argument(0),
-                &id,
-                &name,
+                &columns,
                 &Reports::default(),
                 |profiles| {
-                    written = json!(profiles);
+                    writes.push(json!(profiles));
                     Ok(())
                 },
             );
-            case.assert_returns(&(pruned, written));
+            case.assert_returns(&(pruned, writes));
         }
     }
 
@@ -143,7 +175,8 @@ mod tests {
             (refused, vec![]),
         ] {
             let reports = Reports::default();
-            let pruned = prune_deleted_column(profiles(), "gone", "Gone", &reports, |_| Err(error));
+            let gone = DeletedColumn::new("gone", "Gone", []);
+            let pruned = prune_deleted_columns(profiles(), &[gone], &reports, |_| Err(error));
             assert_eq!(pruned, PrunedReferences::default());
             assert_eq!(reports.caught(), reported);
         }

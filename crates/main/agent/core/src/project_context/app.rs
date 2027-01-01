@@ -19,6 +19,7 @@ use kangentic_pr::linking::PrLinkRequest;
 use kangentic_remote_hosts::files::host_transfer::HostAccessLookup;
 use kangentic_remote_hosts::hosting::port_forward_plan::PortForwardPlan;
 use kangentic_retrieval_index::worker::calls::RetrievalCalls;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, GitTaskChangesResult,
@@ -102,12 +103,7 @@ pub trait SavedFiles {
     ) -> Result<(), BoardFileError>;
 
     /// `pruneDeletedColumnFromProfiles`. A write that fails is reported there, and nothing was taken out then.
-    fn prune_deleted_column(
-        &self,
-        column_id: &str,
-        column_name: &str,
-        project_path: &str,
-    ) -> PrunedProfiles;
+    fn prune_deleted_column(&self, column: &DeletedColumn, project_path: &str) -> PrunedProfiles;
 
     /// `readProjectPromptFiles`
     fn prompts(&self, project_path: &str) -> BoardPromptFiles;

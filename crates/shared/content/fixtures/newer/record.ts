@@ -1,5 +1,7 @@
 // What came after 0.74.0. It is recorded from a clone of the desktop repo: scripts/port-record.mjs, `--original`.
 import { DESIGNER_BREATH_MS, DESIGNER_FADE_OUT_MS, anchorDesignerBreath } from '../../../../../src/shared/artifacts/designer-sign';
+import { pruneProfileReferencesForColumn } from '../../../../../src/shared/board/board-profile-references';
+import type { BoardProfile } from '../../../../../src/shared/types';
 
 class Breath { startTime = 0; }
 
@@ -20,10 +22,25 @@ function breathStart(timeOrigin: number): number {
   }
 }
 
+// A deleted column is looked for in the Board Profiles on its own board alone.
+const profile = (id: string, columns: BoardProfile['columns']): BoardProfile => ({ id, name: `Profile ${id}`, columns });
+const testing = { planExitTarget: 'Testing' };
+
 export default {
   'designer-sign-times': { call: (): number[] => [DESIGNER_BREATH_MS, DESIGNER_FADE_OUT_MS], inputs: [[]] },
   'designer-breath-start': {
     call: breathStart,
     inputs: [1, 4999.9, 5001, 1_798_000_001_234.5, 1_798_000_003_734.5].map((timeOrigin): [number] => [timeOrigin]),
+  },
+  'prune-profile-references': {
+    call: (profiles: BoardProfile[], columnId: string, columnName: string, boardColumnIds: string[]) =>
+      pruneProfileReferencesForColumn(profiles, { columnId, columnName, boardColumnIds: new Set(boardColumnIds) } as never),
+    inputs: [
+      // Both boards have a Planning and a Testing.
+      [[profile('heavy', { 'home-planning': testing, 'bugs-planning': testing, 'bugs-testing': {} })], 'bugs-testing', 'Testing', ['bugs-planning', 'bugs-testing']],
+      [[profile('heavy', { 'home-planning': testing, 'bugs-planning': testing })], 'home-testing', ' TESTING ', ['home-planning', 'home-testing']],
+      // Nobody knows the board any more.
+      [[profile('heavy', { gone: {}, 'home-planning': testing })], 'gone', 'Testing', []],
+    ],
   },
 };

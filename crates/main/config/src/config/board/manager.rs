@@ -10,6 +10,7 @@
 //! `spawn_blocking`, never from a task.
 
 mod apply;
+mod copy;
 mod files;
 mod host_file;
 mod later;
@@ -24,10 +25,12 @@ use std::time::Duration;
 use kangentic_db_repositories::{FailureLog, RepositoryError};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Text;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_types::{BoardServeConfig, ShortcutConfig};
 use parking_lot::{Condvar, Mutex, MutexGuard};
 use tokio::runtime::Handle;
 
+pub use self::copy::{BoardCopyError, CopiedColumn};
 use self::files::{Ahead, Files, PendingWrite, Writer};
 use self::host_file::HostFile;
 use self::later::{Urgent, WorkQueue};
@@ -37,7 +40,7 @@ use super::file::{BoardFileError, board_fingerprint};
 use super::format::{LOCAL_FILE, TEAM_FILE};
 use super::host::HostTeamFiles;
 use super::priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};
-use super::prune::{PrunedReferences, REPORT_SOURCE, not_pruned, prune_deleted_column};
+use super::prune::{PrunedReferences, REPORT_SOURCE, not_pruned, prune_deleted_columns};
 use crate::config::Values;
 use crate::databases::Databases;
 use crate::disk::Disk;
@@ -174,6 +177,9 @@ struct Inner {
 
 type Notice = Box<dyn FnOnce() + Send>;
 
+/// Hears of an apply, with the project's id.
+type AppliedListener = Arc<dyn Fn(&str) + Send + Sync>;
+
 #[derive(Default)]
 struct State {
     active: Option<Active>,
@@ -198,7 +204,7 @@ struct State {
     applied_early: Option<AppliedEarly>,
     /// The local file as it was last applied, by the project's id.
     applied_local: HashMap<String, Option<Values>>,
-    on_applied: Option<Arc<dyn Fn() + Send + Sync>>,
+    on_applied: Vec<AppliedListener>,
     host_files: HashMap<PathBuf, HostFile>,
     files: Files,
     notices: VecDeque<Notice>,
@@ -706,10 +712,10 @@ impl BoardConfigManager {
         answer.map(|()| failed.map_or(Ok(()), Err))
     }
 
-    /// Set what runs after every apply, such as starting the agents that a column's new limit lets run.
-    pub fn set_on_config_applied(&self, listener: Arc<dyn Fn() + Send + Sync>) {
-        self.inner
-            .turn(|turn| turn.state.on_applied = Some(listener));
+    /// Adds one that hears of every apply, with the id of the project it was for. Its columns and their limits may
+    /// have changed, so a queued agent may start.
+    pub fn on_applied(&self, listener: Arc<dyn Fn(&str) + Send + Sync>) {
+        self.inner.turn(|turn| turn.state.on_applied.push(listener));
     }
 
     /// Makes a project the open one, and watches its files. The watch begins without a wait for it.
@@ -1034,18 +1040,17 @@ impl BoardConfigManager {
             .inspect_err(|error| tracing::warn!("[BOARD_CONFIG] setBoardProfiles failed: {error}"))
     }
 
-    /// Takes a deleted column out of the profiles. Do it before the write-back, which carries the profiles over
-    /// from the file as it stands.
-    pub fn prune_deleted_column(
+    /// Takes deleted columns out of the profiles, in one write. Do it before the write-back, which carries the
+    /// profiles over from the file as it stands.
+    pub fn prune_deleted_columns(
         &self,
-        column_id: &str,
-        column_name: &str,
+        columns: &[DeletedColumn],
         project: Option<&Path>,
     ) -> PrunedReferences {
         let reports = &self.inner.outside.reports;
         let (pruned, failed) = self.change(project, |turn| {
             let profiles = turn.board_profiles(project);
-            prune_deleted_column(profiles, column_id, column_name, &**reports, |pruned| {
+            prune_deleted_columns(profiles, columns, &**reports, |pruned| {
                 turn.set_board_profiles(pruned, project)
             })
         });
@@ -1131,10 +1136,10 @@ impl BoardConfigManager {
         self.change(None, |turn| turn.export());
     }
 
-    /// Takes a deleted column out of the local file.
-    pub fn remove_local_column(&self, project_id: &str, project: &Path, column_id: &str) {
+    /// Takes deleted columns out of the local file, in one write.
+    pub fn remove_local_columns(&self, project_id: &str, project: &Path, column_ids: Vec<String>) {
         self.change(Some(project), |turn| {
-            turn.remove_local_column(project_id, project, column_id, 0);
+            turn.remove_local_columns(project_id, project, column_ids, 0);
         });
     }
 }

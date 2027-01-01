@@ -10,6 +10,7 @@ use kangentic_agent_commands::app::{
 use kangentic_agent_core::project_context::ProjectContext;
 use kangentic_agent_launch::running_work::OwnerApproval;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{AutomationRunAgainResult, SwimlaneRole};
 use serde_json::{Map, Value, json};
@@ -79,7 +80,8 @@ fn board_call(context: &ProjectContext, method: &str, values: &Values<'_>) -> Op
         },
         "pruneDeletedColumn" => {
             let (id, name): (String, String) = (values.get(0), values.get(1));
-            Answer::Now(Ok(json!(context.prune_deleted_column(&id, &name))))
+            let column = DeletedColumn::new(&id, &name, []);
+            Answer::Now(Ok(json!(context.prune_deleted_column(&column))))
         }
         "getBoardPromptFiles" => Answer::Now(Ok(json!(context.files().unwrap()))),
         "applyBoardPromptChange" => {

@@ -6,7 +6,7 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use kangentic_db_repositories::{BoardRepository, RepositoryError};
+use kangentic_db_repositories::{BoardRepository, RepositoryError, SwimlaneRepository};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::Case;
 use serde::de::DeserializeOwned;
@@ -15,6 +15,8 @@ use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 use super::*;
+use crate::config::board::apply::DroppedBoard;
+use crate::config::board::file::MODIFIED_BY;
 use crate::config::board::format::parse_config_json;
 use crate::config::board::host::{HostTeamFile, HostTeamProblem, HostTeamRead, HostTeamWrite};
 use crate::config::board::tests::{CountedStamps, changes, recorded, tables, unique_name};
@@ -69,6 +71,8 @@ impl ErrorReports for Events {
 struct BusyDisk {
     busy: Mutex<HashMap<String, fn() -> io::Error>>,
     is_full: AtomicBool,
+    /// The file of which the next write fails.
+    fails_once: Mutex<Option<&'static str>>,
     slow: SlowDisk,
     writes: AtomicUsize,
 }
@@ -93,7 +97,15 @@ impl Disk for BusyDisk {
     fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError> {
         self.writes.fetch_add(1, Ordering::Relaxed);
         self.slow.wait();
-        if self.is_full.load(Ordering::Relaxed) {
+        let fails_now = self
+            .fails_once
+            .lock()
+            .take_if(|name| {
+                let written = path.file_name().unwrap().to_string_lossy();
+                written.starts_with(*name)
+            })
+            .is_some();
+        if fails_now || self.is_full.load(Ordering::Relaxed) {
             return Err(DiskError {
                 syscall: Syscall::Write,
                 path: path.to_path_buf(),
@@ -319,7 +331,10 @@ impl Setup {
         });
         Arc::get_mut(&mut manager.inner).unwrap().fingerprint = "me".to_owned();
         let applied = events.clone();
-        manager.set_on_config_applied(Arc::new(move || applied.push(json!(["applied"]))));
+        manager.on_applied(Arc::new(move |project_id| {
+            assert_eq!(project_id, PROJECT);
+            applied.push(json!(["applied"]));
+        }));
         Self {
             manager,
             databases,
@@ -457,8 +472,42 @@ impl Setup {
                 Value::Null
             }
             "removeLocalColumn" => {
-                manager.remove_local_column(PROJECT, project, text(0).unwrap());
+                manager.remove_local_columns(PROJECT, project, vec![parsed(&values[0])]);
                 Value::Null
+            }
+            "removeLocalColumns" => {
+                manager.remove_local_columns(PROJECT, project, parsed(&values[0]));
+                Value::Null
+            }
+            "assertTeamFileReadable" => json!(manager.assert_team_file_readable(project)?),
+            "assertLocalColumnsCopyable" => {
+                json!(manager.assert_local_columns_copyable(PROJECT, project)?)
+            }
+            "teamColumnsOfBoard" => {
+                let read = manager.team_columns_of_board(PROJECT, project, &parsed(&values[0]));
+                let read = read.map_err(of_a_file)?;
+                json!({
+                    "columns": read.columns,
+                    "personalColumns": read.personal_columns,
+                    "overriddenColumns": read.overridden_columns,
+                })
+            }
+            "copyLocalColumns" => {
+                let of_column = |column: &Value| CopiedColumn {
+                    source_id: parsed(&column["sourceId"]),
+                    source_name: parsed(&column["sourceName"]),
+                    id: parsed(&column["id"]),
+                };
+                let columns = values[1]["columns"].as_array().unwrap().iter();
+                let columns: Vec<CopiedColumn> = columns.map(of_column).collect();
+                let (source, copy) = (parsed(&values[0]), values[1]["boardId"].as_str().unwrap());
+                let connection = self.databases.project(PROJECT).unwrap();
+                // Whoever makes the board calls it in the same transaction.
+                connection.execute_batch("BEGIN IMMEDIATE").unwrap();
+                let copied = manager.copy_local_columns(PROJECT, project, &source, copy, &columns);
+                let end = ["ROLLBACK", "COMMIT"][usize::from(copied.is_ok())];
+                connection.execute_batch(end).unwrap();
+                json!(copied.map_err(of_a_file)?)
             }
             "detach" => {
                 manager.detach();
@@ -535,6 +584,14 @@ impl Setup {
             step => panic!("no step {step}"),
         }
         Value::Null
+    }
+}
+
+/// The database of a recording never fails.
+fn of_a_file(error: BoardCopyError) -> BoardFileError {
+    match error {
+        BoardCopyError::File(error) => error,
+        BoardCopyError::Database(error) => panic!("{error}"),
     }
 }
 
@@ -700,17 +757,24 @@ async fn refuses_a_project_outside_the_test_folder() {
     assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
 }
 
-/// Starting agents after an apply reads the board's files again, from inside the listener.
+/// Starting agents after an apply reads the board's files again, from inside the listener. By then the database has what
+/// the file says.
 #[tokio::test]
 async fn a_listener_can_call_the_manager() {
-    let setup = setup_with(r#"{ "version": 1, "columns": [], "stopScript": "stop" }"#);
+    let setup = setup_with(
+        r#"{ "version": 1, "columns": [{ "id": "new", "name": "New" }], "stopScript": "stop" }"#,
+    );
     let (manager, project) = (setup.manager.clone(), setup.project.clone());
-    let events = setup.events.clone();
-    setup.manager.set_on_config_applied(Arc::new(move || {
+    let (events, databases) = (setup.events.clone(), Arc::clone(&setup.databases));
+    setup.manager.on_applied(Arc::new(move |project_id| {
+        let connection = databases.project(project_id).unwrap();
+        let columns = SwimlaneRepository::new(&connection, databases.stamps());
+        assert!(columns.get_by_id("new").unwrap().is_some());
         events.push(json!(manager.stop_script_for_path(&project)));
     }));
     setup.manager.apply_config(PROJECT, &setup.project).unwrap();
-    assert_eq!(setup.events.take(), [json!("stop")]);
+    // The one of the set-up hears it too.
+    assert_eq!(setup.events.take(), [json!(["applied"]), json!("stop")]);
 }
 
 /// What `prune-profile-references.test.ts` checks on the real file.
@@ -722,7 +786,12 @@ async fn a_deleted_column_leaves_the_profiles_in_the_file() {
     }] });
     let setup = setup_with(&content.to_string());
     let project = Some(&*setup.project);
-    let pruned = setup.manager.prune_deleted_column("gone", "Gone", project);
+    let gone = DeletedColumn {
+        id: "gone".to_owned(),
+        name: "Gone".to_owned(),
+        board_column_ids: ["gone", "build"].map(str::to_owned).into(),
+    };
+    let pruned = setup.manager.prune_deleted_columns(&[gone], project);
     assert_eq!(
         (pruned.removed_entries, pruned.cleared_plan_exit_targets),
         (1, 1)
@@ -895,6 +964,156 @@ async fn a_write_that_fails_leaves_the_text_of_the_file() {
         manager.stop_script_for_path(project).as_deref(),
         Some("kept")
     );
+}
+
+/// A file of two boards, or the one where the second took the place of the first.
+fn two_boards(is_first_dropped: bool) -> String {
+    let columns = |board: &str| {
+        json!([
+            { "id": format!("{board}-todo"), "name": "To Do", "role": "todo" },
+            { "id": format!("{board}-build"), "name": "Build" },
+            { "id": format!("{board}-review"), "name": "Review" },
+            { "id": format!("{board}-done"), "name": "Done", "role": "done" },
+        ])
+    };
+    let (home, bugs) = (json!({ "id": "home", "name": "Default" }), "Bugfix");
+    let file = if is_first_dropped {
+        json!({ "version": 7, "board": { "id": "bugs", "name": bugs }, "columns": columns("bugs"), "boards": [] })
+    } else {
+        let others = json!([{ "id": "bugs", "name": bugs, "columns": columns("bugs") }]);
+        json!({ "version": 7, "board": home, "columns": columns("home"), "boards": others })
+    };
+    file.to_string()
+}
+
+const MINE: &str = r#"{ "columns": [{ "id": "home-build", "maxAgents": 2 }, { "id": "home-review", "maxAgents": 3 }] }"#;
+
+/// Opening a project applies its file and writes it back in one go.
+#[tokio::test(start_paused = true)]
+async fn a_dropped_boards_settings_that_cannot_be_moved_stop_no_other_write() {
+    let setup = setup_with(&two_boards(false));
+    let (manager, project) = (&setup.manager, &*setup.project);
+    std::fs::write(setup.file("local"), MINE).unwrap();
+    manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
+    manager.reconcile().unwrap();
+    setup.take_told();
+
+    let pulled = two_boards(true);
+    std::fs::write(setup.file("team"), &pulled).unwrap();
+    manager.detach();
+    manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
+    *setup.disk.fails_once.lock() = Some(LOCAL_FILE);
+    let log = Log::listen();
+    assert_eq!(manager.reconcile().unwrap(), [""; 0]);
+    let told = setup.take_told();
+    assert!(
+        told.contains(&json!(["report", "local_dropped_board"])),
+        "{told:?}"
+    );
+    log.assert_says(
+        &["WARN", "[BOARD_CONFIG]", "dropped board's settings"],
+        &["Write-back failed"],
+    );
+    let [team, local] = setup.read_both();
+    assert_eq!(local.as_deref(), Some(MINE));
+    assert!(team.unwrap().contains(MODIFIED_BY), "it was written");
+}
+
+/// The port keeps out of every folder but the test projects, so this write is refused before it begins.
+#[tokio::test]
+async fn a_dropped_boards_settings_that_may_not_be_moved_are_reported() {
+    let setup = Setup::new(false, false);
+    let outside = tempfile::tempdir().unwrap();
+    let home = DroppedBoard {
+        id: "home".to_owned(),
+        column_ids: vec!["home-build".to_owned()],
+    };
+    setup.manager.inner.turn(|turn| {
+        turn.keep_local_columns_of(
+            &[home],
+            PROJECT,
+            outside.path(),
+            serde_json::from_str(MINE).unwrap(),
+        );
+    });
+    assert_eq!(
+        setup.take_told(),
+        [json!(["report", "local_dropped_board"])]
+    );
+    assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
+}
+
+/// The original writes at once. Here a second write can be asked for while the first is on its way, and it has the first
+/// one's change in it. When the first one fails, what counts as applied has to stay what the second one wrote.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_local_write_that_failed_leaves_the_newer_one_as_applied() {
+    let setup = setup_with(&two_boards(false));
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    std::fs::write(setup.file("local"), MINE).unwrap();
+    manager.apply_config(PROJECT, &project).unwrap();
+    let writes = setup.disk.writes.load(Ordering::Relaxed);
+    let slow = setup.disk.slow.hold();
+    let remove = |column: &str| {
+        let (manager, project) = (manager.clone(), project.clone());
+        let columns = vec![column.to_owned()];
+        tokio::task::spawn_blocking(move || {
+            manager.remove_local_columns(PROJECT, &project, columns);
+        })
+    };
+    let first = remove("home-build");
+    until_writing(&setup, writes + 1).await;
+    *setup.disk.fails_once.lock() = Some(LOCAL_FILE);
+    let second = remove("home-review");
+    let local = setup.file("local");
+    let is_second_planned = || {
+        let text = manager.inner.turn(|turn| turn.text_at(&local).unwrap());
+        !text.contains("home-review")
+    };
+    while !is_second_planned() {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    drop(slow);
+    first.await.unwrap();
+    second.await.unwrap();
+    let local = setup.read_both()[1].take().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&local).unwrap(),
+        json!({ "columns": [] })
+    );
+    manager
+        .assert_local_columns_copyable(PROJECT, &project)
+        .unwrap();
+}
+
+/// Which priorities there are is asked of the project that gets the board.
+#[tokio::test]
+async fn a_new_board_is_filled_with_what_its_project_can_read() {
+    let setup = Setup::new(false, false);
+    run_sql(
+        &setup,
+        "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('copy', 'Copy', 1, 0, 't')",
+    );
+    let first_message = json!({ "message": "Hi", "filter": { "priorities": ["Bogus"] } });
+    let columns = json!([
+        { "name": "To Do", "role": "todo" },
+        { "name": "Build", "automations": { "firstMessage": first_message } },
+    ]);
+    let columns: Vec<Values> = parsed(&columns);
+    let notes = setup
+        .manager
+        .import_board_columns(PROJECT, "copy", &columns)
+        .unwrap();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains("Build"), "{notes:?}");
+    let connection = setup.databases.project(PROJECT).unwrap();
+    let columns = SwimlaneRepository::new(&connection, setup.databases.stamps());
+    let names: Vec<String> = columns
+        .list_for_board("copy")
+        .unwrap()
+        .into_iter()
+        .map(|column| column.name)
+        .collect();
+    assert_eq!(names, ["To Do", "Build"]);
 }
 
 /// Two boards, of which the second still has to get into the file.
@@ -1158,7 +1377,8 @@ async fn a_full_disk_leaves_the_profiles_and_the_shortcuts_as_they_were() {
     let (manager, project) = (&setup.manager, &*setup.project);
     manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
     setup.disk.is_full.store(true, Ordering::Relaxed);
-    let pruned = manager.prune_deleted_column("gone", "Gone", Some(project));
+    let gone = DeletedColumn::new("gone", "Gone", []);
+    let pruned = manager.prune_deleted_columns(&[gone], Some(project));
     assert_eq!(
         (pruned.removed_entries, pruned.cleared_plan_exit_targets),
         (0, 0)

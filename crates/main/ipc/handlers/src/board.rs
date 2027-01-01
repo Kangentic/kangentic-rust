@@ -27,6 +27,7 @@ use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_protocol::events::event::BoardChange;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_content::board::prompts::is_board_prompt_change;
 use kangentic_shared_types::{
     AttachmentsAddInput, AutomationRun, AutomationRunAgainResult, AutomationWriteInput,
@@ -87,7 +88,7 @@ pub trait BoardFiles {
     ) -> Result<(), FileFailure>;
 
     /// `pruneDeletedColumnFromProfiles`, which reports its own failure.
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str);
+    fn prune_deleted_column(&self, column: DeletedColumn);
 
     /// `removeLocalColumn`
     fn remove_local_column(&self, project_id: &str, project_path: &str, column_id: &str);
@@ -217,12 +218,16 @@ impl BoardFiles for BoardConfigManager {
         Ok(self.set_board_profiles(profiles, project_path.map(str::as_ref))?)
     }
 
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str) {
-        Self::prune_deleted_column(self, column_id, column_name, None);
+    fn prune_deleted_column(&self, column: DeletedColumn) {
+        self.prune_deleted_columns(&[column], None);
     }
 
     fn remove_local_column(&self, project_id: &str, project_path: &str, column_id: &str) {
-        Self::remove_local_column(self, project_id, project_path.as_ref(), column_id);
+        self.remove_local_columns(
+            project_id,
+            project_path.as_ref(),
+            vec![column_id.to_owned()],
+        );
     }
 
     fn shortcuts(&self) -> Vec<Values> {
@@ -591,7 +596,9 @@ impl BoardMessages {
         let project_id = self.refuse_unless_open(expected_project_id)?;
         let project_id = project_id.as_deref();
         let repos = self.repos.of(project_id)?;
-        let deleted = repos.swimlanes().get_by_id(id)?;
+        let on_board = repos.swimlanes().list_for_board_of(id)?;
+        let deleted = on_board.iter().find(|column| column.id == id);
+        let deleted = deleted.map(|column| DeletedColumn::new(id, &column.name, &on_board));
         repos.swimlanes().delete(id)?;
         drop(repos);
         let project_path = self.repos.open.path().filter(|path| !path.is_empty());
@@ -603,7 +610,7 @@ impl BoardMessages {
             }
             // Before the write-back, which takes the profiles from the file.
             if let Some(deleted) = deleted {
-                files.prune_deleted_column(&deleted.id, &deleted.name);
+                files.prune_deleted_column(deleted);
             }
         });
         pruned.await?;

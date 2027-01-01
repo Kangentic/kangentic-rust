@@ -12,7 +12,9 @@ use serde_json::Value;
 use super::load::{is_blank, parse_object};
 use super::{AppliedEarly, BoardApplied, BoardContentApplied, BoardFile, Turn};
 use crate::config::Values;
-use crate::config::board::apply::{ApplyContext, ColumnFieldResets, apply_board_config};
+use crate::config::board::apply::{
+    ApplyContext, ColumnFieldResets, DroppedBoard, apply_board_config,
+};
 use crate::config::board::automations::{AutomationReading, holds_unreadable_automations};
 use crate::config::board::columns::column_field_default;
 use crate::config::board::format::{
@@ -160,7 +162,7 @@ impl Turn<'_> {
             _ => ColumnFieldResets::new(),
         };
         add_cleared_keys(&mut resets, local.as_deref());
-        let applied = self.apply_to_database(
+        let (applied, dropped_boards) = self.apply_to_database(
             project_id,
             config.map(Arc::unwrap_or_clone),
             team.as_deref(),
@@ -168,9 +170,13 @@ impl Turn<'_> {
             translate,
         )?;
         if is_local_read && applied.is_applied {
+            let local = local.map(Arc::unwrap_or_clone);
             self.state
                 .applied_local
-                .insert(project_id.to_owned(), local.map(Arc::unwrap_or_clone));
+                .insert(project_id.to_owned(), local.clone());
+            if let Some(local) = local {
+                self.keep_local_columns_of(&dropped_boards, project_id, project, local);
+            }
         }
         warnings.extend(applied.warnings);
         Ok(BoardApplied {
@@ -186,8 +192,9 @@ impl Turn<'_> {
         team: Option<&Values>,
         resets: &ColumnFieldResets,
         translate: Translate,
-    ) -> Result<BoardApplied, RepositoryError> {
+    ) -> Result<(BoardApplied, Vec<DroppedBoard>), RepositoryError> {
         let mut answer = BoardApplied::default();
+        let mut dropped_boards = Vec::new();
         if let Some(config) = config {
             let outside = &self.inner.outside;
             let connection = outside.databases.project(project_id)?;
@@ -202,11 +209,14 @@ impl Turn<'_> {
             let applied = apply_board_config(&context, config, team, resets)?;
             answer.warnings = applied.warnings;
             answer.is_applied = applied.is_applied;
+            dropped_boards = applied.dropped_boards;
         }
-        if let Some(listener) = self.state.on_applied.clone() {
-            self.say(move || listener());
+        // One of them may call the manager, so they are told after the turn.
+        for listener in self.state.on_applied.clone() {
+            let project_id = project_id.to_owned();
+            self.say(move || listener(&project_id));
         }
-        Ok(answer)
+        Ok((answer, dropped_boards))
     }
 
     pub(super) fn apply_config_from_content(
@@ -237,7 +247,7 @@ impl Turn<'_> {
         let default_base_branch = branch
             .filter(|branch| !trim(branch).is_empty())
             .map(str::to_owned);
-        let applied = self.apply_to_database(
+        let (applied, _) = self.apply_to_database(
             project_id,
             Some(team),
             None,

@@ -221,7 +221,7 @@ Delete a swimlane (column) from the board. Refused in two cases, deliberately:
 
 Everything that pointed at the column is cleaned up in the same operation: the column's own
 automations, lane transitions, other columns' `planExitTargetColumn` values, Board Profile entries keyed to it, and any profile
-`planExitTarget` naming it. The response reports the counts (`automationsRemoved`,
+`planExitTarget` naming it on the same board. The response reports the counts (`automationsRemoved`,
 `transitionsRemoved`, `planExitReferencesCleared`, `profileEntriesRemoved`,
 `profilePlanExitTargetsCleared`). The committed `kangentic.json` mirror
 is rewritten too (unless the reply says it was not saved to `kangentic.json`), which is load-bearing rather than cosmetic - see

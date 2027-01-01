@@ -955,7 +955,9 @@ in one Sentry org, one triage surface.
     reached the shared file told nobody. The third, `writeBackForProject` (an MCP edit to a project
     that is not the active one), puts the returned reason into the tool's reply. A remote project's
     push happens after that return, so its failure reaches Sentry as `host_write` and not the reply. A skipped write-back (a conflicted or newer file,
-    automations this build cannot read) is a decision, not a throw, and reports nothing. A remote
+    automations this build cannot read) is a decision, not a throw, and reports nothing. Stage
+    `local_dropped_board` is the move of a dropped board's settings in `kangentic.local.json`. The board
+    was applied, so nobody sees that the move failed. A remote
     project's `kangentic.json` lives on its host, and three more stages cover it: `host_read` (a
     read of the host's file failed), `host_write` (a push of the board to the host failed) and
     `host_poll` (the delayed open-time apply, run once the host answers, threw). A dropped link

@@ -1,10 +1,13 @@
 // Records what 0.77.0 changed in kangentic.json: format 7 with a project's boards, in the two files and in the database.
 import { applyBoardConfigToDb } from '../../../../../src/main/config/board-config/apply-config';
 import { fileFormatVersionFor } from '../../../../../src/main/config/board-config/config-helpers';
+import { importBoardColumns } from '../../../../../src/main/config/board-config/import-columns';
+import { setBoardPriorityLevelLookup } from '../../../../../src/main/config/board-config/priority-levels';
+import { pruneDeletedColumnsFromProfiles } from '../../../../../src/main/config/board-config/prune-profile-references';
 import { PATHS } from '../../../../../src/main/config/paths';
 import { closeProjectDb, getProjectDb } from '../../../../../src/main/db/database';
 import type { BoardConfig } from '../../../../../src/shared/types';
-import { type Step as DatabaseStep, TABLES, laterLists as laterDatabaseLists, run as runDatabase } from '../record/board-database';
+import { type Step as DatabaseStep, TABLES, changes, laterLists as laterDatabaseLists, run as runDatabase, snapshot } from '../record/board-database';
 import boardFiles, { later } from '../record/board-files';
 import { type Step, laterLists as laterManagerLists, run as runManager } from '../record/board-manager';
 
@@ -183,6 +186,41 @@ const resolutions = [undefined, 'home', 'bugs', 'new'].flatMap((id) => [undefine
   return listed.map((boards) => ({ version: 7, ...board, columns, ...(boards ? { boards } : {}) }));
 })));
 
+// ---- The columns of a new board ----
+
+/** Fills an empty board. Answers what could not go along, and the rows. */
+function importColumns(levels: string[], columns: Json): Json {
+  Object.assign(PATHS, { configDir: '/data', projectDb: () => ':memory:' });
+  closeProjectDb('p');
+  setBoardPriorityLevelLookup(() => levels.map((label) => ({ label })));
+  const db = getProjectDb('p');
+  db.exec("INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('copy', 'Copy', 1, 0, 't')");
+  const before = snapshot(db);
+  const notes = importBoardColumns('p', 'copy', structuredClone(columns) as never);
+  const rows = changes(before, snapshot(db));
+  setBoardPriorityLevelLookup(null);
+  closeProjectDb('p');
+  return [notes, rows];
+}
+
+const everything = {
+  id: 'build', name: 'Build', description: 'Builds things', color: '#ff0000', icon: 'hammer', archived: true, permissionMode: 'plan', autoSpawn: false,
+  agentOverride: 'codex', modelOverride: 'opus', effortOverride: 'high', handoffContext: true, sessionTarget: 'isolated', sessionSpawnStrategy: 'always_spawn_new',
+  planApproval: 'automatic', maxAgents: 2, planExitTarget: 'Review',
+  automations: { firstMessage: { enabled: false, message: 'Hello', filter: { priorities: ['High'] } }, onEnter: [say('/go')], onTurnEnd: [move('Review')] },
+};
+const unread = { filter: { priorities: ['Bogus'] } };
+const imports: [string[], Json][] = [
+  [['Low', 'High'], [toDo, everything, review, { ...done, description: 'The end' }]],
+  // The priorities of another project: of the message, of a row, and of both. The notes on messages come first.
+  [['Low'], [toDo, { ...build, automations: { firstMessage: { message: 'Hi', ...unread } } }, { ...review, automations: { firstMessage: { message: 'Hi' }, onEnter: [say('/go', unread), say('/more')] } }, { id: 'both', name: 'Both', automations: { firstMessage: unread, onEnter: [say('/go', unread)] } }, done]],
+  // A row that this build does not know.
+  [[], [toDo, { ...build, automations: { onEnter: [{ name: 'Later', type: 'from_later' }, say('/go')] } }, { ...review, automations: {} }, done]],
+  // The first of two columns with one name, one that is not there, and none.
+  [[], [toDo, { ...build, planExitTarget: 'Twice' }, { id: 'one', name: 'Twice', planExitTarget: 'Gone' }, { id: 'two', name: 'Twice', planExitTarget: '' }, { ...done, planExitTarget: 'Build' }]],
+  [[], []],
+];
+
 // ---- The two files ----
 
 const columns = (prefix: string) => [{ id: `${prefix}-todo`, name: 'To Do', role: 'todo' }, { id: `${prefix}-done`, name: 'Done', role: 'done' }];
@@ -231,7 +269,90 @@ const copiedRows = [
   "INSERT INTO swimlanes (id, board_id, name, position, role, color, created_at, description) VALUES ('copy-todo', 'copy', 'To Do', 0, 'todo', '#6b7280', 't', NULL), ('copy-build', 'copy', 'Build', 1, NULL, '#3b82f6', 't', 'mine')",
 ];
 
+// ---- A copy of a board ----
+
+const homeBoard = { id: 'home', name: 'Default', position: 0, is_home: true, created_at: 't' };
+const bugsBoard = { id: 'bugs', name: 'Bugfix', position: 1, is_home: false, created_at: 't' };
+const copyBoard = { id: 'copy', name: 'Copy', position: 2, is_home: false, created_at: 't' };
+/** The board with its columns as the app just made them, each with the value that it has here. */
+const makeCopy: Step = ['sql',
+  "INSERT INTO boards (id, name, position, is_home, created_at, needs_write) VALUES ('copy', 'Copy', 2, 0, 't', 1)",
+  "INSERT INTO swimlanes (id, board_id, name, position, role, color, created_at, description) VALUES ('copy-todo', 'copy', 'To Do', 0, 'todo', '#6b7280', 't', NULL), ('copy-build', 'copy', 'Build', 1, NULL, '#3b82f6', 't', 'mine'), ('copy-review', 'copy', 'Review', 2, NULL, '#3b82f6', 't', NULL), ('copy-done', 'copy', 'Done', 3, 'done', '#10b981', 't', NULL)"];
+const copyOf = (columns: Json[]) => ({
+  boardId: 'copy',
+  columns: (columns as Row[]).map(({ id, name }) => ({ sourceId: id, sourceName: name, id: `copy-${String(name).toLowerCase().replace(' ', '')}` })),
+});
+const copyBugs: Step = ['call', 'copyLocalColumns', bugsBoard, copyOf(bugsColumns)];
+const copyHome: Step = ['call', 'copyLocalColumns', homeBoard, copyOf(homeColumns)];
+const askTeam = (...boards: Json[]): Step[] => boards.map((board): Step => ['call', 'teamColumnsOfBoard', board]);
+const copyable: Step = ['call', 'assertLocalColumnsCopyable'];
+const readable: Step = ['call', 'assertTeamFileReadable'];
+const ofBugs = (...columns: Json[]) => local({ boards: [{ id: 'bugs', columns }] });
+const teamSays = team(file({ boards: [{ ...bugs, columns: withColumn(bugsColumns, 'bugs-build', { description: 'the team says', automations: { onEnter: [say('/team')] } }) }] }));
+const mineOnBugs = { id: 'bugs-build', description: 'mine', maxAgents: 3 };
+
+const copies: Step[][] = [
+  // What the team has of each board, and a copy whose settings stay on this computer.
+  ...both(
+    teamSays, ...open, local({ columns: [{ id: 'build', description: 'mine' }, { id: 'mine', name: 'Mine' }], boards: [{ id: 'bugs', later: 1, columns: [{ later: 1, ...mineOnBugs }, null, { name: 'Only here' }, { id: 'gone', name: 'Gone' }] }] }), ...open,
+    copyable, readable, ...askTeam(homeBoard, bugsBoard), makeCopy, copyBugs, ['wait', 1100], ...askTeam(copyBoard), save, save, ...askTeam(copyBoard), ...open,
+  ),
+  // Of the home board, whose entries are at the top: one that no write has given an id is found by its name, and so is one whose id is nothing.
+  ...both(
+    team(file()), local({ columns: [{ description: 'mine', id: 'build' }, { name: 'Mine', color: '#123456' }, { id: '', name: 'Mine too', color: '#654321' }, { id: 5, color: '#654321' }], boards: 'text' }), ['call', 'applyConfig'], makeCopy,
+    ['call', 'copyLocalColumns', homeBoard, { ...copyOf(homeColumns), columns: [...copyOf(homeColumns).columns, { sourceId: 'x', sourceName: 'Mine', id: 'copy-mine' }, { sourceId: 'y', sourceName: 'Mine too', id: 'copy-too' }] }], save,
+  ),
+  // Two entries of one column, and entries that stand where the board was before.
+  [...start, local({ columns: [{ id: 'bugs-build', description: 'old place' }], boards: [{ id: 'bugs', columns: [mineOnBugs, { id: 'bugs-build', color: '#123456' }] }] }), ...open, makeCopy, copyBugs, save],
+  // Nothing of this board is this computer's own, so nothing is kept for the copy.
+  ...both(...start, makeCopy, copyBugs),
+  ...both(team(file()), local({ columns: [{ id: 'build', description: 'mine' }], boards: [{ id: 'bugs', columns: [{ id: 'gone' }] }] }), ...open, makeCopy, copyBugs),
+  // An edit that the board has not. No watcher told of it.
+  ...both(...start, ofBugs(mineOnBugs), ...open, makeCopy, ofBugs({ ...mineOnBugs, maxAgents: 4 }), copyable, copyBugs, ...askTeam(bugsBoard), ...open, copyable, copyBugs),
+  ...both(...start, makeCopy, ofBugs(mineOnBugs), copyBugs, local({ stopScript: 'mine' }), copyable),
+  // Files that cannot be read, and a team's file of a newer build.
+  ...both(...start, ofBugs(mineOnBugs), ...open, makeCopy, ['file', 'local', '{'], copyable, copyBugs, ...askTeam(bugsBoard), ofBugs(mineOnBugs), ['file', 'team', '{'], readable, copyable, copyBugs, ...askTeam(bugsBoard)),
+  [...start, ofBugs(mineOnBugs), ...open, team(file({ version: 8 })), readable, ...askTeam(bugsBoard), ['file', 'team', null], readable, ...askTeam(homeBoard, bugsBoard)],
+  ...both(...start, ofBugs(mineOnBugs), ...open, team(file({ columns: withColumn(homeColumns, 'build', { description: 'new' }) })), ...askTeam(homeBoard)),
+  // A disk that takes no more leaves nothing of it.
+  ...both(...start, ofBugs(mineOnBugs), ...open, makeCopy, ['full', true], copyBugs, ['full', false], ['wait', 1100], copyBugs, save),
+  // A column of the team's that did not go along.
+  ...both(...start, ofBugs(mineOnBugs), ...open, makeCopy, ['call', 'copyLocalColumns', bugsBoard, copyOf(bugsColumns.slice(0, 2))]),
+  // A throwaway window has no settings of its own.
+  [['ephemeral'], ...start, ofBugs(mineOnBugs), copyable, ...askTeam(bugsBoard), makeCopy, copyBugs, ['call', 'removeLocalColumns', ['bugs-build']]],
+
+  // Several columns that are gone, in one write.
+  ...both(...start, local({ columns: [{ id: 'build', maxAgents: 2 }, { id: 'review', maxAgents: 2 }], boards: [{ id: 'bugs', columns: [mineOnBugs, { id: 'bugs-review', color: '#123456' }] }, { id: 'none' }] }), ...open, ['call', 'removeLocalColumns', ['review', 'bugs-build', 'bugs-review', 'gone']], ['call', 'removeLocalColumns', []], ['call', 'removeLocalColumns', ['gone']]),
+  // One that waits for the file still has them all.
+  [...start, local({ columns: [{ id: 'build', maxAgents: 2 }, { id: 'review', maxAgents: 2 }] }), ['busy', 'local', 'EBUSY'], ['call', 'removeLocalColumns', ['build', 'review']], ['busy', 'local', null], ['wait', 500]],
+];
+
+// ---- A board that the team's file lists no more ----
+
+const mineOnHome = { id: 'build', name: 'My build', description: 'Mine' };
+const bugsAtTop = (boards: Json[]) => team(file({ board: { id: 'bugs', name: 'Bugfix' }, columns: bugsColumns, boards }));
+const dropped: Step[][] = [
+  // Its settings stay off the board that takes its place, and come back with it.
+  ...both(...start, local({ columns: [mineOnHome] }), ...open, bugsAtTop([]), ...open, ...open, team(file()), ...open),
+  // A column of it that has tasks left, entries of others and values that are none, and a place that it has already.
+  ...both(...start, ['sql', task('t', 'build')], local({ boards: ['text', { id: 'home', later: 1, columns: [null, { id: 'review', color: '#123456' }] }, { id: 'home' }], columns: [mineOnHome, 5, { name: 'No id' }, { id: 'done', color: '#123456' }, { id: 'nobody', name: 'Nobody' }] }), ...open, bugsAtTop([]), ['call', 'applyConfig']),
+  // Two boards at once, and none with settings.
+  [team(file({ boards: [bugs, { id: 'more', name: 'More', columns: own.map((column, index) => ({ id: `more-${index}`, ...column })) }] })), ...open, local({ columns: [{ id: 'more-1', color: '#123456' }, mineOnHome, { id: 'bugs-build', color: '#123456' }] }), ...open, team(file({ board: { id: 'more', name: 'More' }, columns: own.map((column, index) => ({ id: `more-${index}`, ...column })), boards: [] })), ['call', 'applyConfig']],
+  [...start, local({ columns: 'text' }), ...open, bugsAtTop([]), ['call', 'applyConfig']],
+  [...start, bugsAtTop([]), ['call', 'applyConfig']],
+  // Of two boards that go, only one has settings here. A disk that is full stops no apply, and a throwaway window writes nothing.
+  [team(file({ boards: [bugs, { id: 'more', name: 'More', columns: own.map((column, index) => ({ id: `more-${index}`, ...column })) }] })), local({ columns: [{ id: 'more-1', color: '#123456' }] }), ...open, bugsAtTop([]), ['call', 'applyConfig']],
+  ...both(...start, local({ columns: [mineOnHome] }), ...open, bugsAtTop([]), ['full', true], ['call', 'applyConfig'], ['full', false], ['wait', 1100], save),
+  [['ephemeral'], ...start, local({ columns: [mineOnHome] }), ['call', 'applyConfig'], bugsAtTop([]), ['call', 'applyConfig']],
+  // A change of the team's file is still heard afterwards.
+  [['attach'], team(file()), local({ columns: [mineOnHome] }), ['call', 'applyConfigOnOpen'], bugsAtTop([]), ['call', 'applyFileChange'], ['call', 'exportFromDb'], ['wait', 1100], team(file()), ['changed', 'team']],
+  // The board is not gone when another one is only put before it.
+  ...both(...start, local({ columns: [{ id: 'build', description: 'Mine' }] }), ...open, bugsAtTop([{ ...home, columns: homeColumns }]), ...open),
+];
+
 const managerLists: Step[][] = [
+  ...copies,
+  ...dropped,
   // A file of format 7 is this build's own now, and the words about a newer one name that number.
   ...laterManagerLists,
 
@@ -306,6 +427,22 @@ export default {
   'board-column-automations': { ...boardFiles['board-column-automations'], inputs: [7, 8].map((version) => [{ name: 'Build', automations: { onEnter: [{ name: 'Run', type: 'run_script', script: 'npm ci', later: true }] } }, version]) },
   'board-database': { call: runDatabase, inputs: databaseLists.map((steps) => [steps]), now: NOW, files: {} },
   'board-resolution': { call: resolve, inputs: [...resolutions.map((config) => [true, config]), ...resolutions.filter(({ boards }) => boards === undefined || boards.length === 0).map((config) => [false, config])], now: NOW, files: {} },
+  'board-import': { call: importColumns, inputs: imports, now: NOW, files: {} },
+  'board-prune-columns': {
+    call: (profiles: Json, columns: [string, string, string[]][]) => {
+      const writes: Json[] = [];
+      const pruned = pruneDeletedColumnsFromProfiles({ getBoardProfiles: () => profiles as never, setBoardProfiles: (next) => { writes.push(next); } }, columns.map(([columnId, columnName, ids]) => ({ columnId, columnName, boardColumnIds: new Set(ids) })));
+      return [pruned, writes];
+    },
+    inputs: [
+      // Both boards have a Build that hands its plan to Review.
+      [[{ id: 'p', columns: { build: { planExitTarget: 'Review' }, 'bugs-build': { planExitTarget: 'Review' }, 'bugs-review': {} } }], [['bugs-review', 'Review', ['bugs-build', 'bugs-review']]]],
+      // A whole board goes in one write, and a second look finds nothing.
+      [[{ id: 'p', columns: { build: { planExitTarget: 'Review' }, 'bugs-build': { planExitTarget: 'Review' }, 'bugs-review': {} } }, { id: 'q' }], [['bugs-build', 'Build', ['bugs-build', 'bugs-review']], ['bugs-review', 'Review', ['bugs-build', 'bugs-review']]]],
+      [[{ id: 'p', columns: { build: { planExitTarget: 'Review' } } }], [['bugs-review', 'Review', ['bugs-build', 'bugs-review']]]],
+      [[{ id: 'p', columns: { build: {} } }], []],
+    ],
+  },
   'board-manager': { call: runManager, platform: 'linux' as const, inputs: managerLists.map((steps) => [steps]), now: NOW, files: {} },
   'board-manager-host': { call: runManager, platform: 'linux' as const, inputs: hostLists.map((steps) => [steps]), now: NOW, files: {} },
 };

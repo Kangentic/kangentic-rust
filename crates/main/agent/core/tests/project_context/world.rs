@@ -29,6 +29,7 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
 use kangentic_retrieval_index::worker::calls::{CallError, CallTimeout, RetrievalCalls};
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AppConfig, ArtifactsConfig, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles,
@@ -254,16 +255,11 @@ impl SavedFiles for World {
 
     /// The real one is `config`'s, and proven there. This one takes out what the scene's only deleted column
     /// has in its only profile: an entry, and the target of another.
-    fn prune_deleted_column(
-        &self,
-        column_id: &str,
-        _column_name: &str,
-        project_path: &str,
-    ) -> PrunedProfiles {
+    fn prune_deleted_column(&self, column: &DeletedColumn, project_path: &str) -> PrunedProfiles {
         let before = self.board_profiles(project_path);
         let mut after = before.clone();
         let columns = after[0]["columns"].as_object_mut().unwrap();
-        if columns.shift_remove(column_id).is_none() {
+        if columns.shift_remove(&column.id).is_none() {
             return PrunedProfiles::default();
         }
         let other = columns["c2"].as_object_mut().unwrap();

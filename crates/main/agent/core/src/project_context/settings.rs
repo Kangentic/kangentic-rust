@@ -17,6 +17,7 @@ use kangentic_pr::linking::{
 use kangentic_pr::shared::connector::PrResolveOptions;
 use kangentic_remote_hosts::files::host_transfer::HostAccess;
 use kangentic_remote_hosts::hosting::port_forward_plan::PortForwardPlan;
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::agent::agent_session_cap;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::ipc::BOARD_CONFIG_BOARD_PROFILES_CHANGED;
@@ -95,9 +96,9 @@ impl ProjectSettings for ProjectContext {
         Ok(())
     }
 
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str) -> PrunedReferences {
+    fn prune_deleted_column(&self, column: &DeletedColumn) -> PrunedReferences {
         let files = &self.app.files;
-        let pruned = files.prune_deleted_column(column_id, column_name, &self.project_path);
+        let pruned = files.prune_deleted_column(column, &self.project_path);
         if pruned.taken_out != PrunedReferences::default() {
             self.profiles_changed(&pruned.before, &pruned.after);
         }

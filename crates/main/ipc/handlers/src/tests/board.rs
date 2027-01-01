@@ -15,6 +15,7 @@ use kangentic_config::config::Values as FileValues;
 use kangentic_core_link::Request;
 use kangentic_ipc_task_lifecycle::projects::project_create::ProjectOverrides;
 use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{SenderPage, TaskWriteAnnouncer};
+use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_types::{
     AttachmentsAddInput, AutomationRunAgainResult, BoardConfigSetShortcutsTarget, BoardPromptEntry,
     BoardPromptScope, ShortcutConfig, ipc,
@@ -83,8 +84,9 @@ impl BoardFiles for FakeApp {
         self.ask_files("set-profiles", asked).map(drop)
     }
 
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str) {
-        self.tell("prune", json!([column_id, column_name]))
+    fn prune_deleted_column(&self, column: DeletedColumn) {
+        assert!(column.board_column_ids.contains(&column.id));
+        self.tell("prune", json!([column.id, column.name]))
     }
 
     fn remove_local_column(&self, project_id: &str, project_path: &str, column_id: &str) {

@@ -177,7 +177,7 @@ fn answer_the_manager(desk: &Desk, shared: &Shared, from: &SessionsFrom<'_>) {
     manager.set_queue_gate(projects);
     let afar = from.live.afar.clone();
     // A column's limit is in the board's file, so a queued agent may start now.
-    desk.board_files.set_on_config_applied(Arc::new(move || {
+    desk.board_files.on_applied(Arc::new(move |_| {
         afar.0.tell(|manager| manager.drain_queue());
     }));
 }

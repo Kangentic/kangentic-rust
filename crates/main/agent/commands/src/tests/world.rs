@@ -42,7 +42,9 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoteHostRequest, RemoveFilesResult,
 };
 use kangentic_retrieval_index::search::task_knowledge::{KnownCommit, TaskKnowledge, TaskSummary};
-use kangentic_shared_content::board::profile_references::prune_profile_references;
+use kangentic_shared_content::board::profile_references::{
+    DeletedColumn, prune_profile_references,
+};
 use kangentic_shared_content::board::prompts::{
     apply_board_prompt_change, normalize_board_prompt_entries,
 };
@@ -524,10 +526,10 @@ impl ProjectSettings for World {
         board_priority_levels(Some(&lookup), "a")
     }
 
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str) -> PrunedReferences {
+    fn prune_deleted_column(&self, column: &DeletedColumn) -> PrunedReferences {
         self.waits("the board's file");
         let profiles: Vec<BoardProfile> = self.part("profiles");
-        let pruned = prune_profile_references(&profiles, column_id, column_name);
+        let pruned = prune_profile_references(&profiles, column);
         let Value::Array(profiles) = json!(pruned.profiles) else {
             unreachable!()
         };
