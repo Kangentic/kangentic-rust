@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::checkout;
 use crate::error::ToolError;
+use crate::places::wrong_places;
 
 /// One crate names another in its `Cargo.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -107,6 +108,13 @@ pub fn run(folder: Option<&str>) -> Result<u8, ToolError> {
         .as_array()
         .ok_or_else(|| ToolError::Refused("Cargo named no packages".into()))?;
     let found = circles(packages);
+    let wrong = wrong_places(packages);
+    for line in &wrong {
+        eprintln!("circles: {line}");
+    }
+    if found.is_empty() && !wrong.is_empty() {
+        return Ok(1);
+    }
     if found.is_empty() {
         println!(
             "circles: {} crates, and none uses itself through others",

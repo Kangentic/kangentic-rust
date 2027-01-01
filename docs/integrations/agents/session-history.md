@@ -267,7 +267,7 @@ The same transcript JSONL is still read on demand by `transcript_parser.rs` for 
 
 Claude files a conversation under the slug of the folder it STARTED in, and a `--resume` from another folder keeps appending to that file. Measured on Claude Code 2.1.312: four task agents started in the project root (a race since fixed) were later resumed with their worktree as cwd, and every turn after that landed in the root-slug files, 472 lines of one of them carrying the worktree as their `cwd`. A path built from the session's current cwd then names a file that does not exist. Every read missed it: the turn end's reply, the auto_command check, the message trail, the viewer, `get_transcript`, the index, the archive, the hang check. The workflow those tasks ran stalled.
 
-So every Claude read resolves its path through `ClaudeTranscriptLocator` (`claude/transcript_locator.rs`), in this order:
+So every Claude read resolves its path through `ClaudeTranscriptLocator` (`claude/transcript/transcript_locator.rs`), in this order:
 
 1. The path Claude reported for the conversation, when it is absolute, is named `<id>.jsonl` (a row from before a `/clear` fork names the other id), sits in a `projects/<slug>/` folder, and the file is there (a project relocation does not rewrite it). Generic readers pass it as the trailing `reported_path` of the transcript methods, from the session row's `transcript_path` or the live usage's `transcript_path`. A new row for a resumed conversation inherits the newest `transcript_path` of its `agent_session_id` at insert (`SessionRepository::insert`), so the report is there from the first turn end, before the new session's status line paints. A path the session's own agent had already reported when its row is written comes ahead of the inherited one, and the SessionStart hook fills a row that still has none (see the [`sessions` table](../../database/session-tables.md#sessions-table)).
 2. The cwd-derived path (`locate_claude_transcript_file`, which stays the pure builder). A fresh session's file appears here, and this check is never cached.
@@ -662,7 +662,7 @@ from a background session. Measured in a `/preview`: after `/fork`, Kangentic fo
 before this check, and stays on the terminal's conversation with it.
 
 Kangentic handles a `/bg` move with three more optional adapter members, all implemented by Claude
-(`claude/background_sessions.rs`):
+(`claude/background/background_sessions.rs`):
 
 1. **Before a resume** (`reconcile_resume_agent_session_id`, at both resume chokepoints),
    `stop_background_session` stops the live background session holding the conversation, then

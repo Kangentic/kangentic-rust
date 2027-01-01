@@ -17,7 +17,7 @@ const DEVTOOLS_MARK: &str = "devtools.txt";
 /// `src/tooling/live.rs` leaves the number of a small page there, which ties it to its file with names.
 const PAGE_NUMBER: &str = "page-number.txt";
 
-/// `src/package/names.rs` says here where the linker writes the functions of a program for users, and their addresses.
+/// `src/tooling/package/names.rs` says here where the linker writes the functions of a program for users, and their addresses.
 const LINKER_MAP: &str = "KANGENTIC_LINKER_MAP";
 
 /// Tauri's own, and that the program knows Windows 10. Without it Windows makes no see-through window inside another one,

@@ -1,4 +1,4 @@
-// The styles of monaco-editor the viewer needs, read out of its own files. `src/page/styles.rs` puts them in the page.
+// The styles of monaco-editor the viewer needs, read out of its own files. `src/page/dom/styles.rs` puts them in the page.
 import './monaco-languages';
 // @ts-expect-error a file as its text
 import editor from '../../../../node_modules/monaco-editor/esm/vs/editor/browser/widget/codeEditor/editor.css?raw';

@@ -94,7 +94,7 @@ pub fn dev_build(
     })
 }
 
-/// Where the program that builds the app says what a restart would bring (`preview/front.rs`).
+/// Where the program that builds the app says what a restart would bring (`front.rs` of `crates/port-tools/preview`).
 const STALE: &str = "/_kangentic/stale";
 
 /// A question can fail while the computer sleeps, in an app that runs all day.
@@ -143,7 +143,7 @@ async fn json_of(answer: JsValue) -> Option<Value> {
     serde_json::from_str(&text.as_string()?).ok()
 }
 
-/// Where a preview hears that a patch is in (`preview/front.rs`).
+/// Where a preview hears that a patch is in (`front.rs` of `crates/port-tools/preview`).
 const SHOWN: &str = "/_kangentic/shown";
 
 /// Has the page of a preview say when it runs new code. Only the page knows: `dx` sends a patch and hears nothing back.

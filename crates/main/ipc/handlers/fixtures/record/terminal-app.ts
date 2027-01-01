@@ -1,4 +1,4 @@
-// The app around the Command Terminals: their sessions, the agents' CLIs, git and the hosts. `src/tests/terminal_world.rs`
+// The app around the Command Terminals: their sessions, the agents' CLIs, git and the hosts. `src/tests/command_terminals/terminal_world.rs`
 // has the same for the port. The history, the records of a host's terminals and the clean-up of their browsers are the
 // original's own.
 import { stopBackgroundSessionOnAccount } from '../../../../../../src/main/accounts/account-background-stop';

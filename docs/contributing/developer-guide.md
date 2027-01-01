@@ -121,6 +121,8 @@ Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
 - `cargo tools docs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
 - `cargo tools circles` fails when crates of this repo use each other in a circle, and names the links. Cargo allows one that a dev-dependency closes, but
   then no [live update](rust-app.md#live-updates) of the logic reaches the page from a crate below it. Move the test or example to the crate that uses the other. It is a step of the check too.
+  It also holds the direction: the app uses `main` and `renderer`, those use `shared` and `libraries`, and nothing the other way. A crate never lies in the folder of another.
+  The links that go another way stand with their reason in `KNOWN` of `crates/port-tools/repo-tools/src/places.rs`.
 - `node scripts/port-host-asset.mjs` packs the program for an SSH host. See [SSH remote](../platforms/ssh-remote.md).
 - `npm run cursor:rules` writes the Cursor copies of `.claude/rules/` and `.claude/agents/`. `npm install` runs it too. See
   [Agent instructions](agent-instructions.md).

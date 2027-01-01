@@ -11,7 +11,8 @@ use kangentic_repo_tools::{
 const HELP: &str = "\
 cargo tools api <crate> [<Name>...]    what a crate offers: its public names, or these definitions
 cargo tools bash-guard                 stops a chained shell command of an agent, once .claude/settings.json starts it as the hook
-cargo tools circles [folder]           fails when crates use each other in a circle, which stops the live updates of a page
+cargo tools circles [folder]           fails when crates use each other in a circle, which stops the live updates of a page,
+                                      and when one uses what lies above it or lies inside of another
 cargo tools docs [folder or page]      fails when a page of docs/ names something that is not there
 cargo tools libraries take|keep [program|page]
                                        the outside libraries another worktree compiled, for a new one, or those of this one for others

@@ -12,6 +12,7 @@ pub mod libraries;
 pub mod licenses;
 pub mod notices;
 mod patterns;
+pub mod places;
 pub mod public_scan;
 pub mod review_pack;
 mod rust_code;

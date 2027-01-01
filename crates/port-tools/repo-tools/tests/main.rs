@@ -12,6 +12,7 @@ mod docs;
 mod libraries;
 mod licenses;
 mod notices;
+mod places;
 mod public_scan;
 mod review_pack;
 mod safety;
