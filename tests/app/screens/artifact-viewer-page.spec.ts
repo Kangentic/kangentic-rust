@@ -1,5 +1,5 @@
 /**
- * The canvas viewer page itself (crates/artifact-viewer), built and
+ * The canvas viewer page itself (crates/renderer/artifact-page), built and
  * served through page.route on a fake origin with a tiny two-board canvas.
  *
  * The pure height arithmetic is in tests/unit/artifact-viewer-math.test.ts. This
