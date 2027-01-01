@@ -14,7 +14,8 @@ const SEARCHES = {
   uuid: (text: string) => /session id:\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(text)?.[1] ?? null,
   native: (text: string) => /session id:\s+(ses_[A-Za-z0-9]+)/i.exec(text)?.[1] ?? null,
   word: (text: string) => /session id:\s+(\S+)/i.exec(text)?.[1] ?? null,
-  rewrites: (text: string) => (/session id:\s+(\S+)/i.exec(text) ? `session_${QUOTED_UUID}` : null),
+  /** Gives an id that the text does not hold, so there is nothing to take out. */
+  rewrites: (text: string) => /session id:\s+(\S+)/i.exec(text)?.[1].toUpperCase() ?? null,
 };
 type Search = keyof typeof SEARCHES;
 
