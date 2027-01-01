@@ -186,7 +186,9 @@ describe('port-record', () => {
 
     it('records the answers of the clone, and names its commit and its files', () => {
       const first = commit();
-      expect(record(source, '--original', clone).errors).toBe('');
+      // Relative, as a record.ts in a crate names the original.
+      const relative = path.relative(fs.realpathSync.native(folder), path.join(root, 'src/shared/only-in-the-clone')).replaceAll('\\', '/');
+      expect(record(source.replace(`${root}/src/shared/only-in-the-clone`, relative), '--original', clone).errors).toBe('');
       expect(recording()).toEqual({
         commit: first,
         sources: ['src/shared/mark.ts', 'src/shared/only-in-the-clone.ts', 'src/shared/word.ts'],
@@ -249,6 +251,19 @@ describe('port-record', () => {
       expect(moved.status).toBe(1);
       expect(moved.errors).toContain(`recorded from commit ${first}, and ${clone} is at ${second}`);
       expect(fs.readFileSync(path.join(folder, 'sample.json'), 'utf8')).toBe(before);
+    }, 120_000);
+
+    // port-check.mjs hands the variable to every recorder, and nearly all of them hold the answers of src/ here.
+    it('keeps a folder recorded from src/ here on src/, whatever PORT_ORIGINAL says', () => {
+      commit();
+      const here = 'export default { sample: { call: () => 1, inputs: [[]] } };';
+      expect(record(here).status).toBe(0);
+      vi.stubEnv('PORT_ORIGINAL', clone);
+      const compared = record(here, '--check');
+      expect(compared.errors).toBe('');
+      expect(compared.output).toContain('sample: 1 cases');
+      expect(record(here).status).toBe(0);
+      expect(recording()).not.toHaveProperty('commit');
     }, 120_000);
 
     it('refuses a folder with libraries of its own, whose files are of no commit, or that is no clone', () => {
