@@ -511,7 +511,7 @@ impl StepCheck<'_> {
         let Subject { task, column, .. } = subject;
         let question = {
             let database = self.workflows.database(&self.turn.project_id)?;
-            let columns = self.workflows.columns_in(&database).list()?;
+            let columns = self.workflows.columns_in(&database).list_home()?;
             let route = describe_step_route(&columns, task.into(), &column.id);
             let rows = self.exit_rows(&database, &columns, column, task, |_| Ok(None))?;
             ConditionQuestion {
@@ -634,7 +634,7 @@ impl StepCheck<'_> {
     fn exit_verdict(&self, subject: &Subject, task: &Task) -> Result<Option<StepExitVerdict>> {
         let column = &subject.column;
         let database = self.workflows.database(&self.turn.project_id)?;
-        let columns = self.workflows.columns_in(&database).list()?;
+        let columns = self.workflows.columns_in(&database).list_home()?;
         let mut visit_started_at = None;
         let rows = self.exit_rows(&database, &columns, column, task, |row| {
             self.condition_hold(&database, row, task, column, &mut visit_started_at)
@@ -763,7 +763,7 @@ impl StepCheck<'_> {
         let project_id = &self.turn.project_id;
         let next = {
             let database = self.workflows.database(project_id)?;
-            let columns = self.workflows.columns_in(&database).list()?;
+            let columns = self.workflows.columns_in(&database).list_home()?;
             let next = if no_changes {
                 done_column(&columns)
             } else {

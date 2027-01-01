@@ -77,7 +77,7 @@ fn list_resolvable(
     swimlanes: &SwimlaneRepository<'_>,
     include_archived_done: bool,
 ) -> Result<Vec<Swimlane>, RepositoryError> {
-    let mut columns = swimlanes.list()?;
+    let mut columns = swimlanes.list_home()?;
     columns.retain(|swimlane| {
         if include_archived_done {
             is_board_column(swimlane)

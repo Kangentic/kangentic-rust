@@ -107,19 +107,20 @@ impl TaskCleanup {
         let Some(project_id) = self.open_project_at(project_path)? else {
             return Ok(DoneRetryOutcome::NothingToRetry);
         };
-        let lanes = self.repos.of(Some(&project_id))?.swimlanes().list()?;
-        let done = Some(OrUnknown::Known(SwimlaneRole::Done));
-        let Some(done_lane) = lanes.into_iter().find(|lane| lane.role == done) else {
-            return Ok(DoneRetryOutcome::NothingToRetry);
-        };
         let rows = self.repos.rows(&project_id);
         let _lock = self.locks.lock(task_id).await;
         let task = with_tasks(&rows, |tasks| tasks.get_by_id(task_id))?;
-        let Some(task) = task.filter(|task| {
-            given(task.worktree_path.as_deref()).is_some() && task.swimlane_id == done_lane.id
-        }) else {
+        let Some(task) = task.filter(|task| given(task.worktree_path.as_deref()).is_some()) else {
             return Ok(DoneRetryOutcome::NothingToRetry);
         };
+        let lane = {
+            let repos = self.repos.of(Some(&project_id))?;
+            repos.swimlanes().get_by_id(&task.swimlane_id)?
+        };
+        let done = Some(OrUnknown::Known(SwimlaneRole::Done));
+        if lane.is_none_or(|lane| lane.role != done) {
+            return Ok(DoneRetryOutcome::NothingToRetry);
+        }
         let deletion = WorktreeDeletion {
             caller: Some(retry.caller),
             reap_left_running: retry.reap_left_running

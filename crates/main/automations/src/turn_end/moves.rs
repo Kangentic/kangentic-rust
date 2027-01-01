@@ -120,7 +120,7 @@ impl MovesFromRows {
         }
         let columns = {
             let connection = self.parts.databases.get(&project_id)?;
-            SwimlaneRepository::new(&connection, &*self.parts.stamps).list()?
+            SwimlaneRepository::new(&connection, &*self.parts.stamps).list_all()?
         };
         let target = resolve_move_target(
             &columns,

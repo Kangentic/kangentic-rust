@@ -184,7 +184,7 @@ impl Boards {
     pub(super) fn column_id(&self, project_id: &str, name: &str) -> String {
         let connection = &self.fake.databases[project_id];
         let columns = SwimlaneRepository::new(connection, &*self.fake.stamps)
-            .list()
+            .list_home()
             .unwrap();
         let column = columns.into_iter().find(|column| column.name == name);
         column.unwrap().id

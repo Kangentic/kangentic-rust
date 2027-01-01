@@ -41,9 +41,10 @@ const TAG: &str = "$js";
 
 /// Keys that came after 0.74.0, which is where the recordings outside of `newer/` come from. Where such a recording lacks
 /// one, the port may have it. What these keys hold is proven by the recordings in `newer/`, and nothing is left out there.
-const LATER_KEYS: [&str; 3] = [
-    // A column says which board of its project it is on.
+const LATER_KEYS: [&str; 4] = [
+    // A column says which board of its project it is on, and so does a paused card.
     "board_id",
+    "boardId",
     // The board each project was left on, and the projects folded away in the sidebar.
     "openBoardByProject",
     "foldedProjects",

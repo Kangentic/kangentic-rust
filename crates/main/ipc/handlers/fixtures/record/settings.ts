@@ -125,7 +125,7 @@ export const given = (rows: string[], answers: object = {}, more: Partial<World>
   answers: { sessions: [running()], agents: AGENTS, resume: { session: 's2' }, ...answers },
 });
 export const now = (name: string, answer: unknown): Call => ['now', name, answer];
-const TASKS: Call = ['rows', 'SELECT id, session_id, model_override, effort_override, profile_id, swimlane_id FROM tasks ORDER BY id'];
+export const TASKS: Call = ['rows', 'SELECT id, session_id, model_override, effort_override, profile_id, swimlane_id FROM tasks ORDER BY id'];
 const RECORDS: Call = ['rows', 'SELECT id, status, suspended_by, suspended_at, exited_at, agent_session_id, applied_model, applied_effort, total_cost_usd, lines_added FROM sessions ORDER BY id'];
 const lines = { linesAdded: 1, linesRemoved: 2, filesChanged: 3 };
 const suspend = (projectId = 'p', taskId = 't', source = 'user'): Call => ['suspend', projectId, taskId, source];
@@ -231,9 +231,9 @@ const PLANNED: Array<[propagation.StrategyChange[], string[], string[]]> = [
   [[change('a', ON, OFF), change('b', ON, OFF, { session_id: 's' }), change('c', ON, OFF, { session_id: '' }), change('d', { ...ON, role: 'done' }, { ...OFF, role: 'done' }, { session_id: 's' })], ['b'], ['b']],
 ];
 
-const edit = (before: Partial<Swimlane> | null, after_: Partial<Swimlane>, laneId = EXECUTING, projectId = 'p'): Call => ['edit', projectId, laneId, before, after_];
+export const edit = (before: Partial<Swimlane> | null, after_: Partial<Swimlane>, laneId = EXECUTING, projectId = 'p'): Call => ['edit', projectId, laneId, before, after_];
 const paused = (id: string, taskId: string, by: string) => sessionRow(id, taskId, { status: 'suspended', suspended_by: by, suspended_at: '2026-12-02T00:00:00.000Z', agent_session_id: `c-${id}` });
-const model = (name: string | null) => ({ model_override: name });
+export const model = (name: string | null) => ({ model_override: name });
 const effort = (name: string | null) => ({ effort_override: name });
 const EDITS: Array<[World, Call[]]> = [
   // A column begins to start agents.
@@ -281,7 +281,7 @@ const EDITS: Array<[World, Call[]]> = [
   ]],
 ];
 
-const profile = (columns: object, name = 'Fast', id = 'fast') => ({ id, name, columns });
+export const profile = (columns: object, name = 'Fast', id = 'fast') => ({ id, name, columns });
 const inColumn = (values: object) => profile({ [EXECUTING]: values });
 const PROFILES: Array<[World, Call[]]> = [
   [given([card({ profile_id: 'fast' }), recordOf(), card({ session_id: 'd' }, 'default'), recordOf({}, 'd', 'default'), card({ profile_id: 'gone', session_id: 'g' }, 'unnamed')], { sessions: [running(), running('d', 'default'), running('g', 'unnamed')], profiles: [inColumn({ modelOverride: 'haiku' })] }), [
@@ -296,7 +296,7 @@ const PROFILES: Array<[World, Call[]]> = [
   ]],
 ];
 
-const onLinux = (lists: Array<[World, Call[]]>) => ({ ...scenarios(app, lists), platform: 'linux' });
+export const onLinux = (lists: Array<[World, Call[]]>) => ({ ...scenarios(app, lists), platform: 'linux' });
 
 export default {
   'session-suspends': onLinux(SUSPENDS),

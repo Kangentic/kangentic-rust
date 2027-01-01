@@ -246,7 +246,7 @@ mod tests {
         let task = {
             let database = Databases::get(&app.0.projects, &project.id).unwrap();
             let columns = SwimlaneRepository::new(&database, &SystemStamps);
-            let column = columns.list().unwrap().remove(0);
+            let column = columns.list_home().unwrap().remove(0);
             let input = json!({ "title": "Paint", "description": "", "swimlane_id": column.id });
             let input = serde_json::from_value(input).unwrap();
             let tasks = TaskRepository::new(&database, &SystemStamps);

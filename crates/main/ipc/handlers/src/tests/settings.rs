@@ -743,6 +743,7 @@ fn a_task_gets_the_model_and_effort_the_user_picks() {
 #[test]
 fn an_edited_column_brings_its_settings_to_its_sessions() {
     replay("column-edits", app, call);
+    replay("newer/column-edits-on-boards", app, call);
 }
 
 #[test]

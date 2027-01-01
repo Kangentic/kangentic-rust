@@ -1096,7 +1096,7 @@ impl TestApp {
 
     pub(super) fn columns(&self, project_id: &str) -> Vec<Swimlane> {
         let database = self.fake.open(project_id);
-        self.workflows.columns_in(&database).list().unwrap()
+        self.workflows.columns_in(&database).list_home().unwrap()
     }
 
     pub(super) fn session(&self, session_id: &str) -> Session {

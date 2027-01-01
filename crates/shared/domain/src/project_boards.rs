@@ -1,6 +1,8 @@
 //! The names of a project's boards, and the columns of one of them (`project-boards.ts` and `columns-on-board.ts` in
 //! `shared/board/` of 0.77.0).
 
+use std::borrow::Cow;
+
 use kangentic_i18n::{Text, text};
 use kangentic_shared_types::{ProjectBoard, Swimlane};
 
@@ -55,6 +57,33 @@ where
     columns.filter(is_on_it).collect()
 }
 
+/// [`columns_on_same_board`] as a slice, which the helpers of a route take. The database gives its columns board by
+/// board, and then nothing is copied.
+#[must_use]
+pub fn board_of_column<'a>(
+    columns: &'a [Swimlane],
+    column_id: Option<&str>,
+) -> Cow<'a, [Swimlane]> {
+    let known = columns
+        .iter()
+        .find(|column| Some(column.id.as_str()) == column_id);
+    let Some(known) = known else {
+        return Cow::Borrowed(columns);
+    };
+    let is_on_it = |column: &Swimlane| column.board_id == known.board_id;
+    let mut runs = columns
+        .chunk_by(|left, right| left.board_id == right.board_id)
+        .filter(|run| run.first().is_some_and(is_on_it));
+    match (runs.next(), runs.next()) {
+        (Some(only), None) => Cow::Borrowed(only),
+        _ => columns
+            .iter()
+            .filter(|column| is_on_it(column))
+            .cloned()
+            .collect(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -89,6 +118,36 @@ mod tests {
         assert_eq!(on_board(Some("bugs-todo")), ["bugs-todo"]);
         for unknown in [Some("gone"), None] {
             assert_eq!(on_board(unknown), ["todo", "bugs-todo", "done"]);
+        }
+    }
+
+    #[test]
+    fn the_columns_of_one_board_are_copied_only_out_of_a_mixed_list() {
+        let mixed = [
+            lane("todo", "home"),
+            lane("bugs-todo", "bugs"),
+            lane("done", "home"),
+        ];
+        let sorted = [
+            lane("bugs-todo", "bugs"),
+            lane("todo", "home"),
+            lane("done", "home"),
+        ];
+        let look = |columns: &[Swimlane], id: Option<&str>| {
+            let columns = board_of_column(columns, id);
+            let is_copy = matches!(columns, Cow::Owned(_));
+            let ids: Vec<String> = columns.iter().map(|column| column.id.clone()).collect();
+            (ids.join(" "), is_copy)
+        };
+        assert_eq!(look(&sorted, Some("done")), ("todo done".to_owned(), false));
+        assert_eq!(
+            look(&sorted, Some("bugs-todo")),
+            ("bugs-todo".to_owned(), false)
+        );
+        assert_eq!(look(&mixed, Some("todo")), ("todo done".to_owned(), true));
+        for unknown in [Some("gone"), None] {
+            let all = ("todo bugs-todo done".to_owned(), false);
+            assert_eq!(look(&mixed, unknown), all);
         }
     }
 

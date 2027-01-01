@@ -6,11 +6,11 @@ import type { Session } from '../../../../../src/shared/types';
 
 type Json = unknown;
 /** `sql` changes a project's database and makes it, and `sessions` replaces the list. Only `current` is recorded. */
-type Step = ['sql', string, string] | ['sessions', Json[]] | ['boardChanged'] | ['current'];
+export type Step = ['sql', string, string] | ['sessions', Json[]] | ['boardChanged'] | ['current'];
 
 const NOW = '2026-12-23T09:08:07.654Z';
 
-function run(steps: Step[]): Json {
+export function run(steps: Step[]): Json {
   Object.assign(PATHS, { configDir: '/data', projectDb: () => ':memory:' });
   for (const project of ['one', 'two', 'gone']) closeProjectDb(project);
   let sessions: Session[] = [];
@@ -32,11 +32,11 @@ function run(steps: Step[]): Json {
 
 const ROW = { pid: null, shell: 'sh', cwd: '/w', startedAt: '2026-12-23T09:00:00.000Z', exitCode: null, resuming: false, agentSessionId: null };
 /** The paused session of a task, unless `more` says something else. */
-const paused = (projectId: string, taskId: string, more: object = {}) => ({ id: `${taskId}-session`, taskId, projectId, status: 'suspended', suspendedBy: 'auto', ...ROW, ...more });
+export const paused = (projectId: string, taskId: string, more: object = {}) => ({ id: `${taskId}-session`, taskId, projectId, status: 'suspended', suspendedBy: 'auto', ...ROW, ...more });
 
-const LANES: Step = ['sql', 'one', `DELETE FROM swimlanes;
+export const LANES: Step = ['sql', 'one', `DELETE FROM swimlanes;
   INSERT INTO swimlanes (id, name, position, created_at) VALUES ('last', 'Last', 2, 't'), ('first', 'First', 0, 't'), ('middle', 'Middle', 1, 't')`];
-const task = (id: string, number: number, lane: string, position: number, project = 'one'): Step =>
+export const task = (id: string, number: number, lane: string, position: number, project = 'one'): Step =>
   ['sql', project, `INSERT INTO tasks (id, display_id, title, swimlane_id, position, created_at, updated_at) VALUES ('${id}', ${number}, 'Title ${id}', '${lane}', ${position}, 't', 't')`];
 const TWO: Step[] = [['sql', 'two', `UPDATE swimlanes SET id = 'lane', name = 'Lane' WHERE role = 'todo'`], task('z', 9, 'lane', 0, 'two')];
 const BOARD: Step[] = [LANES, task('a', 1, 'last', 0), task('b', 2, 'first', 1), task('c', 3, 'first', 0), task('d', 4, 'middle', 0)];

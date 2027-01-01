@@ -31,7 +31,7 @@ fn says_why_a_message_is_not_sent() {
             "yield" => LiveSessionFate::Yield,
             _ => LiveSessionFate::Keep,
         });
-        let ending = move_ends_agent(to_lane.as_ref());
+        let ending = move_ends_agent(to_lane.as_ref(), None);
         let name = ending.map(|ending| match ending {
             MoveEndsAgent::Todo => "todo",
             MoveEndsAgent::Done => "done",

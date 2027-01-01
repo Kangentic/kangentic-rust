@@ -64,6 +64,8 @@ function app(world: World, log: Log) {
     sql: (projectId: string, statement: string) => { projectDbs.get(projectId)!.exec(statement); },
     profile: (profileId: string | null, projectPath: string | null) => loadTaskProfile(context, { id: 'task-1234567890', profile_id: profileId }, projectPath)?.name ?? null,
     'plan-exit': (asked: Task, from: string, projectPath: string | null) => planExitTargetFor(context, asked, from, getProjectRepos(context, 'p').swimlanes, projectPath)?.name ?? null,
+    /** Its id, because the columns of two boards have the same names. */
+    'plan-exit-id': (asked: Task, from: string) => planExitTargetFor(context, asked, from, getProjectRepos(context, 'p').swimlanes, '/p')?.id ?? null,
     fate: (projectId: string, asked: Task, toLane: Swimlane | null, project: Partial<Project> | null) => readLiveSessionFate({
       context, sessionRepo: sessionsOf(projectId), task: asked, liveSessionId: 's', toLane: toLane ?? undefined, project: (project ?? undefined) as Project | undefined, projectId,
       globalPermissionMode: () => fake.ask('global-mode') as never,
@@ -90,7 +92,7 @@ function app(world: World, log: Log) {
 const now = (name: string, answer: unknown): Call => ['now', name, answer];
 const TASK = 'task-1234567890';
 
-const profile = (id: string, columns: object) => ({ id, name: `Profile ${id}`, columns });
+export const profile = (id: string, columns: object) => ({ id, name: `Profile ${id}`, columns });
 const profiles = [
   profile('fast', { [PLANNING]: { planExitTarget: 'Done' } }), profile('none', { [PLANNING]: { planExitTarget: '' } }), profile('lost', { [PLANNING]: { planExitTarget: 'No such column' } }), profile('other', { [EXECUTING]: { modelOverride: 'opus' } }),
 ];
@@ -260,6 +262,8 @@ const pasted = async (message: string, sessionStatus: string, failure: string | 
   });
   return sorted({ ...heard, textReachedAgent: heard?.textReachedAgent !== false });
 };
+
+export const columnScenarios = (inputs: Array<[World, Call[]]>) => scenarios(app, inputs);
 
 export default {
   'plan-exits': scenarios(app, PLANS),

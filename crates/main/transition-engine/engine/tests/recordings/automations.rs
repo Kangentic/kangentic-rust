@@ -394,7 +394,7 @@ async fn tell_story(case: &Case, story: Story) -> Value {
         read.read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(TASK));
     let card: Task = card.unwrap().unwrap();
     let columns: Vec<Swimlane> = read
-        .read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list())
+        .read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list_home())
         .unwrap();
     let column = |id: &str| columns.iter().find(|column| column.id == id).unwrap();
     let sides = |from: &Option<String>, to: &Option<String>| GroupColumns {

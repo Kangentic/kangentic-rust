@@ -3,6 +3,9 @@ import '../recordings/no-builtin-modules';
 import type { Task } from '../../../../../../src/shared/types';
 import { setRemoteGitResolver, type RemoteGitRunner } from '../../../../../../src/main/git/remote-git';
 import { createOrphanWorktreeFacts } from '../../../../../../src/main/transition-engine/orphan-worktree-facts';
+import { EXECUTING, NOW, row, session, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
+import { BUGS, BUGS_DONE, BUGS_EXECUTING, BUGS_TO_DO } from '../../../../db/repositories/fixtures/record/second-board';
+import { cleanToDo, stale, type BacklogScenario } from '../recordings/cleanup';
 import { task } from '../recordings/rows';
 import { HEAD, PROJECT, WORKTREES, fakeGit, markFiles } from '../recordings/worktree-folders';
 
@@ -110,7 +113,32 @@ const FACTS: FactsScenario[] = [
   { files: ['1/x', 'spike/x'], asks: ['1', 'spike'], orphans: ['1'], onHost: true, listing: null },
 ];
 
+/** Where a task has been, as `from origin to`, one move a minute. */
+const went = (taskId: string, ...moves: Array<[from: string | null, origin: string, to: string]>) => moves.map(([from, origin, to], index) =>
+  row('task_moves', { id: `${taskId}-${index}`, task_id: taskId, from_swimlane_id: from, to_swimlane_id: to, origin, at: `2026-12-01T00:0${index}:00.000Z` }));
+const branches = { 'b-one': 'c'.repeat(40) };
+const inToDo = (...moves: Array<[from: string | null, origin: string, to: string]>): BacklogScenario => ({ sql: [...BUGS, stale('one', { session_id: null }), ...went('one', ...moves)], branches });
+/** A task in the home board's To Do, which other To Dos had before. Its worktree and its branch stay when it was brought back from Done. */
+const BETWEEN_TO_DOS: BacklogScenario[] = [
+  inToDo([BUGS_DONE, 'unarchive', BUGS_TO_DO], [BUGS_TO_DO, 'renderer', TO_DO]),
+  inToDo(['bugs-Done', 'unarchive', TO_DO], [TO_DO, 'renderer', BUGS_TO_DO], [BUGS_TO_DO, 'agent', TO_DO]),
+  // The board it was brought back on is gone.
+  inToDo(['gone-done', 'unarchive', 'gone-to-do'], ['gone-to-do', 'renderer', TO_DO]),
+  // Its session goes all the same.
+  {
+    sql: [...BUGS, stale('one'), session('session-one', 'one'), ...went('one', [BUGS_DONE, 'unarchive', BUGS_TO_DO], [BUGS_TO_DO, 'renderer', TO_DO])], branches,
+  },
+  // One that was not brought back, and one that worked since.
+  inToDo([BUGS_EXECUTING, 'renderer', BUGS_TO_DO], [BUGS_TO_DO, 'renderer', TO_DO]),
+  inToDo([BUGS_DONE, 'unarchive', BUGS_TO_DO], [BUGS_TO_DO, 'renderer', EXECUTING], [EXECUTING, 'renderer', BUGS_TO_DO], [BUGS_TO_DO, 'renderer', TO_DO]),
+  inToDo([BUGS_DONE, 'unarchive', EXECUTING], [EXECUTING, 'renderer', TO_DO]),
+  inToDo([null, 'renderer', TO_DO]),
+  // All it has been in were To Dos.
+  inToDo([BUGS_TO_DO, 'renderer', TO_DO]),
+];
+
 export default {
+  'to-do-cleanups-on-boards': { call: cleanToDo, inputs: BETWEEN_TO_DOS.map((scenario) => [scenario]), files: HEAD, platform: 'linux', now: NOW },
   'orphan-worktree-facts': {
     call: askFacts,
     inputs: FACTS.map((scenario) => [scenario]),

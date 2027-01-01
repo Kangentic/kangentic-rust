@@ -323,18 +323,17 @@ fn route_of(
         add_reported(&mut entry.active_ms, split.active_ms);
         add_reported(&mut entry.waiting_ms, split.waiting_ms);
     }
-    let positions: HashMap<&str, f64> = swimlanes
+    // The columns come board by board, and `position` begins again on each.
+    let places: HashMap<&str, usize> = swimlanes
         .iter()
-        .map(|lane| (lane.id.as_str(), lane.position.get()))
+        .enumerate()
+        .map(|(place, lane)| (lane.id.as_str(), place))
         .collect();
-    let position = |column: &TaskReportRouteColumn| {
-        positions
-            .get(column.swimlane_id.as_str())
-            .copied()
-            .unwrap_or_default()
-    };
     let mut route: Vec<_> = by_column.into_values().collect();
-    route.sort_by(|left, right| by_size(position(left), position(right)));
+    route.sort_by_key(|column| {
+        let place = places.get(column.swimlane_id.as_str()).copied();
+        place.unwrap_or_default()
+    });
     Ok(route)
 }
 

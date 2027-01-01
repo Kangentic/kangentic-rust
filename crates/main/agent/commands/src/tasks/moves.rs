@@ -116,7 +116,11 @@ pub(crate) async fn move_task(
         return wanted.within_column(&task);
     }
     wanted.check_workflow(&task)?;
-    if let Some(teardown) = teardown_of_column(&wanted.column)
+    let from_column = {
+        let database = context.database()?;
+        context.swimlanes(&database).get_by_id(&task.swimlane_id)?
+    };
+    if let Some(teardown) = teardown_of_column(&wanted.column, from_column.as_ref())
         && needs_running_work_check(context, &task)
     {
         let refusal = approve_running_work(context, &task, &teardown, &context.project_id).await?;
@@ -340,12 +344,12 @@ fn next_column(
     context: &CommandContext,
     database: &Connection,
 ) -> Result<Swimlane> {
-    let columns = context.swimlanes(database).list()?;
+    let columns = context.swimlanes(database).list_home()?;
     if is_own && let Some(refusal) = stale_next_refusal(task, &columns, context, database)? {
         return decline(refusal);
     }
     match resolve_move_target(&columns, &task.swimlane_id, None, route_of(task)) {
-        Ok(next) => Ok(next.clone()),
+        Ok(next) => Ok(next),
         Err(reason) => decline(reason),
     }
 }

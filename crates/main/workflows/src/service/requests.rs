@@ -45,7 +45,7 @@ impl Workflows {
             let Some(database) = self.existing_database(project_id)? else {
                 return Ok(Vec::new());
             };
-            Ok(self.columns_in(&database).list()?)
+            Ok(self.columns_in(&database).list_home()?)
         };
         read().unwrap_or_else(|error| {
             self.report(&error, "lanes_read");

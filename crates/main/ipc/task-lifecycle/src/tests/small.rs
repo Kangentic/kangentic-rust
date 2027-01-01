@@ -378,7 +378,7 @@ fn call(app: &Small, method: &str, values: &Values<'_>) -> Answer {
             let columns = app
                 .repos
                 .of(optional(0).as_deref())
-                .and_then(|repos| Ok(repos.swimlanes().list()?));
+                .and_then(|repos| Ok(repos.swimlanes().list_home()?));
             return Answer::Now(columns.map(|columns| json!(columns.len())));
         }
         "call" => {

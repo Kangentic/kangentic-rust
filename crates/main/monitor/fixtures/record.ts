@@ -26,7 +26,7 @@ interface ProjectInput {
   workflows?: ById;
 }
 
-interface World {
+export interface World {
   projects: Record<string, ProjectInput>;
   sessions: Fields[];
   activity?: Record<string, unknown>;
@@ -63,12 +63,13 @@ function open(projects: Record<string, ProjectInput>): void {
   answer(TaskRepository, 'getById', ({ tasks }, id) => read(tasks, id));
   answer(SessionRepository, 'findByAnyId', ({ records }, id) => read(records, id));
   answer(WorkflowRepository, 'getById', ({ workflows }, id) => read(workflows, id));
-  answer(SwimlaneRepository, 'list', ({ columns }) => columns ?? []);
+  // 0.74.0 asks for the one list, and the later version for the other.
+  for (const list of ['list', 'listAll']) answer(SwimlaneRepository, list, ({ columns }) => columns ?? []);
 }
 
 const projectRepo = (projects: Record<string, ProjectInput>) => ({ getById: (id: string) => projects[id]?.row });
 
-async function snapshot(world: World): Promise<unknown> {
+export async function snapshot(world: World): Promise<unknown> {
   open(world.projects);
   const context = {
     projectRepo: projectRepo(world.projects),
@@ -111,18 +112,18 @@ function detail(projects: Record<string, ProjectInput>, settings: Settings, proj
   } as unknown as IpcContext, projectId, taskId);
 }
 
-const NOW = '2026-11-17T12:00:00.000Z';
+export const NOW = '2026-11-17T12:00:00.000Z';
 const before = (seconds: number): string => new Date(Date.parse(NOW) - seconds * 1000).toISOString();
 const created = '2026-01-01T00:00:00.000Z';
 
-const project = (id: string, more: Fields = {}): Fields => ({
+export const project = (id: string, more: Fields = {}): Fields => ({
   id, name: `Project ${id}`, path: `/mock/projects/${id}`, github_url: null, default_agent: 'claude', default_model: null, default_effort: null, group_id: null, position: 0, last_opened: created, created_at: created, ...more,
 });
-const column = (id: string, name: string, position: number, role: string | null = null): Fields => ({
+export const column = (id: string, name: string, position: number, role: string | null = null): Fields => ({
   id, name, description: null, role, position, color: '#3b82f6', icon: null, is_archived: false, is_ghost: false, permission_mode: null, auto_spawn: false, auto_command: null, auto_command_mode: 'every_entry', first_message_enabled: false, first_message: null, first_message_filter: null, first_message_condition: null, plan_exit_target_id: null, plan_approval: 'manual', agent_override: null, model_override: null, effort_override: null, handoff_context: false, session_target: 'main', session_spawn_strategy: 'resume', max_agents: null, created_at: created,
 });
-const columns = [column('todo', 'To Do', 0, 'todo'), column('planning', 'Planning', 1), column('executing', 'Executing', 2), column('review', 'Code Review', 3), column('done', 'Done', 4, 'done')];
-const task = (id: string, more: Fields = {}): Fields => ({
+export const columns = [column('todo', 'To Do', 0, 'todo'), column('planning', 'Planning', 1), column('executing', 'Executing', 2), column('review', 'Code Review', 3), column('done', 'Done', 4, 'done')];
+export const task = (id: string, more: Fields = {}): Fields => ({
   id, display_id: 1, title: `Task ${id}`, description: '', issue_links: [], artifacts: [], swimlane_id: 'todo', position: 0, agent: null, session_id: null, worktree_path: null, worktree_folder: null, worktree_skip_reason: null, branch_name: null, pr_number: null, pr_url: null, pr_state: null, pr_merge_readiness: null, pr_head_sha: null, pr_head_branch: null, pr_head_repository: null, pr_maintainer_can_push: null, pr_head_local_sha: null, head_sha: null, pushed_branch: null, external_id: null, external_source: null, external_url: null, base_branch: null, resolved_base_branch: null, use_worktree: null, labels: [], priority: 0, model_override: null, effort_override: null, agent_override: null, permission_mode: null, auto_command: null, profile_id: null, run_mode: 'column_settings', automations_disabled: false, workflow_id: null, workflow_project_id: null, route_start_swimlane_id: null, route_last_swimlane_id: null, skipped_swimlane_ids: [], wait_swimlane_ids: [], canvas_x: null, canvas_y: null, plan_approval: null, attachment_count: 0, auto_command_state: null, auto_command_text: null, auto_command_error: null, auto_command_at: null, detail_view_state: null, archived_at: null, created_at: created, updated_at: created, ...more,
 });
 const record = (more: Fields = {}): Fields => ({
@@ -131,7 +132,7 @@ const record = (more: Fields = {}): Fields => ({
 const workflow = (id: string, more: Fields = {}): Fields => ({
   id, title: `Workflow ${id}`, brief: null, source_task_id: null, state: 'running', draft: null, color_slot: 3, revision: 1, created_at: created, started_at: null, finished_at: null, paused_at: null, reopened_tasks: null, agent_name: null, agent_session_id: null, agent_cwd: null, agent_cli_target: null, agent_read_project_ids: [], plan_approval: null, ...more,
 });
-const session = (id: string, taskId: string, more: Fields = {}): Fields => ({
+export const session = (id: string, taskId: string, more: Fields = {}): Fields => ({
   id, taskId, projectId: 'a', status: 'running', startedAt: created, exitCode: null, startBlockedReason: null, suspendedBy: null, agentName: 'claude', isolatedSwimlaneId: null, transient: false, workflowId: null, shellFor: null, designAgentFor: null, commandTerminalSlot: null, commandTerminalBranch: null, commandTerminalLabel: null, ...more,
 });
 const terminal = (id: string, slot: string | null, more: Fields = {}): Fields => session(id, `made-up-${id}`, { transient: true, commandTerminalSlot: slot, ...more });

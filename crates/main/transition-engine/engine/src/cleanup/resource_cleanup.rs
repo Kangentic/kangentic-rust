@@ -177,6 +177,42 @@ struct Swept<'a, Worktrees, Runs> {
     worktrees: Option<OrphanWorktreeFacts<'a, Worktrees, Runs>>,
 }
 
+/// Whether the task is in To Do because somebody brought it back from Done. A move from one board's To Do to another's
+/// starts nothing over, so this looks through such moves to the one that first brought the task into a To Do. So it does
+/// through a move out of a column that is gone, which may have been a To Do: a wrong no here deletes the branch.
+fn was_restored_to_to_do(
+    connection: &Connection,
+    stamps: &dyn Stamps,
+    task: &Task,
+) -> Result<bool, RepositoryError> {
+    let moves = TaskMoveRepository::new(connection);
+    let Some(visit) = moves.current_visit(&task.id, &task.swimlane_id)? else {
+        return Ok(false);
+    };
+    if visit.origin == TaskMoveRecordOrigin::Unarchive {
+        return Ok(true);
+    }
+    let lanes = SwimlaneRepository::new(connection, stamps).list_all()?;
+    let may_be_from_to_do = |from: Option<&str>| {
+        from.is_some_and(|from| {
+            let lane = lanes.iter().find(|lane| lane.id == from);
+            lane.is_none_or(|lane| has_role(lane, SwimlaneRole::Todo))
+        })
+    };
+    if !may_be_from_to_do(visit.from_swimlane_id.as_deref()) {
+        return Ok(false);
+    }
+    for earlier in moves.list_for_task(&task.id)?.iter().rev() {
+        if earlier.origin == TaskMoveRecordOrigin::Unarchive {
+            return Ok(true);
+        }
+        if !may_be_from_to_do(earlier.from_swimlane_id.as_deref()) {
+            return Ok(false);
+        }
+    }
+    Ok(false)
+}
+
 fn has_role(lane: &Swimlane, role: SwimlaneRole) -> bool {
     lane.role.as_ref().is_some_and(|its| *its == role)
 }
@@ -326,7 +362,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             let ended = rows.read(|connection, stamps| {
                 let tasks = TaskRepository::new(connection, stamps);
                 let mut ended = tasks.list_archived()?;
-                for lane in SwimlaneRepository::new(connection, stamps).list()? {
+                for lane in SwimlaneRepository::new(connection, stamps).list_home()? {
                     if has_role(&lane, SwimlaneRole::Todo) {
                         ended.extend(tasks.list(Some(&lane.id))?);
                     }
@@ -413,7 +449,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
     /// When the project's rows cannot be read or written. The tasks after that one are not looked at.
     pub async fn clean_to_do_tasks(&self, project_path: &str) -> Result<usize, Caught> {
         let to_do = self.read(|connection, stamps| {
-            let lanes = SwimlaneRepository::new(connection, stamps).list()?;
+            let lanes = SwimlaneRepository::new(connection, stamps).list_home()?;
             let Some(lane) = lanes
                 .into_iter()
                 .find(|lane| has_role(lane, SwimlaneRole::Todo))
@@ -494,10 +530,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             return Ok(false);
         };
         let (title, short_id) = (&task.title, short(&task.id));
-        let visit = self.read(|connection, _| {
-            TaskMoveRepository::new(connection).current_visit(&task.id, lane_id)
-        })?;
-        if visit.is_some_and(|visit| visit.origin == TaskMoveRecordOrigin::Unarchive) {
+        if self.read(|connection, stamps| was_restored_to_to_do(connection, stamps, &task))? {
             // It was brought back from Done, with its work. Only its session goes.
             let Some(session_id) = task.session_id.as_ref().filter(|id| !id.is_empty()) else {
                 return Ok(false);
@@ -667,7 +700,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         left_running: &LeftRunning,
     ) -> Result<usize, Caught> {
         let left_over = self.read(|connection, stamps| {
-            let lanes = SwimlaneRepository::new(connection, stamps).list()?;
+            let lanes = SwimlaneRepository::new(connection, stamps).list_home()?;
             let Some(lane) = lanes.iter().find(|lane| has_role(lane, SwimlaneRole::Done)) else {
                 return Ok(Vec::new());
             };

@@ -165,7 +165,7 @@ impl Workflows {
         let database = self
             .existing_database(project_id)?
             .ok_or_else(|| WorkflowError::request("That board is no longer in Kangentic."))?;
-        let columns = self.columns_in(&database).list()?;
+        let columns = self.columns_in(&database).list_home()?;
         Ok(Board { database, columns })
     }
 

@@ -602,7 +602,7 @@ mod tests {
         };
         let database = gone.shared.projects.get(&gone.project.id).unwrap();
         let columns = SwimlaneRepository::new(&database, &SystemStamps);
-        let column = columns.list().unwrap().remove(0);
+        let column = columns.list_home().unwrap().remove(0);
         let input = json!({ "title": "Paint", "description": "", "swimlane_id": column.id });
         let input = serde_json::from_value(input).unwrap();
         let task = TaskRepository::new(&database, &SystemStamps)

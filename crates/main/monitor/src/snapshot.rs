@@ -10,6 +10,7 @@ use kangentic_shared_content::automations::manifest::can_task_run_automations;
 use kangentic_shared_domain::browser::command_terminal_browser_owner;
 use kangentic_shared_domain::command_terminal::command_terminal_display_name;
 use kangentic_shared_domain::js::{first_units, round};
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_domain::sessions::{
     is_context_occupancy_known, is_design_agent_session, is_shell_pane_session,
 };
@@ -231,10 +232,13 @@ impl Rows<'_> {
             automations_disabled: task
                 .is_some_and(|task| can_task_run_automations(task.automations_disabled).is_err()),
             workflow: task.and_then(|task| self.workflow(task, &session.project_id)),
-            track: task.map(|task| MonitorRowTrack {
-                steps: route_steps(&board.columns, task, &HashMap::new(), None),
-                ends: Some(board_ends(&board.columns)),
-                place: task_place(&board.columns, task),
+            track: task.map(|task| {
+                let columns = board_of_column(&board.columns, Some(&task.swimlane_id));
+                MonitorRowTrack {
+                    steps: route_steps(&columns, task, &HashMap::new(), None),
+                    ends: Some(board_ends(&columns)),
+                    place: task_place(&columns, task),
+                }
             }),
             model_reported: model_name.is_some(),
             start_blocked_reason: session.start_blocked_reason.clone(),

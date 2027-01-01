@@ -38,7 +38,7 @@ import { DONE, EXECUTING, id, PLANNING, row, session as sessionRow, task, TO_DO 
 import { Messages, type Page } from '../../../task-handlers/fixtures/record/messages';
 import { live } from './small';
 
-interface TaskWorld extends World {
+export interface TaskWorld extends World {
   files?: Record<string, string>;
   folders?: string[];
   temp?: string;
@@ -201,12 +201,12 @@ function app(world: TaskWorld, log: Log): Methods {
   };
 }
 
-const [A, B, C] = ['aaaaaaaa-1', 'bbbbbbbb-2', 'cccccccc-3'];
+export const [A, B, C] = ['aaaaaaaa-1', 'bbbbbbbb-2', 'cccccccc-3'];
 const NEW = id(8);
 /** Every row the app writes has a number of its own. */
 const NUMBERS = [A, B, C, 'x', 'y', 'z'];
-const taskRow = (taskId: string, values: object = {}) => task(taskId, { display_id: NUMBERS.indexOf(taskId) + 1, ...values });
-const PLACE: Call = ['rows', 'SELECT id, swimlane_id, position, archived_at FROM tasks ORDER BY swimlane_id, position, id'];
+export const taskRow = (taskId: string, values: object = {}) => task(taskId, { display_id: NUMBERS.indexOf(taskId) + 1, ...values });
+export const PLACE: Call = ['rows', 'SELECT id, swimlane_id, position, archived_at FROM tasks ORDER BY swimlane_id, position, id'];
 /** The project is removed while a message waits. */
 const CLOSED: Call[] = [['close', 'p'], ['tick', 50]];
 const failed = (message: string) => ({ $throws: message });
@@ -218,7 +218,7 @@ const board = (statements: string[], more: Partial<TaskWorld> = {}): TaskWorld =
   sql: { p: statements },
   ...more,
 });
-const answering = (statements: string[], answers: World['answers'], more: Partial<TaskWorld> = {}) => board(statements, { answers, ...more });
+export const answering = (statements: string[], answers: World['answers'], more: Partial<TaskWorld> = {}) => board(statements, { answers, ...more });
 const NONE_OPEN: TaskWorld = { sql: { p: [] }, answers: { 'resolve-issue': { ok: false, refusal: 'no-remote', message: 'None.' } } };
 const NO_PATH = { open: { id: 'p', path: null }, projects: [] };
 const fastProfile = (entry: object) => [{ id: 'fast', name: 'Fast', columns: { [EXECUTING]: entry } }];
@@ -379,9 +379,9 @@ const deleting: Array<[TaskWorld, Call[]]> = [
   ...['lock-task', 'clean-up'].map((step): [TaskWorld, Call[]] => [answering(several, { [step]: later(50) }), [['send', 'task:bulk-delete', [A]], ...CLOSED]]),
 ];
 
-const finished = (taskId: string, values: object = {}) => taskRow(taskId, { swimlane_id: DONE, archived_at: '2026-12-01T00:00:00.000Z', ...values });
-const restore = (values: object = {}, ...more: unknown[]): Call => ['send', 'task:unarchive', { id: A, targetSwimlaneId: EXECUTING, ...values }, ...more];
-const restoreAll = (ids: string[], lane: string, ...more: unknown[]): Call => ['send', 'task:bulk-unarchive', ids, lane, ...more];
+export const finished = (taskId: string, values: object = {}) => taskRow(taskId, { swimlane_id: DONE, archived_at: '2026-12-01T00:00:00.000Z', ...values });
+export const restore = (values: object = {}, ...more: unknown[]): Call => ['send', 'task:unarchive', { id: A, targetSwimlaneId: EXECUTING, ...values }, ...more];
+export const restoreAll = (ids: string[], lane: string, ...more: unknown[]): Call => ['send', 'task:bulk-unarchive', ids, lane, ...more];
 const inLane = (lane: string) => [taskRow('x', { swimlane_id: lane, position: 0 }), taskRow('y', { swimlane_id: lane, position: 5 }), taskRow('z', { swimlane_id: lane, position: 9 })];
 const paused = (values: object = {}) => sessionRow('s1', A, { status: 'suspended', ...values });
 const SESSIONS: Call = ['rows', 'SELECT id, status, exited_at, agent_session_id FROM sessions ORDER BY rowid'];
@@ -426,8 +426,7 @@ const archive: Array<[TaskWorld, Call[]]> = [
     [answering([finished(A)], { [step]: later(50) }), [call as Call, ['rows', 'DELETE FROM tasks RETURNING id'], ['tick', 50]]])),
   // The column changes in between.
   [answering([finished(A), finished(B)], { worktree: { sql: `UPDATE swimlanes SET auto_spawn = 0 WHERE id = '${EXECUTING}'` } }), [restoreAll([A, B], EXECUTING), PLACE]],
-  ...['lock-task', 'worktree', 'checkout', 'start'].map((step): [TaskWorld, Call[]] => [answering([finished(A)], { [step]: later(50) }), [restore(), ...CLOSED]]),
-  [answering([finished(A), finished(B)], { worktree: later(50) }), [restoreAll([A, B], EXECUTING), ...CLOSED]],
+  ...['lock-task', 'start'].map((step): [TaskWorld, Call[]] => [answering([finished(A)], { [step]: later(50) }), [restore(), ...CLOSED]]),
   [answering([finished(A)], { 'end-session': later(50) }), [restore({ targetSwimlaneId: TO_DO }), ...CLOSED]],
   // Restoring several reads none of them again, so only the next one fails.
   ...[[A], [A, B]].map((ids): [TaskWorld, Call[]] => [answering([finished(A, { workflow_id: 'w' }), finished(B)], { start: later(50), reopens: true, 'pause-for-reopen': [{ homeProjectId: 'p', workflowId: 'w', entries: [] }] }), [restoreAll(ids, EXECUTING), ...CLOSED]]),
@@ -544,7 +543,7 @@ const fromBases: Array<[TaskWorld, Call[]]> = [
   updatingFromBase(behind('2\t0', { [MERGE]: failed('error: The following untracked files Would Be Overwritten by merge') })),
 ];
 
-const on = (platform: string, inputs: Array<[TaskWorld, Call[]]>) => ({ ...scenarios(app, inputs), platform });
+export const on = (platform: string, inputs: Array<[TaskWorld, Call[]]>) => ({ ...scenarios(app, inputs), platform });
 
 export default {
   'task-create': on('linux', creating),

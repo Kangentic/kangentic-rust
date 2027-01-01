@@ -123,14 +123,6 @@ impl<'a> SwimlaneRepository<'a> {
         Self { connection, stamps }
     }
 
-    /// The home board's columns, for the callers that do not know of other boards yet.
-    ///
-    /// # Errors
-    /// As [`Self::list_home`].
-    pub fn list(&self) -> Result<Vec<Swimlane>> {
-        self.list_home()
-    }
-
     /// The columns of every board, board by board. For a reader that looks columns up by id or must see the
     /// whole project. A name, a role or "the next column" means nothing across boards, so a reader of those
     /// asks [`Self::list_for_board`].

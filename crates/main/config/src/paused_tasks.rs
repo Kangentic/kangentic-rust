@@ -155,6 +155,7 @@ fn read_cards(
             column_name: lane_of(&task)
                 .map(|lane| lane.name.clone())
                 .unwrap_or_default(),
+            board_id: lane_of(&task).map(|lane| lane.board_id.clone()),
             task_id: task.id,
             display_id: task.display_id,
             title: task.title,
@@ -176,10 +177,12 @@ mod tests {
     use crate::disk::LocalDisk;
     use crate::outside::caught_error;
 
-    /// Repeats the lists of steps in `fixtures/record/paused-tasks.ts`, on real databases.
+    /// Repeats the lists of steps in `fixtures/record/paused-tasks.ts`, and the newer ones, on real databases.
     #[test]
     fn lists_the_paused_cards() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "paused-tasks") {
+        let recorded = ["paused-tasks", "newer/paused-tasks-on-boards"];
+        let cases = recorded.map(|name| load(env!("CARGO_MANIFEST_DIR"), name));
+        for case in cases.into_iter().flatten() {
             let folder = tempfile::tempdir().unwrap();
             let text = |name: &str| folder.path().join(name).to_string_lossy().into_owned();
             let paths = AppPaths::new(&LaunchEnvironment {

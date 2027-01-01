@@ -1214,6 +1214,11 @@ fn stops_when_something_newer_has_the_task() {
 }
 
 #[test]
+fn moves_a_card_to_another_board() {
+    replay("newer/moves-between-boards", app, call);
+}
+
+#[test]
 fn answers_the_page() {
     replay("moves-from-pages", app, call);
 }

@@ -422,7 +422,7 @@ fn tasks_on_board(
     if tasks.is_empty() {
         return Ok(Vec::new());
     }
-    let columns = workflows.columns_in(&database).list()?;
+    let columns = workflows.columns_in(&database).list_home()?;
     Ok(tasks
         .iter()
         .map(|task| core_task(project_id, task, &columns))

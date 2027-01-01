@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 
 use kangentic_db_repositories::column_name_key;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next_on_route};
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task};
 
@@ -17,11 +18,22 @@ fn is_on_board(column: &Swimlane) -> bool {
 }
 
 /// The column `requested` names, where `None` and `next` are the one after `from_column_id`. A step forward
-/// that is not on the task's `route` becomes the next one that is.
+/// that is not on the task's `route` becomes the next one that is. `project_columns` may be those of every board, and
+/// the answer is on the board of `from_column_id`.
 ///
 /// # Errors
 /// Why there is no such column, for the log of runs.
-pub fn resolve_move_target<'a>(
+pub fn resolve_move_target(
+    project_columns: &[Swimlane],
+    from_column_id: &str,
+    requested: Option<&str>,
+    route: Option<Route<'_>>,
+) -> Result<Swimlane, String> {
+    let columns = board_of_column(project_columns, Some(from_column_id));
+    target_on_board(&columns, from_column_id, requested, route).cloned()
+}
+
+fn target_on_board<'a>(
     columns: &'a [Swimlane],
     from_column_id: &str,
     requested: Option<&str>,

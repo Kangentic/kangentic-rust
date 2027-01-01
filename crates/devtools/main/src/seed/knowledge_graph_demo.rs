@@ -172,7 +172,7 @@ fn write(
     let project = app.with_projects(|projects| projects.create(&fields))?;
     let database = app.databases.project(&project.id)?;
     let swimlanes = SwimlaneRepository::new(&database, &*app.stamps);
-    let lanes = swimlanes.list()?;
+    let lanes = swimlanes.list_home()?;
     let (Some(todo), Some(done)) = (
         with_role(&lanes, SwimlaneRole::Todo),
         with_role(&lanes, SwimlaneRole::Done),

@@ -42,7 +42,10 @@ impl Workflows {
         let Some(workflow) = self.workflows_in(&home).get_by_id(workflow_id)? else {
             return Ok(None);
         };
-        let columns: Rc<[Swimlane]> = self.columns_in(&*self.database(project_id)?).list()?.into();
+        let columns: Rc<[Swimlane]> = self
+            .columns_in(&*self.database(project_id)?)
+            .list_home()?
+            .into();
         let boards = Boards::new(HashMap::from([(project_id.to_owned(), columns.clone())]));
         let (waits_for, blocks) = self.linked_tasks(&home, task, &boards)?;
 
@@ -136,7 +139,7 @@ impl Workflows {
             let columns: Rc<[Swimlane]> = match known {
                 Some(columns) => columns,
                 None => {
-                    let columns: Rc<[Swimlane]> = self.columns_in(&database).list()?.into();
+                    let columns: Rc<[Swimlane]> = self.columns_in(&database).list_home()?.into();
                     boards
                         .borrow_mut()
                         .insert(project_id.to_owned(), columns.clone());

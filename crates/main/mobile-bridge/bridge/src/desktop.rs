@@ -70,7 +70,7 @@ impl PhoneBoards for DesktopBoards {
     }
 
     fn columns(&self, project_id: &str) -> Asked<Vec<Swimlane>> {
-        Ok(self.repos.of(Some(project_id))?.swimlanes().list()?)
+        Ok(self.repos.of(Some(project_id))?.swimlanes().list_home()?)
     }
 
     fn tasks(&self, project_id: &str, column_id: Option<&str>) -> Asked<Vec<Task>> {

@@ -471,7 +471,7 @@ pub(crate) fn create_column(
     let name = cut(raw_name, NAME_MAX);
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
-    let existing = swimlanes.list()?;
+    let existing = swimlanes.list_home()?;
     let wanted = name.to_lowercase();
     let taken = existing
         .iter()

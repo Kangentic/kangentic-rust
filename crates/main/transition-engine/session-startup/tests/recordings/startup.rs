@@ -333,7 +333,7 @@ fn starts_sessions_on_a_host_as_the_original() {
 /// Whether a column starts agents is asked of the column a task is in, whichever board that is on.
 #[test]
 fn resumes_the_sessions_of_another_board_like_those_of_the_first() {
-    for fixture in ["startup-resume", "startup-hosts"] {
+    for fixture in ["startup-resume", "newer/startup-hosts"] {
         each_case(fixture, |case| {
             let startup = Startup::new(case);
             let other_board = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't'); \

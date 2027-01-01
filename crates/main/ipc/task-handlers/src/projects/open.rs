@@ -235,7 +235,7 @@ impl ProjectParts {
     fn board_snapshot(&self, project: &Project) -> Result<BoardSnapshot, Failure> {
         let (lanes, task_count) = {
             let repos = self.repos.of(Some(&project.id))?;
-            (repos.swimlanes().list()?, repos.tasks().count_all()?)
+            (repos.swimlanes().list_all()?, repos.tasks().count_all()?)
         };
         let is_default = |name: &str| DEFAULT_SWIMLANES.iter().any(|lane| lane.name == name);
         #[expect(
