@@ -1083,8 +1083,8 @@ in one Sentry org, one triage surface.
     `link_record`, `link_create`, `link_remove` (a `node_modules` link that stayed, or on Windows a
     `node_modules` that could not be read to tell) and `link_precheck`. The set-aside folder:
     `removed_deleter` (the background deleter stopped, so `removed-worktrees/` grows without
-    bound), `removed_entry` (a code defect ended the delete of one set-aside copy, and the deleter
-    went on to the next, at `warning`) and `removed_delete` (a project delete's first pass over a
+    bound; a panic in the delete of one copy ends only that one, and the hook for panics reports it)
+    and `removed_delete` (a project delete's first pass over a
     set-aside copy, at `warning`, since `delete_kangentic_folder` tries the same files again and
     reports what stays; adds `blocked_by`, described under `worktree_removal` below). Spares: `spare_discard` and `spare_check`. `reap_walk` (the
     removal-failure reap's own walk threw). The Changes panel: `diff_watch`,

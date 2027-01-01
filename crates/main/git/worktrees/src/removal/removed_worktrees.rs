@@ -357,7 +357,7 @@ impl RunningDrain {
         let deletion = self
             .worktrees
             .delete_removed_worktree(project_path, &entry_path, &watch);
-        // A panic ends the delete of this copy, never of the ones after it. What it said is in the log already.
+        // A panic ends the delete of this copy, never of the ones after it. The hook for panics has reported it.
         let outcome = AssertUnwindSafe(deletion)
             .catch_unwind()
             .await
@@ -374,13 +374,6 @@ impl RunningDrain {
                 "[REMOVED-WORKTREES] Could not delete {name} (code={}), will try again later: {error}",
                 error.disk_code()
             ),
-        }
-        // No answer of the disk, so a later try ends the same.
-        if let Err(error) = &outcome
-            && error.disk_error().is_none()
-        {
-            self.worktrees
-                .report(error, "removed_entry", ReportLevel::Warning);
         }
         outcome.is_ok()
     }
@@ -1436,23 +1429,17 @@ mod tests {
 
     /// A fault of ours in one copy, not an answer of the disk.
     #[tokio::test]
-    async fn a_panic_in_one_copy_is_reported_and_the_next_one_goes() {
+    async fn a_panic_in_one_copy_ends_the_delete_of_no_other() {
         let project = Project::new(&["a", "b"]);
         project.disk.on("unlink", "3.txt", || panic!("a fault"));
         project.schedule();
         project.idle().await;
         assert_eq!(project.left().len(), 1);
-        let reports = project.fake.reports.all();
-        assert!(
-            reports.len() == 1
-                && reports[0].starts_with("stage=removed_entry source=git_worktree")
-                && reports[0].ends_with(" warning"),
-            "{reports:?}"
-        );
         project.schedule();
         project.idle().await;
         assert!(project.left().is_empty());
-        assert_eq!(project.fake.reports.all().len(), 1);
+        // The hook for panics reports it, and nobody does so a second time.
+        assert!(project.fake.reports.all().is_empty());
     }
 
     #[tokio::test(start_paused = true)]

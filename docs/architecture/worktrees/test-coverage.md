@@ -130,7 +130,7 @@ In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
   `a_folder_windows_really_denies_stays_alone_with_its_rights`
 - `a_folder_that_will_not_go_keeps_no_later_one`, `names_what_is_refused_before_what_is_held`,
   `a_held_file_gets_one_try_after_three_that_used_up_theirs`
-- `a_panic_in_one_copy_is_reported_and_the_next_one_goes`, `a_stop_after_a_failure_is_still_a_stop`
+- `a_panic_in_one_copy_ends_the_delete_of_no_other`, `a_stop_after_a_failure_is_still_a_stop`
 - `tries_a_folder_again_that_is_held_for_a_moment`, `clears_the_mark_of_a_read_only_file`
 
 `crates/main/transition-engine/engine/tests/recordings/cleanup.rs` covers the clean-up at a project
