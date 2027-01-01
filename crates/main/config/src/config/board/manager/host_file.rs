@@ -54,6 +54,8 @@ pub(super) struct HostFile {
     pub(super) is_applied: bool,
     /// A change that is only in the database, because it did not reach the host.
     pub(super) has_unsaved_edit: bool,
+    /// The project's id, and the boards whose changes are in the text that is on its way.
+    pub(super) boards_sent: Option<(String, Vec<String>)>,
     write_failures: u32,
     resend_at: Option<Instant>,
     /// Counts the changes made here. A read that began before one says nothing new.
@@ -80,6 +82,7 @@ impl HostFile {
             is_too_large: false,
             is_applied: false,
             has_unsaved_edit: false,
+            boards_sent: None,
             write_failures: 0,
             resend_at: None,
             writes: 0,
@@ -433,6 +436,7 @@ impl Turn<'_> {
             HostTeamWrite::Conflict => {
                 file.epoch += 1;
                 file.has_unsaved_edit = false;
+                file.boards_sent = None;
                 return true;
             }
             HostTeamWrite::Written => {
@@ -441,6 +445,9 @@ impl Turn<'_> {
                 file.write_failures = 0;
                 if file.content == file.confirmed {
                     file.has_unsaved_edit = false;
+                    if let Some((project_id, boards)) = file.boards_sent.take() {
+                        self.inner.note_boards(&project_id, &boards, true);
+                    }
                 }
                 return false;
             }

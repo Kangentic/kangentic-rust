@@ -21,7 +21,7 @@ use kangentic_shared_types::{
 use serde_json::Value;
 
 use super::format::{LegacyKey, describe_version, is_newer_file_format, trigger_keys};
-use super::json::{is_malformed_list, is_nothing, keys, list, object, objects, string_of, text};
+use super::json::{is_malformed_list, is_nothing, keys, list, object, string_of, text};
 use super::priorities::PriorityLevel;
 use super::warnings::{Translate, Warnings, quoted, shown};
 use crate::config::Values;
@@ -52,26 +52,24 @@ fn is_malformed_automations(automations: Option<&Value>) -> bool {
 }
 
 /// Whether any column says what its automations are.
-pub(super) fn declares_automations(columns: &[Values]) -> bool {
-    columns
-        .iter()
-        .any(|column| column.contains_key("automations") || column.contains_key("autoCommand"))
+pub(super) fn declares_automations<'a>(mut columns: impl Iterator<Item = &'a Values>) -> bool {
+    columns.any(|column| column.contains_key("automations") || column.contains_key("autoCommand"))
 }
 
 /// Whether the file knows of automations. In one that does, a column without any has none.
-pub(super) fn is_automation_aware(columns: &[Values]) -> bool {
-    columns.iter().any(|column| {
+pub(super) fn is_automation_aware<'a>(mut columns: impl Iterator<Item = &'a Values>) -> bool {
+    columns.any(|column| {
         let automations = column.get("automations");
         automations.is_some() && !is_malformed_automations(automations)
     })
 }
 
-/// Whether the file has automations that this build would lose if it wrote the file.
-pub(crate) fn holds_unreadable_automations(
-    columns: Option<&Value>,
+/// Whether these columns have automations that this build would lose if it wrote the file.
+pub(crate) fn holds_unreadable_automations<'a>(
+    mut columns: impl Iterator<Item = &'a Values>,
     reading: AutomationReading<'_>,
 ) -> bool {
-    objects(columns).any(|column| {
+    columns.any(|column| {
         plan_column_automations(column, reading).keep_existing
             || role_of(column).is_none()
                 && read_first_message_config(

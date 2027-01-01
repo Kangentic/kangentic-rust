@@ -225,6 +225,18 @@ fn boards() {
             "rename" => answer(boards.rename(&values.text(0), &values.text(1))),
             "reorder" => answer(boards.reorder(&values.get::<Vec<_>>(0))),
             "setHome" => answer(boards.set_home(&values.text(0))),
+            "takeFileIdentity" => {
+                answer(boards.take_file_identity(&values.text(0), &values.text(1), &values.text(2)))
+            }
+            "idsNeedingWrite" => answer(boards.ids_needing_write()),
+            "setNeedingWrite" => answer(boards.set_needing_write(&values.get::<Vec<_>>(0))),
+            "idsNotWritten" => answer(boards.ids_not_written()),
+            "noteWritten" => answer(boards.note_written(&values.get::<Vec<_>>(0))),
+            "setUnwrittenTeamColumns" => {
+                answer(boards.set_unwritten_team_columns(&values.text(0), &values.get::<Vec<_>>(1)))
+            }
+            "unwrittenTeamSections" => answer(boards.unwritten_team_sections()),
+            "deleteIfEmpty" => answer(boards.delete_if_empty(&values.text(0))),
             other => panic!("{other}"),
         }
     });

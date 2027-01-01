@@ -659,6 +659,31 @@ msgstr "无法读取 kangentic.json，修复之前，对看板的编辑不会保
 
 #: src/main/config/board-config/config-helpers.ts
 #, fuzzy
+msgid "kangentic.json has a board that is not an object."
+msgstr "kangentic.json 中有一个看板不是对象。"
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a board value that is not an object."
+msgstr "kangentic.json 中的 board 值不是对象。"
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a board whose name or id is not text."
+msgstr "kangentic.json 中有一个看板的名称或 id 不是文本。"
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a board with no name."
+msgstr "kangentic.json 中有一个看板没有名称。"
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has a boards value that is not a list."
+msgstr "kangentic.json 中的 boards 值不是列表。"
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
 msgid "kangentic.json has a column that is not an object."
 msgstr "kangentic.json 中有一列不是对象。"
 
@@ -704,6 +729,11 @@ msgstr "kangentic.json 中存在重复的操作名称“{actionName}”。"
 
 #: src/main/config/board-config/config-helpers.ts
 #, fuzzy
+msgid "kangentic.json has duplicate board name \"{boardName}\"."
+msgstr "kangentic.json 中有重复的看板名称“{boardName}”。"
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
 msgid "kangentic.json has duplicate column name \"{columnName}\"."
 msgstr "kangentic.json 中存在重复的列名称“{columnName}”。"
 
@@ -717,10 +747,20 @@ msgstr "kangentic.json 中未定义任何列。"
 msgid "kangentic.json has not been read from the host yet."
 msgstr "尚未从主机读取 kangentic.json。"
 
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json has two boards with the same id."
+msgstr "kangentic.json 中有两个看板的 id 相同。"
+
 #: src/main/config/board-config-manager.ts
 #, fuzzy
 msgid "kangentic.json holds automations this build cannot read, so board edits are not saved to it until the file is fixed."
 msgstr "kangentic.json 包含此版本无法读取的自动化，修复该文件之前，对看板的编辑不会保存到其中。"
+
+#: src/main/config/board-config/board-sections.ts
+#, fuzzy
+msgid "kangentic.json holds columns of a deleted board, so it was not applied and edits are not saved to it."
+msgstr "kangentic.json 包含已删除看板的列，因此未应用该文件，编辑也不会保存到其中。"
 
 #: src/main/remote/remote-board-config.ts
 #, fuzzy
@@ -751,6 +791,11 @@ msgstr "kangentic.json 使用了 {key}，文件格式 {version} 不再读取该�
 #, fuzzy
 msgid "kangentic.json uses a shortcut display, which file format {version} no longer reads. Every shortcut shows in the header and the menu."
 msgstr "kangentic.json 使用了快捷方式的 display 设置，文件格式 {version} 不再读取该项。所有快捷方式都会显示在标题栏和菜单中。"
+
+#: src/main/config/board-config/config-helpers.ts
+#, fuzzy
+msgid "kangentic.json uses one column id for \"{columnName}\" on two boards. Remove the id from the copy."
+msgstr "kangentic.json 在两个看板上对“{columnName}”使用了同一个列 id。请从副本中删除该 id。"
 
 #: src/main/config/board-config/config-helpers.ts
 #, fuzzy

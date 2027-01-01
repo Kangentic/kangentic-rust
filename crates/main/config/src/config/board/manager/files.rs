@@ -9,6 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use kangentic_db_repositories::BoardRepository;
 use kangentic_shared_domain::missing_file::is_not_found;
 
 use super::{BoardFile, Inner, REPORT_SOURCE, State, Turn};
@@ -59,13 +60,15 @@ pub(super) struct PendingWrite {
     number: u64,
     project: PathBuf,
     file: BoardFile,
-    path: PathBuf,
+    pub(super) path: PathBuf,
     content: String,
     hash: String,
     /// The hash to go back to when the write fails. None when the project is not the open one.
     hash_before: Option<Option<String>>,
     /// The project's id and what `applied_local` held for it, when that goes with the write.
     applied_before: Option<(String, Option<Values>)>,
+    /// The project's id, and the boards whose changes are in the text.
+    pub(super) boards: Option<(String, Vec<String>)>,
     writer: Writer,
 }
 
@@ -151,7 +154,9 @@ impl Inner {
     /// everything of it is taken back.
     pub(super) fn write_out(&self, writes: Vec<PendingWrite>) -> Option<BoardFileError> {
         let mut failed: Option<BoardFileError> = None;
-        for write in writes {
+        // Each with whether its change is in the file.
+        let mut boards_in_writes = Vec::new();
+        for mut write in writes {
             // Until the state knows how it went, so that two writes of one file end in their order.
             let _writing = self.writing.lock();
             let is_overtaken = {
@@ -167,7 +172,13 @@ impl Inner {
             let mut state = self.state.lock();
             state.files.end(&write, failed.is_none());
             self.written.notify_all();
-            let Some(error) = &failed else { continue };
+            let Some(error) = &failed else {
+                // The newer text that overtook this one had the same changes in it, and more.
+                let boards = write.boards.take().filter(|_| !is_overtaken);
+                boards_in_writes.extend(boards.map(|boards| (boards, true)));
+                continue;
+            };
+            boards_in_writes.extend(write.boards.take().map(|boards| (boards, false)));
             state.take_back(&write);
             if !is_first_failure {
                 continue;
@@ -187,13 +198,44 @@ impl Inner {
                 ),
             }
         }
+        for ((project_id, boards), is_written) in boards_in_writes {
+            self.note_boards(&project_id, &boards, is_written);
+        }
         failed
+    }
+
+    /// The changes of these boards are in the file now, or did not get there. An apply may have taken the text on its way
+    /// for the file and cleared the marks, so a write that failed sets them again. Nobody asks for a project that
+    /// was deleted meanwhile.
+    pub(super) fn note_boards(&self, project_id: &str, boards: &[String], is_written: bool) {
+        let databases = &self.outside.databases;
+        let Some(connection) = databases.open_project(project_id) else {
+            return;
+        };
+        let repository = BoardRepository::new(&connection, databases.stamps());
+        let noted = if is_written {
+            repository.note_written(boards)
+        } else {
+            repository.ids_needing_write().and_then(|mut ids| {
+                ids.extend_from_slice(boards);
+                repository.set_needing_write(&ids)
+            })
+        };
+        if let Err(error) = noted {
+            // The next write notes them again.
+            tracing::warn!("[BOARD_CONFIG] Noting which boards are in the file failed: {error}");
+        }
     }
 }
 
 impl Files {
     pub(super) fn is_all_written(&self) -> bool {
         self.unwritten.is_empty()
+    }
+
+    /// Whether a text of this file is not on the disk yet.
+    pub(super) fn is_waiting(&self, path: &Path) -> bool {
+        self.unwritten.contains_key(path)
     }
 
     /// From here on what was read ahead before is read again.
@@ -297,6 +339,7 @@ impl Turn<'_> {
             hash: hash.clone(),
             hash_before,
             applied_before: None,
+            boards: None,
             writer: self.writer,
         });
         hash

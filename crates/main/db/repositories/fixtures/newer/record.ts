@@ -32,6 +32,8 @@ const automations = (db: Database.Database) => withMethods(new AutomationReposit
 const boardRow = (boardId: string, position: number, values: object = {}) => row('boards', { id: boardId, name: boardId, position, created_at: 't', ...values });
 const laneRow = (laneId: string, boardId: string | null, position: number, values: object = {}) => row('swimlanes', { id: laneId, board_id: boardId, name: laneId, position, created_at: 't', ...values });
 
+const plan = (workflowId: string, draft: unknown) => row('workflows', { id: workflowId, title: workflowId, draft_json: typeof draft === 'string' || draft === null ? draft : JSON.stringify(draft), created_at: 't' });
+
 /** A second board beside the seven columns of the home board, with names and roles both have. */
 const SECOND_BOARD: Call = ['sql',
   boardRow('second', 1),
@@ -94,7 +96,10 @@ export default {
     [['sql', 'DELETE FROM boards'], ['listAll'], ['listHome'], ['getById', PLANNING], ['create', { name: 'New' }]],
   ]),
 
-  boards: projectCalls((db) => withMethods(new BoardRepository(db), { create: (boards, name, boardId) => boards.create({ name: name as string, id: (boardId as string | null) ?? undefined }) }), [
+  boards: projectCalls((db) => withMethods(new BoardRepository(db), {
+    create: (boards, name, boardId) => boards.create({ name: name as string, id: (boardId as string | null) ?? undefined }),
+    takeFileIdentity: (boards, currentId, boardId, name) => boards.takeFileIdentity(currentId as string, { id: boardId as string, name: name as string }),
+  }), [
     [
       ['list'], ['home'], ['getById', HOME], ['getById', 'gone'], ['at', '2026-12-24T00:00:00.000Z'],
       ['create', 'Café 🚀'], ['create', 'Given', 'mine'], ['create', 'Again', 'mine'], ['list'], ['sql', 'UPDATE boards SET needs_write = 0'],
@@ -104,6 +109,17 @@ export default {
     ],
     // Two boards at one place, and no board at all.
     [['sql', boardRow('b', 0), boardRow('a', 0)], ['list'], ['create', 'Next'], ['sql', 'DELETE FROM boards'], ['list'], ['home'], ['create', 'First'], ['reorder', []]],
+    // What the team's file says of a board, and which changes still have to get there.
+    [
+      SECOND_BOARD,
+      ['sql', plan('w-both', { tasks: [{ key: 'a', title: 'Café "🚀"', board_id: 'second', later: [1, null] }, { key: 'b', title: 'At home', board_id: HOME }, { key: 'c', title: 'None' }], links: [{ from: 'a', to: 'b' }], later: true }),
+        plan('w-home', { tasks: [{ key: 'a', title: 'A', board_id: HOME }], links: [] }), plan('w-none', null), plan('w-broken', '{"tasks"'), plan('w-list', '{"tasks":5}'), plan('w-no-tasks', '{}')],
+      ['takeFileIdentity', 'second', 'from-the-file', 'Renamed'], ['list'], ['takeFileIdentity', 'from-the-file', 'from-the-file', 'Again'], ['takeFileIdentity', 'gone', 'x', 'X'], ['takeFileIdentity', 'from-the-file', HOME, 'Taken'],
+      ['idsNeedingWrite'], ['setNeedingWrite', [HOME, 'gone']], ['idsNeedingWrite'], ['setNeedingWrite', ['from-the-file']], ['setNeedingWrite', [HOME, 'from-the-file']], ['idsNotWritten'],
+      ['noteWritten', [HOME]], ['idsNotWritten'], ['setUnwrittenTeamColumns', 'from-the-file', [{ name: 'Café', id: 'c', maxAgents: 1.5 }]], ['setUnwrittenTeamColumns', HOME, []], ['setNeedingWrite', []],
+      ['unwrittenTeamSections'], ['idsNotWritten'], ['idsNeedingWrite'], ['noteWritten', ['from-the-file', 'gone']], ['unwrittenTeamSections'], ['noteWritten', [HOME]], ['idsNotWritten'],
+      ['sql', boardRow('empty', 2)], ['deleteIfEmpty', 'from-the-file'], ['deleteIfEmpty', 'empty'], ['deleteIfEmpty', 'gone'], ['sql', 'DELETE FROM swimlanes'], ['deleteIfEmpty', HOME], ['deleteIfEmpty', 'from-the-file'],
+    ],
   ]),
 
   'automations-of-boards': projectCalls(automations, [[

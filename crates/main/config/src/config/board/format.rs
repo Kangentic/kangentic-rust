@@ -1,7 +1,8 @@
 //! The format of `kangentic.json`: its versions, and what each version of it holds (`config-helpers.ts`).
 //!
-//! 0.74.0 writes the lowest version that holds what a board has. So it writes version 1 to this day, and reads
-//! the keys of that version, which older builds wrote.
+//! The app writes the lowest version that holds what a board has. So it writes version 1 to this day, and reads
+//! the keys of that version, which older builds wrote. Version 7 is the first with more than one board: the top
+//! level is the home board then, `board` says which one that is, and `boards` has the others.
 
 use kangentic_i18n::{Text, Value as Shown, text};
 use kangentic_protocol::wire::json_value::parse_json;
@@ -13,7 +14,7 @@ use kangentic_shared_domain::js::{stringify, trim};
 use kangentic_shared_types::BoardServeConfig;
 use serde_json::Value;
 
-use super::json::{is_nothing, is_truthy, list, object, string_of, text};
+use super::json::{is_nothing, is_truthy, list, object, objects, string_of, text};
 use crate::config::Values;
 
 /// The board's file, which the project's repository has.
@@ -22,16 +23,56 @@ pub const TEAM_FILE: &str = "kangentic.json";
 pub const LOCAL_FILE: &str = "kangentic.local.json";
 
 /// The newest format this version reads whole.
-pub const CURRENT_VERSION: u32 = 6;
+pub const CURRENT_VERSION: u32 = 7;
 const FORMAT_WITHOUT_CONDITION_LINES: u32 = 1;
 const FORMAT_WITH_CONDITION_LINES: u32 = 2;
 const FORMAT_WITH_FIRST_MESSAGE: u32 = 3;
 const FORMAT_WITH_WITHOUT_LISTS: u32 = 4;
 pub(crate) const FORMAT_WITH_PROMPTS: u32 = 5;
 const FORMAT_WITH_SERVE: u32 = 6;
+const FORMAT_WITH_BOARDS: u32 = 7;
 
 /// The key of a column's first message, among its automations.
 pub(super) const FIRST_MESSAGE_KEY: &str = "firstMessage";
+
+/// The boards of the file that are not the home board.
+pub(super) fn other_board_sections(config: &Values) -> impl Iterator<Item = &Values> {
+    objects(config.get("boards"))
+}
+
+/// Whether the file lists the project's boards. An empty list does too: it says that there are no others.
+pub(super) fn file_names_boards(config: Option<&Values>) -> bool {
+    config.is_some_and(|config| list(config.get("boards")).is_some())
+}
+
+/// The columns of every board in the file, those of the home board first.
+pub(super) fn all_file_columns(config: &Values) -> impl Iterator<Item = &Values> {
+    let others = other_board_sections(config).flat_map(|section| objects(section.get("columns")));
+    objects(config.get("columns")).chain(others)
+}
+
+/// The list of columns of every board in the file, to change it.
+pub(super) fn column_lists_mut(config: &mut Values) -> impl Iterator<Item = &mut Vec<Value>> {
+    config.iter_mut().flat_map(|(key, value)| {
+        let lists: Vec<&mut Value> = match key.as_str() {
+            "columns" => vec![value],
+            "boards" => {
+                let sections = value.as_array_mut().into_iter().flatten();
+                sections
+                    .filter_map(|section| section.get_mut("columns"))
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
+        lists.into_iter().filter_map(Value::as_array_mut)
+    })
+}
+
+/// Whether the file has columns, or something in their place. One that only a setting made has none.
+pub(super) fn carries_columns(config: &Values) -> bool {
+    let columns = config.get("columns");
+    !is_nothing(columns) && list(columns).is_none_or(|columns| !columns.is_empty())
+}
 
 /// The keys of a column's lists of automations.
 pub(super) fn trigger_keys() -> impl Iterator<Item = &'static str> {
@@ -54,14 +95,18 @@ pub fn read_serve_config(serve: Option<&Value>) -> Option<BoardServeConfig> {
     })
 }
 
-/// The lowest version that holds these columns, prompts and serve command. An older build refuses a version it
-/// does not know, so a file says no higher one than it needs.
+/// The lowest version that holds these columns, prompts, serve command and other boards. An older build refuses a
+/// version it does not know, so a file says no higher one than it needs.
 #[must_use]
 pub fn file_format_version_for(
     columns: &[Value],
     prompts: Option<&Value>,
     serve: Option<&Value>,
+    boards: Option<&Value>,
 ) -> u32 {
+    if list(boards).is_some() {
+        return FORMAT_WITH_BOARDS;
+    }
     if read_serve_config(serve).is_some() {
         return FORMAT_WITH_SERVE;
     }
@@ -188,12 +233,8 @@ pub(super) fn renamed_permission_mode(mode: Option<&Value>) -> Option<&'static s
 pub(super) fn migrate_board_column_fields(config: &mut Values) {
     let moves_strategy = LegacyKey::PermissionStrategy.is_readable(config.get("version"));
     let renames_values = LegacyKey::PermissionValue.is_readable(config.get("version"));
-    let columns = config.get_mut("columns").and_then(Value::as_array_mut);
-    for column in columns
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_object_mut)
-    {
+    let columns = column_lists_mut(config).flatten();
+    for column in columns.filter_map(Value::as_object_mut) {
         if moves_strategy
             && !is_truthy(column.get("permissionMode"))
             && is_truthy(column.get("permissionStrategy"))
@@ -219,6 +260,7 @@ pub(crate) fn parse_config_json(raw: &str) -> Result<Value, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::board::tests::recorded;
     use kangentic_port_fixtures::load;
     use serde_json::json;
 
@@ -231,9 +273,13 @@ mod tests {
             let (prompts, serve): (Option<Value>, Option<Value>) =
                 (case.argument(1), case.argument(2));
             case.assert_returns(&(
-                file_format_version_for(&columns, prompts.as_ref(), serve.as_ref()),
+                file_format_version_for(&columns, prompts.as_ref(), serve.as_ref(), None),
                 read_serve_config(serve.as_ref()),
             ));
+        }
+        for case in load(CRATE, "newer/board-file-format-version") {
+            let boards: Option<Value> = case.argument(0);
+            case.assert_returns(&file_format_version_for(&[], None, None, boards.as_ref()));
         }
     }
 
@@ -251,7 +297,7 @@ mod tests {
             LegacyKey::Transitions,
             LegacyKey::ShortcutDisplay,
         ];
-        for case in load(CRATE, "board-file-version") {
+        for case in load(CRATE, "newer/board-file-version") {
             let config: Values = case.argument(0);
             let version = config.get("version");
             case.assert_returns(&(
@@ -264,7 +310,7 @@ mod tests {
 
     #[test]
     fn renames_old_permission_modes() {
-        for case in load(CRATE, "board-migrate-columns") {
+        for case in recorded("board-migrate-columns") {
             let mut config: Values = case.argument(0);
             migrate_board_column_fields(&mut config);
             case.assert_returns(&config);

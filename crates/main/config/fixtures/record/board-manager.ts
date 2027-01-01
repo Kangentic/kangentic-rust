@@ -24,7 +24,7 @@ type Quiet =
   | ['remote'] | ['ephemeral'] | ['attach'] | ['sql', ...string[]] | ['file', Name, string | null] | ['crlf'] | ['busy', Name, string | null]
   | ['full', boolean] | ['host', string | null] | ['answers', 'yes' | 'nothing' | 'no reads' | 'no writes' | 'too much'] | ['hold', 'read' | 'write'];
 /** `changed` is the watcher seeing an edit, and `wait` lets time pass. Each of these takes a millisecond more. */
-type Step = Quiet | ['release'] | ['changed', Name] | ['wait', number] | ['call', string, ...Json[]];
+export type Step = Quiet | ['release'] | ['changed', Name] | ['wait', number] | ['call', string, ...Json[]];
 
 const NOW = '2026-12-23T09:08:07.654Z';
 const PROJECT = 'p';
@@ -49,7 +49,7 @@ const settled = async () => {
   for (let round = 0; round < 3; round += 1) await new Promise((resolve) => { setImmediate(resolve); });
 };
 
-async function run(steps: Step[]): Promise<Json> {
+export async function run(steps: Step[]): Promise<Json> {
   Object.assign(PATHS, { configDir: '/data', projectDb: () => ':memory:' });
   closeProjectDb(PROJECT);
   setBoardPriorityLevelLookup(null);
@@ -57,7 +57,10 @@ async function run(steps: Step[]): Promise<Json> {
   const db = getProjectDb(PROJECT);
   const events: Json[] = [];
   const manager = Object.assign(new BoardConfigManager({ ephemeral: steps.some(([step]) => step === 'ephemeral') }), { fingerprint: 'me' });
-  manager.setOnConfigApplied(() => events.push(['applied']));
+  // A later version has a list of listeners, and its recorder uses this one.
+  const { onApplied } = manager as unknown as { onApplied?: (listener: () => void) => void };
+  if (onApplied) onApplied.call(manager, () => events.push(['applied']));
+  else manager.setOnConfigApplied(() => events.push(['applied']));
   Object.assign(boardConfigReporter, { report: (_error: Json, { tags }: { tags: { stage: string } }) => { events.push(['report', tags.stage]); return true; } });
   const window = { isDestroyed: () => false, webContents: { send: (channel: string, ...values: Json[]) => events.push([channel.replace('boardConfig:', ''), ...values]) } };
 
@@ -148,7 +151,7 @@ async function run(steps: Step[]): Promise<Json> {
     const target = manager as unknown as Record<string, (...values: Json[]) => Json>;
     const reason = () => { const blocked = manager.teamReconcileBlockedReason(); return blocked && englishText(blocked); };
     const calls: Record<string, () => Json> = {
-      applyConfig: () => manager.applyConfig(PROJECT, FOLDER),
+      applyConfig: () => { const { warnings, applied } = manager.applyConfig(PROJECT, FOLDER); return { warnings, applied }; },
       applyConfigFromContent: () => { notice(values[0] as string | null); return manager.applyConfigFromContent(PROJECT, values[0] as string | null); },
       applyFileChange: () => manager.applyFileChange(PROJECT, FOLDER).warnings,
       readyForReconcile: () => manager.readyForReconcile() !== undefined,
@@ -282,6 +285,13 @@ const byHand: Step[][] = (['team', 'local'] as const).map((name): Step[] => {
   ];
 });
 
+/** What a later version answers otherwise. `fixtures/newer/record.ts` plays these. */
+export const laterLists: Step[][] = [
+  [['file', 'team', text({ version: 7, prompts: [] })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
+  ...both(['file', 'team', team({ version: 99 }, { ...build, later: 1 })], ['call', 'applyConfig'], ['sql', edit], ['call', 'writeBackForProject']),
+  [['file', 'team', team({ version: 99 }, build)], ['file', 'local', '['], ['call', 'applyConfig']],
+];
+
 const lists: Step[][] = [
   // What is read.
   ...[[null, null], [text(settings), null], [text(settings), text(own)], [null, text({ ...own, stopScript: ' mine ' })], ['', ''], [`\uFEFF${text(settings)}`, `\uFEFF${text(own)}`], [text({ version: 1, defaultBaseBranch: 'x', stopScript: 5, profiles: 'x', shortcuts: {}, prompts: null, serve: 'x' }), text({ prompts: null, shortcuts: null })], [text({ version: 1, profiles: { fast: { id: 'fast', name: 'Fast' } } }), text({ profiles: { own: { id: 'own' } } })], ...unreadable.map((broken) => [broken, text(own)]), [text(settings), '[1]']]
@@ -297,7 +307,6 @@ const lists: Step[][] = [
   ...setters.flatMap((steps) => [text(own), '{ "stopScript": '].map((localText): Step[] => [['attach'], ['file', 'team', text(settings)], ['file', 'local', localText], ...steps])),
   ...setters.map(([step]): Step[] => [['attach'], ['file', 'team', '[1]'], step]),
   ...byHand,
-  [['file', 'team', text({ version: 7, prompts: [] })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
   [['file', 'team', text({ version: 'x' })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
 
   // A file that says so already is left alone, and not when it starts with a byte order mark.
@@ -336,10 +345,9 @@ const lists: Step[][] = [
   ...[null, '{}', '{ "columns": "text" }'].map((content): Step[] => [...(content === null ? [] : [['file', 'local', content] as Step]), ['call', 'removeLocalColumn', 'build']]),
 
   // Files that are applied and not written, or neither.
-  ...[...unreadable, team({ version: 99 }, { ...build, later: 1 }), team({}, { id: 'build' }), team({}, build, build), text({ version: 1, columns: 'text' }), text({ version: 1, columns: null }), text({ version: 1 }), text({ version: 5, columns: [toDo, { ...build, automations: { onEnter: [{ ...say, condition: 5, filter: 'x' }] } }, done] })]
+  ...[...unreadable, team({}, { id: 'build' }), team({}, build, build), text({ version: 1, columns: 'text' }), text({ version: 1, columns: null }), text({ version: 1 }), text({ version: 5, columns: [toDo, { ...build, automations: { onEnter: [{ ...say, condition: 5, filter: 'x' }] } }, done] })]
     .flatMap((content) => both(['file', 'team', content], ['call', 'applyConfig'], ['sql', edit], ['call', 'writeBackForProject'])),
   [['file', 'team', '['], ['file', 'local', '['], ['call', 'applyConfig'], ['call', 'writeBackForProject']],
-  [['file', 'team', team({ version: 99 }, build)], ['file', 'local', '['], ['call', 'applyConfig']],
 
   // The text of a file that is not in a folder yet.
   ...[null, ' \n', '[1]', '{', small, team({ defaultBaseBranch: 'dev' }, { ...build, permissionStrategy: 'plan' }), team({ defaultBaseBranch: ' ' }), team({ defaultBaseBranch: 5 }), team({}, { id: 'build' })].map((content): Step[] => [['call', 'applyConfigFromContent', content]]),

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::format::trigger_keys;
+use super::format::{other_board_sections, trigger_keys};
 use super::json::{is_nothing, is_same, is_truthy, list, objects, spread, text};
 use crate::config::Values;
 
@@ -22,6 +22,44 @@ pub(crate) fn owns_column_automations(entry: &Values) -> bool {
         .any(|key| entry.contains_key(*key))
 }
 
+/// One of the lists of columns in the local file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum EntryList {
+    Top,
+    /// The place in `boards`.
+    Board(usize),
+}
+
+/// Where an entry stands in the local file.
+pub(super) type EntryPlace = (EntryList, usize);
+
+/// The entries of the local file for one board, as they are written. Those of the home board are the `columns` at
+/// the top, and any that are still under `boards` from before it was the home board. Those of another one are its
+/// section's, and any that are still at the top from when it was the home board: the ones of a column that it has.
+pub(super) fn local_entries_of<'a>(
+    local: &'a Values,
+    board_id: Option<&Value>,
+    is_top: bool,
+    has_column: impl Fn(&Value) -> bool,
+) -> Vec<(EntryPlace, &'a Value)> {
+    let of = |entries: Option<&'a Value>, place: EntryList| {
+        let entries = list(entries).into_iter().flatten().enumerate();
+        entries.map(move |(index, entry)| ((place, index), entry))
+    };
+    let is_own = |entry: &Value| entry.get("id").is_some_and(&has_column);
+    let mut own: Vec<_> = of(local.get("columns"), EntryList::Top)
+        .filter(|(_, entry)| is_top || is_own(entry))
+        .collect();
+    let mut sections = list(local.get("boards")).into_iter().flatten().enumerate();
+    let section = sections.find(|(_, section)| {
+        board_id.is_some() && section.is_object() && is_same(section.get("id"), board_id)
+    });
+    if let Some((index, section)) = section {
+        own.extend(of(section.get("columns"), EntryList::Board(index)));
+    }
+    own
+}
+
 /// The board as this computer shows it.
 ///
 /// A list of the team's that cannot be read stays as it is, so that [`validate_board_config`] says so. A local
@@ -31,10 +69,33 @@ pub(crate) fn owns_column_automations(entry: &Values) -> bool {
 #[must_use]
 pub fn merge_board_configs(team: &Values, local: &Values) -> Values {
     let mut merged = team.clone();
-    let team_columns =
-        list(team.get("columns")).filter(|columns| columns.iter().all(Value::is_object));
-    if team_columns.is_some() && list(local.get("columns")).is_some() {
-        merged.insert("columns".to_owned(), merge_columns(team, local).into());
+    let has_id = |columns: Option<&Value>, id: &Value| {
+        objects(columns).any(|column| is_same(column.get("id"), Some(id)))
+    };
+    let top = team.get("columns");
+    let top_id = team.get("board").and_then(|board| board.get("id"));
+    let mut entries = local_entries_of(local, top_id, true, |_| true);
+    // Another board has the column now, so it is not one that only this computer has.
+    entries.retain(|(_, entry)| {
+        let id = entry.get("id");
+        !id.is_some_and(|id| {
+            other_board_sections(team).any(|section| has_id(section.get("columns"), id))
+        })
+    });
+    if let Some(columns) = merge_columns(top, &entries) {
+        merged.insert("columns".to_owned(), columns.into());
+    }
+    let sections = merged.get_mut("boards").and_then(Value::as_array_mut);
+    for section in sections
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object_mut)
+    {
+        let columns = section.get("columns");
+        let entries = local_entries_of(local, section.get("id"), false, |id| has_id(columns, id));
+        if let Some(columns) = merge_columns(columns, &entries) {
+            section.insert("columns".to_owned(), columns.into());
+        }
     }
     let same_id = |left: &Values, right: &Values| {
         is_truthy(left.get("id")) && is_same(left.get("id"), right.get("id"))
@@ -52,12 +113,18 @@ pub fn merge_board_configs(team: &Values, local: &Values) -> Values {
     merged
 }
 
-fn merge_columns(team: &Values, local: &Values) -> Vec<Value> {
-    let entries: Vec<&Values> = objects(local.get("columns")).collect();
+/// The team's columns of one board with this computer's entries in them. None when they stay as they are.
+fn merge_columns(team: Option<&Value>, entries: &[(EntryPlace, &Value)]) -> Option<Vec<Value>> {
+    let is_readable = list(team)?.iter().all(Value::is_object);
+    let entries = entries.iter().filter_map(|(_, entry)| entry.as_object());
+    let entries: Vec<&Values> = entries.collect();
+    if entries.is_empty() || !is_readable {
+        return None;
+    }
     let mut used_ids: Vec<&Value> = Vec::new();
     let mut local_names: HashMap<&str, &str> = HashMap::new();
     let mut merged: Vec<(Values, Option<&Values>)> = Vec::new();
-    for column in objects(team.get("columns")) {
+    for column in objects(team) {
         let id = column.get("id").filter(|id| is_truthy(Some(id)));
         used_ids.extend(id);
         let entry = entries
@@ -93,7 +160,7 @@ fn merge_columns(team: &Values, local: &Values) -> Vec<Value> {
         .position(|column| text(column.get("role")) == Some("done"));
     let place = done.unwrap_or(columns.len());
     columns.splice(place..place, only_local.map(|entry| entry.clone().into()));
-    columns
+    Some(columns)
 }
 
 /// The team's file names a column by the team's name for it. Where the local file renames one, its name goes into
@@ -155,11 +222,11 @@ fn merge_list(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_port_fixtures::load;
+    use crate::config::board::tests::recorded;
 
     #[test]
     fn puts_the_local_file_over_the_teams() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "board-merge") {
+        for case in recorded("board-merge") {
             case.assert_returns(&merge_board_configs(&case.argument(0), &case.argument(1)));
         }
     }

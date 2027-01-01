@@ -6,6 +6,7 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use kangentic_db_repositories::{BoardRepository, RepositoryError, SwimlaneRepository};
 use kangentic_i18n::Text;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::ShortcutConfig;
@@ -18,11 +19,16 @@ use super::load::ReadProblem;
 use super::{BoardFile, Turn, WRITE_BACK_AFTER, WRITE_BACK_RETRIES, WRITE_BACK_RETRY_AFTER};
 use crate::config::Values;
 use crate::config::board::check::validate_board_config;
-use crate::config::board::columns::{BoardLanes, json_of};
+use crate::config::board::columns::{StoredBoards, json_of};
 use crate::config::board::file::{BoardFileError, MODIFIED_BY, content_matches};
-use crate::config::board::format::{FORMAT_WITH_PROMPTS, LOCAL_FILE, TEAM_FILE};
+use crate::config::board::format::{
+    FORMAT_WITH_PROMPTS, LOCAL_FILE, TEAM_FILE, carries_columns, column_lists_mut,
+};
 use crate::config::board::host::HostTeamProblem;
-use crate::config::board::json::{is_nothing, is_truthy, json_equal, list, text};
+use crate::config::board::json::{is_truthy, json_equal, text};
+use crate::config::board::sections::{
+    is_unknown_board_file, unknown_board_reason, with_unwritten_team_boards,
+};
 use crate::config::board::split::split_board_config;
 use crate::outside::caught_error;
 
@@ -31,19 +37,16 @@ pub(super) fn write_back_failed() -> String {
     format!("Writing {TEAM_FILE} failed. The log has the details.")
 }
 
-/// Whether the file has columns, or something in their place.
-fn carries_columns(config: &Values) -> bool {
-    let columns = config.get("columns");
-    !is_nothing(columns) && list(columns).is_none_or(|columns| !columns.is_empty())
-}
-
+/// Whether two files have the same columns on every board.
 fn has_same_columns(left: Option<&Values>, right: Option<&Values>) -> bool {
-    let [left, right] = [left, right].map(|config| config.and_then(|config| config.get("columns")));
-    match (left, right) {
-        (None, None) => true,
-        (Some(left), Some(right)) => json_equal(left, right),
-        _ => false,
-    }
+    ["columns", "boards"].into_iter().all(|key| {
+        let [left, right] = [left, right].map(|config| config.and_then(|config| config.get(key)));
+        match (left, right) {
+            (None, None) => true,
+            (Some(left), Some(right)) => json_equal(left, right),
+            _ => false,
+        }
+    })
 }
 
 /// Sets a list, or takes its key out when there is nothing in it.
@@ -371,6 +374,45 @@ impl Turn<'_> {
         Some(skipped)
     }
 
+    /// Whether the team's file is a board that this project has no more.
+    fn is_unknown_board(&self, project_id: &str, team: &Values) -> Result<bool, RepositoryError> {
+        let databases = &self.inner.outside.databases;
+        let connection = databases.project(project_id)?;
+        let boards = BoardRepository::new(&connection, databases.stamps()).list()?;
+        let lanes = SwimlaneRepository::new(&connection, databases.stamps()).list_all()?;
+        Ok(is_unknown_board_file(&boards, &lanes, team))
+    }
+
+    /// The team's file has every board now. Until its text has landed the marks of their changes stay, because a file
+    /// without the list would else never get it.
+    fn note_boards_stored(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        boards: Vec<String>,
+    ) -> Result<(), Box<dyn Error>> {
+        if let Some(host_file) = self.host_file(project) {
+            if host_file.pushes_in_flight > 0 || host_file.confirmed != host_file.content {
+                host_file.boards_sent = Some((project_id.to_owned(), boards));
+                return Ok(());
+            }
+        } else {
+            let path = self.path_of(project, BoardFile::Team)?;
+            if self.state.files.is_waiting(&path) {
+                // A write that an earlier turn decided on clears its own, and the next one what is left.
+                let mut own = self.writes.iter_mut().filter(|write| write.path == path);
+                if let Some(write) = own.next_back() {
+                    write.boards = Some((project_id.to_owned(), boards));
+                }
+                return Ok(());
+            }
+        }
+        let databases = &self.inner.outside.databases;
+        let connection = databases.project(project_id)?;
+        BoardRepository::new(&connection, databases.stamps()).note_written(&boards)?;
+        Ok(())
+    }
+
     /// The write itself. The answer is why the files were left as they are.
     fn store_board(
         &mut self,
@@ -386,6 +428,14 @@ impl Turn<'_> {
                 "[BOARD_CONFIG] Write-back skipped: {TEAM_FILE} was left as it is. {problem}"
             );
             return Ok(Some(problem));
+        }
+        // The apply left this file alone for the same reason. The columns of the home board would replace another one's.
+        if let Some(team) = &team
+            && self.is_unknown_board(project_id, team)?
+        {
+            let reason = unknown_board_reason().english();
+            tracing::warn!("[BOARD_CONFIG] Write-back skipped: {reason}");
+            return Ok(Some(reason));
         }
         if let Some(effective) = self.effective(project)
             && self.holds_unreadable_automations(project_id, &effective)
@@ -404,22 +454,25 @@ impl Turn<'_> {
         } else {
             applied.cloned().flatten()
         };
-        let split = {
+        let (split, boards_not_written) = {
             let outside = &self.inner.outside;
             let connection = outside.databases.project(project_id)?;
             let levels = self.priority_levels(project_id);
-            let board = BoardLanes::read(
-                &connection,
-                outside.databases.stamps(),
-                &*outside.log,
-                levels,
-            )?;
-            split_board_config(
-                &board,
-                team.as_deref(),
+            let stamps = outside.databases.stamps();
+            let stored = StoredBoards::read(&connection, stamps, &*outside.log, levels)?;
+            let repository = BoardRepository::new(&connection, stamps);
+            let unwritten = repository.unwritten_team_sections()?;
+            let team = team
+                .as_deref()
+                .map(|team| with_unwritten_team_boards(team, unwritten));
+            let split = split_board_config(
+                &stored,
+                team.as_ref(),
                 split_by.as_ref(),
                 &self.inner.fingerprint,
-            )
+            );
+            let boards = repository.ids_not_written()?;
+            (split, boards)
         };
         if let Some(host_file) = self.host_file(project)
             && host_file.pushes_in_flight == 0
@@ -442,11 +495,20 @@ impl Turn<'_> {
             self.write(project, BoardFile::Team, &split.team, is_active)?;
         }
         self.mark_host_file_applied(project);
-        if let Some(local) = local.filter(|_| is_local_applied)
-            && let Some(columns) = split.local_columns
-        {
+        if split.team.contains_key("boards") && !boards_not_written.is_empty() {
+            self.note_boards_stored(project_id, project, boards_not_written)?;
+        }
+        let has_changed = split.local_columns.is_some() || split.local_boards.is_some();
+        if let Some(local) = local.filter(|_| is_local_applied && has_changed) {
             let mut local = Arc::unwrap_or_clone(local);
-            local.insert("columns".to_owned(), columns.into());
+            for (key, value) in [
+                ("columns", split.local_columns),
+                ("boards", split.local_boards),
+            ] {
+                if let Some(value) = value {
+                    local.insert(key.to_owned(), value);
+                }
+            }
             self.write_local_overrides(project_id, project, local)?;
         }
         Ok(None)
@@ -518,15 +580,16 @@ impl Turn<'_> {
         column_id: &str,
     ) -> Result<(), BoardFileError> {
         let mut config = self.existing_for_write(project, BoardFile::Local)?;
-        let Some(Value::Array(columns)) = config.get_mut("columns") else {
-            return Ok(());
-        };
-        let count = columns.len();
-        columns.retain(|column| {
-            let id = column.as_object().and_then(|column| text(column.get("id")));
-            id != Some(column_id)
-        });
-        if columns.len() == count {
+        let mut is_changed = false;
+        for columns in column_lists_mut(&mut config) {
+            let count = columns.len();
+            columns.retain(|column| {
+                let id = column.as_object().and_then(|column| text(column.get("id")));
+                id != Some(column_id)
+            });
+            is_changed |= columns.len() != count;
+        }
+        if !is_changed {
             return Ok(());
         }
         self.write_local_overrides(project_id, project, config)
