@@ -377,6 +377,8 @@ const PARTS = {
     if (await isThere('[data-testid="artifacts-intro-dismiss"]')) await press('[data-testid="artifacts-intro-dismiss"]');
     await sleep(500);
 
+    /** What the viewer shows. It is a page of its own, so the picture of the window that a failure leaves has no board in it. */
+    const HOW_IT_STANDS = `JSON.stringify({ state: document.documentElement.dataset.viewerState, boards: [...document.querySelectorAll(".board iframe")].map((one) => one.style.height) })`;
     const cardOf = (name) => page.evaluate((wanted) => {
       const card = [...document.querySelectorAll('[data-testid="artifacts-view-card"]')].find((one) => one.textContent.includes(wanted));
       card.dataset.trial = 'press';
@@ -385,7 +387,7 @@ const PARTS = {
       await cardOf(name);
       await watchPress();
       await press('[data-trial="press"]', name);
-      const times = await until(`${name} in the viewer`, () => inViewer(LAID_OUT));
+      const times = await until(`${name} in the viewer`, () => inViewer(LAID_OUT)).catch(async (error) => { throw new Error(`${error.message}, which stands at ${await inViewer(HOW_IT_STANDS)}`, { cause: error }); });
       const from = await pressed();
       if (options.parts) say(`    ${name}: ${Object.entries(times).map(([part, at]) => `${part} ${at - from}`).join(', ')}`);
       return times.shown - from;

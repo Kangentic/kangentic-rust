@@ -869,7 +869,8 @@ impl Player {
     }
 }
 
-fn play(scenario: &Value) -> Vec<Value> {
+/// Plays a scenario and returns all that can be seen of it from outside.
+pub fn play(scenario: &Value) -> Vec<Value> {
     let is_set = |key: &str| scenario.get(key) == Some(&json!(true));
     let query = scenario["query"].as_str().unwrap();
     let page = FakePage::new(query, is_set("reducedMotion"), !is_set("cannotMove"));
