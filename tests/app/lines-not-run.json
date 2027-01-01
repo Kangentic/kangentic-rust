@@ -822,8 +822,8 @@
     "file": "crates/main/core/src/thread.rs",
     "function": "make",
     "kind": "container",
-    "most": 39,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container. The open lines are for a preview, and for a core whose parts could not be made."
+    "most": 44,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container. The open lines are for a preview, and for a core whose parts could not be made. Five more are for an app that an installed Linux package started: what they do has a test, the_first_start_of_a_version_is_its_install."
   },
   {
     "file": "crates/main/core/src/thread.rs",
@@ -934,7 +934,7 @@
     "file": "crates/main/core/src/lib.rs",
     "function": "run",
     "kind": "container",
-    "most": 40,
+    "most": 41,
     "reason": "It is the whole life of the core's process, and takes the log and the panics of that process. running-agent starts the program and with it this. What it serves has tests here, which call serve. A second core on one folder is started there too. The open lines are for Windows, and for a core whose thread of the databases is gone."
   },
   {
@@ -7353,8 +7353,8 @@
     "file": "crates/main/core/src/startup/app_program.rs",
     "function": "AppProgram::hear_the_window",
     "kind": "container",
-    "most": 13,
-    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Five lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block. Two more need a downloaded update that waits for the end: the trials of an update in rust-installers.yml close the window of an installed app and see the new version. When the app may end is may_end_now, which has a test, and how many agents work comes from the updater, whose recordings count them."
+    "most": 21,
+    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Five lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block. Two more need a downloaded update that waits for the end: the trials of an update in rust-installers.yml close the window of an installed app and see the new version. When the app may end is may_end_now, which has a test, and how many agents work comes from the updater, whose recordings count them. Eight more are for macOS, where an app can be closed before its update is unpacked. The engine's tests hold when it is asked again, and the trial on a Mac closes the app that way."
   },
   {
     "file": "crates/main/remote/link/src/node_error.rs",
@@ -7411,5 +7411,54 @@
     "kind": "container",
     "most": 10,
     "reason": "It hands an agent on a host to the running sessions, and only a core that runs agents has those. an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_is_done in crates/port-tools/running-agent/tests/running_agent/hosts.rs runs it in the container."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "AppProgram::end",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only an app with a downloaded update installs one at its end, and it ends the whole program. The trials of an update in rust-installers.yml close an installed app and see the new version. When the engine has one waiting has its tests in crates/main/updates/src/engine/tests.rs. The third line waits for the terminals, which only a whole core has."
+  },
+  {
+    "file": "crates/main/core/src/startup/home_install.rs",
+    "function": "find",
+    "kind": "container",
+    "most": 30,
+    "reason": "It hands the folders of the system to HomeInstall::find and current::follow, which have their tests. Only a whole core calls it, and only one that a Linux package installed gets past the first lines. scripts/port-box/update.mjs plays that with an installed app."
+  },
+  {
+    "file": "crates/main/core/src/startup/home_install.rs",
+    "function": "board_can_be_used",
+    "kind": "container",
+    "most": 1,
+    "reason": "Only an app that an installed Linux package started has such a folder. What follows is HomeInstall::confirm, which has its tests, and scripts/port-box/update.mjs reads the record after it."
+  },
+  {
+    "file": "crates/main/startup/src/updater/app_updater.rs",
+    "function": "Updater::save_trigger",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called only for an update that is ready, and that one has a version."
+  },
+  {
+    "file": "crates/main/updates/src/news.rs",
+    "function": "News::new",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only an app that an installed Linux package started has versions in the home folder. What the three lines make is HomeOfUpdater, which has its tests, and scripts/port-box/update.mjs plays the whole way."
+  },
+  {
+    "file": "crates/main/updates/src/home/entry.rs",
+    "function": "ThisSystem::start",
+    "kind": "library",
+    "most": 3,
+    "reason": "The three lines run between the fork and the start of the program, and the counters of that process are gone when it becomes the program. That it leads a session of its own has a test, a_program_starts_with_the_helper_and_in_a_session_of_its_own."
+  },
+  {
+    "file": "crates/main/updates/src/launch_install.rs",
+    "function": "install_at_launch",
+    "kind": "container",
+    "most": 18,
+    "reason": "It gives the network and the programs of this computer to Launching::run, whose cases have their tests with stand-ins. It installs an update, so only the trial on Windows in rust-installers.yml plays it, with an installed app."
   }
 ]

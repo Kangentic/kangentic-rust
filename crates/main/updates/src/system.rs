@@ -307,15 +307,21 @@ mod tests {
     }
 
     // runs-here: it asks how much room there is, and starts nothing.
-    #[cfg(unix)]
     #[test]
     fn a_disk_says_how_much_room_it_has() {
         let folder = tempfile::tempdir().unwrap();
-        assert!(InstallPrograms.free_space(folder.path()).unwrap() > 0);
-        assert_eq!(
-            InstallPrograms.free_space(&folder.path().join("none")),
-            None
-        );
+        let free = InstallPrograms.free_space(folder.path());
+        assert_eq!(free.is_some_and(|free| free > 0), cfg!(unix));
+        let missing = InstallPrograms.free_space(&folder.path().join("none"));
+        assert_eq!(missing, None);
+    }
+
+    // runs-here: it asks whether this program could be started, and starts nothing.
+    #[test]
+    fn a_program_can_start_and_a_folder_cannot() {
+        let own = std::env::current_exe().unwrap();
+        assert!(InstallPrograms.can_start(&own));
+        assert!(!InstallPrograms.can_start(own.parent().unwrap()));
     }
 
     // runs-here: it asks the C library for its version, and starts nothing.

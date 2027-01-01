@@ -288,21 +288,25 @@ mod linux {
         }
     }
 
-    fn command(start: &Start) -> Command {
+    /// `named` is the helper that this program was started with.
+    pub(super) fn command(start: &Start, named: &str) -> Command {
         let mut command = Command::new(&start.program);
         command.args(&start.arguments);
-        let named = std::env::var(SANDBOX_HELPER_ENV_KEY).unwrap_or_default();
         if let Some(helper) = &start.helper {
             command.env(SANDBOX_HELPER_ENV_KEY, helper);
-        } else if is_own_sandbox_helper(&named) {
+        } else if is_own_sandbox_helper(named) {
             command.env_remove(SANDBOX_HELPER_ENV_KEY);
         }
         command
     }
 
+    fn named_helper() -> String {
+        std::env::var(SANDBOX_HELPER_ENV_KEY).unwrap_or_default()
+    }
+
     impl EntrySystem for ThisSystem {
         fn start(&self, start: &Start) -> io::Result<Box<dyn Started>> {
-            let mut command = command(start);
+            let mut command = command(start, &named_helper());
             // SAFETY: `setsid` may be called between the fork and the start of the program, and touches no memory.
             unsafe {
                 command.pre_exec(|| {
@@ -316,7 +320,7 @@ mod linux {
         }
 
         fn become_program(&self, start: &Start) -> io::Error {
-            command(start).exec()
+            command(start, &named_helper()).exec()
         }
 
         fn runs_as_root(&self, file: &Path) -> bool {

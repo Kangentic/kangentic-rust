@@ -76,7 +76,7 @@ fn make(_: &Path, _: &Path) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use std::fs;
     use std::sync::Mutex;
@@ -102,6 +102,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_path_of_a_version_leads_to_the_next_one_and_back_to_the_package() {
         let folder = tempfile::tempdir().unwrap();
@@ -132,6 +133,7 @@ mod tests {
         assert_eq!(fs::read_dir(&root).unwrap().count(), 3, "no part is left");
     }
 
+    /// A folder of somebody is in the way, and Windows makes no such link at all.
     #[test]
     fn a_link_that_cannot_be_made_is_told_and_the_version_names_itself() {
         let folder = tempfile::tempdir().unwrap();

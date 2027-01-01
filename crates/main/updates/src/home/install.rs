@@ -126,10 +126,12 @@ impl HomeInstall {
             tokio::time::sleep(PRUNES_AFTER).await;
             let prunes = move || match this.prune() {
                 Ok(versions) if versions.is_empty() => {}
-                Ok(versions) => tracing::info!(
-                    "[UPDATER] Removed old versions from the home folder: {}",
-                    versions.join(", ")
-                ),
+                Ok(versions) => {
+                    let versions = versions.join(", ");
+                    tracing::info!(
+                        "[UPDATER] Removed old versions from the home folder: {versions}"
+                    );
+                }
                 // The next start tries again.
                 Err(error) => {
                     this.warn(

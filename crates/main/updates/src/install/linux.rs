@@ -351,6 +351,15 @@ mod tests {
         assert_eq!(installer.ending(), "deb");
         let file = CheckedFile::of_test(Path::new(FILE));
         let ready = installer.prepare(&programs, &file).unwrap();
+        let in_sight = installer.install_in_sight(&programs, &ready).unwrap_err();
+        assert_eq!(
+            in_sight.to_string(),
+            "No update is installed at a start here"
+        );
+        assert!(
+            programs.asked().is_empty(),
+            "nobody is asked for a password"
+        );
         let after = installer.install(&programs, &ready, true).unwrap();
         assert_eq!(after, After::StartsAgain);
         assert_eq!(LinuxPackage::read("deb\n"), Some(LinuxPackage::Deb));

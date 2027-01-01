@@ -15,13 +15,16 @@ pub const FILE: File = File::free(&[(
     restarts,
 )]);
 
-/// What the core answers from now on. An error makes the question fail.
+/// What the core answers from now on. An error makes the question fail. The stand-in core is that of 0.74.0, which answers nothing.
 #[track_caller]
 fn answers(page: &Page, answer: &str, error: Option<&str>) {
     page.evaluate_with(
         "([answer, error]) => {
-          window.__mockInstallUpdateAnswer = answer;
-          window.__mockInstallUpdateError = error ?? undefined;
+          window.electronAPI.updater.installUpdate = async () => {
+            (window.__mockInstallUpdateCalls ??= []).push(true);
+            if (error !== null) throw new Error(error);
+            return answer;
+          };
         }",
         json!([answer, error]),
     );
@@ -51,6 +54,7 @@ fn restarts() {
     };
 
     // No agent works.
+    answers(&page, "restarting", None);
     say(&page, &ready("0.2.0"));
     expect(&restart).to_have_text("Restart to update");
     press(&page, &restart);

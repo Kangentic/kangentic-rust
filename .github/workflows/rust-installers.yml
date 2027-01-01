@@ -63,6 +63,8 @@ concurrency:
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: 100000
   GIT_HTTP_LOW_SPEED_TIME: 30
+  # The part of the old app for graphics cards of one maker, which its releases leave out too.
+  ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
   allowed:
@@ -254,14 +256,10 @@ jobs:
       - name: Install its packages
         working-directory: old-app
         run: npm ci
-        env:
-          # The part for graphics cards of one maker, which its releases leave out too.
-          ONNXRUNTIME_NODE_INSTALL: skip
       - name: Build
         run: node scripts/port-old-app.mjs old-app
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-          ONNXRUNTIME_NODE_INSTALL: skip
       # An installed app opens no link to a phone in a trial. This one does, with the keys that the update left. The keychain of a Mac
       # asks a person before it gives them to a second program.
       - name: Build what connects a phone

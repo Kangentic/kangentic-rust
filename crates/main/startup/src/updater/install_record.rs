@@ -206,6 +206,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_report_has_the_word_that_is_in_the_file() {
+        for word in [
+            UpdateTriggerWord::Quit,
+            UpdateTriggerWord::Restart,
+            UpdateTriggerWord::Launch,
+        ] {
+            assert_eq!(json!(word), word.as_str());
+        }
+    }
+
     /// A newer version of the app can keep more in it, and this one may not lose that.
     #[test]
     fn what_another_version_keeps_in_the_file_stays() {
