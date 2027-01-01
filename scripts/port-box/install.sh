@@ -5,7 +5,7 @@
 #   install.sh fetch deb|rpm   with a network: installs the package with all that it asks for, looks for libraries that are
 #                              still missing, takes it away, and only then installs what the check itself needs
 #   install.sh play deb|rpm    without a network: installs it again, drives its window and its panes, and takes it away
-#   install.sh move deb|rpm    without a network, for `port-box.mjs moves`: installs the 0.74.0 of /box/in/old, which then updates
+#   install.sh move deb|rpm    without a network, for `port-box.mjs moves`: installs the app of Electron in /box/in/old, which then updates
 #                              itself to the package as it does at a person, and takes that away
 #   install.sh update deb|rpm  without a network, for the same: installs the version of /box/in/before, which then updates itself to the
 #                              package, and takes that away
@@ -27,7 +27,7 @@ else
   name=$(rpm --query --package --queryformat '%{NAME}' "$package")
 fi
 
-# An installed 0.74.0 under the names of the port, for `move`.
+# The app of Electron under the names of the port, for `move`.
 old=$(find /box/in/old -name "*.$kind" 2>/dev/null || true)
 
 # What a person types is a link to the program, which lies with the files of the app.
@@ -113,10 +113,10 @@ if [ "$what" = fetch ]; then
   if [ -n "$old" ]; then
     # Only for what it asks for, which stays.
     if [ "$kind" = deb ]; then
-      apt-get install -y -qq "$old" sudo gnome-keyring > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; fail "apt does not install 0.74.0"; }
+      apt-get install -y -qq "$old" sudo gnome-keyring > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; fail "apt does not install the old app"; }
       apt-get remove -y -qq "$name" > /dev/null
     else
-      dnf install -y -q --nogpgcheck "$old" sudo gnome-keyring > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; fail "dnf does not install 0.74.0"; }
+      dnf install -y -q --nogpgcheck "$old" sudo gnome-keyring > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; fail "dnf does not install the old app"; }
       dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
     fi
   fi
@@ -207,15 +207,15 @@ if [ "$what" = update ]; then
 fi
 
 if [ "$what" = move ]; then
-  [ -f "$old" ] || fail "there is not one package of 0.74.0: $old"
+  [ -f "$old" ] || fail "there is not one package of the old app: $old"
   version=$(version_of "$package")
   if [ "$kind" = deb ]; then dpkg --install "$old" > /dev/null; else rpm --install --nosignature "$old"; fi
   forget_sources
   before=$(version_of_installed)
   [ "$before" != "$version" ] || fail "both packages have the version $version, and nobody updates to the one that is there"
-  # An rpm of 0.74.0 lists its files, and none of their folders.
+  # An rpm of the old app lists its files, and none of their folders.
   mapfile -t places < <(files | sed -nE 's|^(/opt/[^/]+)/.+$|\1|p' | sort -u)
-  [ "${#places[@]}" = 1 ] || fail "0.74.0 is not in one folder of /opt: ${places[*]}"
+  [ "${#places[@]}" = 1 ] || fail "$before is not in one folder of /opt: ${places[*]}"
   place=${places[0]}
   say "installed $before in $place"
   # A plain Ubuntu lets the app shut its pages in through a profile of AppArmor, which no container has.
@@ -226,17 +226,18 @@ if [ "$what" = move ]; then
   on_a_desktop scripts/port-box/move.mjs "$place/$name" "$version" || status=$?
   say "what asked for a password: $(cat /box/work/asked.txt)"
   [ "$status" = 0 ] || fail "the update ended with $status"
+  [ "$(wc -l < /box/work/asked.txt)" = 1 ] || fail 'it did not ask for the password once'
 
   [ "$(version_of_installed)" = "$version" ] || fail "the system has $(version_of_installed), and not $version"
   find_folder
   check_sandbox
   [ "$(readlink --canonicalize-existing "$place/$name")" = "$folder/$name" ] || fail "$place/$name does not lead to the new program"
-  if [ "$kind" = deb ] && update-alternatives --query "$name" > /dev/null 2>&1; then fail "the command of 0.74.0 is still an alternative"; fi
-  [ ! -e "/etc/apparmor.d/$name" ] || fail "the AppArmor profile of 0.74.0 is still there"
+  if [ "$kind" = deb ] && update-alternatives --query "$name" > /dev/null 2>&1; then fail "the command of $before is still an alternative"; fi
+  [ ! -e "/etc/apparmor.d/$name" ] || fail "the AppArmor profile of $before is still there"
   # So that one leaves its empty folders behind, as it does when a person takes it away.
   left_of_old() { if [ "$kind" = deb ]; then find "$place" -mindepth 1; else find "$place" -not -type d; fi; }
-  [ "$(left_of_old)" = "$place/$name" ] || fail "files of 0.74.0 are left: $(left_of_old | head)"
-  say "0.74.0 is gone, and both its command and its program lead to $folder"
+  [ "$(left_of_old)" = "$place/$name" ] || fail "files of $before are left: $(left_of_old | head)"
+  say "$before is gone, and both its command and its program lead to $folder"
 
   files > /tmp/files.txt
   if [ "$kind" = deb ]; then dpkg --remove "$name" > /dev/null; else rpm --erase "$name"; fi
@@ -248,7 +249,7 @@ if [ "$what" = move ]; then
   exit 0
 fi
 
-# Neither this package nor the one of 0.74.0 is signed, and rpm itself refuses such a one from Fedora 45 on.
+# Neither this package nor the one of the old app is signed, and rpm itself refuses such a one from Fedora 45 on.
 if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --install --nosignature "$package"; fi
 say "installed $name again, with no network"
 find_folder

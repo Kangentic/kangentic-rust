@@ -1,4 +1,4 @@
-/** What an installed 0.74.0 left behind, for the trials on all systems. */
+/** What an installed app of Electron left behind, for the trials on all systems. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

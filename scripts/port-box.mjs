@@ -27,7 +27,7 @@
 //                                             installs each of those on plain systems, starts it, takes it away. The systems are
 //                                             ubuntu-22.04, debian-12, ubuntu-24.04 and fedora
 //   node scripts/port-box.mjs moves [deb|rpm|system]
-//                                             updates an installed 0.74.0 to those packages, as the old app does it by itself. The
+//                                             updates an installed app of Electron to those packages, as the old app does it by itself. The
 //                                             old packages of scripts/port-old-app.mjs lie in dist/port-box/old. Then it
 //                                             updates the packages in dist/port-box/before, of an earlier version of this app. A phone
 //                                             connects by the program in dist/port-box/phone
@@ -202,7 +202,7 @@ export function containers({ image, base = BASE, commit, wishes, files }) {
 
 /**
  * The containers that try a package on one system. The first has a network, and its image is thrown away after a run
- * that passed. With `isMove` there is one for the update from 0.74.0, and one for that from an earlier version. `files` are on this computer.
+ * that passed. With `isMove` there is one for the update from the app of Electron, and one for that from an earlier version. `files` are on this computer.
  */
 export function installContainers({ system, image, files, isMove = false }) {
   const { kind, base } = INSTALL_BASES[system];
@@ -416,7 +416,7 @@ export const MOVED_BY = [
   'crates/main/program/identity.json', 'tests/fixtures/mock-claude.js',
 ];
 
-/** Tries the packages that `package` left, each on its own system. With `isMove` an installed 0.74.0 updates to them. */
+/** Tries the packages that `package` left, each on its own system. With `isMove` an installed app of Electron updates to them. */
 async function install(docker, systems, { folder, output, isMove }) {
   const packages = path.join(output, 'packages');
   const script = path.join(folder, 'install.sh');
@@ -459,7 +459,7 @@ async function install(docker, systems, { folder, output, isMove }) {
     if (before !== image) docker.removeImage(before);
     fs.writeFileSync(kept, image);
     const asked = installContainers({ system, image, files: { script, input }, isMove });
-    console.log(`== ${isMove ? 'updating 0.74.0 and an earlier version to' : 'trying'} ${path.basename(one)} on ${system}`);
+    console.log(`== ${isMove ? 'updating the app of Electron and an earlier version to' : 'trying'} ${path.basename(one)} on ${system}`);
     const status = docker.hasImage(image) ? 0 : await docker.inContainer(asked.fetch);
     // The second one says something also when the first one failed.
     const plays = status === 0 ? [asked.play, asked.update].filter(Boolean) : [];

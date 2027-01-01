@@ -1,9 +1,9 @@
 /**
- * The installers of Windows, as a person meets them: an installed 0.74.0 updates itself to the Rust app, an earlier version of that
- * one to a newer, and in the end the person goes back to 0.74.0. This version has the number of 0.74.0 too, so what both update to is
- * the next one.
+ * The installers of Windows, as a person meets them: an installed app of Electron (`OLD_VERSION`) updates itself to the Rust app, an
+ * earlier version of that one to a newer, and in the end the person goes back to the old app. Both update when the person asks for it,
+ * after the app was closed, and as it is opened. What both update to is a version newer than either.
  *
- *   node scripts/port-moves/watched.mjs <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe>
+ *   node scripts/port-moves/watched.mjs <folder of the old app> <folder of this version> <folder of the next one> <phone_after_update.exe>
  *
  * That one starts this script with a folder for its data, and watches it. Each folder has one installer, and the last two the
  * certificate it was signed with. It installs programs, sets variables of the user and changes whom the computer trusts, so it runs on
@@ -19,15 +19,15 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { environmentOf, until } from '../port-bench/app-window.mjs';
-import { attachToPage, freePort, sleep } from '../port-bench/cdp.mjs';
+import { freePort, sleep } from '../port-bench/cdp.mjs';
 import { readProcesses, sendToWindow, windowStatesOf } from '../port-bench/system.mjs';
-import { FEED_PORT } from '../port-old-app.mjs';
+import { FEED_PORT, OLD_VERSION } from '../port-old-app.mjs';
 import { releaseFile } from '../port-release-files.mjs';
 import { powershell, quote, THROWAWAY } from '../port-sign-windows.mjs';
 import { loadProtocol, startRelay } from '../port-tools/relay.mjs';
 import { makeFeed, startFeed, tellLogs } from './feed.mjs';
 import { installedApp, LONGEST_INSTALL_MS, only, onWindowsOfGitHubOnly } from './installed.mjs';
-import { fillOldApp, installUpdate, LONGEST_UPDATE_MS, loadUpdate, makeFolders, OLD_VERSION, openOldApp, PAUSED, phoneConnects, startGitLab, WAITS } from './old-app.mjs';
+import { fillOldApp, installUpdate, LONGEST_UPDATE_MS, loadUpdate, makeFolders, openOldApp, PAUSED, phoneConnects, startGitLab, WAITS } from './old-app.mjs';
 import { hasAll } from './what-stays.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -39,10 +39,12 @@ const [OK, CANCEL] = [1, 2];
 const LONGEST_LOAD_MS = 120_000;
 /** How long nothing may open after an app that was closed for good. */
 const QUIET_MS = 15_000;
+/** A start that names its data is one of a script, and such a start installs nothing. This is for one that stands for a person. */
+const LIKE_A_PERSON = '--like-a-person';
 
 onWindowsOfGitHubOnly();
 const [oldFolder, thisFolder, nextFolder, opener, home] = process.argv.slice(2).map((word) => path.resolve(word));
-if (!home) throw new Error('port-moves: use <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe> with watched.mjs');
+if (!home) throw new Error('port-moves: use <folder of the old app> <folder of this version> <folder of the next one> <phone_after_update.exe> with watched.mjs');
 
 const [data, feed] = [path.join(home, 'data'), path.join(home, 'feed')];
 const pictures = path.join(ROOT, 'dist', 'port-moves', 'pictures');
@@ -90,9 +92,9 @@ async function boardShows() {
   return windowShows(['To Do', 'Planning', WAITS, PAUSED]);
 }
 
-const start = () => {
+const start = (word) => {
   // As the start menu does it, and with the variables of the user.
-  powershell(`Start-Process -FilePath ${quote(program)}`);
+  powershell(`Start-Process -FilePath ${quote(program)}${word ? ` -ArgumentList ${quote(word)}` : ''}`);
 };
 const versionOfProgram = () => powershell(`(Get-Item -LiteralPath ${quote(program)}).VersionInfo.ProductVersion`);
 
@@ -117,21 +119,30 @@ async function lookedAt(what, act, name = path.basename(program)) {
   other.kill();
 }
 
-/** Somebody else keeps a library of the app so that nobody may write it. The update gives up then, and has changed nothing. */
-async function lockedFile() {
-  doing('updates while a file is locked');
-  const ready = path.join(home, 'locked');
-  const words = `$file = [IO.File]::Open(${quote(path.join(place, 'chromium', 'libcef.dll'))}, 'Open', 'Read', 'Read'); Set-Content -LiteralPath ${quote(ready)} -Value ''; Start-Sleep -Seconds 170`;
+/** Somebody else keeps a file of the app so that nobody may write it. `free` lets it go. */
+async function lock(file) {
+  const ready = path.join(fs.mkdtempSync(path.join(home, 'locked-')), 'ready');
+  const words = `$file = [IO.File]::Open(${quote(file)}, 'Open', 'Read', 'Read'); Set-Content -LiteralPath ${quote(ready)} -Value ''; Start-Sleep -Seconds 170`;
   const other = spawn('powershell', ['-NoProfile', '-Command', words], { windowsHide: true, stdio: 'ignore' });
   await until('the file to be locked', () => fs.existsSync(ready), 60_000);
+  const free = async () => {
+    other.kill();
+    await until('the file to be free', () => other.exitCode !== null || other.signalCode !== null);
+  };
+  return { pid: other.pid, free };
+}
+
+/** The update gives up when a library of the app stays locked, and has changed nothing. */
+async function lockedFile() {
+  doing('updates while a file is locked');
+  const other = await lock(path.join(place, 'chromium', 'libcef.dll'));
   const { status, error } = spawnSync(installers.next, ['--updated', '/S'], { timeout: LONGEST_INSTALL_MS });
   assert.equal(error, undefined);
   // Asked of Windows, because this script was held by the installer and has heard of no end.
   assert.ok(readProcesses().some(({ pid }) => pid === other.pid), 'the installer ended who had the file');
   // The code of an installer that stopped by itself. Any other one is another failure.
   assert.equal(status, 2, 'the installer did not stop for the locked file');
-  other.kill();
-  await until('the file to be free', () => other.exitCode !== null || other.signalCode !== null);
+  await other.free();
   isInstalled(versions.this);
   say(`a locked file stopped the installer with ${status}, and ${versions.this} is there as before`);
 }
@@ -180,7 +191,7 @@ const shortcuts = () => Object.fromEntries(['Desktop', 'Programs'].map((folder) 
   return [folder, target];
 }));
 
-/** What Windows knows of the app, and what lies in its folder. Nothing of 0.74.0 is among it. */
+/** What Windows knows of the app, and what lies in its folder. Nothing of the old app is among it. */
 function isInstalled(version) {
   doing(`compares what is installed with ${version}`);
   assert.equal(versionOfProgram(), version);
@@ -188,7 +199,7 @@ function isInstalled(version) {
   assert.equal(entry?.DisplayVersion, version);
   assert.equal(entry.InstallLocation.replaceAll('"', '').toLowerCase(), place.toLowerCase());
   for (const key of [`HKCU:\\Software\\${oldApp}`, `${UNINSTALL}\\${oldApp}`]) assert.equal(registry(key), null, key);
-  for (const name of [`Uninstall ${product}.exe`, 'resources', 'locales', 'ffmpeg.dll']) assert.equal(fs.existsSync(path.join(place, name)), false, `${name} of 0.74.0`);
+  for (const name of [`Uninstall ${product}.exe`, 'resources', 'locales', 'ffmpeg.dll']) assert.equal(fs.existsSync(path.join(place, name)), false, `${name} of the old app`);
   doing('looks at the signatures');
   execFileSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', place], { cwd: ROOT, stdio: 'inherit', timeout: LONGEST_INSTALL_MS });
 }
@@ -231,6 +242,43 @@ async function nextIsLoaded() {
  */
 const isInstalling = () => readProcesses().some(({ name }) => name === loadedName.toLowerCase());
 
+/** Each way to install begins with nothing loaded and nothing tried. An app tries a version only once as it is opened. */
+function forgetTheUpdate() {
+  fs.rmSync(loaded, { recursive: true, force: true });
+  fs.rmSync(path.join(data, 'update-install.json'), { force: true });
+}
+
+/** As Windows ends it when the computer is switched off: nothing of the app hears of it, and so nothing is installed. */
+async function cutShort() {
+  doing('ends the app as a power cut does');
+  // One that is left can start another one.
+  await until('everything of the app to end', () => {
+    for (const { pid } of running()) try { process.kill(pid); } catch { /* It has ended with another one. */ }
+    return running().length === 0;
+  }, 60_000);
+  assert.equal(isInstalling(), false, 'an app that was cut short installs nothing');
+}
+
+/** Opens the app while an update waits. What runs is the installer alone, and the next version opens when that is done. */
+async function opensAsTheNext(word) {
+  doing('opens the app, which installs what waits');
+  start(word);
+  await until('the installer to start', isInstalling, 60_000);
+  await until('the app to make room', () => running().length === 0, 60_000);
+  await until('the installer to end', () => !isInstalling(), LONGEST_UPDATE_MS);
+  await boardShows();
+  isInstalled(versions.next);
+}
+
+/** Installs the old app once more and lets it load the next version. Its feed has nothing newer before that. */
+async function oldAppWithTheUpdate(log) {
+  forgetTheUpdate();
+  makeFeed(feed, OLD_VERSION);
+  const one = await openOldApp({ program, data, env, log, port: await freePort() });
+  await loadUpdate(one.page, { from: path.dirname(installers.next), feed, version: versions.next });
+  return one;
+}
+
 function pictureOfTheScreen(name) {
   fs.mkdirSync(pictures, { recursive: true });
   powershell(`Add-Type -AssemblyName System.Drawing, System.Windows.Forms; $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -254,20 +302,20 @@ try {
   gateRefuses();
 
   runInstaller(installers.old);
-  assert.ok(fs.existsSync(path.join(place, `Uninstall ${product}.exe`)), `0.74.0 is not in ${place}`);
+  assert.ok(fs.existsSync(path.join(place, `Uninstall ${product}.exe`)), `${OLD_VERSION} is not in ${place}`);
   assert.deepEqual(shortcuts(), { Desktop: program, Programs: program });
   // The person wants none there.
   powershell(`Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) ${quote(`${product}.lnk`)})`);
   const log = path.join(home, 'old-app.txt');
   old = await openOldApp({ program, data, env, log, port: await freePort() });
   const made = await fillOldApp(old.page, { data, gitLab, relay, protocol });
-  say('0.74.0 is installed, and has two tasks, one of them paused, a sign-in and a phone');
+  say(`${OLD_VERSION} is installed, and has two tasks, one of them paused, a sign-in and a phone`);
 
   await loadUpdate(old.page, { from: path.dirname(installers.next), feed, version: versions.next });
-  await lookedAt('the update of 0.74.0', async () => {
-    say(`0.74.0 loaded ${versions.next}, and ended with ${await installUpdate(old)}`);
+  await lookedAt('the update of the old app', async () => {
+    say(`${OLD_VERSION} loaded ${versions.next}, and ended with ${await installUpdate(old)}`);
     await boardShows();
-    // The uninstaller of 0.74.0 can look for the app by the name of its program alone.
+    // The uninstaller of the old app can look for the app by the name of its program alone.
   }, 'looks-on.exe');
   isInstalled(versions.next);
   assert.deepEqual(shortcuts(), { Desktop: '', Programs: program }, 'the shortcut that the person took away');
@@ -281,7 +329,7 @@ try {
   isInstalled(versions.this);
   askTheFeed();
   // The old app has loaded the same file into the same folder.
-  fs.rmSync(loaded, { recursive: true });
+  forgetTheUpdate();
   start();
   const closed = await boardShows();
   await nextIsLoaded();
@@ -305,10 +353,25 @@ try {
 
   runInstaller(installers.this);
   isInstalled(versions.this);
+  fs.rmSync(path.join(place, 'app-update.yml'), { force: true });
+  askTheFeed();
+  forgetTheUpdate();
+  start(LIKE_A_PERSON);
+  await boardShows();
+  await nextIsLoaded();
+  await sleep(3_000);
+  await cutShort();
+  await opensAsTheNext(LIKE_A_PERSON);
+  hasAll(data, made);
+  say(`${versions.this} installed ${versions.next} as it was opened, and ${versions.next} opened in its place`);
+  await stop();
+
+  runInstaller(installers.this);
+  isInstalled(versions.this);
   await lockedFile();
   fs.rmSync(path.join(place, 'app-update.yml'), { force: true });
   askTheFeed();
-  fs.rmSync(loaded, { recursive: true, force: true });
+  forgetTheUpdate();
   start();
   const asked = await boardShows();
   await nextIsLoaded();
@@ -338,11 +401,40 @@ try {
   hasAll(data, made);
   makeFeed(feed, OLD_VERSION);
   runInstaller(installers.old);
-  const port = await freePort();
-  old = await openOldApp({ program, data, env, log, port });
+  old = await openOldApp({ program, data, env, log, port: await freePort() });
   const titles = await old.page.evaluate((id) => window.electronAPI.projects.open(id).then(() => window.electronAPI.tasks.list()).then((all) => all.map(({ title }) => title)), made.project);
   assert.deepEqual(titles.sort(), [WAITS, PAUSED].sort());
-  say('the person took the Rust app away and installed 0.74.0 again, and it has both tasks');
+  say('the person took the Rust app away and installed the old app again, and it has both tasks');
+  await cutShort();
+
+  old = await oldAppWithTheUpdate(log);
+  await cutShort();
+  await opensAsTheNext();
+  hasAll(data, made);
+  say(`${OLD_VERSION} installed ${versions.next} as it was opened, and ${versions.next} opened in its place`);
+  await stop();
+
+  runInstaller(path.join(place, 'uninstall.exe'));
+  await until('the app to be gone', () => !fs.existsSync(program), LONGEST_INSTALL_MS);
+  runInstaller(installers.old);
+  old = await oldAppWithTheUpdate(log);
+  const [quits] = shown();
+  // The installer waits for this file, so the person has the time to open the app before its files go.
+  const kept = await lock(path.join(place, `Uninstall ${product}.exe`));
+  doing('closes the old app, which installs what waits');
+  close({ handle: handleOf(quits.pid) });
+  await until('the installer to start', isInstalling, 60_000);
+  doing('opens the old app while it is updated');
+  start();
+  await until('the old app to leave its note', () => fs.existsSync(path.join(loaded, 'reopen-after-update')), 30_000);
+  await kept.free();
+  await until('the installer to end', () => !isInstalling(), LONGEST_UPDATE_MS);
+  await boardShows();
+  isInstalled(versions.next);
+  assert.equal(fs.existsSync(path.join(loaded, 'reopen-after-update')), false, 'the note would open the app after the next update too');
+  hasAll(data, made);
+  say(`${OLD_VERSION} was opened while it installed ${versions.next} after its end, and ${versions.next} opened when that was done`);
+  await stop();
   passed = true;
 } catch (error) {
   // At once, because what is closed below can take its time.

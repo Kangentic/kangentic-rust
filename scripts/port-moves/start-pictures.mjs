@@ -7,6 +7,7 @@
  */
 import zlib from 'node:zlib';
 import { median } from '../port-bench/numbers.mjs';
+import { OLD_VERSION } from '../port-old-app.mjs';
 
 /** A pixel is another one when one of its colors differs by more. The dark app has shades that lie this close. */
 const SAME_COLOR = 6;
@@ -96,7 +97,7 @@ export const KINDS = [
   { id: 'updated', name: 'First start after an install over it' },
   { id: 'new-folder', name: 'Start with a new data folder of its browser' },
 ];
-export const PROGRAMS = [{ id: 'port', name: 'Rust app' }, { id: 'old', name: '0.74.0' }];
+export const PROGRAMS = [{ id: 'port', name: 'Rust app' }, { id: 'old', name: OLD_VERSION }];
 
 /** Whether a start ended on the board that the others of its computer ended on. Any other one has no time. */
 export const hasTime = ({ failed, fromFirst = 0 }) => !failed && fromFirst <= OTHER_SCREEN;

@@ -1,8 +1,8 @@
 /**
- * The packages of macOS, as a person meets them: an installed 0.74.0 updates itself to the Rust app, and an earlier version of that
- * one to a newer. This version has the number of 0.74.0 too, so what both update to is the next one.
+ * The packages of macOS, as a person meets them: an installed app of Electron (`OLD_VERSION`) updates itself to the Rust app, and an
+ * earlier version of that one to a newer. What both update to is a version newer than either.
  *
- *   node scripts/port-moves/mac.mjs <folder of 0.74.0> <folder of this version> <folder of the next one>
+ *   node scripts/port-moves/mac.mjs <folder of the old app> <folder of this version> <folder of the next one>
  *
  * A Mac takes an update only from who signed the installed app, and each computer of GitHub signed with a certificate of its own. So
  * this script looks at the packages as they came, and then signs all three apps with one certificate that it makes here. It installs
@@ -21,7 +21,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { environmentOf, until } from '../port-bench/app-window.mjs';
 import { freePort, sleep } from '../port-bench/cdp.mjs';
-import { FEED_PORT, namesOfThePort } from '../port-old-app.mjs';
+import { FEED_PORT, namesOfThePort, OLD_VERSION } from '../port-old-app.mjs';
 import { releaseFile } from '../port-release-files.mjs';
 import { identityOf, signApp, zip } from '../port-sign-mac.mjs';
 import { startFeed, tellLogs } from './feed.mjs';
@@ -41,7 +41,7 @@ const QUIET_MS = 15_000;
 
 if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'darwin') throw new Error('port-moves: this installs apps, so it runs on a Mac of GitHub only');
 const folders = process.argv.slice(2).map((word) => path.resolve(word));
-if (folders.length !== 3) throw new Error('port-moves: use <folder of 0.74.0> <folder of this version> <folder of the next one>');
+if (folders.length !== 3) throw new Error('port-moves: use <folder of the old app> <folder of this version> <folder of the next one>');
 
 const names = namesOfThePort();
 const { product, command } = names;
@@ -185,7 +185,7 @@ function open() {
 
 function isInstalled(version) {
   assert.equal(versionOf(installed), version);
-  assert.equal(fs.existsSync(path.join(installed, 'Contents', 'Resources', 'app.asar')), false, 'nothing of 0.74.0');
+  assert.equal(fs.existsSync(path.join(installed, 'Contents', 'Resources', 'app.asar')), false, 'nothing of the old app');
   run('codesign', ['--verify', '--deep', '--strict', installed]);
   assert.deepEqual(fs.readdirSync('/Applications').filter((name) => name.includes(product) && name !== path.basename(installed)), [], 'nothing beside it');
 }
@@ -218,11 +218,11 @@ try {
   old = await openOldApp({ program: programOf(installed), data, env, log: path.join(home, 'old-app.txt'), port: await freePort() });
   const made = await fillTasks(old.page, { data });
   picture('old-app');
-  say('0.74.0 is installed, and has two tasks, one of them paused');
+  say(`${OLD_VERSION} is installed, and has two tasks, one of them paused`);
   await loadUpdate(old.page, { from: packages, feed, version: versions.next });
-  say(`0.74.0 loaded ${versions.next}, and ended with ${await installUpdate(old)}`);
+  say(`${OLD_VERSION} loaded ${versions.next}, and ended with ${await installUpdate(old)}`);
   await until(`${versions.next} to be installed`, () => fs.existsSync(installed) && versionOf(installed) === versions.next, LONGEST_UPDATE_MS);
-  await boardShows('after-0.74.0');
+  await boardShows('after-the-old-app');
   isInstalled(versions.next);
   hasAll(data, made);
   say(`${versions.next} took its place and opened by itself, with all that was there`);

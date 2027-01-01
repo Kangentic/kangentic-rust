@@ -1,16 +1,16 @@
 /**
- * How long an installed app takes from its start to its board, beside an installed 0.74.0, on new computers of GitHub:
+ * How long an installed app takes from its start to its board, beside an installed Electron app (`OLD_VERSION`), on new computers of GitHub:
  *
- *   node scripts/port-moves/starts.mjs seed <folder of 0.74.0> <file for the board>
+ *   node scripts/port-moves/starts.mjs seed <folder of the old app> <file for the board>
  *   node scripts/port-moves/starts.mjs measure port <on|off> <that file> <folder of this version> <folder of the next one>
- *   node scripts/port-moves/starts.mjs measure old <on|off> <that file> <folder of 0.74.0>
+ *   node scripts/port-moves/starts.mjs measure old <on|off> <that file> <folder of the old app>
  *   node scripts/port-moves/starts.mjs table <folder with the results>
  *
  * `seed` fills a board of 100 tasks on a computer of its own, because a computer that measures may not have run the app before.
  * `measure` has one program on each computer: both go into the same folder, and share files of Windows that the first one would have
  * read. `on` and `off` are for the virus scanner of Windows, which people have and GitHub switches off. Nothing looks into the installed files before the first start, or that would be no first one. `table` runs anywhere.
  *
- * Its clock is the screen (`start-pictures.mjs`). For the Rust app the steps of the start stand beside it, and 0.74.0 is started once more at
+ * Its clock is the screen (`start-pictures.mjs`). For the Rust app the steps of the start stand beside it, and the old app is started once more at
  * the end with a port for its page, whose own clock is compared with the screen. These computers have no graphics card. So the numbers
  * compare the two programs, and say nothing of how long a person waits.
  */
@@ -27,11 +27,11 @@ import { buildEnvironment, describeProgram, homeFolders, SCREEN, withoutNews } f
 import { copyHome, seedHome } from '../port-bench/seed.mjs';
 import { readMarks } from '../port-bench/start.mjs';
 import { bytesFromDisk, placeOf, waitForQuiet, watchTheScreen } from '../port-bench/system.mjs';
+import { OLD_VERSION } from '../port-old-app.mjs';
 import { powershell } from '../port-sign-windows.mjs';
 import { tellLogs } from './feed.mjs';
 import { forgetFiles } from './file-cache.mjs';
 import { installedApp, only } from './installed.mjs';
-import { OLD_VERSION } from './old-app.mjs';
 import { areaOf, hasTime, KINDS, pngOf, readStart, shareOfChange, startTables } from './start-pictures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -54,7 +54,7 @@ const TAR = path.join(process.env.SystemRoot ?? '', 'System32', 'tar.exe');
 /** At once, because Windows keeps what goes through `console.log` into a pipe until the script waits. */
 const say = (text) => fs.writeSync(1, `== ${new Date().toISOString().slice(11, 19)} ${text}\n`);
 
-/** Fills the board of 0.74.0, and packs all but what its browser kept. */
+/** Fills the board of the old app, and packs all but what its browser kept. */
 async function seed(oldFolder, file) {
   const app = installedApp();
   app.runInstaller(only(oldFolder, '.exe'));

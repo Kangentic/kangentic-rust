@@ -21,8 +21,8 @@ import { tellLogs } from './feed.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TRIAL = path.join(ROOT, 'scripts', 'port-moves', 'windows.mjs');
 const PICTURES = path.join(ROOT, 'dist', 'port-moves', 'pictures');
-/** The whole of it takes 5 minutes, and its longest step without a word about 90 seconds. */
-const LONGEST_TRIAL_MS = 14 * 60_000;
+/** The whole of it takes 10 minutes, and its longest step without a word about 90 seconds. */
+const LONGEST_TRIAL_MS = 25 * 60_000;
 const LONGEST_SILENCE_MS = 120_000;
 const LOOK_EVERY_MS = 30_000;
 const LONGEST_WORDS = 240;
