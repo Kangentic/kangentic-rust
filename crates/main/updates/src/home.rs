@@ -1,13 +1,19 @@
 //! The versions of the app that lie unpacked in the user's home folder on Linux.
 //!
-//! The Electron app puts an update there, because that needs no password, and its package starts the newest one. They lie side by
-//! side in `<data home>/<command>/versions`, each in a folder that has the version for its name.
+//! An update goes there, because that needs no password, and the installed package starts the newest one. They lie side by side in
+//! `<data home>/<command>/versions`, each in a folder that has the version for its name. The Electron app has its own in the same
+//! place, and the package of this app takes them for versions of somebody else, which it forgets and deletes.
+//!
+//! - [`entry`] is how the package starts one, and `record` what this computer knows of each.
+//! - [`base`] is what a package says of itself.
+//! - [`install`] is what the app that runs does for them.
 
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
-pub mod old_app;
+pub mod base;
+pub mod entry;
+pub mod install;
+mod record;
 
 /// Where the versions of the app with this command lie. Links are followed, because a program that runs knows itself by the path
 /// without any.
@@ -45,24 +51,10 @@ fn version_of<'a>(program: &'a Path, root: &Path) -> Option<&'a str> {
     is_version(folder).then_some(folder)
 }
 
-/// The programs that run on this computer, as far as this user may know them.
-fn running_programs() -> io::Result<Vec<PathBuf>> {
-    let mut programs = Vec::new();
-    for process in fs::read_dir("/proc")? {
-        let process = process?;
-        let name = process.file_name();
-        let is_process = name.as_encoded_bytes().iter().all(u8::is_ascii_digit);
-        // One of somebody else, one that has ended, or a page of the browser that is shut in. The program around that page can be
-        // read, and lies in the same folder.
-        if is_process && let Ok(program) = fs::read_link(process.path().join("exe")) {
-            programs.push(program);
-        }
-    }
-    Ok(programs)
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -133,13 +125,5 @@ mod tests {
         ] {
             assert_eq!(of(program), None, "{program}");
         }
-    }
-
-    // runs-here: it reads which programs run, and ends none.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn this_program_is_among_those_that_run() {
-        let own = std::env::current_exe().unwrap().canonicalize().unwrap();
-        assert!(running_programs().unwrap().contains(&own));
     }
 }

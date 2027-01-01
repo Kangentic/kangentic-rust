@@ -69,6 +69,12 @@ pub trait Programs: Send + Sync {
     fn user(&self) -> u32;
 
     fn variable(&self, name: &str) -> Option<String>;
+
+    /// The programs that run on this computer, as far as this user may know them.
+    ///
+    /// # Errors
+    /// When the system cannot say. Nobody may take that for none.
+    fn running_programs(&self) -> io::Result<Vec<PathBuf>>;
 }
 
 /// How this system takes an update.
@@ -204,6 +210,8 @@ pub(crate) mod fake {
         /// What a program that ran leaves behind.
         pub leaves: Option<Leaves>,
         pub asked: Mutex<Vec<String>>,
+        /// What runs on this computer.
+        pub running: Mutex<Vec<PathBuf>>,
     }
 
     impl FakePrograms {
@@ -277,6 +285,10 @@ pub(crate) mod fake {
 
         fn variable(&self, name: &str) -> Option<String> {
             self.variables.get(name).map(|value| (*value).to_owned())
+        }
+
+        fn running_programs(&self) -> io::Result<Vec<PathBuf>> {
+            Ok(self.running.lock().unwrap().clone())
         }
     }
 }

@@ -124,6 +124,26 @@ impl Programs for InstallPrograms {
     fn variable(&self, name: &str) -> Option<String> {
         std::env::var(name).ok()
     }
+
+    fn running_programs(&self) -> io::Result<Vec<PathBuf>> {
+        running_programs()
+    }
+}
+
+/// Linux alone asks for it, and has it below `/proc`.
+fn running_programs() -> io::Result<Vec<PathBuf>> {
+    let mut programs = Vec::new();
+    for process in std::fs::read_dir("/proc")? {
+        let process = process?;
+        let name = process.file_name();
+        let is_process = name.as_encoded_bytes().iter().all(u8::is_ascii_digit);
+        // One of somebody else, one that has ended, or a page of the browser that is shut in. The program around that page can be
+        // read, and lies in the same folder.
+        if is_process && let Ok(program) = std::fs::read_link(process.path().join("exe")) {
+            programs.push(program);
+        }
+    }
+    Ok(programs)
 }
 
 /// The folders of `PATH`. One that depends on the folder of the app could hold another program under a known name.
@@ -266,6 +286,14 @@ mod tests {
             let held = options.read(true).share_mode(SHARES_READING).open(&file);
             assert!(held.is_ok() && InstallPrograms.is_held(&file));
         }
+    }
+
+    // runs-here: it reads which programs run, and ends none.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn this_program_is_among_those_that_run() {
+        let own = std::env::current_exe().unwrap().canonicalize().unwrap();
+        assert!(InstallPrograms.running_programs().unwrap().contains(&own));
     }
 
     #[test]

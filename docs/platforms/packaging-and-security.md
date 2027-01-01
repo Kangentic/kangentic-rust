@@ -22,7 +22,10 @@ sources:
   - resource: crates/app/tauri.macos.conf.json
   - resource: crates/app/installer/
   - resource: crates/main/startup/src/updater.rs
-  - resource: crates/main/updates/src/home/old_app.rs
+  - resource: crates/main/updates/src/home/entry.rs
+  - resource: crates/main/updates/src/home/install.rs
+  - resource: crates/main/updates/src/home/record.rs
+  - resource: crates/main/core/src/startup/home_install.rs
 ---
 # Packaging and security
 
@@ -141,11 +144,28 @@ The package replaces that of the Electron app, and its links in `/usr/bin` and `
 - **Nothing but the link lies in `/opt/<product>` of the deb.** From 0.77.0 on the Electron app looks in a downloaded deb for `opt/<product>/resources/linux-base.json`. With that file it would
   unpack this app into the home folder and keep its own package. Without it, it asks for the password and has the package manager install the deb.
 - **The deb is packed with xz.** Every `dpkg` reads that. 0.77.0 also opens the deb on a system without `dpkg`, and there it looks for `data.tar.xz` alone.
-- **Copies in the home folder go.** 0.77.0 unpacks its updates to `~/.local/share/<command>/versions`, or below `XDG_DATA_HOME`. A minute after the board is there, an installed app removes them
-  (`crates/main/updates/src/home/old_app.rs`). It removes nothing at all when one file there is not known to be the Electron app's, and a version that still runs stays until the next start. It waits that
-  minute because a hook of an agent can lead through that folder until the agent has started again. A project that is not opened keeps such a hook until its next agent starts.
+- **Its copies in the home folder go,** as [every old version there](#versions-in-the-home-folder-on-linux). The prune waits a minute because a hook of an agent can lead through that folder until the agent has started
+  again. A project that is not opened keeps such a hook until its next agent starts.
 - **A sandbox helper that is gone is not asked for.** 0.77.0 names its helper in `CHROME_DEVEL_SANDBOX`, and the app it opens after an update inherits that. When the file is missing, Chromium
   is started without the variable and takes the `chrome-sandbox` beside it.
+
+### Versions in the home folder on Linux
+
+An installed app can start newer versions of itself from `~/.local/share/<command>/versions`, or from below `XDG_DATA_HOME`. No password is needed for them. The installed package stays the way in:
+it starts the newest version that works, and is called the base here.
+
+- **Only a package with `resources/linux-base.json` is a base.** The file says by a revision number what the package can start. A checkout has none, so it never touches that folder.
+- **The base names its own `chrome-sandbox`** to the version in `CHROME_DEVEL_SANDBOX`. Ubuntu since 23.10 lets no program shut its pages in by itself, and a copy in the home folder cannot have a helper that runs
+  as root. No child of the app gets that variable (`crates/main/agent/common/src/shared/child_env.rs`).
+- **A core that runs decides first.** It goes on with the agents after its window was closed, and a window of another version would end it. So the app opens with the version of that core.
+- **Else `state.json` decides.** The base writes each start down before it starts the version, and the version says when its board can be used. One that ends before that gives way to the one before it in the same
+  start. After three starts without a board it is never tried again. With automatic updates off, only a version that has run or was chosen starts.
+- **The versions belong to one package.** After an update or a downgrade of it through the package manager, all of them are forgotten.
+- **A minute after the board can be used, old ones are deleted.** The running one stays, the last one that worked, one that waits for its first start, and each one that a program still runs from. The
+  record forgets a version before its folder goes, so none that is half gone is started.
+
+The code of the entry (`crates/main/updates/src/home/entry.rs`) stays in the installed package while newer versions come and go. So the form of `state.json`, and how a version is started, are a promise to every later
+release. 0.77.0 wrote the same file, and what this app does not know in it is written back as it was.
 
 ## Linux System Dependencies
 

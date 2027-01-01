@@ -5,7 +5,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::Platform;
 use crate::process::{Child, ChildHandle, CliStopMode, Processes, Signal, SpawnOptions};
-use crate::shared::child_env::without_crashpad_pipe_name;
+use crate::shared::child_env::without_own_process_variables;
 use crate::shared::child_tree_stop::{ChildTreeStopOptions, ChildTrees};
 use crate::utility_process::off_main_exec::OffMainExecutor;
 use crate::utility_process::off_main_pty::OffMainPtySpawner;
@@ -77,7 +77,7 @@ impl OffMain {
     ) -> Option<Child> {
         let spawner = crate::read(&self.cli_spawner).clone()?;
         let mut options = SpawnOptions {
-            env: without_crashpad_pipe_name(&options.env),
+            env: without_own_process_variables(&options.env),
             ..options.clone()
         };
         if let Some(caller) = self.caller() {
@@ -95,7 +95,7 @@ impl OffMain {
         options: &SpawnOptions,
     ) -> OffMainChild {
         let options = SpawnOptions {
-            env: without_crashpad_pipe_name(&options.env),
+            env: without_own_process_variables(&options.env),
             ..options.clone()
         };
         let child = self

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::process::{ChildEvent, CliStopMode, ExitStatus, SpawnOptions};
-use kangentic_agent_common::shared::child_env::{Environment, without_crashpad_pipe_name};
+use kangentic_agent_common::shared::child_env::{Environment, without_own_process_variables};
 use kangentic_agent_common::shared::child_tree_stop::child_has_exited;
 use kangentic_agent_common::text_decoder::Utf8Decoder;
 use kangentic_agent_common::utility_process::off_main_cli::{OffMain, OffMainChild};
@@ -278,7 +278,7 @@ impl Git {
         let env = options.env.clone().unwrap_or_else(|| (parts.environment)());
         let spawn_options = SpawnOptions {
             cwd: Some(target.cwd.to_owned()),
-            env: without_crashpad_pipe_name(&env),
+            env: without_own_process_variables(&env),
             shell: launch.shell,
             detached: kills_tree && !self.platform().is_windows(),
             outlives_app: kills_tree,

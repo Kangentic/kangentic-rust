@@ -9,7 +9,6 @@ use std::collections::HashMap;
 use std::future::{Future, poll_fn};
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
 use std::pin::{Pin, pin};
 use std::rc::Rc;
 #[cfg(windows)]
@@ -41,7 +40,6 @@ use kangentic_startup::news::NobodyWorks;
 use kangentic_startup::running::updates::updater_deps;
 use kangentic_startup::start::BootSettle;
 use kangentic_startup::updater::{InstallRecordFile, UpdaterDeps};
-use kangentic_updates::home::{old_app, versions_root};
 use kangentic_updates::{News, NewsParts, ThisProgram};
 use kangentic_window_api::messages::own::CrashReport;
 use kangentic_window_api::messages::projects::OnPathMissing;
@@ -75,9 +73,10 @@ use super::startup::app_program::{
     keep_the_first_version,
 };
 use super::startup::awake::Awake;
+use super::startup::home_install;
 use super::startup::own_homes::OwnHomes;
 use super::startup::quit::{EndingRuns, LastNumbers, Quit};
-use super::startup::services::{AGENT_AHEAD, OLD_APP, OPEN_PROJECT, PROGRAM, TOOL_SERVER};
+use super::startup::services::{AGENT_AHEAD, OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::transition_engine::parts::{PartsOfCore, Started};
 use crate::messages::{FirstBoard, PageFailed, PageHears};
 use crate::page_logged::PageLogged;
@@ -856,13 +855,18 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     };
     let executable = original_program().unwrap_or_default();
     let resources = shipped::folder(&executable, std::env::consts::OS);
-    let (runtime, of_this_app) = (desk.runtime.clone(), resources.clone());
-    registry.after_the_board(OLD_APP, move || {
-        let variable = |name: &str| std::env::var_os(name).map(PathBuf::from);
-        let root = versions_root(identity::COMMAND, variable);
-        // It goes on by itself, and nothing waits for it.
-        drop(old_app::remove_later(&runtime, root, &of_this_app));
-    });
+    let installs = InstallRecordFile::new(
+        desk.databases.paths().config_dir(),
+        Arc::new(LocalDisk),
+        Arc::clone(&desk.writer) as Arc<dyn SafeWrite>,
+    );
+    if let Some(home) = home_install::here() {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the clock gives whole milliseconds"
+        )]
+        home.note_first_launch(&installs, desk.timers.now_ms() as i64);
+    }
     let news = Rc::new(News::new(NewsParts {
         program: ThisProgram {
             resources,
@@ -879,11 +883,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         tasks: Rc::new(DeskTasks),
         usage: Arc::new(NoUsage),
         reports: Arc::new(Log),
-        record: Rc::new(InstallRecordFile::new(
-            desk.databases.paths().config_dir(),
-            Arc::new(LocalDisk),
-            Arc::clone(&desk.writer) as Arc<dyn SafeWrite>,
-        )),
+        record: Rc::new(installs),
         data: desk.databases.paths().config_dir().into(),
         is_test: is_test(),
     }));

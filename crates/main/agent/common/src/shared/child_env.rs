@@ -1,7 +1,8 @@
 //! `child-env.ts`: the environment a child process gets.
 //!
 //! Chromium names its crash pipe in an environment variable, and a child that inherits it and is Chromium
-//! itself reports its crashes into the app. Every child is started without it.
+//! itself reports its crashes into the app. On Linux the installed package names its sandbox helper to a version in the
+//! home folder, and no other Chromium may run that one. Every child is started without the two.
 
 use std::sync::{PoisonError, RwLock};
 
@@ -16,11 +17,31 @@ pub type Environment = IndexMap<String, String>;
 /// The variable Chromium sets in the app's main process on Windows.
 pub const CRASHPAD_PIPE_NAME_ENV_KEY: &str = "CHROME_CRASHPAD_PIPE_NAME";
 
-/// `withoutCrashpadPipeName(environment)`: a copy without the pipe's name, in any spelling.
+/// Where Chromium on Linux looks for the program that shuts its pages in.
+pub const SANDBOX_HELPER_ENV_KEY: &str = "CHROME_DEVEL_SANDBOX";
+
+/// Whether the path names the helper of this app or of the Electron app. The first has it beside its browser, the second beside
+/// its program. A build under another name has a name that begins in the same way.
 #[must_use]
-pub fn without_crashpad_pipe_name(environment: &Environment) -> Environment {
+pub fn is_own_sandbox_helper(path: &str) -> bool {
+    let Some(folder) = path.strip_suffix("/chrome-sandbox") else {
+        return false;
+    };
+    let folder = folder.strip_suffix("/chromium").unwrap_or(folder);
+    let name = folder.rsplit_once('/').map(|(_, name)| name);
+    let rest = name.and_then(|name| name.strip_prefix("Kangentic"));
+    rest.is_some_and(|rest| rest.bytes().all(|byte| byte.is_ascii_alphabetic()))
+}
+
+/// `withoutOwnProcessVariables(environment)`: a copy without the pipe's name, in any spelling, and without our own sandbox
+/// helper. One that the user named for a browser of their own stays.
+#[must_use]
+pub fn without_own_process_variables(environment: &Environment) -> Environment {
     let mut kept = environment.clone();
-    kept.retain(|key, _| key.to_uppercase() != CRASHPAD_PIPE_NAME_ENV_KEY);
+    kept.retain(|key, value| {
+        key.to_uppercase() != CRASHPAD_PIPE_NAME_ENV_KEY
+            && !(key == SANDBOX_HELPER_ENV_KEY && is_own_sandbox_helper(value))
+    });
     kept
 }
 
@@ -41,7 +62,7 @@ pub fn child_process_env_over<'a>(
             }
         }
     }
-    without_crashpad_pipe_name(&merged)
+    without_own_process_variables(&merged)
 }
 
 /// `childProcessEnv(overrides)`: this process's environment with the overrides on top.
@@ -124,7 +145,30 @@ mod tests {
             kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "without-crashpad-pipe-name")
         {
             // A value that is not set arrives as a missing key, and the original drops it as well.
-            case.assert_returns(&without_crashpad_pipe_name(&case.argument(0)));
+            case.assert_returns(&without_own_process_variables(&case.argument(0)));
+        }
+    }
+
+    #[test]
+    fn no_child_gets_our_own_sandbox_helper() {
+        const NAME: &str = "newer/without-own-process-variables";
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), NAME) {
+            case.assert_returns(&without_own_process_variables(&case.argument(0)));
+        }
+        // The Electron app knows none of these.
+        for ours in [
+            "/usr/lib/Kangentic/chromium/chrome-sandbox",
+            "/usr/lib/KangenticPort/chromium/chrome-sandbox",
+        ] {
+            assert!(is_own_sandbox_helper(ours), "{ours}");
+        }
+        for other in [
+            "/usr/lib/chromium/chromium/chrome-sandbox",
+            "/home/dev/Kangentic-fork/chromium/chrome-sandbox",
+            "/usr/lib/Kangentic/chromium",
+            "chrome-sandbox",
+        ] {
+            assert!(!is_own_sandbox_helper(other), "{other}");
         }
     }
 

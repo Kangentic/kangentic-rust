@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use kangentic_program::identity::{COMMAND, PRODUCT, PUBLISHER, TITLE};
+use kangentic_updates::home::base;
 use serde_json::Value;
 
 use super::{Contents, contents, empty_folder};
@@ -179,6 +180,12 @@ impl Package {
             .map_or(Ok(()), fs::create_dir_all)
             .and_then(|()| fs::write(&menu, menu_entry()))
             .map_err(failed())?;
+        let manifest = tree.join(manifest_place());
+        manifest
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| fs::write(&manifest, base::manifest(env!("CARGO_PKG_VERSION"))))
+            .map_err(failed())?;
         let program = tree.join(program_place());
         link(&command_leads_to(), &tree.join(command_place())).map_err(failed())?;
         let old = format!("../../{}", program_place());
@@ -210,6 +217,11 @@ pub fn program_place() -> String {
 /// The file that names the kind of the package.
 pub fn kind_place() -> String {
     format!("usr/lib/{PRODUCT}/package-type")
+}
+
+/// The file that says what the package can start from the home folder.
+pub fn manifest_place() -> String {
+    format!("usr/lib/{PRODUCT}/{}", base::MANIFEST.join("/"))
 }
 
 /// What a person types, a link to the program.
@@ -414,11 +426,14 @@ mod tests {
             [
                 "opt/KangenticPort/kangentic-port",
                 "usr/bin/kangentic-port",
+                "usr/lib/KangenticPort/resources/linux-base.json",
                 "usr/lib/KangenticPort/search/one.so",
                 "usr/share/applications/kangentic-port.desktop",
                 "usr/share/icons/hicolor/512x512/apps/kangentic-port.png",
             ]
         );
+        let manifest = fs::read_to_string(tree.join(manifest_place())).unwrap();
+        assert_eq!(manifest, base::manifest(env!("CARGO_PKG_VERSION")));
         // 0.77.0 unpacks this package into the home folder when it finds `resources/linux-base.json` beside that link, and would
         // never let go of its own package. Without the file it asks the package manager to install this one.
         let of_old_app = places.iter().filter(|place| place.starts_with("opt/"));

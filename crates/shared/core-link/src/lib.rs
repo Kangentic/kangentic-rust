@@ -41,6 +41,8 @@ mod state;
 #[cfg(not(target_family = "wasm"))]
 mod window;
 
+#[cfg(target_os = "linux")]
+pub use self::endpoint::program_of;
 #[cfg(not(target_family = "wasm"))]
 pub use self::{
     error::LinkError,

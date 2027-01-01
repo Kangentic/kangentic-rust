@@ -47,7 +47,7 @@ terminal inherited it, so another program's crash reached Kangentic's crash repo
 `code` CLI).
 
 The app's own crash reports do not use Crashpad. It still starts every child without the variable, which it can inherit from whatever
-started it (`child_process_env` and `without_crashpad_pipe_name` in `crates/main/agent/common/src/shared/child_env.rs`).
+started it (`child_process_env` and `without_own_process_variables` in `crates/main/agent/common/src/shared/child_env.rs`).
 
 ## Windows 10's ConPTY
 

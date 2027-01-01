@@ -3,6 +3,7 @@
 pub mod app_program;
 pub mod awake;
 pub mod from_app;
+pub mod home_install;
 pub mod own_homes;
 pub mod passes;
 pub mod quit;

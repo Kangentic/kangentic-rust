@@ -50,6 +50,14 @@ pub(crate) async fn connect(guard: &RunGuard, role: Role) -> Result<ClientStream
     platform::connect(&resolved(guard)?, role).await
 }
 
+/// The program of the process in this role, if one runs. Linux adds ` (deleted)` to the path of one whose file is gone.
+#[cfg(target_os = "linux")]
+pub async fn program_of(guard: &RunGuard, role: Role) -> Option<PathBuf> {
+    let process = platform::process(&resolved(guard).ok()?, role).await?;
+    // It has just ended.
+    fs::read_link(format!("/proc/{process}/exe")).ok()
+}
+
 /// The data folder, spelled as the disk spells it, so both ends work out the same name. The folder may
 /// have been made after `guard` was, so it is checked again.
 fn resolved(guard: &RunGuard) -> Result<PathBuf, LinkError> {

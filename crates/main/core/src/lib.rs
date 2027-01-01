@@ -107,6 +107,7 @@ pub fn run(
             tracing::warn!("[CORE] the allocator took no limit for its memory pools");
         }
         records.reports.send_earlier_failures().await;
+        startup::home_install::find();
         let desk = DeskThread::start_with(guard, Handle::current(), &records)
             .map_err(ProgramError::io("the core cannot open its data folder"))
             .inspect_err(|_| records.end())?;
@@ -156,6 +157,7 @@ async fn serve(
     services.answer(move |_, BoardCanBeUsed {}| {
         told.board_can_be_used();
         pushes.board_can_be_used();
+        startup::home_install::board_can_be_used();
         async { Ok(()) }
     })?;
     let asked = Arc::clone(&stop);

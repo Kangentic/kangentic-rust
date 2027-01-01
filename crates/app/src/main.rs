@@ -111,6 +111,11 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     };
     let place = place::Place::find(flag)?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
+    // Before this program touches anything, because it may not be the one that the app runs as.
+    #[cfg(target_os = "linux")]
+    if matches!(command, Command::Open { .. }) && opens_from_home(&guard) {
+        return Ok(std::process::ExitCode::SUCCESS);
+    }
     // The window of a preview does it once it is let in.
     if !matches!(&command, Command::PreviewWindow(preview) if !preview.is_live()) {
         kangentic_run_guard::Fence::enter(&guard);
@@ -121,6 +126,38 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     let ended = carry_out(command, &place, &guard);
     failures::end();
     ended
+}
+
+/// Whether a version in the home folder is the app now, which the installed package starts there.
+#[cfg(target_os = "linux")]
+fn opens_from_home(guard: &kangentic_run_guard::RunGuard) -> bool {
+    use kangentic_core_link::{Role, program_of};
+    use kangentic_updates::home::{entry, versions_root};
+
+    let root = versions_root(kangentic_program::identity::COMMAND, |name| {
+        std::env::var_os(name).map(std::path::PathBuf::from)
+    });
+    let Some((root, program)) = root.zip(place::original_program().ok()) else {
+        return false;
+    };
+    if !entry::is_base(&program, &root) {
+        return false;
+    }
+    let core = || {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_io();
+        // Without an answer the record decides.
+        let runtime = runtime.build().ok()?;
+        runtime.block_on(program_of(guard, Role::Core))
+    };
+    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    let next = entry::open_newest(
+        &entry::ThisSystem,
+        &program,
+        &root,
+        core().as_deref(),
+        &arguments,
+    );
+    next == entry::Next::Ends
 }
 
 /// What the core cannot know by itself, because it lies in this program.
