@@ -15,6 +15,7 @@ use super::FakeLayout;
 struct GivenAction {
     label: String,
     icon: Option<String>,
+    tip: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -161,6 +162,7 @@ impl FakeLayout {
             "review" => ToastActionIcon::Review,
             "settings" => ToastActionIcon::Settings,
             "retry" => ToastActionIcon::Retry,
+            "lock" => ToastActionIcon::Lock,
             _ => ToastActionIcon::Update,
         };
         let stay = if toast.persistent {
@@ -168,6 +170,7 @@ impl FakeLayout {
                 action: toast.action.map(|action| ToastAction {
                     on_click: self.does(format!("press {}", action.label)),
                     icon: action.icon.as_deref().map(icon),
+                    tip: action.tip,
                     label: action.label,
                 }),
                 on_dismiss: Some(self.does(format!("close {}", toast.title))),

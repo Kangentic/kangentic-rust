@@ -11,6 +11,7 @@ use serde::Deserialize;
 use std::any::Any;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// With the names of each object in order.
 fn sorted(value: Value) -> Value {
@@ -62,7 +63,6 @@ struct World {
     programs: Settling<Result<ExecOutput, ExecError>>,
     installs_on_quit: Cell<bool>,
     web: RefCell<Value>,
-    idle_seconds: Cell<f64>,
     working: Cell<usize>,
     is_enabled: Cell<bool>,
     on_change: Listener,
@@ -174,10 +174,19 @@ impl UpdaterOutside for World {
             !self.is_locked && self.folder_entries(folder).is_some(),
         ))
     }
+}
 
-    fn idle_seconds(&self) -> f64 {
-        self.calls.borrow_mut().push(json!("idle"));
-        self.idle_seconds.get()
+impl InstallRecord for World {
+    fn patch(&self, change: &UpdateInstallRecord) -> bool {
+        let mut told = serde_json::Map::new();
+        if let Some(version) = &change.downloaded_version {
+            told.insert("downloadedVersion".to_owned(), json!(version));
+        }
+        if let Some(trigger) = &change.trigger {
+            told.insert("trigger".to_owned(), sorted(json!(trigger)));
+        }
+        self.calls.borrow_mut().push(json!(["record", told]));
+        true
     }
 }
 
@@ -223,6 +232,7 @@ impl MessageTarget for Window {
 
 #[derive(Default)]
 struct Told {
+    is_ending: AtomicBool,
     tracked: Mutex<Vec<Value>>,
     reports: Mutex<Vec<Value>>,
 }
@@ -251,7 +261,7 @@ impl ErrorReports for Told {
     }
 
     fn is_shutting_down(&self) -> bool {
-        false
+        self.is_ending.load(Ordering::Relaxed)
     }
 }
 
@@ -328,6 +338,7 @@ struct Run {
     clock: Rc<ManualClock>,
     timers: Rc<Timers>,
     tasks: Rc<QueuedTasks>,
+    told: Arc<Told>,
     updater: Rc<Updater>,
     setting: Rc<AutoUpdateSetting>,
     first: Rc<Window>,
@@ -370,9 +381,14 @@ impl Run {
             "ask" => check(CheckReason::from_page(value)),
             "wake" => check(CheckReason::Wake),
             "install" => {
-                updater.request_restart();
-                self.answers_null();
+                let answer = updater.request_restart();
+                self.answers.borrow_mut().push(json!(answer));
             }
+            "quit" => {
+                let code = i32::try_from(value.as_i64().unwrap()).unwrap();
+                updater.note_install_on_quit(code);
+            }
+            "ending" => self.told.is_ending.store(value == true, Ordering::Relaxed),
             "cancel" => {
                 updater.cancel_restart();
                 self.answers_null();
@@ -392,7 +408,6 @@ impl Run {
             "web" => {
                 world.web.replace(value.clone());
             }
-            "idle" => world.idle_seconds.set(value.as_f64().unwrap()),
             "working" => {
                 world
                     .working
@@ -441,7 +456,6 @@ fn updater_of(
         programs: RefCell::default(),
         installs_on_quit: Cell::new(true),
         web: RefCell::new(json!({ "status": 500 })),
-        idle_seconds: Cell::default(),
         working: Cell::default(),
         is_enabled: Cell::new(settings.auto_update),
         on_change: Rc::default(),
@@ -470,6 +484,7 @@ fn updater_of(
         },
         engine: world.clone(),
         outside: world.clone(),
+        record: world.clone(),
         timers: timers.clone(),
         tasks: tasks.clone(),
         quit_cause: quit_cause.clone(),
@@ -485,6 +500,7 @@ fn updater_of(
             sent: Rc::clone(&sent),
         }),
         world,
+        told: told.clone(),
         clock,
         timers,
         tasks,
@@ -532,19 +548,20 @@ fn play(platform: Platform, recording: &str) {
     }
 }
 
+/// What the desktop app does since it installs an update only while it is closed, while it opens, or at a click.
 #[test]
 fn does_on_windows_what_the_original_does() {
-    play(Platform::Windows, "updater-win32");
+    play(Platform::Windows, "newer/updater-win32");
 }
 
 #[test]
 fn does_on_macos_what_the_original_does() {
-    play(Platform::MacOs, "updater-darwin");
+    play(Platform::MacOs, "newer/updater-darwin");
 }
 
 #[test]
 fn does_on_linux_what_the_original_does() {
-    play(Platform::Linux, "updater-linux");
+    play(Platform::Linux, "newer/updater-linux");
 }
 
 #[test]

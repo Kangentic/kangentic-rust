@@ -94,6 +94,8 @@ struct World {
     system: Platform,
     processor: &'static str,
     events: Rc<RefCell<Vec<String>>>,
+    /// What the updater makes of the setting inside the event of a download.
+    is_automatic: Rc<Cell<Option<bool>>>,
     ends: Rc<RefCell<Vec<After>>>,
 }
 
@@ -110,6 +112,7 @@ impl World {
             system,
             processor: "x86_64",
             events: Rc::default(),
+            is_automatic: Rc::default(),
             ends: Rc::default(),
         }
     }
@@ -158,7 +161,13 @@ impl World {
             tasks: Rc::new(TokioTasks),
         });
         let events = Rc::clone(&self.events);
+        let (is_automatic, told) = (Rc::clone(&self.is_automatic), Rc::downgrade(&engine));
         engine.tells(Rc::new(move |event| {
+            if let (UpdateEvent::Downloaded { .. }, Some(installs)) = (&event, is_automatic.get())
+                && let Some(engine) = told.upgrade()
+            {
+                engine.set_installs_on_quit(installs);
+            }
             let event = match event {
                 UpdateEvent::Checking => "checking".to_owned(),
                 UpdateEvent::NotAvailable => "none".to_owned(),
@@ -604,21 +613,177 @@ async fn no_download_empties_the_folder_while_an_update_is_installed() {
         .await;
 }
 
-/// The setting says at the download whether the end of the app installs it.
+/// The click comes right after the download was asked for, before that has done anything.
 #[tokio::test]
-async fn an_update_that_came_while_updates_were_off_waits_for_a_click() {
+async fn a_click_that_is_first_keeps_the_download_from_beginning() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            let engine = world.engine();
+            updated(&engine).await.unwrap();
+            world.server.asked();
+            world.events();
+            let download = engine.download_update();
+            engine.quit_and_install();
+            let refused = download.await.unwrap_err();
+            assert_eq!(refused, "An update is being installed");
+            assert_eq!(world.ended().await, [After::StartsAgain]);
+            assert_eq!(world.server.asked(), [""; 0]);
+        })
+        .await;
+}
+
+/// Two systems and how the last of their programs begins.
+fn with_an_end() -> [(World, &'static str); 2] {
+    [
+        (on_windows("One"), "start "),
+        (on_macos(), "start /bin/sh|"),
+    ]
+}
+
+/// Automatic updates were turned on after the download. The updater then asks for it once more, and says so in the event.
+#[tokio::test]
+async fn an_update_that_is_announced_again_is_installed_at_the_end() {
+    LocalSet::new()
+        .run_until(async {
+            for (world, start) in with_an_end() {
+                let engine = world.engine();
+                engine.set_installs_on_quit(false);
+                updated(&engine).await.unwrap();
+                assert!(!engine.waits_for_the_end());
+                world.events();
+                world.server.asked();
+                world.is_automatic.set(Some(true));
+                engine.download_update().await.unwrap();
+                assert_eq!(world.events()[0], GOT);
+                // The package was there.
+                assert_eq!(world.server.asked(), [""; 0]);
+                assert!(engine.waits_for_the_end());
+                engine.install_at_the_end();
+                let last = world.programs.asked().pop().unwrap();
+                assert!(last.starts_with(start), "{last}");
+            }
+        })
+        .await;
+}
+
+/// The page shows the button all the time while the package is looked at once more.
+#[tokio::test]
+async fn a_click_while_an_update_is_announced_again_installs_it_once() {
+    LocalSet::new()
+        .run_until(async {
+            let linux = (World::with_update(), "pkexec");
+            for (world, start) in with_an_end().into_iter().chain([linux]) {
+                for is_automatic in [true, false] {
+                    let engine = world.engine();
+                    engine.set_installs_on_quit(false);
+                    updated(&engine).await.unwrap();
+                    world.events();
+                    world.programs.asked();
+                    world.is_automatic.set(Some(is_automatic));
+                    let clicks = Rc::clone(&engine);
+                    let click = async {
+                        while !clicks.is_known_already.get() {
+                            tokio::task::yield_now().await;
+                        }
+                        clicks.quit_and_install();
+                        clicks.quit_and_install();
+                    };
+                    let (ended, ()) = tokio::join!(engine.download_update(), click);
+                    ended.unwrap();
+                    world.events();
+                    assert_eq!(world.ended().await.len(), 1);
+                    let asked = world.programs.asked();
+                    let installs = asked.iter().filter(|asked| asked.starts_with(start));
+                    assert_eq!(installs.count(), 1, "{asked:?}");
+                    // Nothing is left for the end.
+                    assert!(!engine.waits_for_the_end());
+                }
+            }
+        })
+        .await;
+}
+
+/// It would restart the app at some later hour, when another download arrives.
+#[tokio::test]
+async fn a_click_during_a_download_that_fails_is_forgotten() {
     LocalSet::new()
         .run_until(async {
             let world = on_windows("One");
             let engine = world.engine();
-            engine.set_installs_on_quit(false);
             updated(&engine).await.unwrap();
-            engine.set_installs_on_quit(true);
-            engine.install_at_the_end();
+            let package = format!("{PLACE}App-Setup-2.exe");
+            world.server.answers(&package, 503, "");
+            std::fs::remove_file(world.pending().join("App-Setup-2.exe")).unwrap();
+            let clicks = Rc::clone(&engine);
+            let click = async {
+                while !clicks.is_known_already.get() {
+                    tokio::task::yield_now().await;
+                }
+                clicks.quit_and_install();
+            };
+            let (ended, ()) = tokio::join!(engine.download_update(), click);
+            ended.unwrap_err();
+            world.server.has(&package, PACKAGE);
+            engine.download_update().await.unwrap();
             assert_eq!(world.programs.asked(), [""; 0]);
-            world.events();
-            engine.quit_and_install();
-            assert_eq!(world.ended().await, [After::Ends]);
+            assert!(engine.waits_for_the_end());
+        })
+        .await;
+}
+
+/// The window was closed right after the page told of the update, and nobody asks a second time.
+#[tokio::test]
+async fn an_end_that_came_too_early_on_macos_is_told_when_the_update_is_unpacked() {
+    LocalSet::new()
+        .run_until(async {
+            // Whether it can be unpacked, whether somebody clicked too, and whether the end is told.
+            for (unpacks, clicks, tells) in [
+                (true, false, true),
+                (true, true, false),
+                (false, false, false),
+            ] {
+                let world = on_macos();
+                let fails = FakePrograms {
+                    ends: [("/usr/bin/ditto", Ended::default())].into(),
+                    ..FakePrograms::default()
+                };
+                let world = if unpacks {
+                    world
+                } else {
+                    World {
+                        programs: Arc::new(fails),
+                        ..world
+                    }
+                };
+                let engine = world.engine();
+                let told = Rc::new(Cell::new(false));
+                let listens = |engine: &Engine| {
+                    let told = Rc::clone(&told);
+                    engine.once_unpacked(move || told.set(true));
+                };
+                engine.check_for_updates().await.unwrap();
+                // Nothing is there yet.
+                listens(&engine);
+                assert!(engine.once_unpacked.borrow().is_none());
+                let close = async {
+                    while !world.events.borrow().iter().any(|event| event == GOT) {
+                        tokio::task::yield_now().await;
+                    }
+                    assert!(!engine.waits_for_the_end());
+                    listens(&engine);
+                    if clicks {
+                        engine.quit_and_install();
+                    }
+                };
+                let (ended, ()) = tokio::join!(engine.download_update(), close);
+                assert_eq!(ended.is_ok(), unpacks);
+                assert_eq!(told.get(), tells);
+                assert_eq!(engine.waits_for_the_end(), unpacks && !clicks);
+                // Later there is nothing to wait for.
+                listens(&engine);
+                assert!(engine.once_unpacked.borrow().is_none());
+            }
         })
         .await;
 }

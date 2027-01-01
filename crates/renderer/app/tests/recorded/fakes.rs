@@ -9,6 +9,7 @@ use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorCon
 use kangentic_shared_types::{
     AppConfig, BoardProfile, ConfigPatch, ConfigSetResult, Number, OnboardingStepKey, Project,
     ProjectRelocateOptions, ProjectRelocateResult, QueueSnapshot, Session, Swimlane, Task,
+    UpdateInstallAnswer,
 };
 use kangentic_ui_app::Frame;
 use kangentic_ui_app::frame::{FrameHost, FrameMemory, FramePage, FrameParts};
@@ -255,7 +256,7 @@ fn tell<Heard: Copy>(listeners: &Listeners<Heard>, heard: Heard) {
 
 /// The app around the hooks.
 pub struct FakeApp {
-    failures: RendererFailures,
+    failures: Rc<RendererFailures>,
     pub window: Rc<FakeWindow>,
     pub leaves_settings: Cell<bool>,
     /// A window that is out of sight draws no frame.
@@ -279,7 +280,7 @@ impl FakeApp {
             notes.note(json!(["failure", failure.tags.area, failure.tags.op]));
         })));
         Rc::new(Self {
-            failures,
+            failures: Rc::new(failures),
             window,
             leaves_settings: Cell::default(),
             is_out_of_sight: Cell::default(),
@@ -418,6 +419,9 @@ impl FrameHost for FakeApp {
         }
         if let Some(action) = &toast.action {
             line["action"] = json!([action.label, action.icon]);
+            if let Some(tip) = &action.tip {
+                line["action"] = json!([action.label, action.icon, tip]);
+            }
         }
         if toast.variant == ToastVariant::Error {
             line["reported"] = toast.reported.into();
@@ -450,6 +454,22 @@ impl FrameHost for FakeApp {
     fn update_config(&self, patch: ConfigPatch) -> Running<Result<ConfigSetResult, CaughtError>> {
         let saved = self.window.call("test.updateConfig", &[patch.0.into()]);
         start(|rest| FrameHost::spawn(self, rest), saved)
+    }
+
+    fn restart_to_update(&self) -> Running<Option<UpdateInstallAnswer>> {
+        let asked = self.window.call("updater.installUpdate", &[]);
+        let failures = Rc::clone(&self.failures);
+        let answer = async move {
+            match asked.await {
+                Ok(answer) => Some(answer),
+                Err(error) => {
+                    let contexts = HandledErrorContexts::default();
+                    failures.report_renderer_failure("updater", "install", &error, contexts);
+                    None
+                }
+            }
+        };
+        start(|rest| FrameHost::spawn(self, rest), answer)
     }
 
     fn leave_settings(&self) -> bool {

@@ -1704,11 +1704,6 @@ msgstr "要先儲存變更嗎？"
 msgid "Searching files and folders..."
 msgstr "正在搜尋檔案和資料夾..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-#, fuzzy
-msgid "See update"
-msgstr "查看更新"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 msgid "Session"
 msgstr "工作階段"

@@ -95,10 +95,7 @@ fn of_news(to: &mut Registry, news: &Rc<News>) {
         })
     });
     let asked = Rc::clone(news);
-    to.answer(move |_, _: updater::InstallUpdate| {
-        asked.updater.request_restart();
-        now(())
-    });
+    to.answer(move |_, _: updater::InstallUpdate| now(asked.updater.request_restart()));
     let asked = Rc::clone(news);
     to.answer(move |_, _: updater::CancelInstall| {
         asked.updater.cancel_restart();

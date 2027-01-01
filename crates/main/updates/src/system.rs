@@ -31,12 +31,6 @@ pub fn can_write(folder: &Path) -> bool {
     platform::can_write(folder)
 }
 
-/// How long ago somebody touched the keyboard or the mouse, in seconds.
-#[must_use]
-pub fn idle_seconds() -> f64 {
-    platform::idle_seconds()
-}
-
 /// The version of the system's kernel, which is what a release names as the oldest one it runs on.
 #[must_use]
 pub fn kernel_version() -> String {
@@ -246,7 +240,6 @@ mod tests {
         assert!(version.split('.').count() >= 3, "{version}");
         assert_eq!(in_three_parts("26100".to_owned(), true), "10.0.26100");
         assert_eq!(in_three_parts("6.8.0-1".to_owned(), false), "6.8.0-1");
-        assert!(idle_seconds() >= 0.0);
         assert!(["x86_64", "aarch64"].contains(&processor()));
     }
 }

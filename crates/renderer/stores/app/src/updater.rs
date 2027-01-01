@@ -1,7 +1,7 @@
 //! The Updates page and the update that waits: `updater-store.ts`.
 
 use kangentic_shared_types::{
-    ReleaseHistoryEntry, ReleaseHistoryResult, UpdatePhase, UpdateStatus,
+    ReleaseHistoryEntry, ReleaseHistoryResult, UpdateInstallAnswer, UpdatePhase, UpdateStatus,
 };
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +18,7 @@ pub trait UpdaterWindow: Window {
     /// `updater.checkForUpdate`
     fn check_for_update(&self) -> Answer<()>;
     /// `updater.installUpdate`
-    fn install_update(&self) -> Answer<()>;
+    fn install_update(&self) -> Answer<UpdateInstallAnswer>;
     /// `updater.cancelInstall`
     fn cancel_install(&self) -> Answer<()>;
 }
@@ -231,19 +231,26 @@ impl Updater {
         })
     }
 
-    pub fn restart_to_update(&self) {
-        self.report_when_it_fails("install", self.window().install_update());
+    /// What the core made of it. None when the question failed, which is reported then.
+    pub fn restart_to_update(&self) -> Running<Option<UpdateInstallAnswer>> {
+        let this = self.clone();
+        self.start(async move {
+            match this.window().install_update().await {
+                Ok(answer) => Some(answer),
+                Err(error) => {
+                    this.window().report_failure("updater", "install", &error);
+                    None
+                }
+            }
+        })
     }
 
     pub fn cancel_restart(&self) {
-        self.report_when_it_fails("cancel_install", self.window().cancel_install());
-    }
-
-    fn report_when_it_fails(&self, operation: &'static str, answer: Answer<()>) {
         let this = self.clone();
         drop(self.start(async move {
-            if let Err(error) = answer.await {
-                this.window().report_failure("updater", operation, &error);
+            if let Err(error) = this.window().cancel_install().await {
+                this.window()
+                    .report_failure("updater", "cancel_install", &error);
             }
         }));
     }

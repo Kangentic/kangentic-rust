@@ -8253,6 +8253,10 @@
         // through to the IPC layer.
         if (!window.__mockInstallUpdateCalls) window.__mockInstallUpdateCalls = [];
         window.__mockInstallUpdateCalls.push(true);
+        // A text here makes the call fail.
+        if (window.__mockInstallUpdateError) throw new Error(window.__mockInstallUpdateError);
+        // 'waiting' is a restart that waits for agents. 0.74.0 has no answer, and its page reads none.
+        return window.__mockInstallUpdateAnswer || 'restarting';
       },
       cancelInstall: async function () {
         if (!window.__mockCancelInstallCalls) window.__mockCancelInstallCalls = [];

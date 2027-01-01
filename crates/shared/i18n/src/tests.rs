@@ -26,11 +26,18 @@ fn recorded(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
 }
 
+/// Texts of 0.74.0 that the desktop app says in other words since.
+const SAID_OTHERWISE: [&str; 2] = [
+    "Install new versions on their own while no agent is working.",
+    "See update",
+];
+
 /// What 0.74.0 has, and then what came after it. A text that is translated since then is in both, and its newer answer counts.
 fn recorded_of_all_texts(name: &str) -> Vec<Case> {
     let newer = recorded(&format!("newer/{name}"));
     let again: BTreeSet<&str> = newer.iter().map(|case| message(case).id()).collect();
     let mut cases = recorded(name);
+    cases.retain(|case| !SAID_OTHERWISE.contains(&case.argument::<String>(0).as_str()));
     cases.retain(|case| !again.contains(message(case).id()));
     cases.extend(newer);
     cases

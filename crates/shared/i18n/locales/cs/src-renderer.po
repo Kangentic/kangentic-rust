@@ -2013,11 +2013,6 @@ msgstr "Uložit nejprve změny?"
 msgid "Searching files and folders..."
 msgstr "Vyhledávání souborů a složek..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-#, fuzzy
-msgid "See update"
-msgstr "Zobrazit aktualizaci"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 #, fuzzy
 msgid "Session"

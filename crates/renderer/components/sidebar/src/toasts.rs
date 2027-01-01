@@ -43,6 +43,7 @@ impl HelperToasts for WindowToasts {
         let action = toast.action.map(|action| ToastAction {
             label: action.label,
             icon: action.icon,
+            tip: None,
             on_click: callback(action.on_click),
         });
         self.0.add_toast(NewToast {

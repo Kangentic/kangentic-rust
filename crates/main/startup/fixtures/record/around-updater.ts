@@ -6,7 +6,7 @@ import { linuxInstallCommand } from '../../../../../src/main/updater-linux-comma
 import { bundlePathFromExecutable, readRunningAppSigning } from '../../../../../src/main/updater-mac-signing';
 import { parseGitHubReleases } from '../../../../../src/main/updater-release-history';
 import { normalizeReleaseNotes, type RawReleaseNotes } from '../../../../../src/main/updater-release-notes';
-import { RestartWaiter, shouldAutoRestart, type AutoRestartInputs } from '../../../../../src/main/updater-restart-waiter';
+import { RestartWaiter } from '../../../../../src/main/updater-restart-waiter';
 import { holdImmediates } from './electron';
 
 interface Relaunch { isTest?: boolean; file?: string; inBackground?: boolean; hasUpdate?: boolean; refuses?: boolean }
@@ -156,10 +156,5 @@ export default {
       [['start', 0], ['working', 1], ['pass', 3000], ['pass', 5000], ['working', 0], ['events', 1], ['cancel', 0], ['pass', 10]],
       [['working', 1], ['start', 0], ['pass', 4999], ['pass', 1], ['pass', 5001], ['pass', 5001]],
     ].map((steps) => [steps]) as Array<[Array<[string, number]>]>,
-  },
-  'auto-restart': {
-    call: shouldAutoRestart,
-    inputs: ([{}, { phase: 'waiting' }, { phase: 'downloading' }, { autoUpdateEnabled: false }, { passwordRequired: true }, { systemIdleSeconds: 899 }, { systemIdleSeconds: 901 }, { workingAgents: 1 }] as Array<Partial<AutoRestartInputs>>)
-      .map((change): [AutoRestartInputs] => [{ phase: 'ready', autoUpdateEnabled: true, passwordRequired: false, systemIdleSeconds: 900, workingAgents: 0, ...change }]),
   },
 };

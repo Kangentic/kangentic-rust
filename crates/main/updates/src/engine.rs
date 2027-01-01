@@ -67,6 +67,7 @@ struct Own {
 }
 
 struct Downloaded {
+    version: String,
     file: CheckedFile,
     /// None on macOS as long as it is not unpacked.
     prepared: Option<Prepared>,
@@ -84,12 +85,14 @@ pub struct Engine {
     download: RefCell<Option<Download>>,
     downloaded: RefCell<Option<Downloaded>>,
     installs_on_quit: Cell<bool>,
-    /// Whether a download arrived while the setting was on.
-    is_meant_for_the_end: Cell<bool>,
+    /// The package that is there is looked at once more, and announced again.
+    is_known_already: Cell<bool>,
     /// The package is in use, so no download may empty its folder.
     is_installing: Cell<bool>,
-    /// Somebody asked for the restart before macOS had unpacked it.
-    installs_when_unpacked: Cell<bool>,
+    /// Somebody asked for the restart while it was not ready.
+    installs_when_ready: Cell<bool>,
+    /// Waits for macOS to have it unpacked.
+    once_unpacked: RefCell<Option<Box<dyn FnOnce()>>>,
     questions: Cell<u64>,
 }
 
@@ -110,9 +113,10 @@ impl Engine {
             download: RefCell::default(),
             downloaded: RefCell::default(),
             installs_on_quit: Cell::new(true),
-            is_meant_for_the_end: Cell::default(),
+            is_known_already: Cell::default(),
             is_installing: Cell::default(),
-            installs_when_unpacked: Cell::default(),
+            installs_when_ready: Cell::default(),
+            once_unpacked: RefCell::default(),
             questions: Cell::default(),
         })
     }
@@ -146,10 +150,18 @@ impl Engine {
         self.for_the_end().is_some()
     }
 
+    /// The app was asked to end while macOS still unpacks what is to be installed then. `then` runs once that is there, and
+    /// never when it fails. Whoever asks last is the one that hears it. Nothing is kept when nothing is unpacked.
+    pub fn once_unpacked(&self, then: impl FnOnce() + 'static) {
+        let waits = self.downloaded.borrow();
+        let waits = waits.as_ref().is_some_and(|it| it.prepared.is_none());
+        if waits && self.download.borrow().is_some() && self.installs_on_quit.get() {
+            self.once_unpacked.replace(Some(Box::new(then)));
+        }
+    }
+
     fn for_the_end(&self) -> Option<Prepared> {
-        // Kept from 0.74.0: an update that arrived while the setting was off waits for a click, also when it is on again.
-        let is_wanted = self.installs_on_quit.get() && self.is_meant_for_the_end.get();
-        if !is_wanted || self.is_installing.get() {
+        if !self.installs_on_quit.get() || self.is_installing.get() {
             return None;
         }
         self.downloaded.borrow().as_ref()?.prepared.clone()
@@ -206,21 +218,21 @@ impl Engine {
 
     async fn download(self: Rc<Self>, found: Arc<Latest>) -> Result<(), String> {
         // The folder is emptied for the new one, and nothing of an older one is left to install.
-        self.downloaded.take();
-        let got = self.fetch(Arc::clone(&found));
-        let (own, file, prepared) = match stopped(got.await) {
+        let before = self.downloaded.take();
+        let is_known = before.is_some_and(|before| before.version == found.release.version);
+        self.is_known_already.set(is_known);
+        let got = stopped(self.fetch(Arc::clone(&found)).await);
+        self.is_known_already.set(false);
+        let (own, file, prepared) = match got {
             Ok(got) => got,
             Err(fault) => return Err(self.failed(&fault)),
         };
         let path = file.path().to_string_lossy().into_owned();
         self.downloaded.replace(Some(Downloaded {
+            version: found.release.version.clone(),
             file: file.clone(),
             prepared,
         }));
-        let is_for_the_end = self.installs_on_quit.get();
-        if is_for_the_end {
-            self.is_meant_for_the_end.set(true);
-        }
         let release = &found.release;
         self.say(UpdateEvent::Downloaded {
             version: release.version.clone(),
@@ -228,22 +240,23 @@ impl Engine {
             release_notes: release.release_notes.clone().map(RawReleaseNotes::Text),
             release_date: release.release_date.clone(),
         });
-        // Without the setting it is unpacked at the click.
-        if !own.installer.unpacks() || !is_for_the_end {
+        // Without the setting it is unpacked at the click. The updater has just said which it is.
+        if !own.installer.unpacks() || !self.installs_on_quit.get() {
             return Ok(());
         }
         let programs = Arc::clone(&self.parts.programs);
         let unpacking = move || own.installer.prepare(&*programs, &file);
         let unpacked = self.parts.runtime.spawn_blocking(unpacking).await;
-        let wants_restart = self.installs_when_unpacked.take();
+        let once_unpacked = self.once_unpacked.take();
         match stopped(unpacked) {
             Ok(prepared) => {
                 if let Some(downloaded) = &mut *self.downloaded.borrow_mut() {
                     downloaded.prepared = Some(prepared);
                 }
                 self.say(UpdateEvent::Unpacked);
-                if wants_restart {
-                    self.quit_and_install();
+                // A restart that waits brings the app back, so it goes first.
+                if let Some(then) = once_unpacked.filter(|_| !self.installs_when_ready.get()) {
+                    then();
                 }
                 Ok(())
             }
@@ -321,9 +334,7 @@ impl UpdateEngine for Engine {
             return Box::pin(download.clone());
         }
         if self.is_installing.get() {
-            tracing::info!("[UPDATER] No download while an update is installed");
-            let text = "An update is being installed".to_owned();
-            return Box::pin(std::future::ready(Err(text)));
+            return Box::pin(std::future::ready(Err(no_download_now())));
         }
         let found = self.found.borrow().clone();
         let (Some(found), Some(this)) = (found, self.this.upgrade()) else {
@@ -331,8 +342,21 @@ impl UpdateEngine for Engine {
             return Box::pin(std::future::ready(Err(text)));
         };
         let download: LocalBoxFuture<'static, _> = Box::pin(async move {
+            // Somebody clicked before this began.
+            if this.is_installing.get() {
+                this.download.take();
+                return Err(no_download_now());
+            }
+            // A click after a failed unpacking waits for the next download that arrives.
+            let waited = this.installs_when_ready.get();
             let ended = Rc::clone(&this).download(found).await;
             this.download.take();
+            if ended.is_err() {
+                // A click during this one ends with it, or the app would restart at some later hour.
+                this.installs_when_ready.set(waited);
+            } else if this.installs_when_ready.take() {
+                this.quit_and_install();
+            }
             ended
         });
         let download = download.shared();
@@ -349,8 +373,12 @@ impl UpdateEngine for Engine {
             tracing::warn!("[UPDATER] The install has begun already");
             return;
         }
+        if self.is_known_already.get() {
+            self.installs_when_ready.set(true);
+            return;
+        }
         let ready = self.downloaded.borrow().as_ref().map(|downloaded| {
-            let Downloaded { file, prepared } = downloaded;
+            let Downloaded { file, prepared, .. } = downloaded;
             (file.clone(), prepared.clone())
         });
         let Some((file, prepared)) = ready else {
@@ -362,7 +390,7 @@ impl UpdateEngine for Engine {
         let is_unpacking = self.download.borrow().is_some();
         // Kept from 0.74.0: with the setting on, a click after a failed unpacking waits for the next download.
         if prepared.is_none() && (is_unpacking || self.installs_on_quit.get()) {
-            self.installs_when_unpacked.set(true);
+            self.installs_when_ready.set(true);
             return;
         }
         self.is_installing.set(true);
@@ -391,6 +419,12 @@ impl UpdateEngine for Engine {
             }
         }));
     }
+}
+
+/// The folder of the package would be emptied under the installer.
+fn no_download_now() -> String {
+    tracing::info!("[UPDATER] No download while an update is installed");
+    "An update is being installed".to_owned()
 }
 
 fn read_own(here: &Here) -> Result<Own, Fault> {

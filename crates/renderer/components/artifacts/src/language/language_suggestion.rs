@@ -93,6 +93,7 @@ pub fn LanguageSuggestion() -> Element {
                         action: Some(ToastAction {
                             label: CHANGE_AND_RESTART.in_language(locale),
                             icon: Some(ToastActionIcon::Retry),
+                            tip: None,
                             on_click: press,
                         }),
                         on_dismiss: Some(Click::new(move || mark_suggestion_answered(&dismissed))),

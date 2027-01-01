@@ -7386,13 +7386,6 @@
   },
   {
     "file": "crates/main/updates/src/system/windows.rs",
-    "function": "idle_seconds",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "Windows answers this question to every program of a signed-in user."
-  },
-  {
-    "file": "crates/main/updates/src/system/windows.rs",
     "function": "name_in",
     "kind": "cannot-happen",
     "most": 3,

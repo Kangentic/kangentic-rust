@@ -304,8 +304,13 @@ impl UsageAnalytics {
     }
 
     /// Compares the version that ran last with this one. `global_db_existed` tells an install from
-    /// before these flags apart from a new one.
-    pub fn track_update_outcome(&self, current_version: &str, global_db_existed: bool) {
+    /// before these flags apart from a new one. `trigger` is what began the install of this version, or `unknown`.
+    pub fn track_update_outcome(
+        &self,
+        current_version: &str,
+        global_db_existed: bool,
+        trigger: &str,
+    ) {
         let mut state = self.state();
         let file_was_missing = state.file_was_missing;
         let Some((flags, _)) = &mut state.flags else {
@@ -331,6 +336,7 @@ impl UsageAnalytics {
                 ("result", result),
                 ("fromVersion", previous.as_str()),
                 ("toVersion", current_version),
+                ("trigger", trigger),
             ]);
             self.analytics.track_event("update_outcome", Some(outcome));
         } else if file_was_missing && !global_db_existed {

@@ -373,6 +373,7 @@ mod trello_import;
 mod turn_retrying_activity_log;
 mod unarchive_task_optimistic;
 mod updates_page;
+mod updates_toast_rust_only;
 mod usage_dashboard;
 mod use_value_pulse_reset_key;
 mod view_toggle_no_cross_fade;
@@ -1171,6 +1172,7 @@ pub const FILES: &[(&str, &File)] = &[
         &unarchive_task_optimistic::FILE,
     ),
     ("updates_page", &updates_page::FILE),
+    ("updates_toast_rust_only", &updates_toast_rust_only::FILE),
     ("usage_dashboard", &usage_dashboard::FILE),
     (
         "use_value_pulse_reset_key",

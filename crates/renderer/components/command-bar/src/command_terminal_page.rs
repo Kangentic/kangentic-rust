@@ -212,6 +212,7 @@ impl kangentic_ui_utils_board::open::Toasts for CommandTerminalPage {
         let action = toast.action.map(|action| ToastAction {
             label: action.label,
             icon: action.icon,
+            tip: None,
             on_click: callback(action.on_click),
         });
         self.toasts.add_toast(NewToast {

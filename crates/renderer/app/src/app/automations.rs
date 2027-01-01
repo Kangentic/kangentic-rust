@@ -145,6 +145,7 @@ fn receive_failure(app: &MainWindow, push: automations::OnRunFailed) {
     let action = ToastAction {
         label: t!("Run again"),
         icon: Some(ToastActionIcon::Retry),
+        tip: None,
         on_click: runs_again(app, &failure, project_id, Rc::clone(&toast_id)),
     };
     let shown = app.toast(NewToast {

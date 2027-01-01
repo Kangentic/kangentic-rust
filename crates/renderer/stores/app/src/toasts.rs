@@ -47,6 +47,9 @@ pub struct ToastAction {
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<ToastActionIcon>,
+    /// What the button's name does not say, such as that it asks for a password.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
     pub on_click: Callback,
 }
 

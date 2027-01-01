@@ -34,7 +34,7 @@ const updatesPage: Walk[] = [
   updates('an update that is ready', READY, [
     { click: 'release-section-show-more' }, { click: 'css:[data-testid="updates-hero"] a' }, { click: 'release-full-notes-link' }, { hover: 'updates-restart' }, { wait: 500 },
     { click: 'updates-restart' },
-  ], { answers: { 'updater.installUpdate': done, 'shell.openExternal': done } }),
+  ], { answers: { 'updater.installUpdate': { ok: 'restarting' }, 'shell.openExternal': done } }),
   updates('earlier releases open and fold', READY, [
     { hover: 'earlier-release-toggle' }, { click: 'earlier-release-toggle' }, { click: 'earlier-release-toggle@2' }, { click: 'release-full-notes-link@1' }, { click: 'earlier-release-toggle' },
     { scroll: ['updates-scroll', 9999] }, { answers: { 'shell.openExternal': { ok: null } } }, { click: 'older-releases-link' },

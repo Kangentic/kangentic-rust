@@ -844,7 +844,7 @@ super::messages! {
             Invoke CheckForUpdate "checkForUpdate" = UPDATE_CHECK {
                 reason: UpdaterCheckForUpdateReason,
             } -> ();
-            Invoke InstallUpdate "installUpdate" = UPDATE_INSTALL {} -> ();
+            Invoke InstallUpdate "installUpdate" = UPDATE_INSTALL {} -> UpdateInstallAnswer;
             Invoke CancelInstall "cancelInstall" = UPDATE_CANCEL_INSTALL {} -> ();
             Invoke GetReleaseHistory "getReleaseHistory" = UPDATE_RELEASE_HISTORY {} -> ReleaseHistoryResult;
         }

@@ -161,6 +161,7 @@ struct ToastWish {
 struct ActionWish {
     label: String,
     icon: Option<IconWish>,
+    tip: Option<String>,
     #[serde(default)]
     on_click: Value,
 }
@@ -173,6 +174,7 @@ enum IconWish {
     Settings,
     Retry,
     Update,
+    Lock,
 }
 
 impl From<IconWish> for ToastActionIcon {
@@ -182,6 +184,7 @@ impl From<IconWish> for ToastActionIcon {
             IconWish::Settings => Self::Settings,
             IconWish::Retry => Self::Retry,
             IconWish::Update => Self::Update,
+            IconWish::Lock => Self::Lock,
         }
     }
 }
@@ -202,6 +205,7 @@ fn new_toast(wish: ToastWish, arguments: &Arguments) -> NewToast {
             action: wish.action.map(|action| ToastAction {
                 label: action.label,
                 icon: action.icon.map(ToastActionIcon::from),
+                tip: action.tip,
                 on_click: callback(&action.on_click).unwrap_or_else(|| Callback::new(|| ())),
             }),
             on_dismiss: callback(&wish.on_dismiss),

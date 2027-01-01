@@ -63,6 +63,18 @@ pub struct UpdateStatus {
     pub blocked: Option<UpdateBlockedInfo>,
 }
 
+/// What pressing "Restart to update" did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UpdateInstallAnswer {
+    /// The install begins now.
+    Restarting,
+    /// It begins when no agent works any more.
+    Waiting,
+    /// There is nothing to install, or it cannot be installed.
+    Unavailable,
+}
+
 /// One published release, as the Updates page lists it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

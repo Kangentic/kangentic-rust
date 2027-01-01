@@ -39,6 +39,7 @@ pub enum ToastActionIcon {
     Settings,
     Retry,
     Update,
+    Lock,
 }
 
 /// A toast's button.

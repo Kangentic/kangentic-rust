@@ -7,6 +7,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
     ConfigPatch, ConfigSetResult, Number, ProjectRelocateOptions, ProjectRelocateResult,
+    UpdateInstallAnswer,
 };
 use kangentic_ui_hooks::projects::use_cross_project_page::{AppPages, CrossProjectPage};
 use kangentic_ui_stores::toasts::NewToast;
@@ -151,5 +152,9 @@ impl FrameHost for Host {
         let app = self.app.clone();
         self.frames
             .request_frame(Box::new(move |_| app.focus_shown_terminal()));
+    }
+
+    fn restart_to_update(&self) -> Running<Option<UpdateInstallAnswer>> {
+        self.app.stores.updater.restart_to_update()
     }
 }

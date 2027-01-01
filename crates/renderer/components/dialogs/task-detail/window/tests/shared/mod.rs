@@ -329,7 +329,7 @@ impl UpdaterWindow for FakeWindow {
         fn update_status() -> UpdateStatus;
         fn release_history() -> ReleaseHistoryResult;
         fn check_for_update() -> ();
-        fn install_update() -> ();
+        fn install_update() -> UpdateInstallAnswer;
         fn cancel_install() -> ();
     }
 }

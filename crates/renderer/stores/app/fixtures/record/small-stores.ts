@@ -385,7 +385,7 @@ const updater: Scenario[] = [
       { do: 'updater.checkNow' },
       { fail: 'updater.checkForUpdate' },
       { do: 'updater.restartToUpdate' },
-      { answer: 'updater.installUpdate' },
+      { answer: 'updater.installUpdate', value: 'restarting' },
       { do: 'updater.restartToUpdate' },
       { fail: 'updater.installUpdate' },
       { do: 'updater.cancelRestart' },

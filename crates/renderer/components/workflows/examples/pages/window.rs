@@ -207,7 +207,7 @@ impl UpdaterWindow for WalkWindow {
         fn update_status() "updater.getStatus" -> UpdateStatus;
         fn release_history() "updater.getReleaseHistory" -> ReleaseHistoryResult;
         fn check_for_update() "updater.checkForUpdate" -> ();
-        fn install_update() "updater.installUpdate" -> ();
+        fn install_update() "updater.installUpdate" -> UpdateInstallAnswer;
         fn cancel_install() "updater.cancelInstall" -> ();
     }
 }

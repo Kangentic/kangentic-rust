@@ -177,6 +177,7 @@ fn read_graphics(app: &MainWindow) {
         let action = ToastAction {
             label: t!("Settings"),
             icon: Some(ToastActionIcon::Settings),
+            tip: None,
             on_click: opens_settings(&window, "performance"),
         };
         let variant = ToastVariant::Warning;
@@ -252,6 +253,7 @@ pub(super) fn launch(app: &MainWindow) -> Vec<Subscription> {
         let action = ToastAction {
             label: t!("Open settings"),
             icon: Some(ToastActionIcon::Settings),
+            tip: None,
             on_click: opens_settings(app, "mcpServer"),
         };
         let title = t!("Couldn't reach the MCP server");

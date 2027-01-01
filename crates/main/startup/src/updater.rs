@@ -2,6 +2,7 @@
 
 mod app_updater;
 mod errors;
+mod install_record;
 mod linux_command;
 mod mac_signing;
 mod release_history;
@@ -14,6 +15,10 @@ pub use app_updater::{
     pacman_files_list_directory, sudo_elevation_of,
 };
 pub use errors::engine_log_line;
+pub use install_record::{
+    INSTALL_RECORD_FILE, InstallRecord, InstallRecordFile, UpdateInstallRecord, UpdateTrigger,
+    UpdateTriggerWord,
+};
 pub use linux_command::{has_system_command, linux_install_command, quote_shell_path};
 pub use mac_signing::{
     RunningAppSigning, bundle_path_from_executable, classify_codesign_display,
@@ -24,8 +29,7 @@ pub use release_history::{
     normalize_release_notes, parse_github_releases, version_from_tag,
 };
 pub use restart_waiter::{
-    AUTO_RESTART_IDLE_SECONDS, AUTO_RESTART_POLL, AgentActivitySource, AutoRestartInputs,
-    RESTART_RECOUNT, RESTART_SETTLE, RestartWaiter, WaiterEvents, WorkingAgentReader,
-    changes_agent_activity, count_working_local_agents, should_auto_restart,
+    AgentActivitySource, RESTART_RECOUNT, RESTART_SETTLE, RestartWaiter, WaiterEvents,
+    WorkingAgentReader, changes_agent_activity, count_working_local_agents,
 };
 pub use setting::AutoUpdateSetting;

@@ -23,6 +23,8 @@ use futures_util::future::{LocalBoxFuture, join_all};
 use kangentic_activity_tracking::{Clock, SystemClock, Timers};
 use kangentic_agent_core::agent_ahead;
 use kangentic_config::config::app_config;
+use kangentic_config::disk::LocalDisk;
+use kangentic_config::outside::SafeWrite;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
 use kangentic_diagnostics::logs::ipc_recorder::SAFE_CHANNELS;
 use kangentic_diagnostics::memory::host_memory_census::ReportedCensus;
@@ -37,7 +39,7 @@ use kangentic_shared_types::{IpcLogEntryError, ipc};
 use kangentic_startup::news::NobodyWorks;
 use kangentic_startup::running::updates::updater_deps;
 use kangentic_startup::start::BootSettle;
-use kangentic_startup::updater::UpdaterDeps;
+use kangentic_startup::updater::{InstallRecordFile, UpdaterDeps};
 use kangentic_updates::{News, NewsParts, ThisProgram};
 use kangentic_window_api::messages::own::CrashReport;
 use kangentic_window_api::messages::projects::OnPathMissing;
@@ -867,6 +869,11 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         tasks: Rc::new(DeskTasks),
         usage: Arc::new(NoUsage),
         reports: Arc::new(Log),
+        record: Rc::new(InstallRecordFile::new(
+            desk.databases.paths().config_dir(),
+            Arc::new(LocalDisk),
+            Arc::clone(&desk.writer) as Arc<dyn SafeWrite>,
+        )),
         data: desk.databases.paths().config_dir().into(),
         is_test: is_test(),
     }));

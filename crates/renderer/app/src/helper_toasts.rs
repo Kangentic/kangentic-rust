@@ -24,6 +24,7 @@ pub(crate) fn persistent_toast(toast: PersistentToastInput) -> NewToast {
     let action = toast.action.map(|action| ToastAction {
         label: action.label,
         icon: action.icon,
+        tip: None,
         on_click: Callback::new(move || (action.on_click)()),
     });
     let on_dismiss = toast.on_dismiss.map(|run| Callback::new(move || run()));

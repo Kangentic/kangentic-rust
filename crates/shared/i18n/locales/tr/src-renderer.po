@@ -2013,11 +2013,6 @@ msgstr "Önce değişiklikler kaydedilsin mi?"
 msgid "Searching files and folders..."
 msgstr "Dosya ve klasörler aranıyor..."
 
-#: src/renderer/hooks/useUpdateToasts.ts
-#, fuzzy
-msgid "See update"
-msgstr "Güncellemeyi gör"
-
 #: src/renderer/window-manager/components/ConversationWindow.tsx
 #, fuzzy
 msgid "Session"

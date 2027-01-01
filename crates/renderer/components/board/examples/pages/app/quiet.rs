@@ -513,7 +513,7 @@ impl UpdaterWindow for Quiet {
         fn update_status() -> No<UpdateStatus>;
         fn release_history() -> No<ReleaseHistoryResult>;
         fn check_for_update() -> Answer<()>;
-        fn install_update() -> Answer<()>;
+        fn install_update() -> No<UpdateInstallAnswer>;
         fn cancel_install() -> Answer<()>;
     }
 }

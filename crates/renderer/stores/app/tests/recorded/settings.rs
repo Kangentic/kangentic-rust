@@ -149,6 +149,7 @@ fn patch_of(window: &Rc<FakeWindow>, given: &Value) -> ToastPatch {
         action: given.get("action").map(|action| ToastAction {
             label: read(action["label"].clone()),
             icon: action.get("icon").map(|_| ToastActionIcon::Retry),
+            tip: None,
             on_click: callback(window, "clicked", action["label"].clone()),
         }),
         on_open: given

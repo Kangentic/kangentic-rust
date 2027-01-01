@@ -18,13 +18,13 @@ use kangentic_startup::announcements::{
 use kangentic_startup::news::{Feed, Outside};
 use kangentic_startup::quit::QuitCause;
 use kangentic_startup::updater::{
-    UpdateEngine, Updater, UpdaterDeps, UpdaterParts, UpdaterSettings,
+    InstallRecord, UpdateEngine, Updater, UpdaterDeps, UpdaterParts, UpdaterSettings,
 };
 use tokio::runtime::Handle;
 
 use crate::engine::{Engine, EngineParts, Here};
 use crate::net::SystemNet;
-use crate::system::{InstallPrograms, can_write, idle_seconds, kernel_version, processor};
+use crate::system::{InstallPrograms, can_write, kernel_version, processor};
 
 /// See the module.
 pub struct News {
@@ -57,6 +57,8 @@ pub struct NewsParts {
     pub tasks: Rc<dyn Tasks>,
     pub usage: Arc<dyn UsageEvents>,
     pub reports: Arc<dyn ErrorReports>,
+    /// What this computer knows of its installs.
+    pub record: Rc<dyn InstallRecord>,
     /// The app's data folder.
     pub data: PathBuf,
     /// A test plays the app, so nobody asks for announcements by himself.
@@ -102,8 +104,8 @@ impl News {
                     http: Arc::clone(&parts.http),
                     off_main: parts.off_main,
                     can_write,
-                    idle_seconds,
                 }),
+                record: parts.record,
                 timers: Rc::clone(&parts.timers),
                 tasks: Rc::clone(&parts.tasks),
                 quit_cause: parts.quit_cause,
@@ -166,6 +168,7 @@ mod tests {
     use kangentic_pty_lifecycle::main_thread::TokioTasks;
     use kangentic_shared_types::UpdatePhase;
     use kangentic_startup::news::NobodyWorks;
+    use kangentic_startup::updater::UpdateInstallRecord;
     use serde_json::json;
     use tokio::task::LocalSet;
 
@@ -189,6 +192,12 @@ mod tests {
 
         fn is_shutting_down(&self) -> bool {
             false
+        }
+    }
+
+    impl InstallRecord for Nobody {
+        fn patch(&self, _: &UpdateInstallRecord) -> bool {
+            true
         }
     }
 
@@ -236,6 +245,7 @@ mod tests {
             tasks: Rc::new(TokioTasks),
             usage: Arc::new(Nobody),
             reports: Arc::new(Nobody),
+            record: Rc::new(Nobody),
             data: data.to_owned(),
             is_test: true,
         })

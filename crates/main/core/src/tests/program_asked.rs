@@ -4,7 +4,9 @@
 use kangentic_core_link::Follower;
 use kangentic_diagnostics::memory::host_memory::{HostMemoryOptions, LowMemorySpells};
 use kangentic_diagnostics::memory::process_list::ProcessesOfTheApp;
-use kangentic_shared_types::{CrashNoticeKind, CrashRecordKind, UpdatePhase, ipc};
+use kangentic_shared_types::{
+    CrashNoticeKind, CrashRecordKind, UpdateInstallAnswer, UpdatePhase, ipc,
+};
 use kangentic_window_api::messages::own::CrashReport;
 use kangentic_window_api::messages::{announcements, crash_notice, gpu_health, language, updater};
 
@@ -37,10 +39,8 @@ async fn the_program_saves_what_needs_a_restart_and_writes_down_its_run() {
             .await
             .unwrap();
     }
-    desktop
-        .send::<updater::InstallUpdate>(json!({}))
-        .await
-        .unwrap();
+    let installed = desktop.send::<updater::InstallUpdate>(json!({})).await;
+    assert_eq!(installed.unwrap(), UpdateInstallAnswer::Unavailable);
     desktop
         .send::<updater::CancelInstall>(json!({}))
         .await
