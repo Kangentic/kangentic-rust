@@ -13,11 +13,10 @@ argument-hint: <what changes>
 
 ## May you?
 
-**Not during the port.** The tables are those of 0.74.0, word for word, so that both programs can open one file.
-`crates/main/db/database/tests/` compares them with the original. A table that seems wrong is ported as it is and named in the
-report. When a task cannot be done without a change of a table, end on `Needs owner: <the change and why>`.
-
-The rest of this page is for the time after parity.
+**During the port only a change that a later version of the original made.** `global.sql` is the one of 0.74.0 and `project.sql`
+the one of 0.77.0, so that all programs can open one file. `crates/main/db/database/tests/` compares them with the original. A
+table that seems wrong is ported as it is and named in the report. When a task cannot be done without another change of a table,
+end on `Needs owner: <the change and why>`.
 
 ## How a file is opened
 
@@ -26,7 +25,7 @@ The rest of this page is for the time after parity.
 | Answer | What happens |
 |--------|--------------|
 | `Empty` | `Schema::create` runs the script. A project also gets `upkeep::seed` |
-| `Current` | `Schema::restore` makes the missing indexes and triggers. A project also gets `upkeep::repair` |
+| `Current` | `Schema::restore` adds the tables and columns that came after 0.74.0, and makes the missing indexes and triggers. A project also gets `upkeep::repair` |
 | `Other` | the file is refused and stays as it was |
 
 All of it is one `write_transaction`. There is no list of migrations and no version number, because the port reads
@@ -40,13 +39,11 @@ column that must be filled is refused, because 0.74.0 could add no row.
 **A new column that may be empty.** The usual one, and the only one an older version survives.
 
 1. Add it to `src/schema/project.sql` or `global.sql`.
-2. A file from before has no such column, so `compare` calls it `Other`. Give `Schema` a list `added` of
-   `(table, column, statement)`. `compare` takes a column of that list out of the differences, and `restore` runs its
-   `ALTER TABLE .. ADD COLUMN`. The first change of this kind writes that list.
+2. A file from before has no such column. Put it into `added_columns` of `Schema`, or `compare` calls the file `Other`.
+   `restore` runs its `ALTER TABLE .. ADD COLUMN`. `swimlanes.board_id` is the example.
 3. `restore` runs on each open, so it adds only what `compare` found missing. That is the guard.
 
-**A new table or index.** Add it to the script. For a table, `compare` answers `Other` today, so it goes into `added`
-too. A missing index is made again without more, unless it stands in `made_once`.
+**A new table or index.** Add it to the script. A table also goes into `added_tables`, or `compare` answers `Other`. A missing index is made again without more, unless it stands in `made_once`.
 
 **Other rows.** Write the change as a function beside `upkeep::repair`. When it may run once only, put its key in
 `changes_made`, write the key in the same transaction, and let `compare` tell a file without the key from a broken one.

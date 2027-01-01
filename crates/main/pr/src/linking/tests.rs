@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::{pr_repoll_in_flight_from_git_config, pr_resolve_options_from_git_config};
 use crate::refresh::{next_pr_due_at, pick_next_due_pr};
-use crate::test_support::board::{play_board, replay_board};
+use crate::test_support::board::{play_board, replay_board, replay_second_board};
 
 #[tokio::test]
 async fn finds_a_pull_request_the_surest_way_first() {
@@ -63,6 +63,11 @@ async fn links_a_backlog_item_that_is_a_pull_request() {
 #[tokio::test]
 async fn keeps_the_open_project_fresh_one_lookup_at_a_time() {
     replay_board("refresh-scheduler").await;
+}
+
+#[tokio::test]
+async fn looks_for_no_pull_request_of_a_task_in_to_do_on_another_board() {
+    replay_second_board("refresh-scheduler").await;
 }
 
 #[tokio::test]

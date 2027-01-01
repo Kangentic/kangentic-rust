@@ -39,10 +39,22 @@ pub use log::{Log, keep_every_line};
 /// The key `port-record.mjs` marks a value JSON has no form for with.
 const TAG: &str = "$js";
 
+/// Keys that came after 0.74.0, which is where the recordings outside of `newer/` come from. Where such a recording lacks
+/// one, the port may have it. What these keys hold is proven by the recordings in `newer/`, and nothing is left out there.
+const LATER_KEYS: [&str; 3] = [
+    // A column says which board of its project it is on.
+    "board_id",
+    // The board each project was left on, and the projects folded away in the sidebar.
+    "openBoardByProject",
+    "foldedProjects",
+];
+
 /// One call of the original: what went in, and what came out.
 #[derive(Debug, Clone)]
 pub struct Case {
     label: String,
+    /// It was recorded from a later version than 0.74.0.
+    is_newer: bool,
     input: Vec<Value>,
     outcome: Outcome,
     files: BTreeMap<String, String>,
@@ -116,6 +128,7 @@ fn parse(text: &str, fixture: &str) -> Result<Vec<Case>, String> {
             };
             Ok(Case {
                 label: format!("{fixture} case {index}"),
+                is_newer: fixture.starts_with("newer/"),
                 input: input.clone(),
                 outcome,
                 files: files(case.get("files")),
@@ -172,8 +185,15 @@ impl Case {
     /// # Panics
     /// When a file is missing, is new, or holds other text.
     pub fn assert_files(&self, actual: &BTreeMap<String, String>) {
+        let mut actual = actual.clone();
+        if !self.is_newer {
+            for (path, text) in &mut actual {
+                let recorded = self.files_after.get(path).map_or("", String::as_str);
+                leave_out_later_lines(recorded, text);
+            }
+        }
         assert_eq!(
-            actual, &self.files_after,
+            &actual, &self.files_after,
             "{}: the files differ, port on the left",
             self.label
         );
@@ -185,7 +205,7 @@ impl Case {
     /// # Panics
     /// When the values differ, or the original threw.
     pub fn assert_returns<T: Serialize>(&self, actual: &T) {
-        let actual = serde_json::to_value(actual).unwrap_or_else(|error| {
+        let mut actual = serde_json::to_value(actual).unwrap_or_else(|error| {
             panic!("{}: the result does not serialize: {error}", self.label)
         });
         match &self.outcome {
@@ -196,9 +216,11 @@ impl Case {
                 )
             }
             Outcome::Returned(recorded) => {
-                if let Some(difference) =
-                    first_difference(&plain(recorded.clone()), &actual, "result")
-                {
+                let recorded = plain(recorded.clone());
+                if !self.is_newer {
+                    leave_out_what_came_later(&recorded, &mut actual);
+                }
+                if let Some(difference) = first_difference(&recorded, &actual, "result") {
                     panic!(
                         "{}: {difference}\n  input: {}",
                         self.label,
@@ -280,6 +302,46 @@ fn plain_tagged(tag: &str, value: Value) -> Value {
         ("undefined" | "number", _) => Value::Null,
         // Date, RegExp, Error and bytes hold a plain value already.
         (_, value) => value,
+    }
+}
+
+/// Takes the lines of the [`LATER_KEYS`] out of a file, where the original's has none. Each holds its empty default.
+fn leave_out_later_lines(recorded: &str, actual: &mut String) {
+    for key in LATER_KEYS.map(|key| format!("\"{key}\": ")) {
+        if actual.contains(&key) && !recorded.contains(&key) {
+            let is_kept = |line: &&str| !line.trim_start().starts_with(&key);
+            *actual = actual.split_inclusive('\n').filter(is_kept).collect();
+        }
+    }
+}
+
+/// A project's database without tables. The columns are read together with their boards, and SQLite names the first of the
+/// two that it misses.
+const MISSED_TABLES: [&str; 2] = ["no such table: boards", "no such table: swimlanes"];
+
+/// Takes what 0.74.0 did not have out of the port's answer: the [`LATER_KEYS`], and the boards of [`MISSED_TABLES`].
+fn leave_out_what_came_later(recorded: &Value, actual: &mut Value) {
+    match (recorded, actual) {
+        (Value::Object(recorded), Value::Object(actual)) => {
+            actual.retain(|key, _| recorded.contains_key(key) || !LATER_KEYS.contains(&&**key));
+            for (key, member) in actual {
+                if let Some(recorded) = recorded.get(key) {
+                    leave_out_what_came_later(recorded, member);
+                }
+            }
+        }
+        (Value::Array(recorded), Value::Array(actual)) => {
+            for (recorded, actual) in recorded.iter().zip(actual) {
+                leave_out_what_came_later(recorded, actual);
+            }
+        }
+        (Value::String(recorded), Value::String(actual)) => {
+            let [now, before] = MISSED_TABLES;
+            if recorded.contains(before) {
+                *actual = actual.replace(now, before);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -386,6 +448,34 @@ mod tests {
     }
 
     #[test]
+    fn leaves_out_a_later_key_only_where_an_older_recording_lacks_it() {
+        let column = |board: &str| json!({ "columns": [{ "id": "a", "board_id": board }] });
+        let without = json!({ "columns": [{ "id": "a" }] });
+        let fails = |fixture: &str, recorded: &Value, actual: &Value| {
+            let text = json!({ "cases": [{ "input": [], "output": recorded }] }).to_string();
+            let case = parse(&text, fixture).unwrap().remove(0);
+            std::panic::catch_unwind(|| case.assert_returns(actual)).is_err()
+        };
+        assert!(!fails("sample", &without, &column("b")));
+        assert!(!fails("sample", &column("b"), &column("b")));
+        assert!(fails("sample", &column("b"), &column("c")));
+        assert!(fails("sample", &column("b"), &without));
+        assert!(fails("newer/sample", &without, &column("b")));
+        let other = json!({ "columns": [{ "id": "a", "other": 1 }] });
+        assert!(fails("sample", &without, &other));
+
+        let missed = MISSED_TABLES.map(|text| json!([format!("Error: {text}")]));
+        let [now, before] = &missed;
+        assert!(!fails("sample", before, now));
+        assert!(fails("newer/sample", before, now));
+        assert!(fails(
+            "sample",
+            &json!(["Error: no such table: tasks"]),
+            now
+        ));
+    }
+
+    #[test]
     #[should_panic(expected = "the original threw \"No branch\"")]
     fn fails_when_the_original_threw_and_the_port_did_not() {
         case(&json!({ "threw": "No branch" })).assert_result(&Ok::<_, String>(1));
@@ -427,6 +517,24 @@ mod tests {
         recorded.assert_files(&BTreeMap::from([("/b".to_owned(), "2".to_owned())]));
         let unchanged = recorded.files().clone();
         assert!(std::panic::catch_unwind(|| recorded.assert_files(&unchanged)).is_err());
+    }
+
+    #[test]
+    fn leaves_the_line_of_a_later_key_out_of_an_older_file() {
+        let file =
+            |text: &str| BTreeMap::from([("/a".to_owned(), format!("{{\n{text}  \"b\": 1\n}}\n"))]);
+        let fails = |fixture: &str, recorded: &str, actual: &str| {
+            let after = json!(file(recorded));
+            let text = json!({ "cases": [{ "input": [], "output": null, "filesAfter": after }] });
+            let case = parse(&text.to_string(), fixture).unwrap().remove(0);
+            std::panic::catch_unwind(|| case.assert_files(&file(actual))).is_err()
+        };
+        let folded = "  \"foldedProjects\": [],\n";
+        assert!(!fails("sample", "", folded));
+        assert!(!fails("sample", folded, folded));
+        assert!(fails("sample", folded, ""));
+        assert!(fails("newer/sample", "", folded));
+        assert!(fails("sample", "", "  \"other\": [],\n"));
     }
 
     #[test]

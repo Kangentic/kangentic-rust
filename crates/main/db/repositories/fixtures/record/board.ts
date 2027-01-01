@@ -1,4 +1,5 @@
-// What a board keeps besides its tasks: imported issues, issue links, the backlog, columns and their automations.
+// What a board keeps besides its tasks: imported issues, issue links, the backlog, and the automations of its columns.
+// The columns themselves have a board since 0.77.0, and are in ../newer/record.ts.
 import type Database from 'better-sqlite3';
 import { columnNameKey } from '../../../../../../src/main/automations/move-target';
 import { AutomationRepository, isWholeMaxRuns, normalizeCondition, normalizeFinalLine, normalizeMaxRuns, renameAutomationColumnReferences } from '../../../../../../src/main/db/repositories/automation-repository';
@@ -6,7 +7,6 @@ import { BacklogRepository } from '../../../../../../src/main/db/repositories/ba
 import { IssueLinkRepository, parseIssueLinksColumn } from '../../../../../../src/main/db/repositories/issue-link-repository';
 import { RemoteItemCacheRepository } from '../../../../../../src/main/db/repositories/remote-item-cache-repository';
 import { SessionTypedMessageRepository, TYPED_MESSAGES_KEPT_PER_SESSION, typedMessageKey } from '../../../../../../src/main/db/repositories/session-typed-message-repository';
-import { SwimlaneRepository, deleteSwimlaneRowWithReferences } from '../../../../../../src/main/db/repositories/swimlane-repository';
 import { parseStringList } from '../../../../../../src/main/db/string-list';
 import { type Call, DONE, EXECUTING, PLANNING, TESTS, TO_DO, id, noteReports, projectCalls, row, session, task, withMethods } from './harness';
 
@@ -30,22 +30,10 @@ const azure = (project: string) => ({ url: `https://dev.azure.com/org/${project}
 const backlogItem = (itemId: string, position: number, values: object = {}) =>
   row('backlog_tasks', { id: itemId, title: itemId, description: '', priority: 0, labels: '[]', position, created_at: 't', updated_at: 't', ...values });
 
-const automation = (name: string, values: object = {}) => ({ name, type: 'send_message', trigger: 'enter', enabled: true, config: { message: 'Go é🚀' }, final_line: null, text_match_source: 'agent', filter: null, ...values });
-const filter = (withPriorities: number[], values: object = {}) => ({ priorities: { with: withPriorities, without: [] }, labels: { with: [], without: [] }, ...values });
-const automationRow = (automationId: string, values: object = {}) =>
+export const automation = (name: string, values: object = {}) => ({ name, type: 'send_message', trigger: 'enter', enabled: true, config: { message: 'Go é🚀' }, final_line: null, text_match_source: 'agent', filter: null, ...values });
+export const filter = (withPriorities: number[], values: object = {}) => ({ priorities: { with: withPriorities, without: [] }, labels: { with: [], without: [] }, ...values });
+export const automationRow = (automationId: string, values: object = {}) =>
   row('column_automations', { id: automationId, swimlane_id: PLANNING, name: automationId, type: 'send_message', trigger: 'enter', position: 0, config_json: '{}', created_at: 't', updated_at: 't', ...values });
-
-const everySetting = {
-  description: 'What it is for', color: '#112233', icon: 'rocket', permission_mode: 'plan', auto_spawn: false, auto_command: '/go', auto_command_mode: 'deferred', first_message_enabled: false,
-  first_message: ' Do {{title}} ', first_message_filter: filter([2, 1, 2], { labels: { with: ['a'], without: ['b'] } }), first_message_condition: ' It is ready ', plan_exit_target_id: EXECUTING, plan_approval: 'automatic',
-  agent_override: 'codex', model_override: 'gpt', effort_override: 'high', handoff_context: true, session_target: 'isolated', session_spawn_strategy: 'always_new', max_agents: 3, is_archived: true,
-};
-const everySettingEmpty = {
-  description: null, icon: null, permission_mode: null, auto_command: null, first_message: null, first_message_filter: null, first_message_condition: null, plan_exit_target_id: null, agent_override: null, model_override: null,
-  effort_override: null, max_agents: null,
-};
-/** Empty text and 0, which the original stores as they are and reads as none. */
-const everySettingBlank = { auto_command: '', plan_exit_target_id: '', agent_override: '', model_override: '', effort_override: '', max_agents: 0 };
 
 const issueLinks = (db: Database.Database) => withMethods(new IssueLinkRepository(db), {
   listUntitled: (repository, limit, skip) => repository.listUntitled(limit as number, skip ? new Set(skip as string[]) : undefined),
@@ -59,8 +47,6 @@ const automations = (db: Database.Database, asked: unknown[]) => {
     renameColumn: (_, oldName, newName) => renameAutomationColumnReferences(db, oldName as string, newName as string),
   });
 };
-const swimlanes = (db: Database.Database) => withMethods(new SwimlaneRepository(db), { deleteRow: (_, laneId) => deleteSwimlaneRowWithReferences(db, laneId as string) });
-
 const labelled: Call = ['sql',
   backlogItem('b-1', 0, { labels: '["one","two","one"]', priority: 1 }), backlogItem('b-2', 1, { labels: '["two"]', priority: 2 }), backlogItem('b-3', 2, { labels: 'broken', priority: 3 }), backlogItem('b-4', 3, { labels: '["three","two"]', priority: 9 })];
 
@@ -222,35 +208,4 @@ export default {
   'parse-string-list': { call: parseStringList, inputs: [[null], [''], ['broken'], ['{}'], ['["a",1,null,"b",["c"]]'],
     // Half an emoji, a whole one, a \ before the letters, and halves the wrong way round.
     ['["keep","\\ud83d","\\ud83d\\ude00","\\\\ud83d","\\ude00\\ud83d x\\n\\u0041"]'], ['["\\ud83d"'], ['["\\ud83'], ['["\\']] },
-
-  swimlanes: projectCalls(swimlanes, [
-    [
-      ['list'], ['getById', PLANNING], ['getById', 'gone'], ['create', { name: 'New é🚀' }], ['create', { name: 'Full', ...everySetting }],
-      ['create', { name: 'Empty', ...everySettingEmpty, color: '', icon: '', description: '' }], ['create', { name: 'Placed', id: 'mine', is_ghost: true, role: 'done', position: 20 }], ['create', { name: 'Again', id: 'mine', position: 21 }],
-      ['create', { name: 'Nowhere', plan_exit_target_id: 'gone', position: 22 }], ['create', { name: 'Default message', first_message: 'default' }], ['create', { name: 'Again, last', id: 'mine' }], ['create', { name: 'Blank', ...everySettingBlank }], ['list'],
-      ['sql', "UPDATE swimlanes SET role = NULL WHERE role = 'done'"], ['create', { name: 'Last' }], ['sql', 'DELETE FROM swimlanes'], ['create', { name: 'Only' }],
-    ],
-    [
-      ['update', { id: PLANNING }], ['update', { id: PLANNING, ...everySetting, position: 1.5, is_ghost: true }], ['update', { id: PLANNING, ...everySettingEmpty }], ['update', { id: 'gone', name: 'x' }],
-      ['sql', automationRow('a-1', { type: 'move_to_column', config_json: '{"targetColumn":"planning"}' })], ['update', { id: PLANNING, name: 'Planning', color: '', icon: '' }], ['update', { id: PLANNING, name: 'Plan' }], ['update', { id: PLANNING, ...everySettingBlank }],
-    ],
-    // What an earlier or a later version stored.
-    [
-      ['sql', `UPDATE swimlanes SET role = 'later', description = '', icon = '', permission_mode = 'later', auto_command = '', auto_command_mode = 'later', plan_approval = 'later', agent_override = '', model_override = '', effort_override = '', max_agents = 0,
-        first_message = ' ', first_message_filter = 'broken', first_message_condition = ' ', plan_exit_target_id = '', session_target = 'later', session_spawn_strategy = 'later', is_archived = 2, is_ghost = 2, auto_spawn = 2, handoff_context = 2, first_message_enabled = 2 WHERE id = '${PLANNING}'`,
-      `UPDATE swimlanes SET max_agents = 2.5, role = 'planning' WHERE id = '${EXECUTING}'`], ['getById', PLANNING], ['getById', EXECUTING],
-    ],
-    [
-      ['reorder', [PLANNING, TO_DO]], ['reorder', []], ['reorder', [TO_DO, TESTS, 'gone', PLANNING]], ['delete', TO_DO], ['delete', DONE], ['delete', 'gone'],
-      ['sql', task('t', { swimlane_id: PLANNING }), automationRow('a-1', { swimlane_id: EXECUTING }), row('actions', { id: 'act', name: 'A', type: 'webhook', created_at: 't' }), row('swimlane_transitions', { id: 'x', from_swimlane_id: '*', to_swimlane_id: EXECUTING, action_id: 'act', execution_order: 0 }),
-        `UPDATE swimlanes SET plan_exit_target_id = '${EXECUTING}' WHERE id = '${PLANNING}'`],
-      ['delete', PLANNING], ['delete', EXECUTING], ['deleteRow', PLANNING], ['deleteRow', TESTS],
-      ['sql', "UPDATE swimlanes SET role = NULL WHERE role = 'todo'"], ['reorder', [TO_DO]], ['reorder', [DONE]],
-    ],
-    [
-      ['setGhost', PLANNING, true], ['setGhost', TESTS, true], ['setGhost', EXECUTING, true], ['setGhost', EXECUTING, false], ['sql', task('t', { swimlane_id: PLANNING, archived_at: 'x' })], ['deleteEmptyGhosts'], ['deleteEmptyGhosts'],
-      ['sql', `UPDATE swimlanes SET first_message_filter = '${JSON.stringify(filter([1, 2]))}' WHERE id = '${PLANNING}'`, `UPDATE swimlanes SET first_message_filter = 'broken' WHERE id = '${EXECUTING}'`],
-      ['remapFirstMessageFilterPriorities', { 1: 4 }],
-    ],
-  ]),
 };

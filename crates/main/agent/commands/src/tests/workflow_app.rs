@@ -16,7 +16,7 @@ use kangentic_agent_common::agent::prompt::agent_reply::AgentReply;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, ShimLaunch};
 use kangentic_agent_launch::plan_approval::AgentChoice;
-use kangentic_database::{Stamps, project_in_memory};
+use kangentic_database::{Stamps, project_in_memory_of_0_74_0};
 use kangentic_db_repositories::{
     AutomationRunRepository, CappedColumnTask, FailureLog, SoftAccess, SwimlaneRepository,
     TaskRepository,
@@ -111,7 +111,7 @@ impl Boards {
     pub(super) fn new() -> Self {
         let stamps = Rc::new(CountingStamps::default());
         let databases = ["a", "b"].map(|id| {
-            let connection = project_in_memory(&*stamps).unwrap();
+            let connection = project_in_memory_of_0_74_0(&*stamps).unwrap();
             (id.to_owned(), Rc::new(connection))
         });
         let fake = Rc::new(FakeApp {

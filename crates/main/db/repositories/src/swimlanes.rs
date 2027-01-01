@@ -1,6 +1,4 @@
-//! A board's columns (`swimlane-repository.ts`).
-
-use std::collections::HashMap;
+//! The columns of a project's boards (`swimlane-repository.ts` of 0.77.0).
 
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_content::automations::filter::{
@@ -18,10 +16,22 @@ use rusqlite::{Connection, params};
 use serde::Deserialize;
 
 use crate::automations::rename_automation_column_references;
+use crate::boards::{BoardRepository, note_column_edited};
 use crate::error::{RepositoryError, Result, refused};
 use crate::sql::{
     Row, all, at, column, column_of_all, exists, first, from_row, number_positions, run,
 };
+
+/// Every column read. A column with no board, or one naming a board that is gone, is on the home board, so no
+/// column and none of its tasks ever drop out of a read.
+///
+/// The board has a name of its own here. The original selects it as a second `board_id`, and its driver gives
+/// the last of two columns with one name where `SQLite` finds the first.
+const SELECT_SWIMLANES: &str = "SELECT lane.*, board.id AS on_board FROM swimlanes lane JOIN boards board ON board.id = COALESCE((SELECT id FROM boards WHERE id = lane.board_id), (SELECT id FROM boards WHERE is_home = 1))";
+
+/// Board by board, each in its own order.
+const SWIMLANE_ORDER: &str =
+    "ORDER BY board.position ASC, board.rowid ASC, lane.position ASC, lane.rowid ASC";
 
 /// What only the app itself decides about a new column.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
@@ -61,6 +71,7 @@ fn read(row: &Row<'_>) -> rusqlite::Result<Swimlane> {
     let max_agents: Option<Number> = column(row, "max_agents")?;
     from_row!(row => Swimlane {
         id, name, position, color, permission_mode, session_target, session_spawn_strategy, created_at;
+        board_id: column(row, "on_board")?,
         description: filled("description")?,
         role: role.and_then(|role| role.known()).map(Into::into),
         icon: filled("icon")?,
@@ -112,22 +123,66 @@ impl<'a> SwimlaneRepository<'a> {
         Self { connection, stamps }
     }
 
+    /// The home board's columns, for the callers that do not know of other boards yet.
+    ///
+    /// # Errors
+    /// As [`Self::list_home`].
+    pub fn list(&self) -> Result<Vec<Swimlane>> {
+        self.list_home()
+    }
+
+    /// The columns of every board, board by board. For a reader that looks columns up by id or must see the
+    /// whole project. A name, a role or "the next column" means nothing across boards, so a reader of those
+    /// asks [`Self::list_for_board`].
+    ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn list(&self) -> Result<Vec<Swimlane>> {
-        let sql = "SELECT * FROM swimlanes ORDER BY position ASC";
-        Ok(all(self.connection, sql, [], read)?)
+    pub fn list_all(&self) -> Result<Vec<Swimlane>> {
+        let sql = format!("{SELECT_SWIMLANES} {SWIMLANE_ORDER}");
+        Ok(all(self.connection, &sql, [], read)?)
+    }
+
+    /// One board's columns, in order.
+    ///
+    /// # Errors
+    /// When `SQLite` fails.
+    pub fn list_for_board(&self, board_id: &str) -> Result<Vec<Swimlane>> {
+        let sql = format!("{SELECT_SWIMLANES} WHERE board.id = ? {SWIMLANE_ORDER}");
+        Ok(all(self.connection, &sql, [board_id], read)?)
+    }
+
+    /// The columns of the board a project always has, in order.
+    ///
+    /// # Errors
+    /// When the project has no home board, or `SQLite` fails.
+    pub fn list_home(&self) -> Result<Vec<Swimlane>> {
+        self.list_for_board(
+            &BoardRepository::new(self.connection, self.stamps)
+                .home()?
+                .id,
+        )
+    }
+
+    /// The columns of the board a column is on, or none for a column that is gone.
+    ///
+    /// # Errors
+    /// When `SQLite` fails.
+    pub fn list_for_board_of(&self, column_id: &str) -> Result<Vec<Swimlane>> {
+        match self.get_by_id(column_id)? {
+            Some(column) => self.list_for_board(&column.board_id),
+            None => Ok(Vec::new()),
+        }
     }
 
     /// # Errors
     /// When `SQLite` fails.
     pub fn get_by_id(&self, id: &str) -> Result<Option<Swimlane>> {
-        let sql = "SELECT * FROM swimlanes WHERE id = ?";
-        Ok(first(self.connection, sql, [id], read)?)
+        let sql = format!("{SELECT_SWIMLANES} WHERE lane.id = ?");
+        Ok(first(self.connection, &sql, [id], read)?)
     }
 
     /// # Errors
-    /// When the id is taken, or `SQLite` fails.
+    /// When the board is gone, the id is taken, or `SQLite` fails.
     pub fn create(
         &self,
         input: SwimlaneCreateInput,
@@ -135,12 +190,22 @@ impl<'a> SwimlaneRepository<'a> {
     ) -> Result<Swimlane> {
         let created_at = self.stamps.now();
         let id = placement.id.unwrap_or_else(|| self.stamps.new_id());
+        let boards = BoardRepository::new(self.connection, self.stamps);
+        let board = match input.board_id {
+            Some(board_id) => boards.get_by_id(&board_id)?,
+            None => Some(boards.home()?),
+        };
+        // No foreign key says so, and a column of no board shows nowhere.
+        let Some(board) = board else {
+            return refused("This board no longer exists.".to_owned());
+        };
         let position = match placement.position {
             Some(position) => position,
-            None => self.make_room()?,
+            None => self.make_room(&board.id)?,
         };
         let swimlane = Swimlane {
             id,
+            board_id: board.id,
             name: input.name,
             description: input.description.flatten(),
             role: placement.role.map(Into::into),
@@ -180,31 +245,51 @@ impl<'a> SwimlaneRepository<'a> {
             max_agents: input.max_agents.flatten(),
             created_at,
         };
-        let sql = "INSERT INTO swimlanes (id, role, created_at, name, description, color, position) VALUES (?, ?, ?, '', NULL, '', 0)";
+        let sql = "INSERT INTO swimlanes (id, board_id, role, created_at, name, description, color, position) VALUES (?, ?, ?, ?, '', NULL, '', 0)";
         write_transaction(self.connection, |connection| {
             let role = swimlane.role.as_ref().map(OrUnknown::as_str);
-            run(connection, sql, (&swimlane.id, role, &swimlane.created_at))?;
-            write_columns(connection, &swimlane)
+            let Swimlane {
+                id,
+                board_id,
+                created_at,
+                ..
+            } = &swimlane;
+            run(connection, sql, (id, board_id, role, created_at))?;
+            write_columns(connection, &swimlane)?;
+            note_column_edited(connection, id)
         })?;
         Ok(swimlane)
     }
 
-    /// The place of a new column, with the ones after it moved on.
-    fn make_room(&self) -> Result<Number> {
-        let sql =
-            "SELECT position FROM swimlanes WHERE role = 'done' ORDER BY position ASC LIMIT 1";
-        let done: Option<Number> = first(self.connection, sql, [], |row| at(row, 0))?;
-        if let Some(position) = done {
-            let sql = "UPDATE swimlanes SET position = position + 1 WHERE position >= ?";
-            run(self.connection, sql, [position.get()])?;
-            return Ok(position);
+    /// The place of a new column of a board: before its Done, with the ones after it moved on, or last.
+    fn make_room(&self, board_id: &str) -> Result<Number> {
+        let columns = self.list_for_board(board_id)?;
+        let done = columns
+            .iter()
+            .find(|column| column.role == Some(SwimlaneRole::Done.into()));
+        if let Some(done) = done {
+            self.open_slot(board_id, done.position)?;
+            return Ok(done.position);
         }
-        let sql = "SELECT COALESCE(MAX(position), -1) + 1 FROM swimlanes";
-        let last: Option<Number> = first(self.connection, sql, [], |row| at(row, 0))?;
-        Ok(last.unwrap_or(Number::ZERO))
+        let last = columns.last().map_or(-1.0, |last| last.position.get());
+        Ok(Number::new(last + 1.0))
     }
 
-    /// Changes what `input` has. A new name goes to every automation that names the column.
+    /// Makes room at a position of one board: the column there and those after it move on by one.
+    ///
+    /// # Errors
+    /// When `SQLite` fails.
+    pub fn open_slot(&self, board_id: &str, position: Number) -> Result<()> {
+        let sql = "UPDATE swimlanes SET position = position + 1 WHERE id = ?";
+        for column in self.list_for_board(board_id)? {
+            if column.position.get() >= position.get() {
+                run(self.connection, sql, [&column.id])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Changes what `input` has. A new name goes to every automation of the board that names the column.
     ///
     /// # Errors
     /// When there is no such column, or `SQLite` fails.
@@ -254,37 +339,48 @@ impl<'a> SwimlaneRepository<'a> {
         }
         write_transaction(self.connection, |connection| {
             write_columns(connection, &swimlane)?;
+            note_column_edited(connection, &swimlane.id)?;
             if old_name != swimlane.name {
-                rename_automation_column_references(connection, &old_name, &swimlane.name)?;
+                let on_board = self.list_for_board(&swimlane.board_id)?;
+                let on_board: Vec<&str> = on_board.iter().map(|lane| lane.id.as_str()).collect();
+                rename_automation_column_references(
+                    connection,
+                    &old_name,
+                    &swimlane.name,
+                    &on_board,
+                )?;
             }
             Ok::<_, RepositoryError>(())
         })?;
         Ok(swimlane)
     }
 
-    /// Puts the columns in the order of `ids`. To Do stays first.
+    /// Puts one board's columns in the order of `ids`. To Do stays first, and the other boards stay as they are.
     ///
     /// # Errors
-    /// When To Do, or a column of the user's own, would be out of its place, or `SQLite` fails.
+    /// When the ids are of two boards, when To Do, or a column of the user's own, would be out of its place, or
+    /// when `SQLite` fails.
     pub fn reorder(&self, ids: &[String]) -> Result<()> {
-        let sql = "SELECT id, role FROM swimlanes";
-        let swimlanes: Vec<(String, Option<String>)> = all(self.connection, sql, [], |row| {
-            Ok((at(row, 0)?, at(row, 1)?))
-        })?;
-        let to_do = swimlanes
+        let Some(first) = ids.first() else {
+            return Ok(());
+        };
+        let columns = self.list_for_board_of(first)?;
+        let on_board = |id: &String| columns.iter().find(|column| column.id == *id);
+        if ids.iter().any(|id| on_board(id).is_none()) {
+            return refused("A new column order can only name columns of one board.".to_owned());
+        }
+        let to_do = columns
             .iter()
-            .find(|(_, role)| role.as_deref() == Some(SwimlaneRole::Todo.as_str()));
-        if to_do.is_some_and(|(id, _)| ids.first() != Some(id)) {
+            .find(|column| column.role == Some(SwimlaneRole::Todo.into()));
+        if to_do.is_some_and(|to_do| to_do.id != *first) {
             return refused("To Do column must remain at position 0.".to_owned());
         }
-        let roles: HashMap<&String, &Option<String>> =
-            swimlanes.iter().map(|(id, role)| (id, role)).collect();
-        let first_role = ids.first().and_then(|id| roles.get(id)?.as_deref());
-        if first_role.is_none_or(str::is_empty) {
+        if on_board(first).is_none_or(|column| column.role.is_none()) {
             return refused("Custom columns cannot be at the first position.".to_owned());
         }
         write_transaction(self.connection, |connection| {
-            Ok(number_positions(connection, "swimlanes", ids)?)
+            number_positions(connection, "swimlanes", ids)?;
+            note_column_edited(connection, first)
         })
     }
 
@@ -299,6 +395,7 @@ impl<'a> SwimlaneRepository<'a> {
                 "Cannot delete swimlane with tasks. Move or delete tasks first.".to_owned(),
             );
         }
+        note_column_edited(self.connection, id)?;
         delete_swimlane_row_with_references(self.connection, id)
     }
 
@@ -325,6 +422,16 @@ impl<'a> SwimlaneRepository<'a> {
                 (task_filter_to_json(remapped.as_ref()), id),
             )?;
         }
+        Ok(())
+    }
+
+    /// Puts a column on another board. Only an apply of `kangentic.json` does this, when the file has it there.
+    ///
+    /// # Errors
+    /// When `SQLite` fails.
+    pub fn set_board(&self, id: &str, board_id: &str) -> Result<()> {
+        let sql = "UPDATE swimlanes SET board_id = ? WHERE id = ?";
+        run(self.connection, sql, [board_id, id])?;
         Ok(())
     }
 

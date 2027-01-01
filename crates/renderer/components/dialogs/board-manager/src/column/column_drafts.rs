@@ -340,6 +340,7 @@ pub fn build_create_input(draft: &Swimlane) -> SwimlaneCreateInput {
     let condition = normalize_first_message_condition(draft.first_message_condition.as_deref());
     let is_plan_mode = is_plan_mode(draft);
     SwimlaneCreateInput {
+        board_id: None,
         name: js::trim(&draft.name).to_owned(),
         description: Some(trimmed(draft.description.as_ref())),
         color: Some(draft.color.clone()),
@@ -370,6 +371,7 @@ pub fn build_create_input(draft: &Swimlane) -> SwimlaneCreateInput {
 pub fn make_new_draft(created_at: String) -> Swimlane {
     Swimlane {
         id: new_draft_id(),
+        board_id: String::new(),
         name: "New column".to_owned(),
         description: None,
         role: None,

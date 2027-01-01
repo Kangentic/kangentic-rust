@@ -779,6 +779,7 @@ impl ColumnFields<'_> {
 
     fn create(&self, first_message: FirstMessageFields) -> SwimlaneCreateInput {
         SwimlaneCreateInput {
+            board_id: None,
             name: self.name(),
             description: Some(self.description()),
             color: self.color(),

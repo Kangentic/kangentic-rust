@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use kangentic_database::{Stamps, project_in_memory};
-use kangentic_db_repositories::RepositoryError;
+use kangentic_database::{Stamps, project_in_memory, project_in_memory_of_0_74_0};
+use kangentic_db_repositories::{BoardRepository, RepositoryError, SwimlaneRepository};
 use kangentic_i18n::Text;
 use kangentic_port_fixtures::load;
 use rusqlite::Connection;
@@ -45,6 +45,13 @@ pub(crate) fn unique_name(base: &str, taken: &[String]) -> String {
 /// The recording's clock, which stands still, and its ids, which count up from 1.
 #[derive(Default)]
 pub(crate) struct CountedStamps(AtomicU32);
+
+impl CountedStamps {
+    /// Takes the home board's id back out of the count. 0.74.0 made no board, so its next row has that number.
+    pub(crate) fn without_the_home_board(&self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
 
 impl Stamps for CountedStamps {
     fn now(&self) -> String {
@@ -185,7 +192,7 @@ fn misses_a_key(config: Option<&Values>) -> bool {
 fn leaves_the_same_board_and_the_same_files() {
     for case in load(CRATE, "board-database") {
         let stamps = CountedStamps::default();
-        let connection = project_in_memory(&stamps).unwrap();
+        let connection = project_in_memory_of_0_74_0(&stamps).unwrap();
         let (reports, quitting) = (Reports::default(), Quitting::default());
         let log = SoftDatabase::new(std::sync::Arc::new(reports), std::sync::Arc::new(quitting));
         let mut levels = board_priority_levels(None, "p");
@@ -240,4 +247,87 @@ fn leaves_the_same_board_and_the_same_files() {
         }
         case.assert_returns(&answers);
     }
+}
+
+/// Every row of a table as text, in the order of its key.
+fn rows_of(connection: &Connection, table: &str) -> Vec<String> {
+    let mut statement = connection
+        .prepare(&format!("SELECT * FROM {table} ORDER BY rowid"))
+        .unwrap();
+    let count = statement.column_count();
+    let rows = statement.query_map([], |row| {
+        let text = |value: ValueRef<'_>| match value {
+            ValueRef::Text(text) => String::from_utf8_lossy(text).into_owned(),
+            value => format!("{value:?}"),
+        };
+        let values = (0..count).map(|index| row.get_ref(index).map(text));
+        Ok(values.collect::<Result<Vec<_>, _>>()?.join(" | "))
+    });
+    rows.unwrap().map(Result::unwrap).collect()
+}
+
+/// The team's file of a project with two boards speaks for its home board. The other one has a column with the same
+/// name, an empty one, one that left the file and a task, and none of it is touched.
+#[test]
+fn a_file_of_the_home_board_leaves_the_other_board_alone() {
+    let stamps = CountedStamps::default();
+    let connection = project_in_memory(&stamps).unwrap();
+    let boards = BoardRepository::new(&connection, &stamps);
+    boards
+        .create("Bugs".to_owned(), Some("bugs".to_owned()))
+        .unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO swimlanes (id, name, role, position, color, created_at, board_id, is_ghost) VALUES
+                ('bugs-to-do', 'To Do', 'todo', 0, '#111111', 't', 'bugs', 0),
+                ('bugs-planning', 'Planning', NULL, 1, '#222222', 't', 'bugs', 0),
+                ('bugs-ghost', 'Gone', NULL, 2, '#333333', 't', 'bugs', 1),
+                ('bugs-done', 'Done', 'done', 3, '#444444', 't', 'bugs', 0);
+             INSERT INTO column_automations
+                (id, swimlane_id, trigger, type, name, position, enabled, config_json, created_at, updated_at) VALUES
+                ('bugs-message', 'bugs-planning', 'entry', 'send_message', 'Say hello', 0, 1, '{}', 't', 't');
+             INSERT INTO tasks (id, display_id, title, description, swimlane_id, position, created_at, updated_at)
+                VALUES ('bug', 1, 'A bug', '', 'bugs-ghost', 0, 't', 't');",
+        )
+        .unwrap();
+    let home = SwimlaneRepository::new(&connection, &stamps)
+        .list_home()
+        .unwrap();
+    let of_bugs = |table: &str| {
+        let mut rows = rows_of(&connection, table);
+        rows.retain(|row| row.contains("bug"));
+        rows
+    };
+    let tables = ["swimlanes", "column_automations", "tasks", "boards"];
+    let before = tables.map(of_bugs);
+    assert_eq!(before.each_ref().map(Vec::len), [4, 1, 1, 1]);
+
+    let (reports, quitting) = (Reports::default(), Quitting::default());
+    let log = SoftDatabase::new(std::sync::Arc::new(reports), std::sync::Arc::new(quitting));
+    let context = ApplyContext {
+        connection: &connection,
+        stamps: &stamps,
+        log: &log,
+        priority_levels: &board_priority_levels(None, "p"),
+        translate: Text::english,
+        unique_name: &unique_name,
+    };
+    // Planning is renamed, and every other column of the home board but To Do and Done left the file.
+    let file = json!({ "version": 6, "columns": [
+        { "id": home[0].id, "name": "To Do", "role": "todo" },
+        { "id": home[1].id, "name": "Plan", "automations": [] },
+        { "id": home[6].id, "name": "Done", "role": "done" },
+    ]});
+    let Value::Object(file) = file else {
+        unreachable!("the file is an object")
+    };
+    let applied = apply_board_config(&context, file, &ColumnFieldResets::default()).unwrap();
+    assert!(applied.is_applied);
+
+    assert_eq!(tables.map(of_bugs), before);
+    let home = SwimlaneRepository::new(&connection, &stamps)
+        .list_home()
+        .unwrap();
+    let names: Vec<&str> = home.iter().map(|column| column.name.as_str()).collect();
+    assert_eq!(names, ["To Do", "Plan", "Done"]);
 }

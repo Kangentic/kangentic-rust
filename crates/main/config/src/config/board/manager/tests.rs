@@ -282,13 +282,15 @@ impl Setup {
         std::fs::create_dir_all(&project).unwrap();
         std::fs::create_dir_all(paths.projects_dir()).unwrap();
         let disk = Arc::new(BusyDisk::default());
+        let stamps = Arc::new(CountedStamps::default());
         let databases = Arc::new(Databases::new(
             paths,
             Arc::new(LocalDisk),
-            Arc::new(CountedStamps::default()),
+            Arc::<CountedStamps>::clone(&stamps),
             ProjectAccess::Owner,
         ));
         drop(databases.project(PROJECT).unwrap());
+        stamps.without_the_home_board();
         let (events, watches) = (Events::default(), Watches::default());
         let host = Host {
             project: is_remote.then(|| project.clone()),

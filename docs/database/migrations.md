@@ -13,10 +13,12 @@ sources:
 # Migrations
 
 The app opens data of 0.74.0 and later, so it has no chain of older migrations and no version number.
-The tables, indexes and triggers of 0.74.0 are two SQL scripts, word for word:
-`crates/main/db/database/src/schema/global.sql` for `index.db` and `schema/project.sql` for a project's
-database. An open compares the file with its script, then makes it, repairs it or refuses it
-(`crates/main/db/database/src/connection.rs`). 0.74.0 and the app can read the same file, one at a time.
+The tables, indexes and triggers are two SQL scripts:
+`crates/main/db/database/src/schema/global.sql` for `index.db`, which is that of 0.74.0 word for word, and
+`schema/project.sql` for a project's database, which is that of 0.77.0. An open compares the file with its script,
+then adds what came later, makes it, repairs it or refuses it (`crates/main/db/database/src/connection.rs`).
+0.74.0, 0.77.0 and the app can read the same file, one at a time. 0.74.0 knows no boards, so it shows the
+columns of all of them as one board.
 
 ## Opening a file
 
@@ -24,8 +26,8 @@ database. An open compares the file with its script, then makes it, repairs it o
 2. The file is compared with the script inside a read transaction. This writes nothing, and it comes
    before the switch to a write-ahead log, which would.
 3. The connection gets its settings (see [Storage model](storage-model.md#configuration)).
-4. A new file gets its tables. An existing one gets its missing indexes and triggers again, and a
-   project's database also has its rows repaired. All of it is one write transaction. When another process
+4. A new file gets its tables. An existing one gets [what came after 0.74.0](#what-came-after-0740) and its missing
+   indexes and triggers, and a project's database also has its rows repaired. All of it is one write transaction. When another process
    changed the tables since step 2, the file is compared again. A global database that lacks nothing
    takes no write lock, so another program's long write does not hold up the start. A project's repairs
    take the lock on every open.
@@ -44,7 +46,7 @@ To bring an older file up to date, open it in 0.74.0 once.
 
 A file is refused for any of these:
 
-- A table of the script, or one of its columns, is missing.
+- A table of the script, or one of its columns, is missing, and it is none that [came after 0.74.0](#what-came-after-0740).
 - A column has another type, default, `NOT NULL` or key, or a table refers to other rows or has other
   rules.
 - A table has an unknown column that every new row would have to fill, so 0.74.0 could add no row.
@@ -60,6 +62,18 @@ updated to 0.74.0. A later version can add a column that a new row may leave out
 
 0.74.0 finished a project database that a kill left half made. The app refuses it, and adding the
 project again makes a new one. The app makes a database in one transaction, so it leaves no such file.
+
+## What came after 0.74.0
+
+A project file without these is not refused. The open adds them, in the same write transaction as the repairs:
+
+| What | Since |
+|------|-------|
+| The table [`boards`](board-tables.md#boards-table) | 0.77.0 (migration 135) |
+| `swimlanes.board_id`, which may be empty | 0.77.0 (migration 135) |
+
+The list is `added_tables` and `added_columns` of `Schema` (`crates/main/db/database/src/schema.rs`). Only what the
+comparison found missing is added, so a second open adds nothing.
 
 ## What is made again and dropped
 
@@ -93,13 +107,15 @@ these run on every open, in this order (`repair` in `upkeep.rs`):
 7. An empty `usage_history` is filled from the sessions that have a cost. These rows name no
    conversation, so two sessions of one conversation each count its whole cost. 0.74.0 does the same.
 8. A board with no column gets the [default columns](storage-model.md#default-seed-data).
-9. A Design agent session that is missing from `usage_history` is added, and the per-session costs of
+9. A project with no home board gets one, and each column with no board, or with a board that is gone, is put on it. 0.74.0
+   inserts columns with no `board_id`, so this runs on every open. It writes only when a row is wrong.
+10. A Design agent session that is missing from `usage_history` is added, and the per-session costs of
    those conversations are worked out again. This repairs a ledger write that failed.
 
 ## A new database
 
 The script makes a new file. A project also gets the seed rows: the display id high water mark, the
-default columns and every `schema_meta` flag, because no row of a new board needs a change.
+default columns, the home board they are on, and every `schema_meta` flag, because no row of a new board needs a change.
 
 ## Flags in schema_meta
 
@@ -116,7 +132,7 @@ none of these changes. It requires the five keys, and it writes them into a new 
 
 ## Migration numbers on other pages
 
-The table pages name a column's migration by the number 0.74.0 gave it. A row from before that
+The table pages name a column's migration by the number the Electron app gave it. A row from before that
 migration holds the column's default.
 
 - **Migration 59.** Clears a column role that is neither `todo` nor `done` (repair 4 above).
@@ -130,6 +146,8 @@ migration holds the column's default.
 - **Migration 125.** `sessions.owed_messages`.
 - **Migration 126.** `sessions.queued_at`.
 - **Migration 132.** `sessions.conversation_missing_at`.
+- **Migration 135.** The table `boards` and `swimlanes.board_id`.
+- **Migration 136.** `idx_tasks_archived_by_column`.
 
 ## Work after the open
 
@@ -140,7 +158,6 @@ current tables. It also makes the vector tables, which need an extension only it
 
 ## Changing a table
 
-The scripts stay as 0.74.0 made them while both programs share files. A later change needs a new rule
-in the comparison, because a file without the new column counts as another one. A column that may be
-empty is the one change an older version still opens. A column that is removed or changes type shuts
+A file without a new table or column counts as another one, so it also goes into `added_tables` or
+`added_columns` of `Schema`. A new table, and a column that may be empty, are the changes an older version still opens. A column that is removed or changes type shuts
 older versions out. The steps are in `.claude/skills/add-migration/SKILL.md`.

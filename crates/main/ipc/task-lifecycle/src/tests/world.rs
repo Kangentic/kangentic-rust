@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_database::project_in_memory;
+use kangentic_database::project_in_memory_of_0_74_0;
 use kangentic_db_repositories::{AttachmentFiles, FailureLog, RepositoryError, SoftAccess};
 use kangentic_shared_types::{
     AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Project, Session,
@@ -126,7 +126,7 @@ impl FakeApp {
     pub(super) fn new(bench: &Rc<Bench>, world: World) -> Rc<Self> {
         let mut databases = IndexMap::new();
         for (project, statements) in world.sql {
-            let database = project_in_memory(&**bench).unwrap();
+            let database = project_in_memory_of_0_74_0(&**bench).unwrap();
             for statement in statements {
                 database.execute_batch(&statement).unwrap();
             }

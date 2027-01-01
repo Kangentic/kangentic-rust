@@ -30,7 +30,7 @@ use crate::disk::{Disk, FileStamp};
 use crate::outside::{Later, OpenReads, ReportTags, SafeWrite, SyncWorkTimer};
 
 /// Settings that a save replaces whole, so that an entry can be taken out of them.
-const DICTIONARY_PATHS: [&str; 15] = [
+const DICTIONARY_PATHS: [&str; 16] = [
     "backlog.labelColors",
     "agent.cliPaths",
     "agent.executionServers",
@@ -39,6 +39,7 @@ const DICTIONARY_PATHS: [&str; 15] = [
     "hotkeyOverrides",
     "workspaceByProject",
     "collapsedColumnsByProject",
+    "openBoardByProject",
     "commandTerminalWorkspace",
     "commandTerminalPanel",
     "commandTerminalPanelByShape",

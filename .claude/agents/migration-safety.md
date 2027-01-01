@@ -29,9 +29,10 @@ You check that the parts that know a table agree on it. You change nothing.
 
 The `add-migration` skill (`.claude/skills/add-migration/SKILL.md`) says how a file is opened. Read it first.
 
-**During the port the tables are those of 0.74.0, word for word.** Any change of `schema/global.sql` or
-`schema/project.sql` is Critical, unless the card says that the user allowed it. The original is
-`src/main/db/migrations/`, and the frozen repositories are in `src/main/db/repositories/`.
+**During the port `schema/global.sql` is that of 0.74.0 and `schema/project.sql` that of 0.77.0.** Any other change of them is
+Critical, unless the card says that the user allowed it. What 0.74.0 does not have stands in `added_tables` or
+`added_columns` of `schema.rs`, or its files are refused. The original is `src/main/db/migrations/`, and the frozen
+repositories are in `src/main/db/repositories/`.
 
 ## Files
 
@@ -48,7 +49,7 @@ The `add-migration` skill (`.claude/skills/add-migration/SKILL.md`) says how a f
 - A file that is not understood is refused before anything is written, the switch to WAL included.
 - A repair looks before it changes, so the second opening writes nothing.
 - Everything of one opening is in one `write_transaction`.
-- 0.74.0 can still open the file afterwards.
+- 0.74.0 can still open the file afterwards, and 0.77.0 with all of its boards.
 - No path leads to the live data folder.
 
 ### 2. Every column is known everywhere (High)

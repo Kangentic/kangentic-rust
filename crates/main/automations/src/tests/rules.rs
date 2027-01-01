@@ -1,7 +1,7 @@
 //! Guards, move targets, templates, a column's message and the condition prompt.
 
 use kangentic_agent_launch::prompt::TemplateVars;
-use kangentic_database::project_in_memory;
+use kangentic_database::project_in_memory_of_0_74_0;
 use kangentic_db_repositories::{
     AutomationRepository, AutomationRunRepository, StartRunInput, column_name_key,
 };
@@ -65,7 +65,7 @@ const TASK: &str =
 fn a_row_stops_at_its_limit() {
     for case in cases("frequency-limit") {
         let stamps = TestStamps::default();
-        let connection = project_in_memory(&stamps).unwrap();
+        let connection = project_in_memory_of_0_74_0(&stamps).unwrap();
         connection.execute_batch(TASK).unwrap();
         let runs = AutomationRunRepository::new(&connection, &stamps);
         let mut row: ColumnAutomation = cases("row-guards")[0].argument(0);
@@ -136,7 +136,7 @@ fn a_columns_message_is_written_to_the_same_row() {
     const COLUMN: &str = "00000000-0000-4000-8000-000000000001";
     for case in cases("column-message") {
         let stamps = TestStamps::default();
-        let connection = project_in_memory(&stamps).unwrap();
+        let connection = project_in_memory_of_0_74_0(&stamps).unwrap();
         let automations = AutomationRepository::new(&connection, &stamps, &NoFailures);
         let before: Vec<AutomationWriteInput> = case.argument(0);
         automations.replace_for_column(COLUMN, &before).unwrap();

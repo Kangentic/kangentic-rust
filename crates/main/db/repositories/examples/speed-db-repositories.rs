@@ -51,7 +51,7 @@ fn main() {
     let attachments = AttachmentRepository::new(&connection, &stamps, &LocalAttachmentFiles);
     // The first call prepares its statement, and the kit sizes its groups by the first call it sees.
     let _ = (
-        swimlanes.list().unwrap(),
+        swimlanes.list_home().unwrap(),
         attachments.list("task-7").unwrap(),
         tasks.get_by_id("task-1234").unwrap(),
     );
@@ -68,7 +68,7 @@ fn main() {
     );
     speed.case(
         "list the 7 columns",
-        || swimlanes.list().unwrap(),
+        || swimlanes.list_home().unwrap(),
         |rows| ends(rows),
     );
     speed.case(

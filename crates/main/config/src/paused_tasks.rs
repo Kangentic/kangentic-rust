@@ -134,7 +134,7 @@ fn read_cards(
             on_board.push((task, source));
         }
     }
-    let lanes = SwimlaneRepository::new(&connection, databases.stamps()).list()?;
+    let lanes = SwimlaneRepository::new(&connection, databases.stamps()).list_all()?;
     let lanes: HashMap<&str, &Swimlane> =
         lanes.iter().map(|lane| (lane.id.as_str(), lane)).collect();
     let lane_of = |task: &Task| lanes.get(task.swimlane_id.as_str()).copied();

@@ -385,6 +385,7 @@ impl PlanReading<'_> {
             workflows.planned_plan_approval(home_project_id, &source, plan_approval, columns)?;
         Ok(WorkflowDraftTask {
             project_id: source.project_id.map(str::to_owned),
+            board_id: None,
             title,
             description: entry.description.clone().unwrap_or_default(),
             existing_task_id: existing.map(|task| task.id),

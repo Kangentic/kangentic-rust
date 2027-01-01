@@ -515,7 +515,11 @@ fn column_fields() -> Vec<String> {
 }
 
 /// Fields of a column that a team does not share, as the original's `SWIMLANE_FIELD_SHARING` has them.
-const KEPT_ON_THIS_COMPUTER: [(&str, &str); 5] = [
+const KEPT_ON_THIS_COMPUTER: [(&str, &str); 6] = [
+    (
+        "board_id",
+        "the file says it by the list that a column stands in",
+    ),
     ("auto_command", "retired: the column's automations have it"),
     (
         "auto_command_mode",
@@ -530,7 +534,8 @@ const KEPT_ON_THIS_COMPUTER: [(&str, &str); 5] = [
 ];
 
 /// Fields of a column that no tool sets, as the original's `MCP_UNEXPOSED_COLUMN_FIELDS` has them.
-const NOT_FOR_TOOLS: [(&str, &str); 6] = [
+const NOT_FOR_TOOLS: [(&str, &str); 7] = [
+    ("board_id", "a column stays on the board it was made on"),
     (
         "is_archived",
         "a change of Done must not take it off the board",

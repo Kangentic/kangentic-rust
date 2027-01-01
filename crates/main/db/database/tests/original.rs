@@ -107,12 +107,57 @@ fn a_file_the_app_made_opens_here_and_stays_as_it_is() {
         let file = data.file(kind);
         let left_by_app = (objects(&plain(&file)), rows(&plain(&file)));
         let connection = data.open(kind, &FixedStamps::default()).unwrap();
-        assert_eq!((objects(&connection), rows(&connection)), left_by_app);
-
-        let made_here = DataFolder::new();
-        let connection = made_here.open(kind, &FixedStamps::default()).unwrap();
-        assert_eq!(objects(&connection), left_by_app.0);
+        let opened = (objects(&connection), rows(&connection));
+        if kind == DatabaseKind::Project {
+            assert_only_boards_were_added(&left_by_app, &opened);
+            // 0.74.0 opens it again, with its boards, and changes nothing. So does the port after it.
+            open_in_app(&data, kind);
+            assert_eq!((objects(&connection), rows(&connection)), opened);
+            drop(connection);
+            let again = data.open(kind, &FixedStamps::default()).unwrap();
+            assert_eq!((objects(&again), rows(&again)), opened);
+        } else {
+            assert_eq!(opened, left_by_app);
+            let made_here = DataFolder::new();
+            let connection = made_here.open(kind, &FixedStamps::default()).unwrap();
+            assert_eq!(objects(&connection), left_by_app.0);
+        }
     }
+}
+
+type Held = (Value, Map<String, Value>);
+
+/// All that the app left is there, and what came after 0.74.0 beside it.
+fn assert_only_boards_were_added(before: &Held, after: &Held) {
+    let objects = |held: &Held| held.0.as_array().unwrap().clone();
+    let (old, new) = (objects(before), objects(after));
+    let changed: Vec<&Value> = old
+        .iter()
+        .filter(|object| !new.contains(object))
+        .map(|object| &object["name"])
+        .collect();
+    assert_eq!(changed, ["swimlanes"]);
+    let added: Vec<&Value> = new[old.len()..]
+        .iter()
+        .map(|object| &object["name"])
+        .collect();
+    assert_eq!(
+        added,
+        [
+            "boards",
+            "sqlite_autoindex_boards_1",
+            "idx_boards_home",
+            "idx_tasks_archived_by_column"
+        ]
+    );
+    let mut rows = after.1.clone();
+    let boards = rows.remove("boards").unwrap();
+    assert_eq!(boards.as_array().unwrap().len(), 1);
+    for lane in rows["swimlanes"].as_array_mut().unwrap() {
+        let board = lane.as_object_mut().unwrap().remove("board_id");
+        assert_eq!(board.as_ref(), Some(&boards[0]["id"]));
+    }
+    assert_eq!(rows, before.1);
 }
 
 // runs-here: it starts Node on original.mjs and a temp file, and Node starts esbuild to bundle. Both

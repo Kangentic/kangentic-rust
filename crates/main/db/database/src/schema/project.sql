@@ -11,7 +11,7 @@ CREATE TABLE swimlanes (
       auto_command TEXT DEFAULT NULL,
       auto_command_mode TEXT NOT NULL DEFAULT 'immediate',
       created_at TEXT NOT NULL
-    , plan_exit_target_id TEXT DEFAULT NULL, is_ghost INTEGER NOT NULL DEFAULT 0, agent_override TEXT DEFAULT NULL, handoff_context INTEGER NOT NULL DEFAULT 0, model_override TEXT DEFAULT NULL, effort_override TEXT DEFAULT NULL, session_target TEXT NOT NULL DEFAULT 'main', session_spawn_strategy TEXT NOT NULL DEFAULT 'create_or_resume', description TEXT DEFAULT NULL, plan_approval TEXT NOT NULL DEFAULT 'manual', max_agents INTEGER DEFAULT NULL, first_message_enabled INTEGER NOT NULL DEFAULT 1, first_message TEXT DEFAULT NULL, first_message_filter TEXT DEFAULT NULL, first_message_condition TEXT DEFAULT NULL);
+    , plan_exit_target_id TEXT DEFAULT NULL, is_ghost INTEGER NOT NULL DEFAULT 0, agent_override TEXT DEFAULT NULL, handoff_context INTEGER NOT NULL DEFAULT 0, model_override TEXT DEFAULT NULL, effort_override TEXT DEFAULT NULL, session_target TEXT NOT NULL DEFAULT 'main', session_spawn_strategy TEXT NOT NULL DEFAULT 'create_or_resume', description TEXT DEFAULT NULL, plan_approval TEXT NOT NULL DEFAULT 'manual', max_agents INTEGER DEFAULT NULL, first_message_enabled INTEGER NOT NULL DEFAULT 1, first_message TEXT DEFAULT NULL, board_id TEXT DEFAULT NULL, first_message_filter TEXT DEFAULT NULL, first_message_condition TEXT DEFAULT NULL);
 
 CREATE TABLE tasks (
       id TEXT PRIMARY KEY,
@@ -373,6 +373,18 @@ CREATE TABLE remote_item_cache (
       PRIMARY KEY (external_source, repository, external_id)
     );
 
+CREATE TABLE boards (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        position INTEGER NOT NULL,
+        is_home INTEGER NOT NULL DEFAULT 0,
+        needs_write INTEGER NOT NULL DEFAULT 0,
+        unwritten_team_columns TEXT,
+        created_at TEXT NOT NULL
+      );
+
+CREATE UNIQUE INDEX idx_boards_home ON boards(is_home) WHERE is_home = 1;
+
 CREATE TABLE schema_meta (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
@@ -615,3 +627,5 @@ CREATE UNIQUE INDEX idx_task_issue_links_backlog ON task_issue_links(backlog_tas
 CREATE INDEX idx_task_issue_links_issue ON task_issue_links(tracker, issue_id);
 
 CREATE INDEX idx_tasks_archived ON tasks(archived_at, id, labels) WHERE archived_at IS NOT NULL;
+
+CREATE INDEX idx_tasks_archived_by_column ON tasks(swimlane_id, archived_at, id) WHERE archived_at IS NOT NULL;

@@ -1,4 +1,4 @@
-//! The rows 0.74.0 puts in a new project database, and the repairs it makes each time it opens one.
+//! The rows the original puts in a new project database, and the repairs it makes each time it opens one.
 //!
 //! Most of `src/main/db/migrations/project-schema.ts` brings older data up to 0.74.0. It is not here,
 //! because this crate refuses older data. The repairs here are the part that 0.74.0 also runs on a
@@ -7,7 +7,7 @@
 
 use std::io;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use serde_json::ser::{Formatter, Serializer};
 use serde_json::{Map, Value};
@@ -118,6 +118,7 @@ pub(crate) fn seed(
 ) -> rusqlite::Result<()> {
     keep_highest_display_id(connection)?;
     seed_columns_when_none(connection, stamps)?;
+    put_every_column_on_a_board(connection, stamps)?;
     let now = stamps.now();
     let mut insert = connection.prepare("INSERT INTO schema_meta (key, value) VALUES (?1, ?2)")?;
     for key in schema.changes_made {
@@ -126,7 +127,7 @@ pub(crate) fn seed(
     Ok(())
 }
 
-/// Every repair 0.74.0 makes on each open, in its order.
+/// Every repair the original makes on each open, in its order.
 pub(crate) fn repair(connection: &Connection, stamps: &dyn Stamps) -> rusqlite::Result<()> {
     move_from_any_column(connection, stamps)?;
     rewrite_spawn_agent_actions(connection, migrated_spawn_agent_config)?;
@@ -135,6 +136,7 @@ pub(crate) fn repair(connection: &Connection, stamps: &dyn Stamps) -> rusqlite::
     rewrite_spawn_agent_actions(connection, without_claude)?;
     record_usage_when_none(connection, stamps)?;
     seed_columns_when_none(connection, stamps)?;
+    put_every_column_on_a_board(connection, stamps)?;
     record_missing_design_usage(connection, stamps)
 }
 
@@ -388,6 +390,46 @@ fn seed_columns_when_none(connection: &Connection, stamps: &dyn Stamps) -> rusql
         "UPDATE swimlanes SET plan_exit_target_id = ?1 WHERE id = ?2",
         params![executing, planning],
     )?;
+    Ok(())
+}
+
+/// Every project has exactly one home board. A column with no board, or with one that is gone, joins it:
+/// 0.74.0 adds its columns without a board.
+///
+/// It looks before it writes, so that opening a board where all is in order changes no byte.
+fn put_every_column_on_a_board(
+    connection: &Connection,
+    stamps: &dyn Stamps,
+) -> rusqlite::Result<()> {
+    const ON_NO_BOARD: &str = "board_id IS NULL OR board_id NOT IN (SELECT id FROM boards)";
+    let home: Option<String> = connection
+        .query_row("SELECT id FROM boards WHERE is_home = 1", [], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    let home = match home {
+        Some(home) => home,
+        None => {
+            // The name stays empty until the project has a second board, which is the first time it shows.
+            let id = stamps.new_id();
+            connection.execute(
+                "INSERT INTO boards (id, name, position, is_home, created_at) VALUES (?1, NULL, 0, 1, ?2)",
+                params![id, stamps.now()],
+            )?;
+            id
+        }
+    };
+    let any: bool = connection.query_row(
+        &format!("SELECT EXISTS (SELECT 1 FROM swimlanes WHERE {ON_NO_BOARD})"),
+        [],
+        |row| row.get(0),
+    )?;
+    if any {
+        connection.execute(
+            &format!("UPDATE swimlanes SET board_id = ?1 WHERE {ON_NO_BOARD}"),
+            [home],
+        )?;
+    }
     Ok(())
 }
 

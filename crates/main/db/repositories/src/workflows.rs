@@ -510,6 +510,7 @@ fn read_draft_task(entry: &Map<String, Value>) -> Option<WorkflowDraftTask> {
         title: text("title")?,
         description: text("description").unwrap_or_default(),
         project_id: filled("project_id"),
+        board_id: filled("board_id"),
         existing_task_id: filled("existing_task_id"),
         route_start_swimlane_id: filled("route_start_swimlane_id"),
         route_last_swimlane_id: filled("route_last_swimlane_id"),

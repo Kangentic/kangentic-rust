@@ -64,7 +64,7 @@ impl PrLinks {
         let listed = self.open_board(project_id, |connection| {
             // Without the columns every task counts as in neither To Do nor Done.
             let lanes = SwimlaneRepository::new(connection, &SystemStamps)
-                .list()
+                .list_all()
                 .unwrap_or_default();
             let roles: HashMap<String, _> = lanes
                 .into_iter()

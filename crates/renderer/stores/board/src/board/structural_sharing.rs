@@ -136,7 +136,7 @@ fn same_local_artifact(before: &LocalArtifactSummary, after: &LocalArtifactSumma
 
 fn swimlane_contents_match(previous: &Swimlane, next: &Swimlane) -> bool {
     same_fields!(previous, next:
-        id, name, description, role, position, color, icon, is_archived, is_ghost, permission_mode, auto_spawn,
+        id, board_id, name, description, role, position, color, icon, is_archived, is_ghost, permission_mode, auto_spawn,
         auto_command, auto_command_mode, first_message_enabled, first_message, first_message_condition,
         plan_exit_target_id, plan_approval, agent_override, model_override, effort_override, handoff_context,
         max_agents, session_target, session_spawn_strategy, created_at,

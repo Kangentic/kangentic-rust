@@ -1,8 +1,9 @@
-//! What the crate leaves in a database, against what the original left there (`fixtures/record.ts`).
+//! What the crate leaves in a database, against what the original left there (`fixtures/record.ts` and
+//! `fixtures/newer/record.ts`).
 
 use crate::common;
 
-use common::{DataFolder, FixedStamps, filled_rows, object_names, objects, plain, rows, strings};
+use common::{DataFolder, FixedStamps, filled_rows, object_names, objects, rows, strings};
 use kangentic_database::{DEFAULT_SWIMLANES, DatabaseKind, global_in_memory, project_in_memory};
 use kangentic_port_fixtures::load;
 use rusqlite::Connection;
@@ -15,7 +16,7 @@ const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 fn a_new_database_holds_every_table_and_row_the_original_makes() {
     for (kind, fixture) in [
         (DatabaseKind::Global, "create-global"),
-        (DatabaseKind::Project, "create-project"),
+        (DatabaseKind::Project, "newer/create-project"),
     ] {
         for case in load(CRATE, fixture) {
             let data = DataFolder::new();
@@ -39,7 +40,7 @@ fn a_new_database_holds_every_table_and_row_the_original_makes() {
 fn opening_again_makes_the_repairs_the_original_makes() {
     for (kind, fixture) in [
         (DatabaseKind::Global, "open-global-again"),
-        (DatabaseKind::Project, "open-project-again"),
+        (DatabaseKind::Project, "newer/open-project-again"),
     ] {
         for case in load(CRATE, fixture) {
             let data = DataFolder::new();
@@ -69,33 +70,47 @@ struct StoredObject {
     sql: Option<String>,
 }
 
-/// A board made in March 2026 and updated to 0.74.0 has its columns in another order, and one index
-/// under its old name. It opens, and nothing in it changes.
+/// A file 0.74.0 left gets the boards, as the original gives them to it, and nothing else in it changes.
+/// One is new. The other was made in March 2026 and updated to 0.74.0: it has its columns in another
+/// order, and one index under its old name.
 #[test]
-fn a_board_updated_from_an_old_version_opens_as_it_is() {
-    let text = std::fs::read_to_string(format!("{CRATE}/fixtures/upgrade-project.json")).unwrap();
-    let recording: Value = serde_json::from_str(&text).unwrap();
-    let left: Left = serde_json::from_value(recording["cases"][0]["output"].clone()).unwrap();
-    assert!(
-        left.objects
-            .iter()
-            .any(|object| object.name == "idx_backlog_attachments_item_id")
-    );
+fn a_file_of_an_older_version_gets_what_came_later() {
+    for case in load(CRATE, "newer/open-file-of-older-version") {
+        let name: String = case.argument(0);
+        let text = std::fs::read_to_string(format!("{CRATE}/fixtures/{name}.json")).unwrap();
+        let recording: Value = serde_json::from_str(&text).unwrap();
+        let left: Left = serde_json::from_value(recording["cases"][0]["output"].clone()).unwrap();
+        let has = |index: &str| left.objects.iter().any(|object| object.name == index);
+        assert!(!has("boards"));
+        assert_eq!(
+            has("idx_backlog_attachments_item_id"),
+            name == "upgrade-project"
+        );
 
-    let data = DataFolder::new();
-    let file = data.file(DatabaseKind::Project);
-    let connection = Connection::open(&file).unwrap();
-    rebuild(&connection, &left);
-    let before = (objects(&connection), rows(&connection));
-    drop(connection);
+        let data = DataFolder::new();
+        let file = data.file(DatabaseKind::Project);
+        let connection = Connection::open(&file).unwrap();
+        rebuild(&connection, &left);
+        drop(connection);
 
-    let connection = data
-        .open(DatabaseKind::Project, &FixedStamps::default())
-        .unwrap();
-    assert_eq!((objects(&connection), rows(&connection)), before);
-    drop(connection);
-    let connection = plain(&file);
-    assert_eq!(rows(&connection)["tasks"][0]["title"], "Café 🚀");
+        let connection = data
+            .open(DatabaseKind::Project, &FixedStamps::default())
+            .unwrap();
+        case.assert_returns(
+            &json!({ "objects": objects(&connection), "rows": filled_rows(&connection) }),
+        );
+        drop(connection);
+
+        let bytes = std::fs::read(&file).unwrap();
+        drop(
+            data.open(DatabaseKind::Project, &FixedStamps::default())
+                .unwrap(),
+        );
+        assert!(
+            bytes == std::fs::read(&file).unwrap(),
+            "{name} changed again"
+        );
+    }
 }
 
 /// Make the recorded database again: its statements in order, then its rows.

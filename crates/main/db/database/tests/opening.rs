@@ -100,6 +100,17 @@ fn other_tables_are_refused_and_left_as_they_are() {
             "DROP TABLE task_issue_links",
             "there is no table task_issue_links",
         ),
+        // What came after 0.74.0 may be missing. It may not be something else.
+        (
+            DatabaseKind::Project,
+            "DROP TABLE boards; CREATE TABLE boards (id TEXT PRIMARY KEY, title TEXT)",
+            "there is no column boards.is_home",
+        ),
+        (
+            DatabaseKind::Project,
+            "ALTER TABLE swimlanes DROP COLUMN board_id; ALTER TABLE swimlanes ADD COLUMN board_id INTEGER",
+            "the column swimlanes.board_id is INTEGER, not TEXT",
+        ),
         (
             DatabaseKind::Project,
             "DROP INDEX idx_tasks_display_id",
@@ -752,6 +763,15 @@ fn a_repair_that_cannot_write_leaves_the_board_as_it_was() {
         ),
         format!(
             "DELETE FROM swimlanes; {}",
+            refuses("UPDATE ON swimlanes", "ABORT")
+        ),
+        // No home board, and a column that is on none.
+        format!(
+            "DELETE FROM boards; {}",
+            refuses("INSERT ON boards", "ABORT")
+        ),
+        format!(
+            "UPDATE swimlanes SET board_id = NULL; {}",
             refuses("UPDATE ON swimlanes", "ABORT")
         ),
     ] {

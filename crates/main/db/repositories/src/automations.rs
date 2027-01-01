@@ -18,7 +18,8 @@ use kangentic_shared_types::{
 use rusqlite::{Connection, Params, params};
 use serde_json::{Map, Value};
 
-use crate::error::{RepositoryError, Result, as_json};
+use crate::boards::note_column_edited;
+use crate::error::{Result, as_json};
 use crate::js::parse_json;
 use crate::outside::FailureLog;
 use crate::sql::{Row, all, at, column, first, from_row, run};
@@ -175,7 +176,7 @@ impl<'a> AutomationRepository<'a> {
                 )?;
                 used.insert(id);
             }
-            Ok::<_, RepositoryError>(())
+            note_column_edited(connection, swimlane_id)
         })?;
         self.list_for_column(swimlane_id)
     }
@@ -298,12 +299,16 @@ fn identity(name: &str, kind: &str, trigger: &str) -> String {
 
 /// Points every automation that names a column at its new name. Answers how many changed.
 ///
+/// Only the automations of the renamed column's own board (`board_column_ids`). A row names a column of its own
+/// board, and another board can have one of the same name.
+///
 /// # Errors
 /// When `SQLite` fails.
 pub fn rename_automation_column_references(
     connection: &Connection,
     old_name: &str,
     new_name: &str,
+    board_column_ids: &[&str],
 ) -> Result<usize> {
     let old_key = column_name_key(old_name);
     let mut changed = 0;
@@ -311,13 +316,15 @@ pub fn rename_automation_column_references(
         let fields = automation_manifest(*kind).fields.iter();
         for field in fields.filter(|field| field.kind == AutomationFieldKind::Column) {
             let path = format!("$.{}", field.key);
-            let sql = "SELECT id, json_extract(config_json, ?) FROM column_automations WHERE type = ? AND json_valid(config_json)";
-            let rows: Vec<(String, Option<String>)> =
+            let sql = "SELECT id, swimlane_id, json_extract(config_json, ?) FROM column_automations WHERE type = ? AND json_valid(config_json)";
+            let rows: Vec<(String, String, Option<String>)> =
                 all(connection, sql, [&path, kind.as_str()], |row| {
-                    Ok((at(row, 0)?, at(row, 1)?))
+                    Ok((at(row, 0)?, at(row, 1)?, at(row, 2)?))
                 })?;
-            for (id, target) in rows {
-                if target.is_some_and(|target| column_name_key(&target) == old_key) {
+            for (id, column_id, target) in rows {
+                if board_column_ids.contains(&column_id.as_str())
+                    && target.is_some_and(|target| column_name_key(&target) == old_key)
+                {
                     let sql = "UPDATE column_automations SET config_json = json_set(config_json, ?, ?) WHERE id = ?";
                     changed += run(connection, sql, [&path, new_name, &id])?;
                 }

@@ -113,6 +113,9 @@ struct Board {
     board_base: Option<String>,
     #[serde(default)]
     lacks: Vec<String>,
+    /// Its columns are on a second board of the project. No recording has this.
+    #[serde(default)]
+    is_second_board: bool,
     #[serde(default)]
     sessions: Vec<Value>,
     paste_fails: Option<String>,
@@ -210,6 +213,12 @@ impl BoardWorld {
             started: Instant::now(),
         };
         world.set_up(board.tasks);
+        if board.is_second_board {
+            world.run_sql(
+                "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't'); \
+                UPDATE swimlanes SET board_id = 'bugs'",
+            );
+        }
         *world.before.lock().unwrap() = world.rows();
         world
     }
@@ -1443,6 +1452,16 @@ pub(crate) async fn replay_board(recording: &str) {
     tokio::time::pause();
     for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         case.assert_returns(&on_one_thread(play(case.argument(0), case.argument(1))).await);
+    }
+}
+
+/// Plays every case of a recording with the columns on a second board, where nothing may be different.
+pub(crate) async fn replay_second_board(recording: &str) {
+    tokio::time::pause();
+    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
+        let mut board: Value = case.argument(0);
+        board["isSecondBoard"] = true.into();
+        case.assert_returns(&on_one_thread(play(board, case.argument(1))).await);
     }
 }
 

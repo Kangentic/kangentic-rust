@@ -5,6 +5,7 @@
 //! No trait stands in front of the disk or `SQLite`. What this module does is what `SQLite` leaves in a
 //! file, so its tests use real files in temp folders.
 
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -14,7 +15,7 @@ use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags};
 
 use crate::error::{DatabaseError, Differences};
-use crate::schema::{Contents, DatabaseKind, Statement};
+use crate::schema::{Contents, DatabaseKind, Missing};
 use crate::stamps::Stamps;
 use crate::transaction::write_transaction;
 use crate::upkeep;
@@ -76,7 +77,7 @@ fn projects_folder(guard: &RunGuard) -> PathBuf {
 /// Open the global database, and make it first when there is none.
 ///
 /// # Errors
-/// When the file cannot be opened or written, or holds other tables than those of 0.74.0. It is not
+/// When the file cannot be opened or written, or holds other tables than those of 0.74.0 or later. It is not
 /// changed then, with one exception: `SQLite` first undoes a change that a crash left half made in a
 /// file without a write-ahead log, because the file cannot be read before that.
 pub fn open_global(guard: &RunGuard, stamps: &dyn Stamps) -> Result<Connection, OpenFailure> {
@@ -160,6 +161,29 @@ pub fn project_in_memory(stamps: &dyn Stamps) -> Result<Connection, DatabaseErro
     in_memory(DatabaseKind::Project, stamps)
 }
 
+/// [`project_in_memory`] for a test that repeats what 0.74.0 did. That version made no board, so the home board
+/// takes the id `home-board` and none from `stamps`, and each later row has the id it has in the recording.
+///
+/// # Errors
+/// When `SQLite` fails.
+pub fn project_in_memory_of_0_74_0(stamps: &dyn Stamps) -> Result<Connection, DatabaseError> {
+    struct BoardAside<'a>(&'a dyn Stamps, Cell<usize>);
+    impl Stamps for BoardAside<'_> {
+        fn now(&self) -> String {
+            self.0.now()
+        }
+
+        fn new_id(&self) -> String {
+            let made = self.1.replace(self.1.get() + 1);
+            if made == upkeep::DEFAULT_SWIMLANES.len() {
+                return "home-board".to_owned();
+            }
+            self.0.new_id()
+        }
+    }
+    project_in_memory(&BoardAside(stamps, Cell::new(0)))
+}
+
 fn in_memory(kind: DatabaseKind, stamps: &dyn Stamps) -> Result<Connection, DatabaseError> {
     let connection = Connection::open_in_memory()?;
     let opening = Opening {
@@ -174,7 +198,7 @@ fn in_memory(kind: DatabaseKind, stamps: &dyn Stamps) -> Result<Connection, Data
 /// The tables of a file when it was compared, and `SQLite`'s count of changes to them at that time.
 struct Compared {
     version: i64,
-    missing: Vec<&'static Statement>,
+    missing: Missing,
 }
 
 struct Opening {
