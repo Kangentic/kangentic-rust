@@ -1,7 +1,12 @@
 ---
 paths:
   - "crates/app/**"
+  - "crates/main/browser/window-panes/**"
   - "crates/main/core/**"
+  - "crates/main/pty/session-access/**"
+  - "crates/main/remote/live/**"
+  - "crates/main/window/**"
+  - "crates/main/window-link/**"
   - "crates/shared/app-link/**"
 ---
 

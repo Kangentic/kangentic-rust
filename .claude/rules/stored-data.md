@@ -2,11 +2,11 @@
 paths:
   - "crates/main/config/**"
   - "crates/main/db/**"
-  - "crates/main/git/worktrees/src/project_ownership*"
+  - "crates/main/git/worktrees/src/removal/project_ownership*"
   - "crates/main/git/worktrees/src/removal/project_ownership/**"
   - "crates/main/ipc/**"
   - "crates/main/mobile-bridge/relay/src/uploads/**"
-  - "crates/main/transition-engine/engine/src/*cleanup*"
+  - "crates/main/transition-engine/engine/src/cleanup/**"
 ---
 # Rule: what is saved, where, and whose it is
 

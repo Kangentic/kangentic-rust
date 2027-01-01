@@ -3,11 +3,14 @@ paths:
   - "crates/main/accounts/**"
   - "crates/main/activity-engine/engine/**"
   - "crates/main/agent/**"
+  - "crates/main/browser/window-panes/**"
   - "crates/main/startup/**"
   - "crates/main/ipc/**"
   - "crates/main/core/**"
   - "crates/main/pty/**"
+  - "crates/main/remote/live/**"
   - "crates/main/transition-engine/**"
+  - "crates/main/window/**"
   - "crates/main/workflows/**"
 ---
 # Rule: agents and their sessions in the Rust app
