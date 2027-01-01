@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use indexmap::IndexMap;
 
 use super::priority_badge::{PriorityBadge, PriorityBadgeVariant};
-use crate::badges::pill::{LabelPillItems, LabelPillSize};
+use crate::badges::pill::{LabelPillSize, label_pill_items};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TaskPillsSize {
@@ -36,7 +36,7 @@ pub fn TaskPills(
             if priority != 0 {
                 PriorityBadge { priority, variant: PriorityBadgeVariant::Bare }
             }
-            LabelPillItems { labels, label_colors, size }
+            {label_pill_items(labels, &label_colors, size)}
         }
     }
 }

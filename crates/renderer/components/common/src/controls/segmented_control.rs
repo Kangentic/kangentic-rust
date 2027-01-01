@@ -216,7 +216,9 @@ pub fn SegmentedControl<Value: Clone + PartialEq + 'static>(
         .position(|option| option.value == value)
         .unwrap_or_default();
 
-    let shown = options.clone();
+    // The same options in the same order keep their elements, and the watch hears when one of those changes its size.
+    // To measure at each drawing made the browser lay out the whole page once more when a project opened.
+    let shown: Vec<Value> = options.iter().map(|option| option.value.clone()).collect();
     use_effect({
         let (track, row) = (track.clone(), row.clone());
         use_reactive!(|active, shown| {

@@ -32,7 +32,7 @@ use serde_json::{Map, json};
 
 use crate::board_page::{BoardPage, IPC_ERROR_TEXTS, lane_role, use_board_page};
 use crate::card::task_card_view::{
-    TaskCardBody, TaskCardCompactBody, TaskCardViewModel, task_card_frame_class,
+    TaskCardCompactBody, TaskCardViewModel, task_card_body, task_card_frame_class,
     use_task_card_view_model,
 };
 use crate::open::CompletedTab;
@@ -387,7 +387,7 @@ pub fn TaskCard(
             } else if task.workflow_id.as_ref().is_some_and(|id| !id.is_empty()) {
                 WorkflowTaskCardBody { task: task.clone(), view: view.clone(), density, interactive: !is_drag_overlay }
             } else {
-                TaskCardBody { task: task.clone(), view: view.clone(), density }
+                {task_card_body(task.clone(), view.clone(), density, false, None, false)}
             }
         }
         {menu}

@@ -457,6 +457,11 @@ pub fn TicketNumber(
     #[props(into)] test_id: String,
     #[props(default)] class: String,
 ) -> Element {
+    ticket_number(display_id, &test_id, &class)
+}
+
+/// [`TicketNumber`] inside the component that calls it.
+fn ticket_number(display_id: Number, test_id: &str, class: &str) -> Element {
     rsx! {
         span { class: "shrink-0 font-mono text-xs text-fg-muted {class}", "data-testid": test_id,
             "#"
@@ -626,6 +631,19 @@ pub fn TaskCardBody(
     idle_footer: Option<Element>,
     #[props(default)] stalled: bool,
 ) -> Element {
+    task_card_body(task, view, density, hide_display_id, idle_footer, stalled)
+}
+
+/// [`TaskCardBody`] inside the component that calls it. A board makes and drops hundreds of cards at once, and each
+/// component of a card takes its share of that.
+pub(crate) fn task_card_body(
+    task: Shared<Task>,
+    view: TaskCardViewModel,
+    density: CardDensity,
+    hide_display_id: bool,
+    idle_footer: Option<Element>,
+    stalled: bool,
+) -> Element {
     let footer_divider = view.trail().is_none() || !view.shown_labels.is_empty();
     let is_compact = density.known() == Some(AppConfigCardDensity::Compact);
     rsx! {
@@ -641,7 +659,7 @@ pub fn TaskCardBody(
             stalled,
         }
         if !is_compact {
-            TaskCardFooter { view, idle_footer, divider: footer_divider }
+            {task_card_footer(view, idle_footer, footer_divider)}
         }
     }
 }
@@ -772,7 +790,7 @@ fn TaskCardBodyContent(
                 },
             }
             if view.show_task_numbers && !hide_display_id {
-                TicketNumber { display_id: task.display_id, test_id: "task-card-display-id" }
+                {ticket_number(task.display_id, "task-card-display-id", "")}
             }
             if view.shown_priority != 0 {
                 PriorityBadge { priority: view.shown_priority, variant: PriorityBadgeVariant::Inline }
@@ -813,10 +831,12 @@ fn TaskCardBodyContent(
         }
         {excerpt}
         div { class: under_title_gap,
-            TaskPills {
-                labels: view.shown_labels.clone(),
-                label_colors: view.label_colors.clone(),
-                size: TaskPillsSize::Card,
+            if !view.shown_labels.is_empty() {
+                TaskPills {
+                    labels: view.shown_labels.clone(),
+                    label_colors: view.label_colors.clone(),
+                    size: TaskPillsSize::Card,
+                }
             }
         }
         if !is_compact && task.attachment_count.get() > 0.0 && has_no_session && !has_idle_footer {
@@ -828,8 +848,11 @@ fn TaskCardBodyContent(
     }
 }
 
-#[component]
-fn TaskCardFooter(view: TaskCardViewModel, idle_footer: Option<Element>, divider: bool) -> Element {
+fn task_card_footer(
+    view: TaskCardViewModel,
+    idle_footer: Option<Element>,
+    divider: bool,
+) -> Element {
     match view.display_state {
         SessionDisplayState::Running { usage, .. } => {
             let Some(usage) = usage.filter(|usage| !usage.model.display_name.is_empty()) else {
@@ -907,7 +930,7 @@ pub fn TaskCardCompactBody(task: Shared<Task>, view: TaskCardViewModel) -> Eleme
                 },
             }
             if view.show_task_numbers {
-                TicketNumber { display_id: task.display_id, test_id: "task-card-display-id" }
+                {ticket_number(task.display_id, "task-card-display-id", "")}
             }
             if view.shown_priority != 0 {
                 PriorityBadge { priority: view.shown_priority, variant: PriorityBadgeVariant::Inline }

@@ -17,12 +17,18 @@ use kangentic_ui_stores_board::screen::Screens;
 
 /// No card with the space under it is lower than this, so a column never shows less than fits.
 const LOWEST_CARD: f64 = 48.0;
-/// How many cards each column gets in the first frame. Some ten columns share it.
-const FEWEST: usize = 2;
-/// And at the most, while the frames stay short.
-const MOST: usize = 12;
-/// A frame that took longer than this was late, on a display with 60 of them in a second.
+/// How many cards the whole board gets in the first frame after that. Each frame costs the browser the same few
+/// milliseconds for the whole page, so few frames with many cards are sooner done than many with few.
+const FIRST_PIECE: usize = 32;
+/// And at the least, when frames come late.
+const FEWEST: usize = 20;
+/// And at the most.
+const MOST: usize = 128;
+/// A frame that took longer than this was late, on a display with 60 of them in a second. A quicker one is held to the same:
+/// with smaller pieces there the last card came later, because each frame has its own costs.
 const LATE_MS: f64 = 25.0;
+/// With less than this there is room for more cards.
+const QUICK_MS: f64 = 20.0;
 
 /// A board with fewer tasks is drawn whole. With 100 it saved nothing, and with 500 more than 100 ms.
 const WORTH_IT: usize = 200;
@@ -55,18 +61,37 @@ fn that_fit(height: f64) -> usize {
     fit + 1
 }
 
-/// The next limit, or `None` once the longest column has all of its cards.
-fn after(limit: usize, piece: usize, longest: usize) -> Option<usize> {
-    let next = limit + piece;
-    (next < longest).then_some(next)
+/// The lowest limit that gives the board so many more cards, or `None` once no column has more. `counts` is how many
+/// tasks each column has. The columns get theirs from the top down, and at the end the longest one takes all of a piece.
+fn after(limit: usize, piece: usize, counts: &[usize]) -> Option<usize> {
+    let mut left: Vec<usize> = counts
+        .iter()
+        .filter_map(|count| count.checked_sub(limit).filter(|more| *more > 0))
+        .collect();
+    left.sort_unstable();
+    let mut columns = left.len();
+    let (mut piece, mut rows) = (piece, 0);
+    for more in left {
+        // All columns that are left get this many rows, if the piece has enough cards for it.
+        let cards = (more - rows) * columns;
+        if cards > piece {
+            return Some(limit + rows + piece.div_ceil(columns).max(1));
+        }
+        piece -= cards;
+        rows = more;
+        columns -= 1;
+    }
+    None
 }
 
-/// How many cards each column gets next, by how long the frame with the last ones took.
+/// How many cards the board gets next, by how long the frame with the last ones took.
 fn piece_after(piece: usize, frame_ms: f64) -> usize {
     if frame_ms > LATE_MS {
         (piece / 2).max(FEWEST)
+    } else if frame_ms < QUICK_MS {
+        (piece + piece / 2).min(MOST)
     } else {
-        (piece + 1).min(MOST)
+        piece
     }
 }
 
@@ -158,17 +183,17 @@ impl CardFill {
         vec![hear("wheel"), hear("pointerdown"), hear("keydown")]
     }
 
-    /// Adds the others, once the first ones are on the screen. `longest` is how many the longest column has.
-    pub fn draw_the_rest(&self, turn: u64, longest: impl Fn() -> usize + 'static) {
+    /// Adds the others, once the first ones are on the screen. `counts` is how many tasks each column has.
+    pub fn draw_the_rest(&self, turn: u64, counts: impl Fn() -> Vec<usize> + 'static) {
         if !self.0.turns.is_newest(turn) || self.limit().is_none() {
             return;
         }
         let rest = Rest {
             fill: self.clone(),
             turn,
-            longest: Rc::new(longest),
-            piece: FEWEST,
-            began: page::now(),
+            counts: Rc::new(counts),
+            piece: FIRST_PIECE,
+            began: None,
         };
         rest.go_on();
     }
@@ -204,10 +229,10 @@ impl ShownColumns {
 struct Rest {
     fill: CardFill,
     turn: u64,
-    longest: Rc<dyn Fn() -> usize>,
+    counts: Rc<dyn Fn() -> Vec<usize>>,
     piece: usize,
-    /// When the last piece was added.
-    began: f64,
+    /// When the last piece was added, unless none was since a press.
+    began: Option<f64>,
 }
 
 impl Rest {
@@ -222,13 +247,14 @@ impl Rest {
         }
         let now = page::now();
         if now < fill.0.rests_until.get() {
-            self.began = now;
+            self.began = None;
             return self.go_on();
         }
-        self.piece = piece_after(self.piece, now - self.began);
-        self.began = now;
+        if let Some(began) = self.began.replace(now) {
+            self.piece = piece_after(self.piece, now - began);
+        }
         let limit = fill.limit();
-        let next = limit.and_then(|limit| after(limit, self.piece, (self.longest)()));
+        let next = limit.and_then(|limit| after(limit, self.piece, &(self.counts)()));
         fill.limit_to(next);
         if next.is_none() {
             fill.0.hurries.take();
@@ -264,18 +290,51 @@ mod tests {
     fn a_window_is_filled_and_the_rest_follows_until_all_are_there() {
         let first = that_fit(900.0);
         assert!(first as f64 * LOWEST_CARD > 900.0);
+        let counts = [100, 3, 40];
         let mut limit = Some(first);
         let mut frames = 0;
         while let Some(now) = limit {
-            limit = after(now, FEWEST, 100);
+            limit = after(now, FEWEST, &counts);
             assert!(limit.is_none_or(|next| next > now && next < 100));
             frames += 1;
         }
-        assert_eq!(frames, (100 - first).div_ceil(FEWEST));
+        assert!(frames <= (100 - first + 40 - first).div_ceil(FEWEST) + 1);
         assert_eq!(
-            after(first, FEWEST, 3),
+            after(first, FEWEST, &[3]),
             None,
             "a short board is there at once"
+        );
+        assert_eq!(after(first, FEWEST, &[]), None, "so is one without columns");
+    }
+
+    #[test]
+    fn a_piece_counts_the_cards_of_the_whole_board() {
+        let drawn = |limit: usize, counts: &[usize]| -> usize {
+            counts.iter().map(|count| limit.min(*count)).sum()
+        };
+        let counts = [150, 20, 0, 90, 21, 90];
+        for limit in [1, 20, 21, 60, 89, 100] {
+            for piece in [1, 7, 32, 128] {
+                let next = after(limit, piece, &counts);
+                let added = drawn(next.unwrap_or(150), &counts) - drawn(limit, &counts);
+                let missing = drawn(150, &counts) - drawn(limit, &counts);
+                assert!(
+                    added >= piece.min(missing),
+                    "{limit} and {piece} gave {added}"
+                );
+                // One row less would have been too few.
+                let before = next.map_or(149, |next| next - 1);
+                let fewer = drawn(before, &counts) - drawn(limit, &counts);
+                assert!(
+                    fewer < piece || next == Some(limit + 1),
+                    "{limit} and {piece} gave too many"
+                );
+            }
+        }
+        assert_eq!(
+            after(90, 32, &counts),
+            Some(122),
+            "the longest column takes all of it"
         );
     }
 
@@ -313,15 +372,16 @@ mod tests {
 
     #[test]
     fn a_late_frame_makes_the_pieces_smaller_and_a_quick_one_larger() {
-        let (mut piece, mut drawn, mut frames) = (FEWEST, 0, 0);
+        let (mut piece, mut drawn, mut frames) = (FIRST_PIECE, 0, 0);
         while drawn < 500 {
-            piece = piece_after(piece, 16.7);
             drawn += piece;
+            piece = piece_after(piece, 16.7);
             frames += 1;
         }
         assert_eq!(piece, MOST);
-        assert!(frames < 60, "500 cards are there within a second");
+        assert!(frames < 8, "500 cards are there within eight frames");
         assert_eq!(piece_after(MOST, 40.0), MOST / 2);
         assert_eq!(piece_after(FEWEST, 400.0), FEWEST);
+        assert_eq!(piece_after(40, 22.0), 40, "neither late nor quick");
     }
 }
