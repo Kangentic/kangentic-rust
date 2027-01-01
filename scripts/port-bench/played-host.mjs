@@ -37,6 +37,7 @@ export async function startPlayedHost(executable, home, logFile) {
   });
   const tell = (what) => child.stdin.write(`${what}\n`);
   return {
+    pid: child.pid,
     tell: (what) => tell(JSON.stringify(what)),
     /** Before the page's script runs. */
     listenTo: async (page) => {

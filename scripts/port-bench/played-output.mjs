@@ -1,10 +1,10 @@
-// How fast the port's real window takes what agents print, how a key does meanwhile, and how long a running task takes
+// How fast a program's real window takes what agents print, how a key does meanwhile, and how long a running task takes
 // to open and to change to. On this computer, with no agent: the real terminal host plays them (`played-host.mjs`).
 //
 //   node scripts/port-bench/played-output.mjs --program port:<exe> --host <exe> --template <folder>
 //
-//   --program <p>      port:<exe>. Repeat it to compare
-//   --host <exe>       cargo build --release -p kangentic-pty-host --example host_replay
+//   --program <p>      port:<exe>, or electron-build with terminals of its own host that are played too. Repeat it to compare
+//   --host <exe>       for the port: cargo build --release -p kangentic-pty-host --example host_replay
 //   --template <dir>   the seeded home, as in played.mjs
 //   --rounds <n>       starts of each program, in turns (default 3)
 //   --agents <n>       busy agents in all, with the ones that are looked at, so 2 at least (default 8)
@@ -20,7 +20,7 @@ import { clickOn, installClock, waitUntilShown } from '../port-actions/press.mjs
 import { sleep } from './cdp.mjs';
 import { gesturesOn } from './gestures.mjs';
 import { format, median, summarizeFrames } from './numbers.mjs';
-import { BLOCK_COLORS, framesBetween, pageNow, startFrameLog, stopFrameLog, watchForSwap } from './page-probes.mjs';
+import { BLOCK_COLORS, framesBetween, pageNow, readWatch, startFrameLog, stopFrameLog, watchForBlock, watchForSwap } from './page-probes.mjs';
 import { inPlayedWindow, inTurns, preparePlayed } from './played-window.mjs';
 import { profilePage } from './profile.mjs';
 import { tracePage } from './trace.mjs';
@@ -111,7 +111,9 @@ function measure(opened, only) {
         await page.evaluate(lookOnceAllCame, FLOOD_MB * 1024 * 1024);
         await page.press(FLOOD);
         const { milliseconds } = await waitForSwap(60_000);
-        console.log(`    ${wayOfPieces(await page.evaluate(() => window.__played.pieces.splice(0)))}`);
+        const notes = await page.evaluate(() => window.__played.pieces.splice(0));
+        // Only the script in the port's page follows the way of a piece.
+        if (opened.program.kind === 'port') console.log(`    ${wayOfPieces(notes)}`);
         put('output, MB/s', FLOOD_MB / (milliseconds / 1000));
         const { programParts } = end();
         console.log(`    cores: ${programParts.filter(({ cores }) => cores >= 0.02).map(({ kind, cores }) => `${kind} ${cores.toFixed(2)}`).join(', ')}`);
@@ -156,14 +158,25 @@ function measure(opened, only) {
       }
     }
     if (only.includes('change')) {
-      // The second terminal shows the other color, so its picture is told from the first one's.
-      await tab(1);
-      await sleep(700);
-      await page.click(await place(screen.terminal, 'the terminal'));
-      await page.press(LETTER);
-      await sleep(300);
+      // The two terminals have to show different colors, so that the picture of one is told from the other's. The color is
+      // read, because several keys that came in one piece have swapped it only once.
+      const colorOf = async (index) => {
+        await tab(index);
+        await sleep(700);
+        await page.evaluate(watchForBlock);
+        const { color } = await page.waitFor(readWatch, null, { what: 'the color of a terminal' });
+        return color;
+      };
+      const colors = [await colorOf(0), await colorOf(1)];
+      if (colors[0] === colors[1]) {
+        await page.click(await place(screen.terminal, 'the terminal'));
+        await page.press(LETTER);
+        await sleep(300);
+        colors[1] = 1 - colors[1];
+      }
       for (let index = 0; index < TIMES; index += 1) {
-        const [to, mark] = index % 2 === 0 ? [0, 'first'] : [1, 'second'];
+        const to = index % 2;
+        const mark = ['first', 'second'][colors[to]];
         const { seen } = await timeLaunch(page, {
           event: 'pointerdown', signs: { picture: { mark, within: screen.terminal } }, press: () => tab(to),
         });
@@ -206,9 +219,9 @@ function tableOf(labels, runs) {
 }
 
 async function main() {
-  if (!options.host) throw new Error('--host names the played terminal host');
+  if (!options.host && options.program.some((name) => name.startsWith('port:'))) throw new Error('--host names the played terminal host');
   if (!(Number(options.agents) >= 2)) throw new Error('--agents takes 2 or more, because two terminals are looked at');
-  const { programs, labels, seeded, out, logFile, freshHome, clear } = await preparePlayed(options);
+  const { programs, labels, seeded, out, logFile, freshHome, clear } = await preparePlayed(options, { playsElectron: true });
   const runs = programs.map(() => []);
   await inTurns(programs, Number(options.rounds), async (at, round) => {
     console.log(`${labels[at]}, round ${round + 1}`);

@@ -97,13 +97,13 @@ function climb(opened, steps) {
       const { drags } = await timeDrags(dragged, homeLane, away);
       const row = {
         agents, times, key: median(times), key90: ninetieth(times), longestKey: Math.max(...times), dropped: droppedShare(drags),
-        longestFrame: Math.max(...drags.map((drag) => drag.longestGapMs)), cores: used.programCorePercent / 100, told, work, outsidePercent,
+        longestFrame: Math.max(...drags.map((drag) => drag.longestGapMs)), cores: used.programCorePercent / 100, megabytes: used.programBytes / 1024 / 1024, told, work, outsidePercent,
       };
       rows.push(row);
       const ways = await page.evaluate(() => window.__played.ways.splice(0));
       const origin = await page.evaluate(() => performance.timeOrigin);
       row.way = partsOfWay(keys, ways, host?.takeKeys().map((time) => time - origin));
-      console.log(`  ${agents} agents: key ${row.key.toFixed(1)}, 9 of 10 ${row.key90.toFixed(1)}, longest ${row.longestKey.toFixed(1)}, drops ${row.dropped.toFixed(1)}%, longest frame ${row.longestFrame.toFixed(1)}, ${row.cores.toFixed(2)} cores, ${told} pushes in 5 s, others used ${outsidePercent.toFixed(0)}%`);
+      console.log(`  ${agents} agents: key ${row.key.toFixed(1)}, 9 of 10 ${row.key90.toFixed(1)}, longest ${row.longestKey.toFixed(1)}, drops ${row.dropped.toFixed(1)}%, longest frame ${row.longestFrame.toFixed(1)}, ${row.cores.toFixed(2)} cores, ${row.megabytes.toFixed(0)} MB, ${told} pushes in 5 s, others used ${outsidePercent.toFixed(0)}%`);
       console.log(`    the page worked ${Object.entries(work).map(([name, spent]) => `${name} ${spent.toFixed(0)}`).join(', ')} ms a second`);
       console.log(`    ${row.way.join(', ')}`);
     }

@@ -7,10 +7,13 @@
 //   --template <dir>   a seeded home of its own. It is made there when it is not there yet
 //   --steps <list>     busy agents at each step, 0 for one quiet terminal (default 0,1,8,20,60)
 //   --rounds <n>       starts (default 5)
+//   --played           no agent starts. The terminals of Electron's own host are played (`electron-played-terminals.cjs`), as those of
+//                      the port are. The only way to run this on a computer where nothing may start an agent
 //   --out <folder>     where electron-keys.json goes (default a new temporary folder)
 //
-// The two are not the same in one thing: the port's terminals are in its real terminal host with agents that are no programs, and
-// here each is a Node program in a console. So Electron's processor row leaves the agents out, as port-bench.mjs does.
+// Without --played the two are not the same in one thing: the port's terminals are in its real terminal host with agents that are no
+// programs, and here each is a Node program in a console. So Electron's processor row leaves the agents out, as port-bench.mjs does.
+// With it Electron's own core reads the events and the status lines of the agents, and the port's page is told of them by a script.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +22,7 @@ import { sleep } from './cdp.mjs';
 import { gesturesOn } from './gestures.mjs';
 import { droppedShare, median } from './numbers.mjs';
 import { BLOCK_COLORS, installProbes, waitForBoard } from './page-probes.mjs';
+import { allowAgents, withPlayedTerminals } from './played-electron.mjs';
 import { describeProgram, homeFolders, liveDataFolders, refuseLiveFolder, startProgram } from './programs.mjs';
 import { copyHome, DRAG_LANES, seedHome } from './seed.mjs';
 import { displayRefreshRate, startWindow } from './system.mjs';
@@ -37,17 +41,10 @@ const { values: options } = parseArgs({
     template: { type: 'string' },
     steps: { type: 'string', default: '0,1,8,20,60' },
     rounds: { type: 'string', default: '5' },
+    played: { type: 'boolean', default: false },
     out: { type: 'string' },
   },
 });
-
-/** The seeded home may be from a run with fewer agents. */
-function allowAgents(home, most) {
-  const file = path.join(home, 'data', 'config.json');
-  const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
-  settings.agent.maxConcurrentSessions = Math.max(1, most);
-  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
-}
 
 async function climb(program, home, seeded, steps, logFile) {
   const refreshMs = 1000 / displayRefreshRate();
@@ -90,10 +87,10 @@ async function climb(program, home, seeded, steps, logFile) {
       const row = {
         agents, key: median(times), key90: times.toSorted((one, other) => one - other)[Math.floor(times.length * 0.9)],
         dropped: droppedShare(drags), longestFrame: Math.max(...drags.map((drag) => drag.longestGapMs)),
-        cores: used.programCorePercent / 100, outsidePercent, times,
+        cores: used.programCorePercent / 100, megabytes: used.programBytes / 1024 / 1024, agentProcesses: used.agentCount, outsidePercent, times,
       };
       rows.push(row);
-      console.log(`  ${agents} agents: key ${row.key.toFixed(1)}, 9 of 10 ${row.key90.toFixed(1)}, drops ${row.dropped.toFixed(1)}%, longest frame ${row.longestFrame.toFixed(1)}, ${row.cores.toFixed(2)} cores, others used ${outsidePercent.toFixed(0)}%`);
+      console.log(`  ${agents} agents: key ${row.key.toFixed(1)}, 9 of 10 ${row.key90.toFixed(1)}, drops ${row.dropped.toFixed(1)}%, longest frame ${row.longestFrame.toFixed(1)}, ${row.cores.toFixed(2)} cores, ${row.megabytes.toFixed(0)} MB, others used ${outsidePercent.toFixed(0)}%`);
     }
   } catch (error) {
     const shot = await page.send('Page.captureScreenshot').catch(() => null);
@@ -111,7 +108,8 @@ async function main() {
   const template = path.resolve(options.template);
   refuseLiveFolder(template, liveDataFolders());
   const steps = options.steps.split(',').map(Number);
-  const program = describeProgram('electron-build');
+  const described = describeProgram('electron-build');
+  const program = options.played ? withPlayedTerminals(described) : described;
   const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'port-electron-keys-')));
   const out = options.out ? path.resolve(options.out) : work;
   fs.mkdirSync(out, { recursive: true });
@@ -128,7 +126,7 @@ async function main() {
     console.log(`Electron, round ${round + 1}`);
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     copyHome(template, home);
-    allowAgents(home, Math.max(...steps));
+    allowAgents(home, Math.max(...steps), { isPlayed: options.played });
     rounds.push(await climb(program, home, seeded, steps, logFile));
     fs.writeFileSync(path.join(out, 'electron-keys.json'), JSON.stringify(rounds));
   }
