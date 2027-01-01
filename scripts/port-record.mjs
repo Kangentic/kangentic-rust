@@ -2,6 +2,11 @@
 //
 //   node scripts/port-record.mjs crates/<place>/fixtures/record.ts           write the recordings
 //   node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check   fail when they are out of date
+//   ... --original <folder>   read the original from a clone of the desktop repo, and not from src/ and packages/ here
+//
+// A recording made from a clone names the commit the clone was at. From then on its recorder needs a clone: by the switch, or by
+// the variable PORT_ORIGINAL, which also reaches it through scripts/port-check.mjs. A check without one says that it compared
+// nothing, and passes. Recording without one is refused, because it would bring the older answers back.
 //
 // record.ts imports the original and names one recording per function:
 //
@@ -30,11 +35,12 @@
 // be recorded even when its file also imports `fs`. A recording that touches one of them stops here,
 // even when the original swallows the error: test that part of the port against fakes instead.
 // better-sqlite3 is the exception. `new Database(':memory:')` works, over Node's own SQLite.
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import esbuild from 'esbuild';
 import { isOriginal, ORIGINAL_BUILD, originalContents } from './port-originals.mjs';
 import { standIn } from './port-record-standins.mjs';
@@ -141,11 +147,42 @@ function fail(message) {
   process.exit(1);
 }
 
-const [recordArgument, ...flags] = process.argv.slice(2);
+const { values: { check, original: cloneArgument }, positionals: [recordArgument] } = parseArgs({
+  allowPositionals: true,
+  options: { check: { type: 'boolean', default: false }, original: { type: 'string' } },
+});
 if (!recordArgument) fail('name a record.ts file');
-const check = flags.includes('--check');
 const recordFile = path.resolve(recordArgument);
 if (!fs.existsSync(recordFile)) fail(`${recordArgument} does not exist`);
+
+/** The commit that the recordings beside record.ts name, or nothing when they were made from src/ here. */
+function recordedCommit() {
+  const folder = path.dirname(recordFile);
+  return fs.readdirSync(folder).filter((name) => name.endsWith('.json'))
+    .map((name) => /^\{\n {2}"commit": "([0-9a-f]+)"/.exec(fs.readFileSync(path.join(folder, name), 'utf8'))?.[1])
+    .find(Boolean);
+}
+
+/** The commit a clone is at. Its files have to be the ones of that commit, or a recording would name the wrong one. */
+function commitOf(folder) {
+  if (!fs.existsSync(path.join(folder, 'src'))) fail(`${folder} has no src/, so it is no clone of the desktop repo`);
+  const git = (...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8' }).trim();
+  if (git('status', '--porcelain', '--', 'src', 'packages', 'tsconfig.json')) fail(`${folder} has changes that are in no commit`);
+  return git('rev-parse', 'HEAD');
+}
+
+const recordedFrom = recordedCommit();
+const clone = cloneArgument ?? (recordedFrom && process.env.PORT_ORIGINAL);
+if (recordedFrom && !clone) {
+  const how = 'Give a clone of the desktop repo at that commit, by --original <folder> or PORT_ORIGINAL.';
+  if (!check) fail(`these were recorded from commit ${recordedFrom} of the desktop repo. ${how}`);
+  console.log(`not compared: recorded from commit ${recordedFrom} of the desktop repo. ${how}`);
+  process.exit(0);
+}
+const commit = clone && commitOf(clone);
+if (check && recordedFrom && commit !== recordedFrom) fail(`recorded from commit ${recordedFrom}, and ${clone} is at ${commit}`);
+// Where the original's src/ and packages/ are. All else comes from this repo, the libraries too.
+const original = clone ? fs.realpathSync.native(clone) : root;
 
 const workFolder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'port-record-')));
 process.on('exit', () => fs.rmSync(workFolder, { recursive: true, force: true }));
@@ -157,12 +194,20 @@ const build = await esbuild.build({
   stdin: { contents: RUNNER, resolveDir: root, loader: 'js' },
   alias: { 'port-record-entry': recordFile },
   absWorkingDir: root,
-  tsconfig: path.join(root, 'tsconfig.json'),
+  tsconfig: path.join(original, 'tsconfig.json'),
+  nodePaths: [path.join(root, 'node_modules')],
   outfile: bundle,
   metafile: true,
   plugins: [{
     name: 'port-record-outside',
     setup(builder) {
+      // record.ts and its stand-ins name the original by its place in this repo, also when it is not in it any more.
+      if (original !== root) {
+        builder.onResolve({ filter: /^(\.\.?[\\/]|\/|[A-Za-z]:[\\/])/ }, ({ path: name, resolveDir, kind }) => {
+          const place = path.relative(root, path.resolve(resolveDir, name));
+          return isOriginal(place) ? builder.resolve(path.join(original, place).replaceAll('\\', '/'), { kind, resolveDir }) : undefined;
+        });
+      }
       // Vite reads `x.svg?raw` as the text of the file, and `x?worker` as a class that starts it.
       builder.onLoad({ filter: /.*/ }, ({ path: file, suffix }) => {
         if (suffix === '?raw') return { contents: fs.readFileSync(file, 'utf8'), loader: 'text' };
@@ -176,7 +221,7 @@ const build = await esbuild.build({
         { contents: `${fs.readFileSync(file, 'utf8')}\n${AS_ON_A_PAGE[path.basename(path.dirname(file))]}\n`, loader: 'js', resolveDir: path.dirname(file) }
       ));
       builder.onLoad({ filter: /\.(ts|tsx|js|mjs|cjs)$/ }, async ({ path: file }) => {
-        const name = path.relative(root, file);
+        const name = path.relative(original, file);
         if (!isOriginal(name)) return undefined;
         const standInFile = path.join(path.dirname(recordFile), 'stand-ins', path.relative('src', name));
         if (name.startsWith('src') && fs.existsSync(standInFile)) {
@@ -188,7 +233,7 @@ const build = await esbuild.build({
     },
   }],
 }).catch((error) => fail(`cannot bundle ${recordArgument}: ${error.message}`));
-const sources = Object.keys(build.metafile.inputs).map((file) => file.replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file) && !replaced.has(file)).sort();
+const sources = Object.keys(build.metafile.inputs).map((file) => path.relative(original, path.resolve(root, file)).replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file) && !replaced.has(file)).sort();
 
 // Windows works out a path like `/Users/dev` or `C:` from the current folder. So that is one folder for every checkout, also for one
 // on another drive. It is the folder of Windows, because the recordings need one on C: that is not its root.
@@ -226,7 +271,7 @@ const stale = [];
 for (const [name, cases] of Object.entries(recorded)) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) fail(`name the recording in kebab-case: ${name}`);
   if (cases.length === 0) fail(`${name} has no inputs`);
-  const text = `{\n  "sources": ${JSON.stringify(sources)},\n  "cases": [\n${cases.map((entry) => `    ${JSON.stringify(entry)}`).join(',\n')}\n  ]\n}\n`;
+  const text = `{\n${commit ? `  "commit": "${commit}",\n` : ''}  "sources": ${JSON.stringify(sources)},\n  "cases": [\n${cases.map((entry) => `    ${JSON.stringify(entry)}`).join(',\n')}\n  ]\n}\n`;
   const file = path.join(path.dirname(recordFile), `${name}.json`);
   if (!check) fs.writeFileSync(file, text);
   else if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) stale.push(path.relative(root, file));
