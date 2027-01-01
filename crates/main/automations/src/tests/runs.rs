@@ -1090,6 +1090,32 @@ fn what_the_machine_refused_goes_out_as_a_warning() {
     assert_eq!(*sent.1.lock().unwrap(), levels);
 }
 
+/// What it was told, with its tags.
+#[derive(Default)]
+struct WithoutLevels(RefCell<Vec<String>>);
+
+impl Reports for WithoutLevels {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &(dyn Error + 'static),
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    ) {
+        let told = format!("{source} {error} {tags:?} {detail_tags:?}");
+        self.0.borrow_mut().push(told);
+    }
+}
+
+#[test]
+fn a_warning_is_not_lost_on_whoever_knows_no_levels() {
+    let reports = WithoutLevels::default();
+    let (tags, details) = ([("step", "pty_grid_write")], [("try", "second")]);
+    reports.report_warning("handler_step", &*Failure::from("busy"), &tags, &details);
+    let told = r#"handler_step busy [("step", "pty_grid_write")] [("try", "second")]"#;
+    assert_eq!(*reports.0.borrow(), [told]);
+}
+
 /// The titles are those of `automation-runner-report-behavior.test.ts`: only a defect is sent, and once.
 #[test]
 fn only_a_defect_is_reported_and_without_its_text() {

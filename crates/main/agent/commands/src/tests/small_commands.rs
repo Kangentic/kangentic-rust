@@ -128,6 +128,35 @@ fn artifacts_that_cannot_be_listed_fail_the_question_whether_a_task_may_move() {
     );
 }
 
+/// The artifacts would stay behind, so the user is not even asked. Their folder counts, because the list in the row
+/// can be older.
+#[test]
+fn a_task_whose_row_knows_nothing_of_its_artifacts_is_not_offered_for_a_move() {
+    let world = state(json!({
+        "rows": { "a": [
+            task_row("t1", 1),
+            "CREATE TRIGGER old AFTER UPDATE OF local_artifacts ON tasks
+             BEGIN UPDATE tasks SET local_artifacts = '[]' WHERE id = NEW.id; END",
+        ] },
+        "caller": { "callerTaskId": "t1", "callerSessionId": "s1-session" },
+        "disk": { "/src/plan/a.html": "<h1>One</h1>" },
+    }));
+    let save = json!({ "path": "/src/plan/a.html", "name": "Card links review" });
+    let told = answers_in(
+        world,
+        &[
+            ("artifact_save", save),
+            ("local_artifacts_move_refusal", json!({ "taskId": "t1" })),
+            ("describe_project_move", json!({ "taskId": "t1" })),
+        ],
+    );
+    assert!(
+        told[1].to_string().contains("has local artifacts"),
+        "{told:?}"
+    );
+    assert_eq!(told[2], json!({ "error": told[1] }), "{told:?}");
+}
+
 #[test]
 fn a_task_without_a_conversation_says_no_more_than_that() {
     let told = answers(&[
