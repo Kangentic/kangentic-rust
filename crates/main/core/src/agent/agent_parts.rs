@@ -20,12 +20,12 @@ use kangentic_ipc_handlers::browser::PaneSessions;
 use kangentic_ipc_handlers::sessions::auto_spawn_reconcile::{TaskStarts, TypedMessages};
 use kangentic_ipc_handlers::sessions::session_metrics::{MeteredSessions, TranscriptAgents};
 use kangentic_ipc_handlers::sessions::session_reconcile::Resumes;
-use kangentic_ipc_helpers::app::{Agents, ColumnSlots, Sessions};
-use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
+use kangentic_ipc_lifecycle::app::{Agents, ColumnSlots, Sessions};
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
     DesignAgentEnds, TaskSessions, TerminalStops,
 };
-use kangentic_ipc_helpers::messages::owed_message_delivery::BackgroundMessages;
-use kangentic_ipc_helpers::tasks::task_windows::TaskBrowsers;
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::BackgroundMessages;
+use kangentic_ipc_lifecycle::tasks::task_windows::TaskBrowsers;
 use kangentic_ipc_session_handlers::task_parts::TaskAgents;
 use kangentic_ipc_session_handlers::usage_stats::LiveUsage;
 use kangentic_ipc_task_handlers::leftover_processes::ReportedProcesses;

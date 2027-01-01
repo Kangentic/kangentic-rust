@@ -2,10 +2,10 @@
 
 use kangentic_db_repositories::NewAttachment;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
-use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::tasks::task_write_announce::TaskBoardChange;
-use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
+use kangentic_ipc_lifecycle::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_lifecycle::tasks::task_write_announce::TaskBoardChange;
+use kangentic_ipc_lifecycle::worktrees::task_git::SharedTask;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

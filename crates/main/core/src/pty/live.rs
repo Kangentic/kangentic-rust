@@ -16,7 +16,7 @@ use kangentic_i18n::language;
 use kangentic_ipc_handlers::browser::captures::Captures;
 use kangentic_ipc_handlers::sessions::session_metrics::{TranscriptAgents, TranscriptReads};
 use kangentic_ipc_handlers::sessions::sessions_in_app::AppSessionManager;
-use kangentic_ipc_helpers::messages::owed_message_delivery::{
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::{
     BackgroundMessages, MessagesInBackground,
 };
 use kangentic_ipc_session_handlers::app_thread::app_thread;

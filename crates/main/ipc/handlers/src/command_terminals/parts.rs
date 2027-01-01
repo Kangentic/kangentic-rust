@@ -10,20 +10,20 @@ use kangentic_agent_launch::launch::ShimLauncher;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_i18n::Locale;
-use kangentic_ipc_helpers::agents::spawn_failure::LaunchReports;
-use kangentic_ipc_helpers::app::{ServiceAgent, ToolServer};
-use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::{
+use kangentic_ipc_lifecycle::agents::spawn_failure::LaunchReports;
+use kangentic_ipc_lifecycle::app::{ServiceAgent, ToolServer};
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_background_session::{
     BackgroundStops, EndedCommandTerminals,
 };
-use kangentic_ipc_helpers::command_terminals::command_terminal_browser::CommandTerminalBrowserCleanup;
-use kangentic_ipc_helpers::command_terminals::command_terminal_history::CommandTerminalHistory;
-use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_browser::CommandTerminalBrowserCleanup;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_history::CommandTerminalHistory;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftovers, ReapReportHold,
 };
-use kangentic_ipc_helpers::command_terminals::remote_command_terminals::{
+use kangentic_ipc_lifecycle::command_terminals::remote_command_terminals::{
     RemoteCommandTerminals, TerminalSessions,
 };
-use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
+use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_pty_host::protocol::RemoteLinkState;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;

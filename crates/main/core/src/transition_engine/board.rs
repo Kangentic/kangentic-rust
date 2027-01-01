@@ -30,15 +30,17 @@ use kangentic_ipc_handlers::tasks::git_stats_capture::{GitStatsCapture, GitStats
 use kangentic_ipc_handlers::tasks::strategy_propagation::StrategyPropagation;
 use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_ipc_handlers::tasks::task_runtime_override::TaskSettings;
-use kangentic_ipc_helpers::agents::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_helpers::cleanup::leftover_process_reports::{
+use kangentic_ipc_lifecycle::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_lifecycle::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
-use kangentic_ipc_helpers::cleanup::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
-use kangentic_ipc_helpers::cleanup::task_delete::TaskDeletion;
-use kangentic_ipc_helpers::files::open_path::PathOpener;
-use kangentic_ipc_helpers::tasks::task_windows::TaskWindows;
-use kangentic_ipc_helpers::worktrees::task_git::TaskGit;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::{
+    AccountStops, DoneRemovalRetries, TaskCleanup,
+};
+use kangentic_ipc_lifecycle::cleanup::task_delete::TaskDeletion;
+use kangentic_ipc_lifecycle::files::open_path::PathOpener;
+use kangentic_ipc_lifecycle::tasks::task_windows::TaskWindows;
+use kangentic_ipc_lifecycle::worktrees::task_git::TaskGit;
 use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_transition_engine::sessions::session_disk::SessionDisk;

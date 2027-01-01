@@ -29,7 +29,7 @@ use kangentic_devtools_screens::mcp::{
     FindWorktrees, PreviewToolParts, register_devtools_mcp_tools,
 };
 use kangentic_diagnostics::memory::process_list::parent_of_the_core;
-use kangentic_ipc_helpers::cleanup::task_cleanup::outside::WorktreePreviews;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::WorktreePreviews;
 use kangentic_run_guard::RunGuard;
 use kangentic_workflows::app::Projects as _;
 

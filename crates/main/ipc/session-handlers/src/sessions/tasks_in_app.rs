@@ -282,7 +282,7 @@ mod tests {
 
     use futures_util::FutureExt as _;
     use kangentic_agent_common::shared::abort_utils::AbortError;
-    use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
+    use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
     use kangentic_ipc_task_handlers::sessions::session_resume::ResumeWithoutStart;
     use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
     use kangentic_shared_types::{LaunchStartPath, Task};
@@ -306,7 +306,7 @@ mod tests {
         assert!(matches!(options.start_path, Some(LaunchStartPath::Board)));
         assert!(options.on_accepted.is_none() && options.plain.is_none());
 
-        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../helpers");
+        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../lifecycle");
         let task: Task = kangentic_port_fixtures::load(recorded, "running-work")[0].argument(0);
         let on_nothing_started = options.on_nothing_started.unwrap();
         on_nothing_started(ResumeWithoutStart::StartFailed).unwrap();

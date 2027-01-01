@@ -42,15 +42,15 @@ use kangentic_git_core::Git;
 use kangentic_git_core::process::spawn_with_abort::{SpawnTarget, SpawnWithAbortOptions};
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::sessions::reported_starts::ReportedStarts;
-use kangentic_ipc_helpers::agents::agent_spawn::{
+use kangentic_ipc_lifecycle::agents::agent_spawn::{
     AgentSpawns, AppStarts, AutoSpawns, ProjectEngines, ProjectVerifiers, StartServices,
 };
-use kangentic_ipc_helpers::agents::spawn_failure::{self, LaunchReports};
-use kangentic_ipc_helpers::app::{Agents as _, BackgroundStop, BackgroundStopper};
-use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::messages::owed_message_delivery::OwedMessages;
-use kangentic_ipc_helpers::tasks::task_windows::SessionBrowsers;
-use kangentic_ipc_helpers::worktrees::task_git::TaskGit;
+use kangentic_ipc_lifecycle::agents::spawn_failure::{self, LaunchReports};
+use kangentic_ipc_lifecycle::app::{Agents as _, BackgroundStop, BackgroundStopper};
+use kangentic_ipc_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::OwedMessages;
+use kangentic_ipc_lifecycle::tasks::task_windows::SessionBrowsers;
+use kangentic_ipc_lifecycle::worktrees::task_git::TaskGit;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::AgentStartRefusedError;
 use kangentic_pty_output::process_tag::reap::TaskProbe;
 use kangentic_pty_sessions::manager::{SessionManager, StartError, TaskOfReap};

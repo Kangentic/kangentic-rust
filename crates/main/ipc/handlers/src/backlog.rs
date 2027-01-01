@@ -25,9 +25,9 @@ use kangentic_db_repositories::{
     RepositoryError, SwimlaneRepository, TaskRepository,
 };
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::app::TaskLocks;
-use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::tasks::task_write_announce::{TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_ipc_lifecycle::app::TaskLocks;
+use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_lifecycle::tasks::task_write_announce::{TaskBoardChange, TaskWriteAnnouncer};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{
     BacklogAttachment, BacklogAttachmentsAddInput, BacklogTask, BacklogTaskCreateInput,

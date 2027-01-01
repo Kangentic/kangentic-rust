@@ -7,7 +7,7 @@ sources:
   - resource: crates/main/remote/hosts/src/hosting/remote_host_service.rs
   - resource: crates/main/remote/hosts/src/ssh/ssh_host_admin.rs
   - resource: crates/main/remote/hosts/src/ssh/ssh_config_hosts.rs
-  - resource: crates/main/ipc/helpers/src/projects/hide_project.rs
+  - resource: crates/main/ipc/lifecycle/src/projects/hide_project.rs
   - resource: crates/main/workflows/src/service/project_removal.rs
   - resource: crates/main/remote/hosts/src/ssh/ssh_setup.rs
   - resource: crates/main/remote/hosts/src/hosting/host_status.rs
@@ -46,7 +46,7 @@ sources:
   - resource: crates/main/remote/hosts/src/hosting/program_update.rs
   - resource: crates/main/remote/hosts/src/hosting/program_update_scripts.rs
   - resource: crates/main/remote/hosts/src/hosting/remote_hosting.rs
-  - resource: crates/main/ipc/helpers/src/agents/program_update_sessions.rs
+  - resource: crates/main/ipc/lifecycle/src/agents/program_update_sessions.rs
   - resource: crates/main/pty/sessions/src/typing/safe_point.rs
   - resource: crates/main/git/core/src/diff/diff_watcher.rs
   - resource: crates/main/agent/launch/src/launch/remote_files.rs

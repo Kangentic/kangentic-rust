@@ -1,12 +1,12 @@
-//! What this crate asks of the rest of the app. What `kangentic-ipc-helpers` and the crates below it already ask
+//! What this crate asks of the rest of the app. What `kangentic-ipc-lifecycle` and the crates below it already ask
 //! of the same parts is taken from there, so this is the one place that names it.
 
-pub use kangentic_ipc_helpers::app::{
+pub use kangentic_ipc_lifecycle::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports,
     SessionPathContext, Sessions, TaskLocks,
 };
-pub use kangentic_ipc_helpers::projects::project_repos::{ProjectContext, ProjectRepos, Repos};
-pub use kangentic_ipc_helpers::tasks::task_write_announce::{
+pub use kangentic_ipc_lifecycle::projects::project_repos::{ProjectContext, ProjectRepos, Repos};
+pub use kangentic_ipc_lifecycle::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_workflows::WorkflowError;

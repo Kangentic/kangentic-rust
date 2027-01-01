@@ -45,9 +45,9 @@ sources:
   - resource: crates/main/ipc/handlers/src/browser.rs
   - resource: crates/main/ipc/handlers/src/browser/capture.rs
   - resource: crates/main/ipc/handlers/src/browser/browser_payload.rs
-  - resource: crates/main/ipc/helpers/src/files/session_captures.rs
-  - resource: crates/main/ipc/helpers/src/messages/paste_error_message.rs
-  - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_browser.rs
+  - resource: crates/main/ipc/lifecycle/src/files/session_captures.rs
+  - resource: crates/main/ipc/lifecycle/src/messages/paste_error_message.rs
+  - resource: crates/main/ipc/lifecycle/src/command_terminals/command_terminal_browser.rs
   - resource: crates/main/pty/sessions/src/typing/paste_engine.rs
   - resource: crates/main/pty/lifecycle/src/terminal_submit.rs
   - resource: crates/main/pty/lifecycle/src/write_queue.rs

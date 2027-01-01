@@ -60,7 +60,7 @@ use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMe
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::worktrees::{DirectoryMoves, Worktrees};
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_helpers::files::clipboard_image::PastedImages;
+use kangentic_ipc_lifecycle::files::clipboard_image::PastedImages;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_ipc_task_handlers::app::{PageEvent, RaisedWindow};
 use kangentic_ipc_task_handlers::local_artifacts::{

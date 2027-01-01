@@ -58,7 +58,7 @@ use kangentic_ipc_handlers::browser::{
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_handlers::register_all::messages::browser;
 use kangentic_ipc_handlers::tasks::task_detail_ownership::TaskDetails;
-use kangentic_ipc_helpers::tasks::task_windows::SessionBrowsers;
+use kangentic_ipc_lifecycle::tasks::task_windows::SessionBrowsers;
 use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_startup::windows::{
     agent_input_sender, is_embedded_browser_permission_allowed, viewport_override_sender,

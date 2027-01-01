@@ -32,22 +32,22 @@ use kangentic_ipc_handlers::command_terminals::CommandTerminals;
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_handlers::sessions::sessions_in_app::AppTaskSessions;
-use kangentic_ipc_helpers::agents::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_helpers::app::{Failure, FixedTags, OpenProject as _};
-use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::messages::owed_message_delivery::OwedMessages;
-use kangentic_ipc_helpers::projects::hide_project::{HideProject, ProjectWork};
-use kangentic_ipc_helpers::projects::project_create::{
+use kangentic_ipc_lifecycle::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_lifecycle::app::{Failure, FixedTags, OpenProject as _};
+use kangentic_ipc_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::OwedMessages;
+use kangentic_ipc_lifecycle::projects::hide_project::{HideProject, ProjectWork};
+use kangentic_ipc_lifecycle::projects::project_create::{
     InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, RemoteProjects,
     UsageCounts,
 };
-use kangentic_ipc_helpers::projects::project_entry_search::{
+use kangentic_ipc_lifecycle::projects::project_entry_search::{
     DiskFolders, EntrySearchParts, OffMainGit, ProjectEntrySearch,
 };
-use kangentic_ipc_helpers::projects::project_folder_removal::{
+use kangentic_ipc_lifecycle::projects::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, SentReports, WorktreeFolders,
 };
-use kangentic_ipc_helpers::worktrees::spare_worktrees::SpareSweeps;
+use kangentic_ipc_lifecycle::worktrees::spare_worktrees::SpareSweeps;
 use kangentic_ipc_session_handlers::ssh_hosts::{AppHostedProjects, HostProjects};
 use kangentic_ipc_task_handlers::app::MainThread;
 use kangentic_ipc_task_handlers::projects::directory_move::{DirectoryMover, FolderRenames};

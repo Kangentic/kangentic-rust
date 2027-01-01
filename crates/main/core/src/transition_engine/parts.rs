@@ -27,7 +27,7 @@ use kangentic_ipc_handlers::register_all::messages::{
 use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
 use kangentic_ipc_handlers::register_all::{AppParts, Step, start_all};
 use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
-use kangentic_ipc_helpers::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_ipc_session_handlers::shell_pane::ShellPaneMessages;
 use kangentic_ipc_session_handlers::system::settings::WantedMobileBridge;
 use kangentic_ipc_task_handlers::app::PageEvent;

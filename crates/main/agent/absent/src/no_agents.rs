@@ -14,14 +14,14 @@ use kangentic_ipc_handlers::sessions::session_metrics::{
     MeteredSessions, TranscriptAgents, TranscriptReads,
 };
 use kangentic_ipc_handlers::sessions::session_reconcile::{ResumeRequest, Resumes};
-use kangentic_ipc_helpers::app as services;
-use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
+use kangentic_ipc_lifecycle::app as services;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
     DesignAgentEnds, ReapRequest, TaskSessions, TerminalStops,
 };
-use kangentic_ipc_helpers::messages::owed_message_delivery::{
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::{
     BackgroundMessages, OnMessageOutcome,
 };
-use kangentic_ipc_helpers::tasks::task_windows::TaskBrowsers;
+use kangentic_ipc_lifecycle::tasks::task_windows::TaskBrowsers;
 use kangentic_ipc_session_handlers::task_parts::TaskAgents;
 use kangentic_ipc_session_handlers::usage_stats::LiveUsage;
 use kangentic_ipc_task_handlers::app::SessionManager;

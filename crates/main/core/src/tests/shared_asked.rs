@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use kangentic_automations::FailureWindow as _;
-use kangentic_ipc_helpers::app::MainWindow as _;
+use kangentic_ipc_lifecycle::app::MainWindow as _;
 use kangentic_ipc_session_handlers::transcription::DictationText;
 use kangentic_ipc_task_handlers::monitor::MonitorPushes as _;
 use kangentic_ipc_task_handlers::projects::ProjectWindow as _;

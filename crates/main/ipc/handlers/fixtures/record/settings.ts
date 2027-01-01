@@ -11,8 +11,8 @@ import { withTaskLock } from '../../../../../../src/main/ipc/task-lifecycle-lock
 import * as override from '../../../../../../src/main/ipc/handlers/task-runtime-override';
 import type { SpawnPhase } from '../../../../../../src/main/transition-engine/spawn-progress';
 import type { BoardProfile, Session, Swimlane, Task } from '../../../../../../src/shared/types';
-import { session } from '../../../helpers/fixtures/record/small';
-import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { session } from '../../../lifecycle/fixtures/record/small';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { CODE_REVIEW, DONE, EXECUTING, PLANNING, session as sessionRow, task as taskRow, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { lane, task } from '../../../../transition-engine/engine/fixtures/recordings/rows';

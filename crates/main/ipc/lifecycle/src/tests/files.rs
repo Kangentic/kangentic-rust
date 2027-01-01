@@ -1,4 +1,4 @@
-//! What the helpers do with files. The recorder has no clipboard and no temp folder, so those cases come from
+//! What this crate does with files. The recorder has no clipboard and no temp folder, so those cases come from
 //! `tests/unit/clipboard-image.test.ts`.
 
 use std::cell::RefCell;

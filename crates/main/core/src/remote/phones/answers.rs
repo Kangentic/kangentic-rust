@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_lifecycle::app::Failure;
 use kangentic_ipc_task_handlers::mobile_bridge as messages;
 use kangentic_mobile_bridge::roster_store::RosterError;
 use kangentic_mobile_bridge::service::{GrantError, MobileBridge};

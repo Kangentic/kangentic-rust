@@ -30,7 +30,7 @@ use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;
 use kangentic_artifacts::service::RefreshedIndex;
 use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
-use kangentic_ipc_helpers::files::clipboard_image::{Clipboard, ClipboardEntry, Picture};
+use kangentic_ipc_lifecycle::files::clipboard_image::{Clipboard, ClipboardEntry, Picture};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
     ArtifactImportProgress, ArtifactPublishing as PublishingNow, ArtifactSendResult, LocalArtifact,

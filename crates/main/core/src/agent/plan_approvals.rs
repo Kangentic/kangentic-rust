@@ -29,8 +29,8 @@ use kangentic_startup::files::{JsonFiles, OpenReads, WriteOptions};
 
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_ipc_helpers::agents::plan_exit_target::plan_exit_target_for;
-use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_lifecycle::agents::plan_exit_target::plan_exit_target_for;
+use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;

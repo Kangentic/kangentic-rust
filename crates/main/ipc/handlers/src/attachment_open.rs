@@ -7,7 +7,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_db_repositories::attachment_disk_name;
 
-use kangentic_ipc_helpers::files::open_path::PathOpener;
+use kangentic_ipc_lifecycle::files::open_path::PathOpener;
 
 /// `OpenableAttachment`
 #[derive(Debug, Clone, Copy)]

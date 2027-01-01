@@ -7,7 +7,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
-use kangentic_ipc_helpers::files::clipboard_image::{
+use kangentic_ipc_lifecycle::files::clipboard_image::{
     Clipboard, PastedImages, read_clipboard_image,
 };
 use serde_json::Value;

@@ -25,7 +25,7 @@ mod small;
 mod tasks;
 mod wiring;
 #[expect(dead_code, reason = "other crates use more of it")]
-#[path = "../../helpers/src/tests/world.rs"]
+#[path = "../../lifecycle/src/tests/world.rs"]
 mod world;
 
 use kangentic_port_fixtures::Case;

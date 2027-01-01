@@ -13,9 +13,9 @@ use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_git_worktrees::removal::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions,
 };
-use kangentic_ipc_helpers::projects::project_folder_removal::ProjectFolderRemoval;
-use kangentic_ipc_helpers::projects::project_list_changed::notify_project_list_changed;
-use kangentic_ipc_helpers::projects::project_setup::remove_local_ignores;
+use kangentic_ipc_lifecycle::projects::project_folder_removal::ProjectFolderRemoval;
+use kangentic_ipc_lifecycle::projects::project_list_changed::notify_project_list_changed;
+use kangentic_ipc_lifecycle::projects::project_setup::remove_local_ignores;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::{Project, ProjectDeleteResult, ProjectFolderLeft, Task};

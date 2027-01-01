@@ -25,9 +25,9 @@ use kangentic_automations::turn_end::{self, TypedMessages};
 use kangentic_automations::{AbortListener, AbortSignal};
 use kangentic_database::SystemStamps;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_ipc_helpers::messages::exit_message_delivery::ExitMessages;
-use kangentic_ipc_helpers::messages::owed_message_delivery::sent_report;
-use kangentic_ipc_helpers::messages::paste_error_message::{
+use kangentic_ipc_lifecycle::messages::exit_message_delivery::ExitMessages;
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::sent_report;
+use kangentic_ipc_lifecycle::messages::paste_error_message::{
     self as sender_words, translate_paste_submit_error,
 };
 use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;

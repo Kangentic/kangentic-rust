@@ -2,8 +2,8 @@
 
 use kangentic_db_repositories::{ExternalOrigin, NewAttachment};
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::projects::project_repos::Repos;
-use kangentic_ipc_helpers::tasks::task_write_announce::{SenderPage, TaskBoardChange};
+use kangentic_ipc_lifecycle::projects::project_repos::Repos;
+use kangentic_ipc_lifecycle::tasks::task_write_announce::{SenderPage, TaskBoardChange};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{BacklogDemoteInput, BacklogTask, Task};

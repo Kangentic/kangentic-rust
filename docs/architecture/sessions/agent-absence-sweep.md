@@ -17,7 +17,7 @@ sources:
   - resource: crates/main/pty/output/src/buffer/manager.rs
     title: own_output_start
   - resource: crates/main/ipc/session-handlers/src/sessions/failed_launch.rs
-  - resource: crates/main/ipc/helpers/src/agents/resume_miss.rs
+  - resource: crates/main/ipc/lifecycle/src/agents/resume_miss.rs
   - resource: crates/main/pty/host/src/processes/dead_root_orphans.rs
   - resource: crates/main/pty/host/src/system_terminals/conpty.rs
   - resource: scripts/probe-claude-exit-paths.js
@@ -649,7 +649,7 @@ enters no alt screen and fires no SessionStart hook. That is what this sweep rep
 undelivered (DESKTOP-2E).
 
 So `classify_launch_output` reads the CLI's own words for a resuming launch (`names_missing_conversation` of the
-adapter, class `conversation_missing`), and `crates/main/ipc/helpers/src/agents/resume_miss.rs` marks that record once
+adapter, class `conversation_missing`), and `crates/main/ipc/lifecycle/src/agents/resume_miss.rs` marks that record once
 the pause lands. It needs no mark on any earlier record, which is what makes it work for rows 0.54.0 paused. The
 rest is the path above: `assess_resume_conversation_with_evidence` answers never started and the retry starts fresh. The
 prompt is on the oldest record of the lineage, the fresh launch, so `owed_prompt_of` reads it from there. A
@@ -679,7 +679,7 @@ Three things keep this safe:
   pause is accepted. It waits for that read itself, and it takes the task lock.
 - **A newer record judges itself.** A person's start in that gap makes one, and the mark is skipped.
 
-`marks_a_resume_that_found_no_conversation` (`crates/main/ipc/helpers/src/tests/hosts.rs`) holds the mark, and
+`marks_a_resume_that_found_no_conversation` (`crates/main/ipc/lifecycle/src/tests/hosts.rs`) holds the mark, and
 `tries_a_failed_launch_once_more` (`crates/main/ipc/session-handlers/src/tests/sessions.rs`) the pause, the
 retry and the notice.
 

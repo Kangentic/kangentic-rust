@@ -12,10 +12,10 @@ use kangentic_git_worktrees::removal::project_ownership::{
     DatabaseFailure, OwnerDatabase, ProjectDatabase,
 };
 use kangentic_ipc_handlers::board::ProfilesOfBoardFiles;
-use kangentic_ipc_helpers::agents::spawn_failure::LaunchReports;
-use kangentic_ipc_helpers::worktrees::spare_worktrees::SpareHooks;
-use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
-use kangentic_ipc_helpers::worktrees::task_git::{Spares, TaskGit};
+use kangentic_ipc_lifecycle::agents::spawn_failure::LaunchReports;
+use kangentic_ipc_lifecycle::worktrees::spare_worktrees::SpareHooks;
+use kangentic_ipc_lifecycle::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_lifecycle::worktrees::task_git::{Spares, TaskGit};
 use kangentic_ipc_session_handlers::task_archive::TaskArchiveMessages;
 use kangentic_ipc_session_handlers::task_branch::TaskBranchMessages;
 use kangentic_ipc_session_handlers::task_crud::TaskCrudMessages;

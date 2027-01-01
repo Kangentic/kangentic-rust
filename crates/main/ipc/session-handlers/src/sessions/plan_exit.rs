@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use kangentic_database::is_busy;
-use kangentic_ipc_helpers::agents::plan_exit_target::plan_exit_target_for;
+use kangentic_ipc_lifecycle::agents::plan_exit_target::plan_exit_target_for;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 
 use super::AppSessions;

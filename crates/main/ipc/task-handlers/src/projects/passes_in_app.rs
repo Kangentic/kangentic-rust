@@ -18,14 +18,14 @@ use kangentic_git_worktrees::create::spare_worktree::SpareProjectHooks;
 use kangentic_git_worktrees::removal::project_ownership::{
     DatabaseFailure, OwnerDatabase, ProjectDatabase, ProjectStanding, VerifiedOwnership,
 };
-use kangentic_ipc_helpers::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns};
-use kangentic_ipc_helpers::cleanup::reap_verdict::reap_verdict_of;
-use kangentic_ipc_helpers::cleanup::session_folders::remove_session_folders;
-use kangentic_ipc_helpers::cleanup::task_cleanup::ReapOptions;
-use kangentic_ipc_helpers::cleanup::task_cleanup::TaskCleanup;
-use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{ReapCaller, ReapRequest};
-use kangentic_ipc_helpers::command_terminals::remote_command_terminals::RemoteCommandTerminals;
-use kangentic_ipc_helpers::worktrees::spare_worktrees::{SpareHooks, SpareSweeps};
+use kangentic_ipc_lifecycle::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns};
+use kangentic_ipc_lifecycle::cleanup::reap_verdict::reap_verdict_of;
+use kangentic_ipc_lifecycle::cleanup::session_folders::remove_session_folders;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::ReapOptions;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::TaskCleanup;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{ReapCaller, ReapRequest};
+use kangentic_ipc_lifecycle::command_terminals::remote_command_terminals::RemoteCommandTerminals;
+use kangentic_ipc_lifecycle::worktrees::spare_worktrees::{SpareHooks, SpareSweeps};
 use kangentic_pr::identity::holds_pr_identity;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_retrieval_index::worker::retrieval_client::RetrievalClient;

@@ -7,8 +7,8 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
-use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::files::open_path::{PathOpener, SystemShell};
+use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_lifecycle::files::open_path::{PathOpener, SystemShell};
 use serde_json::{Value, json};
 
 use crate::attachment_open::{AttachmentPlace, OpenableAttachment, open_attachment_file};

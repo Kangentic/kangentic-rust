@@ -42,7 +42,7 @@ use kangentic_artifacts::service::RefreshedIndex;
 use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use kangentic_ipc_helpers::files::clipboard_image::Clipboard;
+use kangentic_ipc_lifecycle::files::clipboard_image::Clipboard;
 use kangentic_shared_content::artifacts::local_artifacts::{
     clean_artifact_name, is_artifact_task_id, is_local_artifact_id, link_key, never_copied,
 };

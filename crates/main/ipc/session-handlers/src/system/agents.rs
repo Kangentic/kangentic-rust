@@ -21,7 +21,7 @@ use kangentic_analytics::analytics::handled_report::{
 use kangentic_automations::app::ErrorFacts;
 use kangentic_automations::{AutomationAgent, AutomationAgentJob, NamingCall};
 use kangentic_i18n::t;
-use kangentic_ipc_helpers::automations::automation_agent_deps::automation_agent_config;
+use kangentic_ipc_lifecycle::automations::automation_agent_deps::automation_agent_config;
 use kangentic_remote_hosts::hosting::remote_hosting::RemoteHosting;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

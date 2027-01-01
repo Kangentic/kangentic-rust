@@ -20,25 +20,27 @@ use kangentic_db_repositories::{FailureLog, LocalAttachmentFiles, SoftAccess};
 use kangentic_git_core::worktree::worktree_head::WorktreeHead;
 use kangentic_git_worktrees::git::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner};
 use kangentic_git_worktrees::removal::worktree_removal::WorktreeRemovalProfile;
-use kangentic_ipc_helpers::app::{
+use kangentic_ipc_lifecycle::app::{
     Agents, AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, ServiceAgent,
     SessionPathContext, Sessions, TaskLock, TaskLocks,
 };
-use kangentic_ipc_helpers::cleanup::leftover_process_reports::{
+use kangentic_ipc_lifecycle::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
-use kangentic_ipc_helpers::cleanup::session_folders::FolderRemoval;
-use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
+use kangentic_ipc_lifecycle::cleanup::session_folders::FolderRemoval;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
     ChurnReads, DesignAgentEnds, DraftRemoval, ReapRequest, RemovableWorktrees, TaskSessions,
     TerminalStops, WorktreeRemover,
 };
-use kangentic_ipc_helpers::cleanup::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
-use kangentic_ipc_helpers::cleanup::task_delete::{
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::{
+    AccountStops, DoneRemovalRetries, TaskCleanup,
+};
+use kangentic_ipc_lifecycle::cleanup::task_delete::{
     AskedTaskIds, TaskArtifacts, TaskDeletion, WorkflowNews,
 };
-use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
-use kangentic_ipc_helpers::worktrees::task_git::outside::{Held, Work};
+use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_lifecycle::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_lifecycle::worktrees::task_git::outside::{Held, Work};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
@@ -356,7 +358,7 @@ impl TaskLocks for Far {
     }
 }
 
-impl kangentic_ipc_helpers::app::Reports for FarReports {
+impl kangentic_ipc_lifecycle::app::Reports for FarReports {
     fn report(
         &self,
         source: &'static str,

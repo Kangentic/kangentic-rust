@@ -27,7 +27,7 @@ use kangentic_git_worktrees::state::task_changes::{
 use kangentic_git_worktrees::worktree_manager::{
     CreationOptions, EnsureWorktreeResult, WorktreeGitConfig,
 };
-use kangentic_ipc_helpers::tasks::task_write_announce::BoardEvents;
+use kangentic_ipc_lifecycle::tasks::task_write_announce::BoardEvents;
 use kangentic_pr::git_actions::action_target::{GitActionError, ResolvedGitTarget};
 use kangentic_shared_types::{
     AppConfig, GitActionResult, GitActionTarget, GitBlameInput, GitBlameResult,

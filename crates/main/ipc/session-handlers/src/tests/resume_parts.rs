@@ -12,9 +12,9 @@ use kangentic_automations::turn_end::RecapTurns;
 use kangentic_automations::turn_end::turn_app::InjectionVerifiers;
 use kangentic_automations::{AbortSignal, CheckConditions};
 use kangentic_db_repositories::OwedMessage;
-use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::messages::owed_message_delivery::OwedDelivery;
+use kangentic_ipc_lifecycle::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::OwedDelivery;
 use kangentic_ipc_task_handlers::app::TaskSessions;
 use kangentic_ipc_task_handlers::sessions::launches::{
     AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject,

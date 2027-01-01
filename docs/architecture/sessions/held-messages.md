@@ -11,9 +11,9 @@ sources:
   - resource: crates/main/automations/src/held_messages/send_target.rs
     title: whether a person's message is pasted or held for a starting agent
   - resource: crates/main/db/repositories/src/sent_session_messages.rs
-  - resource: crates/main/ipc/helpers/src/agents/agent_spawn/opening.rs
+  - resource: crates/main/ipc/lifecycle/src/agents/agent_spawn/opening.rs
     title: a start folds held messages into the opening message
-  - resource: crates/main/ipc/helpers/src/agents/idle_restart.rs
+  - resource: crates/main/ipc/lifecycle/src/agents/idle_restart.rs
     title: an idle settings restart keeps what waits on a return recap
   - resource: crates/main/ipc/task-handlers/src/sessions/session_resume.rs
   - resource: crates/main/agent/mcp-http/src/tools/steering_tools.rs
@@ -27,7 +27,7 @@ sources:
   - resource: crates/main/transition-engine/engine/src/resume/resume_prompt_delivery.rs
   - resource: crates/main/ipc/task-handlers/src/task_move/commit.rs
     title: a move to Done or To Do clears held messages
-  - resource: crates/main/ipc/helpers/src/messages/exit_message_carry.rs
+  - resource: crates/main/ipc/lifecycle/src/messages/exit_message_carry.rs
     title: an exit message held for a restarted agent's resume
   - resource: crates/main/automations/src/held_messages/edit_note.rs
     title: a note about another agent's edit, held for a task's paused agent
@@ -105,7 +105,7 @@ producers call it.
   the model or effort, crosses the plan boundary, or finds its column full, suspends the live
   session and resumes the same conversation. The exit row's message is not typed into the session
   the suspend would cut off. The exit hook keeps it back, and once the session is suspended,
-  `CarriedExitMessages::hold` (`crates/main/ipc/helpers/src/messages/exit_message_carry.rs`) holds it, so the
+  `CarriedExitMessages::hold` (`crates/main/ipc/lifecycle/src/messages/exit_message_carry.rs`) holds it, so the
   resume's `AgentSpawns::spawn` claims it into its opening message. It is held only after the
   suspend, because a hold while the session is live would paste the message into it once its turn
   settles. The run reads "Held: ... the message goes in its resume prompt.", and a hold that fails

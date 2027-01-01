@@ -9,9 +9,9 @@ use kangentic_agent_mcp_http::request::register_project::RegistrationHosts;
 use kangentic_boards_import_script::{self as scripts, HostCommands, HostFolder, ScriptHosts};
 use kangentic_boards_shared::error::BoardError;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::command_terminals::remote_command_terminals::TerminalHosts;
-use kangentic_ipc_helpers::projects::project_create::RemoteProjects;
+use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_lifecycle::command_terminals::remote_command_terminals::TerminalHosts;
+use kangentic_ipc_lifecycle::projects::project_create::RemoteProjects;
 use kangentic_remote_hosts::error::HostError;
 use kangentic_remote_hosts::sessions::remote_launch::{LaunchAgent, RemoteLaunch};
 use kangentic_remote_link::protocol::messages::{

@@ -9,10 +9,12 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_automations::turn_end::WaitedMessage;
 use kangentic_automations::turn_end::turn_app::AgentMessage;
 use kangentic_automations::{Call, MessageDelivery, WithRuns, show_automation_notification};
-use kangentic_ipc_helpers::automations::automation_failures::report_automation_failures;
-use kangentic_ipc_helpers::messages::exit_message_carry::{CarriedExitMessage, carry_exit_message};
-use kangentic_ipc_helpers::messages::exit_message_delivery::EXIT_BUDGET_ABORT_REASON;
-use kangentic_ipc_helpers::messages::owed_message_delivery::{OnMessageOutcome, sent_report};
+use kangentic_ipc_lifecycle::automations::automation_failures::report_automation_failures;
+use kangentic_ipc_lifecycle::messages::exit_message_carry::{
+    CarriedExitMessage, carry_exit_message,
+};
+use kangentic_ipc_lifecycle::messages::exit_message_delivery::EXIT_BUDGET_ABORT_REASON;
+use kangentic_ipc_lifecycle::messages::owed_message_delivery::{OnMessageOutcome, sent_report};
 use kangentic_shared_types::{
     AutoCommandMode, AutomationTrigger, NotificationInput, OrUnknown, Swimlane, Task,
 };

@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_ipc_helpers::projects::hide_project::ProjectWork;
+use kangentic_ipc_lifecycle::projects::hide_project::ProjectWork;
 use kangentic_shared_types::{
     Project, ProjectMoveProgress, ProjectRelocateMode, ProjectRelocateOptions,
 };

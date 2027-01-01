@@ -14,7 +14,7 @@ import { popOutWindowManager } from '../../../../../../src/main/pop-out/pop-out-
 import { broadcast } from '../../../../../../src/main/pop-out/window-broadcast';
 import { onWorkflowChanged } from '../../../../../../src/main/workflows/workflow-changed';
 import type { Session } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { Messages, provideElectron, type Page } from './messages';
 import { live } from './sessions';

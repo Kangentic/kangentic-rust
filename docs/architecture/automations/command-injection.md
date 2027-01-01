@@ -14,8 +14,8 @@ sources:
   - resource: crates/main/pty/sessions/src/typing/prompt_drafts.rs
   - resource: crates/main/pty/sessions/src/typing/output_settle.rs
   - resource: crates/main/pty/sessions/src/typing/paste_engine.rs
-  - resource: crates/main/ipc/helpers/src/messages/auto_command_outcome.rs
-  - resource: crates/main/ipc/helpers/src/messages/exit_message_delivery.rs
+  - resource: crates/main/ipc/lifecycle/src/messages/auto_command_outcome.rs
+  - resource: crates/main/ipc/lifecycle/src/messages/exit_message_delivery.rs
   - resource: crates/main/automations/src/held_messages/sent_message_runs.rs
     title: an enter message's Sent row revised from its outcome
   - resource: crates/main/pty/sessions/src/manager/readiness.rs
@@ -28,13 +28,13 @@ sources:
     title: the exit group budget and exit agent rows
   - resource: crates/main/ipc/task-handlers/src/task_move/move_ends_agent.rs
     title: an exit message is skipped when the move ends the agent
-  - resource: crates/main/ipc/helpers/src/agents/live_session_fate.rs
+  - resource: crates/main/ipc/lifecycle/src/agents/live_session_fate.rs
     title: the live session's fate, decided before the exit group
-  - resource: crates/main/ipc/helpers/src/messages/exit_message_carry.rs
+  - resource: crates/main/ipc/lifecycle/src/messages/exit_message_carry.rs
     title: an exit message carried to a restarted agent's resume
-  - resource: crates/main/ipc/helpers/src/automations/automation_run_again.rs
+  - resource: crates/main/ipc/lifecycle/src/automations/automation_run_again.rs
     title: Run again refuses an exit message
-  - resource: crates/main/ipc/helpers/src/automations/automation_failures.rs
+  - resource: crates/main/ipc/lifecycle/src/automations/automation_failures.rs
     title: the failure notice for an exit message offers no Run again
   - resource: crates/main/automations/src/turn_end/agent_messages.rs
   - resource: crates/main/automations/src/turn_end/moves.rs
@@ -45,7 +45,7 @@ sources:
   - resource: crates/main/ipc/handlers/src/tasks/task_runtime_override.rs
   - resource: crates/main/ipc/handlers/src/tasks/strategy_propagation.rs
     title: a column or Board Profile edit restarts the live sessions it changes
-  - resource: crates/main/ipc/helpers/src/agents/idle_restart.rs
+  - resource: crates/main/ipc/lifecycle/src/agents/idle_restart.rs
     title: an idle settings restart keeps a recap's waiting message
 ---
 # Command injection
@@ -244,7 +244,7 @@ A column's message reaches the agent by more than one mechanism, and they do not
 | 3 | **restart + argv prompt** | Rung 2 exhausted its retries on a *verifiable* command, on an adapter whose resume carries a prompt (`resume_prompt_delivery` is `command-line`) | Guaranteed by the spawn |
 | 4 | **recorded failure + notice** | Rung 3 unavailable or itself failed | Observable |
 
-Rung 1 is the most reliable path and must not be regressed into keystrokes (see `crates/main/ipc/helpers/src/agents/agent_spawn/run.rs`: a promptless isolated spawn never emits `'thinking'`, so the keystroke scheduler would burn its full 30s fallback and read as "the auto_command never ran").
+Rung 1 is the most reliable path and must not be regressed into keystrokes (see `crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs`: a promptless isolated spawn never emits `'thinking'`, so the keystroke scheduler would burn its full 30s fallback and read as "the auto_command never ran").
 
 Rung 3 is what makes the guarantee falsifiable rather than aspirational. It routes through the settings restart, so escalation adds no new way to start an agent. These constraints hold:
 
@@ -261,7 +261,7 @@ A **Send message to agent** automation in a column's On EXIT group is the one in
 
 Measured in a preview of 0.74.0 against a live session: the run row read `succeeded` / "Delivered" in one millisecond, and the agent received the burst's leading Ctrl+U and nothing else, ever. The text was never written. No typecheck or unit test could see it, and the row said it worked.
 
-`ExitMessages::deliver` (`crates/main/ipc/helpers/src/messages/exit_message_delivery.rs`) awaits the scheduler's own outcome, so the cancels run after delivery rather than through it and the run row records what happened instead of what was scheduled. The same message then measured 2203ms in 0.74.0 and arrived in full. Three consequences:
+`ExitMessages::deliver` (`crates/main/ipc/lifecycle/src/messages/exit_message_delivery.rs`) awaits the scheduler's own outcome, so the cancels run after delivery rather than through it and the run row records what happened instead of what was scheduled. The same message then measured 2203ms in 0.74.0 and arrived in full. Three consequences:
 
 - **Rung 3 is unavailable.** The task is leaving the column; a restart to re-deliver its exit message would be spawning a session for a column the task is no longer in. An unconfirmed burst is the end of the ladder here.
 - **`unconfirmed` counts as delivered.** Eight adapters have a submission verifier. Failing the row on "could not be checked" would fail it on every other agent.
@@ -270,7 +270,7 @@ Measured in a preview of 0.74.0 against a live session: the run row read `succee
 Three more rules keep an exit message from being typed where it cannot land:
 
 - **A move that ends the agent sends it nothing.** When the task has a live session and the destination is To Do (which kills the session), Done, or a column with "Start an agent here" off (both suspend it), the exit group runs with `agent_ending_reason` and every row that needs the agent is recorded `skipped` with that reason. A task with no session gets the runner's own "not running" skip instead, since there is no agent to end. The message could only land a moment before the agent stops, and waiting on its confirmation held the move: a To Do cleanup sat 13 s on one and left a failure toast. `move_ends_agent` (`crates/main/ipc/task-handlers/src/task_move/move_ends_agent.rs`) is the one test of those three destinations, read by the exit hook and the Priority 1, 2 and 2.5 branches alike.
-- **A move that restarts the agent carries the message to its resume.** Priority 3 suspends a live session four ways: a session switch (an isolated column, back to main, or a column that always starts fresh), a cross-agent handoff, a model or effort restart, and a full destination column. Each used to type the exit message first, and the suspend cut the turn off about a second later. Claude's transcript then shows "No response requested.", the run still read "Delivered", and a destination with no enter message resumed with no prompt (kangentic.com #145, Design at high effort into Planning at xhigh). `LiveSessionFates::read` (`crates/main/ipc/helpers/src/agents/live_session_fate.rs`) now decides which of the four, or keep, before the exit group runs. Priority 3 acts on that answer rather than deciding again, because the exit group can run a minute and an exit row can type `/effort`.
+- **A move that restarts the agent carries the message to its resume.** Priority 3 suspends a live session four ways: a session switch (an isolated column, back to main, or a column that always starts fresh), a cross-agent handoff, a model or effort restart, and a full destination column. Each used to type the exit message first, and the suspend cut the turn off about a second later. Claude's transcript then shows "No response requested.", the run still read "Delivered", and a destination with no enter message resumed with no prompt (kangentic.com #145, Design at high effort into Planning at xhigh). `LiveSessionFates::read` (`crates/main/ipc/lifecycle/src/agents/live_session_fate.rs`) now decides which of the four, or keep, before the exit group runs. Priority 3 acts on that answer rather than deciding again, because the exit group can run a minute and an exit row can type `/effort`.
   - **A switch or a handoff** ends the conversation for another, so `exit_agent_ending_reason` skips the row with a reason, as on Done.
   - **A restart or a full column** resumes the same conversation. The exit hook types nothing and keeps the message back (`exit_message_carry.rs`), and the run reads "Held: ... the message goes in its resume prompt." Once the session is suspended, Priority 3 holds the message for the task. The resume claims it into its opening message, after the destination's own message (see [Held messages](../sessions/held-messages.md)). It is held only after the suspend, because a hold hands its message to a live agent at once.
   - **A message over the held-message cap** fails its row up front. A hold that fails rewrites the run's detail.
@@ -410,7 +410,7 @@ Every scheduled injection ends in exactly one recorded outcome, persisted on the
 
 An enter message rides the move and its run row is written "Sent" at once, so a later `cancelled` or `failed` outcome revises that row (`sent_message_runs.rs`): `interrupted` with "superseded before the message was sent" when none of it was typed, "while the message was being sent" once some was, `failed` with the reason otherwise. An outcome that arrives before the runner has written the row is parked and applied when it does. Frequency counts a revised row as before, since `failed` and `interrupted` are executed statuses.
 
-`escalated` is checked BEFORE `confirmed` in the outcome's mapping (`crates/main/ipc/helpers/src/messages/auto_command_outcome.rs`), so a delivery that required a restart is never reported as `confirmed`. Escalation resolving means the restart was ISSUED and argv delivery is guaranteed by the spawn; it does not mean a verifier watched it land, which is why it is neither `confirmed` nor `failed`.
+`escalated` is checked BEFORE `confirmed` in the outcome's mapping (`crates/main/ipc/lifecycle/src/messages/auto_command_outcome.rs`), so a delivery that required a restart is never reported as `confirmed`. Escalation resolving means the restart was ISSUED and argv delivery is guaranteed by the spawn; it does not mean a verifier watched it land, which is why it is neither `confirmed` nor `failed`.
 
 `unconfirmed` is **not** a failure. It is the normal outcome on every adapter without a verifier, and conflating the two would turn a normal delivery into an error notice for most users. See the [per-adapter matrix](command-injection-support-matrix.md#per-adapter-support-matrix) for which agents verify today.
 
@@ -439,7 +439,7 @@ Most of these replay recordings of 0.74.0.
 - `crates/main/pty/lifecycle/src/terminal_submit/tests.rs` - the keystroke chain and the paste hand-off, byte for byte.
 - `crates/main/pty/sessions/src/recordings/typing.rs` - the paste engine, the output settle, the keys held until the session can take them, and the draft ledger.
 - `crates/main/transition-engine/engine/tests/recordings/delivery.rs` - the wait for the end of a turn, and the scheduler.
-- `crates/main/ipc/helpers/src/tests/` - the outcomes, the exit messages and what a spawn carries.
+- `crates/main/ipc/lifecycle/src/tests/` - the outcomes, the exit messages and what a spawn carries.
 - `crates/main/agent/adapters/<agent>/tests/recordings/` - each adapter's verifier.
 - `crates/main/agent/core/tests/agents/registry.rs` - which adapter has a verifier and which may escalate, so changing either fails.
 
@@ -454,7 +454,7 @@ Most of these replay recordings of 0.74.0.
 - `crates/main/pty/sessions/src/typing/output_settle.rs` - the settle primitive, shared with `paste_engine.rs`.
 - `crates/main/pty/sessions/src/typing/paste_engine.rs` - the bracketed paste behind `submit_content`: the wait before the Enter, its cap, the retry Enter and the outcome.
 - `crates/main/pty/sessions/src/typing/prompt_drafts.rs` - unsent-user-text accounting.
-- `crates/main/ipc/helpers/src/messages/auto_command_outcome.rs` - persists the outcome and rations the notice.
+- `crates/main/ipc/lifecycle/src/messages/auto_command_outcome.rs` - persists the outcome and rations the notice.
 - `crates/main/agent/adapters/claude/sessions/src/claude/slash_command_verifier.rs` - Claude's JSONL-polling implementation, including the `submitted` exact-content scan.
 - `crates/main/agent/launch/src/conversation/submitted.rs` - the bounded 256KB tail read. Its cache (`TranscriptTailCache`) is shared by six of the eight verifiers: Claude and Aider use it directly, Codex, Qwen, Grok and Antigravity through the shared scan. Copilot and OpenCode read no appendable text file (a global JSON blob and a SQL query), so they bypass it.
 - The same file has the shared backwards tail walk, `sentAt` watermark, and exact trim-equality. Adapters supply only a synchronous path resolver and a record-shape extractor.

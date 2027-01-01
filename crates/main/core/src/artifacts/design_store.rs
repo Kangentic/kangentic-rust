@@ -16,7 +16,7 @@ use kangentic_artifacts::outside::{
 use kangentic_automations::held_messages::{self, task_send_target};
 use kangentic_automations::turn_end::turn_app::PasteOptions;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_helpers::files::session_file_delivery as delivery;
+use kangentic_ipc_lifecycle::files::session_file_delivery as delivery;
 use kangentic_shared_types::{BoardPromptSendResultOutcome, ChangesCommentResultOutcome};
 
 use super::design_app::{DesignApp, Result, closing};

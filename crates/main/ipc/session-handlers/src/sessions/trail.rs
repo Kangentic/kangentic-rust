@@ -11,7 +11,7 @@ use kangentic_agent_core::transcripts::{
     MessageTrailHost, MessageTrailTracker, ReadFacts, SessionFacts, TrailRead, TrailSession,
 };
 use kangentic_artifacts::artifacts::detection::ArtifactDetection;
-use kangentic_ipc_helpers::tasks::task_report::ConversationFacts;
+use kangentic_ipc_lifecycle::tasks::task_report::ConversationFacts;
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, collect_remote_targets,
 };

@@ -25,9 +25,9 @@ use kangentic_diagnostics::memory::process_metrics::get_process_metrics;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::state::worktree_list::{AgentPaths, projects_to_list};
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::projects::project_create::{ProjectCreation, ProjectMcpConfig};
-use kangentic_ipc_helpers::projects::project_setup::ensure_local_ignores;
+use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_lifecycle::projects::project_create::{ProjectCreation, ProjectMcpConfig};
+use kangentic_ipc_lifecycle::projects::project_setup::ensure_local_ignores;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{

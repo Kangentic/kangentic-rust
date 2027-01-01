@@ -10,7 +10,7 @@ use kangentic_accounts::moves::session_move::{
 };
 use kangentic_accounts::moves::task_switch::SessionToRestart;
 use kangentic_diagnostics::logs::project_log::{ProjectLogTarget, with_project_log};
-use kangentic_ipc_helpers::agents::idle_restart::SettingsRestart;
+use kangentic_ipc_lifecycle::agents::idle_restart::SettingsRestart;
 use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
 use kangentic_retrieval_index::worker::calls::{CallTimeout, call};
 use kangentic_retrieval_worker::worker::requests::{ReadToolResultsWritten, RunTranscriptRef};

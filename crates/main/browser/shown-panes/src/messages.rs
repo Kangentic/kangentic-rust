@@ -10,7 +10,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_browser_pane::{Pane, still_picture};
 use kangentic_browser_sessions::registry::guests::GuestPage as _;
 use kangentic_ipc_handlers::register_all::messages::Answers;
-use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_lifecycle::app::Failure;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 

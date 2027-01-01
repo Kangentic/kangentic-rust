@@ -23,21 +23,21 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_browser_sessions::registry::BrowserSurfaceKind;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
 use kangentic_git_core::process::git_client::GitFileStatus;
-use kangentic_ipc_helpers::agents::spawn_failure::{LaunchReports, PreflightFailure};
-use kangentic_ipc_helpers::app::{
+use kangentic_ipc_lifecycle::agents::spawn_failure::{LaunchReports, PreflightFailure};
+use kangentic_ipc_lifecycle::app::{
     AgentSessionReport, Agents, BackgroundStopper, EventListener, ServiceAgent, SessionEvents,
     SessionListener, ToolServer, UsageListener,
 };
-use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::BackgroundStops;
-use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalBrowsers;
-use kangentic_ipc_helpers::command_terminals::command_terminal_history::TerminalHistoryApp;
-use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_background_session::BackgroundStops;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_browser::TerminalBrowsers;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_history::TerminalHistoryApp;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_leftovers::{
     CommandTerminalLeftovers, LaterReapOutcome, ReapReportHold,
 };
-use kangentic_ipc_helpers::command_terminals::remote_command_terminals::{
+use kangentic_ipc_lifecycle::command_terminals::remote_command_terminals::{
     TerminalHosts, TerminalSessions,
 };
-use kangentic_ipc_helpers::tasks::task_windows::PopOutWindows;
+use kangentic_ipc_lifecycle::tasks::task_windows::PopOutWindows;
 use kangentic_pty_host::protocol::RemoteLinkState;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;

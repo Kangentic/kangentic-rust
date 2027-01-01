@@ -6,7 +6,7 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 use kangentic_agent_common::shared::priority_scale::priority_scale_from;
 use kangentic_automations::app::Failure;
-use kangentic_ipc_helpers::agents::column_run_groups::positions_in_run_order;
+use kangentic_ipc_lifecycle::agents::column_run_groups::positions_in_run_order;
 use kangentic_mobile_bridge_relay::push::registration_store::{
     PushRegistrationState, PushRegistrationStore,
 };

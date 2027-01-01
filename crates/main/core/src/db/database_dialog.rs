@@ -10,7 +10,7 @@ use std::time::Duration;
 use kangentic_config::databases::{
     Databases, DialogWindows, GlobalDatabaseDialog, MessageBox, SoftDatabase,
 };
-use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_lifecycle::app::Failure;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_shared_types::ipc;
 use kangentic_startup::quit::clean_up::StepError;

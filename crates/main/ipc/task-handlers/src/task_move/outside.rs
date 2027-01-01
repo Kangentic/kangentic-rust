@@ -10,13 +10,13 @@ use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_automations::{AbortSignal, AutomationRunSummary, Call, MessageDelivery};
 use kangentic_git_worktrees::git::git_queue::GitWaitProgress;
-use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::agents::live_session_fate::{
+use kangentic_ipc_lifecycle::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_lifecycle::agents::live_session_fate::{
     LiveMove, LiveSessionFate, LiveSessionFates,
 };
-use kangentic_ipc_helpers::cleanup::reap_verdict::ReapVerdict;
-use kangentic_ipc_helpers::worktrees::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::worktrees::task_git::{InitScriptMode, SharedTask};
+use kangentic_ipc_lifecycle::cleanup::reap_verdict::ReapVerdict;
+use kangentic_ipc_lifecycle::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_lifecycle::worktrees::task_git::{InitScriptMode, SharedTask};
 use kangentic_pty_lifecycle::terminal_submit::InjectionCommand;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{

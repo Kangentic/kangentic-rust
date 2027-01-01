@@ -16,7 +16,7 @@ use kangentic_git_core::error::GitDirectoryMissingError;
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::git::git_queue::GitQueueClearedError;
 use kangentic_git_worktrees::state::search_core::SearchError;
-use kangentic_ipc_helpers::worktrees::directory_occupant::{Blocker, BranchCheckoutBlockedError};
+use kangentic_ipc_lifecycle::worktrees::directory_occupant::{Blocker, BranchCheckoutBlockedError};
 use kangentic_ipc_task_handlers::projects::directory_move::MoveError;
 use kangentic_ipc_task_handlers::search::SearchMessageError;
 use kangentic_pr::PrError;

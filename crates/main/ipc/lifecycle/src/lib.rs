@@ -1,4 +1,4 @@
-//! What the handlers of the app's messages share: `src/main/ipc/helpers/` of the original.
+//! A task's life, shared by the handlers of the app's messages: its agent starts, its worktree and terminal, its report and its cleanup.
 //!
 //! **One thread.** Like `kangentic-workflows` and `kangentic-automations`, nothing here is `Send`: the original
 //! relies on nothing coming between two lines unless there is an `await` between them.

@@ -27,7 +27,7 @@ import { retrievalService } from '../../../../../../src/main/retrieval/retrieval
 import { spawnOffMain } from '../../../../../../src/main/utility-process/off-main-spawn';
 import { deepMergeConfig } from '../../../../../../src/shared/config/object-utils';
 import { DEFAULT_CONFIG, type AppConfig, type NotificationInput, type Project } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { row, session as sessionRow, task } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages, provideElectron } from '../../../task-handlers/fixtures/record/messages';

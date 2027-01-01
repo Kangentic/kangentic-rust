@@ -23,17 +23,17 @@ use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
 use kangentic_ipc_handlers::sessions::session_reconcile::{RestartRequest, SessionReconcile};
 use kangentic_ipc_handlers::sessions::sessions_in_app::AppTaskSessions;
 use kangentic_ipc_handlers::tasks::git_stats_capture::GitStatsCapture;
-use kangentic_ipc_helpers::agents::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_helpers::agents::idle_restart::SettingsRestart;
-use kangentic_ipc_helpers::agents::live_session_fate::LiveSessionFates;
-use kangentic_ipc_helpers::agents::spawn_failure::{LaunchReports, report_move_spawn_failure};
-use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::messages::exit_message_carry::CarriedExitMessages;
-use kangentic_ipc_helpers::tasks::task_profile::load_task_profile;
-use kangentic_ipc_helpers::tasks::task_windows::TaskWindows;
-use kangentic_ipc_helpers::worktrees::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::worktrees::task_git::{
+use kangentic_ipc_lifecycle::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_lifecycle::agents::idle_restart::SettingsRestart;
+use kangentic_ipc_lifecycle::agents::live_session_fate::LiveSessionFates;
+use kangentic_ipc_lifecycle::agents::spawn_failure::{LaunchReports, report_move_spawn_failure};
+use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_lifecycle::messages::exit_message_carry::CarriedExitMessages;
+use kangentic_ipc_lifecycle::tasks::task_profile::load_task_profile;
+use kangentic_ipc_lifecycle::tasks::task_windows::TaskWindows;
+use kangentic_ipc_lifecycle::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_lifecycle::worktrees::task_git::{
     CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit,
 };
 use kangentic_ipc_task_handlers::sessions::launches::{
@@ -542,7 +542,7 @@ mod tests {
 
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-    use kangentic_ipc_helpers::worktrees::worktree_setup_error::WorktreeSetupError;
+    use kangentic_ipc_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
     use kangentic_run_guard::RunGuard;
     use kangentic_workflows::app::Databases as _;
     use tokio::runtime::Handle;

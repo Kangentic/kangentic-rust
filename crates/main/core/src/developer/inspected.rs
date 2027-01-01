@@ -18,7 +18,7 @@ use kangentic_devtools_screens::install::TerminalTrace as TraceForTools;
 use kangentic_devtools_screens::worker::SyncWork;
 use kangentic_ipc_handlers::app::OpenProject as _;
 use kangentic_ipc_handlers::tasks::task_detail_ownership::TaskDetails;
-use kangentic_ipc_helpers::app::ToolServer;
+use kangentic_ipc_lifecycle::app::ToolServer;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_pty_sessions::terminal_trace::{
     TerminalTrace, TerminalTraceProcess, TraceSubscription,

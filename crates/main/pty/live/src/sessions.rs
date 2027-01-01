@@ -22,14 +22,16 @@ use kangentic_automations::app::{StoppedTasks, TaskStop};
 use kangentic_config::outside::Later;
 use kangentic_git_core::error::Cause;
 use kangentic_git_core::process::zombie_reaper::IdentityTreeStop;
-use kangentic_ipc_helpers::app::{ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions};
-use kangentic_ipc_helpers::cleanup::task_cleanup::outside::{
+use kangentic_ipc_lifecycle::app::{
+    ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions,
+};
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
     ReapCaller, ReapRequest, TaskSessions,
 };
-use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_leftovers::{
     LaterReapOutcome, ReapReportHold,
 };
-use kangentic_ipc_helpers::worktrees::directory_occupant::find_live_session_in_directory;
+use kangentic_ipc_lifecycle::worktrees::directory_occupant::find_live_session_in_directory;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_ipc_session_handlers::sessions::in_app::AppTerminals;
 use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;
@@ -62,7 +64,7 @@ use tokio_util::sync::CancellationToken;
 use kangentic_agent_bridge::BridgedAgents;
 use kangentic_boards_import_script::UsersShell;
 use kangentic_boards_shared::error::BoardError;
-use kangentic_ipc_helpers::agents::program_update_sessions::HostedSessions;
+use kangentic_ipc_lifecycle::agents::program_update_sessions::HostedSessions;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_sessions::registry::SuspendedPlaceholderInput;
 use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
