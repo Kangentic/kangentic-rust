@@ -120,7 +120,7 @@ if [ "$what" = fetch ]; then
       dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
     fi
   fi
-  curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" -o /tmp/node.tar.xz
+  curl -fsSL --retry 3 --retry-all-errors "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" -o /tmp/node.tar.xz
   echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum --check --quiet
   tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner
   useradd --create-home --shell /bin/bash dev
