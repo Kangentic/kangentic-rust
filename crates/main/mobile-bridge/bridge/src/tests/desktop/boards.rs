@@ -36,10 +36,10 @@ use kangentic_workflows::app::Projects;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
-use super::world::read;
 use crate::app::PhoneBoards;
 use crate::desktop::DesktopBoards;
 use crate::testing::ManualClock;
+use crate::tests::world::read;
 
 /// The rest of the app: files are written and read as they are, and nothing else happens.
 struct Plain;
@@ -188,14 +188,14 @@ impl ColumnSlots for Slots {
     }
 }
 
-pub(super) struct Desk {
-    pub(super) boards: DesktopBoards,
+pub(in crate::tests) struct Desk {
+    pub(in crate::tests) boards: DesktopBoards,
     slots: Rc<Slots>,
     global: Arc<Databases>,
     root: tempfile::TempDir,
 }
 
-pub(super) fn desk() -> Desk {
+pub(in crate::tests) fn desk() -> Desk {
     let root = tempfile::tempdir().unwrap();
     let text = |name: &str| root.path().join(name).to_string_lossy().into_owned();
     let paths = AppPaths::new(&LaunchEnvironment {
@@ -268,7 +268,7 @@ pub(super) fn desk() -> Desk {
 
 impl Desk {
     /// A task in a column of a project, and its id.
-    pub(super) fn task(&self, project_id: &str, column_id: &str, title: &str) -> String {
+    pub(in crate::tests) fn task(&self, project_id: &str, column_id: &str, title: &str) -> String {
         let repos = self.boards.repos.of(Some(project_id)).unwrap();
         let input = json!({ "title": title, "description": "", "swimlane_id": column_id });
         repos.tasks().create(read(&input)).unwrap().id

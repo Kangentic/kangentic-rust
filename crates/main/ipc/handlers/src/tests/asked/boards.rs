@@ -27,9 +27,9 @@ use kangentic_shared_types::ipc;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use super::ask::One;
-use super::asked::told;
+use super::told;
 use crate::register_all::messages::{self, BoardConnections};
+use crate::tests::ask::One;
 
 /// Every request and every page opened, as one line of text each.
 #[derive(Clone, Default)]

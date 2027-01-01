@@ -32,8 +32,8 @@ use kangentic_shared_types::{
 use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
 
-use super::desktop_boards::desk;
-use super::desktop_typing::{NoAgents, OnThisThread, held_messages};
+use super::boards::desk;
+use super::typing::{NoAgents, OnThisThread, held_messages};
 use crate::app::PhoneBoards as _;
 use crate::desktop_actions::{open_for_phone, start_for_phone};
 use crate::testing::ManualClock;

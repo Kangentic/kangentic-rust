@@ -1,6 +1,8 @@
 //! `fixtures/record/accounts.ts`. The parts of `kangentic-accounts` run for real on a runtime of this thread, whose
 //! clock only a step moves.
 
+pub(super) mod account_world;
+
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -29,7 +31,7 @@ use kangentic_shared_types::{Session, ipc};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
-use super::account_world::{
+use super::accounts::account_world::{
     Agents, HeldRefreshes, Homes, JsonOn, LiveSessions, NothingRead, OfThisThread, Rows, Starts,
     Terminals, Time, Watches, boot_settled, lock, use_app,
 };

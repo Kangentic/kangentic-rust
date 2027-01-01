@@ -37,10 +37,10 @@ use kangentic_transcription::service::ServiceEvent;
 use kangentic_workflows::agent::agent_app::Settings;
 use serde_json::{Value, json};
 
-use super::asked::{app, told};
-use super::bench::Bench;
+use super::{app, told};
 use crate::app::Failure;
 use crate::register_all::messages;
+use crate::tests::bench::Bench;
 
 struct Png;
 
@@ -235,7 +235,7 @@ async fn git_is_looked_for_again_only_when_asked_to() {
     ];
     for (force, asked) in rows {
         let params = json!({ "forceRefresh": force });
-        let register = |to: &mut super::ask::One| messages::project_git(to, &part);
+        let register = |to: &mut crate::tests::ask::One| messages::project_git(to, &part);
         let found = told(register, "git:detect", params).await.unwrap();
         assert_eq!(found["path"], "/usr/bin/git");
         assert_eq!(bench.events(), asked);
@@ -243,7 +243,7 @@ async fn git_is_looked_for_again_only_when_asked_to() {
 
     // A base of nothing but spaces is refused without asking git.
     let params = json!({ "ref": "  ", "projectId": null, "options": null });
-    let register = |to: &mut super::ask::One| messages::project_git(to, &part);
+    let register = |to: &mut crate::tests::ask::One| messages::project_git(to, &part);
     let resolved = told(register, ipc::GIT_RESOLVE_REF, params).await.unwrap();
     assert_eq!(resolved["reason"], "empty");
 }
@@ -389,7 +389,7 @@ async fn dictation_reaches_the_engine_with_what_the_page_sent() {
         ),
     ];
     for (name, params, answers, asked) in rows {
-        let register = |to: &mut super::ask::One| {
+        let register = |to: &mut crate::tests::ask::One| {
             messages::transcription(to, &part, |page| Page(page.id));
         };
         assert_eq!(told(register, name, params).await, answers, "{name}");
@@ -581,7 +581,7 @@ impl Pages for OnePage {
     }
 
     fn window_of(&self, page_id: u32) -> Option<Rc<dyn WindowOfApp>> {
-        (page_id == super::asked::PAGE).then(|| Rc::clone(&self.0) as Rc<dyn WindowOfApp>)
+        (page_id == super::PAGE).then(|| Rc::clone(&self.0) as Rc<dyn WindowOfApp>)
     }
 
     fn zoom(&self, _page_id: u32) -> f64 {
@@ -638,6 +638,6 @@ async fn each_message_about_a_window_reaches_the_window_of_the_page_that_sent_it
     let picture = ask(ipc::WINDOW_CAPTURE_REGION, json!({ "rect": rect })).await;
     assert_eq!(picture, Ok(json!("data:image/jpeg;base64,Wg==")));
     let place = json!({ "x": 2, "y": 4, "width": 6, "height": 8 });
-    let captured = json!(["capture", super::asked::PAGE, place]);
+    let captured = json!(["capture", super::PAGE, place]);
     assert_eq!(bench.events(), [captured]);
 }

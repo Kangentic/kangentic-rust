@@ -42,14 +42,14 @@ use kangentic_shared_types::{Session, SessionRecord, SwimlaneRole, Task};
 use kangentic_workflows::agent::agent_app::Background;
 use serde_json::{Value, json};
 
-use super::desktop_boards::{Desk, desk};
+use super::boards::{Desk, desk};
 use crate::app::PhoneBoards as _;
 use crate::desktop_actions::{DesktopMessages, DesktopPaste};
 use crate::phone_tasks::{Held, MessageToHold, PhoneMessages as _};
 use crate::testing::ManualClock;
 
 /// No task has a live session.
-pub(super) struct NoAgents;
+pub(in crate::tests) struct NoAgents;
 
 impl AgentSessions for NoAgents {
     fn get(&self, _: &str) -> Option<Session> {
@@ -209,7 +209,7 @@ impl Reports for NotReached {
     }
 }
 
-pub(super) struct OnThisThread;
+pub(in crate::tests) struct OnThisThread;
 
 impl Background for OnThisThread {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
@@ -296,7 +296,7 @@ struct World {
 }
 
 /// The messages held for the tasks of a desk where no agent runs.
-pub(super) fn held_messages(
+pub(in crate::tests) fn held_messages(
     desk: &Desk,
     timers: &Rc<Timers>,
     recaps: Rc<RecapTurns>,

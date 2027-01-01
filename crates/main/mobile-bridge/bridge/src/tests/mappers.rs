@@ -68,7 +68,7 @@ fn entry(value: Value) -> Arc<TranscriptEntry> {
 /// together, so both have to come through with the entries.
 #[tokio::test]
 async fn a_conversation_as_it_was_read_keeps_its_source_and_whether_it_was_pieced_together() {
-    let desk = super::desktop_boards::desk();
+    let desk = super::desktop::boards::desk();
     let column = desk.boards.columns("one").unwrap()[0].id.clone();
     let task = desk.task("one", &column, "Ran");
     let repos = desk.boards.repos.of(Some("one")).unwrap();

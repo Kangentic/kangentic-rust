@@ -56,14 +56,14 @@ use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-use super::fake_disk::FakeDisk;
-use super::world::FakeApp;
 use crate::accounts::{
     AccountAgent, AccountAgents, AccountHomes, AccountMachine, AccountRows, AccountSessions,
     AccountSettings, AgentMove, AgentRestarts, KeyFilePicker, TaskRestarts,
 };
 use crate::app::{Background, Failure, Sessions};
 use crate::sessions::session_reconcile::RestartRequest;
+use crate::tests::fake_disk::FakeDisk;
+use crate::tests::world::FakeApp;
 
 type OnChange = Arc<dyn Fn() + Send + Sync>;
 
@@ -74,16 +74,16 @@ thread_local! {
     static TOLD: RefCell<HashSet<String>> = RefCell::default();
 }
 
-pub(super) fn use_app(app: Option<Rc<FakeApp>>) {
+pub(in crate::tests) fn use_app(app: Option<Rc<FakeApp>>) {
     APP.set(app);
     TOLD.take();
 }
 
-pub(super) fn fake() -> Rc<FakeApp> {
+pub(in crate::tests) fn fake() -> Rc<FakeApp> {
     APP.with_borrow(|app| app.clone().unwrap())
 }
 
-pub(super) fn lock<Kept>(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
+pub(in crate::tests) fn lock<Kept>(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
     kept.lock().unwrap()
 }
 
@@ -103,11 +103,11 @@ fn asked(name: &str, values: Value) -> Later<Result<Value, AnyError>> {
 }
 
 /// What belongs to the thread of the app, reached through [`fake`].
-pub(super) struct OfThisThread;
+pub(in crate::tests) struct OfThisThread;
 
 /// Milliseconds since 1970, which only a step moves.
 #[derive(Clone)]
-pub(super) struct Time(pub(super) Arc<AtomicI64>);
+pub(in crate::tests) struct Time(pub(in crate::tests) Arc<AtomicI64>);
 
 impl Clock for Time {
     fn now_ms(&self) -> i64 {
@@ -132,13 +132,13 @@ impl Stamps for RowStamps {
 }
 
 /// The accounts in a global database in memory.
-pub(super) struct Rows {
+pub(in crate::tests) struct Rows {
     database: Mutex<Connection>,
     stamps: RowStamps,
 }
 
 impl Rows {
-    pub(super) fn new(time: Time, statements: &str) -> Self {
+    pub(in crate::tests) fn new(time: Time, statements: &str) -> Self {
         let ids = AtomicU32::new(0);
         let stamps = RowStamps { time, ids };
         let database = kangentic_database::global_in_memory(&stamps).unwrap();
@@ -148,11 +148,11 @@ impl Rows {
         Self { database, stamps }
     }
 
-    pub(super) fn execute(&self, statement: &str) {
+    pub(in crate::tests) fn execute(&self, statement: &str) {
         lock(&self.database).execute_batch(statement).unwrap();
     }
 
-    pub(super) fn stored(&self) -> Value {
+    pub(in crate::tests) fn stored(&self) -> Value {
         let database = lock(&self.database);
         let query = "SELECT id, agent, kind, folder_path, email, status, position, refused_text, \
                      picked_at IS NOT NULL AS picked, last_usage_json FROM agent_accounts ORDER BY agent, position";
@@ -293,10 +293,10 @@ fn folder_support(agent: &'static str, base: AccountSupportBase) -> FolderAccoun
 }
 
 /// `agentsOf`
-pub(super) struct Agents(Vec<AccountAgent>);
+pub(in crate::tests) struct Agents(Vec<AccountAgent>);
 
 impl Agents {
-    pub(super) fn new() -> Self {
+    pub(in crate::tests) fn new() -> Self {
         let windows = || AccountSupportBase {
             usage_windows: serde_json::from_value(json!([
                 { "id": "five-hour", "label": "5h session", "iconKind": "session" },
@@ -412,7 +412,7 @@ impl AccountMachine for OfThisThread {
 }
 
 /// `whenBootSettled`
-pub(super) fn boot_settled() -> Later<()> {
+pub(in crate::tests) fn boot_settled() -> Later<()> {
     let settled = asked("boot-settled", json!([]));
     Box::pin(async move {
         settled.await.unwrap();
@@ -547,7 +547,7 @@ impl FolderDisk for FakeDisk {
 }
 
 /// Writes as `safeWriteJson` does.
-pub(super) struct JsonOn(pub(super) Arc<FakeDisk>);
+pub(in crate::tests) struct JsonOn(pub(in crate::tests) Arc<FakeDisk>);
 
 impl WritePrivateJson for JsonOn {
     fn write_private_json(&self, path: &str, value: &Value, _: &str) -> bool {
@@ -564,7 +564,7 @@ impl SafeWrite for JsonOn {
 }
 
 /// No read is under way that a rename waits for.
-pub(super) struct NothingRead;
+pub(in crate::tests) struct NothingRead;
 
 impl OpenReads for NothingRead {
     fn read_tracked(&self, _: &Path) -> Later<io::Result<Vec<u8>>> {
@@ -581,19 +581,19 @@ impl OpenReads for NothingRead {
 }
 
 /// A refresh of a folder whose answer is still held.
-pub(super) struct HeldRefresh {
+pub(in crate::tests) struct HeldRefresh {
     /// Its thread has ended.
-    pub(super) is_done: Arc<AtomicBool>,
-    pub(super) answer: oneshot::Sender<()>,
+    pub(in crate::tests) is_done: Arc<AtomicBool>,
+    pub(in crate::tests) answer: oneshot::Sender<()>,
 }
 
 /// The refreshes that are held, the one asked for first at the front.
-pub(super) type HeldRefreshes = Arc<Mutex<VecDeque<HeldRefresh>>>;
+pub(in crate::tests) type HeldRefreshes = Arc<Mutex<VecDeque<HeldRefresh>>>;
 
 /// The folders of the accounts, whose refreshes run on threads of their own.
-pub(super) struct Homes {
-    pub(super) folders: AccountFolders,
-    pub(super) held: HeldRefreshes,
+pub(in crate::tests) struct Homes {
+    pub(in crate::tests) folders: AccountFolders,
+    pub(in crate::tests) held: HeldRefreshes,
 }
 
 impl AccountHomes for Homes {
@@ -620,7 +620,7 @@ impl AccountHomes for Homes {
 
 /// The terminals of the sign-ins, in the order they were opened.
 #[derive(Clone, Default)]
-pub(super) struct Terminals(Arc<Mutex<Vec<mpsc::UnboundedSender<PtyEvent>>>>);
+pub(in crate::tests) struct Terminals(Arc<Mutex<Vec<mpsc::UnboundedSender<PtyEvent>>>>);
 
 struct Terminal(usize);
 
@@ -646,12 +646,12 @@ impl PtyHandle for Terminal {
 
 impl Terminals {
     /// `number` counts from 1. Nobody may listen any more.
-    pub(super) fn send(&self, number: usize, event: PtyEvent) {
+    pub(in crate::tests) fn send(&self, number: usize, event: PtyEvent) {
         let _unheard = lock(&self.0)[number - 1].send(event);
     }
 
     /// `spawnOffMainPty`
-    pub(super) fn open(
+    pub(in crate::tests) fn open(
         &self,
         file: &str,
         arguments: &PtyArguments,
@@ -686,7 +686,7 @@ impl Terminals {
 
 /// The login files that are watched.
 #[derive(Clone, Default)]
-pub(super) struct Watches(Arc<Mutex<BTreeMap<String, OnChange>>>);
+pub(in crate::tests) struct Watches(Arc<Mutex<BTreeMap<String, OnChange>>>);
 
 struct Watched {
     path: String,
@@ -704,7 +704,11 @@ impl Drop for Watched {
 }
 
 impl Watches {
-    pub(super) fn watch(&self, path: &str, on_change: Box<dyn Fn() + Send + Sync>) -> Watching {
+    pub(in crate::tests) fn watch(
+        &self,
+        path: &str,
+        on_change: Box<dyn Fn() + Send + Sync>,
+    ) -> Watching {
         fake().bench.log(json!(["watch", path]));
         lock(&self.0).insert(path.to_owned(), on_change.into());
         Box::new(Watched {
@@ -713,7 +717,7 @@ impl Watches {
         })
     }
 
-    pub(super) fn changed(&self, path: &str) {
+    pub(in crate::tests) fn changed(&self, path: &str) {
         let on_change = lock(&self.0)[path].clone();
         on_change();
     }
@@ -722,10 +726,10 @@ impl Watches {
 type HomeResolver = Box<dyn Fn(&str) -> AccountHome>;
 
 /// `sessionManager`
-pub(super) struct LiveSessions {
-    pub(super) fake: Rc<FakeApp>,
-    pub(super) events: Events,
-    pub(super) home_of: RefCell<Option<HomeResolver>>,
+pub(in crate::tests) struct LiveSessions {
+    pub(in crate::tests) fake: Rc<FakeApp>,
+    pub(in crate::tests) events: Events,
+    pub(in crate::tests) home_of: RefCell<Option<HomeResolver>>,
 }
 
 impl Sessions for LiveSessions {
@@ -849,7 +853,7 @@ impl AccountSessions for LiveSessions {
 }
 
 /// Starts sessions again, and picks files.
-pub(super) struct Starts(pub(super) Rc<FakeApp>);
+pub(in crate::tests) struct Starts(pub(in crate::tests) Rc<FakeApp>);
 
 impl TaskRestarts for Starts {
     fn restart(

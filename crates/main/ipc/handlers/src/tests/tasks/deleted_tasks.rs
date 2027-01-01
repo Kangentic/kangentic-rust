@@ -1,7 +1,7 @@
 //! What a task leaves behind that goes back to the backlog, over the app's own deletion.
 
-use super::cleanup_world::{Cleanup, run};
 use crate::backlog::outside::TaskEnds;
+use crate::tests::cleanup_world::{Cleanup, run};
 
 /// Whoever waits for the end hears of it only once the terminals are gone.
 // runs-here: every terminal is made up.

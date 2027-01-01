@@ -1,5 +1,8 @@
 //! One phone's session, through the steps `fixtures/record/session.ts` runs the original through.
 
+pub(super) mod edges;
+pub(super) mod transport;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};

@@ -5,9 +5,9 @@ use std::rc::Rc;
 use kangentic_quiet_sessions::play;
 use kangentic_workflows::{PlanInput, PlannedTaskInput};
 
-use super::workflow_app::Boards;
 use crate::app::PhoneWorkflows as _;
 use crate::desktop::DesktopWorkflows;
+use crate::tests::workflow_app::Boards;
 
 fn planned(key: &str, title: &str) -> PlannedTaskInput {
     PlannedTaskInput {
