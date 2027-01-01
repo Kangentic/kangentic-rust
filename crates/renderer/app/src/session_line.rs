@@ -16,15 +16,19 @@ use std::rc::{Rc, Weak};
 
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
-use kangentic_core_link::{Failure, JoinFrom, SnapshotOf, TerminalId, TerminalSnapshot};
+use kangentic_core_link::{
+    Failure, JoinFrom, Request as _, SnapshotAfter, SnapshotOf, TerminalId, TerminalSnapshot,
+};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
+use kangentic_shared_types::SessionResizeResult;
 use kangentic_ui_kit::link::{Core, Joined, TerminalUpdate};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
+use kangentic_window_api::messages::sessions::Resize;
 
-use crate::terminal_page::{HearOutput, SessionLine, failed};
+use crate::terminal_page::{HearOutput, ResizeThenScrollback, SessionLine, failed};
 
 /// With this much not drawn yet, no more is taken: `BACKPRESSURE_HIGH_WATER`, in UTF-16 units.
 const MOST_UNDRAWN: usize = 1024 * 1024;
@@ -51,6 +55,12 @@ enum Want {
     Redraw,
     /// Something was typed, and nothing shows the session.
     Type,
+}
+
+/// A size that the session gets before it is asked for, and who hears what the core says to it.
+struct SizeFirst {
+    size: Resize,
+    resized: oneshot::Sender<Result<SessionResizeResult, Failure>>,
 }
 
 struct Line {
@@ -166,6 +176,10 @@ impl HostLine {
     }
 
     fn ask(&self, session_id: &str, want: Want) {
+        self.ask_after(session_id, want, None);
+    }
+
+    fn ask_after(&self, session_id: &str, want: Want, first: Option<SizeFirst>) {
         let question = {
             let mut state = self.state.borrow_mut();
             state.last_question += 1;
@@ -186,7 +200,10 @@ impl HostLine {
         };
         let (itself, core) = (Weak::clone(&self.itself), self.core.clone());
         self.spawn.spawn(Box::pin(async move {
-            let answer = core.request(&asked).await;
+            let answer = match first {
+                Some(first) => resize_then_ask(&core, first, &asked).await,
+                None => core.request(&asked).await,
+            };
             if let Some(line) = itself.upgrade() {
                 line.answered(&asked.session_id, question, want, answer);
             }
@@ -412,6 +429,40 @@ impl HostLine {
     }
 }
 
+async fn resize_then_ask(
+    core: &Core,
+    first: SizeFirst,
+    snapshot: &SnapshotOf,
+) -> Result<TerminalSnapshot, Failure> {
+    let unreadable = |error: serde_json::Error| Failure::new("LinkError", error.to_string());
+    let both = async {
+        let (size, snapshot) = core
+            .request(&SnapshotAfter {
+                name: Resize::NAME.to_owned(),
+                params: serde_json::to_value(&first.size).map_err(unreadable)?,
+                snapshot: snapshot.clone(),
+            })
+            .await?;
+        Ok((serde_json::from_value(size).map_err(unreadable)?, snapshot))
+    };
+    let (resized, snapshot) = match both.await {
+        Ok((size, snapshot)) => (Ok(size), Ok(snapshot)),
+        Err(failure) => (Err(Failure::clone(&failure)), Err(failure)),
+    };
+    // The terminal of the page may be gone.
+    let _ = first.resized.send(resized);
+    snapshot
+}
+
+/// The answer, as a terminal of the page hears it.
+async fn heard_by_page<T>(answer: oneshot::Receiver<Result<T, Failure>>) -> Result<T, CaughtError> {
+    match answer.await {
+        Ok(answer) => answer.map_err(|failure| failed(failure.message)),
+        // The line went with the window.
+        Err(_) => std::future::pending().await,
+    }
+}
+
 impl SessionLine for HostLine {
     fn write(&self, session_id: &str, data: &str) {
         let is_asked = self.with(session_id, |session| {
@@ -463,12 +514,20 @@ impl SessionLine for HostLine {
     ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
         let (waiting, answer) = oneshot::channel();
         self.ask(session_id, Want::Replay(waiting));
-        Box::pin(async move {
-            match answer.await {
-                Ok(answer) => answer.map_err(|failure| failed(failure.message)),
-                // The line went with the window.
-                Err(_) => std::future::pending().await,
-            }
+        Box::pin(heard_by_page(answer))
+    }
+
+    fn resize_and_get_scrollback(&self, size: &Resize) -> Option<ResizeThenScrollback> {
+        let (resized, size_answer) = oneshot::channel();
+        let (waiting, answer) = oneshot::channel();
+        let first = SizeFirst {
+            size: size.clone(),
+            resized,
+        };
+        self.ask_after(&size.session_id, Want::Replay(waiting), Some(first));
+        Some(ResizeThenScrollback {
+            resized: Box::pin(heard_by_page(size_answer)),
+            scrollback: Box::pin(heard_by_page(answer)),
         })
     }
 }
@@ -478,9 +537,9 @@ mod tests {
     use std::collections::VecDeque;
     use std::task::{Context, Poll, Waker};
 
-    use kangentic_core_link::{Request, TerminalPlace};
+    use kangentic_core_link::TerminalPlace;
     use kangentic_ui_kit::link::{Answer, CoreLink, FakeCore, Following, RawUpdate, TerminalEnds};
-    use serde_json::Value;
+    use serde_json::{Value, json};
 
     use super::*;
 
@@ -844,6 +903,60 @@ mod tests {
         rig.holds("", Some((7, 0)));
         rig.ring();
         assert_eq!(rig.log(), ["join 7 from the oldest"]);
+    }
+
+    fn size_of(session_id: &str) -> Resize {
+        Resize {
+            session_id: session_id.to_owned(),
+            cols: 109.into(),
+            rows: 33.into(),
+        }
+    }
+
+    #[test]
+    fn a_size_and_the_earlier_output_are_one_question() {
+        let rig = Rig::new();
+        rig.show(&["a"]);
+        rig.host.fake.answer::<SnapshotAfter>(|asked| {
+            assert_eq!(asked.name, "session:resize");
+            assert_eq!(
+                asked.params,
+                json!({ "sessionId": "a", "cols": 109, "rows": 33 })
+            );
+            assert!(asked.snapshot.settle, "the program draws for its new size");
+            let place = TerminalPlace {
+                terminal: terminal(7),
+                offset: 40,
+            };
+            let snapshot = TerminalSnapshot {
+                data: "before".to_owned(),
+                place: Some(place),
+            };
+            Ok((json!({ "colsChanged": true }), snapshot))
+        });
+        let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
+        rig.run();
+        let resized = poll(&mut both.resized).unwrap().unwrap();
+        assert!(resized.cols_changed);
+        assert_eq!(poll(&mut both.scrollback).unwrap().unwrap(), "before");
+        assert_eq!(rig.log(), ["join 7 from 40"]);
+        assert_eq!(rig.host.fake.asked().len(), 1);
+    }
+
+    #[test]
+    fn a_size_that_is_refused_ends_both_waits() {
+        let rig = Rig::with_a_line();
+        rig.host
+            .fake
+            .answer::<SnapshotAfter>(|_| Err(Failure::new("Error", "no such session")));
+        let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
+        rig.run();
+        let error = poll(&mut both.resized).unwrap().unwrap_err();
+        assert_eq!(error.message, "no such session");
+        let error = poll(&mut both.scrollback).unwrap().unwrap_err();
+        assert_eq!(error.message, "no such session");
+        rig.print(7, "x");
+        assert_eq!(rig.heard(), ["a: x"], "the line it had goes on");
     }
 
     impl Rig {

@@ -1,6 +1,7 @@
 //! How a window finds the terminal of a session. The process that holds the terminals answers it.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::message::{Request, TerminalId};
 
@@ -16,6 +17,24 @@ pub struct SnapshotOf {
 impl Request for SnapshotOf {
     const NAME: &'static str = "pty-host:snapshot";
     type Answer = TerminalSnapshot;
+}
+
+/// Asks the core something, and for the snapshot once the core has answered.
+///
+/// The window sends the second question by itself. A page would send it only after it has heard the first answer, and a
+/// page that is drawing a window hears nothing until that is done.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SnapshotAfter {
+    /// The name of the message to the core, such as the one for a new size.
+    pub name: String,
+    pub params: Value,
+    pub snapshot: SnapshotOf,
+}
+
+impl Request for SnapshotAfter {
+    const NAME: &'static str = "pty-host:snapshotAfter";
+    /// The answer of the core, and the snapshot. A failure of either is the failure of both.
+    type Answer = (Value, TerminalSnapshot);
 }
 
 /// What a window draws before it joins.

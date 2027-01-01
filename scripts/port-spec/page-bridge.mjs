@@ -115,10 +115,12 @@ function installBridge(table, shapes, makeFill) {
   core.invoke = (command, members) => {
     if (command === 'terminal_join' && sessionOf.has(members.terminal)) hearOutput(members);
     const asked = invoke(command, members);
-    if (command === 'core_request' && members.name === 'pty-host:snapshot') {
+    const isSnapshot = ['pty-host:snapshot', 'pty-host:snapshotAfter'].includes(members?.name);
+    if (command === 'core_request' && isSnapshot) {
       asked.then((text) => {
-        const { place } = JSON.parse(text);
-        if (place) sessionOf.set(place.terminal, JSON.parse(members.params).sessionId);
+        const [answer, params] = [JSON.parse(text), JSON.parse(members.params)];
+        const { place } = Array.isArray(answer) ? answer[1] : answer;
+        if (place) sessionOf.set(place.terminal, (params.snapshot ?? params).sessionId);
       }, () => undefined);
     }
     return asked;

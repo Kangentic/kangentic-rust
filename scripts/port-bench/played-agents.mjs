@@ -199,9 +199,29 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
     return asked;
   };
 
+  /**
+   * A size for a session, and its picture once it has that. The core here has no sessions and refuses the first, so the window asks it
+   * for the task's attachments in its place, which is a question of the same length. The host hears the size from this page.
+   */
+  const askHostedAfter = (command, { params, ...members }) => {
+    const { name, params: size, snapshot } = JSON.parse(params);
+    const first = JSON.stringify(answer(name, size));
+    const instead = { name: 'attachment:list', params: { taskId: ofSession(snapshot.sessionId).taskId }, snapshot };
+    return ask(command, { ...members, params: JSON.stringify(instead) }).then((bytes) => {
+      const both = typeof bytes === 'string' ? bytes : decoder.decode(bytes);
+      if (!both.startsWith('[[],')) throw new Error(`not a task without attachments: ${both.slice(0, 80)}`);
+      return `[${first}${both.slice(3)}`;
+    });
+  };
+
   const ofSession = (sessionId) => agents.find((agent) => agent.sessionId === sessionId);
   /** What the core of the finished app answers about a played session. Undefined leaves the question to the core here, which knows no sessions. */
   const answer = (name, params) => {
+    if (name === 'pty-host:snapshotAfter') {
+      const first = answer(params.name, params.params);
+      const snapshot = answer('pty-host:snapshot', params.snapshot);
+      return snapshot && [first, snapshot];
+    }
     const agent = ofSession(params?.sessionId);
     if (!agent) return undefined;
     if (isHosted && name !== 'session:resize') return undefined;
@@ -219,8 +239,9 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
   /** What a question is called in the notes, and the size that a terminal is given. */
   const nameOf = (command, members) => {
     if (command !== 'core_request') return command;
-    if (members.name !== 'session:resize') return members.name;
-    const { cols, rows } = JSON.parse(members.params);
+    const params = JSON.parse(members.params);
+    if (![members.name, params?.name].includes('session:resize')) return members.name;
+    const { cols, rows } = params.params ?? params;
     return `${members.name} ${cols}x${rows}`;
   };
 
@@ -231,7 +252,11 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
     const note = { what: nameOf(command, members), from: performance.now(), to: null };
     played.asked.push(note);
     const end = () => { note.to = performance.now(); };
-    void Promise.resolve(answered).then(end, end);
+    void Promise.resolve(answered).then(end, (error) => {
+      end();
+      // Some questions have no answer in a core without agents, and then the page does something else than in the app.
+      note.what += ` FAILED: ${error?.message ?? error}`;
+    });
     return answered;
   };
   const answerTo = (command, members) => {
@@ -239,6 +264,7 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
       notices.push({ name: members.name, ...JSON.parse(members.params) });
       return Promise.resolve('null');
     }
+    if (isHosted && members?.name === 'pty-host:snapshotAfter') return askHostedAfter(command, members);
     if (command === 'core_request') {
       const given = answer(members.name, JSON.parse(members.params));
       if (given !== undefined) return comeAcross().then(() => JSON.stringify(given));

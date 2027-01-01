@@ -139,6 +139,11 @@ function installCore(table, shapes, filled, note) {
       waiting.set(sessionId, '');
       return { data, place: { terminal: terminalOf(sessionId), offset: 0 } };
     },
+    // The app's window sends the second question when the first is answered.
+    'pty-host:snapshotAfter': async ({ name, params, snapshot }) => {
+      const first = JSON.parse(await answer(name, params));
+      return [first, await OWN_REQUESTS['pty-host:snapshot'](snapshot)];
+    },
   };
 
   let lastNumber = 0;

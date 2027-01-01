@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{Number, SessionResizeResult};
 use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_stores::agent_drive::AgentDriveState;
@@ -40,7 +40,7 @@ use kangentic_ui_window_manager::terminal::browser::PageElement;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_window_api::messages::clipboard::{ReadImage, WriteText};
 use kangentic_window_api::messages::sessions::{
-    CopyFileToHost, NotifyUserInterrupt, ResolveLinkPaths, RevealLinkPath,
+    CopyFileToHost, NotifyUserInterrupt, Resize, ResolveLinkPaths, RevealLinkPath,
 };
 use kangentic_window_api::pty_port::{PtyPort, PtyPortClient};
 
@@ -68,6 +68,17 @@ pub trait SessionLine {
         &self,
         session_id: &str,
     ) -> LocalBoxFuture<'static, Result<String, CaughtError>>;
+    /// Asks for a new size, and for what the session printed before once it has that size. Both are asked by the call, so
+    /// the second does not wait for this page. `None` from a line that cannot: then the page asks one after the other.
+    fn resize_and_get_scrollback(&self, _size: &Resize) -> Option<ResizeThenScrollback> {
+        None
+    }
+}
+
+/// The two answers of [`SessionLine::resize_and_get_scrollback`]. The first comes before the second.
+pub struct ResizeThenScrollback {
+    pub resized: LocalBoxFuture<'static, Result<SessionResizeResult, CaughtError>>,
+    pub scrollback: LocalBoxFuture<'static, Result<String, CaughtError>>,
 }
 
 impl<Port: PtyPort + 'static> SessionLine for PtyPortClient<Port> {

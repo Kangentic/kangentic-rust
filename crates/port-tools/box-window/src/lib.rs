@@ -25,7 +25,8 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use kangentic_core_link::{
-    Failure, JoinFrom, LinkError, Request, Role, SnapshotOf, TerminalEvent, TerminalId, Window,
+    Failure, JoinFrom, LinkError, Request, Role, SnapshotAfter, SnapshotOf, TerminalEvent,
+    TerminalId, Window,
 };
 use kangentic_run_guard::RunGuard;
 use serde::Deserialize;
@@ -238,6 +239,9 @@ impl Page {
         if members["name"] == SnapshotOf::NAME {
             return self.ask_terminals(call, members);
         }
+        if members["name"] == SnapshotAfter::NAME {
+            return self.ask_core_then_terminals(call, members);
+        }
         let asked = match (members["name"].as_str(), members["params"].as_str()) {
             (Some(name), Some(params)) => match RawValue::from_string(params.to_owned()) {
                 Ok(params) => self.window.ask_by_name(name, params).await.map_err(failure),
@@ -278,6 +282,29 @@ impl Page {
                     serde_json::to_string(&snapshot).map_err(|error| wrong(&error.to_string()))?;
                 Ok(Value::from(text))
             });
+            let _ = say.send(answer(call, answered));
+        });
+    }
+
+    /// As the app's window does it, so that a page here meets the same order.
+    fn ask_core_then_terminals(&mut self, call: u64, members: &Value) {
+        let params = members["params"].as_str().unwrap_or_default();
+        let asked = serde_json::from_str::<SnapshotAfter>(params);
+        let (window, terminals) = (Arc::clone(&self.window), Arc::clone(&self.terminal_host));
+        let say = self.say.clone();
+        self.tasks.spawn(async move {
+            let both = async {
+                let asked = asked.map_err(|error| wrong(&error.to_string()))?;
+                let params = RawValue::from_string(asked.params.to_string())
+                    .map_err(|error| failure(error.into()))?;
+                let first = window.ask_by_name(&asked.name, params).await;
+                let first = first.map_err(failure)?.await.map_err(failure)?;
+                let terminals = terminals.window().await;
+                let snapshot = terminals.request(&asked.snapshot).await.map_err(failure)?;
+                serde_json::to_string(&(first, snapshot)).map_err(|error| wrong(&error.to_string()))
+            };
+            let answered = both.await.map(Value::from);
+            // Fails only when the page is gone.
             let _ = say.send(answer(call, answered));
         });
     }
