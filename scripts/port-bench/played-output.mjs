@@ -12,6 +12,7 @@
 //   --only <list>      output, open, change, key
 //   --profile          also says in which functions the page spends its time during a flood
 //   --trace            the same for the browser's own work
+//   --follow           also says what the port's page asks and hears in each opening of a task, from the press to the picture
 //   --out <folder>     where table.md and results.json go (default a new temporary folder)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,6 +48,7 @@ const { values: options } = parseArgs({
     only: { type: 'string', default: 'output,open,change,key' },
     profile: { type: 'boolean', default: false },
     trace: { type: 'boolean', default: false },
+    follow: { type: 'boolean', default: false },
     out: { type: 'string' },
   },
 });
@@ -79,6 +81,22 @@ function wayOfPieces(notes) {
     `${carrying.length} of ${drawn.length} answers with ${kilobytes(carrying.map(({ carried }) => carried))}, there in ${middle(drawn.map(({ drawnAt, answeredAt }) => answeredAt - drawnAt))}`,
     `from an answer to the next note ${middle(waits)}`,
   ].join('; ');
+}
+
+/** What the page asked and heard from a press until the picture, as lines to read. */
+async function wayOfOpening(page, pressedAt, seen) {
+  const { asked, pieces } = await page.evaluate(() => {
+    const notes = { asked: window.__played.asked, pieces: window.__played.pieces };
+    Object.assign(window.__played, { asked: null, pieces: null });
+    return notes;
+  });
+  const at = (time) => (time === null ? 'later' : (time - pressedAt).toFixed(1));
+  return [
+    ...asked.map(({ what, from, to }) => ({ from, text: `${what}, answered at ${at(to)}` })),
+    ...pieces.filter(({ bytes }) => bytes > 0).map(({ cameAt, takenAt, bytes }) => ({ from: cameAt, text: `output of ${bytes}, taken in at ${at(takenAt)}` })),
+    ...Object.entries(seen).map(([what, after]) => ({ from: pressedAt + after, text: `the ${what} shows` })),
+  ].filter(({ from }) => from <= pressedAt + seen.picture).sort((left, right) => left.from - right.from)
+    .map(({ from, text }) => `    ${at(from).padStart(6)}  ${text}`);
 }
 
 function measure(opened, only) {
@@ -137,11 +155,14 @@ function measure(opened, only) {
 
     const openTask = async (taskId, name) => {
       const at = await place(screen.cardOf(taskId), 'the card', true);
-      const { seen } = await timeLaunch(page, {
+      const isFollowed = options.follow && opened.program.kind === 'port';
+      if (isFollowed) await page.evaluate(() => { Object.assign(window.__played, { asked: [], pieces: [] }); });
+      const { seen, pagePressedAt } = await timeLaunch(page, {
         event: 'pointerdown',
         signs: { window: { present: [TASK_WINDOW] }, picture: { mark: 'picture', within: TASK_WINDOW } },
         press: () => page.click(at),
       });
+      if (isFollowed) console.log((await wayOfOpening(page, pagePressedAt, seen)).join('\n'));
       if (!name) return;
       put(`${name}, window, ms`, seen.window);
       put(`${name}, picture, ms`, seen.picture);
@@ -153,7 +174,9 @@ function measure(opened, only) {
     };
     if (only.includes('open')) {
       for (let index = 0; index < TIMES; index += 1) {
-        await openTask(taskIds[index % 2], index === 0 ? 'open a running task, the first' : 'open a running task');
+        // The panel shows the first one too, and at another size.
+        const which = ['the one in the panel', 'another'][index % 2];
+        await openTask(taskIds[index % 2], index === 0 ? 'open a running task, the first' : `open a running task, ${which}`);
         await sleep(700);
         await closeTask();
       }
