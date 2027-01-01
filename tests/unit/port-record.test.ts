@@ -251,11 +251,16 @@ describe('port-record', () => {
       expect(fs.readFileSync(path.join(folder, 'sample.json'), 'utf8')).toBe(before);
     }, 120_000);
 
-    it('refuses a folder whose files are of no commit, or that is no clone', () => {
+    it('refuses a folder with libraries of its own, whose files are of no commit, or that is no clone', () => {
       commit();
+      write('node_modules/react/index.js', 'exports.isValidElement = () => true;');
+      expect(record(source, '--original', clone).errors).toContain('is no library of this repo');
+      expect(record(source.replace('only-in', 'not-in'), '--original', clone).errors).toContain('has no src/shared/not-in-the-clone');
       write('src/shared/mark.ts', `export const mark = 'not committed';`);
       expect(record(source, '--original', clone).errors).toContain('changes that are in no commit');
       expect(record(source, '--original', path.join(folder, 'clone/src')).errors).toContain('is no clone of the desktop repo');
+      // An empty variable in a command. It would record the answers of src/ here.
+      expect(record('export default { sample: { call: () => 1, inputs: [[]] } };', '--original', '').errors).toContain('names no folder');
       expect(recording()).toBeNull();
     }, 120_000);
   });

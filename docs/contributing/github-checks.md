@@ -88,8 +88,9 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **No job asks the frozen Electron code for its answers again.** The unit tests compare the Rust code with the saved answers, the
   recordings, on both systems. `port-check.mjs --short` in Code Review looks before that whether a recording is what the Electron code says, and so does
   a run of some `crates` by hand on Windows. A recording that changes after Code Review is not compared again by itself:
-  `node scripts/port-record.mjs <record.ts> --check` does it. A recording that names a `commit` was made from a clone of the desktop repo. It is compared only when
-  `PORT_ORIGINAL` names a clone at that commit, in Code Review too. Else the step says "not compared" and passes.
+  `node scripts/port-record.mjs <record.ts> --check` does it. A recording that names a `commit` was made from a clone of the desktop repo, and only
+  a clone at that commit can compare it. `port-check.mjs` takes the one that `PORT_ORIGINAL` names. Without one its step says "not compared" and passes.
+  It never plays a folder `fixtures/newer/`, so nothing compares those recordings but the command by hand, with `--original <folder>`.
 - **`New Lines` fails when no test runs a line that the pull request brings.** It compiles the changed crates with counters in them, on Windows, and
   for a line that is still open the crates that use its crate. A change over fifty crates takes it up to 25 minutes, and it is the slowest job then.
   A run of `main` leaves it out, because it would compare `main` with itself. So nothing asks for the new lines of a push straight to `main`.
