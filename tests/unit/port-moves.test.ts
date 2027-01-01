@@ -1,5 +1,5 @@
 /**
- * The scripts that let an installed 0.74.0 update to the Rust app: the files and feeds of a release, the old app under the names of
+ * The scripts that let an installed app of Electron update to the Rust app: the files and feeds of a release, the old app under the names of
  * the port, and the version that a trial needs. The feeds are read here by the library that 0.74.0 reads them with.
  */
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
 import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
-import { environmentOf, FEED_PORT, namesOfThePort, packagesIn, settingsOf } from '../../scripts/port-old-app.mjs';
+import { environmentOf, FEED_PORT, FIXED_NAMES, namesOfThePort, OLD_VERSION, packagesIn, settingsOf, withNames } from '../../scripts/port-old-app.mjs';
 import { feedText, makeReleaseFiles, releaseFile } from '../../scripts/port-release-files.mjs';
 import { areaOf, KINDS, pngOf, readStart, shareOfChange, startTables } from '../../scripts/port-moves/start-pictures.mjs';
 import { versionAfter, withVersion } from '../../scripts/port-version.mjs';
@@ -90,7 +90,7 @@ describe('the files of a release', () => {
   });
 });
 
-describe('0.74.0 under the names of the port', () => {
+describe('the old app under the names of the port', () => {
   const released = load(fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8')) as Record<string, unknown>;
 
   it('has no name of the released app, and asks this computer alone for updates', () => {
@@ -107,6 +107,27 @@ describe('0.74.0 under the names of the port', () => {
 
   it('is not built with the names of the released app', () => {
     expect(() => settingsOf(released, { product: 'Kangentic', app_id: 'com.kangentic.app', command: 'kangentic' })).toThrow('appId and productName');
+  });
+
+  it('looks for the folders of the port, and is not built when its code has another name or has one twice', () => {
+    const names = namesOfThePort();
+    for (const fixed of FIXED_NAMES) {
+      const code = `const place = ${fixed.pattern};\n`;
+      const named = withNames(code, fixed, names);
+      expect(named).toBe(`const place = ${fixed.named(names)};\n`);
+      expect(named).not.toMatch(/Kangentic\b|'kangentic'/);
+      // The released app's names give back what was there.
+      expect(withNames(code, fixed, { product: 'Kangentic', command: 'kangentic' })).toBe(code);
+      for (const [other, count] of [['const place = elsewhere;', 0], [code + code, 2]] as const) expect(() => withNames(other, fixed, names)).toThrow(`${count} times`);
+    }
+    expect(new Set(FIXED_NAMES.map(({ file }) => file)).size).toBe(3);
+  });
+
+  it('comes from the source of the version that the scripts name', () => {
+    const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'rust-installers.yml'), 'utf8');
+    const [, version] = /repository: Kangentic\/kangentic\n\s+ref: [0-9a-f]{40} # v(\S+)$/m.exec(workflow.replaceAll('\r\n', '\n')) ?? [];
+    expect(version).toBe(OLD_VERSION);
+    expect(workflow).toContain(`App ${OLD_VERSION} under our names`);
   });
 
   it('is there only when an installer is, and not when a feed is alone', () => {
@@ -136,6 +157,14 @@ describe('the version of a trial', () => {
     expect(changed).toHaveLength(count);
     expect(new Set(changed.map((line) => line.trim()))).toEqual(new Set([`version = "${next}"`]));
     expect(count).toBeGreaterThan(100);
+  });
+
+  it('is newer than the app of Electron too, by each part of the number', () => {
+    const of = (version: string) => `[workspace.package]\nversion = "${version}"\n`;
+    expect(versionAfter(of('0.74.0'), '0.77.0')).toBe('0.77.1');
+    expect(versionAfter(of('0.77.3'), '0.77.0')).toBe('0.77.4');
+    expect(versionAfter(of('0.80.0'), '0.77.9')).toBe('0.80.1');
+    expect(versionAfter(of('1.0.0'), '0.77.0')).toBe('1.0.1');
   });
 
   it('is refused when it is none', () => {

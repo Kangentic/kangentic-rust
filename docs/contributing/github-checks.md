@@ -166,15 +166,20 @@ The packages for Linux on ARM and for a Mac with Intel are built and opened, and
 [another workflow](../releases/releasing.md), in the desktop repo, with the same commands.
 The program comes in parts there, because as one piece it needs 12 to 16 GB to build and the Macs of GitHub have 7. It starts a little later so.
 
-It also shows that people with 0.74.0 get the Rust app. `scripts/port-old-app.mjs` builds 0.74.0 with the name and the ID of the port, and the
-packages are built once more with the next version. Then `node scripts/port-box.mjs moves` installs the old app in a container of each system,
+It also shows that people with the Electron app get the Rust app. The job checks out the public desktop repo at 0.77.0, the last version of that app, and
+`scripts/port-old-app.mjs` builds it with the name and the ID of the port. Four names stand in its code, where it looks into a newer package and where it keeps the
+versions it unpacks. The script replaces them, and fails when one is there never or twice. So the app under trial differs from the released one by its names alone. The
+packages are built once more with a version that is newer than both. Then `node scripts/port-box.mjs moves` installs the old app in a container of each system,
 fills it with a paused task, a sign-in and a paired phone, and lets it update itself. The Rust app has to open by itself with all of that, and
-nothing of the old app may be left. No agent and no link to a phone starts in the installed app. So a small program of its own, `phone_after_update`, opens the keys
+nothing of the old app may be left. 0.77.0 first wants to unpack a deb into the home folder, on every system, and has to find out from ours that it needs the
+package manager. An rpm system cannot use the deb for that, so there the old app is closed and opened once, and then loads the rpm. No agent and no link to a phone starts in the installed app. So a small program of its own, `phone_after_update`, opens the keys
 that the update left, and the same phone connects to it with no new pairing. On Ubuntu 22.04 and Debian 12 that program does not start, because it is
 built on Ubuntu 24.04.
 
 `node scripts/port-moves/watched.mjs` does the same on GitHub's computer with Windows, and nowhere else, because it installs programs. It reads the window as a
-screen reader does. It also looks at the signature of each installed file, and at the end takes the Rust app away and installs 0.74.0 again.
+screen reader does. It also looks at the signature of each installed file, and takes the Rust app away and installs the old one again.
+Both apps install an update there when the person asks for it and as they are opened. This version also does it after it was closed, and 0.77.0 is opened while it does that, which has
+to end with the new version open.
 During each update and the removal a program of somebody else has the app's file open, and it has to live on.
 A locked file has to stop the installer before it changes anything. A double click on it while the app runs has to ask, and Cancel leaves the app running.
 The steps are in `windows.mjs`. When they stand still, `watched.mjs` says which programs run and keeps pictures of the screen at the run.
@@ -195,7 +200,7 @@ is always all three.
 A trial with `-f packages_of=<number of a run>` builds nothing. It takes the packages of that run, which GitHub keeps for a week, and updates to them. So take it while you
 mend a script that updates: it answers in about ten minutes, and a build takes one to two hours. An installer for users never comes from another run.
 
-A trial with `-f starts=all` measures how long the installed app takes from its start to its board, beside 0.74.0, and updates nothing. Each program
+A trial with `-f starts=all` measures how long the installed app takes from its start to its board, beside 0.77.0, and updates nothing. Each program
 gets eight new computers with Windows, because only a computer that never ran the app shows its first start. The scripts switch on the virus scanner of Windows, which people have and GitHub switches off.
 `-f starts=pilot` takes two for each program, one with the scanner and one without, and each of the two gets tables of its own. The system has to be `all` or `windows`. Give it `packages_of` too, or it builds all packages first. One job fills a board of 100 tasks, and the others open it: after the install, again, with nothing of it in the
 memory of Windows, after an install over it, and with a new data folder of its browser. No installed app says when its board shows, so the clock is the screen. The computers have no graphics card. So the

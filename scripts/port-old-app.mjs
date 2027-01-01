@@ -1,11 +1,12 @@
 /**
- * Builds installers of the Electron app 0.74.0 under the port's own names, for the check of how people move over:
+ * Builds installers of the Electron app that people have today, `OLD_VERSION`, under the port's own names, for the check of how they
+ * move over:
  *
- *   npm ci --ignore-scripts
- *   node scripts/port-old-app.mjs
+ *   node scripts/port-old-app.mjs <a checkout of the desktop app at that version, after npm ci>
  *
- * They lie in `dist/port-old-app/packages` then. The app asks a feed on this computer for its updates, at `FEED_PORT`, and
- * nobody else. Its settings are those of `electron-builder.yml` with other names, so the file itself stays as it is.
+ * They lie in `dist/port-old-app/packages` of this checkout then. The app asks a feed on this computer for its updates, at `FEED_PORT`,
+ * and nobody else. Its settings are those of its own `electron-builder.yml` with other names. Some names stand in its code too, and
+ * `FIXED_NAMES` has each of them. So the app under trial differs from the released one by these names alone.
  *
  * Only a computer of GitHub builds one. It would install next to nothing else there, and a person would have a second app.
  */
@@ -18,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT = path.join('dist', 'port-old-app');
+/** The last version of the Electron app. `rust-installers.yml` checks out its commit. */
+export const OLD_VERSION = '0.77.0';
 export const PACKAGES = path.join(OUTPUT, 'packages');
 /** Where the trial serves the files of a newer version. The app has the address in it, so it is the same each time. */
 export const FEED_PORT = 45_871;
@@ -32,6 +35,26 @@ export function packagesIn(names) {
 
 export function namesOfThePort(read = () => fs.readFileSync(path.join(ROOT, 'crates', 'main', 'program', 'identity.json'), 'utf8')) {
   return JSON.parse(read()).port;
+}
+
+/**
+ * The names that the code of the Electron app has of its own package, where it looks into a newer one and where it keeps the versions
+ * it unpacks. With the released names the trial would look for folders that no package of the port has. `pattern` is what the code has,
+ * and `named` what it gets.
+ */
+const IN_HOME = 'src/main/linux-home-install';
+export const FIXED_NAMES = [
+  { file: `${IN_HOME}/unpack-package.ts`, pattern: "path.join('opt', 'Kangentic')", named: ({ product }) => `path.join('opt', '${product}')` },
+  { file: `${IN_HOME}/unpack-package.ts`, pattern: "path.join(appFolder, 'kangentic')", named: ({ command }) => `path.join(appFolder, '${command}')` },
+  { file: `${IN_HOME}/home-install-record.ts`, pattern: "path.join(base, 'kangentic', 'versions')", named: ({ command }) => `path.join(base, '${command}', 'versions')` },
+  { file: 'src/main/shared/child-env.ts', pattern: '/\\/Kangentic\\/chrome-sandbox$/', named: ({ product }) => `/\\/${product}\\/chrome-sandbox$/` },
+];
+
+/** A name that is there never or twice means that the code is another one, and the trial would say nothing. */
+export function withNames(text, { file, pattern, named }, names) {
+  const parts = text.split(pattern);
+  if (parts.length !== 2) throw new Error(`port-old-app: ${file} has ${pattern} ${parts.length - 1} times, and not once`);
+  return parts.join(named(names));
 }
 
 /** The settings of the released app with the port's names. */
@@ -56,24 +79,34 @@ export const environmentOf = (environment) => ({
   CSC_IDENTITY_AUTO_DISCOVERY: 'false',
 });
 
-function run(words) {
-  const { status, error } = spawnSync(process.execPath, words, { cwd: ROOT, env: environmentOf(process.env), stdio: 'inherit' });
+function run(source, words) {
+  const { status, error } = spawnSync(process.execPath, words, { cwd: source, env: environmentOf(process.env), stdio: 'inherit' });
   if (status !== 0) throw new Error(`port-old-app: ${words[0]} ended with ${error?.message ?? status}`);
 }
 
 function main() {
   if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('port-old-app: this runs on a computer of GitHub only');
-  const require = createRequire(path.join(ROOT, 'package.json'));
-  const released = require('js-yaml').load(fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8'));
-  const settings = settingsOf(released, namesOfThePort());
+  const [given] = process.argv.slice(2);
+  if (!given) throw new Error('port-old-app: use <a checkout of the desktop app>');
+  const source = path.resolve(given);
+  const { version } = JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8'));
+  if (version !== OLD_VERSION) throw new Error(`port-old-app: ${given} has the version ${version}, and not ${OLD_VERSION}`);
+  const require = createRequire(path.join(source, 'package.json'));
+  const released = require('js-yaml').load(fs.readFileSync(path.join(source, 'electron-builder.yml'), 'utf8'));
+  const names = namesOfThePort();
+  const settings = settingsOf(released, names);
+  for (const fixed of FIXED_NAMES) {
+    const file = path.join(source, fixed.file);
+    fs.writeFileSync(file, withNames(fs.readFileSync(file, 'utf8'), fixed, names));
+  }
   const [output, packages] = [OUTPUT, PACKAGES].map((folder) => path.join(ROOT, folder));
   fs.rmSync(output, { recursive: true, force: true });
   fs.mkdirSync(packages, { recursive: true });
   const config = path.join(output, 'config.json');
   fs.writeFileSync(config, JSON.stringify(settings, null, 2));
-  run([path.join('scripts', 'build.js')]);
-  run([path.join(path.dirname(require.resolve('electron-builder/package.json')), 'cli.js'), '--config', config, '--publish', 'never']);
-  const built = path.join(ROOT, settings.directories.output);
+  run(source, [path.join('scripts', 'build.js')]);
+  run(source, [path.join(path.dirname(require.resolve('electron-builder/package.json')), 'cli.js'), '--config', config, '--publish', 'never']);
+  const built = path.join(source, settings.directories.output);
   const found = packagesIn(fs.readdirSync(built));
   for (const name of found) fs.copyFileSync(path.join(built, name), path.join(packages, name));
   console.log(`port-old-app: ${found.join(', ')}`);

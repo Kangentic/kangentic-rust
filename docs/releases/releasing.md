@@ -42,7 +42,8 @@ commands and a certificate that nobody trusts. The accounts themselves first wor
 3. Land both on `main`. Wait for a whole run of `rust-ci.yml` and one of `rust-nightly.yml` on that commit, or start both by hand.
 4. Build the installers for users with `rust-installers.yml` and try them.
 5. Start the release, before anything else lands on `main`: Actions, Release, Run workflow, with the version.
-6. Look at the draft, install it on each system, and publish it. Until then no app sees it.
+6. Look at the draft, install it on each system over an installed 0.77.0, and publish it. Until then no app sees it. The trials of `rust-installers.yml` start from that version too, but under
+   the names of the port, so this is the only look at the real ones.
 
 An installed Electron app finds it within 15 minutes and downloads it. 0.77.0 installs it when it is closed or opened the next time, or on Restart to update. 0.74.0 also does so by itself after 15 minutes without a key. The way back is in [Rollback](deployment.md#rollback).
 

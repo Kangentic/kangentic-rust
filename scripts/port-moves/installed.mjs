@@ -42,7 +42,7 @@ export function installedApp({ doing = () => {} } = {}) {
   const handleOf = (pid) => windowStatesOf(pid).find((one) => one.isVisible && one.hasTitle)?.handle;
   const close = ({ handle }) => sendToWindow(handle, WM_CLOSE, 0);
 
-  /** The windows first, because one whose core has gone starts another. 0.74.0 has no core, and ends with its window. `env` names the data. */
+  /** The windows first, because one whose core has gone starts another. The app of Electron has no core, and ends with its window. `env` names the data. */
   async function stop({ hasCore = true, env = process.env } = {}) {
     doing('stops the app');
     for (const { pid } of shown()) close({ handle: handleOf(pid) });

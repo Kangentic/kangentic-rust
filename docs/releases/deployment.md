@@ -176,7 +176,7 @@ from Fedora 45 on `rpm` installs it only with `--nosignature`.
 
 ### Rollback
 
-Install the older version's installer over the newer one. From this app to 0.74.0 on Windows, uninstall this app first. On Linux `apt install`, `zypper install` and `rpm -U` refuse an older package, and
+Install the older version's installer over the newer one. From this app to the Electron app on Windows, uninstall this app first. On Linux `apt install`, `zypper install` and `rpm -U` refuse an older package, and
 `dnf install` takes it. Use `sudo dpkg -i <file>.deb`, `sudo zypper install --oldpackage <file>.rpm` or `sudo rpm -Uvh --oldpackage <file>.rpm`. On Windows an update leaves files that the newer version had and the older one has not,
 which does no harm. The databases need no step back, because the app changes no table ([Migrations](../database/migrations.md)). The
 `npx kangentic@X.Y.Z` launcher takes the files of a release by their names, which a release of this app has too.

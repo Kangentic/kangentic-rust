@@ -1,5 +1,5 @@
 /**
- * An installed 0.74.0 with what a person has in it, for the trials of an update to the Rust app: two tasks, one of them paused, a
+ * An installed app of Electron, `OLD_VERSION`, with what a person has in it, for the trials of an update to the Rust app: two tasks, one of them paused, a
  * changed setting, a board sign-in and a paired phone. `scripts/port-box/move.mjs` plays it on Linux, `windows.mjs` on Windows and
  * `mac.mjs` on a Mac, without the last two.
  *
@@ -14,11 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { until } from '../port-bench/app-window.mjs';
 import { attachToPage } from '../port-bench/cdp.mjs';
+import { OLD_VERSION } from '../port-old-app.mjs';
 import { makeReleaseFiles } from '../port-release-files.mjs';
 import { makePhone } from '../port-tools/relay.mjs';
 import { listen, makeFeed } from './feed.mjs';
 
-export const OLD_VERSION = '0.74.0';
 export const WAITS = 'Add a search box';
 export const PAUSED = 'Mend the login';
 const TOKEN = 'token-of-the-trial';
@@ -82,7 +82,7 @@ export async function openOldApp({ program, data, env, log, port }) {
   }
 }
 
-/** What a person had in 0.74.0. */
+/** What a person had in the old app. */
 const fill = async ([folder, waits, paused, site, token, relay]) => {
   const api = window.electronAPI;
   const project = await api.projects.openByPath(folder);
@@ -140,27 +140,38 @@ export async function fillOldApp(page, { data, gitLab, relay, protocol }) {
   return { ...made, phone, account, phoneFiles: phoneFiles(data) };
 }
 
-/** Lets 0.74.0 find the packages in `from` as a newer version, and waits until it can install it. */
-export async function loadUpdate(page, { from, feed, version }) {
-  const status = () => page.evaluate(() => window.electronAPI.updater.getStatus());
-  const check = () => page.evaluate(() => window.electronAPI.updater.checkForUpdate('manual').then(() => true));
-  await check();
-  await until('the old app to be the newest', async () => (await status()).phase === 'up-to-date', 60_000);
+const statusOf = (page) => page.evaluate(() => window.electronAPI.updater.getStatus());
+const check = (page) => page.evaluate(() => window.electronAPI.updater.checkForUpdate('manual').then(() => true));
+
+/** The feed has nothing newer first, and then the packages in `from`. The old app begins to load them. */
+export async function offerUpdate(page, { from, feed }) {
+  await check(page);
+  await until('the old app to be the newest', async () => (await statusOf(page)).phase === 'up-to-date', 60_000);
   makeReleaseFiles({ from, to: feed, notes: 'The Rust app.' });
-  await check();
-  try {
-    await until('the update to be loaded', async () => (await status()).phase === 'ready', LONGEST_UPDATE_MS);
-  } catch (error) {
-    throw new Error(`${error.message}: ${JSON.stringify(await status())}`);
-  }
-  assert.equal((await status()).version, version);
+  await check(page);
 }
 
-/** Has 0.74.0 end and install what it loaded. */
+/** Waits until the old app can install the version that its feed has. */
+export async function updateIsReady(page, version) {
+  try {
+    await until('the update to be loaded', async () => (await statusOf(page)).phase === 'ready', LONGEST_UPDATE_MS);
+  } catch (error) {
+    throw new Error(`${error.message}: ${JSON.stringify(await statusOf(page))}`);
+  }
+  assert.equal((await statusOf(page)).version, version);
+}
+
+/** Lets the old app find the packages in `from` as a newer version, and waits until it can install it. */
+export async function loadUpdate(page, { from, feed, version }) {
+  await offerUpdate(page, { from, feed });
+  await updateIsReady(page, version);
+}
+
+/** Has the old app end and install what it loaded, as Restart to update does it. */
 export async function installUpdate({ page, ended }) {
   // It ends within this call.
   page.evaluate(() => { window.electronAPI.updater.installUpdate(); }).catch(() => {});
-  return Promise.race([ended, until('0.74.0 to end', () => false, LONGEST_UPDATE_MS)]);
+  return Promise.race([ended, until('the old app to end', () => false, LONGEST_UPDATE_MS)]);
 }
 
 /**
