@@ -7346,7 +7346,7 @@
     "file": "crates/main/core/src/remote/hosts/takes_back.rs",
     "function": "TakesBack::adopt_remote_session",
     "kind": "container",
-    "most": 23,
+    "most": 10,
     "reason": "It hands an agent on a host to the running sessions, and only a core that runs agents has those. an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_is_done in crates/port-tools/running-agent/tests/running_agent/hosts.rs runs it in the container."
   }
 ]
