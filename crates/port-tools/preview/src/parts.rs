@@ -19,10 +19,9 @@ use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
 /// test below.
-const OF_THE_APP: [(&str, RunBy); 16] = [
+const OF_THE_APP: [(&str, RunBy); 15] = [
     ("command.rs", Window),
     ("error.rs", Window),
-    ("held_file.rs", Window),
     ("lib.rs", Nobody),
     ("main.rs", Window),
     ("menu_click.rs", Window),
@@ -41,7 +40,7 @@ const OF_THE_APP: [(&str, RunBy); 16] = [
 
 /// What the window has from other crates and lives by. Of the others it takes single functions and types, which seldom change,
 /// so a change there counts for the core.
-const OF_THE_WINDOW: [&str; 13] = [
+const OF_THE_WINDOW: [&str; 14] = [
     // `page_logged.rs` and `start_list.rs` beside these are the core's.
     "crates/shared/app-link/src/dev",
     "crates/shared/app-link/src/messages",
@@ -57,8 +56,12 @@ const OF_THE_WINDOW: [&str; 13] = [
     "crates/main/browser/chromium/",
     "crates/main/program/",
     "crates/shared/core-link/",
+    "crates/shared/run-guard/src/held_file",
     "crates/main/browser/pane-link/",
 ];
+
+/// This crate. The supervisor and what starts it run it.
+const OF_THE_PREVIEW: &str = "crates/port-tools/preview/";
 
 /// `name` is the path in the checkout, with `/`.
 pub fn run_by(name: &str) -> RunBy {
@@ -72,6 +75,9 @@ pub fn run_by(name: &str) -> RunBy {
     }
     if OF_THE_WINDOW.iter().any(|folder| name.starts_with(folder)) {
         return Window;
+    }
+    if name.starts_with(OF_THE_PREVIEW) {
+        return Preview;
     }
     Core
 }
@@ -113,15 +119,23 @@ fn of_module(module: &str) -> Option<RunBy> {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use super::*;
+
+    fn checkout() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    }
 
     /// A folder that was moved would be of nobody, and no build says so.
     #[test]
     fn the_folders_of_other_crates_are_there() {
-        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for folder in OF_THE_WINDOW.iter().chain(&DRAWN_WITH) {
+        let checkout = checkout();
+        for folder in OF_THE_WINDOW
+            .iter()
+            .chain(&DRAWN_WITH)
+            .chain([&OF_THE_PREVIEW])
+        {
             let is_there =
                 checkout.join(folder).is_dir() || checkout.join(format!("{folder}.rs")).is_file();
             assert!(is_there, "{folder} is not there");
@@ -172,11 +186,7 @@ mod tests {
     #[test]
     fn every_module_of_the_app_is_sorted_and_every_name_is_a_module() {
         let mut modules = Vec::new();
-        modules_in(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            "",
-            &mut modules,
-        );
+        modules_in(&checkout().join("crates/app/src"), "", &mut modules);
         for module in &modules {
             assert!(
                 of_module(module).is_some(),
@@ -194,7 +204,7 @@ mod tests {
     /// The window says `crate::<module>` for what it runs.
     #[test]
     fn what_a_file_of_the_window_uses_is_the_windows_too() {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let source = checkout().join("crates/app/src");
         let mut modules = Vec::new();
         modules_in(&source, "", &mut modules);
         // It asks this one for single functions, and all else in it is the supervisor's.
@@ -253,6 +263,8 @@ mod tests {
             ("crates/app/src/window/files.rs", Window),
             ("crates/app/src/tooling/preview/window.rs", Window),
             ("crates/app/src/tooling/preview/supervisor.rs", Preview),
+            ("crates/port-tools/preview/src/front.rs", Preview),
+            ("crates/shared/run-guard/src/held_file.rs", Window),
             ("crates/app/src/screen/app.rs", Nobody),
             ("crates/app/src/not_there_yet.rs", Window),
             ("crates/main/window-link/src/lib.rs", Window),

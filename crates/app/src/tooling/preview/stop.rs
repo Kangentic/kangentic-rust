@@ -10,8 +10,8 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::files::{Files, is_alive, now_iso, ports};
 use crate::error::AppError;
+use kangentic_preview::files::{Files, is_alive, now_iso, ports};
 
 const PATIENCE: Duration = Duration::from_secs(45);
 const LOOK_AGAIN: Duration = Duration::from_millis(250);

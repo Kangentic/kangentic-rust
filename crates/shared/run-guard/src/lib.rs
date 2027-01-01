@@ -10,8 +10,11 @@
 //! [`TestBox`] is the third one: what starts an agent or ends a process asks for it first.
 //!
 //! [`Fence`] is the fourth: which processes this program may end, and the only way it ends one.
+//!
+//! A [`held_file`] keeps two programs from doing one thing at once.
 
 mod fence;
+pub mod held_file;
 mod test_box;
 
 use std::env;

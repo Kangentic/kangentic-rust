@@ -1,0 +1,42 @@
+[package]
+name = "kangentic-preview"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What a preview knows and serves: its page, its files, and whether the last save is on the screen"
+
+# It has no original. Vite serves the page of an edit, and a page of wasm has to be built first.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+futures-util.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+jiff.workspace = true
+kangentic-agent-claude.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-library-features.workspace = true
+kangentic-run-guard.workspace = true
+kangentic-shared-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+tauri.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
+notify.workspace = true
+# As the crates of the browser have it, or all above `tauri` is compiled again.
+tauri = { workspace = true, features = ["test"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

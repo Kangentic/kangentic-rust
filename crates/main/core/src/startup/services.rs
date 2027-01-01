@@ -341,6 +341,7 @@ mod tests {
             "main/remote/live/src/",
             "main/window/src/",
             "main/window-link/src/",
+            "port-tools/preview/src/",
             "shared/app-link/src/",
         ] {
             count_starts(&crates.join(folder), folder, &mut found);

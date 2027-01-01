@@ -13,13 +13,13 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::children::{Builder, Pace};
 use super::core_updates::named_in;
-use super::front::{Front, Heard, Page};
 use super::kept_page::{Contents, MadeFrom, built_page, is_code, name_code, parts_of};
 use super::shelf::Shelf;
-use super::state::{Screen, words_of_compiler};
 use crate::error::AppError;
 use crate::tooling::live::{Styles, Tools, page_server, tools_of_page};
 use crate::tooling::page_step::{self, KeptFor};
+use kangentic_preview::front::{Front, Heard, Page};
+use kangentic_preview::state::{Screen, words_of_compiler};
 
 /// How long a server of the page that did not start is left alone. Whoever broke it is about to mend it.
 const SERVER_AGAIN: Duration = Duration::from_secs(15);

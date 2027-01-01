@@ -17,9 +17,9 @@ use kangentic_core::copy_with_time;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::code::code_of;
-use super::front::Page;
 use crate::tooling::page_step;
+use kangentic_preview::code::code_of;
+use kangentic_preview::front::Page;
 
 const FILES: &str = "files";
 const LIST: &str = "made-from.json";

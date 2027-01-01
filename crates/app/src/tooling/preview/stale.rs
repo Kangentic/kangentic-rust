@@ -5,7 +5,7 @@
 //! given another program.
 
 use super::kept_page::MadeFrom;
-use super::parts::shows_in_page;
+use kangentic_preview::parts::shows_in_page;
 
 /// What is in the list for the page. The notice shows neither.
 const PROGRAM: &str = "main";

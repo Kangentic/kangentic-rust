@@ -11,9 +11,9 @@ sources:
   - resource: crates/app/src/tooling/page_linker.rs
   - resource: crates/app/src/tooling/preview.rs
   - resource: crates/app/src/tooling/preview/updates.rs
-  - resource: crates/app/src/tooling/preview/markup.rs
+  - resource: crates/port-tools/preview/src/markup.rs
   - resource: crates/app/src/tooling/preview/stale.rs
-  - resource: crates/app/src/tooling/preview/follow.rs
+  - resource: crates/port-tools/preview/src/follow.rs
   - resource: crates/app/src/tooling/preview/window.rs
   - resource: scripts/port-bench/test-project.mjs
   - resource: scripts/port-preview.mjs
@@ -228,7 +228,7 @@ A folder that lies outside of the checkout, as with `CARGO_TARGET_DIR`, is anoth
 counts as logic. The preview skill has a table of what each kind of edit does and how long it takes.
 
 `dx` sends a change of markup to the page and compiles nothing. When it then builds a patch for another crate, the page drops that markup, and so
-does `dx`. A dialog that was not open yet does not get it at all. In the app you work in, `crates/app/src/tooling/preview/markup.rs` has the crate of the markup
+does `dx`. A dialog that was not open yet does not get it at all. In the app you work in, `crates/port-tools/preview/src/markup.rs` has the crate of the markup
 compiled as soon as the page shows it, so a merged screen stays. A preview does not build that much. There an edit of logic in the same crate brings the markup back.
 
 One preview takes 2.4 GB of memory at rest. While it starts it needs some 12 GB for a minute or two, so
@@ -244,7 +244,7 @@ next save. `live` does not do this: it says that a restart brings the new core.
 What the window itself does (`window*.rs`, `pages.rs`) needs a restart: `--restart`, or `Ctrl+Shift+F5` inside the app. The preview says so in its
 status and its log. It builds first, and a program that does not build leaves the last one. After a change of a `Cargo.toml` a preview starts the
 server of the page again by itself, and the window loads the new page. A server that does not start is tried again every 15 seconds. The data
-stays. `crates/app/src/tooling/preview/parts.rs` says which part of the app each module belongs to, and a test fails on a module that is not in it.
+stays. `crates/port-tools/preview/src/parts.rs` says which part of the app each module belongs to, and a test fails on a module that is not in it.
 
 ## Data, and what the app refuses
 

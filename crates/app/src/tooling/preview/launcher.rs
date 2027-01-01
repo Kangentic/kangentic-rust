@@ -15,8 +15,6 @@ use kangentic_run_guard::RunGuard;
 use super::PreviewAgents;
 use super::agents::without_the_session;
 use super::data::TASK_TAG;
-use super::files::{Files, Running, is_alive, running_previews, turn_to_start};
-use super::follow::{Asked, follow};
 use super::kept_page::Found;
 use super::kept_program;
 use super::options::{Kind, NO_ACTIVITY_HOLD, Open};
@@ -28,6 +26,8 @@ use crate::place::{
 };
 use crate::tooling::live::{Tools, beside_build, browser, finish, missing_beside, plain};
 use crate::window::only_window::{self, Start};
+use kangentic_preview::files::{Files, Running, is_alive, running_previews, turn_to_start};
+use kangentic_preview::follow::{Asked, follow};
 
 /// How the commands of a preview are typed. The script starts a program that was kept, or builds one with the tools for
 /// developers.
