@@ -43,6 +43,9 @@ export const RAIL_PAGES = [
   { name: 'News', button: 'announcements-button', shown: { present: [id('announcements-page'), id('announcements-header')] } },
 ];
 
+/** The pages somebody may open first after a start. */
+const FIRST_PAGES = ['Agents', 'Graph', 'Usage'];
+
 const SCROLL_MS = 2500;
 const WHEEL_EVERY_MS = 16;
 const WHEEL_STEP = 120;
@@ -409,8 +412,8 @@ async function firstPanel(context) {
 }
 
 /**
- * Everything somebody may do first after a start, with no clock: a task's form, Quick Find, a task's window, a new task and
- * the Command Terminal panel. `scripts/port-first-functions.mjs` records what the page runs for it.
+ * Everything somebody may do first after a start, with no clock: a task's form, Quick Find, a task's window, a new task, the
+ * Command Terminal panel and the pages Agents, Graph and Usage. `scripts/port-first-functions.mjs` records what the page runs for it.
  */
 export async function openFirstThings(context) {
   const { page, seeded } = context;
@@ -433,6 +436,16 @@ export async function openFirstThings(context) {
   await page.press(PANEL_KEY);
   await waitUntilShown(page, PANEL_SHOWN);
   await sleep(500);
+  await page.press(PANEL_KEY);
+  await waitUntilShown(page, { gone: PANEL_SHOWN.present });
+
+  for (const { button, shown } of RAIL_PAGES.filter(({ name }) => FIRST_PAGES.includes(name))) {
+    await clickOn(page, id(button));
+    await waitUntilShown(page, shown);
+    await sleep(500);
+    await clickOn(page, id('app-rail-projects'));
+    await waitUntilShown(page, { gone: shown.present });
+  }
 }
 
 const COST_SETTLE_MS = 20_000;

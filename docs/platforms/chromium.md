@@ -64,14 +64,14 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
 ## What is compiled before the page asks for it
 
 The app's page is one program of wasm with some 55,000 functions. Chromium compiles each at its first call, on the thread that draws. A start calls about 6,300 of them,
-and what somebody opens first after it some 2,400 more: the task form, a task from Quick Find, a new task and the Command Terminal panel. So the page
+and what somebody opens first after it some 3,700 more: the task form, a task from Quick Find, a new task, the Command Terminal panel and the pages Agents, Graph and Usage. So the page
 names these in a note, the section `metadata.code.compilation_priority`, and Chromium compiles them on all its threads while the page loads.
 
 - **The list** is `crates/app/first-functions.txt`: a short hash of each function's name with its types. `screens --small` puts the note into the page and says how many of the names it still has.
   Other builds of the page have no note.
 - **An old list does no harm.** A function that is not on it is compiled at its first call. Below half of the names the build stops. `node scripts/port-first-functions.mjs` records the list again from
   two starts and those first openings, and with `--check` it only counts what they still compile late.
-- **It costs memory.** The functions of the first openings add some 10 MB at rest. A function belongs on the list when somebody waits for it often.
+- **It costs memory.** The functions of the first openings add some 18 MB at rest. A function belongs on the list when somebody waits for it often.
 - **Who reads the note.** V8 calls it an experiment and needs the switch `--wasm-compilation-hints`. Only the first renderer gets it, and only when that one is for the app's own page
   (`compile_ahead.rs`). A Browser pane, a canvas and a page that was loaded again after a crash run without it.
 - **Nothing compiled is kept for the next start.** Chromium keeps code only for a page whose answers carry the time they were made, and those from our own files have none. So the note helps each start.
