@@ -8,7 +8,8 @@
  *
  * On Windows the core has the next window ready once the first is closed. The next start shows that very window, with
  * what changed meanwhile. A start that names a project opens a window of its own, and the one that waited ends. Another program
- * can close it, also when its message goes to the window that nobody sees.
+ * can close it, also when its message goes to the window that nobody sees. Below its page the window has the page's color and no white,
+ * because a start shows it before the page has a picture.
  *
  * On Linux, in the container (`node scripts/port-box.mjs window starts`), because this ends a process and asks for the
  * keyboard: a second start brings no second window, and a core that is killed under an open window comes back under it, with
@@ -28,7 +29,7 @@ import { attachToPage, sleep } from '../../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../../scripts/port-bench/folders.mjs';
 import { findWaitingWindow } from '../../../scripts/port-bench/programs.mjs';
 import {
-  askToClose, commandLineOf, endProcesses, foregroundPid, hasShownWindow, identify, readProcesses, sendToWindow, windowsOf,
+  askToClose, colorBelowPage, commandLineOf, endProcesses, foregroundPid, hasShownWindow, identify, readProcesses, sendToWindow, windowsOf,
 } from '../../../scripts/port-bench/system.mjs';
 import { processesOf } from '../../../scripts/port-bench/linux-window.mjs';
 
@@ -57,6 +58,12 @@ function startAgain(environment) {
     child.kill();
     return 'a window of its own';
   })]);
+}
+
+function theWindowIsNotWhiteBelowItsPage() {
+  const [window] = windowsOf((owner) => owner === app.pid, 'Tauri Window');
+  assert.notDeepEqual(colorBelowPage(window), [255, 255, 255]);
+  say('the window has the color of its page below it, and no white');
 }
 
 async function theNextWindowWaits() {
@@ -287,6 +294,7 @@ try {
     await aBrokenListOfProjectsAsks();
     await aFolderThatCannotBeUsedIsNamed();
   } else {
+    theWindowIsNotWhiteBelowItsPage();
     await theNextWindowWaits();
     execFileSync(program, ['stop'], { env, stdio: 'ignore' });
     await aStartThatNamesAProjectOpensItsOwn();
