@@ -3878,20 +3878,6 @@
     "reason": "Only the print of a developer writes the value out."
   },
   {
-    "file": "crates/main/agent/launch/src/js.rs",
-    "function": "Pattern::new",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "Only statics call it, so the compiler runs it and no test does."
-  },
-  {
-    "file": "crates/main/agent/launch/src/js.rs",
-    "function": "Pattern::with_flags",
-    "kind": "cannot-happen",
-    "most": 7,
-    "reason": "Only statics call it, so the compiler runs it and no test does."
-  },
-  {
     "file": "crates/main/agent/launch/src/launch/fresh_session.rs",
     "function": "FreshSessionAgent::abandon_fresh_session",
     "kind": "cannot-happen",
