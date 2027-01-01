@@ -1036,6 +1036,13 @@
     "reason": "It asks the keyring of a real desktop, which the container does not have. What is decided with its answer has tests with a fake one."
   },
   {
+    "file": "crates/main/browser/chromium/src/app_side/ahead.rs",
+    "function": "read_as_program",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows refuses a view of a library that it has just mapped only when it is out of resources."
+  },
+  {
     "file": "crates/main/browser/chromium/src/app_side/desk.rs",
     "function": "Desk::heard",
     "kind": "cannot-happen",
