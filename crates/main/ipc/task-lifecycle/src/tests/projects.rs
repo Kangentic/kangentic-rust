@@ -19,12 +19,13 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_config::config::Values as SettingValues;
-use kangentic_error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Project, ProjectCreateInput, ProjectOpenByPathOverrides, ProjectSearchEntriesInput,
 };
+use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::Projects;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -696,34 +697,34 @@ fn a_deletion_that_ends_leaves_the_others_to_be_called_off() {
     );
 }
 
-/// An error cannot be copied. What is a refusal for the first is one for the other too, or it would be reported as a defect.
+/// An error cannot be copied. Its class says whether the user can put it right, so each of them needs it, or the failure would be
+/// reported as a defect.
 #[test]
 fn a_deletion_that_fails_is_the_same_failure_for_all_who_wait_and_can_be_tried_again() {
-    for is_refusal in [true, false] {
-        let deletions = ProjectDeletions::new(Platform::Linux);
-        let (release, released) = tokio::sync::oneshot::channel::<()>();
-        let failing = async move {
-            released.await.unwrap();
-            Err(if is_refusal {
-                RefusalError::new("No.").into()
-            } else {
-                Failure::from("No.")
-            })
-        };
-        let mut first = pin!(deletions.once("p", failing));
-        let mut second = pin!(deletions.once("p", async { unreachable!("one is under way") }));
-        assert!(first.as_mut().now_or_never().is_none());
-        assert!(second.as_mut().now_or_never().is_none());
-        assert!(deletions.is_deleting("p") && !deletions.is_deleting("other"));
+    let deletions = ProjectDeletions::new(Platform::Linux);
+    let (release, released) = tokio::sync::oneshot::channel::<()>();
+    let failing = async move {
+        released.await.unwrap();
+        Err(Failure::from(UserConfigurationError::new("No.")))
+    };
+    let mut first = pin!(deletions.once("p", failing));
+    let mut second = pin!(deletions.once("p", async { unreachable!("one is under way") }));
+    assert!(first.as_mut().now_or_never().is_none());
+    assert!(second.as_mut().now_or_never().is_none());
+    assert!(deletions.is_deleting("p") && !deletions.is_deleting("other"));
 
-        release.send(()).unwrap();
-        for waits in [first.now_or_never(), second.now_or_never()] {
-            let error = waits.unwrap().unwrap_err();
-            assert_eq!(error.to_string(), "No.");
-            assert_eq!(error.is::<RefusalError>(), is_refusal);
-        }
-        assert!(!deletions.is_deleting("p"));
+    release.send(()).unwrap();
+    for waits in [first.now_or_never(), second.now_or_never()] {
+        let error = waits.unwrap().unwrap_err();
+        assert_eq!(error.to_string(), "No.");
+        let Some(WorkflowError::Shared(shared)) = error.downcast_ref() else {
+            panic!("{error:?}");
+        };
+        let is_the_users =
+            matches!(&**shared, WorkflowError::App(error) if error.is::<UserConfigurationError>());
+        assert!(is_the_users, "{shared:?}");
     }
+    assert!(!deletions.is_deleting("p"));
 }
 
 /// Else nobody could open the project again.

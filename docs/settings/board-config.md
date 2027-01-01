@@ -212,7 +212,7 @@ occurs.
    their file wins and is offered as a change, and settings only the file holds, such as a
    shortcut or the Stop script, go with it ([SSH remote](../platforms/ssh-remote.md)).
 4. **Before an agent changes a column, a column's automations or a Board Profile of a project that is not open,**
-   and before the Column Manager saves the automations of a project that was left meanwhile.
+   and before the Column Manager saves the automations of a project that was left meanwhile, Kangentic applies the file.
    Nothing watches the file of such a project, so its database has not seen what a pull brought. The change
    exports the board afterwards, and without this apply it would put the old board over the pull. A project
    on an SSH host reads the host's copy first. A board edit that has not reached the host yet is kept, and
