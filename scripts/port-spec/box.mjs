@@ -17,7 +17,7 @@ const lookAt = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 
 /**
  * True only in that container, by what it is. There is no flag and no variable for it, because an agent could set one.
- * `TestBox` in `crates/main/run-guard` asks the same for Rust.
+ * `TestBox` in `crates/shared/run-guard` asks the same for Rust.
  */
 export function isTestBox(system) {
   return hasMark(MARK, system);

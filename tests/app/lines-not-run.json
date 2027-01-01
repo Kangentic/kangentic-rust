@@ -1589,49 +1589,49 @@
     "reason": "Only the process that fork made comes to these lines, and its counts are lost. Every terminal the tests start in the container goes through them."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "Fence::hold_tree",
     "kind": "other-system",
     "most": 3,
     "reason": "It answers for a program inside the job, which may be ended then. Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "Held::end",
     "kind": "other-system",
     "most": 3,
     "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "PreviewJobHolder::take_in",
     "kind": "other-system",
     "most": 4,
     "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "Tree::end",
     "kind": "other-system",
     "most": 46,
     "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "end_open",
     "kind": "other-system",
     "most": 10,
     "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "is_in_job_of",
     "kind": "other-system",
     "most": 8,
     "reason": "The program has to be in the job of a preview itself. Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
   },
   {
-    "file": "crates/main/run-guard/src/lib.rs",
+    "file": "crates/shared/run-guard/src/lib.rs",
     "function": "live_data_dirs",
     "kind": "other-system",
     "most": 4,
@@ -2905,21 +2905,21 @@
     "reason": "Windows. It ends a real process, which only a test on a Windows computer set aside for that may do. The decision to call it is tested with a fake terminator."
   },
   {
-    "file": "crates/main/run-guard/src/fence/unix.rs",
+    "file": "crates/shared/run-guard/src/fence/unix.rs",
     "function": "signal_held",
     "kind": "other-system",
     "most": 3,
     "reason": "A Linux older than 5.3, or one whose rules forbid pidfd_open."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "Fence::check",
     "kind": "other-system",
     "most": 1,
     "reason": "Windows. Only a Windows test container, where everything may be ended, gets here. There is none."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "Fence::end",
     "kind": "other-system",
     "most": 1,
@@ -4578,21 +4578,21 @@
     "reason": "Only the Windows table keeps a program open and asks whether it ended. That takes a Windows machine, and there is none yet."
   },
   {
-    "file": "crates/main/run-guard/src/fence.rs",
+    "file": "crates/shared/run-guard/src/fence.rs",
     "function": "Fence::enter",
     "kind": "other-system",
     "most": 4,
     "reason": "Windows only, and only a preview is in the job it looks for. The example prove-fence runs it on a Windows machine."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "processes",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Reached only when Windows refuses a list of the running processes. Nothing a test does makes it refuse."
   },
   {
-    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "file": "crates/shared/run-guard/src/fence/windows.rs",
     "function": "PreviewJobHolder::named",
     "kind": "cannot-happen",
     "most": 1,

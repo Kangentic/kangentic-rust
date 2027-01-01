@@ -103,7 +103,7 @@ export CARGO_PROFILE_DEV_DEBUG=0
 PROFILE
 
 # The mark. The checks that refuse to start agents look for it, together with Linux and Docker's own file
-# (`TestBox` in crates/main/run-guard). Only root can write here, and nothing in a container of this image is root.
+# (`TestBox` in crates/shared/run-guard). Only root can write here, and nothing in a container of this image is root.
 echo 'The test container of the Rust port. scripts/port-box.mjs made it.' > /etc/kangentic-port-box
 chmod 0444 /etc/kangentic-port-box
 

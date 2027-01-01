@@ -62,7 +62,6 @@ members = [
     "crates/main/pty/*",
     "crates/main/remote/*",
     "crates/main/retrieval/*",
-    "crates/main/run-guard",
     "crates/main/startup",
     "crates/main/task-detail",
     "crates/main/transcription",
@@ -223,7 +222,7 @@ kangentic-remote-live = { path = "crates/main/remote/live" }
 kangentic-retrieval-embedder = { path = "crates/main/retrieval/embedder" }
 kangentic-retrieval-index = { path = "crates/main/retrieval/index" }
 kangentic-retrieval-worker = { path = "crates/main/retrieval/worker" }
-kangentic-run-guard = { path = "crates/main/run-guard" }
+kangentic-run-guard = { path = "crates/shared/run-guard" }
 kangentic-shared-content = { path = "crates/shared/content" }
 kangentic-shared-domain = { path = "crates/shared/domain" }
 kangentic-shared-types = { path = "crates/shared/types" }

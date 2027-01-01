@@ -171,7 +171,7 @@ export function programsToCompare(executable, { against, only } = {}) {
   return programs.map((program) => ({ ...program, isMeasured: !only || program.kind.startsWith(only) }));
 }
 
-/** Every folder an installed Kangentic can keep its data in (crates/main/run-guard has the same list). */
+/** Every folder an installed Kangentic can keep its data in (crates/shared/run-guard has the same list). */
 export function liveDataFolders(environment = process.env) {
   // It has no daily app, and Linux has the folder in one place.
   if (isTestBox()) return [path.join(os.homedir(), '.config', 'kangentic')];
@@ -213,7 +213,7 @@ function findGitFolder() {
   return path.dirname(git);
 }
 
-/** The folders of one home. The project sits where crates/main/run-guard allows the port to open it. */
+/** The folders of one home. The project sits where crates/shared/run-guard allows the port to open it. */
 export function homeFolders(home) {
   const data = path.join(home, 'data');
   return {

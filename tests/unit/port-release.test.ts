@@ -27,7 +27,7 @@ describe('whether a checkout can become a release', () => {
   });
 
   it('says no as long as the app stays away from the data of its users', () => {
-    const guard = read('crates/main/run-guard/src/lib.rs');
+    const guard = read('crates/shared/run-guard/src/lib.rs');
     expect(whyNotReady({ ...good, guard })).toEqual([expect.stringContaining('A maintainer takes these limits out first')]);
     expect(whyNotReady({ ...good, guard: undefined })).toHaveLength(1);
     // Either limit alone would keep a released app from its users, and both names are still in that crate.

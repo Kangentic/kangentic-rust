@@ -343,7 +343,7 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
 }
 
 /**
- * The port opens only a project inside `test-projects` of its data folder (`crates/main/run-guard`), and the specs make
+ * The port opens only a project inside `test-projects` of its data folder (`crates/shared/run-guard`), and the specs make
  * theirs in `tests/.tmp`. So the folder moves in there, and a link stays where it was: the spec still finds its files.
  * Only a folder of the specs is ever moved.
  */

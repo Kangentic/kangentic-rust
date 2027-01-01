@@ -228,22 +228,22 @@ const ENDS: [&str; 17] = [
 /// holds what it ends since it started it.
 const ENDS_A_PROGRAM: [(&str, &str, &str); 22] = [
     (
-        "main/run-guard/src/fence/unix.rs",
+        "shared/run-guard/src/fence/unix.rs",
         "libc::kill(",
         "the door",
     ),
     (
-        "main/run-guard/src/fence/unix.rs",
+        "shared/run-guard/src/fence/unix.rs",
         "SYS_pidfd_send_signal",
         "the door",
     ),
     (
-        "main/run-guard/src/fence/windows.rs",
+        "shared/run-guard/src/fence/windows.rs",
         "TerminateProcess(",
         "the door",
     ),
     (
-        "main/run-guard/src/fence/windows.rs",
+        "shared/run-guard/src/fence/windows.rs",
         "KILL_ON_JOB_CLOSE",
         "the job of a preview",
     ),
@@ -359,9 +359,9 @@ const ENDS_MORE_THAN_ONCE: [(&str, &str, usize); 8] = [
         "KILL_ON_JOB_CLOSE",
         2,
     ),
-    ("main/run-guard/src/fence/unix.rs", "libc::kill(", 4),
+    ("shared/run-guard/src/fence/unix.rs", "libc::kill(", 4),
     (
-        "main/run-guard/src/fence/windows.rs",
+        "shared/run-guard/src/fence/windows.rs",
         "KILL_ON_JOB_CLOSE",
         3,
     ),
@@ -1235,7 +1235,7 @@ const TOLD_BY_KIND: [(&str, &str); 9] = [
         "runs on a host, which is no Windows",
     ),
     (
-        "main/run-guard/src/lib.rs",
+        "shared/run-guard/src/lib.rs",
         "goes on to the parent, and refuses when the root is not there either",
     ),
     (

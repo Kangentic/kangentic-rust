@@ -58,7 +58,7 @@ export function whyNotReady({ version, manifest, guard, newest, notes }) {
   const here = /\[workspace\.package\]\r?\nversion = "([^"]+)"/.exec(manifest)?.[1];
   if (here !== version) reasons.push(`Cargo.toml has the version ${here}, and not ${version}. node scripts/port-version.mjs ${version} changes it`);
   if (guard === undefined || LIMITS.test(guard)) {
-    reasons.push('crates/main/run-guard still keeps the app away from the data and the projects of its users, so a released app would refuse to start. A maintainer takes these limits out first');
+    reasons.push('crates/shared/run-guard still keeps the app away from the data and the projects of its users, so a released app would refuse to start. A maintainer takes these limits out first');
   }
   if (!VERSION.test(newest ?? '')) reasons.push('nobody says which version people have');
   else if (!isHigher(version, newest)) reasons.push(`people have ${newest}, and no app updates itself to ${version}`);
@@ -111,7 +111,7 @@ function ready([version]) {
   const reasons = whyNotReady({
     version, newest, notes: readOr(NOTES),
     manifest: fs.readFileSync(path.join(ROOT, 'Cargo.toml'), 'utf8'),
-    guard: readOr(path.join(ROOT, 'crates', 'main', 'run-guard', 'src', 'lib.rs')),
+    guard: readOr(path.join(ROOT, 'crates', 'shared', 'run-guard', 'src', 'lib.rs')),
   });
   stopFor(reasons, `This cannot become ${version}`);
   console.log(`port-release: ${version} can follow ${newest}`);

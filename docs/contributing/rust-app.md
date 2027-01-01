@@ -20,7 +20,7 @@ sources:
   - resource: scripts/port-libraries.mjs
   - resource: crates/port-tools/repo-tools/src/libraries.rs
   - resource: crates/app/src/tooling/clean.rs
-  - resource: crates/main/run-guard/src/lib.rs
+  - resource: crates/shared/run-guard/src/lib.rs
   - resource: crates/libraries/browser-page/src/lib.rs
   - resource: crates/port-tools/screen-tests/tests/app.rs
   - resource: crates/port-tools/screen-tests/tests/counted.rs
@@ -197,7 +197,7 @@ On Windows a preview opens terminals and starts agents, and it can end only what
 - **Its launcher puts the window in a Windows job** before the window starts anything, and only the launcher holds that job. The
   core, the terminals, the agents and what they start are in it, and none may ask to leave. When the launcher ends, also by a crash,
   Windows ends them all. A program of the Microsoft Store is the exception, see below.
-- **One door ends programs:** `Fence` in `crates/main/run-guard`. It opens the process, asks Windows whether that very process is in the job, and
+- **One door ends programs:** `Fence` in `crates/shared/run-guard`. It opens the process, asks Windows whether that very process is in the job, and
   ends it through the same handle. What is outside is refused and logged. A test in `crates/app/tests/rules.rs` finds code that ends a
   program in another way.
 - **`MayStart` in `crates/main/core/src/agent/may_start.rs` is the guard.** It asks for that job, or for the test container. A build for
@@ -256,7 +256,7 @@ A first start on an empty data folder makes a project named "Test project" in `t
 
 Each checkout has a data folder of its own below the port's folder, and a preview has one beside it. The app refuses to
 start on the data folder of the released app, and it opens no project outside the test projects of its data folder. Both
-checks are in `crates/main/run-guard`. Neither has a switch.
+checks are in `crates/shared/run-guard`. Neither has a switch.
 
 The scripts that open a real window on your computer, to measure or to check it, make a project whose name says what they do and for which task, such as
 `speed-test-145` or `drive-panes-145`. The number is the worktree's folder (`scripts/port-bench/test-project.mjs`). In the main checkout and in the container

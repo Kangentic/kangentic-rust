@@ -540,7 +540,7 @@ describe('port-box.mjs', () => {
     expect(readArguments(['test', '--devtools']).inside).toEqual(['--devtools']);
     expect(readArguments(['test', 'git-core', '--oldest-git']).inside).toEqual(['git-core', '--oldest-git']);
     expect(readArguments(['lines'])).toEqual({ what: 'lines', inside: [] });
-    expect(readArguments(['mutants', 'run-guard', 'crates/main/run-guard/src/fence.rs'])).toEqual({ what: 'mutants', inside: ['run-guard', 'crates/main/run-guard/src/fence.rs'] });
+    expect(readArguments(['mutants', 'run-guard', 'crates/shared/run-guard/src/fence.rs'])).toEqual({ what: 'mutants', inside: ['run-guard', 'crates/shared/run-guard/src/fence.rs'] });
     expect(readArguments(['mutants', 'git-core', '--shard=3/20', '--re=replace a::b']).inside).toEqual(['git-core', '--shard=3/20', '--re=replace a::b']);
     expect(() => readArguments(['shell', '--devtools'])).toThrow('port-box: ');
     expect(() => readArguments(['ignored', 'pty-host', '--devtools'])).toThrow('only for the crates that have those tools');
@@ -707,7 +707,7 @@ describe('the steps inside', () => {
     // Without a name only the crates that have one are compiled.
     expect(ignoredSteps(packages, undefined, ({ name }: { name: string }) => name === 'kangentic-core-link').at(-1)!.args.slice(0, 4)).toEqual(['test', '-p', 'kangentic-core-link', '--tests']);
     expect(() => ignoredSteps(packages, undefined, () => false)).toThrow('No crate has such a test');
-    expect(hasIgnored(path.resolve(__dirname, '../../crates/main/run-guard'))).toBe(true);
+    expect(hasIgnored(path.resolve(__dirname, '../../crates/shared/run-guard'))).toBe(true);
     expect(hasIgnored(path.resolve(__dirname, '../../crates/shared/types'))).toBe(false);
     const steps = ignoredSteps(packages, 'core-link');
     expect(steps.map(({ label }) => label)).toEqual(['compile', 'examples a test may start', 'tests with #[ignore]']);
@@ -779,8 +779,8 @@ describe('the steps inside', () => {
   });
 
   it('break one crate in its checkout, and ask every test each time but the halves that wait for input', () => {
-    const words = mutantArguments('run-guard', ['crates/main/run-guard/src/fence.rs'], '/out');
-    expect(words).toEqual(expect.arrayContaining(['--in-place', 'kangentic-run-guard', 'crates/main/run-guard/src/fence.rs', '--cargo-arg=--offline']));
+    const words = mutantArguments('run-guard', ['crates/shared/run-guard/src/fence.rs'], '/out');
+    expect(words).toEqual(expect.arrayContaining(['--in-place', 'kangentic-run-guard', 'crates/shared/run-guard/src/fence.rs', '--cargo-arg=--offline']));
     expect(words.slice(-EVERY_TEST.length)).toEqual(EVERY_TEST);
     // Neither a build nor a test goes on for ever.
     for (const limit of ['--build-timeout', '--minimum-test-timeout']) expect(Number(words[words.indexOf(limit) + 1])).toBeGreaterThan(0);
