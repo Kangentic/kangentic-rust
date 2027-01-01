@@ -129,6 +129,7 @@ fn difference(port: &str, original: &str) -> Option<String> {
 }
 
 /// What the original drew under UTC, as it is where this test runs: the rows of accounts read the computer's own zone.
+/// It drew in 2026, so it wrote a time of that year without it.
 fn in_this_zone(original: String, state: &Value) -> String {
     fn write<'a>(moment: impl Into<Moment<'a>>) -> [String; 2] {
         write_as(moment, LocalTime::format_month_day_time)
@@ -138,13 +139,16 @@ fn in_this_zone(original: String, state: &Value) -> String {
         format: impl Fn(&LocalTime, Moment<'a>) -> String,
     ) -> [String; 2] {
         let moment = moment.into();
-        [TimeZone::UTC, TimeZone::system()].map(|zone| {
-            let local = LocalTime {
-                zone,
-                ..LocalTime::now()
-            };
-            format(&local, moment)
-        })
+        let here = LocalTime {
+            zone: TimeZone::system(),
+            ..LocalTime::now()
+        };
+        let recorded = LocalTime {
+            now: 1_792_518_660_000.0,
+            zone: TimeZone::UTC,
+            ..here.clone()
+        };
+        [format(&recorded, moment), format(&here, moment)]
     }
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
     let cards = list(&state["accounts"]["cards"]);

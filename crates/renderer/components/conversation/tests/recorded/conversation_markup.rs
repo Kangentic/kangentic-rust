@@ -55,13 +55,15 @@ fn Page(draw: Callback<(), Element>) -> Element {
 }
 
 /// The recordings were made in UTC, and the port draws the time of this computer. One in UTC is a mistake elsewhere.
+/// They were also made in 2026, so they write a time of that year without it, and the port only does that in 2026.
 fn in_utc(piece: String) -> String {
     let here = LocalTime::now();
+    let start = 1_792_518_660_000.0;
     let utc = LocalTime {
+        now: start,
         zone: TimeZone::UTC,
         ..here.clone()
     };
-    let start = 1_792_518_660_000.0;
     for ts in [start, start + 60_000.0] {
         if piece == here.format_time(ts) {
             return utc.format_time(ts);
