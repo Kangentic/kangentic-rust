@@ -884,6 +884,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         usage: Arc::new(NoUsage),
         reports: Arc::new(Log),
         record: Rc::new(installs),
+        home: home_install::here(),
         data: desk.databases.paths().config_dir().into(),
         is_test: is_test(),
     }));

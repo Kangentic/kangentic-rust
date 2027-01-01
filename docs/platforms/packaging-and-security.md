@@ -151,7 +151,7 @@ The package replaces that of the Electron app, and its links in `/usr/bin` and `
 
 ### Versions in the home folder on Linux
 
-An installed app can start newer versions of itself from `~/.local/share/<command>/versions`, or from below `XDG_DATA_HOME`. No password is needed for them. The installed package stays the way in:
+An update is unpacked into `~/.local/share/<command>/versions`, or below `XDG_DATA_HOME`, and runs from there ([Linux auto-update](../releases/deployment.md#linux-auto-update)). No password is needed for that. The installed package stays the way in:
 it starts the newest version that works, and is called the base here.
 
 - **Only a package with `resources/linux-base.json` is a base.** The file says by a revision number what the package can start. A checkout has none, so it never touches that folder.
@@ -160,6 +160,7 @@ it starts the newest version that works, and is called the base here.
 - **A core that runs decides first.** It goes on with the agents after its window was closed, and a window of another version would end it. So the app opens with the version of that core.
 - **Else `state.json` decides.** The base writes each start down before it starts the version, and the version says when its board can be used. One that ends before that gives way to the one before it in the same
   start. After three starts without a board it is never tried again. With automatic updates off, only a version that has run or was chosen starts.
+- **A version opens the app again through the base,** after an update and after every other restart, because a version cannot name the helper itself.
 - **The versions belong to one package.** After an update or a downgrade of it through the package manager, all of them are forgotten.
 - **A minute after the board can be used, old ones are deleted.** The running one stays, the last one that worked, one that waits for its first start, and each one that a program still runs from. The
   record forgets a version before its folder goes, so none that is half gone is started.

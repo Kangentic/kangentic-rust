@@ -1,4 +1,4 @@
-pub use super::unix::{can_write, is_program, is_read_only, signer_of, user};
+pub use super::unix::{can_write, free_space, is_program, is_read_only, signer_of, user};
 
 /// Whether Rosetta runs this program.
 pub fn is_translated() -> bool {

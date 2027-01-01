@@ -284,6 +284,11 @@ impl Record {
         self.versions.keys().map(String::as_str)
     }
 
+    /// Lists a version that was just unpacked, with nothing known of it.
+    pub(super) fn list(&mut self, version: &str) {
+        self.change(version, |state| *state = VersionState::default());
+    }
+
     /// Changes what is known of one version, which is listed from now on.
     pub(super) fn change(&mut self, version: &str, change: impl FnOnce(&mut VersionState)) {
         let mut state = self.state(version).unwrap_or_default();

@@ -5,6 +5,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::download::CheckedFile;
 use crate::fault::Fault;
@@ -40,6 +41,18 @@ pub trait Programs: Send + Sync {
     /// # Errors
     /// When it does not start.
     fn run(&self, name: &str, arguments: &[String]) -> io::Result<Ended>;
+
+    /// Runs a program that speaks English, and ends it after the time. What it prints as output is dropped.
+    ///
+    /// # Errors
+    /// When it does not start, and with `TimedOut` when it was ended.
+    fn run_within(&self, name: &str, arguments: &[String], limit: Duration) -> io::Result<Ended>;
+
+    /// The bytes that this user can still write where the folder lies. `None` when the system cannot say.
+    fn free_space(&self, folder: &Path) -> Option<u64>;
+
+    /// Whether the user may start the program.
+    fn can_start(&self, program: &Path) -> bool;
 
     /// Starts a program that goes on when the app ends, and answers its process.
     ///
@@ -212,6 +225,9 @@ pub(crate) mod fake {
         pub asked: Mutex<Vec<String>>,
         /// What runs on this computer.
         pub running: Mutex<Vec<PathBuf>>,
+        pub free: Option<u64>,
+        /// A program that never ends by itself.
+        pub hangs: Option<&'static str>,
     }
 
     impl FakePrograms {
@@ -244,6 +260,22 @@ pub(crate) mod fake {
                 ..Ended::default()
             };
             Ok(self.ends.get(name).cloned().unwrap_or(well))
+        }
+
+        fn run_within(&self, name: &str, arguments: &[String], _: Duration) -> io::Result<Ended> {
+            let ended = self.run(name, arguments)?;
+            if self.hangs == Some(name) {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            Ok(ended)
+        }
+
+        fn free_space(&self, _: &Path) -> Option<u64> {
+            self.free
+        }
+
+        fn can_start(&self, program: &Path) -> bool {
+            program.is_file()
         }
 
         fn start(&self, program: &Path, arguments: &[String]) -> io::Result<u32> {

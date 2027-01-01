@@ -1,9 +1,11 @@
 //! The real computer. Nothing is decided here but where a program lies.
 
 use std::ffi::OsString;
-use std::io;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
@@ -50,6 +52,9 @@ fn in_three_parts(version: String, is_build: bool) -> String {
     }
 }
 
+/// How often a program is asked whether it has ended.
+const LOOKS_EVERY: Duration = Duration::from_millis(20);
+
 /// The processor of this computer, as Rust calls it. A program for Intel can run on a Mac that has another one, and the
 /// update is for that one.
 #[must_use]
@@ -79,6 +84,53 @@ impl Programs for InstallPrograms {
             output: text(&ended.stdout),
             errors: text(&ended.stderr),
         })
+    }
+
+    fn run_within(&self, name: &str, arguments: &[String], limit: Duration) -> io::Result<Ended> {
+        let program = found(name, &search_path()).ok_or(io::ErrorKind::NotFound)?;
+        let mut child = Command::new(program)
+            .args(arguments)
+            .env("PATH", joined(&search_path()))
+            // A full disk is known by the words of a program.
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let errors = child.stderr.take();
+        // On a thread of its own, because a program waits once nobody reads what it prints.
+        let errors = thread::spawn(move || {
+            let mut text = Vec::new();
+            // What was read until then still says something.
+            let _ = errors.map(|mut errors| errors.read_to_end(&mut text));
+            String::from_utf8_lossy(&text).into_owned()
+        });
+        let started = Instant::now();
+        let ended = loop {
+            if let Some(ended) = child.try_wait()? {
+                break ended;
+            }
+            if started.elapsed() >= limit {
+                child.kill()?;
+                child.wait()?;
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            thread::sleep(LOOKS_EVERY);
+        };
+        Ok(Ended {
+            code: ended.code(),
+            output: String::new(),
+            // It reads, and cannot panic.
+            errors: errors.join().unwrap_or_default(),
+        })
+    }
+
+    fn free_space(&self, folder: &Path) -> Option<u64> {
+        platform::free_space(folder)
+    }
+
+    fn can_start(&self, program: &Path) -> bool {
+        platform::is_program(program)
     }
 
     fn start(&self, program: &Path, arguments: &[String]) -> io::Result<u32> {
@@ -220,6 +272,46 @@ mod tests {
         assert!(!InstallPrograms.has("no-program-has-this-name"));
         let missing = InstallPrograms.run("no-program-has-this-name", &[]);
         assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    // runs-here: a shell of the system prints one word as an error, and ends by itself.
+    #[test]
+    fn a_program_with_a_limit_says_how_it_ended_and_what_went_wrong() {
+        let limit = Duration::from_secs(60);
+        let (shell, words) = if cfg!(windows) {
+            ("cmd.exe", ["/c", "echo no room>&2& exit 3"])
+        } else {
+            ("sh", ["-c", "echo \"$LC_ALL room\" >&2; exit 3"])
+        };
+        let ended = InstallPrograms.run_within(shell, &words.map(str::to_owned), limit);
+        let ended = ended.unwrap();
+        let said = if cfg!(windows) { "no room" } else { "C room" };
+        assert_eq!((ended.code, ended.errors.trim()), (Some(3), said));
+        let missing = InstallPrograms.run_within("no-program-has-this-name", &[], limit);
+        assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "needs the VM"]
+    fn a_program_that_never_ends_is_ended_after_its_time() {
+        let started = Instant::now();
+        let limit = Duration::from_millis(100);
+        let ended = InstallPrograms.run_within("sleep", &["600".to_owned()], limit);
+        assert_eq!(ended.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(60));
+    }
+
+    // runs-here: it asks how much room there is, and starts nothing.
+    #[cfg(unix)]
+    #[test]
+    fn a_disk_says_how_much_room_it_has() {
+        let folder = tempfile::tempdir().unwrap();
+        assert!(InstallPrograms.free_space(folder.path()).unwrap() > 0);
+        assert_eq!(
+            InstallPrograms.free_space(&folder.path().join("none")),
+            None
+        );
     }
 
     // runs-here: a shell of the system writes one file, and ends by itself.

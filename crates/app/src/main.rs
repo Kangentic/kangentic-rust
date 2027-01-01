@@ -128,16 +128,21 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     ended
 }
 
+/// Where the versions of this app in the home folder lie.
+#[cfg(target_os = "linux")]
+fn home_versions() -> Option<std::path::PathBuf> {
+    kangentic_updates::home::versions_root(kangentic_program::identity::COMMAND, |name| {
+        std::env::var_os(name).map(std::path::PathBuf::from)
+    })
+}
+
 /// Whether a version in the home folder is the app now, which the installed package starts there.
 #[cfg(target_os = "linux")]
 fn opens_from_home(guard: &kangentic_run_guard::RunGuard) -> bool {
     use kangentic_core_link::{Role, program_of};
-    use kangentic_updates::home::{entry, versions_root};
+    use kangentic_updates::home::entry;
 
-    let root = versions_root(kangentic_program::identity::COMMAND, |name| {
-        std::env::var_os(name).map(std::path::PathBuf::from)
-    });
-    let Some((root, program)) = root.zip(place::original_program().ok()) else {
+    let Some((root, program)) = home_versions().zip(place::original_program().ok()) else {
         return false;
     };
     if !entry::is_base(&program, &root) {

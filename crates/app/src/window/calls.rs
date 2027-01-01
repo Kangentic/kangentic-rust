@@ -47,6 +47,18 @@ use kangentic_window_link::{
 type Error = Box<dyn std::error::Error + Send + Sync>;
 type Done = Result<Value, Error>;
 
+/// The program that a new start opens. A version in the home folder is opened by its package, which picks the version.
+fn program_to_open() -> std::io::Result<std::path::PathBuf> {
+    let program = original_program()?;
+    #[cfg(target_os = "linux")]
+    if let Some(package) =
+        crate::home_versions().and_then(|root| kangentic_updates::home::package_of(&program, &root))
+    {
+        return Ok(package);
+    }
+    Ok(program)
+}
+
 /// `setProgressBar(progress)`
 fn bar_of(progress: f64) -> ProgressBarState {
     #[expect(
@@ -345,7 +357,7 @@ impl WindowCalls {
         }
         // A window that has waited runs from the core's program and has a word of its own. Only one that was opened as a
         // person does it leaves another one waiting, and for a person that word changes nothing.
-        let started = original_program().and_then(|program| {
+        let started = program_to_open().and_then(|program| {
             let mut again = Command::new(program);
             again.args(std::env::args_os().skip(1).map(|argument| {
                 if argument == WAITING_WINDOW {

@@ -27,7 +27,7 @@ sources:
 ---
 # Bridge scripts
 
-Agent CLIs run one small program, `agent-hook`, which ships beside the app. Its first argument names what it does. 0.74.0 had seven Node scripts instead, and each mode keeps its script's name, so a hook reads the same whichever app wrote it (`HookScript` in `crates/main/agent/common/src/agent/hooks/hook_utils.rs`). The headings below use the old file names. Hooks and the status line run the first six modes. An agent CLI runs the last as an MCP server. The two OpenCode plugins are still JavaScript, because OpenCode loads them.
+Agent CLIs run one small program, `agent-hook`, which ships beside the app. Its first argument names what it does. 0.74.0 had seven Node scripts instead, and each mode keeps its script's name, so a hook reads the same whichever app wrote it (`HookScript` in `crates/main/agent/common/src/agent/hooks/hook_utils.rs`). The headings below use the old file names. Hooks and the status line run the first six modes. An agent CLI runs the last as an MCP server. With `--version` it prints the app's version and ends with 0, which is how an update on Linux tries a version it has just unpacked. The two OpenCode plugins are still JavaScript, because OpenCode loads them.
 
 Some CLIs take only bare words in a hook command, or run one relative to the session's folder. For those the app copies the program into `<cwd>/.kangentic/` and replaces the copy when its bytes differ (`copy_hook_program_into`). A new behavior in a hook is its own directive, so an older copy logs it instead of misreading it.
 

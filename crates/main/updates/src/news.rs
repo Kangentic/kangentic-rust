@@ -18,11 +18,12 @@ use kangentic_startup::announcements::{
 use kangentic_startup::news::{Feed, Outside};
 use kangentic_startup::quit::QuitCause;
 use kangentic_startup::updater::{
-    InstallRecord, UpdateEngine, Updater, UpdaterDeps, UpdaterParts, UpdaterSettings,
+    HomeUpdates, InstallRecord, UpdateEngine, Updater, UpdaterDeps, UpdaterParts, UpdaterSettings,
 };
 use tokio::runtime::Handle;
 
 use crate::engine::{Engine, EngineParts, Here};
+use crate::home::install::{HomeInstall, HomeOfUpdater};
 use crate::net::SystemNet;
 use crate::system::{InstallPrograms, can_write, kernel_version, processor};
 
@@ -56,6 +57,7 @@ impl ThisProgram {
             resources: self.resources.clone(),
             caches: caches_folder(platform, |name| std::env::var_os(name).map(PathBuf::from)),
             title: self.title.to_owned(),
+            package: None,
         }
     }
 }
@@ -75,6 +77,8 @@ pub struct NewsParts {
     pub reports: Arc<dyn ErrorReports>,
     /// What this computer knows of its installs.
     pub record: Rc<dyn InstallRecord>,
+    /// The versions in the home folder of a Linux user.
+    pub home: Option<Arc<HomeInstall>>,
     /// The app's data folder.
     pub data: PathBuf,
     /// A test plays the app, so nobody asks for announcements by himself.
@@ -89,6 +93,10 @@ impl News {
         let version = env!("CARGO_PKG_VERSION").to_owned();
         let program = parts.program;
         let text = |path: &Path| path.to_string_lossy().into_owned();
+        let home = parts.home.map(|home| {
+            let runtime = parts.runtime.clone();
+            Rc::new(HomeOfUpdater { home, runtime }) as Rc<dyn HomeUpdates>
+        });
         let engine = Engine::new(EngineParts {
             here: program.here(),
             net: Arc::new(SystemNet),
@@ -113,6 +121,7 @@ impl News {
                     can_write,
                 }),
                 record: parts.record,
+                home,
                 timers: Rc::clone(&parts.timers),
                 tasks: Rc::clone(&parts.tasks),
                 quit_cause: parts.quit_cause,
@@ -253,6 +262,7 @@ mod tests {
             usage: Arc::new(Nobody),
             reports: Arc::new(Nobody),
             record: Rc::new(Nobody),
+            home: None,
             data: data.to_owned(),
             is_test: true,
         })

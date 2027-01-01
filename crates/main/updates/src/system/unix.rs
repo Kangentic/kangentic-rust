@@ -17,16 +17,28 @@ pub fn can_write(folder: &Path) -> bool {
     as_c(folder).is_some_and(|folder| unsafe { libc::access(folder.as_ptr(), libc::W_OK) } == 0)
 }
 
-pub fn is_read_only(place: &Path) -> bool {
-    let Some(place) = as_c(place) else {
-        return false;
-    };
+/// What the system says of the disk that the place lies on.
+fn disk_of(place: &Path) -> Option<libc::statvfs> {
+    let place = as_c(place)?;
     let mut about = MaybeUninit::<libc::statvfs>::zeroed();
     // SAFETY: the text ends in a zero, and `about` has room for the answer. Both live through the call.
     let asked = unsafe { libc::statvfs(place.as_ptr(), about.as_mut_ptr()) };
     // SAFETY: zeros are a whole `statvfs`, and the call only writes over them.
     let about = unsafe { about.assume_init() };
-    asked == 0 && about.f_flag & libc::ST_RDONLY != 0
+    (asked == 0).then_some(about)
+}
+
+pub fn is_read_only(place: &Path) -> bool {
+    disk_of(place).is_some_and(|disk| disk.f_flag & libc::ST_RDONLY != 0)
+}
+
+#[expect(
+    clippy::useless_conversion,
+    reason = "a count of blocks has 32 bits on macOS"
+)]
+pub fn free_space(folder: &Path) -> Option<u64> {
+    let disk = disk_of(folder)?;
+    Some(u64::from(disk.f_bavail).saturating_mul(u64::from(disk.f_frsize)))
 }
 
 pub fn user() -> u32 {

@@ -2,26 +2,30 @@
 //!
 //! Without a package that can start versions from the home folder there is none of this, and the package manager installs updates.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
 use kangentic_shared_domain::release::compare_versions;
 use kangentic_startup::updater::{
-    InstallRecord as _, InstallRecordFile, UpdateInstallRecord, UpdateTrigger, UpdateTriggerWord,
+    HomeUpdates, InstallRecord as _, InstallRecordFile, Unpacked, UpdateInstallRecord,
+    UpdateTrigger, UpdateTriggerWord,
 };
 use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
 
 use super::base::base_of;
-use super::record::{Base, Record, RecordError, unpacked_versions};
-use super::version_of;
+use super::record::{Base, PackageKind, Record, RecordError, unpacked_versions};
+use super::unpack::{UnpackError, unpack};
+use super::{is_version, version_of};
 use crate::fault::Fault;
 use crate::install::Programs;
 
@@ -47,6 +51,8 @@ pub struct HomeInstall {
     /// An unpack and a prune take turns, or the prune could delete a folder that is not listed yet.
     folders: Mutex<()>,
     prunes: Mutex<Option<AbortHandle>>,
+    /// The versions that this run left to the package manager. The record has them too, but it may be on the disk that failed.
+    left: Mutex<BTreeSet<String>>,
 }
 
 /// Nothing under these locks can be left half written, so a poisoned one is still good.
@@ -78,6 +84,7 @@ impl HomeInstall {
             record: Mutex::default(),
             folders: Mutex::default(),
             prunes: Mutex::default(),
+            left: Mutex::default(),
         }))
     }
 
@@ -154,7 +161,7 @@ impl HomeInstall {
         let record = self.load().map_err(io::Error::other)?;
         let mut old = record.to_prune(&unpacked, self.running.as_deref());
         old.retain(|version| !is_used(version));
-        let current = self.running.as_deref().unwrap_or(&self.base.version);
+        let current = self.current();
         let is_forgotten = self.change("prune", |record| {
             record.keep_only(|record, version| {
                 if unpacked.contains(version) && !old.contains(version) {
@@ -184,6 +191,39 @@ impl HomeInstall {
             record.forget_versions(self.base.clone());
         }
         Ok(record)
+    }
+
+    /// [`load`](Self::load) for somebody who only asks. Nothing is installed then that the record could not name.
+    fn seen(&self) -> Record {
+        self.load().unwrap_or_default()
+    }
+
+    /// The version that an update is compared with.
+    fn current(&self) -> &str {
+        self.running.as_deref().unwrap_or(&self.base.version)
+    }
+
+    fn is_left(&self, record: &Record, version: &str) -> bool {
+        held(&self.left).contains(version) || record.cannot_run(version)
+    }
+
+    /// Unpacks a deb and lists the version, which the package may start from then on.
+    fn put(
+        self: &Arc<Self>,
+        version: &str,
+        deb: &Path,
+        runtime: &Handle,
+    ) -> Result<Unpacked, UnpackError> {
+        let _turn = held(&self.folders);
+        let unpacked = unpack(&*self.programs, &self.root, version, deb, &self.base)?;
+        if unpacked == Unpacked::Ready {
+            // A folder that is not listed is never started, so this is a part of the install.
+            self.try_change(|record| record.list(version))
+                .map_err(UnpackError::Unlisted)?;
+            // The release that this one replaces may never have run, and nothing else would delete it.
+            self.prune_later(runtime);
+        }
+        Ok(unpacked)
     }
 
     /// Changes the record on the disk. A failure leaves the old one, and is reported. This run goes on as before.
@@ -220,6 +260,83 @@ impl HomeInstall {
             ..ChokepointDetails::default()
         };
         self.reporter.report(&caught, details);
+    }
+}
+
+/// The versions, as the updater asks for them. It lives on a thread that may not wait.
+pub struct HomeOfUpdater {
+    pub home: Arc<HomeInstall>,
+    /// Runs the unpack.
+    pub runtime: Handle,
+}
+
+impl HomeUpdates for HomeOfUpdater {
+    fn note_auto_update(&self, is_enabled: bool) {
+        // Without the member they are on.
+        if self.home.seen().auto_update.unwrap_or(true) != is_enabled {
+            self.home.change("save_auto_update", |record| {
+                record.auto_update = Some(is_enabled);
+            });
+        }
+    }
+
+    fn package_folder(&self) -> String {
+        let folder = Path::new(&self.home.base.program).parent();
+        folder.map_or_else(String::new, |folder| folder.to_string_lossy().into_owned())
+    }
+
+    fn is_rpm(&self) -> bool {
+        self.home.base.kind == PackageKind::Rpm
+    }
+
+    fn can_install(&self, version: &str) -> bool {
+        is_version(version) && !self.home.is_left(&self.home.seen(), version)
+    }
+
+    fn has_version_for_package_manager(&self) -> bool {
+        let (home, record) = (&self.home, self.home.seen());
+        let is_newer = |version: &str| compare_versions(version, home.current()).is_gt();
+        let mut of_record = record.listed().filter(|version| record.cannot_run(version));
+        of_record.any(is_newer) || held(&home.left).iter().any(|version| is_newer(version))
+    }
+
+    fn is_installed(&self, version: &str) -> bool {
+        let record = self.home.seen();
+        !self.home.is_left(&record, version)
+            && record.state(version).is_some()
+            && unpacked_versions(&self.home.root).contains(version)
+    }
+
+    fn install(
+        &self,
+        version: &str,
+        deb: &str,
+    ) -> LocalBoxFuture<'static, Result<Unpacked, Caught>> {
+        let (home, runtime) = (Arc::clone(&self.home), self.runtime.clone());
+        let (version, deb) = (version.to_owned(), PathBuf::from(deb));
+        let unpacking = self
+            .runtime
+            .spawn_blocking(move || home.put(&version, &deb, &runtime));
+        Box::pin(async move {
+            match unpacking.await {
+                Ok(unpacked) => unpacked.map_err(|error| error.caught()),
+                // The program ends.
+                Err(_) => Err(UnpackError::CutOff("The unpack".to_owned()).caught()),
+            }
+        })
+    }
+
+    fn leave_to_package_manager(&self, version: &str) {
+        held(&self.home.left).insert(version.to_owned());
+        self.home.change("needs_package", |record| {
+            record.change(version, |state| state.needs_package = true);
+        });
+    }
+
+    fn select(&self, version: &str) {
+        self.home.change("select", |record| {
+            record.selected = Some(version.to_owned())
+        });
     }
 }
 

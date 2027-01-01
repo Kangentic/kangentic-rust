@@ -6,7 +6,7 @@
 //!
 //! - [`entry`] is how the package starts one, and `record` what this computer knows of each.
 //! - [`base`] is what a package says of itself.
-//! - [`install`] is what the app that runs does for them.
+//! - [`install`] is what the app that runs does for them, and [`unpack`] how a new one gets there.
 
 use std::path::{Path, PathBuf};
 
@@ -14,6 +14,7 @@ pub mod base;
 pub mod entry;
 pub mod install;
 mod record;
+pub mod unpack;
 
 /// Where the versions of the app with this command lie. Links are followed, because a program that runs knows itself by the path
 /// without any.
@@ -49,6 +50,16 @@ fn version_of<'a>(program: &'a Path, root: &Path) -> Option<&'a str> {
     let inside = program.strip_prefix(root).ok()?;
     let folder = inside.iter().next()?.to_str()?;
     is_version(folder).then_some(folder)
+}
+
+/// The program to open the app with again, for a version in the home folder: the one of its package. That one chooses the version,
+/// and it can be shut in where this one cannot. `None` for every other program, which opens itself.
+#[must_use]
+pub fn package_of(program: &Path, root: &Path) -> Option<PathBuf> {
+    version_of(program, root)?;
+    let package = PathBuf::from(record::Record::read(root).base?.program);
+    // One that was removed cannot, and then this version opens itself.
+    package.is_file().then_some(package)
 }
 
 #[cfg(test)]
@@ -108,6 +119,29 @@ mod tests {
         ] {
             assert!(!is_version(name), "{name}");
         }
+    }
+
+    #[test]
+    fn a_version_is_opened_again_by_its_package_as_long_as_there_is_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().join("versions");
+        let package = folder.path().join("package").join("app");
+        let version = root.join("1.1.0").join("app");
+        fs::create_dir_all(package.parent().unwrap()).unwrap();
+        fs::create_dir_all(&root).unwrap();
+        fs::write(&package, "app").unwrap();
+        assert_eq!(package_of(&version, &root), None, "nothing names a package");
+        let record = serde_json::json!({
+            "base": {
+                "executable": package, "version": "1.0.0", "modifiedMs": 1,
+                "packageType": "deb", "revision": 2,
+            },
+        });
+        fs::write(root.join("state.json"), record.to_string()).unwrap();
+        assert_eq!(package_of(&version, &root), Some(package.clone()));
+        assert_eq!(package_of(&package, &root), None);
+        fs::remove_file(&package).unwrap();
+        assert_eq!(package_of(&version, &root), None);
     }
 
     #[test]
