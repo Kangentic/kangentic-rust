@@ -401,9 +401,10 @@ fn a_folder_the_system_lets_nobody_ask_about_stays() {
     world
         .disk
         .forbid(&format!("{}/.git", path_of("worktrees", "spike")));
-    // Git lists this one, and its real path cannot be read.
-    world.disk.forbid(&path_of("worktrees", "fix/login"));
-    let listing = format!("worktree {}\n\n", path_of("worktrees", "fix/login"));
+    // Git lists this one, and its real path cannot be read. What git wrote is then put in this system's form.
+    let as_git_wrote_it = path_of("worktrees", "./fix/login");
+    world.disk.forbid(&as_git_wrote_it);
+    let listing = format!("worktree {as_git_wrote_it}\n\n");
     world.listing.replace(Some(listing));
     let expected = [listed(), cleared("notes"), set_aside("worktrees", "notes")];
     assert_eq!(prune(&world), expected);
@@ -415,6 +416,28 @@ fn a_folder_the_system_lets_nobody_ask_about_stays() {
         let line = format!("INFO [RESOURCE_CLEANUP] Kept worktree directory {kept}");
         assert_written(&lines, &line);
     }
+}
+
+/// A `.git` that is a link to a folder on a drive that is not there.
+#[test]
+fn a_checkout_whose_git_folder_is_a_link_to_nowhere_stays() {
+    let world = world_with(&[], "worktrees", &["spike"]);
+    let entry = format!("{}/.git", path_of("worktrees", "spike"));
+    world.disk.link(&entry);
+    world.disk.refuse_stat(&entry);
+    assert_eq!(prune(&world), Vec::<Value>::new());
+}
+
+/// The project moved, and a file lies where its folder was. The system then says that the old path goes through a
+/// file, and not that it is gone.
+#[test]
+fn a_worktree_of_a_moved_project_stays_when_a_file_took_the_old_place() {
+    let world = world_with(&[], "worktrees", &["fix", "fix/login"]);
+    let file = ("/old".to_owned(), String::new());
+    world.disk.add_files(&BTreeMap::from([file]));
+    let listing = "worktree /old/.kangentic/worktrees/fix/login\n\n";
+    world.listing.replace(Some(listing.to_owned()));
+    assert_eq!(prune(&world), [listed()]);
 }
 
 /// The folders here only stand in for the ones of the host.

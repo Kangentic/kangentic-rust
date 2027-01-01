@@ -208,8 +208,9 @@ impl<'sweep, Worktrees: CleanupWorktrees, Runs: CleanupGit>
     }
 
     async fn list_worktrees(&self) -> Option<Listing> {
-        // A failure needs no line of its own: it keeps the stand-ins of a host and says so, a folder here was
-        // already found to have no `.git`, and a report says `unknown`.
+        // A failure needs no line of its own: it keeps the stand-ins of a host and says so, and a report says
+        // `unknown`. A folder here was already found to have no `.git`, and goes even when a worktree lies
+        // further down in it.
         let printed = self.git.list_worktrees(self.project_path).await.ok()?;
         let listed: Vec<String> = parse_worktree_porcelain(&printed)
             .into_iter()

@@ -12,6 +12,8 @@ interface FactsScenario {
   marks?: Record<string, string | null | false>;
   /** Files below the worktrees folder, for folders that have no `.git` of a worktree. */
   files?: string[];
+  /** Files outside the project, by their whole path. */
+  elsewhere?: string[];
   /** The folders the sweep asks about, in its order. */
   asks: string[];
   /** The ones a refused sweep counts. */
@@ -82,12 +84,17 @@ const FACTS: FactsScenario[] = [
     asks: ['a', 'fi', 'fix', 'fix-ups', 'listed-without-git', 'notes', 'not-there'], orphans: ['notes', 'listed-without-git', 'fix', 'not-there'],
     listing: listed(PROJECT, `${WORKTREES}/fix/login`, `${WORKTREES}/a/b/c`, `${WORKTREES}/listed-without-git`, `${WORKTREES}/not-there/login`, '/elsewhere/notes/login'),
   },
-  // Git cannot say. It is asked once all the same.
-  { marks: { spike: null }, files: ['notes/x', 'plans/x'], asks: ['notes', 'plans', 'spike'], orphans: ['notes', 'plans'], listing: null },
+  // Git cannot say. It is asked once all the same, and a worktree further down is not seen.
+  { marks: { spike: null, 'fix/login': null }, files: ['notes/x', 'plans/x'], asks: ['fix', 'notes', 'plans', 'spike'], orphans: ['fix', 'notes', 'plans'], listing: null },
   // The project moved, or a container made the worktree, so git lists a path that is gone.
   {
     marks: { 'fix/login': null }, files: ['tools/x', 'gone/x', '1/x'], asks: ['fix', 'gone', 'tools'], orphans: ['1', 'gone', 'tools'],
     listing: listed('/old/repo', '/old/repo/.kangentic/worktrees/fix/login', '/old/.kangentic/worktrees/5/.kangentic/worktrees/1', '/old/repo/.kangentic/worktrees/gone/login', '/old/tools/x'),
+  },
+  // Another project's worktree that is still there says nothing about the folder of the same name here.
+  {
+    files: ['notes/x/y'], elsewhere: ['/other/.kangentic/worktrees/notes/x/y'], asks: ['notes'], orphans: ['notes'],
+    listing: listed(PROJECT, '/other/.kangentic/worktrees/notes/x'),
   },
   // Other line ends, and entries with no blank line between them.
   {
@@ -107,9 +114,9 @@ export default {
   'orphan-worktree-facts': {
     call: askFacts,
     inputs: FACTS.map((scenario) => [scenario]),
-    files: ({ marks = {}, files = [] }: FactsScenario) => ({
+    files: ({ marks = {}, files = [], elsewhere = [] }: FactsScenario) => ({
       ...HEAD,
-      ...Object.fromEntries(files.map((file) => [`${WORKTREES}/${file}`, 'x'])),
+      ...Object.fromEntries([...files.map((file) => `${WORKTREES}/${file}`), ...elsewhere].map((file) => [file, 'x'])),
       ...Object.assign({}, ...Object.entries(marks).map(([name, mark]) => markFiles(`${WORKTREES}/${name}`, mark))),
     }),
     platform: 'linux',

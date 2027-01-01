@@ -47,8 +47,8 @@ sources:
   - resource: src/main/transition-engine/resource-cleanup.ts
     title: pruneDirectory's orphan_sweep_refused report
   - resource: crates/main/transition-engine/engine/src/cleanup/orphan_worktree_facts.rs
-  - resource: src/main/git/worktree-task-mark.ts
     title: the counts of a refused worktree sweep
+  - resource: src/main/git/worktree-task-mark.ts
   - resource: src/main/quit-cause.ts
   - resource: src/main/git/worktree-errors.ts
   - resource: src/main/git/git-command-error.ts
