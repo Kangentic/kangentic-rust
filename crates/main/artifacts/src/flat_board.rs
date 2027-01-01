@@ -21,10 +21,11 @@ use tokio::sync::OnceCell;
 use url::Url;
 
 use crate::drawn_boards::{DrawnBoard, DrawnScript, ReadBoard, board_token_pattern};
-use crate::error::{ArtifactError, Result, failed};
+use crate::error::{Result, failed};
 use crate::lock;
 use crate::originals::brought::from_base64;
 use crate::page_copy::files::with_imports;
+use kangentic_app_access::PartError;
 
 /// A sheet that imports itself, through any number of others, stops here.
 const MAX_IMPORT_DEPTH: usize = 8;
@@ -50,11 +51,11 @@ pub struct FlatBoardInput<'input> {
 /// Why a board did not become files.
 enum Stopped {
     KeepsItsPage,
-    Failed(ArtifactError),
+    Failed(PartError),
 }
 
-impl From<ArtifactError> for Stopped {
-    fn from(error: ArtifactError) -> Self {
+impl From<PartError> for Stopped {
+    fn from(error: PartError) -> Self {
         Self::Failed(error)
     }
 }
@@ -187,7 +188,7 @@ impl<'board> BoardFiles<'board> {
         let address = kept.get_or_try_init(|| async {
             let bytes = self.source.read(file).await?;
             let extension = Platform::Linux.extname(file).to_lowercase();
-            Ok::<_, ArtifactError>(bytes.map(|bytes| self.keep(bytes, &extension)))
+            Ok::<_, PartError>(bytes.map(|bytes| self.keep(bytes, &extension)))
         });
         address.await.cloned()
     }

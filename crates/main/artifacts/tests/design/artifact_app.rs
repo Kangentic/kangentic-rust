@@ -11,12 +11,11 @@ use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::domain_report::MessageReports;
-use kangentic_artifacts::artifacts::outside::{
-    Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions,
-    Settings,
+use kangentic_app_access::{
+    Announcements, PartError, ProjectDatabases, Projects, Sessions, Settings,
 };
+use kangentic_artifacts::artifacts::domain_report::MessageReports;
+use kangentic_artifacts::artifacts::outside::{Agents, ArtifactAgent, DesignerSessions};
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
@@ -48,7 +47,7 @@ pub fn session(id: &str, project_id: &str) -> Session {
 }
 
 /// Makes the error of a call. Each call has one of its own, because a reporter marks the one it was handed.
-type MakeError = Box<dyn Fn() -> ArtifactError + Send + Sync>;
+type MakeError = Box<dyn Fn() -> PartError + Send + Sync>;
 
 /// The database of every project whose id starts as [`PROJECT`]'s does, and projects that have none or whose
 /// database does not open.
@@ -68,7 +67,7 @@ impl FakeDatabases {
     pub fn break_project(
         &self,
         project_id: &str,
-        error: impl Fn() -> ArtifactError + Send + Sync + 'static,
+        error: impl Fn() -> PartError + Send + Sync + 'static,
     ) {
         let mut broken = self.broken.lock().unwrap();
         broken.insert(project_id.to_owned(), Box::new(error));
@@ -107,7 +106,7 @@ impl ProjectDatabases for FakeDatabases {
         &self,
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         if let Some(error) = self.broken.lock().unwrap().get(project_id) {
             return Err(error());
         }
@@ -121,7 +120,7 @@ impl ProjectDatabases for FakeDatabases {
         &self,
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         self.with_existing(project_id, work)
     }
 }
@@ -267,7 +266,7 @@ impl Sessions for FakeSessions {
         &self,
         _session_id: &str,
         tail_characters: Option<usize>,
-    ) -> Result<String, ArtifactError> {
+    ) -> Result<String, PartError> {
         self.scrollback_reads.lock().unwrap().push(tail_characters);
         let text = self.scrollback.lock().unwrap().clone();
         text.ok_or_else(|| Caught::named("Error", "output gone").into())
@@ -351,7 +350,7 @@ impl DesignerSessions for FakeSessions {
         "bash".to_owned()
     }
 
-    async fn spawn(&self, input: SpawnSessionInput) -> Result<Session, ArtifactError> {
+    async fn spawn(&self, input: SpawnSessionInput) -> Result<Session, PartError> {
         if let Some(error) = *self.spawn_error.lock().unwrap() {
             return Err(Caught::named("Error", error).into());
         }
@@ -456,7 +455,7 @@ pub struct FakeProjects {
 }
 
 impl Projects for FakeProjects {
-    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+    fn get(&self, project_id: &str) -> Result<Option<Project>, PartError> {
         if self.is_broken.load(Ordering::Relaxed) {
             return Err(Caught::named("Error", "the list of projects is gone").into());
         }
@@ -486,7 +485,7 @@ impl Projects for FakeProjects {
         }))
     }
 
-    fn has_any(&self) -> Result<bool, ArtifactError> {
+    fn has_any(&self) -> Result<bool, PartError> {
         Ok(self.any)
     }
 
@@ -540,7 +539,7 @@ impl Settings for FakeSettings {
 }
 
 /// Does something as an agent is looked for, and says whether it is there.
-pub type Detect = Box<dyn Fn() -> Result<bool, ArtifactError> + Send + Sync>;
+pub type Detect = Box<dyn Fn() -> Result<bool, PartError> + Send + Sync>;
 
 pub struct FakeAgent {
     pub session_type: &'static str,
@@ -582,7 +581,7 @@ impl ArtifactAgent for FakeAgent {
         self.remote_cli_name.map(str::to_owned)
     }
 
-    async fn is_installed(&self, override_path: Option<&str>) -> Result<bool, ArtifactError> {
+    async fn is_installed(&self, override_path: Option<&str>) -> Result<bool, PartError> {
         self.looked_for
             .lock()
             .unwrap()

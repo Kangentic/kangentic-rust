@@ -6,9 +6,9 @@ use kangentic_db_repositories::{DesignAgentUsageRepository, SessionRepository, T
 use rusqlite::Connection;
 use serde::Serialize;
 
-use super::ArtifactError;
 use super::design_agent_conversation::DesignAgentConversation;
 use super::outside::Agents;
+use kangentic_app_access::PartError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,7 +35,7 @@ pub fn design_agent_session_records(
     agents: &dyn Agents,
     task_id: &str,
     project_path: &str,
-) -> Result<Vec<DesignAgentSessionRecord>, ArtifactError> {
+) -> Result<Vec<DesignAgentSessionRecord>, PartError> {
     let tasks = TaskRepository::new(connection, &SystemStamps);
     let stored = tasks.get_design_agent_conversation(task_id)?;
     let conversation = DesignAgentConversation::parse(stored.as_deref());
@@ -114,7 +114,7 @@ pub fn find_design_agent_session_record(
     agents: &dyn Agents,
     any_id: &str,
     project_path: &str,
-) -> Result<Option<DesignAgentSessionRecord>, ArtifactError> {
+) -> Result<Option<DesignAgentSessionRecord>, PartError> {
     let mut task_id =
         DesignAgentUsageRepository::new(connection, &SystemStamps).task_of_session(any_id)?;
     if task_id.is_none() {

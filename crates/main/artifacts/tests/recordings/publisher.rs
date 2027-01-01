@@ -9,9 +9,10 @@ use async_trait::async_trait;
 use futures_util::future::ready;
 use kangentic_agent_common::agent::artifact_publishing::PublishCalls;
 use kangentic_agent_launch::board_prompts::PasteFailure;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_artifacts::delivery_order::DeliveryOrder;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;
 use kangentic_artifacts::publish::publisher::{
@@ -165,7 +166,7 @@ impl PublishHost for Host {
         self.ended.lock().unwrap().push(event);
     }
 
-    fn report(&self, _error: &ArtifactError, stage: &str) {
+    fn report(&self, _error: &PartError, stage: &str) {
         self.reports.lock().unwrap().push(stage.to_owned());
     }
 
@@ -1014,7 +1015,7 @@ async fn the_app_says_what_a_publish_asks_it() {
         .await
         .unwrap_err();
     assert!(
-        matches!(refused, ArtifactError::Refused(message) if message == "The agent never took it.")
+        matches!(refused, PartError::Refused(message) if message == "The agent never took it.")
     );
     let pasted = Pasted {
         session_id: AGENT.to_owned(),

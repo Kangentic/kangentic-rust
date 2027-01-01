@@ -10,7 +10,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_app_access::PartError;
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::source_files::{LIST_SOURCE_SCRIPT, read_host_source, read_local_source};
 use kangentic_artifacts::store::{ArtifactFileInput, FileContent};
@@ -105,7 +106,7 @@ async fn a_host_folder_is_listed_and_read_as_in_the_original() {
             Ok(files) => json!({ "ok": shown_files(&files) }),
             Err(error) => json!({
                 "error": error.to_string(),
-                "refused": matches!(error, ArtifactError::Refused(_)),
+                "refused": matches!(error, PartError::Refused(_)),
             }),
         };
         let requests = host.requests.lock().unwrap().clone();
@@ -149,7 +150,7 @@ async fn names(source: &Path) -> Vec<String> {
 
 async fn refusal(source: &Path) -> String {
     match read(source).await {
-        Err(ArtifactError::Refused(message)) => message,
+        Err(PartError::Refused(message)) => message,
         Err(error) => unreachable!("failed and was not refused: {error}"),
         Ok(files) => unreachable!("{} files and no refusal", files.len()),
     }

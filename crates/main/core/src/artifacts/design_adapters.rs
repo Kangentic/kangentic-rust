@@ -14,7 +14,7 @@ use kangentic_agent_core::project_context::AppAgents;
 use kangentic_agent_launch::launch::{
     ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead,
 };
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::outside::{
     Agents, ArtifactAgent, DesignAccount, DesignAdapter, DesignCommand, Designers,
 };
@@ -168,14 +168,14 @@ impl DesignAdapter for Designer {
         self.adapter.reports_launch_session_id(launch)
     }
 
-    fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<ArtifactError> {
+    fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<PartError> {
         let creating = self.adapter.create_session_id(request);
         let name = self.adapter.name();
         Box::pin(async move {
             match creating {
                 Some(creating) => Ok(creating.await?),
                 // It is asked only of an agent whose facts say that it can.
-                None => Err(ArtifactError::Refused(format!(
+                None => Err(PartError::Refused(format!(
                     "{name} makes no session of its own"
                 ))),
             }

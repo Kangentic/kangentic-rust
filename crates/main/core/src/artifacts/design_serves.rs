@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::FutureExt as _;
-use kangentic_artifacts::artifacts::outside::{DesignerSessions, ServedBuilds, Settings as _};
+use kangentic_app_access::Settings as _;
+use kangentic_artifacts::artifacts::outside::{DesignerSessions, ServedBuilds};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_design_serve::app_deps::{

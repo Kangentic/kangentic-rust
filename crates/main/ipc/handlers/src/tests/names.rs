@@ -11,7 +11,7 @@ use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_config::config::BoardFileError;
 use kangentic_core_link::Request;
@@ -145,8 +145,8 @@ fn a_failure_keeps_its_class_and_who_can_put_it_right() {
             ],
             "sign-in" => vec![SignInRefusedError::new(&text).into()],
             "artifact" => vec![
-                ArtifactError::Refused(text.clone()).into(),
-                GitActionError::from(ArtifactError::Refused(text.clone())).into(),
+                PartError::Refused(text.clone()).into(),
+                GitActionError::from(PartError::Refused(text.clone())).into(),
             ],
             "user-configuration" => vec![
                 UserConfigurationError::new(&text).into(),

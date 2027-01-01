@@ -14,7 +14,7 @@ use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::Session;
 use tokio::time::Instant;
 
-use super::ArtifactError;
+use kangentic_app_access::PartError;
 
 /// Who typed the messages of the newest turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub trait TerminalConversations: ConversationSessions + Send + Sync {
     async fn latest_turn_messages(
         &self,
         facts: &ConversationFacts<Self::CliTarget>,
-    ) -> Result<Option<Vec<String>>, ArtifactError>;
+    ) -> Result<Option<Vec<String>>, PartError>;
 
     /// `ownersMessageCheck(session, database)` for each message, with the project's database if it is open.
     /// `None` when what the app typed is not all known.
@@ -45,7 +45,7 @@ pub trait TerminalConversations: ConversationSessions + Send + Sync {
         &self,
         session: &Session,
         messages: &[String],
-    ) -> Result<Option<Vec<bool>>, ArtifactError>;
+    ) -> Result<Option<Vec<bool>>, PartError>;
 }
 
 pub struct DesignGuideSources<Conversations> {
@@ -90,7 +90,7 @@ impl<Conversations: TerminalConversations> DesignGuideSources<Conversations> {
         &self,
         session_id: &str,
         facts: &ConversationFacts<Conversations::CliTarget>,
-    ) -> Result<DesignGuideSource, ArtifactError> {
+    ) -> Result<DesignGuideSource, PartError> {
         let messages = self.conversations.latest_turn_messages(facts).await?;
         let (Some(messages), Some(session)) = (messages, self.conversations.session(session_id))
         else {

@@ -5,7 +5,8 @@ use std::sync::Arc;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::error::{ArtifactError, Result as ArtifactResult};
+use kangentic_app_access::PartError;
+use kangentic_artifacts::error::Result as ArtifactResult;
 use kangentic_artifacts::originals::brought::{FileTransfer, original_from_path};
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::outside::TaskLocks;
@@ -51,7 +52,7 @@ impl TaskArtifactIndex for Index {
         summaries: &[LocalArtifactSummary],
     ) -> ArtifactResult<bool> {
         let written = self.with_tasks(|tasks| Ok(tasks.set_local_artifacts(task_id, summaries)?));
-        written.map_err(|error| ArtifactError::Failed(Caught::named("Error", &error.to_string())))
+        written.map_err(|error| PartError::Failed(Caught::named("Error", &error.to_string())))
     }
 }
 

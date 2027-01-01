@@ -13,8 +13,9 @@ use base64::engine::general_purpose::STANDARD;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ErrorReports;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::ArtifactFileHash;
 use kangentic_artifacts::files::local::LocalDisk;
 use kangentic_artifacts::live_page::{StillPages, StillWork};
@@ -47,7 +48,7 @@ struct NoPage(Mutex<Vec<String>>);
 impl StillPages for NoPage {
     async fn with_still_page(&self, url: &str, _: PictureSize, _: StillWork<'_>) -> Result<()> {
         self.0.lock().unwrap().push(url.to_owned());
-        Err(ArtifactError::Failed(Caught::named(
+        Err(PartError::Failed(Caught::named(
             "Error",
             "The page did not load",
         )))

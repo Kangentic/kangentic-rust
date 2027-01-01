@@ -18,10 +18,10 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_mcp_http::caller_url::append_caller_session;
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::{PartError, Sessions};
 use kangentic_artifacts::artifacts::outside::{
     CliQuestion, DesignAccount, DesignAgentHost, DesignerSessions, HostFiles, ResumedOnAccount,
-    SessionOutputs, Sessions, SpawnCli, SpawnPlaces, ToolServer, TurnWrite,
+    SessionOutputs, SpawnCli, SpawnPlaces, ToolServer, TurnWrite,
 };
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_automations::app::PasteErrors;
@@ -65,7 +65,7 @@ use crate::workflows::workflow_agents::secret;
 use kangentic_pty_live::sessions::SessionsAfar;
 use kangentic_pty_live::typing::Later;
 
-pub type Result<T> = std::result::Result<T, ArtifactError>;
+pub type Result<T> = std::result::Result<T, PartError>;
 
 /// Things that have to stay on the desk's thread, each by the number that another thread has of it.
 pub struct Kept<T> {
@@ -166,13 +166,13 @@ pub struct DesignAppParts {
     pub browser: OnceLock<Arc<DesignBrowser>>,
 }
 
-pub fn failed(error: &(dyn Error + 'static)) -> ArtifactError {
+pub fn failed(error: &(dyn Error + 'static)) -> PartError {
     caught(error).into()
 }
 
 /// What is said of a question that nobody answers any more.
-pub fn closing() -> ArtifactError {
-    ArtifactError::Refused("Kangentic is closing.".to_owned())
+pub fn closing() -> PartError {
+    PartError::Refused("Kangentic is closing.".to_owned())
 }
 
 impl DesignApp {
@@ -421,7 +421,7 @@ impl HostFiles for Pulled {
             let files = desk.pulled.look(number);
             async move {
                 match files {
-                    Some(files) => files.push(&id).await.map_err(ArtifactError::from),
+                    Some(files) => files.push(&id).await.map_err(PartError::from),
                     None => Ok(()),
                 }
             }
@@ -638,7 +638,7 @@ impl DesignAgentHost for DesignApp {
         Ok(())
     }
 
-    fn report_preflight_failure(&self, error: &ArtifactError) {
+    fn report_preflight_failure(&self, error: &PartError) {
         let error = error.caught();
         self.0.desk.tell(move |desk| {
             desk.launches.report_preflight_failure(PreflightFailure {

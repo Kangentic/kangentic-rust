@@ -5,8 +5,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::Poll;
 
+use kangentic_app_access::PartError;
 use kangentic_artifacts::canvas_manifest_file::newest_canvas_boards;
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::ArtifactCopySource;
 use kangentic_artifacts::store::{
     ArtifactFileInput, Content, LocalArtifactStore, SaveOriginalInput, SaveVersionInput, WriteTurns,
@@ -208,7 +209,7 @@ async fn the_store_keeps_what_the_original_keeps() {
                 Ok(value) => json!({ "ok": value }),
                 Err(error) => json!({
                     "error": error.to_string(),
-                    "refused": matches!(error, ArtifactError::Refused(_)),
+                    "refused": matches!(error, PartError::Refused(_)),
                 }),
             });
         }

@@ -29,10 +29,7 @@ pub mod design_roles;
 pub mod detection;
 pub mod domain_report;
 pub mod drawing_folder;
-mod error;
 pub mod first_design_agent;
 pub mod linking;
 pub mod outside;
 pub mod view_state;
-
-pub use error::ArtifactError;

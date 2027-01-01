@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use crate::artifacts::outside::ProjectDatabases;
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use jiff::Timestamp;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
+use kangentic_app_access::{PartError, ProjectDatabases};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_design_serve::DesignServes;
@@ -18,7 +18,7 @@ use kangentic_shared_types::LocalArtifactSummary;
 use rusqlite::Connection;
 use serde_json::Value;
 
-use crate::error::{ArtifactError, Result, failed};
+use crate::error::{Result, failed};
 use crate::service::TaskArtifactIndex;
 
 /// The clock and the random bytes, which a test chooses.
@@ -79,13 +79,13 @@ pub struct AgentPaste {
 pub trait AgentTerminals: Send + Sync {
     /// `terminalSubmit.submitContent`, as a bracketed paste with the `paste` verifier of the session's agent.
     /// The words of a [`PasteFailure::Submit`] are those of `translatePasteSubmitError`.
-    async fn paste(&self, paste: AgentPaste) -> Result<(), PasteFailure<ArtifactError>>;
+    async fn paste(&self, paste: AgentPaste) -> Result<(), PasteFailure<PartError>>;
 }
 
 /// A paste that did not go in, as its sender hears of it.
-pub(crate) fn paste_failed(failure: PasteFailure<ArtifactError>) -> ArtifactError {
+pub(crate) fn paste_failed(failure: PasteFailure<PartError>) -> PartError {
     match failure {
-        PasteFailure::Submit { message, .. } => ArtifactError::Refused(message),
+        PasteFailure::Submit { message, .. } => PartError::Refused(message),
         PasteFailure::Other(error) => error,
     }
 }
@@ -135,7 +135,7 @@ pub trait HeldMessages: Send + Sync {
     /// `holdTaskMessage`: the id of the row that holds the message.
     ///
     /// # Errors
-    /// [`ArtifactError::Refused`] with the reason when it is not held, and any failure of the database.
+    /// [`PartError::Refused`] with the reason when it is not held, and any failure of the database.
     fn hold(&self, held_for: &HeldFor, message: &str) -> Result<String>;
 
     /// `handOverHeldMessages`: gives what is held to a live agent.

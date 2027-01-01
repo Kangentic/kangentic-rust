@@ -7,7 +7,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::project_log::carry_project_log;
@@ -378,7 +378,7 @@ impl GitActions {
         &self,
         project_id: &str,
         patch: &TaskUpdateInput,
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         self.parts().links.open_board(project_id, |connection| {
             let tasks = TaskRepository::new(connection, &SystemStamps);
             if tasks.get_by_id(&patch.id)?.is_some() {

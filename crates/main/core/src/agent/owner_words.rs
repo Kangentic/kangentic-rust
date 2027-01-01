@@ -17,14 +17,12 @@ use kangentic_agent_launch::running_work::{
     ApprovalHost, ConversationAgent, ConversationFacts, ConversationSessions, OwnerApprovals,
 };
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::{PartError, Sessions as _};
 use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSources, TerminalConversations,
 };
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_artifacts::artifacts::outside::{
-    DesignAgentHost as _, DesignerSessions as _, Sessions as _,
-};
+use kangentic_artifacts::artifacts::outside::{DesignAgentHost as _, DesignerSessions as _};
 use kangentic_automations::turn_end::AGENT_REPLY_TIMEOUT_MS;
 use kangentic_retrieval_index::calls::{CallTimeout, RetrievalRequest, call};
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
@@ -133,7 +131,7 @@ impl ConversationSessions for OwnerWords {
 }
 
 impl ApprovalHost for OwnerWords {
-    type Failure = ArtifactError;
+    type Failure = PartError;
 
     async fn turn_started_by_owner(&self, session_id: &str) -> bool {
         let id = session_id.to_owned();
@@ -168,7 +166,7 @@ impl ApprovalHost for OwnerWords {
         self.whose(session, &texts)
     }
 
-    fn report(&self, failure: ArtifactError) {
+    fn report(&self, failure: PartError) {
         self.reporter
             .report(&failure.caught(), ChokepointDetails::default());
     }
@@ -194,7 +192,7 @@ impl TerminalConversations for OwnerWords {
     async fn latest_turn_messages(
         &self,
         facts: &ConversationFacts<StoredCliTarget>,
-    ) -> std::result::Result<Option<Vec<String>>, ArtifactError> {
+    ) -> std::result::Result<Option<Vec<String>>, PartError> {
         let request = ReadLatestTurnMessages {
             facts: facts_for_worker(facts),
             remote_targets: self.remote_targets(),
@@ -206,7 +204,7 @@ impl TerminalConversations for OwnerWords {
         &self,
         session: &Session,
         messages: &[String],
-    ) -> std::result::Result<Option<Vec<bool>>, ArtifactError> {
+    ) -> std::result::Result<Option<Vec<bool>>, PartError> {
         self.whose(session, messages)
     }
 }

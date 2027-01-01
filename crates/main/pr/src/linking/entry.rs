@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::project_log::carry_project_log;
@@ -116,7 +116,7 @@ impl PrLinks {
         &self,
         project_id: &str,
         read: impl Fn(&Connection) -> Result<T, RepositoryError>,
-    ) -> Result<Result<T, ArtifactError>, ArtifactError> {
+    ) -> Result<Result<T, PartError>, PartError> {
         let mut done = None;
         let mut work = |connection: &Connection| done = Some(read(connection));
         self.parts().databases.with_project(project_id, &mut work)?;
@@ -126,7 +126,7 @@ impl PrLinks {
         ))
     }
 
-    pub(super) fn project_path(&self, project_id: &str) -> Result<Option<String>, ArtifactError> {
+    pub(super) fn project_path(&self, project_id: &str) -> Result<Option<String>, PartError> {
         let project = self.parts().projects.get(project_id)?;
         Ok(project.map(|project| project.path))
     }
@@ -135,7 +135,7 @@ impl PrLinks {
     ///
     /// # Errors
     /// When the task or its project cannot be read or written.
-    pub async fn link_pr(&self, options: LinkPrOptions) -> Result<PrLinkResult, ArtifactError> {
+    pub async fn link_pr(&self, options: LinkPrOptions) -> Result<PrLinkResult, PartError> {
         let no_task = result_of(PRLinkStatus::NoAnchor, None);
         let parts = self.parts();
         let session_id = filled(options.session_id.as_deref());
@@ -235,7 +235,7 @@ impl PrLinks {
         &self,
         session_id: &str,
         branch: &str,
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         let parts = self.parts();
         let project_id = parts.sessions.project_id(session_id);
         let project_id = project_id.or_else(|| parts.projects.current());

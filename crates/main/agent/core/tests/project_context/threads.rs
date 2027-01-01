@@ -14,8 +14,7 @@ use kangentic_agent_core::project_context::{
 use kangentic_agent_mcp_http::context::{Answering, CallFacts, CommandContext, CommandResponse};
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::artifacts::outside::Projects;
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::{PartError, Projects};
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
@@ -394,15 +393,15 @@ fn a_column_is_named_with_what_its_agent_does() {
 struct Unreadable(World);
 
 impl Projects for Unreadable {
-    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+    fn get(&self, project_id: &str) -> Result<Option<Project>, PartError> {
         if project_id == "p2" {
             let caught = Caught::named("Error", "The projects cannot be read.");
-            return Err(ArtifactError::Failed(caught));
+            return Err(PartError::Failed(caught));
         }
         self.0.get(project_id)
     }
 
-    fn has_any(&self) -> Result<bool, ArtifactError> {
+    fn has_any(&self) -> Result<bool, PartError> {
         self.0.has_any()
     }
 

@@ -7,7 +7,8 @@ use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_app_access::PartError;
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::notes_relay::RelayDesigner;
 use kangentic_artifacts::outside::{
     AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles,
@@ -18,8 +19,8 @@ use kangentic_shared_types::BoardPromptSendResultOutcome;
 
 use crate::no_agents::NO_SESSION;
 
-fn no_session() -> ArtifactError {
-    ArtifactError::Refused(NO_SESSION.to_owned())
+fn no_session() -> PartError {
+    PartError::Refused(NO_SESSION.to_owned())
 }
 
 /// No agent draws, and none takes a message. What is sent waits for the task's next agent.
@@ -82,10 +83,7 @@ impl TaskAgents for NoDesignAgent {
 
 #[async_trait]
 impl AgentTerminals for NoDesignAgent {
-    async fn paste(
-        &self,
-        _paste: AgentPaste,
-    ) -> std::result::Result<(), PasteFailure<ArtifactError>> {
+    async fn paste(&self, _paste: AgentPaste) -> std::result::Result<(), PasteFailure<PartError>> {
         Err(PasteFailure::Other(no_session()))
     }
 }

@@ -13,29 +13,24 @@ use kangentic_shared_types::Number;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::ArtifactError;
-use super::outside::{DesignAdapter, ProjectDatabases};
+use super::outside::DesignAdapter;
+use kangentic_app_access::{PartError, ProjectDatabases};
 
 /// The `source` of every report about a Design agent. Its files share one reporter, which sends a failure
 /// once for each stage.
 pub const REPORT_SOURCE: &str = "design_agent";
 
 /// Reports a failure with the step it happened in.
-pub(super) fn report_stage(reporter: &ChokepointReporter, error: &ArtifactError, stage: &str) {
+pub(super) fn report_stage(reporter: &ChokepointReporter, error: &PartError, stage: &str) {
     report_at(reporter, error, stage, ReportLevel::default());
 }
 
 /// Reports a failure the user does not see.
-pub(super) fn report_warning(reporter: &ChokepointReporter, error: &ArtifactError, stage: &str) {
+pub(super) fn report_warning(reporter: &ChokepointReporter, error: &PartError, stage: &str) {
     report_at(reporter, error, stage, ReportLevel::Warning);
 }
 
-fn report_at(
-    reporter: &ChokepointReporter,
-    error: &ArtifactError,
-    stage: &str,
-    level: ReportLevel,
-) {
+fn report_at(reporter: &ChokepointReporter, error: &PartError, stage: &str, level: ReportLevel) {
     let details = ChokepointDetails {
         tags: [("stage".to_owned(), stage.to_owned())].into(),
         level,

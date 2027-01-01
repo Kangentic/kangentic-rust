@@ -13,9 +13,8 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
-use super::ArtifactError;
-use super::outside::{Announcements, Settings};
 use crate::lock;
+use kangentic_app_access::{Announcements, PartError, Settings};
 
 /// A list of changes, or `None` when one of them is none.
 fn changes_in(edit: &Value, member: &str) -> Option<Vec<DesignGuideChange>> {
@@ -24,16 +23,14 @@ fn changes_in(edit: &Value, member: &str) -> Option<Vec<DesignGuideChange>> {
     (raw.as_array().map(Vec::len) == Some(changes.len())).then_some(changes)
 }
 
-fn checked_edit(raw: &Value) -> Result<DesignGuideEdit, ArtifactError> {
+fn checked_edit(raw: &Value) -> Result<DesignGuideEdit, PartError> {
     let edit = || {
         Some(DesignGuideEdit {
             opened: changes_in(raw, "opened")?,
             changes: changes_in(raw, "changes")?,
         })
     };
-    edit().ok_or_else(|| {
-        ArtifactError::Refused("That is not an edit of the design guide.".to_owned())
-    })
+    edit().ok_or_else(|| PartError::Refused("That is not an edit of the design guide.".to_owned()))
 }
 
 pub struct DesignGuideStore {
@@ -85,13 +82,9 @@ impl DesignGuideStore {
     /// # Errors
     ///
     /// Refuses what is no [`DesignGuideEdit`].
-    pub fn save_edited(
-        &self,
-        raw: &Value,
-        now: Timestamp,
-    ) -> Result<ConfigSetResult, ArtifactError> {
+    pub fn save_edited(&self, raw: &Value, now: Timestamp) -> Result<ConfigSetResult, PartError> {
         let DesignGuideEdit { opened, changes } = checked_edit(raw)?;
-        let persisted = self.save::<ArtifactError>(|current| {
+        let persisted = self.save::<PartError>(|current| {
             if current == opened {
                 return Ok(changes);
             }

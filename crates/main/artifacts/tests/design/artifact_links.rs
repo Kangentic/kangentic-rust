@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::detection::{
     ArtifactDetection, PublishedArtifactLinks, published_artifacts,
 };
@@ -312,7 +312,7 @@ fn keeps_the_account_of_a_publish_alone() {
     assert_eq!(accounts, [Some("account-2".to_owned()), None]);
 }
 
-fn sqlite_failure() -> ArtifactError {
+fn sqlite_failure() -> PartError {
     let error = CaughtError {
         name: Some("SqliteError".to_owned()),
         message: r"disk I/O error at C:\Users\dev\Acme.db".to_owned(),
@@ -676,7 +676,7 @@ struct Host(Mutex<Vec<String>>);
 
 #[async_trait]
 impl HostPrograms for Host {
-    async fn has(&self, program: &str) -> Result<bool, ArtifactError> {
+    async fn has(&self, program: &str) -> Result<bool, PartError> {
         self.0.lock().unwrap().push(program.to_owned());
         Ok(program == "there-cli")
     }
@@ -705,10 +705,8 @@ struct SilentHost;
 
 #[async_trait]
 impl HostPrograms for SilentHost {
-    async fn has(&self, _program: &str) -> Result<bool, ArtifactError> {
-        Err(ArtifactError::Refused(
-            "The host did not answer.".to_owned(),
-        ))
+    async fn has(&self, _program: &str) -> Result<bool, PartError> {
+        Err(PartError::Refused("The host did not answer.".to_owned()))
     }
 }
 

@@ -7,15 +7,12 @@ use kangentic_shared_domain::js::{self, is_truthy};
 use kangentic_shared_types::LocalArtifactsChangedEvent;
 use serde_json::{Map, Value};
 
-use super::ArtifactError;
+use kangentic_app_access::PartError;
 
 type State = Map<String, Value>;
 
 /// The saved layout, empty when there is none. `None` when it is not a JSON object.
-fn saved_view_state(
-    tasks: &TaskRepository<'_>,
-    task_id: &str,
-) -> Result<Option<State>, ArtifactError> {
+fn saved_view_state(tasks: &TaskRepository<'_>, task_id: &str) -> Result<Option<State>, PartError> {
     let saved = tasks
         .get_by_id(task_id)?
         .and_then(|task| task.detail_view_state);
@@ -28,7 +25,7 @@ fn saved_view_state(
     })
 }
 
-fn save(tasks: &TaskRepository<'_>, task_id: &str, state: State) -> Result<(), ArtifactError> {
+fn save(tasks: &TaskRepository<'_>, task_id: &str, state: State) -> Result<(), PartError> {
     let state = js::stringify(&Value::Object(state));
     Ok(tasks.set_detail_view_state(task_id, Some(&state))?)
 }
@@ -42,7 +39,7 @@ pub fn save_artifacts_open(
     tasks: &TaskRepository<'_>,
     task_id: &str,
     artifact_id: &str,
-) -> Result<(), ArtifactError> {
+) -> Result<(), PartError> {
     let Some(mut state) = saved_view_state(tasks, task_id)? else {
         return Ok(());
     };
@@ -63,7 +60,7 @@ pub fn close_artifacts_view(
     project_id: &str,
     task_id: &str,
     changed: impl FnOnce(LocalArtifactsChangedEvent),
-) -> Result<(), ArtifactError> {
+) -> Result<(), PartError> {
     if let Some(mut state) = saved_view_state(tasks, task_id)?
         && state.get("artifactsOpen").is_some_and(is_truthy)
     {

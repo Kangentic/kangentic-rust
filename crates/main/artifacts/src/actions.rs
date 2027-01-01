@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use kangentic_shared_content::artifacts::local_artifacts::versions_before;
 use kangentic_shared_types::Number;
 
-use crate::error::{ArtifactError, Result, refused};
+use crate::error::{Result, refused};
 use crate::files::{ArtifactFileHash, ArtifactReadHandle};
 use crate::outside::{Machine, TaskLocks};
 use crate::pictures::ViewerUrl;
@@ -16,6 +16,7 @@ use crate::server::site::ServedArtifact;
 use crate::server::{ArtifactServer, ArtifactServers, artifact_server_key};
 use crate::service::{ArtifactPlace, LocalArtifacts};
 use crate::store::{Content, LocalArtifactStore};
+use kangentic_app_access::PartError;
 
 /// Which task's artifacts, and where they are.
 #[derive(Clone)]
@@ -94,7 +95,7 @@ impl ServedArtifact for StoredArtifact {
         match listing.await {
             Ok(files) => Ok(Some(files)),
             // A version that was deleted since the view asked has no files to list, nor has a store that refuses.
-            Err(ArtifactError::Refused(_)) => Ok(None),
+            Err(PartError::Refused(_)) => Ok(None),
             Err(error) => Err(error),
         }
     }

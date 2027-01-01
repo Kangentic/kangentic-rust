@@ -26,10 +26,11 @@ use super::request::{
     parse_artifact_request_path, requested_range,
 };
 use crate::blocking;
-use crate::error::{ArtifactError, Result, failed};
+use crate::error::{Result, failed};
 use crate::files::{ArtifactFileHash, ArtifactReadHandle, is_inside_root};
 use crate::js::in_object_order;
 use crate::outside::Machine;
+use kangentic_app_access::PartError;
 
 /// A file above this is sent in pieces, and is not held in memory.
 pub const STREAM_THRESHOLD_BYTES: u64 = 4 * 1024 * 1024;
@@ -549,13 +550,13 @@ impl ArtifactSite {
             .with("referrer-policy", "no-referrer")
     }
 
-    fn failure(&self, error: &ArtifactError) -> Answer {
+    fn failure(&self, error: &PartError) -> Answer {
         self.report(&error.caught(), &[("stage", "request")]);
         Answer::empty(500)
     }
 
     /// An error the running server met.
-    pub(super) fn report_server_error(&self, error: &ArtifactError) {
+    pub(super) fn report_server_error(&self, error: &PartError) {
         self.report(&error.caught(), &[("stage", "server_error")]);
     }
 

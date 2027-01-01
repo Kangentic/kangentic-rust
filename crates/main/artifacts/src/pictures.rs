@@ -22,11 +22,12 @@ use kangentic_shared_types::{
 use tokio::time::{Instant, sleep};
 use url::Url;
 
-use crate::error::{ArtifactError, Result, failed};
+use crate::error::{Result, failed};
 use crate::live_page::{StillPage, StillPages, on_still_page};
 use crate::motion_steps::{MotionStep, MotionStepMiss};
 use crate::picture_size::{PAGE_HEIGHT, PAGE_WIDTH, PictureSize, StillPurpose};
 use crate::{blocking, lock};
+use kangentic_app_access::PartError;
 
 mod images;
 mod order;
@@ -64,9 +65,9 @@ pub enum DrawError {
     Selector(#[from] SelectorMiss),
     /// `PictureCaptureFailed`, with the browser's own error for the report.
     #[error("The picture could not be drawn.")]
-    Capture(#[source] ArtifactError),
+    Capture(#[source] PartError),
     #[error(transparent)]
-    Other(#[from] ArtifactError),
+    Other(#[from] PartError),
 }
 
 /// What came of taking a picture.

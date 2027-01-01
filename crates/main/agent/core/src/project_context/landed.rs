@@ -13,8 +13,8 @@ use kangentic_agent_launch::board_prompts::{
 use kangentic_agent_launch::running_work::{
     ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals,
 };
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_automations::turn_end::{MovesFromRows, OwnerTurns};
@@ -259,7 +259,7 @@ impl PullRequestLinks for AppPullRequests {
         &'a self,
         task_id: &'a str,
         request: &'a PrLinkRequest,
-    ) -> LocalBoxFuture<'a, Result<PrLinkResult, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, PartError>> {
         Box::pin(self.links.link_pr_for_task(task_id, request))
     }
 
@@ -269,7 +269,7 @@ impl PullRequestLinks for AppPullRequests {
         task_id: &'a str,
         external_url: &'a str,
         project_path: &'a str,
-    ) -> LocalBoxFuture<'a, Result<Option<Task>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Option<Task>, PartError>> {
         let links = &self.links;
         Box::pin(links.link_promoted_pull_request(
             project_id,

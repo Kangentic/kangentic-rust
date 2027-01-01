@@ -16,8 +16,7 @@ use kangentic_agent_core::project_context::{
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_agent_mcp_http::context::{CallFacts, CommandResponse};
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_artifacts::artifacts::outside::{Announcements, Projects, Settings};
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::{Announcements, PartError, Projects, Settings};
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PrunedReferences, Values};
@@ -163,7 +162,7 @@ impl World {
 }
 
 impl Projects for World {
-    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+    fn get(&self, project_id: &str) -> Result<Option<Project>, PartError> {
         Ok(match project_id {
             "p1" => Some(project("p1", &self.project)),
             "p2" => Some(project("p2", &json!({}))),
@@ -171,7 +170,7 @@ impl Projects for World {
         })
     }
 
-    fn has_any(&self) -> Result<bool, ArtifactError> {
+    fn has_any(&self) -> Result<bool, PartError> {
         Ok(true)
     }
 
@@ -403,7 +402,7 @@ impl PullRequestLinks for World {
         &'a self,
         _task_id: &'a str,
         _request: &'a PrLinkRequest,
-    ) -> LocalBoxFuture<'a, Result<PrLinkResult, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, PartError>> {
         panic!("no recording links one")
     }
 
@@ -413,7 +412,7 @@ impl PullRequestLinks for World {
         _task_id: &'a str,
         _external_url: &'a str,
         _project_path: &'a str,
-    ) -> LocalBoxFuture<'a, Result<Option<Task>, ArtifactError>> {
+    ) -> LocalBoxFuture<'a, Result<Option<Task>, PartError>> {
         panic!("no recording links one")
     }
 

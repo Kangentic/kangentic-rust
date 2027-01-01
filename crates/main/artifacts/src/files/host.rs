@@ -20,7 +20,8 @@ use super::{
     ArtifactCopySource, ArtifactDirEntry, ArtifactFileHash, ArtifactFs, ArtifactReadHandle,
     is_inside_root,
 };
-use crate::error::{ArtifactError, Result, host_failed};
+use crate::error::{Result, host_failed};
+use kangentic_app_access::PartError;
 
 mod folder_script;
 pub use folder_script::FOLDER_SCRIPT;
@@ -37,7 +38,7 @@ pub struct HostScriptOutcome {
 }
 
 #[track_caller]
-pub(crate) fn transfer_failed(message: impl Into<String>) -> ArtifactError {
+pub(crate) fn transfer_failed(message: impl Into<String>) -> PartError {
     host_failed(&HostError::named(HOST_TRANSFER_ERROR_NAME, message))
 }
 

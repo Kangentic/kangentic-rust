@@ -1,4 +1,4 @@
-//! Why something about an artifact or a Design agent did not happen.
+//! Why a part of the app did not do what it was asked.
 
 use std::io;
 
@@ -11,7 +11,7 @@ use kangentic_mobile_bridge_relay::report::system_code;
 
 /// The text is what the app shows. A clone is the same error, so several waiters can have it.
 #[derive(Debug, Clone, thiserror::Error)]
-pub enum ArtifactError {
+pub enum PartError {
     /// The app says no, and tells the user why. This is no defect, and is never reported.
     #[error("{0}")]
     Refused(String),
@@ -20,7 +20,7 @@ pub enum ArtifactError {
     Failed(Caught),
 }
 
-impl ArtifactError {
+impl PartError {
     /// The error as a report reads it.
     #[must_use]
     pub fn caught(&self) -> Caught {
@@ -43,7 +43,7 @@ impl ArtifactError {
     }
 }
 
-impl ArtifactError {
+impl PartError {
     /// A call to the file system that failed, with the name Node gives the call and the error.
     #[must_use]
     #[track_caller]
@@ -63,7 +63,7 @@ impl ArtifactError {
     }
 }
 
-impl From<Caught> for ArtifactError {
+impl From<Caught> for PartError {
     /// A refusal of another part of the app stays one.
     fn from(error: Caught) -> Self {
         if error.facts().is_user_configuration {
@@ -74,7 +74,7 @@ impl From<Caught> for ArtifactError {
     }
 }
 
-impl From<RepositoryError> for ArtifactError {
+impl From<RepositoryError> for PartError {
     #[track_caller]
     fn from(error: RepositoryError) -> Self {
         let named = |name: &str, code: Option<String>, message: String| {
@@ -105,7 +105,7 @@ impl From<RepositoryError> for ArtifactError {
     }
 }
 
-impl From<RefusalError> for ArtifactError {
+impl From<RefusalError> for PartError {
     fn from(error: RefusalError) -> Self {
         Self::Refused(error.to_string())
     }

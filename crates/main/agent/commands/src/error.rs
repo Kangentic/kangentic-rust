@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_remote_hosts::host_transfer::HOST_TRANSFER_ERROR_NAME;
 use kangentic_workflows::WorkflowError;
@@ -65,10 +65,10 @@ impl From<WorkflowError> for CommandError {
 }
 
 /// `isRefusal`: what an artifact command says instead of failing, which is also that the host did not do its part.
-pub(crate) fn artifact_refusal(error: &ArtifactError) -> Option<String> {
+pub(crate) fn artifact_refusal(error: &PartError) -> Option<String> {
     match error {
-        ArtifactError::Refused(message) => Some(message.clone()),
-        ArtifactError::Failed(caught) => {
+        PartError::Refused(message) => Some(message.clone()),
+        PartError::Failed(caught) => {
             let is_host = caught.facts().error.name.as_deref() == Some(HOST_TRANSFER_ERROR_NAME);
             is_host.then(|| caught.to_string())
         }
@@ -76,8 +76,8 @@ pub(crate) fn artifact_refusal(error: &ArtifactError) -> Option<String> {
 }
 
 /// As `answering` has it.
-impl From<ArtifactError> for CommandError {
-    fn from(error: ArtifactError) -> Self {
+impl From<PartError> for CommandError {
+    fn from(error: PartError) -> Self {
         match artifact_refusal(&error) {
             Some(message) => Self::Declined(message),
             None => Self::App(Box::new(error)),

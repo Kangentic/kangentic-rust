@@ -10,8 +10,7 @@ use indexmap::IndexMap;
 use kangentic_agent_commands::app::MovedSettings;
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
-use kangentic_artifacts::artifacts::outside::{Announcements, Projects, Settings};
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::{Announcements, PartError, Projects, Settings};
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PriorityLevelLookup, PrunedReferences, Values};
@@ -216,7 +215,7 @@ pub trait PullRequestLinks {
         &'a self,
         task_id: &'a str,
         request: &'a PrLinkRequest,
-    ) -> LocalBoxFuture<'a, Result<PrLinkResult, ArtifactError>>;
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, PartError>>;
 
     /// `linkPromotedPullRequest`
     ///
@@ -228,7 +227,7 @@ pub trait PullRequestLinks {
         task_id: &'a str,
         external_url: &'a str,
         project_path: &'a str,
-    ) -> LocalBoxFuture<'a, Result<Option<Task>, ArtifactError>>;
+    ) -> LocalBoxFuture<'a, Result<Option<Task>, PartError>>;
 
     /// `isConnectorPullRequestUrl`
     fn is_pull_request_url(&self, url: &str) -> bool;

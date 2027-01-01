@@ -6,6 +6,7 @@ use std::sync::Arc;
 use futures_util::future::ready;
 use indexmap::IndexMap;
 use jiff::Timestamp;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::builds::{ArtifactBuilds, BuildTurn, build_turn_of};
 use kangentic_artifacts::canvas_sheet::{CANVAS_SHEET, with_canvas_sheet, write_canvas_sheet};
 use kangentic_artifacts::design_kit::{
@@ -14,7 +15,7 @@ use kangentic_artifacts::design_kit::{
     copy_kit_into, kit_answer, kit_line, kit_styles_bytes, list_kit_records, origin_kit_key,
     page_slug, parse_kit_record, without_unused_kit, write_design_kit,
 };
-use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::ArtifactCopySource;
 use kangentic_artifacts::store::ArtifactFileInput;
 use kangentic_shared_content::artifacts::local_artifacts::MAX_ARTIFACT_FILE_BYTES;
@@ -303,7 +304,7 @@ async fn refuses_a_part_past_the_file_limit() {
         (page_kit(too_large.clone(), small(), vec![]), "stylesheet"),
         (page_kit(small(), too_large.clone(), vec![]), "page"),
     ] {
-        let Err(ArtifactError::Refused(message)) = write(kit).await else {
+        let Err(PartError::Refused(message)) = write(kit).await else {
             panic!("{what} was taken");
         };
         assert_eq!(message, refusal(what));

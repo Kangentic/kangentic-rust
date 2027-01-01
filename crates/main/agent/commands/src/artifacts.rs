@@ -8,9 +8,9 @@ mod picture;
 mod read;
 mod save;
 
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_roles::artifact_routing_line;
 use kangentic_artifacts::artifacts::view_state::save_artifacts_open;
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::service::{ArtifactPlace, TaskDrawings, host_unavailable_refusal};
 use kangentic_artifacts::source_files::{read_host_source, read_local_source};
 use kangentic_artifacts::store::{ArtifactFileInput, Content, LocalArtifactStore};
@@ -78,7 +78,7 @@ fn place_of(context: &CommandContext) -> ArtifactPlace {
 }
 
 /// `storeOf`
-pub(crate) fn store_of(context: &CommandContext) -> Result<LocalArtifactStore, ArtifactError> {
+pub(crate) fn store_of(context: &CommandContext) -> Result<LocalArtifactStore, PartError> {
     let artifacts = &context.app.artifacts.actions.artifacts;
     artifacts.store(&place_of(context))
 }
@@ -96,10 +96,10 @@ async fn place_canvas_sheet(context: &CommandContext, task: &Task) {
 }
 
 /// An error that is reported, a refusal too.
-fn failure(error: ArtifactError) -> CommandError {
+fn failure(error: PartError) -> CommandError {
     match error {
-        ArtifactError::Refused(message) => CommandError::Refused(message),
-        error @ ArtifactError::Failed(_) => CommandError::App(Box::new(error)),
+        PartError::Refused(message) => CommandError::Refused(message),
+        error @ PartError::Failed(_) => CommandError::App(Box::new(error)),
     }
 }
 
@@ -261,7 +261,7 @@ fn drawings_of(context: &CommandContext, task: &Task) -> Result<TaskDrawings> {
 async fn files_at_agent_path(
     context: &CommandContext,
     source_path: &str,
-) -> Result<Vec<ArtifactFileInput>, ArtifactError> {
+) -> Result<Vec<ArtifactFileInput>, PartError> {
     let tools = &context.app.artifacts;
     if context.app.paths.host_id.is_none() {
         return read_local_source(&tools.disk, &tools.conversions, source_path).await;
@@ -403,7 +403,7 @@ mod failure_tests {
     /// A refusal that turned into a failure would be reported as a defect of the app.
     #[test]
     fn a_refusal_stays_a_refusal_with_its_words() {
-        let refused = failure(ArtifactError::Refused("Not on this host.".to_owned()));
+        let refused = failure(PartError::Refused("Not on this host.".to_owned()));
         assert!(
             matches!(&refused, CommandError::Refused(message) if message == "Not on this host."),
             "{refused:?}"

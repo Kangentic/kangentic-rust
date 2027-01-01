@@ -13,10 +13,10 @@ use kangentic_db_repositories::{
 use kangentic_shared_types::{Number, Session, SessionUsage};
 use rusqlite::Connection;
 
-use super::ArtifactError;
 use super::design_agent_conversation::report_stage;
-use super::outside::{Agents, DesignerSessions, ProjectDatabases};
+use super::outside::{Agents, DesignerSessions};
 use crate::lock;
+use kangentic_app_access::{PartError, ProjectDatabases};
 
 const STAGE: &str = "usage_capture";
 
@@ -105,7 +105,7 @@ impl DesignAgentUsage {
         connection: &Connection,
         session: &Session,
         reading: &Reading,
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         let Reading { usage, agent, .. } = reading;
         let (tool_call_count, compaction_count) =
             (reading.tool_call_count, reading.compaction_count);

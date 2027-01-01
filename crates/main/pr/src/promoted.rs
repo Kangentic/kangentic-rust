@@ -1,6 +1,6 @@
 //! `promoted-pull-request.ts`: a backlog item that is a pull request keeps its link when it becomes a task.
 
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_domain::js;
@@ -31,7 +31,7 @@ impl PrLinks {
         task_id: &str,
         external_url: Option<&str>,
         project_path: Option<&str>,
-    ) -> Result<Option<Task>, ArtifactError> {
+    ) -> Result<Option<Task>, PartError> {
         let registry = &self.parts().registry;
         let Some(found) = registry.promoted_pull_request_fields(external_url) else {
             return Ok(None);

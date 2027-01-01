@@ -17,9 +17,9 @@ use kangentic_shared_domain::terminal::expose_hyperlink_targets;
 use kangentic_shared_types::{Task, TaskArtifactInput, TaskArtifactSource};
 use serde::Deserialize;
 
-use super::ArtifactError;
 use super::linking::{ArtifactLinks, LinkArtifacts};
-use super::outside::{Agents, Sessions};
+use super::outside::Agents;
+use kangentic_app_access::{PartError, Sessions};
 
 /// The links of one publish.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -75,7 +75,7 @@ impl ArtifactDetection {
         }
     }
 
-    fn guarded(&self, label: &str, linked: Result<Option<Task>, ArtifactError>) {
+    fn guarded(&self, label: &str, linked: Result<Option<Task>, PartError>) {
         let Err(error) = linked else { return };
         tracing::error!("[artifacts] {label} failed: {error}");
         let details = ChokepointDetails {

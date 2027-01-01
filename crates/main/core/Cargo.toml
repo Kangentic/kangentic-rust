@@ -55,6 +55,7 @@ kangentic-agent-opencode.workspace = true
 kangentic-agent-preview.workspace = true
 kangentic-agent-warp.workspace = true
 kangentic-analytics.workspace = true
+kangentic-app-access.workspace = true
 kangentic-app-link.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true

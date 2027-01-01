@@ -1,4 +1,4 @@
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::pictures::DrawError;
 use kangentic_artifacts::pictures::talk::SelectorMiss;
 
@@ -8,7 +8,7 @@ use super::not_drawn;
 /// with the browser's own error behind it.
 #[test]
 fn a_capture_that_failed_keeps_its_name_and_the_browsers_error() {
-    let cause = ArtifactError::Refused("the compositor gave up".to_owned());
+    let cause = PartError::Refused("the compositor gave up".to_owned());
     let error = not_drawn(DrawError::Capture(cause));
     assert_eq!(error.to_string(), "The picture could not be drawn.");
     let caught = error.caught();
@@ -23,12 +23,12 @@ fn a_capture_that_failed_keeps_its_name_and_the_browsers_error() {
 fn a_picture_that_was_asked_for_wrongly_is_a_refusal() {
     let refused = not_drawn(DrawError::Selector(SelectorMiss::Missing));
     assert!(
-        matches!(&refused, ArtifactError::Refused(said) if said == "Nothing on the board matches that selector."),
+        matches!(&refused, PartError::Refused(said) if said == "Nothing on the board matches that selector."),
         "{refused:?}"
     );
-    let own = not_drawn(DrawError::Other(ArtifactError::Refused("no".to_owned())));
+    let own = not_drawn(DrawError::Other(PartError::Refused("no".to_owned())));
     assert!(
-        matches!(&own, ArtifactError::Refused(said) if said == "no"),
+        matches!(&own, PartError::Refused(said) if said == "no"),
         "{own:?}"
     );
 }

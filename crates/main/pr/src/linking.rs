@@ -19,9 +19,8 @@ use indexmap::IndexSet;
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
-use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::outside::{
-    Announcements, ProjectDatabases, Projects, Sessions, Settings,
+use kangentic_app_access::{
+    Announcements, PartError, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
@@ -74,7 +73,7 @@ pub struct ProjectContext {
 
 /// `resolveProjectContext(context, projectId)`: this project, or the open one with none given.
 pub type ResolveProjectContext =
-    Arc<dyn Fn(Option<&str>) -> Result<ProjectContext, ArtifactError> + Send + Sync>;
+    Arc<dyn Fn(Option<&str>) -> Result<ProjectContext, PartError> + Send + Sync>;
 
 /// Told of a task whose link changed.
 pub type OnLinked = Arc<dyn Fn(&Task) + Send + Sync>;
@@ -213,7 +212,7 @@ impl From<ResolvedPr> for LinkedPr {
 /// Why a look did not end.
 enum LookFailure {
     Lookup(PrError),
-    Board(ArtifactError),
+    Board(PartError),
 }
 
 impl From<PrError> for LookFailure {
@@ -222,8 +221,8 @@ impl From<PrError> for LookFailure {
     }
 }
 
-impl From<ArtifactError> for LookFailure {
-    fn from(error: ArtifactError) -> Self {
+impl From<PartError> for LookFailure {
+    fn from(error: PartError) -> Self {
         Self::Board(error)
     }
 }
@@ -294,7 +293,7 @@ impl PrLinks {
     pub(crate) fn project_of(
         &self,
         project_id: Option<&str>,
-    ) -> Result<Option<(String, String)>, ArtifactError> {
+    ) -> Result<Option<(String, String)>, PartError> {
         let ProjectContext {
             project_id,
             project_path,
@@ -306,17 +305,17 @@ impl PrLinks {
     }
 
     /// Does `work` on the board of a project that is there.
-    pub(crate) fn on_board<T, Failure: Into<ArtifactError>>(
+    pub(crate) fn on_board<T, Failure: Into<PartError>>(
         &self,
         project_id: &str,
         work: impl Fn(&Connection) -> Result<T, Failure>,
-    ) -> Result<T, ArtifactError> {
+    ) -> Result<T, PartError> {
         let done = self.parts().databases.in_existing(project_id, work)?;
         // What a call on the database of a project that was closed throws.
         done.ok_or_else(|| Caught::named("TypeError", "The database connection is not open").into())
     }
 
-    fn update(&self, project_id: &str, patch: &TaskUpdateInput) -> Result<Task, ArtifactError> {
+    fn update(&self, project_id: &str, patch: &TaskUpdateInput) -> Result<Task, PartError> {
         self.on_board(project_id, |connection| {
             TaskRepository::new(connection, &SystemStamps).update(patch.clone())
         })
@@ -332,7 +331,7 @@ impl PrLinks {
         &self,
         task_id: &str,
         request: &PrLinkRequest,
-    ) -> Result<PrLinkResult, ArtifactError> {
+    ) -> Result<PrLinkResult, PartError> {
         let _held = self.parts().locks.lock(task_id).await;
         let read = |connection: &Connection| {
             TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)
@@ -550,7 +549,7 @@ impl PrLinks {
         changed_sha: Option<String>,
         discovered: Option<String>,
         is_pinned: bool,
-    ) -> Result<PrLinkResult, ArtifactError> {
+    ) -> Result<PrLinkResult, PartError> {
         let next = look.next.as_ref();
         let is_same = next.is_some_and(|next| {
             task.pr_url.as_ref() == Some(&next.url) && task.pr_number == Some(next.number)

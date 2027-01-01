@@ -15,7 +15,7 @@ use kangentic_agent_commands::app::{
     WorkflowCalls, WorkflowChecks,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
-use kangentic_artifacts::artifacts::outside::ProjectDatabases;
+use kangentic_app_access::ProjectDatabases;
 use kangentic_artifacts::outside::ProjectArtifactIndex;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::Stamps;

@@ -12,7 +12,7 @@ use kangentic_agent_commands::{
 use kangentic_agent_common::Platform;
 use kangentic_agent_mcp_http::context::{Answering, CallFacts, CommandContext};
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_artifacts::artifacts::outside::Projects;
+use kangentic_app_access::Projects;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;

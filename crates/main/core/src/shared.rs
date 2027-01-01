@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
+use kangentic_app_access::PartError;
 use kangentic_automations::app::ErrorFacts;
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
 use kangentic_automations::turn_end::{
@@ -188,7 +188,7 @@ impl AppProjects {
     pub fn context(
         &self,
         project_id: Option<&str>,
-    ) -> std::result::Result<ProjectContext, ArtifactError> {
+    ) -> std::result::Result<ProjectContext, PartError> {
         let project_id = project_id.map(str::to_owned).or_else(|| self.open.id());
         let Some(project_id) = project_id.filter(|id| !id.is_empty()) else {
             return Ok(ProjectContext::default());
@@ -290,16 +290,16 @@ impl workflows::Databases for AppProjects {
 }
 
 /// The failure as the parts with threads of their own have it.
-fn told(error: &(dyn Error + 'static)) -> ArtifactError {
+fn told(error: &(dyn Error + 'static)) -> PartError {
     caught(error).into()
 }
 
-impl artifacts::ProjectDatabases for AppProjects {
+impl kangentic_app_access::ProjectDatabases for AppProjects {
     fn with_existing(
         &self,
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
-    ) -> std::result::Result<(), ArtifactError> {
+    ) -> std::result::Result<(), PartError> {
         let existing = self.databases.existing_project(project_id);
         if let Some(connection) = existing.map_err(|error| told(&RepositoryError::from(error)))? {
             work(&connection);
@@ -311,7 +311,7 @@ impl artifacts::ProjectDatabases for AppProjects {
         &self,
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
-    ) -> std::result::Result<(), ArtifactError> {
+    ) -> std::result::Result<(), PartError> {
         self.check(project_id).map_err(|error| told(&error))?;
         let connection = self.databases.project(project_id);
         work(&*connection.map_err(|error| told(&RepositoryError::from(error)))?);
@@ -319,12 +319,12 @@ impl artifacts::ProjectDatabases for AppProjects {
     }
 }
 
-impl artifacts::Projects for AppProjects {
-    fn get(&self, project_id: &str) -> std::result::Result<Option<Project>, ArtifactError> {
+impl kangentic_app_access::Projects for AppProjects {
+    fn get(&self, project_id: &str) -> std::result::Result<Option<Project>, PartError> {
         Projects::get(self, project_id).map_err(|error| told(&error))
     }
 
-    fn has_any(&self) -> std::result::Result<bool, ArtifactError> {
+    fn has_any(&self) -> std::result::Result<bool, PartError> {
         let projects = Projects::list(self).map_err(|error| told(&error))?;
         Ok(!projects.is_empty())
     }
@@ -377,7 +377,7 @@ impl OpenBoard for AppSettings {
     }
 }
 
-impl artifacts::Settings for AppSettings {
+impl kangentic_app_access::Settings for AppSettings {
     fn load(&self) -> AppConfig {
         app_config(&self.configs.load())
     }
@@ -482,7 +482,7 @@ impl Announcer {
     }
 }
 
-impl artifacts::Announcements for Announcer {
+impl kangentic_app_access::Announcements for Announcer {
     fn send_to_renderer(&self, channel: &str, arguments: &[Value]) {
         self.pushes.send_on(channel, arguments);
     }

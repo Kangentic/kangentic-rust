@@ -1,6 +1,6 @@
 //! `resolvePRViaLadder`: the ways to find a task's pull request, the surest one first.
 
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, TaskRepository};
 use kangentic_shared_types::{Number, Task};
@@ -162,7 +162,7 @@ impl Ladder<'_> {
         &self,
         list: impl Fn(&TaskRepository<'_>) -> Result<Vec<Task>, RepositoryError>,
         counts: impl Fn(&Task) -> bool,
-    ) -> Result<Option<Task>, ArtifactError> {
+    ) -> Result<Option<Task>, PartError> {
         let listed = self
             .links
             .on_board(&self.request.project_id, |connection| {
@@ -172,7 +172,7 @@ impl Ladder<'_> {
         Ok(others.find(counts))
     }
 
-    fn holder_of(&self, number: Number) -> Result<Option<Task>, ArtifactError> {
+    fn holder_of(&self, number: Number) -> Result<Option<Task>, PartError> {
         let registry = &self.links.parts().registry;
         // The same number in another repository is another pull request.
         let is_of_this_repository = |other: &Task| {
@@ -186,7 +186,7 @@ impl Ladder<'_> {
     }
 
     /// Whether another task has this pull request, which one found by a commit alone is then not.
-    fn is_held_by_another(&self, found: &ResolvedPr, tier: &str) -> Result<bool, ArtifactError> {
+    fn is_held_by_another(&self, found: &ResolvedPr, tier: &str) -> Result<bool, PartError> {
         let holder = self.holder_of(found.number)?;
         if let Some(holder) = &holder {
             tracing::info!(
@@ -201,7 +201,7 @@ impl Ladder<'_> {
         Ok(holder.is_some())
     }
 
-    fn is_branch_of_another(&self, candidate: &str) -> Result<bool, ArtifactError> {
+    fn is_branch_of_another(&self, candidate: &str) -> Result<bool, PartError> {
         let holder = self.other_task(
             |tasks| tasks.list_by_branch_or_pushed_branch(candidate),
             |_| true,

@@ -11,133 +11,13 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::launch::{
     ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead,
 };
-use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
-    ActivityState, AgentAccountKind, AgentPermissionEntry, AppConfig, AppConfigBrowserAutomation,
-    ArtifactsConfig, ExitSequenceStep, Number, OrUnknown, PermissionMode, Project,
-    ResolvedExecutionTarget, Secret, Session, SessionUsage, SpawnRemote, SpawnSessionInput,
-    StoredCliTarget, Task,
+    ActivityState, AgentAccountKind, AgentPermissionEntry, AppConfigBrowserAutomation,
+    ExitSequenceStep, Number, OrUnknown, PermissionMode, Project, ResolvedExecutionTarget, Secret,
+    Session, SessionUsage, SpawnRemote, SpawnSessionInput, StoredCliTarget, Task,
 };
-use rusqlite::Connection;
-use serde_json::Value;
 
-use super::ArtifactError;
-
-/// The databases of the projects.
-pub trait ProjectDatabases: Send + Sync {
-    /// `getExistingProjectDb(projectId)`: does `work` on a project's database. A project that was deleted
-    /// has none, and then nothing runs.
-    ///
-    /// # Errors
-    ///
-    /// When the database does not open.
-    fn with_existing(
-        &self,
-        project_id: &str,
-        work: &mut dyn FnMut(&Connection),
-    ) -> Result<(), ArtifactError>;
-
-    /// `getProjectRepos(context, projectId)`: does `work` on a project's database, and makes one where there
-    /// is none.
-    ///
-    /// # Errors
-    ///
-    /// When the database does not open.
-    fn with_project(
-        &self,
-        project_id: &str,
-        work: &mut dyn FnMut(&Connection),
-    ) -> Result<(), ArtifactError>;
-}
-
-impl dyn ProjectDatabases {
-    /// What `work` answers with the project's database, or `None` for a project that has none.
-    ///
-    /// # Errors
-    ///
-    /// When the database does not open, or `work` fails.
-    pub fn in_existing<T, Failure: Into<ArtifactError>>(
-        &self,
-        project_id: &str,
-        work: impl Fn(&Connection) -> Result<T, Failure>,
-    ) -> Result<Option<T>, ArtifactError> {
-        let mut done = None;
-        self.with_existing(project_id, &mut |connection| done = Some(work(connection)))?;
-        done.transpose().map_err(Into::into)
-    }
-}
-
-/// The projects the app knows.
-pub trait Projects: Send + Sync {
-    /// `projectRepo.getById(projectId)`
-    ///
-    /// # Errors
-    ///
-    /// When the global database cannot be read.
-    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError>;
-
-    /// `projectRepo.list().length > 0`
-    ///
-    /// # Errors
-    ///
-    /// When the global database cannot be read.
-    fn has_any(&self) -> Result<bool, ArtifactError>;
-
-    /// `context.currentProjectId`
-    fn current(&self) -> Option<String>;
-}
-
-/// The app's settings.
-pub trait Settings: Send + Sync {
-    /// `configManager.load()`: the settings with no project's own on top. Changes of the design guide that are
-    /// no changes are left out, as `storedDesignGuideChanges` does.
-    fn load(&self) -> AppConfig;
-
-    /// `configManager.getEffectiveConfig(projectPath)`
-    fn effective(&self, project_path: Option<&str>) -> AppConfig;
-
-    /// `configManager.save({ artifacts })`: saves the members that are set, and leaves the others. Whether
-    /// it reached the disk.
-    fn save_artifacts(&self, artifacts: ArtifactsConfig) -> bool;
-}
-
-/// The app's windows, and whoever else follows a board.
-pub trait Announcements: Send + Sync {
-    /// `sendToRenderer(mainWindow, channel, ...args)`
-    fn send_to_renderer(&self, channel: &str, arguments: &[Value]);
-
-    /// `broadcast(mainWindow, channel)`: the main window and every other window that listens.
-    fn broadcast(&self, channel: &str);
-
-    /// `boardEvents.emitBoardChanged(event)`
-    fn board_changed(&self, event: BoardChanged);
-}
-
-/// The terminals the app runs, as `SessionManager` answers for them.
-#[async_trait]
-pub trait Sessions: Send + Sync {
-    /// `getSession`
-    fn get(&self, session_id: &str) -> Option<Session>;
-
-    /// `getSessionAgentName`
-    fn agent_name(&self, session_id: &str) -> Option<String>;
-
-    /// `getSessionProjectId`
-    fn project_id(&self, session_id: &str) -> Option<String>;
-
-    /// `getSessionTaskId`
-    fn task_id(&self, session_id: &str) -> Option<String>;
-
-    /// `getDesignAgentFor`: the task a Design agent's session draws for.
-    fn design_agent_for(&self, session_id: &str) -> Option<String>;
-
-    /// `getRawScrollback(sessionId, { tailChars })`: the end of what the terminal printed, or all of it.
-    async fn raw_scrollback(
-        &self,
-        session_id: &str,
-        tail_characters: Option<usize>,
-    ) -> Result<String, ArtifactError>;
-}
+use kangentic_app_access::{PartError, Sessions};
 
 /// What only the sessions of a Design agent are asked.
 ///
@@ -194,7 +74,7 @@ pub trait DesignerSessions: Sessions {
     /// # Errors
     ///
     /// When the terminal does not start.
-    async fn spawn(&self, input: SpawnSessionInput) -> Result<Session, ArtifactError>;
+    async fn spawn(&self, input: SpawnSessionInput) -> Result<Session, PartError>;
 
     /// `kill`
     fn kill(&self, session_id: &str);
@@ -241,7 +121,7 @@ pub trait ArtifactAgent: Send + Sync {
     fn remote_cli_name(&self) -> Option<String>;
 
     /// `detect(override)`: whether its program is on this computer.
-    async fn is_installed(&self, override_path: Option<&str>) -> Result<bool, ArtifactError>;
+    async fn is_installed(&self, override_path: Option<&str>) -> Result<bool, PartError>;
 }
 
 /// The adapters, asked for one that is to design.
@@ -344,7 +224,7 @@ pub trait DesignAdapter: ArtifactAgent {
     /// # Errors
     ///
     /// When the agent's settings cannot be written.
-    async fn ensure_trust(&self, cwd: &str, place: Option<&CliPlace>) -> Result<(), ArtifactError>;
+    async fn ensure_trust(&self, cwd: &str, place: Option<&CliPlace>) -> Result<(), PartError>;
 
     /// `reportsLaunchSessionId(launch)`
     fn reports_launch_session_id(&self, _launch: &FreshLaunch) -> bool {
@@ -352,7 +232,7 @@ pub trait DesignAdapter: ArtifactAgent {
     }
 
     /// `createSessionId`. Asked only of an agent whose [`Self::conversation_resume`] says that it can.
-    fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<ArtifactError>;
+    fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<PartError>;
 
     /// `abandonFreshSession(sessionId, executionTarget)`
     fn abandon_fresh_session(&self, _session_id: &str, _server: &ResolvedExecutionTarget) {}
@@ -362,7 +242,7 @@ pub trait DesignAdapter: ArtifactAgent {
     /// # Errors
     ///
     /// When the agent cannot be started like this.
-    fn build_command(&self, command: &DesignCommand) -> Result<String, ArtifactError>;
+    fn build_command(&self, command: &DesignCommand) -> Result<String, PartError>;
 
     /// `buildSessionEnv(adapter, options)`: what the agent wants in its environment, and on top of it what
     /// its account does.
@@ -373,7 +253,7 @@ pub trait DesignAdapter: ArtifactAgent {
     fn session_env(
         &self,
         command: &DesignCommand,
-    ) -> Result<Option<IndexMap<String, Secret>>, ArtifactError>;
+    ) -> Result<Option<IndexMap<String, Secret>>, PartError>;
 
     /// `releaseCommandHold(adapter, cwd, sessionId)`: takes back what [`Self::build_command`] left in the
     /// folder, for a command that is never run.
@@ -406,7 +286,7 @@ pub trait DesignAdapter: ArtifactAgent {
         agent_session_id: &str,
         cwd: &str,
         place: Option<&CliPlace>,
-    ) -> Result<Option<String>, ArtifactError>;
+    ) -> Result<Option<String>, PartError>;
 }
 
 /// Which program of an agent to look for, and where: the input of `resolveSpawnCli`.
@@ -440,7 +320,7 @@ pub trait HostFiles: Send + Sync {
     /// # Errors
     ///
     /// When a file changed on the host meanwhile, or the host does not answer.
-    async fn push_for_spawn(&self, session_id: &str) -> Result<(), ArtifactError>;
+    async fn push_for_spawn(&self, session_id: &str) -> Result<(), PartError>;
 
     /// `abandon()`
     fn abandon(&self);
@@ -454,7 +334,7 @@ pub trait SpawnPlaces: Send + Sync {
     /// # Errors
     ///
     /// When the host refuses or does not answer.
-    async fn resolve_cli(&self, question: &CliQuestion) -> Result<Option<SpawnCli>, ArtifactError>;
+    async fn resolve_cli(&self, question: &CliQuestion) -> Result<Option<SpawnCli>, PartError>;
 
     /// `pullHostFilesFor(adapter, cwd, place)`: `None` when there is nothing to fetch.
     ///
@@ -466,7 +346,7 @@ pub trait SpawnPlaces: Send + Sync {
         agent: &str,
         cwd: &str,
         place: Option<&CliPlace>,
-    ) -> Result<Option<Box<dyn HostFiles>>, ArtifactError>;
+    ) -> Result<Option<Box<dyn HostFiles>>, PartError>;
 
     /// `remoteHosting.hostService.endSessionsLeftRunning(hostId, projects, { onlySessionIds })`: ends a
     /// session an earlier run of the app left on a host. With no hosts there is nothing to do.
@@ -479,7 +359,7 @@ pub trait SpawnPlaces: Send + Sync {
         host_id: &str,
         project_id: &str,
         session_id: &str,
-    ) -> Result<(), ArtifactError>;
+    ) -> Result<(), PartError>;
 }
 
 /// The build of a task the app serves, for its Design agent to look at: `design-serve.ts`.
@@ -551,21 +431,17 @@ pub trait DesignAgentHost: Send + Sync {
     /// # Errors
     ///
     /// When the file cannot be written.
-    async fn write_canvas_sheet(
-        &self,
-        project_path: &str,
-        task: &Task,
-    ) -> Result<(), ArtifactError>;
+    async fn write_canvas_sheet(&self, project_path: &str, task: &Task) -> Result<(), PartError>;
 
     /// `reportPreflightFailure({ cause: 'design_agent', error, startPath: 'design_agent' })`
-    fn report_preflight_failure(&self, error: &ArtifactError);
+    fn report_preflight_failure(&self, error: &PartError);
 
     /// `closeDesignBrowser(taskId)`
     ///
     /// # Errors
     ///
     /// When the page cannot be closed.
-    fn close_design_browser(&self, task_id: &str) -> Result<(), ArtifactError>;
+    fn close_design_browser(&self, task_id: &str) -> Result<(), PartError>;
 
     /// `getReportedTranscriptPath(sessionId)`
     fn reported_transcript_path(&self, session_id: &str) -> Option<String>;
@@ -575,7 +451,7 @@ pub trait DesignAgentHost: Send + Sync {
     /// # Errors
     ///
     /// When the worker is down or fails.
-    async fn index_turns(&self, turns: &TurnWrite) -> Result<(), ArtifactError>;
+    async fn index_turns(&self, turns: &TurnWrite) -> Result<(), PartError>;
 }
 
 /// A board of a canvas that is drawn as a wireframe: `WireframeBoard`.
@@ -620,7 +496,7 @@ pub trait DesignDeliveries: Send + Sync {
         &self,
         project: &Project,
         task_id: &str,
-    ) -> Result<Vec<WireframeBoard>, ArtifactError>;
+    ) -> Result<Vec<WireframeBoard>, PartError>;
 
     /// `buildBriefMessage(message, about)`
     fn brief_message(&self, message: &str, about: &BriefAbout<'_>) -> String;

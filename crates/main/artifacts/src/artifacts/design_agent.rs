@@ -37,7 +37,6 @@ use tokio::runtime::Handle;
 use tokio::sync::watch;
 
 use self::turns::TurnWrites;
-use super::ArtifactError;
 use super::design_agent_conversation::{
     DesignAgentConversation, DesignAgentConversations, report_stage, report_warning,
 };
@@ -45,11 +44,9 @@ use super::design_agent_prompt::DesignAgentBriefs;
 use super::design_agent_resume_report::DesignAgentResumeReports;
 use super::design_agent_usage::DesignAgentUsage;
 use super::design_guide_delivery::DesignGuideDeliveries;
-use super::outside::{
-    DesignAgentHost, DesignerSessions, Designers, ProjectDatabases, Projects, ServedBuilds,
-    Settings, SpawnPlaces,
-};
+use super::outside::{DesignAgentHost, DesignerSessions, Designers, ServedBuilds, SpawnPlaces};
 use crate::lock;
+use kangentic_app_access::{PartError, ProjectDatabases, Projects, Settings};
 
 /// How often the agents that nobody needs are looked for.
 pub const CLOSED_CHECK: Duration = Duration::from_secs(60);
@@ -58,8 +55,8 @@ const ENDED_WHILE_STARTING: &str = "The task moved on before its Design agent st
 const EXITED_AS_IT_STARTED: &str = "The Design agent exited as it started.";
 const START_WAITS_ON_YOU: &str = "The Design agent is waiting for an answer in its terminal.";
 
-fn refused(message: impl Into<String>) -> ArtifactError {
-    ArtifactError::Refused(message.into())
+fn refused(message: impl Into<String>) -> PartError {
+    PartError::Refused(message.into())
 }
 
 /// The start of an id, as a log line shows it.
@@ -128,7 +125,7 @@ pub struct DesignAgentParts {
     pub waits: StartWaits,
 }
 
-type Outcome = Result<String, ArtifactError>;
+type Outcome = Result<String, PartError>;
 
 /// A start that has not ended. Whoever wants the agent meanwhile waits for the same one.
 #[derive(Clone)]
@@ -152,7 +149,7 @@ impl Start {
 struct Abort(watch::Receiver<bool>);
 
 impl Abort {
-    fn check(&self) -> Result<(), ArtifactError> {
+    fn check(&self) -> Result<(), PartError> {
         if *self.0.borrow() {
             return Err(refused(ENDED_WHILE_STARTING));
         }
@@ -160,7 +157,7 @@ impl Abort {
     }
 
     /// `untilEnded(work, signal)`: what `work` answers, unless the start is called off first.
-    async fn until_ended<T>(&self, work: impl Future<Output = T>) -> Result<T, ArtifactError> {
+    async fn until_ended<T>(&self, work: impl Future<Output = T>) -> Result<T, PartError> {
         let mut aborted = self.0.clone();
         let called_off = async move {
             if aborted.wait_for(|&is_aborted| is_aborted).await.is_err() {
@@ -256,7 +253,7 @@ impl Ending {
     }
 }
 
-fn broke_off() -> ArtifactError {
+fn broke_off() -> PartError {
     Caught::named("Error", "The end of a Design agent broke off").into()
 }
 
@@ -286,7 +283,7 @@ impl DesignAgents {
     }
 
     /// `designChoiceFor(context, projectId)`
-    fn choice(&self, project_id: &str) -> Result<Option<DesignAgentChoice>, ArtifactError> {
+    fn choice(&self, project_id: &str) -> Result<Option<DesignAgentChoice>, PartError> {
         let Some(project) = self.parts.projects.get(project_id)? else {
             return Ok(None);
         };
@@ -298,7 +295,7 @@ impl DesignAgents {
     }
 
     /// `chosenDesignAgent(context, projectId)`: the choice as a text, to tell one from another.
-    fn chosen(&self, project_id: &str) -> Result<Option<String>, ArtifactError> {
+    fn chosen(&self, project_id: &str) -> Result<Option<String>, PartError> {
         let choice = self.choice(project_id)?;
         // Texts always serialize.
         Ok(choice.map(|choice| serde_json::to_string(&choice).unwrap_or_default()))
@@ -312,7 +309,7 @@ impl DesignAgents {
     pub fn publishing(
         &self,
         project_id: &str,
-    ) -> Result<Option<Arc<dyn ArtifactPublishing>>, ArtifactError> {
+    ) -> Result<Option<Arc<dyn ArtifactPublishing>>, PartError> {
         let agent = self.choice(project_id)?.and_then(|choice| choice.agent);
         let adapter = agent.and_then(|agent| self.parts.designers.designer(&agent));
         Ok(adapter.and_then(|adapter| adapter.artifact_publishing()))
@@ -323,7 +320,7 @@ impl DesignAgents {
     /// # Errors
     ///
     /// When the project cannot be read.
-    pub fn is_set(&self, project_id: &str) -> Result<bool, ArtifactError> {
+    pub fn is_set(&self, project_id: &str) -> Result<bool, PartError> {
         Ok(self.choice(project_id)?.is_some())
     }
 
@@ -355,7 +352,7 @@ impl DesignAgents {
         project_id: &str,
         task_id: &str,
         started_by: DesignAgentStarter,
-    ) -> Result<Option<String>, ArtifactError> {
+    ) -> Result<Option<String>, PartError> {
         let started_on = {
             let mut state = lock(&self.state);
             state.unwanted_at_last_check.remove(task_id);
@@ -408,7 +405,7 @@ impl DesignAgents {
         task_id: &str,
         started_by: DesignAgentStarter,
         warmed_on: Option<String>,
-    ) -> Result<Start, ArtifactError> {
+    ) -> Result<Start, PartError> {
         let (outcome, waiting) = watch::channel(None);
         let (abort, aborted) = watch::channel(false);
         let start = Start {
@@ -492,7 +489,7 @@ impl DesignAgents {
             .awaits_worktree(task, project_root, is_enabled)
     }
 
-    fn task_row(&self, project_id: &str, task_id: &str) -> Result<Option<TaskRow>, ArtifactError> {
+    fn task_row(&self, project_id: &str, task_id: &str) -> Result<Option<TaskRow>, PartError> {
         let mut row = Ok(None);
         let read =
             &mut |connection: &rusqlite::Connection| row = TaskRow::read(connection, task_id);
@@ -506,7 +503,7 @@ impl DesignAgents {
     /// # Errors
     ///
     /// When the project or the task cannot be read.
-    pub fn warm(self: &Arc<Self>, project_id: &str, task_id: &str) -> Result<(), ArtifactError> {
+    pub fn warm(self: &Arc<Self>, project_id: &str, task_id: &str) -> Result<(), PartError> {
         let Some(chosen) = self.chosen(project_id)? else {
             return Ok(());
         };
@@ -597,7 +594,7 @@ impl DesignAgents {
     }
 
     /// The part of [`Self::end_closed`] for an agent that was started for a view.
-    fn end_unused(self: &Arc<Self>, task_id: &str) -> Result<(), ArtifactError> {
+    fn end_unused(self: &Arc<Self>, task_id: &str) -> Result<(), PartError> {
         let session = self
             .live_of(task_id)
             .filter(|session| !has_user_input(session));
@@ -800,8 +797,8 @@ impl DesignAgents {
     /// this returns, as with a function of the original. Call it with no lock held.
     fn begin(
         &self,
-        work: impl Future<Output = Result<(), ArtifactError>> + Send + 'static,
-    ) -> BoxFuture<'static, Result<(), ArtifactError>> {
+        work: impl Future<Output = Result<(), PartError>> + Send + 'static,
+    ) -> BoxFuture<'static, Result<(), PartError>> {
         let work = AssertUnwindSafe(work).catch_unwind();
         let mut work = work
             .map(|done| done.unwrap_or_else(|_| Err(broke_off())))
@@ -825,7 +822,7 @@ impl DesignAgents {
 
     fn report_end(
         self: &Arc<Self>,
-        ended: BoxFuture<'static, Result<(), ArtifactError>>,
+        ended: BoxFuture<'static, Result<(), PartError>>,
         stage: &'static str,
     ) {
         let agents = Arc::clone(self);
@@ -842,7 +839,7 @@ impl DesignAgents {
     pub fn end_session(
         self: &Arc<Self>,
         session_id: &str,
-    ) -> BoxFuture<'static, Result<(), ArtifactError>> {
+    ) -> BoxFuture<'static, Result<(), PartError>> {
         let claimed = self.parts.sessions.get(session_id).and_then(|session| {
             let task_id = drawn_task(&session)?.to_owned();
             let ending = Ending::claim(&mut lock(&self.state), session_id, &task_id)?;
@@ -857,7 +854,7 @@ impl DesignAgents {
         session: Session,
         task_id: &str,
         ending: Ending,
-    ) -> BoxFuture<'static, Result<(), ArtifactError>> {
+    ) -> BoxFuture<'static, Result<(), PartError>> {
         let parts = &self.parts;
         let session_id = session.id.as_str();
         let Ending { has_exited, exit } = ending;
@@ -903,7 +900,7 @@ impl DesignAgents {
         self: &Arc<Self>,
         project_id: Option<&str>,
         task_id: &str,
-    ) -> BoxFuture<'static, Result<(), ArtifactError>> {
+    ) -> BoxFuture<'static, Result<(), PartError>> {
         let stopping = Stopping::begin(self, task_id);
         let agents = Arc::clone(self);
         let (project_id, task_id) = (project_id.map(str::to_owned), task_id.to_owned());
@@ -924,7 +921,7 @@ impl DesignAgents {
     pub fn end_of_project(
         self: &Arc<Self>,
         project_id: &str,
-    ) -> BoxFuture<'static, Result<(), ArtifactError>> {
+    ) -> BoxFuture<'static, Result<(), PartError>> {
         let designed: Vec<String> = {
             let state = lock(&self.state);
             let of_project = state
@@ -951,7 +948,7 @@ impl DesignAgents {
     }
 
     /// `stopDesignAgentsOf(context, taskId)`
-    async fn stop_all_of(self: &Arc<Self>, stopping: Stopping) -> Result<(), ArtifactError> {
+    async fn stop_all_of(self: &Arc<Self>, stopping: Stopping) -> Result<(), PartError> {
         let task_id = &stopping.task_id;
         let (is_designed, start) = {
             let state = lock(&self.state);

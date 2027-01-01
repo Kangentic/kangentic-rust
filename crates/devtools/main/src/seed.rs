@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::utility_process::off_main_exec::ExecError;
-use kangentic_artifacts::error::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_config::databases::OpenError;
 use kangentic_db_repositories::{
     RepositoryError, SessionInput, SwimlaneRepository, TaskRepository,
@@ -58,7 +58,7 @@ pub enum SeedError {
     #[error(transparent)]
     Disk(#[from] io::Error),
     #[error(transparent)]
-    Artifact(#[from] ArtifactError),
+    Artifact(#[from] PartError),
     #[error(transparent)]
     Index(#[from] HostError),
     #[error(transparent)]

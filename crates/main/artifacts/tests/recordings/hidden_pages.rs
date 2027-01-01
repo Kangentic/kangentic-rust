@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use jiff::Timestamp;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::browser::{AgentBrowser, HiddenPages};
-use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::live_page::{
     PageFiles, PageWork, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork, StillPage,
     StillPages, StillWork,
@@ -484,7 +484,7 @@ const SIZE: PictureSize = PictureSize {
 async fn still(
     browser: &Browser,
     look: impl FnOnce(&dyn StillPage) + Send,
-) -> (Result<(), ArtifactError>, bool) {
+) -> (Result<(), PartError>, bool) {
     let mut ran = false;
     let slot = &mut ran;
     let work: StillWork<'_> = Box::new(move |page: Arc<dyn StillPage>| {
@@ -496,7 +496,7 @@ async fn still(
     (answer, ran)
 }
 
-async fn snapshot(browser: &Browser) -> (Result<(), ArtifactError>, Option<Arc<dyn PageFiles>>) {
+async fn snapshot(browser: &Browser) -> (Result<(), PartError>, Option<Arc<dyn PageFiles>>) {
     let mut files = None;
     let slot = &mut files;
     let work: SnapshotWork<'_> = Box::new(move |page: Arc<dyn SnapshotPage>| {
@@ -570,7 +570,7 @@ async fn a_still_that_cannot_be_looked_at_says_why_and_no_work_runs() {
     browser.page.0.fails_to_load.store(true, Ordering::SeqCst);
     let (answer, ran) = still(&browser, |_| {}).await;
     let error = answer.unwrap_err();
-    assert!(matches!(error, ArtifactError::Failed(_)), "{error}");
+    assert!(matches!(error, PartError::Failed(_)), "{error}");
     assert_eq!(error.to_string(), "ERR_CONNECTION_REFUSED");
     assert!(!ran);
 }
@@ -610,7 +610,7 @@ async fn a_page_that_cannot_be_copied_says_why_and_no_work_runs() {
     browser.page.0.fails_to_load.store(true, Ordering::SeqCst);
     let (answer, _) = snapshot(&browser).await;
     let error = answer.unwrap_err();
-    assert!(matches!(error, ArtifactError::Refused(_)), "{error}");
+    assert!(matches!(error, PartError::Refused(_)), "{error}");
     assert_eq!(
         error.to_string(),
         "The page did not load. Check the address, or open it in the task's browser first."

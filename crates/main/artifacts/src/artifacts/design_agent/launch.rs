@@ -26,7 +26,6 @@ use uuid::Uuid;
 use super::{
     Abort, DesignAgents, EXITED_AS_IT_STARTED, START_WAITS_ON_YOU, TaskRow, refused, short,
 };
-use crate::artifacts::ArtifactError;
 use crate::artifacts::design_agent_conversation::{DesignAgentConversation, report_warning};
 use crate::artifacts::design_agent_prompt::DESIGN_AGENT_PROMPT;
 use crate::artifacts::design_agent_resume_report::{
@@ -38,16 +37,17 @@ use crate::artifacts::outside::{
     SpawnCli, ToolServer,
 };
 use crate::lock;
+use kangentic_app_access::PartError;
 
 /// Why a launch did not end in an agent.
 enum LaunchError {
     /// The agent could not go on in its conversation: `ResumeFailedError`.
     ResumeFailed(DesignAgentResumeRejected),
-    Failed(ArtifactError),
+    Failed(PartError),
 }
 
-impl From<ArtifactError> for LaunchError {
-    fn from(error: ArtifactError) -> Self {
+impl From<PartError> for LaunchError {
+    fn from(error: PartError) -> Self {
         Self::Failed(error)
     }
 }
@@ -56,7 +56,7 @@ impl From<ArtifactError> for LaunchError {
 struct Naming(Arc<dyn DesignAdapter>);
 
 impl FreshSessionAgent for Naming {
-    type Failure = ArtifactError;
+    type Failure = PartError;
 
     fn supports_caller_session_id(&self) -> bool {
         self.0.conversation_resume().supports_caller_session_id
@@ -70,7 +70,7 @@ impl FreshSessionAgent for Naming {
         self.0.reports_launch_session_id(launch)
     }
 
-    fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<ArtifactError> {
+    fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<PartError> {
         self.0.create_session_id(request)
     }
 
@@ -113,7 +113,7 @@ impl DesignAgents {
         project_id: &str,
         task_id: &str,
         abort: &Abort,
-    ) -> Result<String, ArtifactError> {
+    ) -> Result<String, PartError> {
         let rejected = match self.launch(project_id, task_id, abort, false).await {
             Ok(session_id) => return Ok(session_id),
             Err(LaunchError::Failed(error)) => return Err(error),
@@ -146,7 +146,7 @@ impl DesignAgents {
         let made = tokio::task::spawn_blocking(move || files.create_directories(&folder));
         made.await
             .unwrap_or_else(|error| Err(std::io::Error::other(error)))
-            .map_err(|error| ArtifactError::of_call(&error, "mkdir"))?;
+            .map_err(|error| PartError::of_call(&error, "mkdir"))?;
         let mut undo = Undo::default();
         let launched = self.run(&plan, abort, &mut undo).await;
         if launched.is_err() {
@@ -166,7 +166,7 @@ impl DesignAgents {
         task_id: &str,
         abort: &Abort,
         is_fresh: bool,
-    ) -> Result<Plan, ArtifactError> {
+    ) -> Result<Plan, PartError> {
         let parts = &self.parts;
         let project = parts.projects.get(project_id)?;
         let project = project.ok_or_else(|| refused("That project is no longer open."))?;
@@ -294,7 +294,7 @@ impl DesignAgents {
         adapter: &dyn DesignAdapter,
         cwd: &str,
         place: Option<&CliPlace>,
-    ) -> Result<Option<DesignAgentConversation>, ArtifactError> {
+    ) -> Result<Option<DesignAgentConversation>, PartError> {
         let mut stored = Ok(None);
         self.parts
             .databases
@@ -372,7 +372,7 @@ impl DesignAgents {
         plan: &Plan,
         abort: &Abort,
         undo: &mut Undo,
-    ) -> Result<SpawnSessionInput, ArtifactError> {
+    ) -> Result<SpawnSessionInput, PartError> {
         let parts = &self.parts;
         let Plan {
             project,

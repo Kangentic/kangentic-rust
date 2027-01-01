@@ -117,6 +117,7 @@ jiff.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
+kangentic-app-access.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-browser-sessions.workspace = true
 kangentic-database.workspace = true

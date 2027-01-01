@@ -19,7 +19,7 @@ use kangentic_agent_launch::launch::{
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 use kangentic_artifacts::artifacts::design_agent::{
     DesignAgentParts, DesignAgentStarter, DesignAgents, StartWaits,
 };
@@ -54,7 +54,7 @@ use super::memory::MemoryFiles;
 pub const ROOT: &str = "/repos/app";
 pub const SESSIONS: &str = "/repos/app/.kangentic/sessions";
 
-fn failure(message: &str) -> ArtifactError {
+fn failure(message: &str) -> PartError {
     Caught::named("Error", message).into()
 }
 
@@ -167,7 +167,7 @@ impl ArtifactAgent for FakeDesigner {
         None
     }
 
-    async fn is_installed(&self, _override_path: Option<&str>) -> Result<bool, ArtifactError> {
+    async fn is_installed(&self, _override_path: Option<&str>) -> Result<bool, PartError> {
         Ok(true)
     }
 }
@@ -210,21 +210,17 @@ impl DesignAdapter for FakeDesigner {
         self.facts.lock().unwrap().takes_system_prompt
     }
 
-    async fn ensure_trust(
-        &self,
-        _cwd: &str,
-        _place: Option<&CliPlace>,
-    ) -> Result<(), ArtifactError> {
+    async fn ensure_trust(&self, _cwd: &str, _place: Option<&CliPlace>) -> Result<(), PartError> {
         self.facts.lock().unwrap().trust.map_err(failure)
     }
 
-    fn create_session_id(&self, _request: CreateSessionRequest) -> SessionIdRead<ArtifactError> {
+    fn create_session_id(&self, _request: CreateSessionRequest) -> SessionIdRead<PartError> {
         let made = self.facts.lock().unwrap().makes_id.unwrap();
         let agent_session_id = made.to_owned();
         Box::pin(async move { Ok(SessionIdCreation::Ok { agent_session_id }) })
     }
 
-    fn build_command(&self, command: &DesignCommand) -> Result<String, ArtifactError> {
+    fn build_command(&self, command: &DesignCommand) -> Result<String, PartError> {
         self.commands.lock().unwrap().push(command.clone());
         Ok("claude --fake".to_owned())
     }
@@ -232,7 +228,7 @@ impl DesignAdapter for FakeDesigner {
     fn session_env(
         &self,
         _command: &DesignCommand,
-    ) -> Result<Option<IndexMap<String, Secret>>, ArtifactError> {
+    ) -> Result<Option<IndexMap<String, Secret>>, PartError> {
         if let Some(on_env) = &*self.on_env.lock().unwrap() {
             on_env();
         }
@@ -273,7 +269,7 @@ impl DesignAdapter for FakeDesigner {
         agent_session_id: &str,
         cwd: &str,
         _place: Option<&CliPlace>,
-    ) -> Result<Option<String>, ArtifactError> {
+    ) -> Result<Option<String>, PartError> {
         let lookup = format!("{agent_session_id} in {cwd}");
         self.lookups.lock().unwrap().push(lookup);
         let history = self.facts.lock().unwrap().history;
@@ -309,7 +305,7 @@ struct FetchedFiles {
 
 #[async_trait]
 impl HostFiles for FetchedFiles {
-    async fn push_for_spawn(&self, _session_id: &str) -> Result<(), ArtifactError> {
+    async fn push_for_spawn(&self, _session_id: &str) -> Result<(), PartError> {
         if self.fails {
             return Err(failure("the file changed on the host"));
         }
@@ -335,7 +331,7 @@ pub struct FakePlaces {
 
 #[async_trait]
 impl SpawnPlaces for FakePlaces {
-    async fn resolve_cli(&self, question: &CliQuestion) -> Result<Option<SpawnCli>, ArtifactError> {
+    async fn resolve_cli(&self, question: &CliQuestion) -> Result<Option<SpawnCli>, PartError> {
         self.questions.lock().unwrap().push(question.clone());
         let cli = SpawnCli {
             cli_path: "/bin/claude".to_owned(),
@@ -351,7 +347,7 @@ impl SpawnPlaces for FakePlaces {
         _agent: &str,
         _cwd: &str,
         _place: Option<&CliPlace>,
-    ) -> Result<Option<Box<dyn HostFiles>>, ArtifactError> {
+    ) -> Result<Option<Box<dyn HostFiles>>, PartError> {
         let fetches = *self.fetches.lock().unwrap();
         Ok(fetches.map(|fails| {
             let abandoned = self.abandoned.clone();
@@ -364,7 +360,7 @@ impl SpawnPlaces for FakePlaces {
         host_id: &str,
         project_id: &str,
         session_id: &str,
-    ) -> Result<(), ArtifactError> {
+    ) -> Result<(), PartError> {
         let ended = format!("{host_id} {project_id} {session_id}");
         self.ended_on_hosts.lock().unwrap().push(ended);
         Ok(())
@@ -415,7 +411,7 @@ pub struct FakeHost {
     pub transcript_path: Mutex<Option<String>>,
     pub turns: Mutex<Vec<TurnWrite>>,
     /// The next answers of the worker. With none left, a write works.
-    pub turn_answers: Mutex<Vec<BoxFuture<'static, Result<(), ArtifactError>>>>,
+    pub turn_answers: Mutex<Vec<BoxFuture<'static, Result<(), PartError>>>>,
 }
 
 #[async_trait]
@@ -459,11 +455,7 @@ impl DesignAgentHost for FakeHost {
         self.is_memory_low.load(Ordering::Relaxed)
     }
 
-    async fn write_canvas_sheet(
-        &self,
-        _project_path: &str,
-        task: &Task,
-    ) -> Result<(), ArtifactError> {
+    async fn write_canvas_sheet(&self, _project_path: &str, task: &Task) -> Result<(), PartError> {
         self.sheets.lock().unwrap().push(task.id.clone());
         if self.fails_to_write_sheet.load(Ordering::Relaxed) {
             return Err(failure("disk full"));
@@ -471,14 +463,14 @@ impl DesignAgentHost for FakeHost {
         Ok(())
     }
 
-    fn report_preflight_failure(&self, error: &ArtifactError) {
+    fn report_preflight_failure(&self, error: &PartError) {
         self.preflight_failures
             .lock()
             .unwrap()
             .push(error.to_string());
     }
 
-    fn close_design_browser(&self, task_id: &str) -> Result<(), ArtifactError> {
+    fn close_design_browser(&self, task_id: &str) -> Result<(), PartError> {
         if self.fails_to_close.load(Ordering::Relaxed) {
             return Err(failure("boom"));
         }
@@ -490,7 +482,7 @@ impl DesignAgentHost for FakeHost {
         self.transcript_path.lock().unwrap().clone()
     }
 
-    async fn index_turns(&self, turns: &TurnWrite) -> Result<(), ArtifactError> {
+    async fn index_turns(&self, turns: &TurnWrite) -> Result<(), PartError> {
         self.turns.lock().unwrap().push(turns.clone());
         let answer = self.turn_answers.lock().unwrap().pop();
         match answer {
@@ -689,11 +681,11 @@ impl Rig {
         text.map(|text| serde_json::from_str(&text).unwrap())
     }
 
-    pub async fn start(&self, task: &str) -> Result<String, ArtifactError> {
+    pub async fn start(&self, task: &str) -> Result<String, PartError> {
         self.start_in(PROJECT, task).await
     }
 
-    pub async fn start_in(&self, project: &str, task: &str) -> Result<String, ArtifactError> {
+    pub async fn start_in(&self, project: &str, task: &str) -> Result<String, PartError> {
         let session = self
             .agents
             .session_for(project, task, DesignAgentStarter::Send)
@@ -702,7 +694,7 @@ impl Rig {
     }
 
     /// A start that goes on beside the test.
-    pub fn begin(&self, task: &str) -> tokio::task::JoinHandle<Result<String, ArtifactError>> {
+    pub fn begin(&self, task: &str) -> tokio::task::JoinHandle<Result<String, PartError>> {
         let (agents, task) = (Arc::clone(&self.agents), task.to_owned());
         tokio::spawn(async move {
             let session = agents.session_for(PROJECT, &task, DesignAgentStarter::Send);
@@ -748,9 +740,9 @@ impl Rig {
     }
 }
 
-pub fn refusal(outcome: Result<String, ArtifactError>) -> String {
+pub fn refusal(outcome: Result<String, PartError>) -> String {
     match outcome {
-        Err(ArtifactError::Refused(message)) => message,
+        Err(PartError::Refused(message)) => message,
         other => panic!("not refused: {other:?}"),
     }
 }

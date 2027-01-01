@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use kangentic_accounts::accounts::AccountsOfApp;
 use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
-use kangentic_artifacts::artifacts::outside as artifacts;
 use kangentic_automations::app::{AnswerAgents, BackgroundAccounts, PasteErrors, StoppedTasks};
 use kangentic_automations::turn_app::{
     AgentSessions, CommentHost, KeyScheduler, MessageRules, PromptVariables, TerminalPaste,
@@ -71,7 +70,7 @@ pub struct AgentParts {
     pub cleanup: Rc<dyn TaskSessions>,
     // The same list for the parts with threads of their own.
     pub of_git_actions: Arc<dyn GitActionSessions>,
-    pub of_links: Arc<dyn artifacts::Sessions>,
+    pub of_links: Arc<dyn kangentic_app_access::Sessions>,
     pub indexed: Arc<dyn IndexedSessions>,
     pub monitored: Arc<dyn MonitorSessions>,
 

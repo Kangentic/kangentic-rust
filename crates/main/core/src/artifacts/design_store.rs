@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use futures_util::FutureExt as _;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
-use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::outside::{DesignerSessions, Sessions as _};
+use kangentic_app_access::{PartError, Sessions as _};
+use kangentic_artifacts::artifacts::outside::DesignerSessions;
 use kangentic_artifacts::outside::{
     AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles,
     TaskAgents,
@@ -114,10 +114,7 @@ impl TaskAgents for DesignApp {
 #[async_trait]
 impl AgentTerminals for DesignApp {
     /// No agent of 0.74.0 tells whether it took a paste, so there is no verifier.
-    async fn paste(
-        &self,
-        paste: AgentPaste,
-    ) -> std::result::Result<(), PasteFailure<ArtifactError>> {
+    async fn paste(&self, paste: AgentPaste) -> std::result::Result<(), PasteFailure<PartError>> {
         let pasting = self.later(move |desk| {
             let errors = Rc::clone(&desk.paste_errors);
             let on_entered = paste.on_entered;
@@ -134,7 +131,7 @@ impl AgentTerminals for DesignApp {
             );
             async move {
                 submitting.await.map_err(|error| {
-                    let cause = ArtifactError::from(caught(&*error));
+                    let cause = PartError::from(caught(&*error));
                     match errors.sender_message(&*error) {
                         Some(message) => PasteFailure::Submit { message, cause },
                         None => PasteFailure::Other(cause),
@@ -169,7 +166,7 @@ impl SessionFiles for DesignApp {
                     content: delivery::SessionFileContent::Bytes(file.content),
                 });
                 let outcomes = desk.files.deliver(&target, files.collect()).await;
-                let outcomes = outcomes.map_err(|error| ArtifactError::from(caught(&*error)))?;
+                let outcomes = outcomes.map_err(|error| PartError::from(caught(&*error)))?;
                 let kept = outcomes.into_iter().map(|outcome| match outcome {
                     delivery::SessionFileOutcome::Delivered { agent_path, remove } => {
                         Some((agent_path, desk.delivered.keep(remove)))

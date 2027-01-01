@@ -26,6 +26,7 @@ kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
+kangentic-app-access.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
 kangentic-boards-shared.workspace = true

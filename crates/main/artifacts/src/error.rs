@@ -1,4 +1,4 @@
-//! Why something about an artifact did not happen. The type is the one the rest of the artifact code uses.
+//! Why something about an artifact did not happen, as the error all parts of the app share.
 
 use std::io;
 
@@ -7,24 +7,24 @@ use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_remote_hosts::error::{ErrorKind, HostError};
 use kangentic_remote_link::error::RemoteError;
 
-pub use crate::artifacts::ArtifactError;
+use kangentic_app_access::PartError;
 
-pub type Result<T, E = ArtifactError> = std::result::Result<T, E>;
+pub type Result<T, E = PartError> = std::result::Result<T, E>;
 
 /// `new LocalArtifactRefusal(message)`: the app says no, and tells the user or the agent why.
 pub(crate) fn refused<T>(message: impl Into<String>) -> Result<T> {
-    Err(ArtifactError::Refused(message.into()))
+    Err(PartError::Refused(message.into()))
 }
 
 /// `new Error(message)`
 #[track_caller]
-pub(crate) fn failed(message: &str) -> ArtifactError {
-    ArtifactError::Failed(Caught::named("Error", message))
+pub(crate) fn failed(message: &str) -> PartError {
+    PartError::Failed(Caught::named("Error", message))
 }
 
 /// A failure of the link to a host, or of a file on it.
 #[track_caller]
-pub(crate) fn host_failed(error: &HostError) -> ArtifactError {
+pub(crate) fn host_failed(error: &HostError) -> PartError {
     let cause = error
         .error
         .cause
@@ -34,30 +34,30 @@ pub(crate) fn host_failed(error: &HostError) -> ArtifactError {
         is_user_configuration: error.kind != ErrorKind::Plain,
         ..facts(&error.error, error.syscall.clone())
     };
-    ArtifactError::from(Caught::new(facts, cause))
+    PartError::from(Caught::new(facts, cause))
 }
 
 /// A failed look at this computer's disk, in Node's words.
 #[track_caller]
-pub(crate) fn disk_failed(error: &io::Error, call: &str, path: &str) -> ArtifactError {
+pub(crate) fn disk_failed(error: &io::Error, call: &str, path: &str) -> PartError {
     host_failed(&HostError::file(error, call, path))
 }
 
 /// A failed call on a file that is open already, for which Node names no path.
 #[track_caller]
-pub(crate) fn open_file_failed(error: &io::Error, call: &str) -> ArtifactError {
+pub(crate) fn open_file_failed(error: &io::Error, call: &str) -> PartError {
     host_failed(&HostError::open_file(error, call))
 }
 
 /// A failed `copyFile`, for which Node names both paths.
 #[track_caller]
-pub(crate) fn copy_failed(error: &io::Error, from: &str, to: &str) -> ArtifactError {
+pub(crate) fn copy_failed(error: &io::Error, from: &str, to: &str) -> PartError {
     disk_failed(error, "copyfile", &format!("{from}' -> '{to}"))
 }
 
 /// A failed `rename`, in Node's words.
 #[track_caller]
-pub(crate) fn rename_failed(error: &io::Error, from: &str, to: &str) -> ArtifactError {
+pub(crate) fn rename_failed(error: &io::Error, from: &str, to: &str) -> PartError {
     host_failed(&HostError::rename(error, from, to))
 }
 

@@ -17,7 +17,7 @@ use kangentic_shared_types::{
     LocalArtifact, LocalArtifactSummary, LocalArtifactsChangedEvent, Project, Task,
 };
 
-use crate::error::{ArtifactError, Result, failed, host_failed};
+use crate::error::{Result, failed, host_failed};
 use crate::files::ArtifactFs;
 use crate::files::host::HostArtifactFs;
 use crate::files::local::{LocalArtifactFs, LocalDisk};
@@ -25,6 +25,7 @@ use crate::kit_folders::DESIGN_KIT_FOLDER;
 use crate::listeners::Listeners;
 use crate::lock;
 use crate::store::{LocalArtifactStore, WriteTurns};
+use kangentic_app_access::PartError;
 
 /// Where the files of a project are.
 #[derive(Clone)]
@@ -53,8 +54,8 @@ impl ArtifactPlace {
 }
 
 #[must_use]
-pub fn host_unavailable_refusal() -> ArtifactError {
-    ArtifactError::Refused(
+pub fn host_unavailable_refusal() -> PartError {
+    PartError::Refused(
         "This project's host is not available, so its artifacts cannot be reached. Try again once it reconnects."
             .to_owned(),
     )
@@ -249,7 +250,7 @@ impl LocalArtifacts {
         Ok(RefreshedIndex { artifacts, changed })
     }
 
-    fn report(&self, error: &ArtifactError, stage: &str) {
+    fn report(&self, error: &PartError, stage: &str) {
         let details = ChokepointDetails {
             tags: [("stage".to_owned(), stage.to_owned())].into(),
             ..ChokepointDetails::default()
