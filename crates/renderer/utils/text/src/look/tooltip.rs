@@ -177,7 +177,7 @@ pub fn tip_label<'text>(
 /// Closes a tip that another one replaces. Each tip makes one and keeps it, since it is also its name.
 pub type CloseTip = Rc<dyn Fn()>;
 
-/// The one place a tip can show in. The window has one, [`TipSlot::page`].
+/// The one place a tip can show in. The window has one, `window_wide::tip_slot` of `ui-common`.
 pub struct TipSlot {
     shown: RefCell<Option<CloseTip>>,
     last_warm_close_at: Cell<f64>,
@@ -191,8 +191,6 @@ impl Default for TipSlot {
         }
     }
 }
-
-page_wide!(TipSlot);
 
 impl TipSlot {
     /// Whether the next tip opens at once: one is showing, or one closed by leave or blur just now.

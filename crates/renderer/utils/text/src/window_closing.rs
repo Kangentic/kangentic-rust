@@ -5,8 +5,6 @@ use std::cell::Cell;
 #[derive(Debug, Default)]
 pub struct WindowClosing(Cell<bool>);
 
-page_wide!(WindowClosing);
-
 impl WindowClosing {
     #[must_use]
     pub const fn is_closing(&self) -> bool {

@@ -45,6 +45,7 @@ pub mod qr_image;
 pub mod tab_focus;
 pub mod text;
 pub mod toggle_card;
+pub mod window_wide;
 
 pub use badges::pill::Pill;
 pub use kangentic_markdown::markdown_nodes;

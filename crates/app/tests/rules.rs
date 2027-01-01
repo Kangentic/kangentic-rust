@@ -44,6 +44,22 @@ fn code_of(text: &str) -> String {
     code.join("\n")
 }
 
+/// `rust-screens.md`: a logic edit empties it in an open page, so a shortcut acts while it is being recorded.
+#[test]
+fn no_screen_keeps_its_state_where_a_live_update_resets_it() {
+    // What is found out again when it is empty is no state.
+    const ASKED_AGAIN: [&str; 1] = ["renderer/hooks/src/format/datetime.rs"];
+    let mut files = Vec::new();
+    for folder in ["renderer", "app/src/screen"] {
+        sources(&crates().join(folder), &mut files);
+    }
+    let resets = files
+        .iter()
+        .filter(|(_, code)| code.contains("thread_local!"));
+    let resets: Vec<&str> = resets.map(|(file, _)| file.as_str()).collect();
+    assert_eq!(resets, ASKED_AGAIN, "take a `GlobalSignal`");
+}
+
 #[test]
 fn only_what_tests_alone_have_is_left_out() {
     let text = "use one;\n#[cfg(test)]\nuse two;\n// three\nimpl Four {\n    #[cfg(test)]\n    #[must_use]\n    fn five() {\n        six();\n    }\n\n    fn seven() {}\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n}\nfn eight() {}\n";

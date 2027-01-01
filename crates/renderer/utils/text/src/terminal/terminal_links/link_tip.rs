@@ -263,7 +263,7 @@ pub struct TerminalLinkTip {
 }
 
 impl TerminalLinkTip {
-    /// `slot` is [`TipSlot::page`] in the app.
+    /// `slot` is the one that the tooltips of the window have too.
     pub fn new(
         view: Rc<dyn LinkTipView>,
         timers: Rc<dyn Timers>,

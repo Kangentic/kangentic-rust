@@ -31,6 +31,7 @@ use crate::outside::{use_effective_combo, use_outside};
 use crate::overlays::portal::{Draw, Portal};
 use crate::page::{self, ElementRef, Listener, SizeWatch, Timeout, WebEvent};
 use crate::tab_focus::use_tab_focus;
+use crate::window_wide;
 
 /// The head of a rich tip.
 #[derive(Debug, Clone, PartialEq)]
@@ -63,6 +64,8 @@ enum Shown {
 /// What a tooltip remembers between events. None of it is drawn.
 struct Tip {
     trigger: ElementRef,
+    slot: Rc<TipSlot>,
+    rebind: Rc<RebindCapture>,
     /// `None` while no tip shows. Only the layer reads it, so opening a tip does not draw its trigger.
     shown: Signal<Option<Shown>>,
     is_hovered: Cell<bool>,
@@ -89,6 +92,8 @@ impl Tip {
     fn new(shown: Signal<Option<Shown>>) -> Rc<Self> {
         let tip = Rc::new(Self {
             trigger: ElementRef::default(),
+            slot: window_wide::tip_slot(),
+            rebind: window_wide::rebind_capture(),
             shown,
             is_hovered: Cell::default(),
             is_armed: Cell::default(),
@@ -122,7 +127,7 @@ impl Tip {
         }
         let close = self.close.borrow().clone();
         if let Some(close) = close {
-            TipSlot::page().claim(&close);
+            self.slot.claim(&close);
         }
         let mut shown = self.shown;
         shown.set(Some(how));
@@ -145,12 +150,12 @@ impl Tip {
         self.watch.borrow_mut().take();
         let close = self.close.borrow().clone();
         if let Some(close) = close {
-            TipSlot::page().release(&close, warm, page::now());
+            self.slot.release(&close, warm, page::now());
         }
     }
 
     fn show_after_warmth(&self) {
-        let is_warm = TipSlot::page().is_warm(page::now());
+        let is_warm = self.slot.is_warm(page::now());
         self.show(if is_warm { Shown::Warm } else { Shown::Cold });
     }
 
@@ -181,7 +186,7 @@ impl Tip {
             return;
         }
         self.is_armed.set(true);
-        if TipSlot::page().is_warm(page::now()) {
+        if self.slot.is_warm(page::now()) {
             self.show(Shown::Warm);
             return;
         }
@@ -410,7 +415,7 @@ impl Tip {
             return;
         }
         self.hide(false);
-        if RebindCapture::page().is_active() {
+        if self.rebind.is_active() {
             return;
         }
         // A terminal gets its Escape too: an agent reads it.

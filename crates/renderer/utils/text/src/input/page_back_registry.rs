@@ -19,8 +19,6 @@ pub struct PageBacks {
     pages: Rc<RefCell<BTreeMap<u64, GoBack>>>,
 }
 
-page_wide!(PageBacks);
-
 impl PageBacks {
     pub fn register(&self, go_back: GoBack) -> Registration {
         let key = self.last.get() + 1;

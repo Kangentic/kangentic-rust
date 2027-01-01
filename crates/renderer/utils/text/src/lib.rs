@@ -18,29 +18,13 @@
 //!   whatever type the screen has for one.
 //! - **The stores use this crate, so it never uses them.** Their answers come in as traits, values or closures,
 //!   beside the function that takes them. [`open`] has what several functions share.
-//! - **State a whole window shares** was a variable of its module, and is a type here. The window has one of each:
-//!   it makes it when it starts, or takes `page()` of a type that needs nothing to start with. A type keeps its
-//!   state behind `&self`, and holds no borrow while it calls out.
+//! - **State a whole window shares** was a variable of its module, and is a type here. The window has one of each,
+//!   in the app or in a `GlobalSignal` of the crate that draws with it, so that a live update keeps it. A type keeps
+//!   its state behind `&self`, and holds no borrow while it calls out.
 //! - **No files, threads, processes or clock.** This crate builds for `wasm32-unknown-unknown`.
 //!
 //! `KeyboardIntent` and `TabFocus` have to get every `keydown`, `focusin` and `pointerdown` in the capture phase, before
 //! anyone else sees it. A `Registration` that is not kept leaves at once.
-
-/// Gives a state type the one instance the whole page shares. A test makes its own with `default()`.
-macro_rules! page_wide {
-    ($state:ty) => {
-        impl $state {
-            /// The one the page shares.
-            #[must_use]
-            pub fn page() -> ::std::rc::Rc<Self> {
-                thread_local! {
-                    static PAGE: ::std::rc::Rc<$state> = ::std::rc::Rc::default();
-                }
-                PAGE.with(::std::rc::Rc::clone)
-            }
-        }
-    };
-}
 
 pub mod input;
 pub mod links;

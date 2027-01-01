@@ -27,7 +27,7 @@ use dioxus::prelude::*;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::Core;
-use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
+use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider, window_closing};
 use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
 use kangentic_ui_pop_out::page::KeyPress;
 use kangentic_ui_pop_out::pop_out_button::PopOutButton;
@@ -49,7 +49,6 @@ use kangentic_ui_utils_board::terminal::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_ui_utils_text::terminal::terminal_webgl::WebglAttachments;
-use kangentic_ui_utils_text::window_closing::WindowClosing;
 use kangentic_window_api::window_start::WindowStart;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -414,7 +413,7 @@ fn play(case: &Case, is_mac: bool) {
     let mut parts = Vec::new();
     for step in scenario["steps"].as_array().unwrap() {
         let sessions_before = playing.app.sessions.get();
-        let was_closing = WindowClosing::page().is_closing();
+        let was_closing = playing.inside(|| window_closing().is_closing());
         playing.step(step);
         playing.settle();
         assert_eq!(page().needless_links.get(), 0, "new links after {step}");
@@ -439,7 +438,7 @@ fn play(case: &Case, is_mac: bool) {
         put("sessions", !sessions.is_empty(), json!(sessions));
         put(
             "closing",
-            WindowClosing::page().is_closing() && !was_closing,
+            playing.inside(|| window_closing().is_closing()) && !was_closing,
             json!(true),
         );
         put("project", now.3 != before.3, json!(now.3));

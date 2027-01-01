@@ -7,6 +7,7 @@ use kangentic_shared_content::keybindings::registry::normalize_combo;
 use kangentic_shared_types::KeybindingsProbeGlobalResultValue;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, ElementRef, Listener, Timeout};
+use kangentic_ui_common::window_wide;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::input::keybindings::{
     ComboKeyState, combo_from_event, format_combo, held_mouse_tokens,
@@ -81,6 +82,7 @@ impl Capture {
 
 /// Listens to the page's pointer, and keeps every other shortcut quiet. Dropping it ends both.
 struct Listening {
+    rebind: Rc<RebindCapture>,
     _pointer: Option<[Listener; 2]>,
     _no_key: Option<Timeout>,
 }
@@ -90,9 +92,11 @@ impl Listening {
         if let Some(field) = field.get() {
             page::focus(&field);
         }
-        RebindCapture::page().set_active(true);
+        let rebind = window_wide::rebind_capture();
+        rebind.set_active(true);
         let mut hint = capture.shows_no_key_hint;
         Self {
+            rebind,
             _pointer: page::document()
                 .map(|document| pointer_listeners(&document, capture, field, commit)),
             _no_key: Timeout::new(NO_KEY_HINT_DELAY_MS, move || hint.set(true)),
@@ -102,7 +106,7 @@ impl Listening {
 
 impl Drop for Listening {
     fn drop(&mut self) {
-        RebindCapture::page().set_active(false);
+        self.rebind.set_active(false);
     }
 }
 
