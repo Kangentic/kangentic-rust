@@ -46,8 +46,8 @@ use kangentic_ui_workflows::updates::update_state::{
 };
 use kangentic_ui_workflows::updates::updates_page::UpdatesPage;
 
-use super::app::Links;
 use super::dictation::WindowDictation;
+use crate::screen::app::Links;
 
 /// A sequence of the mascot by the name the welcome screen gives it.
 fn sequence(name: &str) -> OverseerSequence {

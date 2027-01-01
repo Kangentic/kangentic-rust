@@ -17,7 +17,7 @@ use kangentic_ui_utils_text::page::Timers;
 use serde_json::Value;
 
 use super::app::App;
-use super::browser::{AppPane, app_panes};
+use super::between::browser::{AppPane, app_panes};
 use crate::pane_messages::PaneTells;
 
 /// What a pane tells, as a view of the artifacts knows it. It hears nothing of the others.

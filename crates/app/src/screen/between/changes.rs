@@ -27,8 +27,8 @@ use kangentic_ui_utils_board::diff_scroll_memory::DiffScrollMemory;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_text::look::text_measure::mono_font_family;
 
-use super::app::use_app;
 use super::around::PageAround;
+use crate::screen::app::use_app;
 
 /// There is one for the whole page, so that a file keeps its place from one panel to the next.
 pub fn changes_app(

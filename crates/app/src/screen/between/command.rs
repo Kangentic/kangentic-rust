@@ -35,11 +35,11 @@ use kangentic_ui_terminal::terminal_find_bar::TerminalFindBar;
 use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
 use web_sys::HtmlElement;
 
-use super::app::Links;
 use super::browser::expect_browser;
 use super::terminals::{
     PaneOfCommandTerminal, use_command_file_drop, use_command_pane, use_command_refit,
 };
+use crate::screen::app::Links;
 
 /// The find bar of a terminal of the Command Terminal.
 #[component]

@@ -1065,7 +1065,7 @@ fn only_the_main_window_says_that_a_publish_ended() {
     };
     let notices = "renderer/components/artifacts/src/artifacts/publish_toasts.rs";
     // Where it is made, and the one answer that shows it.
-    let shows = [("app/src/screen/views.rs", 1), (notices, 1)];
+    let shows = [("app/src/screen/between/views.rs", 1), (notices, 1)];
     assert_eq!(sorted(has("toast_publish_ended(")), shows);
     assert_eq!(has("publish_ended_toast("), [(notices, 2)]);
     let main_window = "renderer/app/src/app/notices.rs";

@@ -416,7 +416,7 @@ await check('Ctrl+V puts a text of another program into a password field of a Br
 const dropped = path.join(home, 'dropped file \u00e9.txt');
 fs.writeFileSync(dropped, 'twelve bytes');
 const GIVEN = { name: path.basename(dropped), type: 'text/plain', text: 'twelve bytes', where: dropped };
-/** What a screen gets of a file: its name and its bytes, and where it is, as `screen/file_paths.rs` asks. */
+/** What a screen gets of a file: its name and its bytes, and where it is, as `screen/desktop/file_paths.rs` asks. */
 await page.evaluate(() => {
   window.given = [];
   for (const kind of ['drop', 'paste']) {

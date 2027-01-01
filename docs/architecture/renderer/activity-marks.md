@@ -17,7 +17,7 @@ sources:
   - resource: crates/app/src/window/pages.rs
     title: What the app starts its browser with on Windows
   - resource: crates/main/browser/chromium/src/helper.rs
-  - resource: crates/app/src/screen/page_motion.rs
+  - resource: crates/app/src/screen/desktop/page_motion.rs
     title: Motion on macOS
 ---
 # Activity marks
@@ -189,7 +189,7 @@ Each system needs its own way to hold that:
   `crates/main/browser/chromium/src/helper.rs`). The switch beats whatever value the engine holds. The test
   `motion_never_follows_the_system` keeps it there.
 - **macOS.** In a package Chromium draws the window there too, with the same switch. Outside of one `WKWebView` does, which has
-  neither a switch nor a setting. So the page answers its own question with no: it wraps `matchMedia` and changes the media rules of its style sheets (`crates/app/src/screen/page_motion.rs`).
+  neither a switch nor a setting. So the page answers its own question with no: it wraps `matchMedia` and changes the media rules of its style sheets (`crates/app/src/screen/desktop/page_motion.rs`).
 
 It reaches further than Kangentic's own code. **Browser pane pages and agent browser lanes** report no preference
 either: on Windows and Linux they run in the same browser, and the Chromium of macOS gets the same switch. The cost is that a user whose OS really asks for reduced

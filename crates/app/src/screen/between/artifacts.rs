@@ -21,12 +21,12 @@ use kangentic_window_api::messages::local_artifacts::{
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlTextAreaElement;
 
-use super::app::{App, Links};
-use super::file_paths::path_for_file;
-use super::guest_page::GuestPageView;
 use super::pop_out::CONFIG;
 use super::terminals::{DrawerTerminal, image_paste};
 use crate::pane_messages::ExpectPane;
+use crate::screen::app::{App, Links};
+use crate::screen::desktop::file_paths::path_for_file;
+use crate::screen::guest_page::GuestPageView;
 
 impl Elsewhere for Links {
     fn is_any_overlay_open(&self) -> bool {

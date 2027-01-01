@@ -44,7 +44,7 @@ const everything = [...screens.values()].join('\n');
 
 describe('what the screens keep in the browser', () => {
   /** The one file that writes under a key it is given, for whoever has one. */
-  const TAKES_THE_KEY = 'crates/app/src/screen/artifacts.rs';
+  const TAKES_THE_KEY = 'crates/app/src/screen/between/artifacts.rs';
   /** Who gives it one: the store of the canvas tool. */
   const GIVES_THE_KEY = 'crates/renderer/components/artifacts/src/artifacts/view/agent/artifact_tool_choice.rs';
 

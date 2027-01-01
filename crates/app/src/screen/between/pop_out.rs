@@ -65,13 +65,13 @@ use kangentic_ui_workflows::list::workflows_page_body::WorkflowsPageBody;
 use kangentic_window_api::messages::{config, knowledge_graph};
 use serde_json::{Map, Value, json};
 
-use super::app::{App, Links, use_app};
 use super::changes::WarmDiff;
 use super::dictation::WindowDictation;
 use super::views::TaskOfWindow;
+use crate::screen::app::{App, Links, use_app};
 
 // What a component below reads of a store that has no signal of its own.
-pub(super) static CONFIG: GlobalSignal<Rc<ConfigState>> = Signal::global(Rc::default);
+pub(in crate::screen) static CONFIG: GlobalSignal<Rc<ConfigState>> = Signal::global(Rc::default);
 static PROJECTS: GlobalSignal<Rc<ProjectsState>> = Signal::global(Rc::default);
 static OPEN_WINDOWS: GlobalSignal<Rc<PopOutState>> = Signal::global(Rc::default);
 static COMMAND_WINDOWS: GlobalSignal<Rc<WindowStoreState>> = Signal::global(Rc::default);

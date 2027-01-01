@@ -26,8 +26,8 @@ use kangentic_ui_workflows::open::{
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlElement;
 
-use super::app::Links;
 use super::terminals::{FoundTerminal, image_paste, use_drop_onto, use_pane};
+use crate::screen::app::Links;
 
 fn shown(pane: &ElementRef) -> Option<HtmlElement> {
     pane.get()?.dyn_into().ok()

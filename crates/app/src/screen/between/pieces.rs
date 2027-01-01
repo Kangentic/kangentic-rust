@@ -30,8 +30,8 @@ use kangentic_ui_terminal::context_bar::rate_limit_meter::{
     self, RateLimitTrack, format_reset_moment, format_reset_time,
 };
 
-use super::app::Links;
 use super::terminals::use_pulse;
+use crate::screen::app::Links;
 
 /// `BaseKindIcon`, `ReportedError` and `Select`.
 pub struct AppPieces;

@@ -13,8 +13,8 @@ use kangentic_ui_settings_tabs::app::{OpenTabParts, ProjectRelocation};
 use kangentic_ui_settings_tabs::terminal_tab::TerminalColorKey;
 use kangentic_ui_stores_board::Shared;
 
-use super::app::Links;
 use crate::dev::IS_DEV;
+use crate::screen::app::Links;
 
 impl OpenTabParts for Links {
     fn use_project_relocation(&self, onrelocated: Callback<Shared<Project>>) -> ProjectRelocation {

@@ -38,7 +38,7 @@ use kangentic_ui_workflows::progress::workflow_strip::{
 };
 use web_sys::HtmlElement;
 
-use super::app::Links;
+use crate::screen::app::Links;
 
 /// The terminal of one component, for whichever crate drew the component.
 #[derive(Clone)]
