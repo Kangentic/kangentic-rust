@@ -1,10 +1,10 @@
+use crate::chunk_load_error::is_chunk_load_error;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{RendererErrorContext, RendererErrorContextBoundary};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::REFRESH_CW;
 use kangentic_ui_kit::link::use_core;
-use kangentic_ui_utils_board::chunk_load_error::is_chunk_load_error;
 
 use crate::error_boundary::{message_of, use_caught_errors};
 use crate::page;

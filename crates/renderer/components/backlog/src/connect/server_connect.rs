@@ -21,7 +21,6 @@ use kangentic_ui_kit::icon::{KEY_ROUND, LOADER_CIRCLE};
 use kangentic_ui_kit::link::{Core, use_core};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
-use crate::asking::{Show, ask, ask_or_report, go_on, use_life};
 use crate::connect::connect_parts::{
     ConnectChoice, ConnectChoices, ConnectError, ConnectFooter, ConnectStep, ConnectSteps,
 };
@@ -31,6 +30,7 @@ use crate::messages::{
     DetectBitbucketServer, DetectGitLabServer, ReopenBitbucketSignIn, ReopenGitLabSignIn,
     SignInToBitbucket, SignInToGitLab,
 };
+use kangentic_ui_common::asking::{Show, ask, ask_or_report, go_on, use_life};
 
 /// An address as somebody would say it: no `https://`, no slash at the end.
 #[must_use]

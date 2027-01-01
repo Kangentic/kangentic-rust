@@ -1,5 +1,6 @@
 //! The list of the backlog. What searches and filters it is in the toolbar over it, and writes to the same store.
 
+use crate::use_backlog_drag_drop::use_backlog_drag_drop;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
@@ -9,7 +10,6 @@ use kangentic_ui_common::data_table::{
 };
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
-use kangentic_ui_hooks::use_backlog_drag_drop::use_backlog_drag_drop;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::{

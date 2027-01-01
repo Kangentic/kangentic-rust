@@ -12,8 +12,8 @@ use kangentic_shared_types::{
     Number, PopOutDescriptor, SearchHit, SearchHitConversationMatchKind, SearchHitKind,
     SearchRequest, SearchRequestMode, SearchRequestScope,
 };
-use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::asking::use_life;
 use kangentic_ui_common::overlay_entry::use_register_open_overlay;
 use kangentic_ui_common::overlay_phase::{OverlayVariant, use_overlay_phase};
 use kangentic_ui_common::page::{self, Timeout, WebEvent, use_element_ref};

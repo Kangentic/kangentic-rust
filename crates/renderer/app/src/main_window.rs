@@ -4,14 +4,25 @@
 //! Whoever starts the app makes one [`MainWindow`] and keeps it in a `GlobalSignal`, so that a live update of the
 //! code does not reset it.
 
+pub mod auto_name_scheduler;
 mod auto_names;
+pub mod event_sound_player;
+pub mod focus_top_board_terminal;
 mod frame_host;
 mod page;
+pub mod placeholder_title;
 mod sounds;
 
 use std::ops::Deref;
 use std::rc::Rc;
 
+use crate::app::conversation_expired_toast::ConversationExpiredWindow;
+use crate::hooks::use_agent_driven_invalidation::{
+    AgentChange, AgentPush, AgentPushPage, AgentPushWindow,
+};
+use crate::main_window::auto_name_scheduler::AutoNameWindow;
+use crate::main_window::event_sound_player::{EventSoundPlayer, OpenSound, SoundSource};
+use crate::main_window::focus_top_board_terminal::BoardCover;
 use dioxus::prelude::Element;
 use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
@@ -21,19 +32,12 @@ use kangentic_shared_types::{
     ConversationExpiredNotice, DesignGuideChangedEvent, LocalArtifactsChangedEvent, Task,
     TaskDetailBundle,
 };
-use kangentic_ui_hooks::auto_name_scheduler::AutoNameWindow;
-use kangentic_ui_hooks::conversation_expired_toast::ConversationExpiredWindow;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
-use kangentic_ui_hooks::use_agent_driven_invalidation::{
-    AgentChange, AgentPush, AgentPushPage, AgentPushWindow,
-};
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores::toasts::{Callback, NewToast};
 use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{Shared, Subscription, start};
-use kangentic_ui_utils_board::event_sound_player::{EventSoundPlayer, OpenSound, SoundSource};
-use kangentic_ui_utils_board::focus_top_board_terminal::BoardCover;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::open::AgentWaitKindOf;
 use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;

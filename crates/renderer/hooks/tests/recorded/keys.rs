@@ -36,9 +36,9 @@ use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
 use serde_json::{Value, json};
 
 use crate::check;
+use crate::drawing::draw_twice;
 use crate::panels::pages_of;
 use crate::play::{FakeWindow, input_kind, maybe_text, play, read};
-use crate::reactive::draw_twice;
 
 /// Sets some of the person's own settings over the usual ones.
 pub fn set_global_config(config: &Store<ConfigState>, own: &Value) {

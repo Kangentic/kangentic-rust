@@ -174,7 +174,7 @@ const runCard = (id: string): groups.RunCard => ({
 const runColumns = () => some(['c1', 'c1', 'c2']).filter((id, index, all) => all.indexOf(id) === index)
   .map((id) => ({ id, maxAgents: next(4), cards: some(ids).map(runCard) }));
 
-export default {
+const all = {
   'focused-session-ids': {
     call: focused.deriveFocusedSessionIds,
     // An empty id is no session for the panel and the workflow, and stays in the lists.
@@ -183,10 +183,6 @@ export default {
   'panel-session-id': { call: focused.derivePanelSessionId, inputs: each(panelInputs) },
   'auto-focus-target': { call: autoFocus.resolveAutoFocusTarget, inputs: each(autoFocusInputs) },
 
-  'cycle-index': {
-    call: cycle.cycleIndex,
-    inputs: [0, 1, 2, 4].flatMap((length) => pairs([-1, 0, 1, 3, 4], [1, -1] as const).map(([current, direction]): [number, number, 1 | -1] => [length, current, direction])),
-  },
   'project-cycle-order': {
     // The last argument is the sidebar's own order, which is another task's. The port takes it as a function.
     call: (projects: Project[], projectGroups: ProjectGroup[], _sidebarOrder: Project[]) => cycle.projectCycleOrder(projects, projectGroups),
@@ -244,3 +240,10 @@ export default {
     inputs: each(many(80, () => many(6, (): [groups.RunColumn[], boolean] => [runColumns(), next(3) === 0]))),
   },
 };
+
+// Their inputs come from the seed above, so they stay here. Their tests are in the crates that gather them: the
+// hooks and the app.
+const { 'auto-focus-target': autoFocusTarget, 'project-cycle-order': projectCycleOrder, 'terminal-cycle-list': terminalCycleList, 'cycle-step': cycleStep, ...own } = all;
+export const autoFocusEntry = { 'auto-focus-target': autoFocusTarget };
+export const cycleEntries = { 'project-cycle-order': projectCycleOrder, 'terminal-cycle-list': terminalCycleList, 'cycle-step': cycleStep };
+export default own;

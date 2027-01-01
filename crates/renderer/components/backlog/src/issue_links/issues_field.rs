@@ -25,8 +25,8 @@ use wasm_bindgen::JsCast;
 
 use super::issue_link_draft::{IssueLinkEdit, preview_issue_links};
 use super::pending_issue_lookups::track_issue_lookup;
-use crate::asking::{ask, go_on, use_life};
 use crate::messages::ResolveIssueLink;
+use kangentic_ui_common::asking::{ask, go_on, use_life};
 
 const ROW_BUTTON_CLASS: &str =
     "rounded p-1.5 text-fg-faint transition-colors hover:bg-surface-hover hover:text-fg-tertiary";

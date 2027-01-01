@@ -7,7 +7,6 @@
 
 pub mod agent_spawn;
 pub mod app;
-pub mod attachment_open;
 pub mod auto_command_outcome;
 pub mod automation_agent_deps;
 pub mod automation_failures;
@@ -29,13 +28,11 @@ pub mod idle_restart;
 pub mod leftover_process_reports;
 pub mod live_session_fate;
 pub mod mcp_connection_watch;
-pub mod move_ends_agent;
 mod node_errors;
 pub mod open_path;
 pub mod owed_message_delivery;
 pub mod paste_error_message;
 pub mod pending_conversation_expired;
-pub mod picker_start_folder;
 pub mod plan_exit_target;
 pub mod program_update_sessions;
 pub mod project_create;

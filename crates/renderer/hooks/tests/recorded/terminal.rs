@@ -31,8 +31,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::check;
+use crate::drawing::draw_twice;
 use crate::play::{FakeWindow, maybe_text, play, read};
-use crate::reactive::draw_twice;
 
 type Watcher = (u32, Rc<dyn Fn(f64)>);
 type Watchers = Rc<RefCell<Vec<Watcher>>>;

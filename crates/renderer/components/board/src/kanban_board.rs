@@ -5,6 +5,10 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use crate::board_task_filter::{FilterableTask, board_task_filter, matches_board_task_filter};
+use crate::use_board_drag_drop::{
+    BoardDragDrawn, DrawnRunGroups, sortable_column_ids, use_board_drag_drop,
+};
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
@@ -12,9 +16,6 @@ use kangentic_shared_domain::sessions::{RunOrderTask, sort_by_run_order, sorts_b
 use kangentic_shared_types::{ColumnWidth, Number, Swimlane as Lane, SwimlaneRole, Task};
 use kangentic_ui_common::page::{self, Timeout, use_element_ref};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_board_drag_drop::{
-    BoardDragDrawn, DrawnRunGroups, sortable_column_ids, use_board_drag_drop,
-};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{
     Direction, DragArea, DragId, DragItemOptions, DragOverlay, MoveStyle, SortableList,
@@ -24,9 +25,6 @@ use kangentic_ui_kit::icon::{TRIANGLE_EXCLAMATION_POINT, X};
 use kangentic_ui_stores_board::board::{BoardState, CompletingTask, LanePin};
 use kangentic_ui_stores_board::screen::{BOARD, Life, SESSIONS, Screens, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Ids, Rows, Shared};
-use kangentic_ui_utils_board::board_task_filter::{
-    FilterableTask, board_task_filter, matches_board_task_filter,
-};
 use kangentic_ui_utils_board::column_run_groups::{
     CardRunState, ColumnRunGroups, RunCard, RunColumn, arriving_run_group, card_run_state,
     next_column_run_groups, run_group_of_column,

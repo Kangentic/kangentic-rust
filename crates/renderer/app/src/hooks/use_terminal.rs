@@ -8,19 +8,27 @@ mod find;
 mod frame_hold;
 mod held_grid;
 mod hook;
+pub mod incoming_write_queue;
 mod mounting;
 pub mod page_terminal;
 pub mod pty_echo;
 mod replay;
 pub mod replay_width;
 pub mod screen_switches;
+pub mod terminal_link_handler;
+pub mod terminal_repaint_wait;
 pub mod theme;
 mod web;
 mod web_link_tip;
+pub mod write_batcher;
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use crate::hooks::use_terminal::incoming_write_queue::{
+    DEFAULT_INCOMING_CHUNK, IncomingWriteQueue, IncomingWrites, OutputTerminal,
+};
+use crate::hooks::use_terminal::terminal_repaint_wait::TerminalRepaintWait;
 use futures_channel::oneshot;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
@@ -33,16 +41,12 @@ use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_board::terminal_capture_registry::{
     TerminalCaptureReader, TerminalScrollbackCapture,
 };
-use kangentic_ui_utils_text::incoming_write_queue::{
-    DEFAULT_INCOMING_CHUNK, IncomingWriteQueue, IncomingWrites, OutputTerminal,
-};
 use kangentic_ui_utils_text::scroll_latency_probe::NotedStage;
 use kangentic_ui_utils_text::terminal_font::{
     AppliedTerminalFont, PendingFontApply, resolve_terminal_font_size,
     resolve_terminal_line_height, schedule_font_apply, terminal_font_moved,
 };
 use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
-use kangentic_ui_utils_text::terminal_repaint_wait::TerminalRepaintWait;
 use serde_json::Value;
 use web_sys::HtmlElement;
 

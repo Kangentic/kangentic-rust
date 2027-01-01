@@ -21,6 +21,7 @@ mod launches;
 mod leftovers;
 mod move_attachments;
 mod move_counts;
+mod move_ends_agent;
 mod project_git;
 mod projects;
 mod relays;

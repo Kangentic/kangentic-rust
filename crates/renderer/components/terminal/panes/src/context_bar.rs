@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::shell_display_name::shell_display_name;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js::round;
@@ -32,7 +33,6 @@ use kangentic_ui_utils_text::rate_limit_window::{
     live_rate_limit_windows, rate_limit_window_label, rate_limit_windows_for_account,
     rate_limit_windows_for_agent, rate_limit_windows_shortest_first, session_rate_limit_agent,
 };
-use kangentic_ui_utils_text::shell_display_name::shell_display_name;
 
 use crate::context_bar_fold::ContextBarFoldId;
 use crate::context_bar_overflow::{ContextBarOverflow, ContextBarOverflowItem};

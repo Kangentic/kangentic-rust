@@ -45,6 +45,9 @@ sources = [
     "src/renderer/components/trello/TrelloBoardPicker.tsx",
     "src/renderer/components/trello/TrelloSetupDialog.tsx",
     "src/renderer/components/trello/group-boards.ts",
+    "src/renderer/hooks/useBacklogDragDrop.ts",
+    "src/renderer/utils/after-sign-in-saved.ts",
+    "src/renderer/utils/external-issue-link.ts",
 ]
 
 [lints]
@@ -78,6 +81,7 @@ kangentic-window-api.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+url.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
@@ -86,4 +90,5 @@ web-sys.workspace = true
 # In the workspace through `dioxus`. Its `serialize` has events that no browser made.
 dioxus-html.workspace = true
 dioxus-ssr.workspace = true
+jiff.workspace = true
 kangentic-port-fixtures.workspace = true

@@ -7,6 +7,7 @@ pub mod dialogs;
 pub mod git;
 pub mod handoffs;
 pub mod notifications;
+pub mod picker_start_folder;
 pub mod settings;
 pub mod shell;
 pub mod windows;

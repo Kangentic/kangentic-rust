@@ -21,12 +21,15 @@
 
 pub mod activity_mark;
 pub mod app_chrome;
+pub mod asking;
 pub mod backlog;
 pub mod brand_mark;
 pub mod button_group;
 pub mod centered_spinner;
 pub mod choice_card;
+pub mod chunk_load_error;
 pub mod column_picker;
+pub mod context_menu_placement;
 pub mod count_badge;
 pub mod data_table;
 pub mod description_editor;
@@ -53,6 +56,7 @@ pub mod launch_overlay;
 pub mod link_list_menu;
 pub mod link_pill_classes;
 pub mod list_keys;
+pub mod markdown_editing;
 pub mod markdown_renderer;
 pub mod marks;
 pub mod messages;

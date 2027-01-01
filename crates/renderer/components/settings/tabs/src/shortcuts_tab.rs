@@ -15,7 +15,7 @@ use kangentic_shared_types::{
     BoardConfigGetShortcutsResultItemSource as Source, BoardConfigSetShortcutsTarget as Target,
     ShortcutConfig,
 };
-use kangentic_ui_backlog::asking::{ask, go_on};
+use kangentic_ui_common::asking::{ask, go_on};
 use kangentic_ui_common::segmented_control::SegmentedControl;
 use kangentic_ui_common::swimlane_icons::ShortcutGlyph;
 use kangentic_ui_common::template_text_field::TemplateTextField;

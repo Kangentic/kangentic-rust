@@ -23,13 +23,13 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_kit::link::{Core, use_core};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
-use crate::asking::{Show, ask, ask_or_report, go_on, use_life};
 use crate::connect::connect_parts::ConnectWaiting;
 use crate::connect::use_browser_sign_in::{
     BrowserSignIn, BrowserSignInOutcome, BrowserSignInProvider, use_browser_sign_in,
 };
 use crate::import_providers::ProviderSetupDialogProps;
 use crate::messages::{AskTrelloAuthStatus, ConnectTrello, OpenTrelloApproval, SignInToTrello};
+use kangentic_ui_common::asking::{Show, ask, ask_or_report, go_on, use_life};
 
 const TRELLO_APP_ADMIN_URL: &str = "https://trello.com/apps/admin";
 

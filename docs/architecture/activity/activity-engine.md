@@ -133,7 +133,7 @@ What each means:
   - **The desktop notification** (`crates/main/ipc/handlers/src/notifications/desktop_notifier.rs`)
     listens to the session manager's `activity` event in the core. It decides on the cooldown, the
     focus, the active project and the title.
-  - **The in-app toast** is the page's (`crates/renderer/utils/text/src/idle_toast.rs`). It shows on
+  - **The in-app toast** is the page's (`crates/renderer/app/src/app/idle_toast.rs`). It shows on
     the opposite condition: the user is on this project but is not looking at that session's
     terminal. It compares with the previous state, because `session:activity` also carries
     refreshes of the reason alone.

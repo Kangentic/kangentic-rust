@@ -5,6 +5,7 @@
 pub mod app;
 pub mod changes_panel;
 pub mod changes_pick_diff;
+pub mod diff_clipboard;
 pub mod diff_content;
 pub mod diff_error_boundary;
 pub mod diff_render_options;

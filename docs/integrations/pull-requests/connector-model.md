@@ -19,7 +19,7 @@ sources:
     title: PRState, PRMergeReadiness, PRHead
   - resource: crates/main/pr/src/adapters/
   - resource: crates/renderer/stores/app/src/pr_sign_in.rs
-  - resource: crates/renderer/utils/board/src/after_sign_in_saved.rs
+  - resource: crates/renderer/components/backlog/src/connect/after_sign_in_saved.rs
 ---
 # PR connector model
 

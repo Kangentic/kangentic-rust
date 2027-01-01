@@ -1,13 +1,7 @@
-//! Dates and times, and the texts that hold one, in two time zones.
+//! Dates and times, in two time zones.
 
 use jiff::tz::TimeZone;
 use kangentic_i18n::{Locale, RelativeStyle, msg};
-use kangentic_shared_types::ConversationExpiredNotice;
-use kangentic_ui_hooks::account_toasts::{
-    describe_account_refused_waiting, describe_account_switch_result, describe_account_switched,
-    describe_accounts_all_full, describe_accounts_following, describe_plan_still_refused,
-};
-use kangentic_ui_hooks::conversation_expired::describe_conversation_expired;
 use kangentic_ui_hooks::datetime::{LocalTime, Moment};
 use serde_json::{Value, json};
 
@@ -105,45 +99,6 @@ fn measures_the_widest_relative_time() {
         }
         .relative_time_samples()
     });
-}
-
-#[test]
-fn says_what_happened_to_an_account() {
-    for (suffix, zone) in ZONES {
-        let time = local_time(zone);
-        check(&format!("account-toasts{suffix}"), |case| {
-            let title: Option<String> = case.argument(2);
-            let title = title.as_deref();
-            let text = match case.argument::<String>(0).as_str() {
-                "switched" => describe_account_switched(&case.argument(1), title),
-                "refusedWaiting" => describe_account_refused_waiting(title),
-                "stillRefused" => describe_plan_still_refused(&case.argument(1)),
-                "following" => describe_accounts_following(&case.argument(1)),
-                "allFull" => describe_accounts_all_full(&case.argument(1), &time),
-                _ => {
-                    let (variant, text) = describe_account_switch_result(&case.argument(1));
-                    return json!({ "title": text.title, "message": text.message, "variant": variant });
-                }
-            };
-            json!(text)
-        });
-    }
-}
-
-#[test]
-fn says_that_a_conversation_expired() {
-    for (suffix, zone) in ZONES {
-        let time = local_time(zone);
-        check(&format!("conversation-expired{suffix}"), |case| {
-            let notice = ConversationExpiredNotice {
-                project_id: "p".to_owned(),
-                task_id: "t".to_owned(),
-                task_title: "Fix login".to_owned(),
-                last_active_at: case.argument(0),
-            };
-            describe_conversation_expired(&notice, &time)
-        });
-    }
 }
 
 /// `LocalTime::now` asks the computer, so only its parts can be compared.

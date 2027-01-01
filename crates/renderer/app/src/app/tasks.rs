@@ -2,13 +2,13 @@
 
 use std::rc::Rc;
 
+use crate::app::conversation_expired_toast::show_conversation_expired_notices;
+use crate::app::stop_script_toast::stop_script_failure_body;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     AutoCommandResultNotice, AutoCommandState, NotificationEventKey, SpawnWarningKind,
 };
-use kangentic_ui_hooks::conversation_expired_toast::show_conversation_expired_notices;
-use kangentic_ui_hooks::stop_script_toast::stop_script_failure_body;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::Subscription;

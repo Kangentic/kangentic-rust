@@ -5,7 +5,7 @@ use kangentic_i18n::{Locale, t};
 use kangentic_shared_domain::i18n::{locale_display_code, locale_native_name};
 use kangentic_ui_artifacts::language::language_restart_dialog::LanguageRestartDialog;
 use kangentic_ui_artifacts::language::use_language_restart::use_language_restart;
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_dialogs::combobox::{Combobox, ComboboxOption};
 use kangentic_ui_kit::icon::LANGUAGES;
 use kangentic_ui_kit::use_core;

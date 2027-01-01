@@ -18,7 +18,7 @@ use kangentic_shared_types::{
     AgentDetectionInfo, AppConfig, KnowledgeGraphAcceleration, KnowledgeGraphModelState,
     KnowledgeGraphModelStatus, KnowledgeGraphSemanticState, KnowledgeGraphStatus, Number,
 };
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on, use_life};
+use kangentic_ui_common::asking::{Show as _, ask, go_on, use_life};
 use kangentic_ui_common::dialogs::confirm_dialog::ConfirmDialog;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::segmented_control::SegmentedControlOption;

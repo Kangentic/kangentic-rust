@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::AppConfig;
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_kit::icon::{ERASER, GLOBE, LOADER_CIRCLE, TRASH_2};
 use kangentic_ui_kit::{Icon, use_core};

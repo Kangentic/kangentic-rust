@@ -5,6 +5,7 @@
     reason = "a test fails by panicking"
 )]
 
+mod account_cards;
 #[path = "behavior/main.rs"]
 mod behavior;
 #[path = "drawn/main.rs"]

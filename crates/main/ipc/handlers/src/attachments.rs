@@ -4,13 +4,11 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::attachment_open::{AttachmentPlace, OpenableAttachment, open_attachment_file};
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::attachment_open::{
-    AttachmentPlace, OpenableAttachment, open_attachment_file,
-};
 use kangentic_ipc_helpers::open_path::PathOpener;
 use kangentic_shared_domain::js;
 

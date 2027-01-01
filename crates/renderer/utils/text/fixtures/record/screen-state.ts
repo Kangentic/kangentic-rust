@@ -1,5 +1,5 @@
 // The helpers that keep state or act on the window's stores, driven by steps or run once per input.
-import { electronAPI, FakeNode, settle, withClock } from './page';
+import { electronAPI, FakeNode, isOwnPage, settle, withClock } from './page';
 import { callHook, drive } from './terminal-state';
 import { useBoardStore } from '../../../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../../../src/renderer/stores/config-store';
@@ -43,7 +43,7 @@ const scripts = <Step>(count: number, length: number, make: (random: Random) => 
 
 const log: string[] = [];
 let isPopOut = false;
-Object.assign(globalThis, { location: { hash: '' } });
+if (isOwnPage) Object.assign(globalThis, { location: { hash: '' } });
 electronAPI.popOut = { getDescriptor: () => (isPopOut ? { kind: 'monitor', params: {} } : null), warmKind: null };
 electronAPI.monitor = { revealTask: async (project: string, task: string) => { log.push(`reveal ${project} ${task}`); } };
 
@@ -300,11 +300,12 @@ function spinnerScript(): SpinnerStep[] {
 
 const resizeLog: string[] = [];
 let resized: (entries: unknown[]) => void = () => {};
-(globalThis as Record<string, unknown>).ResizeObserver = class {
+class FakeResizeObserver {
   constructor(run: (entries: unknown[]) => void) { resized = run; }
   observe(element: string): void { resizeLog.push(`observe ${element}`); }
   unobserve(element: string): void { resizeLog.push(`unobserve ${element}`); }
-};
+}
+if (isOwnPage) Object.assign(globalThis, { ResizeObserver: FakeResizeObserver });
 type ResizeStep = ['observe', string, boolean] | ['leave', number] | ['resized', [string, number][]];
 function driveResize(steps: ResizeStep[]) {
   const leaves: ((() => void) | null)[] = [];
@@ -577,7 +578,7 @@ function closeWindow() {
   return { before, log: [...log], after: isWindowClosing() };
 }
 
-export default {
+const all = {
   'keyboard-intent': { call: driveIntent, inputs: intentScripts.map((steps) => [steps]) },
   'focus-origin': {
     call: (state: never, event: never) => intent.nextFocusOrigin(state, event),
@@ -687,3 +688,10 @@ export default {
     inputs: [[]],
   },
 };
+
+// These belong to other crates. Their inputs come from the one row of random numbers above, so they are made here
+// and the recorders of those crates take them by name.
+const { 'tab-focus': tabFocus, 'spinner-waits': spinnerWaits, ...own } = all;
+export const tabFocusEntry = { 'tab-focus': tabFocus };
+export const spinnerWaitsEntry = { 'spinner-waits': spinnerWaits };
+export default own;

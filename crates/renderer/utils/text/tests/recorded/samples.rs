@@ -6,11 +6,8 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
-use kangentic_shared_types::{
-    ActivityReason, ActivityState, OrUnknown, PermissionWaitKind, Project, ProjectPathProbe,
-    Session, Swimlane, Task,
-};
-use kangentic_ui_utils_text::open::{AgentWaitKind, IpcErrorTexts};
+use kangentic_shared_types::{ProjectPathProbe, Session, Swimlane, Task};
+use kangentic_ui_utils_text::open::IpcErrorTexts;
 use regex::Regex;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -112,15 +109,6 @@ pub fn swimlane(fields: &Value) -> Swimlane {
     filled(whole, &nulls, fields)
 }
 
-pub fn project(fields: &Value) -> Project {
-    let whole = json!({
-        "id": "p", "name": "", "path": "", "default_agent": "", "position": 0, "last_opened": "",
-        "created_at": "",
-    });
-    let nulls = ["github_url", "default_model", "default_effort", "group_id"];
-    filled(whole, &nulls, fields)
-}
-
 pub fn probe(suggested_name: &str) -> ProjectPathProbe {
     let whole = json!({
         "exists": true, "isDirectory": true, "isGitRepo": true, "isInsideWorktree": false,
@@ -135,24 +123,6 @@ pub fn caught(name: &str, message: &str) -> CaughtError {
         message: message.to_owned(),
         ..CaughtError::default()
     }
-}
-
-/// `agentWaitKind` in `src/renderer/components/board/agent-wait.ts`, which another crate ports.
-pub fn wait_kind(
-    state: Option<ActivityState>,
-    reason: Option<&ActivityReason>,
-) -> Option<AgentWaitKind> {
-    if state != Some(ActivityState::Permission) {
-        return None;
-    }
-    let Some(ActivityReason::Permission { wait_kind, .. }) = reason else {
-        return Some(AgentWaitKind::Unknown);
-    };
-    Some(match wait_kind.as_ref().and_then(OrUnknown::known) {
-        Some(PermissionWaitKind::Question) => AgentWaitKind::Question,
-        Some(PermissionWaitKind::Approval) => AgentWaitKind::Approval,
-        None => AgentWaitKind::Unknown,
-    })
 }
 
 /// The three functions of `src/renderer/lib/ipc-error.ts`, which another crate ports.

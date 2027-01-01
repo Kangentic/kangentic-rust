@@ -46,6 +46,9 @@ sources = [
     "src/renderer/components/terminal/context-bar-pill.ts",
     "src/renderer/components/terminal/rate-limit-meter.tsx",
     "src/renderer/components/terminal/useContextBarFold.ts",
+    "src/renderer/utils/pill-provenance.ts",
+    "src/renderer/utils/shell-display-name.ts",
+    "src/renderer/utils/slugify.ts",
 ]
 open = []
 
@@ -62,6 +65,7 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
+kangentic-markdown.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
@@ -79,6 +83,8 @@ kangentic-ui-utils-text.workspace = true
 kangentic-ui-window-manager.workspace = true
 kangentic-virtual-list.workspace = true
 kangentic-window-api.workspace = true
+regex.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true

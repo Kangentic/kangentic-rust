@@ -62,7 +62,7 @@ sources:
   - resource: crates/renderer/components/dialogs/forms/src/remote_directory.rs
   - resource: crates/renderer/components/common/src/host_address_input.rs
   - resource: crates/renderer/components/common/src/host_address.rs
-  - resource: crates/renderer/utils/text/src/shell_display_name.rs
+  - resource: crates/renderer/components/terminal/panes/src/shell_display_name.rs
   - resource: crates/renderer/components/terminal/panes/src/context_bar.rs
   - resource: crates/renderer/components/terminal/panes/src/terminal_panel.rs
   - resource: .claude/rules/ssh-remote.md

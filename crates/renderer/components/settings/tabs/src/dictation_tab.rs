@@ -13,7 +13,7 @@ use kangentic_shared_types::{
     DictationMode, DictationModelOption, DictationModelProgress, DictationModelProgressStatus,
     Number, OrUnknown,
 };
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on, use_life};
+use kangentic_ui_common::asking::{Show as _, ask, go_on, use_life};
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::segmented_control::SegmentedControlOption;

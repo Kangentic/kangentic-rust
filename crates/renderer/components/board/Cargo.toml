@@ -40,7 +40,6 @@ sources = [
     "src/renderer/components/board/agent-wait.ts",
     "src/renderer/components/board/card-links-preview.ts",
     "src/renderer/components/board/column-automations.tsx",
-    "src/renderer/components/board/context-menu-placement.ts",
     "src/renderer/components/board/lane-widths.ts",
     "src/renderer/components/board/resting-transform.ts",
     "src/renderer/components/board/task-card-view.tsx",
@@ -52,6 +51,9 @@ sources = [
     "src/renderer/components/board/workflow-menu-items.tsx",
     "src/renderer/components/debug/ActivityDebugOverlay.tsx",
     "src/renderer/components/debug/ActivityTimeline.tsx",
+    "src/renderer/hooks/useBoardDragDrop.ts",
+    "src/renderer/utils/board-task-filter.ts",
+    "src/renderer/utils/run-order-slide.ts",
 ]
 
 [lints]
@@ -91,3 +93,4 @@ web-sys.workspace = true
 dioxus-html.workspace = true
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
+tracing.workspace = true

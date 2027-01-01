@@ -16,8 +16,8 @@ use kangentic_shared_types::{
     WorkflowTaskRunSettings,
 };
 use kangentic_ui_board::board_page::lane_role;
-use kangentic_ui_board::context_menu_placement::Pointer;
 use kangentic_ui_board::delete_task_dialog::DeleteTaskDialog;
+use kangentic_ui_common::context_menu_placement::Pointer;
 use kangentic_ui_common::page::{SizeWatch, use_element_ref};
 use kangentic_ui_dialogs::new_task_dialog::{NewTaskDialog, NewTaskWorkflow, use_close_form};
 use kangentic_ui_dialogs::workflow_task_form::WorkflowTaskInitial;

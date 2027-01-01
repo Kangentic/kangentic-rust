@@ -27,7 +27,6 @@ use crate::column_run_groups::{RunGroups, positions_in_run_order};
 use crate::live_session_fate::{
     LiveMove, LiveSessionFate, LiveSessionFateFacts, LiveSessionFates, SessionChange,
 };
-use crate::move_ends_agent::{MoveEndsAgent, exit_agent_ending_reason, move_ends_agent};
 use crate::owed_message_delivery::{
     BackgroundMessages, OnMessageOutcome, OwedDelivery, OwedMessages, report_of_paste, sent_report,
 };
@@ -431,31 +430,6 @@ fn decides_what_a_move_does_to_a_session() {
             is_held_back: facts.session_running && facts.column_blocks,
         };
         case.assert_returns(&fate_as_recorded(&decided.decide()));
-    }
-}
-
-#[test]
-fn says_why_a_message_is_not_sent() {
-    for case in cases("moves-that-end-agents") {
-        let to_lane: Option<Swimlane> = case.argument(0);
-        let fate: Option<Value> = case.argument(1);
-        let fate = fate.map(|fate| match fate["kind"].as_str().unwrap() {
-            "switch" => LiveSessionFate::Switch,
-            "handoff" => LiveSessionFate::Handoff {
-                target_agent: fate["targetAgent"].as_str().unwrap().to_owned(),
-            },
-            "restart" => LiveSessionFate::Restart(restart_reason(fate["reason"].as_str().unwrap())),
-            "yield" => LiveSessionFate::Yield,
-            _ => LiveSessionFate::Keep,
-        });
-        let ending = move_ends_agent(to_lane.as_ref());
-        let name = ending.map(|ending| match ending {
-            MoveEndsAgent::Todo => "todo",
-            MoveEndsAgent::Done => "done",
-            MoveEndsAgent::Parked => "parked",
-        });
-        let reason = exit_agent_ending_reason(ending, to_lane.as_ref(), fate.as_ref());
-        case.assert_returns(&json!([name, reason]));
     }
 }
 

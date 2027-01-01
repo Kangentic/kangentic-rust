@@ -3,6 +3,7 @@
 //! Each function has the name of its call to the main process in the store's own trait.
 
 use super::AppWindow;
+use crate::app::account_toasts::{describe_account_switch_result, describe_plan_still_refused};
 use indexmap::IndexMap;
 use kangentic_shared_types::{
     AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult,
@@ -15,9 +16,6 @@ use kangentic_shared_types::{
     SshClearHostDataResult, SshClientStatus, SshConfigHost, SshDetectClientOptions,
     SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram, SshHostStatus,
     SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode, UpdateStatus, UpdaterCheckForUpdateReason,
-};
-use kangentic_ui_hooks::account_toasts::{
-    describe_account_switch_result, describe_plan_still_refused,
 };
 use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::announcements::AnnouncementsWindow;

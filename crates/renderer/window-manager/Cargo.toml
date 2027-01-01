@@ -10,6 +10,7 @@ autotests = false
 
 [package.metadata.port]
 sources = [
+    "src/renderer/utils/pane-focus.ts",
     "src/renderer/window-manager/bridge/pane-open-action.ts",
     "src/renderer/window-manager/bridge/retained-task-snapshots.ts",
     "src/renderer/window-manager/bridge/useBrowserDownloadToast.ts",

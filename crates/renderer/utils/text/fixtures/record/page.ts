@@ -30,18 +30,25 @@ export class FakeNode {
   contains(): boolean { return true; }
 }
 
-Object.assign(globalThis, {
-  window: globalThis,
-  electronAPI,
-  Node: FakeNode,
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
-});
+/** Whether this recorder made the page. One of another crate that takes an entry from here has its own by now. */
+export const isOwnPage = !('window' in globalThis);
+
+if (isOwnPage) {
+  Object.assign(globalThis, {
+    window: globalThis,
+    electronAPI,
+    Node: FakeNode,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+  });
+}
 
 // English, read from the code as the app does when a catalog has no entry.
-i18n.setMessagesCompiler(compileMessage);
-i18n.loadAndActivate({ locale: 'en', messages: {} });
+if (isOwnPage) {
+  i18n.setMessagesCompiler(compileMessage);
+  i18n.loadAndActivate({ locale: 'en', messages: {} });
+}
 
 export interface FakeClock {
   /** Runs every timer that is due in the next `ms` milliseconds, in order. */

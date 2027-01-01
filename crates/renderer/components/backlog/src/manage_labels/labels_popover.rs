@@ -14,8 +14,8 @@ use super::parts::{
     backlog_patch, skip_delete_confirm_patch, use_focus_later, use_renaming, use_ways_out,
 };
 use super::popover_shell::PopoverShell;
-use crate::asking::{Show, go_on};
 use crate::stores::{BacklogStores, use_backlog_stores};
+use kangentic_ui_common::asking::{Show, go_on};
 
 /// A label a dialog asks about before it is deleted.
 #[derive(Debug, Clone, PartialEq)]

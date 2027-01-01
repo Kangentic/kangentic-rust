@@ -1,11 +1,9 @@
 /**
- * Dates and times, and the texts that hold one. Each is recorded in two time zones.
+ * Dates and times. Each is recorded in two time zones.
  *
  * No Korean or Traditional Chinese: Node writes their times another way than Electron does (`crates/shared/i18n`).
  */
 import * as datetime from '../../../../../src/renderer/lib/datetime';
-import { describeAccountRefusedWaiting, describeAccountSwitchResult, describeAccountSwitched, describeAccountsAllFull, describeAccountsFollowing, describePlanStillRefused } from '../../../../../src/renderer/lib/account-toasts';
-import { describeConversationExpired } from '../../../../../src/renderer/lib/conversation-expired';
 
 type Value = string | number | null;
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,46 +57,12 @@ const pairs: [Value, Value][] = [
   ['2026-11-06', 'bogus'], ['2026-04-14T10:00:00Z', '2026-04-14T11:30:00Z'], ['2026-04-14T10:00:00Z', '2026-04-14T10:00:45Z'], [0, 90_000], [null, null], ['2026-04-14T10:00:00Z', null], ['2026-04-14T11:30:00Z', '2026-04-14T10:00:00Z'], [90_000, 0],
 ];
 
-const title = 'Fix login';
-const switched = { projectId: 'project-1', taskId: 'task-1', agent: 'claude', accountName: 'two@example.com', reason: 'limit' as const };
-const result = { ok: true, agent: 'claude', accountName: 'two@example.com', moved: 0, pending: 0, failed: 0 };
-const seconds = (offset: number): number => (now + offset) / 1000;
-const accountInputs = [
-  ['switched', switched, title], ['switched', switched, null], ['switched', switched, ''], ['switched', { ...switched, accountName: null }, null], ['switched', { ...switched, reason: 'no-subscription' }, title], ['switched', { ...switched, agent: 'new-agent', accountName: null }, title],
-  ['switched', { ...switched, accountName: '' }, title], ['following', { agent: 'claude', accountName: '' }, null], ['stillRefused', { outcome: 'refused', agent: 'claude', accountName: '' }, null], ['switchResult', { ...result, accountName: '' }, null],
-  ['refusedWaiting', null, title], ['refusedWaiting', null, null],
-  ...[{ agent: 'claude', accountName: 'a@example.com' }, { agent: 'claude', accountName: null }, { agent: null, accountName: null }, { agent: null, accountName: 'a@example.com' }].map((found) => ['stillRefused', { outcome: 'refused', ...found }, null]),
-  ...[
-    {}, { moved: 1 }, { moved: 1200 }, { pending: 1 }, { pending: 2 }, { moved: 1, pending: 2 }, { moved: 2, pending: 1200 }, { moved: 1, pending: 2, failed: 1 }, { failed: 3 }, { ok: false, agent: null, accountName: null },
-    { accountName: null }, { agent: null, accountName: null }, { accountName: null, moved: 2 },
-  ].map((change) => ['switchResult', { ...result, ...change }, null]),
-  ['following', { agent: 'claude', accountName: 'two@example.com' }, null], ['following', { agent: 'codex', accountName: null }, null],
-  ...[null, 0, seconds(0), seconds(-3_600_000), seconds(1_000), seconds(2 * 3_600_000 + 600_000), seconds(DAY - 1_000), seconds(DAY), seconds(3 * DAY), seconds(100 * DAY)].map((resetsAt) => ['allFull', { reason: 'limit', agent: 'claude', resetsAt }, null]),
-  ['allFull', { reason: 'no-subscription', agent: 'claude', resetsAt: null, projectId: 'p', taskId: 't' }, null],
-] as [string, never, string | null][];
-
-const accountTexts: Record<string, (subject: never, taskTitle: string | null) => unknown> = {
-  switched: describeAccountSwitched,
-  refusedWaiting: (_subject, taskTitle) => describeAccountRefusedWaiting(taskTitle),
-  stillRefused: describePlanStillRefused,
-  switchResult: describeAccountSwitchResult,
-  following: describeAccountsFollowing,
-  allFull: (subject) => describeAccountsAllFull(subject, now),
-};
-
-const notice = { projectId: 'p', taskId: 't', taskTitle: title };
-
 const inZone = (timeZone: string) => {
   const suffix = timeZone === 'UTC' ? '' : `-${timeZone.split('/')[1].toLowerCase().replace('_', '-')}`;
   return {
     [`times${suffix}`]: { call: shown, inputs: showInputs, now: NOW, timeZone },
     [`time-pairs${suffix}`]: { call: (first: Value, second: Value) => ({ sameDay: datetime.isSameLocalDay(first, second), between: datetime.formatDurationBetween(first, second) }), inputs: pairs, timeZone },
-    [`account-toasts${suffix}`]: { call: (kind: string, subject: never, taskTitle: string | null) => accountTexts[kind](subject, taskTitle), inputs: accountInputs, now: NOW, timeZone },
-    [`conversation-expired${suffix}`]: {
-      call: (lastActiveAt: string | null) => describeConversationExpired({ ...notice, lastActiveAt }, new Date(NOW)),
-      inputs: [[null], [''], ['bogus'], ['2026-09-30T02:00:00.000Z'], ['2025-09-30T12:00:00.000Z']],
-      timeZone,
-    },
+
   };
 };
 

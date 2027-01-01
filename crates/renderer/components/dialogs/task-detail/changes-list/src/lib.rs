@@ -13,6 +13,7 @@ pub mod changes_panel_skeleton;
 pub mod changes_pull_request_section;
 pub mod changes_rail_section;
 pub mod changes_scope;
+pub mod commit_graph_layout;
 pub mod commit_graph_panel;
 pub mod commit_graph_svg;
 pub mod commit_selection_bar;

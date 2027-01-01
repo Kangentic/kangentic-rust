@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::agent::agent_session_cap;
 use kangentic_shared_types::{AppConfig, AppConfigGraphicsAccelerationOffBy};
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::dialogs::confirm_dialog::ConfirmDialog;
 use kangentic_ui_common::number_stepper::NumberStepper;
 use kangentic_ui_kit::icon::{

@@ -7,7 +7,6 @@ import { projectDbs } from '../../../../../../src/main/db/database';
 import { reportAutoCommandOutcome } from '../../../../../../src/main/ipc/helpers/auto-command-outcome';
 import { positionsInRunOrder, readRunGroups } from '../../../../../../src/main/ipc/helpers/column-run-groups';
 import { decideLiveSessionFate, readLiveSessionFate, type LiveSessionFate, type LiveSessionFateFacts } from '../../../../../../src/main/ipc/helpers/live-session-fate';
-import { exitAgentEndingReason, moveEndsAgent } from '../../../../../../src/main/ipc/helpers/move-ends-agent';
 import * as owed from '../../../../../../src/main/ipc/helpers/owed-message-delivery';
 import { planExitTargetFor } from '../../../../../../src/main/ipc/helpers/plan-exit-target';
 import { getProjectRepos } from '../../../../../../src/main/ipc/helpers/project-repos';
@@ -249,9 +248,6 @@ const DECIDED = both.flatMap((hasDestination) => [null, 'lane'].flatMap((activeI
     [{ ...KEEP, hasDestination, activeIsolatedSwimlaneId, targetIsolatedSwimlaneId, targetForceFresh, isAgentChange, restartReason, sessionRunning, columnBlocks }] as [LiveSessionFateFacts]
   )))))))));
 
-const FATE_KINDS: Array<LiveSessionFate | null> = [null, { kind: 'switch' }, { kind: 'handoff', targetAgent: 'codex' }, { kind: 'restart', reason: 'model' }, { kind: 'yield' }, { kind: 'keep' }];
-const ENDINGS = [null, lane(), lane({ role: 'todo' }), lane({ role: 'done', auto_spawn: false }), lane({ auto_spawn: false }), lane({ role: 'todo', auto_spawn: false }), lane({ role: 'of tomorrow' as never })];
-
 const pasted = async (message: string, sessionStatus: string, failure: string | null) => {
   let heard: Report | undefined;
   const context = {
@@ -273,12 +269,5 @@ export default {
   'auto-command-outcomes': scenarios(app, OUTCOMES),
   'owed-messages': scenarios(app, OWED),
   'decided-fates': { call: (facts: LiveSessionFateFacts) => decideLiveSessionFate(facts), inputs: DECIDED },
-  'moves-that-end-agents': {
-    call: (toLane: Swimlane | null, moved: LiveSessionFate | null) => {
-      const ending = moveEndsAgent(toLane ?? undefined);
-      return [ending, exitAgentEndingReason(ending, toLane ?? undefined, moved) ?? null];
-    },
-    inputs: ENDINGS.flatMap((toLane) => FATE_KINDS.map((moved) => [toLane, moved] as [Swimlane | null, LiveSessionFate | null])),
-  },
   'paste-reports': { call: pasted, inputs: [['one\ntwo', 'running', null], ['one\ntwo', 'exited', null], ['one\ntwo', 'running', 'The terminal is gone']] as Array<[string, string, string | null]>, now: '2026-12-23T09:08:07.654Z' },
 };

@@ -1,5 +1,6 @@
 //! The pills with the model and the effort of a task or of a terminal, and the lists that change them.
 
+use crate::pill_provenance::{PillSources, resolve_effort_display, resolve_model_display};
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
@@ -18,9 +19,6 @@ use kangentic_ui_kit::icon::CHEVRON_DOWN;
 use kangentic_ui_stores_board::screen::{BOARD, use_shown};
 use kangentic_ui_utils_board::format_tokens::{
     DisplayNames, alias_row_view, model_context_badge_label, model_row_label,
-};
-use kangentic_ui_utils_text::pill_provenance::{
-    PillSources, resolve_effort_display, resolve_model_display,
 };
 
 use crate::context_bar_pill::pill_for_provenance;

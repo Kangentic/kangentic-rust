@@ -11,7 +11,7 @@ sources:
   - resource: crates/main/transcription/src/service/models.rs
   - resource: crates/main/core/src/dictation.rs
   - resource: crates/renderer/hooks/src/use_dictation.rs
-  - resource: crates/renderer/utils/board/src/dictation_hold.rs
+  - resource: crates/renderer/hooks/src/dictation_hold.rs
   - resource: crates/renderer/utils/text/src/push_to_talk_buttons.rs
   - resource: crates/renderer/hooks/src/use_browser_mouse_navigation.rs
   - resource: crates/renderer/utils/board/src/keybindings.rs
@@ -195,7 +195,7 @@ lose one: the window lost the system's focus for about 90 ms mid-hold, no `point
 and `buttons` read 0 when focus came back. What took the focus was not identified.
 
 So a release is read from `buttons`: any mouse pointer event that lacks the bound button ends the
-hold (`hold_end_from_pointer` in `crates/renderer/utils/board/src/dictation_hold.rs`). A left press adds a bit
+hold (`hold_end_from_pointer` in `crates/renderer/hooks/src/dictation_hold.rs`). A left press adds a bit
 and leaves the bound one set, so it never ends a hold, and a touch or a pen is ignored. A hold also ends
 on `pointercancel`, on a press of the bound button (the release was missed), and when the core reports
 that the window lost the system's focus. That report comes from the window itself, not from the page's `blur`,

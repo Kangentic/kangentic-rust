@@ -9,7 +9,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_i18n::language;
 use kangentic_shared_content::board::prompts::apply_board_prompt_change;
 use kangentic_shared_types::*;
-use kangentic_ui_backlog::asking::{go_on, use_life};
+use kangentic_ui_common::asking::{go_on, use_life};
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
 use kangentic_ui_stores::window::Answer;
 use kangentic_ui_stores::{Shared, Subscription};

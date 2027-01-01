@@ -1,7 +1,7 @@
 //! What the toasts of the root have in common.
 
+use crate::app::account_toasts::ToastText;
 use kangentic_shared_types::Number;
-use kangentic_ui_hooks::account_toasts::ToastText;
 use kangentic_ui_hooks::ipc_error::as_sentence;
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;

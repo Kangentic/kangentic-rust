@@ -21,7 +21,6 @@ import { restartIdleKeepingRecap } from '../../../../../../src/main/ipc/helpers/
 import { McpConnectionWatch } from '../../../../../../src/main/ipc/helpers/mcp-connection-watch';
 import { translatePasteSubmitError } from '../../../../../../src/main/ipc/helpers/paste-error-message';
 import * as expired from '../../../../../../src/main/ipc/helpers/pending-conversation-expired';
-import { resolvePickerStartFolder } from '../../../../../../src/main/ipc/helpers/picker-start-folder';
 import { notifyProjectListChanged } from '../../../../../../src/main/ipc/helpers/project-list-changed';
 import { getProjectRepos, resolveProjectContext } from '../../../../../../src/main/ipc/helpers/project-repos';
 import { ensureLocalIgnores, KANGENTIC_FOLDER_GITIGNORE, removeLocalIgnores } from '../../../../../../src/main/ipc/helpers/project-setup';
@@ -275,11 +274,6 @@ const agentPaths = {
   inputs: [['/p/work', '/p/work/.kangentic/a.png'], ['/p/work', '/p/a.png'], ['/p', '/p'], ['C:\\p', 'D:\\a.png'], ['C:\\p', 'C:\\p\\x\\a.png'], ['C:\\p', 'c:\\q\\a.png'], ['\\\\server\\share', 'C:\\a']],
   call: pathForAgent,
 };
-const starts = {
-  inputs: [undefined, '', '~', '~/code', '~\\code', '~code', '/there', '/gone', '~/gone'].map((requested) => [requested, '/home/dev', ['/there', '/home/dev/code', '\\home\\dev\\code', '~code']] as const),
-  call: (requested: string | undefined, home: string, there: readonly string[]) => resolvePickerStartFolder(requested, home, (path) => there.includes(path)),
-};
-
 const reaped = (['stopped', 'failed', 'kept'] as const).flatMap((outcome) => (['worktree', 'project'] as const).map((place) => ({ taskId: `${outcome}-${place}`, outcome, place })));
 const code = (name: string, message: string, heldReason?: string) => [{ code: name, message, heldReason }];
 
@@ -316,8 +310,6 @@ export default {
   'capture-folder-linux': { ...captures, platform: 'linux' },
   'path-for-agent-windows': { ...agentPaths, platform: 'win32', inputs: agentPaths.inputs.slice(3) },
   'path-for-agent-linux': { ...agentPaths, platform: 'linux', inputs: agentPaths.inputs.slice(0, 3) },
-  'picker-start-windows': { ...starts, platform: 'win32' },
-  'picker-start-linux': { ...starts, platform: 'linux' },
   'left-in-worktree': { call: isLeftInWorktree, inputs: reaped.map((entry) => [entry]) },
   'reap-verdict': { call: (entries: typeof reaped) => [...reapVerdictOf(entries).tasksLeftRunningInWorktree], inputs: [[[]], [reaped], [reaped.slice(0, 2)], [[reaped[2], reaped[2]]]] },
   'paste-errors': {

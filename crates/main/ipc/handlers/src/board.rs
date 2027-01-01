@@ -7,6 +7,7 @@ use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::attachment_open::OpenableAttachment;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::board_prompts::{
@@ -18,7 +19,6 @@ use kangentic_db_repositories::{AUTOMATION_RUNS_LISTED, NewAttachment, SwimlaneP
 use kangentic_diagnostics::project_log::{ProjectLogTarget, run_with_project_log};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::language;
-use kangentic_ipc_helpers::attachment_open::OpenableAttachment;
 use kangentic_ipc_helpers::automation_run_again::AutomationsAgain;
 use kangentic_ipc_helpers::project_create::ProjectOverrides;
 use kangentic_ipc_helpers::project_repos::ProjectRepos;

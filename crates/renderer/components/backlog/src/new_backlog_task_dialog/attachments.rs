@@ -23,11 +23,11 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{File, Url};
 
-use crate::asking::{Show, ask, go_on, use_life};
 use crate::messages::{
     GetBacklogAttachmentDataUrl, ListBacklogAttachments, OpenBacklogAttachment,
     RemoveBacklogAttachment,
 };
+use kangentic_ui_common::asking::{Show, ask, go_on, use_life};
 
 /// The address a picture shows a file from. The browser forgets the file when this is dropped.
 struct ObjectUrl(String);

@@ -1,10 +1,8 @@
 //! The lines and dots beside a list of commits: `CommitGraphSvg.tsx`.
 
+use crate::commit_graph_layout::{CommitGraphEdge, CommitGraphLayout, CommitGraphNode};
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_hooks::commit_graph_layout::{
-    CommitGraphEdge, CommitGraphLayout, CommitGraphNode,
-};
 use kangentic_ui_stores::Shared;
 
 /// A dot is in the middle of the row of its commit, so the rows have this height too.

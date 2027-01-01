@@ -1,5 +1,11 @@
 //! The logins of each agent, their order and their usage: `AccountsTab.tsx`.
 
+pub mod account_cards;
+
+use crate::accounts_tab::account_cards::{
+    account_switching_cards, is_account_order_editable, is_own_login_removable,
+    partition_account_cards,
+};
 use dioxus::prelude::*;
 use kangentic_i18n::{ListForm, join_list, language, t};
 use kangentic_shared_domain::agent::account_display_name;
@@ -8,8 +14,8 @@ use kangentic_shared_types::{
     AgentAccountOrderMode, AgentAccountOverride, AgentAccountsCard, AgentAccountsCardKind,
     AppConfig, OrUnknown,
 };
-use kangentic_ui_backlog::asking::{ask, go_on};
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::asking::{ask, go_on};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuItem};
 use kangentic_ui_common::vendor_mark::AgentLogo;
@@ -38,10 +44,6 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_board::account_cards::{
-    account_switching_cards, is_account_order_editable, is_own_login_removable,
-    partition_account_cards,
-};
 use kangentic_ui_utils_board::agent_display_name::agent_display_name;
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
 use kangentic_window_api::messages::accounts::AddKeyFile;

@@ -2,15 +2,13 @@
 //
 // worktree-placement.tsx is not here. It uses Lingui's build-time macros, which this recorder's bundler
 // cannot expand, so its Rust test has the cases of tests/unit/worktree-placement.test.ts.
-import { electronAPI } from './page';
+import './page';
 import { callHook } from './terminal-state';
 import { i18n } from '@lingui/core';
 import { useConfigStore } from '../../../../../../src/renderer/stores/config-store';
-import { endsOwnCallTurn, resolveIdleToast } from '../../../../../../src/renderer/utils/idle-toast';
 import { motionReduced } from '../../../../../../src/renderer/utils/motion-reduced';
 import { nextProjectToOpen } from '../../../../../../src/renderer/utils/next-project';
 import { derivePanelSessions } from '../../../../../../src/renderer/utils/panel-sessions';
-import { resolveEffortDisplay, resolveModelDisplay } from '../../../../../../src/renderer/utils/pill-provenance';
 import { getProgressColor } from '../../../../../../src/renderer/utils/progress-color';
 import { PUSH_TO_TALK_ACTION_ID, pushToTalkMouseButtons, usePushToTalkCombo } from '../../../../../../src/renderer/utils/push-to-talk-buttons';
 import * as rateLimit from '../../../../../../src/renderer/utils/rate-limit-window';
@@ -18,8 +16,6 @@ import { prefersDarkText, readableTextOn } from '../../../../../../src/renderer/
 import { slideOffsets } from '../../../../../../src/renderer/utils/run-order-slide';
 import { sendToBacklogAsksFirst } from '../../../../../../src/renderer/utils/send-to-backlog-confirm';
 import { sessionToggleRowFor } from '../../../../../../src/renderer/utils/session-toggle';
-import { shellDisplayName } from '../../../../../../src/renderer/utils/shell-display-name';
-import { slugify } from '../../../../../../src/renderer/utils/slugify';
 import { offersAutomationsSwitch } from '../../../../../../src/renderer/utils/task-automations';
 import { SHORTCUT_TEMPLATE_VARS, resolveShortcutCommand } from '../../../../../../src/renderer/utils/template-vars';
 import { randomTexts, seeded } from './random';
@@ -30,24 +26,6 @@ const flip = () => below(2) === 1;
 /** Every way to pick one value from each list. */
 const everyWay = (...lists: readonly unknown[][]): unknown[][] =>
   lists.reduce<unknown[][]>((ways, list) => ways.flatMap((way) => list.map((value) => [...way, value])), [[]]);
-
-const activities = ['thinking', 'idle', 'permission'];
-const reasons = [
-  null,
-  { kind: 'turn-active' },
-  { kind: 'tool', pendingCount: 1, currentTool: null },
-  { kind: 'idle', since: 1 },
-  { kind: 'idle', since: 1, inOwnCall: true },
-  { kind: 'idle', since: 1, inOwnCall: false },
-  { kind: 'permission', since: 1 },
-  { kind: 'permission', since: 1, waitKind: 'question' },
-  { kind: 'permission', since: 1, waitKind: 'approval' },
-];
-const toastInput = (state: unknown, previousState: unknown, reason: unknown, taskTitle: unknown) => ({
-  state, previousState, reason, taskTitle, enabled: true, isCurrentProject: true, transient: false,
-  ownedByDetailSurface: false, sessionIdShort: 'abc12345', endsOwnCall: false, inRunningWorkflow: false,
-});
-const quiet = [{ enabled: false }, { isCurrentProject: false }, { transient: true }, { ownedByDetailSurface: true }, { endsOwnCall: true }, { inRunningWorkflow: true }];
 
 const rateWindow = () => ({
   id: pick(['5h', '7d', 'opus']), label: '5h session', iconKind: 'session', usedPercentage: below(101),
@@ -65,13 +43,6 @@ const accounts = [null, '', 'one', 'two', 'three'];
 
 const order = () => ['a', 'b', 'c', 'd', 'e', 'f'].filter(() => below(4) > 0).sort(() => below(3) - 1);
 
-const shells = [
-  null, '', 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'C:/Program Files/PowerShell/7/pwsh.exe', 'pwsh', 'CMD.EXE',
-  'C:\\Program Files\\Git\\bin\\bash.exe', '/bin/bash', 'bash', '/usr/bin/zsh', '/usr/bin/fish', '/usr/bin/nu', 'nu.exe', '/bin/dash', '/bin/ksh', '/bin/sh',
-  'wsl -d Ubuntu', 'WSL  -D  Ubuntu 24.04 ', 'wSl\t-d\tDebian', 'wsl -d', 'wsl -d ', 'wsl.exe -d Ubuntu', 'w l -d Ubuntu', 'wsl -x Ubuntu', 'wsl -d Two\nLines',
-  '/opt/elvish', 'C:\\shells\\', '.exe', 'a.exe.exe', 'xonsh.EXE', '/bin/Straße', '/bin/ÉCOLE',
-];
-
 const template = (): string => pick(['{{cwd}}', '{{branchName}}', '{{taskTitle}}', '{{projectPath}}', '{{ cwd }}', 'echo ', '"', ' && ', '{', '}}', '$&', 'é', '\n']);
 const value = (): string => pick(['a', '/home/dev/x', 'C:\\Users\\dev', '$', '$$', '$&', "$'", '$`', '$1', '$<x>', '`', '"', ';', '|', '{{taskTitle}}', '{{projectPath}}', ' ', '😀']);
 const values = (length: number) => times(below(length), value).join('');
@@ -83,16 +54,6 @@ function combo(hotkeyOverrides: Record<string, string> | null): string {
     return callHook(usePushToTalkCombo);
   } finally {
     useConfigStore.setState({ globalConfig: before });
-  }
-}
-
-function shellName(shellPath: string | null, onHost: boolean, platform: string): string {
-  const before = electronAPI.platform;
-  electronAPI.platform = platform;
-  try {
-    return shellDisplayName(shellPath, { onHost });
-  } finally {
-    electronAPI.platform = before;
   }
 }
 
@@ -109,18 +70,9 @@ function motion(hasClass: boolean, prefersReduced: boolean): boolean {
   }
 }
 
-const pills = [null, '', 'low', 'high'];
 const optional = [null, '', 'x'];
 
-export default {
-  'idle-toast': {
-    call: (input: unknown) => resolveIdleToast(input as Parameters<typeof resolveIdleToast>[0]),
-    inputs: [
-      ...everyWay(activities, [undefined, ...activities], reasons, [undefined, 'Fix <0/> {it}']).map(([state, previous, reason, title]) => toastInput(state, previous, reason, title)),
-      ...everyWay(['idle', 'permission'], quiet).map(([state, change]) => ({ ...toastInput(state, 'thinking', null, 'Fix it'), ...(change as object) })),
-    ].map((input) => [input]),
-  },
-  'ends-own-call-turn': { call: (reason: unknown) => endsOwnCallTurn(reason as never), inputs: reasons.map((reason) => [reason]) },
+const all = {
   'motion-reduced': { call: motion, inputs: everyWay([false, true], [false, true]) },
   'next-project': {
     call: (projects: unknown, gone: string | null) => nextProjectToOpen(projects as never, gone)?.id ?? null,
@@ -144,18 +96,6 @@ export default {
       remoteDetailTaskIds: ['t1', 't3'].filter(flip),
       mobileTerminalStreamedSessionIds: ['s4', 's2'].filter(flip),
     }]),
-  },
-  'pill-effort': {
-    call: (live: string | null, task: string | null, lane: string | null, project: string | null) => resolveEffortDisplay({
-      liveEffort: live, taskEffortOverride: task, swimlaneEffortOverride: lane, projectDefaultEffort: project,
-    }),
-    inputs: everyWay(pills, pills, pills, [null, 'medium']),
-  },
-  'pill-model': {
-    call: (live: string | null, task: string | null, lane: string | null, project: string | null, landed: boolean) => resolveModelDisplay({
-      liveModelName: live, telemetryLanded: landed, taskModelOverride: task, swimlaneModelOverride: lane, projectDefaultModel: project,
-    }),
-    inputs: [...everyWay(optional, optional, optional, [null, ''], [false, true]), [null, null, null, 'opus', false], [null, 'a', 'b', null, false], [null, null, 'b', 'opus', false]],
   },
   'progress-color': { call: getProgressColor, inputs: [-1, 0, 69.9, 70, 89.99, 90, 100, 250].map((percentage) => [percentage]) },
   'push-to-talk-buttons': {
@@ -209,8 +149,6 @@ export default {
     call: (kind: never, laneRole: string | null, archived_at: string | null) => sessionToggleRowFor(kind, laneRole, { archived_at }),
     inputs: everyWay(['none', 'preparing', 'initializing', 'queued', 'running', 'suspended', 'exited'], [null, 'todo', 'done'], [null, '2026-01-01T00:00:00.000Z']),
   },
-  'shell-display-name': { call: shellName, inputs: everyWay(shells, [false, true], ['win32', 'linux']) },
-  slugify: { call: slugify, inputs: [['Fix the login button on Safari'], [''], ['ÀÉ!'], ['a'.repeat(40)], ['exactly eighteen c'], ['  Trim -- me  '], [`${'a'.repeat(17)} b`]] },
   'offers-automations-switch': { call: (automations_disabled: boolean, open: boolean) => offersAutomationsSwitch({ automations_disabled }, open), inputs: everyWay([false, true], [false, true]) },
   'template-variables': {
     call: () => SHORTCUT_TEMPLATE_VARS.map(({ name, chip, description, availability }) => ({ name, chip, description: i18n._(description), hasAvailability: availability !== undefined })),
@@ -221,3 +159,11 @@ export default {
     inputs: randomTexts(53, 300, 7, template).map((text) => [text, { cwd: values(5), branchName: values(5), taskTitle: values(5), projectPath: values(5) }]),
   },
 };
+
+// These belong to other crates. Their inputs come from the one row of random numbers above, so they are made here
+// and the recorders of those crates take them by name.
+const { 'next-project': nextProject, 'readable-text': readableText, 'run-order-slide': runOrderSlide, ...own } = all;
+export const nextProjectEntry = { 'next-project': nextProject };
+export const readableTextEntry = { 'readable-text': readableText };
+export const runOrderSlideEntry = { 'run-order-slide': runOrderSlide };
+export default own;

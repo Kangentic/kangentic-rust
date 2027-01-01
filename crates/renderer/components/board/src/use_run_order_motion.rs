@@ -4,11 +4,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::run_order_slide::slide_offsets;
 use dioxus::prelude::*;
 use kangentic_ui_common::page;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_utils_board::board_drop_preview::CARD_GAP_PX;
-use kangentic_ui_utils_text::run_order_slide::slide_offsets;
 use serde_json::json;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};

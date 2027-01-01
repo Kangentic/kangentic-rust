@@ -31,10 +31,10 @@ use kangentic_ui_utils_text::page_back_registry::PageBacks;
 use serde_json::{Map, Value, json};
 
 use crate::check;
+use crate::drawing::draw_twice;
 use crate::fake_page::{FakeElement, FakePage};
 use crate::keys::{Pane, set_global_config, shortcuts};
 use crate::play::{FakeWindow, maybe_text, play, read};
-use crate::reactive::draw_twice;
 
 /// The page of the scenes in `fixtures/components/dictation.ts`.
 fn page() -> Value {

@@ -1,12 +1,14 @@
 //! The window's one answer to "did the Tab key move the focus here?".
 
+pub mod focus_origin;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::tab_focus::focus_origin::TabFocus;
 use dioxus::prelude::*;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
-use kangentic_ui_utils_text::tab_focus::TabFocus;
 use wasm_bindgen::JsCast;
 
 use crate::page::{self, Listener, Timeout};

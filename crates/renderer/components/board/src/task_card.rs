@@ -32,7 +32,6 @@ use serde_json::{Map, json};
 
 use crate::archived_task_context_menu::ArchivedTaskContextMenu;
 use crate::board_page::{BoardPage, IPC_ERROR_TEXTS, lane_role, use_board_page};
-use crate::context_menu_placement::Pointer;
 use crate::delete_task_dialog::DeleteTaskDialog;
 use crate::open::CompletedTab;
 use crate::send_to_backlog_dialog::SendToBacklogDialog;
@@ -43,6 +42,7 @@ use crate::task_card_view::{
 use crate::task_context_menu::{MenuSessionToggle, TaskContextMenu};
 use crate::workflow_menu_items::OpenWorkflowMenuItem;
 use crate::workflow_task_card_body::WorkflowTaskCardBody;
+use kangentic_ui_common::context_menu_placement::Pointer;
 
 /// The role of the column a task is in, as the board has it now.
 fn lane_role_now(page: &BoardPage, task: &Task) -> Option<SwimlaneRole> {

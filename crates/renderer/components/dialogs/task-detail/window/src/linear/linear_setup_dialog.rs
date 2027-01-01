@@ -5,13 +5,13 @@ use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::LinearSetApiKeyInput;
-use kangentic_ui_backlog::asking::{Host, Show, ask, ask_or_report, go_on, use_life};
 use kangentic_ui_backlog::connect::connect_parts::ConnectWaiting;
 use kangentic_ui_backlog::connect::use_browser_sign_in::{
     BrowserSignInAnswer, BrowserSignInOutcome, BrowserSignInProvider, use_browser_sign_in,
 };
 use kangentic_ui_backlog::import_providers::ProviderSetupDialogProps;
 use kangentic_ui_backlog::rich::with_bright_words;
+use kangentic_ui_common::asking::{Host, Show, ask, ask_or_report, go_on, use_life};
 use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogSaveAction};
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::outside::use_outside;

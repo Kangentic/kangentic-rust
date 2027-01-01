@@ -4,6 +4,9 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
+use crate::hooks::use_terminal::terminal_link_handler::TerminalLinkHandler;
+use crate::hooks::use_terminal::terminal_repaint_wait::TerminalRepaintWait;
+use crate::hooks::use_terminal::write_batcher::WriteBatcher;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pty::{RoundTripInput, is_single_keystroke, is_single_mouse_report};
 use kangentic_shared_types::Number;
@@ -16,7 +19,6 @@ use kangentic_ui_utils_text::terminal_clipboard::{
     copy_selection_to_clipboard,
 };
 use kangentic_ui_utils_text::terminal_font::AppliedTerminalFont;
-use kangentic_ui_utils_text::terminal_link_handler::TerminalLinkHandler;
 use kangentic_ui_utils_text::terminal_links::link_gesture::{
     TerminalLinkGesture, held_press_after_report, is_button_report,
 };
@@ -24,11 +26,9 @@ use kangentic_ui_utils_text::terminal_links::link_targets::{
     TerminalLinkTargets, read_link_click_target,
 };
 use kangentic_ui_utils_text::terminal_links::register_terminal_links::link_opens_on;
-use kangentic_ui_utils_text::terminal_repaint_wait::TerminalRepaintWait;
 use kangentic_ui_utils_text::terminal_webgl::{
     AttachWebglOptions, DEFAULT_RETRY_DELAYS_MS, WEBGL_ATTACH_BUDGET,
 };
-use kangentic_ui_utils_text::write_batcher::WriteBatcher;
 use kangentic_window_api::messages::sessions::ResetTerminal;
 use kangentic_window_api::messages::shell::OpenExternal;
 use serde_json::json;

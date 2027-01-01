@@ -4,12 +4,12 @@ use std::future::ready;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::attachment_open::OpenableAttachment;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::board_prompts::RawPromptEntries;
 use kangentic_config::config::Values as FileValues;
 use kangentic_core_link::Request;
-use kangentic_ipc_helpers::attachment_open::OpenableAttachment;
 use kangentic_ipc_helpers::project_create::ProjectOverrides;
 use kangentic_ipc_helpers::task_write_announce::{SenderPage, TaskWriteAnnouncer};
 use kangentic_shared_types::{

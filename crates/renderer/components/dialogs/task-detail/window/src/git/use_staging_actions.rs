@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_types::{GitDiscardFileInput, GitStageFilesInput, GitStageFilesInputPaths};
-use kangentic_ui_backlog::asking::use_life;
+use kangentic_ui_common::asking::use_life;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::{Live, use_live};

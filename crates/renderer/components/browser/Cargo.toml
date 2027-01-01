@@ -30,6 +30,7 @@ sources = [
     "src/renderer/components/browser/useBrowserUrl.ts",
     "src/renderer/components/browser/useDrawingOverlay.ts",
     "src/renderer/components/browser/webview-types.ts",
+    "src/renderer/utils/agent-input-focus-guard.ts",
 ]
 
 [lints]

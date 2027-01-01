@@ -421,7 +421,7 @@ async function sink({ page: data, kind, guestAnchor, steps }: SinkCase) {
   }));
 }
 
-export default {
+const all = {
   'dictation-target': {
     call: (scene: Scene, active: string | null, lastFocused: string, isPopOut: boolean) => {
       Object.assign(globalThis, { location: { hash: '' } });
@@ -453,17 +453,15 @@ export default {
   'arrival-focus-times': constant([arrival.ARRIVAL_CLAIM_TTL_MS, arrival.ARRIVAL_BURST_MS]),
   'top-board-terminal': { call: topTerminal, inputs: each(topCases) },
 
-  'arm-focus-guard': {
-    call: guard.shouldArmFocusGuard,
-    inputs: each([0, 1].flatMap((has) => [0, 1].flatMap((body) => [0, 1].flatMap((inside) => [0, 1].map((text) => ({ hasActiveElement: !!has, activeIsBody: !!body, activeInsidePane: !!inside, activeIsTextTarget: !!text })))))),
-  },
-  'restore-stolen-focus': {
-    call: guard.shouldRestoreStolenFocus,
-    inputs: each([0, 1].flatMap((connected) => [0, 1].flatMap((target) => [0, 1].flatMap((guest) => [0, 1].map((inside) => ({ restoreTargetConnected: !!connected, activeIsRestoreTarget: !!target, activeIsGuest: !!guest, activeInsidePane: !!inside })))))),
-  },
   'agent-input-focus-guard': {
     call: guardInPane,
     inputs: many(250, (): [FakePage, boolean, GuardStep[]] => [drivenPage(pick(places)), next(8) > 0, [...drive(), ...drive()]]).concat([[drivenPage('editor'), true, editorDrive]]),
   },
-  'agent-input-guard-tail': constant(guard.AGENT_INPUT_GUARD_TAIL_MS),
 };
+
+// Their inputs come from the seed above, so they stay here. Their tests are in the crates that gather them: the
+// Browser pane and the app.
+const { 'agent-input-focus-guard': agentInputFocusGuard, 'top-board-terminal': topBoardTerminal, ...own } = all;
+export const agentInputFocusGuardEntry = { 'agent-input-focus-guard': agentInputFocusGuard };
+export const topBoardTerminalEntry = { 'top-board-terminal': topBoardTerminal };
+export default own;

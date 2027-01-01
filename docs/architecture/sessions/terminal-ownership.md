@@ -10,7 +10,7 @@ sources:
   - resource: crates/renderer/utils/text/src/terminal_force_collapse.rs
   - resource: crates/renderer/utils/board/src/focused_sessions.rs
   - resource: crates/renderer/utils/text/src/terminal_clipboard.rs
-  - resource: crates/renderer/utils/text/src/terminal_link_handler.rs
+  - resource: crates/renderer/app/src/hooks/use_terminal/terminal_link_handler.rs
   - resource: crates/renderer/utils/text/src/terminal_links/buffer_line_text.rs
   - resource: crates/renderer/utils/text/src/terminal_links/link_gesture.rs
   - resource: crates/renderer/utils/text/src/terminal_links/link_path_cache.rs

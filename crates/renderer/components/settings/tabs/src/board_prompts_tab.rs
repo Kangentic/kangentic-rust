@@ -19,7 +19,7 @@ use kangentic_shared_types::{
     BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, BoardPromptInput,
     BoardPromptScope, Number, PromptStarterId,
 };
-use kangentic_ui_backlog::asking::go_on;
+use kangentic_ui_common::asking::go_on;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::overlay_popover::OverlayPopover;

@@ -35,6 +35,7 @@ sources = [
     "src/renderer/stores/usage-dashboard-store.ts",
     "src/renderer/stores/workflow-store.ts",
     "src/renderer/stores/workflows-page-store.ts",
+    "src/renderer/utils/next-project.ts",
 ]
 open = []
 

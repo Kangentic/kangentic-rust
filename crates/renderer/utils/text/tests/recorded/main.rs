@@ -6,7 +6,6 @@
 )]
 
 mod icons;
-mod markdown_editing;
 mod markdown_repo_link;
 mod page;
 mod samples;

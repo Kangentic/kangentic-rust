@@ -2,7 +2,7 @@
 import { electronAPI, settle, withClock } from './page';
 import * as React from 'react';
 import { beginBoardDrag, endBoardDrag, resetCoalescerForHmr } from '../../../../../../src/renderer/lib/session-update-coalescer';
-import { createIncomingWriteQueue, writeChunkedToTerminal } from '../../../../../../src/renderer/utils/incoming-write-queue';
+import { createIncomingWriteQueue } from '../../../../../../src/renderer/utils/incoming-write-queue';
 import { isTerminalParked, onTerminalReveal, syncParkedTerminals } from '../../../../../../src/renderer/utils/parked-terminals';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../../../src/renderer/utils/renderer-failure';
 import { registerTerminalFind, setTerminalFindOpen, useTerminalFindControl } from '../../../../../../src/renderer/utils/terminal-find-registry';
@@ -312,20 +312,6 @@ async function driveQueue(chunkSize: number, steps: QueueStep[]) {
   }
   return results;
 }
-function driveReplay(data: string, chunkSize: number, asksBeforeAbort: number | null) {
-  const log: string[] = [];
-  const written: (() => void)[] = [];
-  let asks = 0;
-  writeChunkedToTerminal(
-    { write: (slice: string, done: () => void) => { log.push(`write ${slice}`); written.push(done); } } as never,
-    data,
-    () => { log.push('done'); },
-    chunkSize,
-    () => { asks += 1; return asksBeforeAbort !== null && asks > asksBeforeAbort; },
-  );
-  while (written.length > 0) written.shift()?.();
-  return log;
-}
 
 type FontStep = [needsLoad: boolean, load: 'loads' | 'fails', cancel: boolean];
 async function driveFontApply([needsLoad, load, cancel]: FontStep) {
@@ -417,7 +403,7 @@ const webglScripts: [number, number[] | null, WebglStep[]][] = [
   [2, [100], [['attach', 'a'], ['attach', 'a'], ['detach', 0], ['lose', 1], ['wait', 100], ['font', 'a'], ['detach', 1]]],
 ];
 
-export default {
+const all = {
   'terminal-init-queue': {
     call: driveInitQueue,
     inputs: [...initScripts, ...scripts<InitStep>(150, 26, ({ below, pick }) => {
@@ -513,10 +499,6 @@ export default {
       return [pick(['terminal', 'drop', 'hold'] as const), below(3) === 0];
     }).map((steps, index) => [2 + (index % 5), steps.map((step): QueueStep => (step[0] === 'terminal' ? ['terminal', !step[1]] : step))]),
   },
-  'write-chunked': {
-    call: driveReplay,
-    inputs: ['', 'abc', 'abcd', 'abcde', 'ab\u{1f680}\u{1f680}c\u{1f680}', 'x'.repeat(20)].flatMap((data) => [2, 3, 4].flatMap((size) => [null, 0, 1, 2, 3].map((asks) => [data, size, asks]))),
-  },
   'font-apply': {
     call: (needsLoad: boolean, load: 'loads' | 'fails', cancel: boolean) => driveFontApply([needsLoad, load, cancel]),
     inputs: [true, false].flatMap((needsLoad) => ['loads', 'fails'].flatMap((load) => [true, false].map((cancel) => [needsLoad, load, cancel]))),
@@ -526,3 +508,9 @@ export default {
     inputs: [...webglScripts, ...scripts(250, 26, webglStep).map((steps, index) => [1 + (index % 3), [100, 200], steps])],
   },
 };
+
+// These belong to the crate `app`. Their inputs come from the one row of random numbers above, so they are made here
+// and its recorder takes them by name.
+const { 'terminal-repaint-wait': repaintWait, 'write-batcher': writeBatcher, 'incoming-write-queue': incomingWriteQueue, ...own } = all;
+export const terminalOutputEntries = { 'terminal-repaint-wait': repaintWait, 'write-batcher': writeBatcher, 'incoming-write-queue': incomingWriteQueue };
+export default own;

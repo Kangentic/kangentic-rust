@@ -13,6 +13,7 @@ mod artifacts;
 mod board;
 mod fake_window;
 mod graph;
+mod next_project;
 mod pages;
 mod play;
 mod project_cache;

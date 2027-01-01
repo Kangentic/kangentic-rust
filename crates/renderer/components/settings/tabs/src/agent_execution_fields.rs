@@ -7,8 +7,8 @@ use kangentic_shared_types::{
     AgentProjectExecutionMode, AgentRemoteExecutionInfoAuthKind, AppConfig, OrUnknown,
     RemoteServerStatus, SecretValue,
 };
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::optional_tag::OptionalTag;
 use kangentic_ui_common::segmented_control::SegmentedControlOption;
 use kangentic_ui_kit::icon::{CHECK, CIRCLE_EXCLAMATION_POINT, LOADER_CIRCLE, SIGNAL};

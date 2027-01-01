@@ -21,4 +21,5 @@ pub mod stats_filter_row;
 pub mod stats_metric_toggle;
 pub mod stats_page;
 pub mod stats_scope_picker;
+pub mod use_live_usage_aggregate;
 pub mod use_stats_data;

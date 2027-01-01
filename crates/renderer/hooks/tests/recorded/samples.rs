@@ -1,11 +1,15 @@
 //! Whole records from the few fields a recording gives.
 
-use kangentic_shared_types::{BacklogTask, Session, Swimlane, Task};
+use kangentic_shared_types::{BacklogTask, Session, Task};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 /// `nulls` are the fields that have to be there and may be null.
-fn filled<Record: DeserializeOwned>(mut record: Value, nulls: &[&str], fields: &Value) -> Record {
+pub fn filled<Record: DeserializeOwned>(
+    mut record: Value,
+    nulls: &[&str],
+    fields: &Value,
+) -> Record {
     for name in nulls {
         record[name] = Value::Null;
     }
@@ -93,38 +97,4 @@ pub fn session(fields: &Value) -> Session {
         "cwd": "/", "startedAt": "", "exitCode": null, "resuming": false,
     });
     filled(whole, &["agentSessionId"], fields)
-}
-
-pub fn swimlane(fields: &Value) -> Swimlane {
-    let whole = json!({
-        "id": "a", "name": "", "position": 0, "color": "", "is_archived": false, "is_ghost": false,
-        "auto_spawn": false, "auto_command_mode": "", "first_message_enabled": false, "plan_approval": "",
-        "handoff_context": false, "session_target": "", "session_spawn_strategy": "", "created_at": "",
-    });
-    let nulls = [
-        "description",
-        "role",
-        "icon",
-        "permission_mode",
-        "auto_command",
-        "first_message",
-        "first_message_filter",
-        "first_message_condition",
-        "plan_exit_target_id",
-        "agent_override",
-        "model_override",
-        "effort_override",
-        "max_agents",
-    ];
-    filled(whole, &nulls, fields)
-}
-
-/// A workflow that nothing reads, for a record that has to have one.
-pub fn workflow() -> Value {
-    json!({
-        "id": "w", "title": "", "brief": null, "source_task_id": null, "state": "running", "draft": null,
-        "color_slot": 0, "revision": 0, "created_at": "", "started_at": null, "finished_at": null,
-        "paused_at": null, "reopened_tasks": null, "agent_name": null, "agent_session_id": null,
-        "agent_cwd": null, "agent_cli_target": null, "agent_read_project_ids": [], "plan_approval": null,
-    })
 }

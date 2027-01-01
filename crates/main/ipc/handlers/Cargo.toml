@@ -26,6 +26,7 @@ sources = [
     "src/main/ipc/handlers/task-detail-ownership.ts",
     "src/main/ipc/handlers/task-runtime-override.ts",
     "src/main/ipc/handlers/transient-sessions.ts",
+    "src/main/ipc/helpers/attachment-open.ts",
     "src/main/ipc/ipc-context.ts",
     "src/main/ipc/register-all.ts",
     "src/main/ipc/send-to-renderer.ts",

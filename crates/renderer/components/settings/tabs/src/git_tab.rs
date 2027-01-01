@@ -5,7 +5,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::AppConfig;
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_dialogs::branch_picker::{BranchPicker, BranchPickerVariant};
 use kangentic_ui_kit::icon::{CIRCLE_STOP, GIT_BRANCH, GIT_FORK, GIT_PULL_REQUEST};
 use kangentic_ui_kit::link::Core;

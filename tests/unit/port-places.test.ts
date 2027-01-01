@@ -23,6 +23,11 @@ describe('the place of a crate', () => {
     expect(misplaced(crates, originals, { exceptions: { 'deep src/main/git': 'why', 'deep src/main/notes/c.ts': 'why' }, wide: {} })).toEqual([]);
   });
 
+  it('allows what comes from a folder that is named for no subject', () => {
+    const helper = 'src/renderer/utils/lanes.ts';
+    expect(misplaced([crate('board', 'crates/renderer/components/board', ['src/renderer/components/board/e.tsx', helper])], [...originals, helper], none)).toEqual([]);
+  });
+
   it('refuses a place that would allow everything', () => {
     const crates = [crate('start', 'crates/main/start', ['src/main/index.ts'])];
     expect(misplaced(crates, originals, none)[0]).toContain('says no more than src/main');

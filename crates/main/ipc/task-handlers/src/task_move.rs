@@ -9,6 +9,7 @@ mod commit;
 mod ends;
 mod in_app;
 mod live;
+pub mod move_ends_agent;
 pub mod outside;
 pub mod parts_in_app;
 mod start;

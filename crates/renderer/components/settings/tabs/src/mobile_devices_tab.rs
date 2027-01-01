@@ -15,7 +15,7 @@ use kangentic_shared_types::{
     MobileCapabilityVerb, MobileDeviceConnectionState, MobilePairedDevice,
     MobilePairingEndedPayloadKind, OrUnknown, RemoteServerStatus,
 };
-use kangentic_ui_backlog::asking::{Host, Show as _, ask, go_on, use_life};
+use kangentic_ui_common::asking::{Host, Show as _, ask, go_on, use_life};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::external_link_button::ExternalLinkButton;
 use kangentic_ui_common::page::{self, Timeout};

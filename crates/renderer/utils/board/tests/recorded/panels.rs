@@ -6,7 +6,6 @@ use kangentic_ui_utils_board::command_terminal_panel::*;
 use kangentic_ui_utils_board::diff_scroll_memory::*;
 use kangentic_ui_utils_board::dnd_accessibility::*;
 use kangentic_ui_utils_board::folding_edge_drag::*;
-use kangentic_ui_utils_board::gpu_notice::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -120,13 +119,6 @@ fn diff_scroll() {
 fn folding_edge() {
     check("resolve-folding-edge-drag", |case| {
         resolve_folding_edge_drag(case.argument(0))
-    });
-}
-
-#[test]
-fn gpu_notice() {
-    check("resolve-gpu-notice", |case| {
-        resolve_gpu_notice(case.argument::<Option<_>>(0).as_ref())
     });
 }
 

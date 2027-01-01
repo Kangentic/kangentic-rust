@@ -6,6 +6,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 
+use crate::hooks::use_terminal::incoming_write_queue::OutputTerminal;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::TerminalCursorStyle;
 use kangentic_terminal_view::draw::color::Color;
@@ -26,7 +27,6 @@ use kangentic_ui_utils_board::terminal_capture_registry::{
 };
 use kangentic_ui_utils_board::terminal_grid_registry::{MountedTerminal, ScrollRegion};
 use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
-use kangentic_ui_utils_text::incoming_write_queue::OutputTerminal;
 use kangentic_ui_utils_text::terminal_clipboard::{ClipboardTerminal, TerminalKeyEvent};
 use kangentic_ui_utils_text::terminal_find::{
     FindDecorations, FindDirection, FindResults, TerminalSearch,

@@ -6,6 +6,7 @@ pub mod completed_changes_tab;
 pub mod completed_conversation_tab;
 pub mod completed_header_strip;
 pub mod completed_task_view;
+pub mod readable_text;
 pub mod report_parts;
 pub mod route_timeline;
 pub mod route_timeline_layout;

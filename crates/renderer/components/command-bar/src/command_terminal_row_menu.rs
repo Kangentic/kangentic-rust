@@ -1,7 +1,7 @@
 //! The menu of a right click on a terminal in the rail.
 
 use dioxus::prelude::*;
-use kangentic_ui_board::context_menu_placement::Pointer;
+use kangentic_ui_common::context_menu_placement::Pointer;
 
 use crate::command_terminal_context_menu::CommandTerminalContextMenu;
 use crate::command_terminal_menu_items::{CommandTerminalMenuActions, CommandTerminalMenuItems};

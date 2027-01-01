@@ -2,6 +2,7 @@
 
 mod conversation_window;
 mod footprint_resizer;
+pub mod pane_focus;
 mod snap_preview;
 mod task_detail_window;
 pub mod task_panels;

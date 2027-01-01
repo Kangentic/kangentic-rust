@@ -4,6 +4,7 @@ mod bridges;
 mod gate;
 mod gestures;
 mod markup;
+mod pane_focus;
 #[path = "../../../components/common/tests/pieces/mod.rs"]
 mod pieces;
 mod places;

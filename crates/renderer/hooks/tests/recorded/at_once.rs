@@ -1,6 +1,6 @@
 //! What is asked or loaded at once here and after a wait in 0.74.0: a search while somebody types, and the board
-//! after an agent changed it. No recording can show it. What stays the same is in the recordings `mentions` and
-//! `agent-pushes`, which are played while something earlier still runs.
+//! after an agent changed it. No recording can show it. What stays the same is in the recordings `mentions` here
+//! and `agent-pushes` of `ui-app`, which are played while something earlier still runs.
 
 use std::cell::RefCell;
 use std::rc::Rc;

@@ -12,9 +12,9 @@ use kangentic_shared_domain::command_terminal::{
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ActivityReason, ActivityState, CommandTerminalHistoryEntry};
 use kangentic_ui_board::agent_wait::agent_activity_mark;
-use kangentic_ui_board::context_menu_placement::Pointer as MenuPosition;
 use kangentic_ui_board::task_card_view::{BrowserAliveGlobe, BrowserHost};
 use kangentic_ui_common::activity_mark::ActivityMark;
+use kangentic_ui_common::context_menu_placement::Pointer as MenuPosition;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::kebab_menu::{KebabMenuDivider, KebabMenuItem};
 use kangentic_ui_common::marks::ActivityMarkName;

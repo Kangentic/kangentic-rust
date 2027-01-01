@@ -11,7 +11,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     MAX_DEVICE_NAME_LENGTH, MobileAccessLevel, MobileCapabilityVerb, MobilePairedDevice, OrUnknown,
 };
-use kangentic_ui_backlog::asking::{Host, Show as _, go_on};
+use kangentic_ui_common::asking::{Host, Show as _, go_on};
 use kangentic_ui_common::dialogs::base_dialog::{
     BaseDialog, DialogFooterActions, DialogSaveAction,
 };

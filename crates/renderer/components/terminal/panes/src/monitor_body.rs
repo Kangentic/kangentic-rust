@@ -14,7 +14,7 @@ use kangentic_shared_types::{
     MonitorGroupBy, MonitorLayout, MonitorSessionRow, MonitorSort, MonitorView, OrUnknown,
 };
 use kangentic_ui_board::card_message_trail::trail_mode_for;
-use kangentic_ui_board::context_menu_placement::Pointer;
+use kangentic_ui_common::context_menu_placement::Pointer;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{

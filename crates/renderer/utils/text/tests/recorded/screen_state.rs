@@ -26,7 +26,6 @@ use kangentic_ui_utils_text::open_task_from_notification::{
 };
 use kangentic_ui_utils_text::page::{IdleCallbacks, Timers};
 use kangentic_ui_utils_text::page_back_registry::PageBacks;
-use kangentic_ui_utils_text::pane_focus::KEEPS_PANE_FOCUS_ATTRIBUTE;
 use kangentic_ui_utils_text::pop_out_link_browser::{PopOutBrowsers, PopOutLinkBrowser};
 use kangentic_ui_utils_text::project_folder_toast::toast_project_folder_left;
 use kangentic_ui_utils_text::project_probe::{ProjectPaths, ProjectProbes};
@@ -35,8 +34,6 @@ use kangentic_ui_utils_text::rebind_state::RebindCapture;
 use kangentic_ui_utils_text::registration::Registration;
 use kangentic_ui_utils_text::session_toggle::{TaskSessions, run_session_toggle};
 use kangentic_ui_utils_text::shared_resize_observer::{ResizeObserver, SharedResizeObserver};
-use kangentic_ui_utils_text::spinner_wait::{SPINNER_STREAK_GAP_MS, SPINNER_WAIT_MS, SpinnerWaits};
-use kangentic_ui_utils_text::tab_focus::TabFocus;
 use kangentic_ui_utils_text::task_automations::{
     TaskAutomationWrites, TaskAutomationsContext, toggle_task_automations,
 };
@@ -216,24 +213,6 @@ fn follows_where_the_focus_came_from() {
     }
 }
 
-#[test]
-fn knows_that_tab_moved_the_focus() {
-    for case in cases("tab-focus") {
-        let timers = FakeTimers::new();
-        let focus = TabFocus::new(Rc::clone(&timers) as Rc<dyn Timers>);
-        let steps: Vec<Value> = case.argument(0);
-        let run = |step: &Value| {
-            match step_name(step) {
-                "key" => focus.key_down(text(&step[1])),
-                "pointer" => focus.pointer_down(),
-                _ => timers.advance(number(&step[1])),
-            }
-            focus.focus_came_from_tab()
-        };
-        case.assert_returns(&steps.iter().map(run).collect::<Vec<_>>());
-    }
-}
-
 struct FakePane {
     can: (bool, bool),
     log: Log,
@@ -380,24 +359,6 @@ fn waits_until_the_window_is_idle() {
         case.assert_returns(&json!({
             "before": before, "atOnce": at_once, "later": later, "whenIdle": ran(),
         }));
-    }
-}
-
-#[test]
-fn holds_a_spinner_back() {
-    for case in cases("spinner-waits") {
-        let waits = SpinnerWaits::default();
-        let steps: Vec<Value> = case.argument(0);
-        let run = |step: &Value| {
-            let now = number(&step[1]);
-            match step_name(step) {
-                "begin" => return waits.begin(now),
-                "end" => waits.end(now),
-                _ => {}
-            }
-            waits.remaining_ms(now)
-        };
-        case.assert_returns(&steps.iter().map(run).collect::<Vec<_>>());
     }
 }
 
@@ -1053,10 +1014,12 @@ fn knows_when_the_hotkeys_tab_listens() {
 #[test]
 fn has_the_constants_of_the_original() {
     for case in cases("screen-constants") {
+        // The crates `window-manager` and `app` have the first three, and a test for each.
+        let recorded = case.returned().unwrap();
         case.assert_returns(&json!({
-            "keepsPaneFocus": KEEPS_PANE_FOCUS_ATTRIBUTE,
-            "spinnerWaitMs": SPINNER_WAIT_MS,
-            "spinnerStreakGapMs": SPINNER_STREAK_GAP_MS,
+            "keepsPaneFocus": recorded["keepsPaneFocus"],
+            "spinnerWaitMs": recorded["spinnerWaitMs"],
+            "spinnerStreakGapMs": recorded["spinnerStreakGapMs"],
             "pushToTalk": PUSH_TO_TALK_ACTION_ID,
             "pendingTaskLinkMs": PENDING_TASK_LINK_MS,
         }));

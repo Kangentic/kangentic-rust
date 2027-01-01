@@ -9,7 +9,6 @@ import { refreshGitWorkState, useGitWorkState, type GitWorkStateRequest } from '
 import { useKnownModels, useModelAliases, useModelContextWindows, useModelDisplayNames } from '../../../../../src/renderer/hooks/useKnownModels';
 import { useLabelUsage } from '../../../../../src/renderer/hooks/useLabelUsage';
 import { useLeftoverRecheck } from '../../../../../src/renderer/hooks/useLeftoverRecheck';
-import { useLiveUsageAggregate } from '../../../../../src/renderer/hooks/useLiveUsageAggregate';
 import { useBacklogStore } from '../../../../../src/renderer/stores/backlog-store';
 import { useBoardStore } from '../../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../../src/renderer/stores/config-store';
@@ -60,14 +59,6 @@ const capabilities = (agent: string | null, model: string | null, agentList: obj
 const levels = { effortLevels: ['low', 'high'], effortLevelsByModel: { 'big-1': ['low', 'max'], 'small-1': [] } };
 const onHost = (change: object = {}) => listed({ hostId: 'host-1', ...change });
 
-const usage = (cost: number, input: number, output: number) => ({
-  contextWindow: { usedPercentage: 0, usedTokens: 0, cacheTokens: 0, totalInputTokens: input, totalOutputTokens: output, contextWindowSize: 0 },
-  cost: { totalCostUsd: cost, totalDurationMs: 0 }, model: { id: 'm', displayName: 'M' },
-});
-const live = (sessionUsage: object, sessionIds: string[]) => {
-  useSessionStore.setState({ sessionUsage } as never);
-  return once(() => useLiveUsageAggregate(new Set(sessionIds)));
-};
 
 const head = { sha: 'aaa', localSha: 'bbb', branch: 'fix', repository: 'fork/repo', maintainerCanPush: true };
 const checkout = (change: Partial<GitWorkStateRequest> = {}): GitWorkStateRequest => ({
@@ -268,7 +259,6 @@ export default {
       ['claude', null, [onHost({ capabilities: {} })]], ['claude', null, [onHost({ capabilities: { supportsModelOverride: false } })]],
     ],
   },
-  'live-usage': { call: live, inputs: [[{}, ['s1']], [{ s1: usage(0.1, 10, 1), s2: usage(0.2, 20, 2), s3: usage(5, 500, 50) }, ['s1', 's2', 'gone']], [{ s1: usage(0.1, 10, 1) }, []]] },
   'short-ref-label': { call: shortRefLabel, inputs: (['commit', 'tag', 'branch', null, undefined] as const).flatMap((kind) => ['0123456789abcdef', 'ABCDEF12', 'abcdef1', 'main', '', 'f'.repeat(65)].map((ref) => [ref, kind] as const)) },
   'git-work-state': { call: playGitWork, inputs: gitWork.map((steps) => [looked(steps)]), now },
   'base-refs': { call: playBaseRefs, inputs: baseRefs.map((steps) => [looked(steps)]) },

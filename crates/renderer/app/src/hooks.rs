@@ -1,5 +1,6 @@
 //! `src/renderer/hooks/`, one module for each file.
 
+pub mod use_agent_driven_invalidation;
 pub mod use_now;
 pub mod use_onboarding_progress;
 pub mod use_popover_position;

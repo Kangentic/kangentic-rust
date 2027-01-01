@@ -27,7 +27,7 @@ sources:
   - resource: crates/main/ipc/handlers/src/accounts.rs
   - resource: crates/renderer/components/settings/tabs/src/accounts_tab.rs
   - resource: crates/renderer/stores/app/src/accounts.rs
-  - resource: crates/renderer/utils/board/src/account_cards.rs
+  - resource: crates/renderer/components/settings/tabs/src/accounts_tab/account_cards.rs
 ---
 # Agent accounts
 
@@ -1182,7 +1182,7 @@ project's folder, which the log mirror prefers over the open project's).
 
 ## The tab
 
-Settings > Accounts lays out its agents with the pure helpers in `crates/renderer/utils/board/src/account_cards.rs`. An agent
+Settings > Accounts lays out its agents with the pure helpers in `crates/renderer/components/settings/tabs/src/accounts_tab/account_cards.rs`. An agent
 gets a card of its own when it has two accounts, reports usage, has a variable that outranks its
 accounts, or runs in WSL. Every other installed agent is one line on the More agents card, whose
 one Add account opens a menu of those agents. The Account switching card holds Order and the

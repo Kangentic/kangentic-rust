@@ -14,13 +14,11 @@ import * as initQueue from '../../../../../../src/renderer/utils/terminal-init-q
 import * as layout from '../../../../../../src/renderer/utils/terminal-layout-transition';
 import { swallowXtversionQuery, TERMINAL_VT_EXTENSIONS } from '../../../../../../src/renderer/utils/terminal-query-replies';
 import * as repaint from '../../../../../../src/renderer/utils/terminal-repaint-wait';
-import { computeOccludedWindowIds, planTerminalVisibility, type TerminalVisibilityInput } from '../../../../../../src/renderer/utils/terminal-visibility';
 import * as webgl from '../../../../../../src/renderer/utils/terminal-webgl';
 import { bodyFontFamily, measureTextWidth } from '../../../../../../src/renderer/utils/text-measure';
 import { armScrollLatencyProbe, noteScrollLatencyParsed, noteScrollLatencyStage, readScrollLatencyProbe } from '../../../../../../src/renderer/utils/scroll-latency-probe';
-import { randomTexts, seeded } from './random';
+import { randomTexts } from './random';
 
-const random = seeded(91);
 const base64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
 
 interface Copying {
@@ -111,21 +109,6 @@ function decorationsOf({ warning, background }: FindTheme, direction: 'older' | 
   return calls;
 }
 
-const plans = Array.from({ length: 300 }, (): [TerminalVisibilityInput] => [{
-  boardLayerParked: random.below(4) === 0,
-  windows: Array.from({ length: random.below(7) }, (_unused, index) => ({
-    windowId: `window-${index}`,
-    sessionId: random.below(6) === 0 ? null : `session-${random.below(6)}`,
-    hasTerminal: random.below(5) > 0,
-    state: random.pick(['normal', 'normal', 'maximized', 'snapped'] as never[]),
-    zIndex: random.below(6),
-    orderIndex: random.below(6),
-    layer: random.pick(['board', 'command'] as const),
-  })),
-  panelSessionId: random.below(2) === 0 ? null : `session-${random.below(6)}`,
-  webglBudget: random.below(5),
-}]);
-
 // The recorder also shows names the original keeps to itself. What they do is in the other recordings.
 const hidden = ['ACTIVE_MATCH_FILL', 'FALLBACK_BACKGROUND', 'FALLBACK_HIGHLIGHT', 'MATCH_FILL', 'SETTLED_FRAMES', 'SYNCHRONIZED_UPDATE_END'];
 const upperCase = (modules: object[]) => Object.fromEntries(modules.flatMap((module) => Object.entries(module))
@@ -188,12 +171,6 @@ export default {
     },
     inputs: [[]],
   },
-  'terminal-visibility': { call: (input: TerminalVisibilityInput) => ({ occluded: [...computeOccludedWindowIds(input.windows)], plan: planTerminalVisibility(input) }), inputs: plans },
-  'repaint-settles': {
-    call: repaint.msUntilRepaintSettles,
-    inputs: [0, 100, 189, 190, 230, 499, 500, 700].flatMap((now) => [0, 60, 170, 480].flatMap((lastOutputAt) => [null, 95, 130, 490].map((frameAt) => [1000 + now, 1000, 900 + lastOutputAt, frameAt === null ? null : 1000 + frameAt]))),
-  },
-  'agent-finished-frame': { call: repaint.isAgentFinishedFrame, inputs: ['', 'x\x1b[?2026ly', '\x1b[?2026h'].flatMap((data) => [89.9, 90].map((since) => [data, since])) },
   'terminal-constants': { call: () => upperCase([find, fontSize, initQueue, layout, queue, repaint, webgl]), inputs: [[]] },
   'webgl-retry-delays': { call: () => (webgl as unknown as { DEFAULT_RETRY_DELAYS_MS: number[] }).DEFAULT_RETRY_DELAYS_MS, inputs: [[]] },
   'mono-font-family': {

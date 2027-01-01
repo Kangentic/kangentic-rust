@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::task_move::move_ends_agent::{MoveEndsAgent, exit_agent_ending_reason};
 use futures_util::future::LocalBoxFuture;
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::WaitedMessage;
@@ -11,7 +12,6 @@ use kangentic_automations::{Call, MessageDelivery, WithRuns, show_automation_not
 use kangentic_ipc_helpers::automation_failures::report_automation_failures;
 use kangentic_ipc_helpers::exit_message_carry::{CarriedExitMessage, carry_exit_message};
 use kangentic_ipc_helpers::exit_message_delivery::EXIT_BUDGET_ABORT_REASON;
-use kangentic_ipc_helpers::move_ends_agent::{MoveEndsAgent, exit_agent_ending_reason};
 use kangentic_ipc_helpers::owed_message_delivery::{OnMessageOutcome, sent_report};
 use kangentic_shared_types::{
     AutoCommandMode, AutomationTrigger, NotificationInput, OrUnknown, Swimlane, Task,

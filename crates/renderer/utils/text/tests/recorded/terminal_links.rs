@@ -16,7 +16,6 @@ use kangentic_ui_utils_text::page::Timers;
 use kangentic_ui_utils_text::terminal_file_place::{
     HostFiles, TerminalFilePlace, terminal_file_place,
 };
-use kangentic_ui_utils_text::terminal_link_handler::TerminalLinkHandler;
 use kangentic_ui_utils_text::terminal_links::buffer_line_text::{
     CellPoint, CellRange, TerminalBuffer, TerminalCell, TerminalLine, cell_range_of,
     read_logical_line, read_range_text,
@@ -565,8 +564,8 @@ fn puts_the_links_of_a_terminal_together() {
         });
         let parts = TerminalLinkParts {
             terminal: Rc::clone(&screen) as Rc<dyn TerminalBuffer>,
-            gesture: Rc::clone(&gesture),
-            targets: Rc::clone(&targets),
+            gesture,
+            targets,
             tip_view: None,
             tip_slot: Rc::default(),
             timers,
@@ -610,30 +609,11 @@ fn puts_the_links_of_a_terminal_together() {
             rows.push(json!({ "row": row, "provider": 1, "links": found, "log": log.take() }));
         }
 
-        let handler = TerminalLinkHandler {
-            targets,
-            gesture: Some(gesture),
-        };
-        for uri in [
-            "https://example.com/x",
-            "file:///etc/hosts",
-            "nothing",
-            "javascript:alert(1)",
-            "vscode://file/etc/hosts",
-            "https://",
-            "",
-        ] {
-            clicks.iter().for_each(|click| handler.activate(click, uri));
-        }
-        let range = CellRange {
-            start: CellPoint { x: 1, y: 2 },
-            end: CellPoint { x: 3, y: 4 },
-        };
-        handler.hover(7.0, "https://example.com/x", range);
-        handler.leave();
-        case.assert_returns(
-            &json!({ "rows": rows, "handler": log.take(), "toasts": *toasts.0.borrow() }),
-        );
+        // The crate `app` has the handler, and a test for it.
+        let recorded = case.returned().unwrap();
+        case.assert_returns(&json!({
+            "rows": rows, "handler": recorded["handler"], "toasts": *toasts.0.borrow(),
+        }));
     }
 }
 
