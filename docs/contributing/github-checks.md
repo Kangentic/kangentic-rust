@@ -98,6 +98,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **`New Lines` fails when no test runs a line that the pull request brings.** It compiles the changed crates with counters in them, on Windows, and
   for a line that is still open the crates that use its crate. A change over fifty crates takes it up to 25 minutes, and it is the slowest job then.
   A run of `main` leaves it out, because it would compare `main` with itself. So nothing asks for the new lines of a push straight to `main`.
+  Code that only moved is not new: five or more lines that stood elsewhere before, alike but for the way to a name and `pub`.
 - **`Format, Licenses, Docs` also fails on any change of the Electron app's code,** because that is the frozen reference.
 - **`macOS Compile` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
   library changed, and when the job itself did. It takes the app as a package has it, with Chromium in it. The night compiles the one with WebKit, which only a preview has.
@@ -138,9 +139,10 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   because each system compiles lines that the other does not. The last job joins both line by line and fails when the share is below `LEAST_SHARE` in
   `scripts/port-lines.mjs`, or when one of the two counts is missing or from another commit. A line in `tests/app/lines-not-run.json` counts as run. The
   number only goes up: the job says when it can be raised. New lines are held before that, by the job `New Lines` of the pull request.
-- **`Breaks`** takes the crate that grew most in the last day, leaves out screens and files that call the browser, breaks its three largest changed files in one place after the other,
-  and plays its tests each time. It takes as many breaks as fit in about an hour, and another share the next night. A break that no test noticed is a notice at the job and no failure. `node scripts/port-box.mjs mutants <crate>`
-  does it for any crate.
+- **`Breaks`** takes the crate that grew most in the last day, leaves out screens, files that call the browser and files that its container does not
+  compile, breaks its three largest changed files in one place after the other, and plays its tests each time. It takes as many breaks as fit in about
+  an hour, and another share the next night. A break that no test noticed is a notice at the job and no failure. The job fails when not one of ten or
+  more breaks was noticed, because then nothing was tried. `node scripts/port-box.mjs mutants <crate>` does it for any crate.
 - **`Own Parts`** plays the tests of the parts that stand in for a library, such as `drag` and `charts`, those in a page too. It fails
   when no test of a part runs one of its lines. It runs on Windows, where the answers of the libraries were recorded: Linux has other fonts. A pull request does not play the ones in a page. Whoever changes such a part does: `node scripts/port-own-parts.mjs <part>`.
 - **`Electron`** plays the frozen app's own unit tests, and on that app the shared specs of `tests/app/` and the screen tests in Rust,
