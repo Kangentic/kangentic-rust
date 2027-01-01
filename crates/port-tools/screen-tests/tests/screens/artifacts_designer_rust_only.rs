@@ -1068,6 +1068,18 @@ fn edge_in_a_window_of_the_canvas() {
     expect_attribute(&page, EDGE, "data-working", "true");
     canvas_becomes_a_window(&page);
 
+    // With its last version deleted there is no page of a canvas that could draw the edge, so the app does again.
+    page.evaluate_with(
+        "async ([task, project]) => {
+          for (const version of [1, 2, 3]) {
+            await window.electronAPI.localArtifacts.deleteVersion(task, 'art-pricing', version, project);
+          }
+        }",
+        [TASK, PROJECT],
+    );
+    expect_words(&page, VIEW, "This artifact has no versions left.");
+    expect_attribute(&page, EDGE, "data-working", "true");
+
     // The overview is the app's own page.
     click(&page, BACK);
     expect(&page.get_by_test_id(EDGE)).to_be_attached();
