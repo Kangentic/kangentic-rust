@@ -9,7 +9,7 @@ sources:
   - resource: crates/main/boards/shared/
   - resource: crates/shared/types/src/imports.rs
     title: ExternalSource, FileAttachmentRef
-  - resource: crates/renderer/components/backlog/src/import_providers.rs
+  - resource: crates/renderer/components/backlog/src/import/import_providers.rs
   - resource: crates/main/boards/adapters/
   - resource: crates/renderer/components/backlog/src/issue_links/external_issue_link.rs
   - resource: scripts/check-integrations.mjs
@@ -738,7 +738,7 @@ The tests in `registry/src/boards.rs` hold the registry to the recorded order an
 | Trello | stable | none | API key plus user token, sent only in an `Authorization: OAuth` header and stored encrypted in `trello-credentials.json` under the config directory. Kangentic's own key also signs in through the browser, with nothing to paste (see Trello's Connect dialog). Read-only: a board is read whole (lists and cards, archived ones included), and Closed means an archived card or a card on an archived list. Boards are picked from a list under their Workspace. Ships its own `boards:trello:*` messages. |
 | Script | stable | none | A command in the project's folder that prints a JSON array of items with an id and a title, and optionally a body, labels and a date. No sign-in. Runs in the user's shell locally, or on a remote project's host. |
 
-The registry enumerates all 12 adapters (GitHub Issues and GitHub Projects are two), and every one is stable. Stable providers dispatch normally. A provider still marked `stub` would not be offered in the import UI (`crates/renderer/components/backlog/src/import_providers.rs` lists only the stable ones), and an import from it would be refused before the adapter is asked.
+The registry enumerates all 12 adapters (GitHub Issues and GitHub Projects are two), and every one is stable. Stable providers dispatch normally. A provider still marked `stub` would not be offered in the import UI (`crates/renderer/components/backlog/src/import/import_providers.rs` lists only the stable ones), and an import from it would be refused before the adapter is asked.
 
 ### Trello's Connect dialog
 

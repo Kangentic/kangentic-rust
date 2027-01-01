@@ -7,15 +7,17 @@ use dioxus::prelude::*;
 use indexmap::IndexSet;
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphRelatedTask};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_knowledge_graph::active_clustering::resolve_clustering;
 use kangentic_ui_knowledge_graph::knowledge_graph_body::{
     KnowledgeGraphBody, Lights, MapChoices, MapOffers, Opening, ShownMap, ask_options, back_target,
     neighbors_of, opening_of, region_entries, use_lights,
 };
-use kangentic_ui_knowledge_graph::knowledge_graph_controls::KnowledgeGraphFacets;
-use kangentic_ui_knowledge_graph::knowledge_graph_node_detail::KnowledgeGraphDetailBackTarget;
-use kangentic_ui_knowledge_graph::open_knowledge_graph_conversation::open_knowledge_graph_conversation;
-use kangentic_ui_knowledge_graph::use_graph_view::{GraphView, use_graph_view};
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::active_clustering::resolve_clustering;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::use_graph_view::{
+    GraphView, use_graph_view,
+};
+use kangentic_ui_knowledge_graph::knowledge_graph_chat::open_knowledge_graph_conversation::open_knowledge_graph_conversation;
+use kangentic_ui_knowledge_graph::panel::knowledge_graph_controls::KnowledgeGraphFacets;
+use kangentic_ui_knowledge_graph::panel::knowledge_graph_node_detail::KnowledgeGraphDetailBackTarget;
 use kangentic_ui_stores::Shared;
 use serde_json::{Value, json};
 

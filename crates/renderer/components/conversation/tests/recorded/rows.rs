@@ -10,7 +10,7 @@ use kangentic_ui_conversation::conversation::route_slice::*;
 use kangentic_ui_conversation::conversation::scrollbar_math::*;
 use kangentic_ui_conversation::conversation::settle_scroll::*;
 use kangentic_ui_conversation::conversation::tui_anchor::match_tui_viewport_to_row;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use serde_json::{Value, json};
 
 use super::{check, entries};

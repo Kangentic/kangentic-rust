@@ -10,17 +10,17 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::BRAIN;
-use kangentic_ui_knowledge_graph::index_panel_lines::{
-    IndexSourceLinesInput, build_progress_row, index_map_lines, index_source_lines,
-};
 use kangentic_ui_knowledge_graph::knowledge_graph_no_map::{KnowledgeGraphNoMap, NoMapMode};
 use kangentic_ui_knowledge_graph::knowledge_graph_reading_notice::{
     CenteredNotice, KnowledgeGraphReadingNotice,
 };
-use kangentic_ui_knowledge_graph::knowledge_graph_source_rows::KnowledgeGraphSourceRows;
-use kangentic_ui_knowledge_graph::use_index_source_lines::use_index_source_lines;
+use kangentic_ui_knowledge_graph::panel::index_panel_lines::{
+    IndexSourceLinesInput, build_progress_row, index_map_lines, index_source_lines,
+};
+use kangentic_ui_knowledge_graph::panel::knowledge_graph_source_rows::KnowledgeGraphSourceRows;
+use kangentic_ui_knowledge_graph::panel::use_index_source_lines::use_index_source_lines;
 use kangentic_ui_settings_panel::settings::settings_card::{CardSource, CardSourceTone};
-use kangentic_ui_settings_tabs::index_sources::SourceRequirements;
+use kangentic_ui_settings_tabs::knowledge_graph_tab::index_sources::SourceRequirements;
 use kangentic_ui_stores::Shared;
 use serde::Deserialize;
 use serde_json::{Value, json};

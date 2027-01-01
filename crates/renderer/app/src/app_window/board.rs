@@ -23,8 +23,8 @@ use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::Answer;
 use kangentic_ui_stores_board::{Shared, Subscription};
-use kangentic_ui_utils_board::board_workflow;
-use kangentic_ui_utils_text::workflow_refusal;
+use kangentic_ui_utils_board::board::board_workflow;
+use kangentic_ui_utils_text::tasks::workflow_refusal;
 use kangentic_window_api::messages::{
     analytics, automations, board_config, browser, git, sessions, swimlanes, tasks,
 };

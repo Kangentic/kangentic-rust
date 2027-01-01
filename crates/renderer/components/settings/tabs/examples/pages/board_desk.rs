@@ -14,7 +14,7 @@ use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
 use kangentic_ui_stores::window::Answer;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::board::BoardWindow;
-use kangentic_ui_utils_board::dnd_accessibility::{
+use kangentic_ui_utils_board::input::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
     drag_started_text, sortable_role_description,
 };

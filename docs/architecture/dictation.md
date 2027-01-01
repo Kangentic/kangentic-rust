@@ -10,11 +10,11 @@ sources:
   - resource: crates/main/transcription/src/service.rs
   - resource: crates/main/transcription/src/service/models.rs
   - resource: crates/main/core/src/dictation.rs
-  - resource: crates/renderer/hooks/src/use_dictation.rs
-  - resource: crates/renderer/hooks/src/dictation_hold.rs
-  - resource: crates/renderer/utils/text/src/push_to_talk_buttons.rs
-  - resource: crates/renderer/hooks/src/use_browser_mouse_navigation.rs
-  - resource: crates/renderer/utils/board/src/keybindings.rs
+  - resource: crates/renderer/hooks/src/dictation/use_dictation.rs
+  - resource: crates/renderer/hooks/src/dictation/dictation_hold.rs
+  - resource: crates/renderer/utils/text/src/input/push_to_talk_buttons.rs
+  - resource: crates/renderer/hooks/src/input/use_browser_mouse_navigation.rs
+  - resource: crates/renderer/utils/board/src/input/keybindings.rs
     title: matches_mouse_release, matches_mouse_chord_press
   - resource: crates/main/browser/sessions/src/pane/side_buttons.rs
     title: the side buttons over the page of a Browser pane
@@ -179,7 +179,7 @@ window through `WindowDictation`, whether dictation is on or off. A button push-
 `use_dictation`'s, which tells a tap from a hold. Any other is the navigation hook's. Both read
 `push_to_talk_mouse_buttons`, which answers the same in every window, so one of them acts on each press.
 Both take a step through one function, `navigate_from_mouse`
-(`crates/renderer/utils/text/src/page_back_registry.rs`): forward is a Browser pane's alone, and back goes to
+(`crates/renderer/utils/text/src/input/page_back_registry.rs`): forward is a Browser pane's alone, and back goes to
 a pane that can go back, then to the page registered last. In a popped-out pane a hold on the default
 Mouse:Back dictates and a tap navigates, as in the main window.
 
@@ -195,7 +195,7 @@ lose one: the window lost the system's focus for about 90 ms mid-hold, no `point
 and `buttons` read 0 when focus came back. What took the focus was not identified.
 
 So a release is read from `buttons`: any mouse pointer event that lacks the bound button ends the
-hold (`hold_end_from_pointer` in `crates/renderer/hooks/src/dictation_hold.rs`). A left press adds a bit
+hold (`hold_end_from_pointer` in `crates/renderer/hooks/src/dictation/dictation_hold.rs`). A left press adds a bit
 and leaves the bound one set, so it never ends a hold, and a touch or a pen is ignored. A hold also ends
 on `pointercancel`, on a press of the bound button (the release was missed), and when the core reports
 that the window lost the system's focus. That report comes from the window itself, not from the page's `blur`,

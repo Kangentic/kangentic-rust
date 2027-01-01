@@ -1,7 +1,7 @@
 //! The logins an agent can run as.
 //!
-//! - [`identity`] says which row of the list a login belongs to, and [`moves::order`] which account runs next.
-//! - [`env`](mod@env), [`homes::key_file`] and [`moves::move_notice`] are what a session gets from its account.
+//! - [`login::identity`] says which row of the list a login belongs to, and [`moves::order`] which account runs next.
+//! - [`homes::env`], [`homes::key_file`] and [`moves::move_notice`] are what a session gets from its account.
 //! - [`homes::folder`] makes the home an account's CLI uses, and [`homes::home_record`] keeps what it was made from.
 //!   [`homes::inherited_home`] sorts out the homes the app was started with.
 //! - [`moves::task_switch`] moves one running task to the account an agent asked for.

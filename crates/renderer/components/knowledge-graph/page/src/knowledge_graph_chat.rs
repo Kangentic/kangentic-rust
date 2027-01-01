@@ -3,24 +3,27 @@
 //! Every answer looks the same: its text, with the tasks it names as marks, and then a row for each task. While it is
 //! on its way it says what happens, and never only that something does.
 
+pub mod knowledge_graph_chat_text;
+pub mod open_knowledge_graph_conversation;
+
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::KnowledgeGraphRelatedTask;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page::{ElementRef, use_element_ref};
-use kangentic_ui_common::tooltip::Tooltip;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARROW_UP, CHECK, SEARCH, SPARKLES, X};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::knowledge_graph::{ChatTurn, ChatTurnStatus};
 use kangentic_ui_stores_board::screen::use_effect_on;
 
-use crate::knowledge_graph_chat_text::{
+use crate::knowledge_graph_chat::knowledge_graph_chat_text::{
     KnowledgeGraphChatText, TasksByTicket, strip_protocol_line, ticket_ref,
 };
-use crate::knowledge_graph_source_rows::KnowledgeGraphSourceRows;
+use crate::panel::knowledge_graph_source_rows::KnowledgeGraphSourceRows;
 
 #[component]
 fn Avatar() -> Element {

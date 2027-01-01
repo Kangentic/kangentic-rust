@@ -18,11 +18,11 @@ use kangentic_ui_common::page::{self, SizeWatch, use_element_ref};
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores::window::{Answer, Window};
 use kangentic_ui_stores_board::screen::{EndOfLife, Life, use_effect_on};
-use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
-use kangentic_ui_utils_text::terminal_clipboard::{
+use kangentic_ui_utils_text::terminal::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
+use kangentic_ui_utils_text::terminal::terminal_clipboard::{
     Clipboard, ClipboardTerminal, copy_selection_to_clipboard,
 };
-use kangentic_ui_utils_text::terminal_font::{
+use kangentic_ui_utils_text::terminal::terminal_font::{
     resolve_terminal_font_size, resolve_terminal_line_height,
 };
 use web_sys::{Element as WebElement, KeyboardEvent as WebKeyboardEvent};

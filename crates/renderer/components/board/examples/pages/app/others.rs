@@ -16,21 +16,21 @@ use kangentic_shared_types::{
     WorkflowTaskPlace, WorkflowViewLink, WorkflowViewTask,
 };
 use kangentic_ui_board::board_page::BoardPage;
-use kangentic_ui_board::card_strip::CardStrip;
+use kangentic_ui_board::card::card_strip::CardStrip;
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
-use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::backlog::priority_meter::PriorityMeter;
-use kangentic_ui_common::icon_slot::IconSlot;
-use kangentic_ui_common::link_pill_classes::{CARD_REST_CLASS, CARD_SLOT_CLASS};
+use kangentic_ui_common::badges::icon_slot::IconSlot;
+use kangentic_ui_common::badges::link_pill_classes::{CARD_REST_CLASS, CARD_SLOT_CLASS};
+use kangentic_ui_common::badges::pill::{PillShape, PillSize};
+use kangentic_ui_common::badges::stack_chevron::StackChevron;
 use kangentic_ui_common::marks::ActivityMarkName;
+use kangentic_ui_common::marks::activity_mark::ActivityMark;
 use kangentic_ui_common::page::Timeout;
-use kangentic_ui_common::pill::{PillShape, PillSize};
-use kangentic_ui_common::stack_chevron::StackChevron;
-use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_common::pickers::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_common::{Pill, Tooltip};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::session_update_coalescer::ReloadKey;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{DOWNLOAD, LOADER_CIRCLE, TAGS, WALLPAPER, WORKFLOW};

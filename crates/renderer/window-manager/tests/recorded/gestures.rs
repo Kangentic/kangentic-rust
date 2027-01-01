@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_port_fixtures::Case;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_window_manager::components::{
     FootprintDrag, FootprintEdge, FootprintPlace, SeamDrag, SeamPlace,
 };

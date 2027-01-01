@@ -4,7 +4,7 @@ use kangentic_shared_content::artifacts::task_artifacts::has_artifact_changes;
 use kangentic_shared_content::board::task_description_limit::task_description_overage;
 use kangentic_shared_types::{Number, Task, TaskUpdateInput};
 use kangentic_ui_backlog::issue_links::issue_link_draft::has_issue_link_changes;
-use kangentic_ui_hooks::use_branch_settings::BranchSettingsState;
+use kangentic_ui_hooks::git::use_branch_settings::BranchSettingsState;
 use kangentic_ui_task_detail::use_task_actions::TaskForm;
 
 /// Whether Cancel would lose something.

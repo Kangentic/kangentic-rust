@@ -46,7 +46,7 @@ describe('what the screens keep in the browser', () => {
   /** The one file that writes under a key it is given, for whoever has one. */
   const TAKES_THE_KEY = 'crates/app/src/screen/artifacts.rs';
   /** Who gives it one: the store of the canvas tool. */
-  const GIVES_THE_KEY = 'crates/renderer/components/artifacts/src/artifacts/view/artifact_tool_choice.rs';
+  const GIVES_THE_KEY = 'crates/renderer/components/artifacts/src/artifacts/view/agent/artifact_tool_choice.rs';
 
   /** Keeps the view for the load after a panic, in the tab's storage. boot.js names its keys one by one. */
   const KEEPS_A_PLACE = 'crates/app/src/screen/place_again.rs';
@@ -95,7 +95,7 @@ describe('the markers the demo looks for', () => {
 
 describe('the symbols the screens draw', () => {
   /** Reads links and draws nothing: its symbols are the ends of the ranges it looks for. */
-  const DRAWS_NOTHING = 'crates/renderer/utils/text/src/terminal_links/parse_links.rs';
+  const DRAWS_NOTHING = 'crates/renderer/utils/text/src/terminal/terminal_links/parse_links.rs';
   const covered = new Set<number>();
   for (const face of demoFontFaces(repoRoot)) for (const code of codesOf(face.unicodeRange)) covered.add(code);
 

@@ -13,7 +13,7 @@ use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_kit::page_timers;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::sessions::ArtifactsVersion;
-use kangentic_ui_utils_board::terminal_arrival_focus::focus_is_in_typing_surface;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::focus_is_in_typing_surface;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 

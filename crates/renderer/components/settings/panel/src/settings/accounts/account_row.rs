@@ -10,15 +10,15 @@ use kangentic_shared_types::{
     RateLimitWindow,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuItem};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_common::controls::kebab_menu::{KebabMenu, KebabMenuItem};
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{DragItemOptions, use_drag_item};
 use kangentic_ui_kit::icon::{
     ARROW_LEFT_RIGHT, CHECK, ELLIPSIS_VERTICAL, GRIP_VERTICAL, KEY_ROUND, LOADER_CIRCLE, LOG_IN,
     ROTATE_CCW, TRASH_2, TRIANGLE_EXCLAMATION_POINT,
 };
-use kangentic_ui_utils_board::agent_display_name::agent_display_name;
+use kangentic_ui_utils_board::format::agent_display_name::agent_display_name;
 use kangentic_ui_utils_text::rate_limit_window::{
     AccountUsageLine, account_usage_lines, live_rate_limit_windows, rate_limit_window_label,
     window_elapsed_percentage,

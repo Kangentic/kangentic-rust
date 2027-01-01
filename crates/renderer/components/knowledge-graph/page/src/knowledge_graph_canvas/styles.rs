@@ -13,9 +13,11 @@ use kangentic_shared_types::{
     Number,
 };
 
-use crate::active_clustering::region_at;
-use crate::color_mode_availability::KnowledgeGraphColorMode;
-use crate::knowledge_graph_scene::{SceneNodeStyle, WORLD_SIZE, cluster_hue};
+use crate::knowledge_graph_canvas::active_clustering::region_at;
+use crate::knowledge_graph_canvas::color_mode_availability::KnowledgeGraphColorMode;
+use crate::knowledge_graph_canvas::knowledge_graph_scene::{
+    SceneNodeStyle, WORLD_SIZE, cluster_hue,
+};
 
 /// The dimmest that a lit node gets.
 const WEAKEST_LIT_ALPHA: f64 = 0.3;

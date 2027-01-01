@@ -7,13 +7,15 @@ use crate::find::FONT;
 use crate::overlays::Columns;
 use kangentic_diff_editor::ranges::{Position, Range};
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::cursor::Selection;
-use kangentic_diff_editor::view::layout::Zone;
-use kangentic_diff_editor::view::overlays::{Decoration, Look};
+use kangentic_diff_editor::view::cursor::target::{
+    Nearest, down_in_row, end_of_row, nearest, zone_at,
+};
+use kangentic_diff_editor::view::draw::coloring::Coloring;
+use kangentic_diff_editor::view::draw::layout::Zone;
+use kangentic_diff_editor::view::draw::overlays::{Decoration, Look};
 use kangentic_diff_editor::view::pane::{Owner, Pane, PaneOptions};
 use kangentic_diff_editor::view::reveal::RevealAcross;
-use kangentic_diff_editor::view::target::{Nearest, down_in_row, end_of_row, nearest, zone_at};
 use kangentic_diff_editor::view::text::Text;
 
 /// 100 lines, from "line 1" to "line 100".

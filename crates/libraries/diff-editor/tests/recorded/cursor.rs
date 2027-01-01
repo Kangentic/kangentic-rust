@@ -3,19 +3,21 @@
 use crate::find::FONT;
 use kangentic_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_diff_editor::view::blocks::{between_brackets, between_quotes, bracket_to_go_to};
-use kangentic_diff_editor::view::coloring::Coloring;
-use kangentic_diff_editor::view::copied::{System, copy};
-use kangentic_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
-use kangentic_diff_editor::view::occurrences::{
+use kangentic_diff_editor::view::cursor::blocks::{
+    between_brackets, between_quotes, bracket_to_go_to,
+};
+use kangentic_diff_editor::view::cursor::copied::{System, copy};
+use kangentic_diff_editor::view::cursor::occurrences::{
     Matching, same_texts, same_words, word_at, word_to_mark,
 };
+use kangentic_diff_editor::view::cursor::press::speed_outside;
+use kangentic_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
+use kangentic_diff_editor::view::draw::coloring::Coloring;
+use kangentic_diff_editor::view::draw::rows::Rows;
+use kangentic_diff_editor::view::find::search::MOST_MATCHES;
 use kangentic_diff_editor::view::pane::{Pane, PaneOptions};
-use kangentic_diff_editor::view::press::speed_outside;
-use kangentic_diff_editor::view::rows::Rows;
-use kangentic_diff_editor::view::search::MOST_MATCHES;
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected};
+use kangentic_diff_editor::view::text::wrap::{Breaks, CharacterWidths, Injected};
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use serde::de::IgnoredAny;

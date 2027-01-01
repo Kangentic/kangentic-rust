@@ -37,16 +37,16 @@ use kangentic_shared_types::{PastedImageCapability, TerminalColorOverrides, Term
 use kangentic_ui_hooks::reactive::Effect;
 use kangentic_ui_stores_board::{Running, Subscription, start};
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_board::terminal_capture_registry::{
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_board::terminal::terminal_capture_registry::{
     TerminalCaptureReader, TerminalScrollbackCapture,
 };
-use kangentic_ui_utils_text::scroll_latency_probe::NotedStage;
-use kangentic_ui_utils_text::terminal_font::{
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::NotedStage;
+use kangentic_ui_utils_text::terminal::terminal_font::{
     AppliedTerminalFont, PendingFontApply, resolve_terminal_font_size,
     resolve_terminal_line_height, schedule_font_apply, terminal_font_moved,
 };
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 use serde_json::Value;
 use web_sys::HtmlElement;
 

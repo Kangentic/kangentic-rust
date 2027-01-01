@@ -36,12 +36,12 @@ use kangentic_ui_utils_board::open::{
 };
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::open::{IpcErrorTexts, OpeningToast, OpeningToasts};
-use kangentic_ui_utils_text::open_task_from_notification::{
+use kangentic_ui_utils_text::tasks::open_task_from_notification::{
     TaskWindows, open_task_from_notification,
 };
-use kangentic_ui_utils_text::session_toggle::TaskSessions;
-use kangentic_ui_utils_text::task_automations::TaskAutomationWrites;
-use kangentic_ui_utils_text::workflow_refusal::{TaskSessionNow, WorkflowStores};
+use kangentic_ui_utils_text::tasks::session_toggle::TaskSessions;
+use kangentic_ui_utils_text::tasks::task_automations::TaskAutomationWrites;
+use kangentic_ui_utils_text::tasks::workflow_refusal::{TaskSessionNow, WorkflowStores};
 
 use crate::open::BoardOthers;
 

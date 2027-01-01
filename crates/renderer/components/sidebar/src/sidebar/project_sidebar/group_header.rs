@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::ProjectGroup;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::page::stop;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{DragItemOptions, use_drag_item};

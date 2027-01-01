@@ -21,29 +21,29 @@ sources:
   - resource: crates/main/ipc/helpers/src/command_terminals/command_terminal_background_session.rs
   - resource: crates/shared/domain/src/command_terminal.rs
     title: The cap, the names and the rail's widths
-  - resource: crates/renderer/utils/board/src/command_terminal_panel.rs
+  - resource: crates/renderer/utils/board/src/terminal/command_terminal_panel.rs
     title: The panel's place per grid shape
-  - resource: crates/renderer/utils/board/src/folding_edge_drag.rs
-  - resource: crates/renderer/components/terminal/panes/src/context_bar_fold.rs
+  - resource: crates/renderer/utils/board/src/input/folding_edge_drag.rs
+  - resource: crates/renderer/components/terminal/panes/src/context_bar/context_bar_fold.rs
     title: The context bar's one-row fold, whose row sets the pane floor
-  - resource: crates/renderer/components/terminal/panes/src/use_context_bar_fold.rs
-  - resource: crates/renderer/components/terminal/panes/src/context_bar_overflow.rs
+  - resource: crates/renderer/components/terminal/panes/src/context_bar/use_context_bar_fold.rs
+  - resource: crates/renderer/components/terminal/panes/src/context_bar/context_bar_overflow.rs
   - resource: crates/renderer/stores/board/src/sessions/transient.rs
-  - resource: crates/renderer/hooks/src/use_cross_project_page.rs
+  - resource: crates/renderer/hooks/src/projects/use_cross_project_page.rs
     title: The pages that span projects, which never show the panel
   - resource: crates/renderer/window-manager/src/tiling/host_arrangement.rs
   - resource: crates/renderer/pop-out/src/roots/pop_out_command_terminal_root.rs
   - resource: crates/renderer/pop-out/src/surfaces/command_terminal_surface.rs
-  - resource: crates/renderer/hooks/src/use_command_bar.rs
+  - resource: crates/renderer/hooks/src/input/use_command_bar.rs
   - resource: crates/main/pty/lifecycle/src/terminal_input_content.rs
-  - resource: crates/renderer/components/board/src/command_terminal_split_button.rs
+  - resource: crates/renderer/components/board/src/toolbar/command_terminal_split_button.rs
     title: The toolbar's control, with the Prompts chevron joined to it
-  - resource: crates/renderer/components/board/src/command_terminal_button.rs
-  - resource: crates/renderer/components/board/src/view_toggle.rs
+  - resource: crates/renderer/components/board/src/toolbar/command_terminal_button.rs
+  - resource: crates/renderer/components/board/src/toolbar/view_toggle.rs
     title: The toolbar that holds the button
-  - resource: crates/renderer/components/board/src/toolbar_collapse.rs
+  - resource: crates/renderer/components/board/src/toolbar/toolbar_collapse.rs
     title: The toolbar ladder, whose last step tightens the button and its chevron
-  - resource: crates/renderer/components/common/src/app_chrome.rs
+  - resource: crates/renderer/components/common/src/layout/app_chrome.rs
     title: The app rail's edge, where the panel's layer starts
   - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
     title: The Terminal item
@@ -237,7 +237,7 @@ The rail opens at 300px, and its edge drags it from 200 to 400, the project side
 200 it holds there while the pointer goes on to 100, and past 100 it folds to its 37px strip while
 the drag still runs, so letting go keeps what the screen shows; dragged back past 100 it opens at
 200. The project sidebar's divider follows the same rule, one function for both
-(`resolve_folding_edge_drag`, `crates/renderer/utils/board/src/folding_edge_drag.rs`). The rail's bottom row is its
+(`resolve_folding_edge_drag`, `crates/renderer/utils/board/src/input/folding_edge_drag.rs`). The rail's bottom row is its
 fold button, outlined at rest (`border-edge/60`, the outline the sidebar's "Add project" footer
 button has):
 open, the full row with the icon and "Hide" (`PANEL_LEFT_CLOSE`, named "Hide rail", no tooltip since
@@ -483,7 +483,7 @@ and Stop is the only thing that ends one for good. The core does the restoring, 
 ([Transient sessions](../sessions/transient-sessions.md#restored-after-a-restart)). The page's
 part is small, because it already adopts a live terminal into its slot:
 
-- **The open waits.** `CommandBar::open` (`crates/renderer/hooks/src/use_command_bar.rs`) is the one place the panel is shown, and it waits on
+- **The open waits.** `CommandBar::open` (`crates/renderer/hooks/src/input/use_command_bar.rs`) is the one place the panel is shown, and it waits on
   `commandTerminalRestore:wait` before its reconcile, as the detached window's mount gate does. A
   panel opened ahead of the restore would offer a new conversation, and one started there could
   take a slot the restore is about to fill. A hide or a project switch drops the wait, and a second press adds none. An open still
@@ -639,7 +639,7 @@ The freeze above was superseded the same day. With the swap at 180 ms, the chang
 become the lag: a click on maximize left the window where it was for 180 ms, which read as the
 app not responding. The agent's redraw cannot get faster, so the window now moves at once, and
 each terminal it resized holds its last frame until the agent's frame for the new grid is in
-(`crates/renderer/utils/text/src/terminal_layout_transition.rs` and
+(`crates/renderer/utils/text/src/terminal/terminal_layout_transition.rs` and
 `crates/renderer/app/src/hooks/use_terminal/frame_hold.rs`). Only the double paint is removed: the old
 frame reflowed onto the new grid, then ConPTY's redraw, then the agent's frame. The
 freeze, its click shield and its watchdog are gone, so nothing holds the pointer while an agent
@@ -926,7 +926,7 @@ windows is reconciled to the current project's live Command Terminal sessions on
 `command_window_reconcile.rs`).
 
 The place is kept per grid shape (`AppConfig.commandTerminalPanelByShape`,
-`crates/renderer/utils/board/src/command_terminal_panel.rs`): one terminal, two side by side, and three or four,
+`crates/renderer/utils/board/src/terminal/command_terminal_panel.rs`): one terminal, two side by side, and three or four,
 which share a place because both are two columns by two rows with the same minimum, so a fourth
 terminal never moves the panel. The shape comes from how many terminals the panel tiles; Expand
 is transient and never switches places. It was one place shared by every count, and that shipped

@@ -8,9 +8,9 @@ use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores::{Store, Subscription};
-use kangentic_ui_utils_board::keybindings::{ClickModifiers, format_combo_segments};
-use kangentic_ui_utils_text::link_open::{LinkActionPlan, LinkTarget, plan_link_actions};
-use kangentic_ui_utils_text::task_link_browser::TaskLinkBrowsers;
+use kangentic_ui_utils_board::input::keybindings::{ClickModifiers, format_combo_segments};
+use kangentic_ui_utils_text::links::link_open::{LinkActionPlan, LinkTarget, plan_link_actions};
+use kangentic_ui_utils_text::links::task_link_browser::TaskLinkBrowsers;
 
 use crate::reactive::{use_followed, use_store};
 
@@ -94,7 +94,7 @@ impl LinkOpener {
     /// The tip's lines, the plain click first.
     #[must_use]
     pub fn rows(&self) -> Vec<LinkRow> {
-        let row = |action: kangentic_ui_utils_text::link_open::LinkAction| LinkRow {
+        let row = |action: kangentic_ui_utils_text::links::link_open::LinkAction| LinkRow {
             id: action.target,
             label: action.target.label().show(),
             keys: format_combo_segments(action.combo, self.links.is_mac),

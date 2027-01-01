@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::{Callback, use_callback};
 use kangentic_ui_hooks::input::InputEvent;
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_hooks::reactive::use_live;
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_window_api::messages::analytics::TrackFeatureUsed;
 use wasm_bindgen::JsCast;
 

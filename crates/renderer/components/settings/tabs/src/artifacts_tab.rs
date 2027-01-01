@@ -1,5 +1,8 @@
 //! Which agent designs, its guide, and what stays of its work: `ArtifactsTab.tsx`.
 
+pub mod design_guide_card;
+pub mod design_guide_dialog;
+
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_content::artifacts::design_agent_choice::{
@@ -18,11 +21,11 @@ use kangentic_ui_settings_panel::settings::settings_card::{CardChoiceRow, CardRo
 use kangentic_ui_stores::Shared;
 use serde_json::Value;
 
-use crate::answer_agent_rows::{
+use crate::artifacts_tab::design_guide_card::DesignGuideCard;
+use crate::fields::answer_agent_rows::{
     AgentRun, AnswerAgentChoice, AnswerAgentPatch, AnswerAgentRows, AnswerAgentSettings,
 };
-use crate::design_guide_card::DesignGuideCard;
-use crate::tile::{change, change_at, choice, glyph, ids, saves, tile};
+use crate::fields::tile::{change, change_at, choice, glyph, ids, saves, tile};
 
 #[component]
 pub fn ArtifactsTab(

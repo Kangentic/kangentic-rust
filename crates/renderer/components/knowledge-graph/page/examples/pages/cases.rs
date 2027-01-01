@@ -7,16 +7,16 @@ use kangentic_shared_types::{
     KnowledgeGraphIndexSummary, KnowledgeGraphNode, KnowledgeGraphNodeOutcome,
     KnowledgeGraphProjectSummary, KnowledgeGraphRelatedTask,
 };
-use kangentic_ui_knowledge_graph::color_mode_availability::KnowledgeGraphColorMode;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::color_mode_availability::KnowledgeGraphColorMode;
 use kangentic_ui_knowledge_graph::knowledge_graph_chat::KnowledgeGraphChat;
-use kangentic_ui_knowledge_graph::knowledge_graph_controls::{
+use kangentic_ui_knowledge_graph::panel::knowledge_graph_controls::{
     DisplayProps, FacetAvailability, KnowledgeGraphControls, KnowledgeGraphFacets,
     KnowledgeGraphTimeWindow, RegionEntry,
 };
-use kangentic_ui_knowledge_graph::knowledge_graph_node_detail::{
+use kangentic_ui_knowledge_graph::panel::knowledge_graph_node_detail::{
     KnowledgeGraphDetailBackTarget, KnowledgeGraphNodeDetail, Neighbor,
 };
-use kangentic_ui_knowledge_graph::knowledge_graph_projects_picker::KnowledgeGraphProjectsPicker;
+use kangentic_ui_knowledge_graph::panel::knowledge_graph_projects_picker::KnowledgeGraphProjectsPicker;
 use kangentic_ui_stores::Shared;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;

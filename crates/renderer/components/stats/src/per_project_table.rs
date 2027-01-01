@@ -2,15 +2,15 @@ use dioxus::prelude::*;
 use kangentic_i18n::{Locale, format_number, language_changes, t};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, ProjectUsageSummary};
-use kangentic_ui_common::data_table::{
+use kangentic_ui_common::layout::data_table::{
     ColumnAlign, DataTable, DataTableColumn, SortValue, TableFn,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
-use kangentic_ui_utils_board::agent_display_name::agent_short_name;
-use kangentic_ui_utils_board::format_session::{format_cost, format_duration};
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::agent_display_name::agent_short_name;
+use kangentic_ui_utils_board::format::format_session::{format_cost, format_duration};
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 
 use super::charts::number::text;
 use super::use_stats_data::resolve_covered_average_ms;

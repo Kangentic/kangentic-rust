@@ -27,9 +27,9 @@ use kangentic_ui_stores_board::window::Window;
 use kangentic_ui_stores_board::{
     Board, BoardState, Running, SessionState, Sessions, Shared, Store, Subscription,
 };
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_text::page::Timers;
-use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_utils_text::window_closing::WindowClosing;
 use kangentic_window_api::messages::Push;
 use serde_json::Value;

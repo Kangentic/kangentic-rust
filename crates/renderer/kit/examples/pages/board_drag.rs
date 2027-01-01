@@ -11,7 +11,7 @@ use kangentic_ui_kit::drag::collision::{
 };
 use kangentic_ui_kit::drag::sorting::array_move;
 use kangentic_ui_kit::drag::{Collision, CollisionInput, DragEvent, DropMotion, Rect};
-use kangentic_ui_utils_board::board_drop_preview::{CARD_GAP_PX, CardSpan, slot_index_at};
+use kangentic_ui_utils_board::board::board_drop_preview::{CARD_GAP_PX, CardSpan, slot_index_at};
 use wasm_bindgen::prelude::*;
 use web_sys::{Document, Element as WebElement, HtmlElement};
 

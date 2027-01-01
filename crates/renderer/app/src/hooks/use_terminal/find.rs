@@ -8,7 +8,7 @@ use std::rc::Rc;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_shared_types::HistoryViewOpenResult;
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDirection, FindResults, TerminalBufferReach, TerminalFind, TerminalSearch,
     clear_terminal_find, run_terminal_find,
 };

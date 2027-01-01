@@ -8,10 +8,10 @@ use kangentic_shared_types::{Number, TaskReport, TaskReportActivityKind};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{WebEvent, use_element_ref};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_board::format_session::format_span;
+use kangentic_ui_utils_board::format::format_session::format_span;
 
 use super::route_timeline_layout::{
     RouteTimelineLayout, TimelineKind, TimelineSegment, TimelineStripSegment,

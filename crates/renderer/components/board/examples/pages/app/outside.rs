@@ -15,14 +15,14 @@ use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::outside::{
     LinkOpener, Outside, PrCardLook, PrPillFit, PrPillForm, PrPillLook,
 };
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
-use kangentic_ui_common::tooltip::TooltipRow;
-use kangentic_ui_hooks::pr_pill_fit::{self, PrPillFitInput};
-use kangentic_ui_hooks::pr_state;
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
+use kangentic_ui_hooks::git::pr_pill_fit::{self, PrPillFitInput};
+use kangentic_ui_hooks::git::pr_state;
 use kangentic_ui_kit::link::use_core;
-use kangentic_ui_utils_board::keybindings::{ClickModifiers, format_combo_segments};
-use kangentic_ui_utils_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
-use kangentic_ui_utils_text::link_open::plan_link_actions;
+use kangentic_ui_utils_board::input::keybindings::{ClickModifiers, format_combo_segments};
+use kangentic_ui_utils_text::links::link_open::plan_link_actions;
+use kangentic_ui_utils_text::look::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 
 use super::popover;
 

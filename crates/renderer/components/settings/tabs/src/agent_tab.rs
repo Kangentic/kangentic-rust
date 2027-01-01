@@ -1,5 +1,8 @@
 //! Which agent a project starts, and how its command-line tool is found and run: `AgentTab.tsx`.
 
+pub mod agent_execution_fields;
+pub mod agent_launch_option_fields;
+
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
@@ -11,11 +14,11 @@ use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::page::{self, Timeout};
 use kangentic_ui_dialogs::combobox::{Combobox, ComboboxOption};
 use kangentic_ui_dialogs::model_combobox::{ModelCombobox, PlaceholderVariant};
-use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_agent_capability_resolution::use_agent_capability_resolution;
-use kangentic_ui_hooks::use_known_models::{
+use kangentic_ui_hooks::agents::use_agent_capability_resolution::use_agent_capability_resolution;
+use kangentic_ui_hooks::agents::use_known_models::{
     use_model_aliases, use_model_context_windows, use_model_display_names,
 };
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{
     BOT, CHECK, CIRCLE_EXCLAMATION_POINT, COPY, REFRESH_CW, SQUARE_TERMINAL,
 };
@@ -28,14 +31,16 @@ use kangentic_ui_settings_panel::settings::shared::{INPUT_CLASS, ReportedError};
 use kangentic_ui_settings_panel::settings::use_settings_project::use_settings_project;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
-use kangentic_ui_utils_board::agent_display_name::{agent_display_name, agent_login_command};
+use kangentic_ui_utils_board::format::agent_display_name::{
+    agent_display_name, agent_login_command,
+};
 use kangentic_window_api::messages::agents::List;
 use wasm_bindgen_futures::JsFuture;
 
-use crate::agent_execution_fields::AgentExecutionFields;
-use crate::agent_launch_option_fields::AgentLaunchOptionFields;
+use crate::agent_tab::agent_execution_fields::AgentExecutionFields;
+use crate::agent_tab::agent_launch_option_fields::AgentLaunchOptionFields;
+use crate::fields::tile::{change, change_at, filled, glyph, ids, tile, typed};
 use crate::rich::with_parts;
-use crate::tile::{change, change_at, filled, glyph, ids, tile, typed};
 use crate::wait::after;
 
 const COPIED_MS: i32 = 2000;

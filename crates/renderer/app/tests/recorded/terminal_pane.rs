@@ -19,33 +19,35 @@ use kangentic_ui_app::hooks::use_terminal::{
     TerminalOptions, TerminalPane,
 };
 use kangentic_ui_app::terminal_page::{SavedPlaces, SessionLine, TerminalPage, TerminalPageParts};
-use kangentic_ui_hooks::use_keybinding::{Keybinding, Shortcuts};
+use kangentic_ui_hooks::input::use_keybinding::{Keybinding, Shortcuts};
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_board::page::{Clock, Rect};
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_board::terminal_anchor_registry::TerminalAnchors;
-use kangentic_ui_utils_board::terminal_capture_registry::{
+use kangentic_ui_utils_board::terminal::focused_terminals::FocusedTerminals;
+use kangentic_ui_utils_board::terminal::terminal_anchor_registry::TerminalAnchors;
+use kangentic_ui_utils_board::terminal::terminal_capture_registry::{
     ReadableTerminal, TerminalBuffer, TerminalLine, read_viewport_lines,
 };
-use kangentic_ui_utils_board::terminal_grid_registry::{
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::{
     ScrollRegion, TerminalGrids, TerminalTrace,
 };
-use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
 use kangentic_ui_utils_text::page::{Frames, Timers};
-use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
-use kangentic_ui_utils_text::scroll_latency_probe::ScrollLatencyProbe;
-use kangentic_ui_utils_text::terminal_clipboard::{Clipboard, ClipboardTerminal, UserInterrupts};
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
+use kangentic_ui_utils_text::terminal::parked_terminals::ParkedTerminals;
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::ScrollLatencyProbe;
+use kangentic_ui_utils_text::terminal::terminal_clipboard::{
+    Clipboard, ClipboardTerminal, UserInterrupts,
+};
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDecorations, FindDirection, FindResults, TerminalFind, TerminalSearch,
 };
-use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
-use kangentic_ui_utils_text::terminal_links::buffer_line_text::{CellPoint, CellRange};
-use kangentic_ui_utils_text::terminal_links::link_gesture::LinkPress;
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
-use kangentic_ui_utils_text::terminal_mount_registry::MountedTerminals;
-use kangentic_ui_utils_text::terminal_webgl::{WebglAddon, WebglAttachments};
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_text::terminal::terminal_links::buffer_line_text::{CellPoint, CellRange};
+use kangentic_ui_utils_text::terminal::terminal_links::link_gesture::LinkPress;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_text::terminal::terminal_mount_registry::MountedTerminals;
+use kangentic_ui_utils_text::terminal::terminal_webgl::{WebglAddon, WebglAttachments};
 use kangentic_ui_window_manager::terminal::manager_resize_gate::{
     GateEvent, GatePage, GatePointer, ManagerResizeGate,
 };
@@ -688,8 +690,8 @@ fn text(value: &Value) -> &str {
 }
 
 /// The fields of a key or a button that a step leaves out are not held.
-fn modifiers(fields: &Value) -> kangentic_ui_utils_board::keybindings::ClickModifiers {
-    kangentic_ui_utils_board::keybindings::ClickModifiers {
+fn modifiers(fields: &Value) -> kangentic_ui_utils_board::input::keybindings::ClickModifiers {
+    kangentic_ui_utils_board::input::keybindings::ClickModifiers {
         ctrl_key: fields["ctrlKey"] == true,
         meta_key: fields["metaKey"] == true,
         alt_key: fields["altKey"] == true,
@@ -864,7 +866,7 @@ fn plays(fixture: &str) {
             "selection" => drop(shown().selection.replace(text(&values[0]).to_owned())),
             "key" => {
                 let answer = given().key_pressed(
-                    &kangentic_ui_utils_text::terminal_clipboard::TerminalKeyEvent {
+                    &kangentic_ui_utils_text::terminal::terminal_clipboard::TerminalKeyEvent {
                         key: text(&values[0]["key"]).to_owned(),
                         is_down: true,
                         modifiers: modifiers(&values[0]),

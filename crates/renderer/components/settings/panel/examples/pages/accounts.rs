@@ -15,7 +15,9 @@ use kangentic_ui_settings_panel::app::{OpenParts, StatsAccountsApp};
 use kangentic_ui_settings_panel::settings::accounts::account_row::{AccountRow, AccountRowProps};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::accounts::AccountLoginInFlight;
-use kangentic_ui_utils_board::dnd_accessibility::{drag_instructions, sortable_role_description};
+use kangentic_ui_utils_board::input::dnd_accessibility::{
+    drag_instructions, sortable_role_description,
+};
 use serde::Deserialize;
 
 /// Draws what `fixtures/stand-ins/renderer/components/terminal/rate-limit-meter.tsx` does.

@@ -19,10 +19,10 @@ sources:
   - resource: crates/main/ipc/handlers/src/notifications/desktop_notifier.rs
   - resource: crates/main/ipc/handlers/src/notifications/app_badge.rs
   - resource: crates/shared/domain/src/activity_engine.rs
-  - resource: crates/renderer/components/board/src/activity_reason_tooltip.rs
-  - resource: crates/renderer/components/board/src/activity_reason_text.rs
-  - resource: crates/renderer/components/board/src/agent_wait.rs
-  - resource: crates/renderer/components/board/src/use_activity_reason_tip.rs
+  - resource: crates/renderer/components/board/src/activity/activity_reason_tooltip.rs
+  - resource: crates/renderer/components/board/src/activity/activity_reason_text.rs
+  - resource: crates/renderer/components/board/src/activity/agent_wait.rs
+  - resource: crates/renderer/components/board/src/activity/use_activity_reason_tip.rs
   - resource: crates/renderer/components/terminal/panes/src/terminal_panel.rs
   - resource: crates/shared/types/src/activity.rs
     title: ActivityState, PermissionWaitKind, ActivityReason, SessionEvent

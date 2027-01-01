@@ -2,10 +2,10 @@
 
 use kangentic_diff_editor::ranges::Position;
 use kangentic_diff_editor::ranges::Range;
-use kangentic_diff_editor::view::copied::System;
-use kangentic_diff_editor::view::links::{Leads, Link, leads, links};
+use kangentic_diff_editor::view::cursor::copied::System;
+use kangentic_diff_editor::view::notices::links::{Leads, Link, leads, links};
+use kangentic_diff_editor::view::notices::told::Word;
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::told::Word;
 use kangentic_port_fixtures::load;
 
 const ADDRESS: &str = "inmemory://model/1";

@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
+use kangentic_ui_common::marks::activity_mark::{ActivityMark, ActivityMarkName};
 
 /// How big the marks are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

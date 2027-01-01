@@ -4,16 +4,16 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_command_bar::command_terminal_context::CommandTerminalLayerContext;
-use kangentic_ui_command_bar::command_terminal_layer::{
+use kangentic_ui_command_bar::command_terminal_page::use_command_terminal_page;
+use kangentic_ui_command_bar::layer::command_terminal_layer::{
     close_command_terminal_window_in_slot, open_command_terminal_window_in_slot,
     reconcile_command_terminal_windows, restore_command_windows, resume_command_terminal_beside,
     resume_command_terminal_conversation, show_landed_start, spawn_additional_command_terminal,
     use_close_command_window_on_removal, use_command_bridges,
 };
-use kangentic_ui_command_bar::command_terminal_page::use_command_terminal_page;
-use kangentic_ui_command_bar::window_terminal::{use_shown_terminal, use_window_terminal};
+use kangentic_ui_command_bar::window::window_terminal::{use_shown_terminal, use_window_terminal};
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::input::{Handler, InputKind, InputPage, InputTarget};
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::{Value, json};

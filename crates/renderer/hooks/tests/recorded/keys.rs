@@ -6,33 +6,33 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::GuestMouseButtonEvent;
-use kangentic_ui_hooks::input::{InputEvent, InputTarget};
-use kangentic_ui_hooks::use_browser_mouse_navigation::{
+use kangentic_ui_hooks::input::use_browser_mouse_navigation::{
     MouseNavigation, use_browser_mouse_navigation,
 };
-use kangentic_ui_hooks::use_cross_project_page::{
-    AppPages, CrossProjectPage, use_app_page_showing, use_cross_project_page_showing,
-};
-use kangentic_ui_hooks::use_description_mentions::{
-    DescriptionMentions, MentionField, MentionInputs, MentionPage, use_description_mentions,
-};
-use kangentic_ui_hooks::use_keybinding::{
+use kangentic_ui_hooks::input::use_keybinding::{
     Handler, Keybinding, KeybindingOptions, Shortcuts, When, combo_of, formatted_combo,
     use_effective_combo, use_formatted_combo, use_keybinding,
+};
+use kangentic_ui_hooks::input::{InputEvent, InputTarget};
+use kangentic_ui_hooks::projects::use_cross_project_page::{
+    AppPages, CrossProjectPage, use_app_page_showing, use_cross_project_page_showing,
+};
+use kangentic_ui_hooks::tasks::use_description_mentions::{
+    DescriptionMentions, MentionField, MentionInputs, MentionPage, use_description_mentions,
 };
 use kangentic_ui_hooks::use_link_opener::{LinkOpener, Links, use_link_opener};
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::{Shared, Store};
-use kangentic_ui_utils_board::browser_navigation_registry::{
+use kangentic_ui_utils_board::browser::browser_navigation_registry::{
     BrowserNavigationTarget, BrowserNavigationTargets,
 };
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_text::page_back_registry::PageBacks;
-use kangentic_ui_utils_text::pop_out_link_browser::PopOutBrowsers;
-use kangentic_ui_utils_text::rebind_state::RebindCapture;
-use kangentic_ui_utils_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_text::input::page_back_registry::PageBacks;
+use kangentic_ui_utils_text::input::rebind_state::RebindCapture;
+use kangentic_ui_utils_text::links::pop_out_link_browser::PopOutBrowsers;
+use kangentic_ui_utils_text::links::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 use serde_json::{Value, json};
 
 use crate::check;

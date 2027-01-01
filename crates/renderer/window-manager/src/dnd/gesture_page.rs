@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_ui_common::page::{self, ElementRef};
-use kangentic_ui_utils_text::terminal_layout_transition::{
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::{
     TerminalLayouts, terminal_layout_scope_of,
 };
 use wasm_bindgen::{JsCast, JsValue};

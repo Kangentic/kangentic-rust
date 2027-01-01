@@ -10,7 +10,7 @@ use kangentic_shared_types::{
     AgentProjectExecution, BoardProfile, GitResolveRefResultOkKind, OrUnknown, PermissionMode,
     Project, Swimlane,
 };
-use kangentic_ui_hooks::use_add_project::AddProjectWindow;
+use kangentic_ui_hooks::projects::use_add_project::AddProjectWindow;
 use kangentic_ui_pop_out::app::ChangesPanel;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::leftover_processes::LeftoverProcesses;

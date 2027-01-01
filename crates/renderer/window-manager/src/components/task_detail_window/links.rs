@@ -6,7 +6,7 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use kangentic_ui_hooks::use_link_opener::Links;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 use kangentic_window_api::messages::browser::NavigatePopOut;
 
 use crate::app::WindowsApp;

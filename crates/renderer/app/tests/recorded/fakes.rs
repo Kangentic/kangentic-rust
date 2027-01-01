@@ -13,7 +13,7 @@ use kangentic_shared_types::{
 use kangentic_ui_app::Frame;
 use kangentic_ui_app::frame::{FrameHost, FrameMemory, FramePage, FrameParts};
 use kangentic_ui_hooks::input::InputKind;
-use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDragPage};
+use kangentic_ui_hooks::input::panel_drag::{PanelCursor, PanelDragPage};
 use kangentic_ui_kit::drag::Point;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_pop_out::app::Pushes;

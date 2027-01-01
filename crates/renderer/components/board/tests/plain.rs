@@ -7,32 +7,32 @@ use kangentic_shared_types::{
     ActivityReason, ActivityState, ActivityStatsSnapshot, ColumnWidth, Number, SessionDisplayState,
     SessionStatus, SuspendedBy,
 };
-use kangentic_ui_board::activity_debug_overlay::{
+use kangentic_ui_board::activity::activity_debug_overlay::{
     compute_grid_layout, format_hhmmss, format_pty_age, format_signal_age, reasons_equal,
     snapshots_content_equal, trigger_explanation,
 };
-use kangentic_ui_board::activity_line::{
+use kangentic_ui_board::activity::activity_line::{
     ActivityLineInput, ActivityLineMark, ActivityLineTone, activity_line, activity_line_mark_class,
     activity_line_sort_value, activity_line_text_class, is_live_line,
 };
-use kangentic_ui_board::activity_reason_text::format_activity_reason_text;
-use kangentic_ui_board::activity_timeline::pick_watchdog;
-use kangentic_ui_board::agent_wait::{
+use kangentic_ui_board::activity::activity_reason_text::format_activity_reason_text;
+use kangentic_ui_board::activity::activity_timeline::pick_watchdog;
+use kangentic_ui_board::activity::agent_wait::{
     AgentWaitKind, CardTitleMark, agent_activity_mark, agent_wait_kind, card_title_mark,
     is_stall_flagged, is_stopped_reason, title_row_mark, wait_mark_for_reason,
 };
-use kangentic_ui_board::lane_widths::{
+use kangentic_ui_board::lanes::lane_widths::{
     LaneShape, lane_flex_style, lane_shape, lane_shapes_key, lane_width_range,
 };
-use kangentic_ui_board::resting_transform::RESTING_TRANSFORM;
-use kangentic_ui_board::toolbar_collapse::{
+use kangentic_ui_board::motion::resting_transform::RESTING_TRANSFORM;
+use kangentic_ui_board::toolbar::toolbar_collapse::{
     BACKLOG_TOOLBAR_COLLAPSE, TOOLBAR_COLLAPSE, TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_ROOM_PX,
     ToolbarCollapseClasses, choose_collapse_step, collapse_step_attributes,
 };
-use kangentic_ui_board::workflow_links_geometry::{link_paths, link_ports};
-use kangentic_ui_common::pr_link::pr_host_mark_id;
-use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_board::workflow::workflow_links_geometry::{link_paths, link_ports};
+use kangentic_ui_common::badges::pr_link::pr_host_mark_id;
+use kangentic_ui_common::pickers::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 

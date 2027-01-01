@@ -8,9 +8,13 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_stores::Shared;
 
-use crate::active_clustering::{DEFAULT_GRANULARITY, available_granularities};
-use crate::color_mode_availability::{KnowledgeGraphColorMode, available_color_modes};
-use crate::knowledge_graph_controls::{
+use crate::knowledge_graph_canvas::active_clustering::{
+    DEFAULT_GRANULARITY, available_granularities,
+};
+use crate::knowledge_graph_canvas::color_mode_availability::{
+    KnowledgeGraphColorMode, available_color_modes,
+};
+use crate::panel::knowledge_graph_controls::{
     FacetAvailability, KnowledgeGraphFacets, KnowledgeGraphTimeWindow, NARROWEST_WINDOW_DAYS,
     OUTCOME_ORDER,
 };

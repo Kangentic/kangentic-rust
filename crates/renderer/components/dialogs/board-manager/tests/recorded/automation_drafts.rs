@@ -6,7 +6,7 @@ use kangentic_shared_content::automations::manifest::{
 use kangentic_shared_types::{
     AutomationTrigger, AutomationType, ColumnAutomation, Number, SwimlaneRole, TextMatchSource,
 };
-use kangentic_ui_board_manager::automation_drafts::*;
+use kangentic_ui_board_manager::automation::automation_drafts::*;
 use kangentic_ui_common::outside::{TemplateSegment, TemplateVariableTrigger};
 use serde::Deserialize;
 use serde_json::{Value, json};

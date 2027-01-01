@@ -9,8 +9,8 @@ use kangentic_shared_types::{
 use kangentic_ui_stores::knowledge_graph::{ChatSearch, ChatTurn, ChatTurnStatus};
 
 use super::choices::DAY_MS;
-use crate::active_clustering::ActiveClustering;
-use crate::knowledge_graph_controls::{KnowledgeGraphFacets, RegionEntry};
+use crate::knowledge_graph_canvas::active_clustering::ActiveClustering;
+use crate::panel::knowledge_graph_controls::{KnowledgeGraphFacets, RegionEntry};
 
 /// With fewer conversations than this in an answer, they get the white ring too.
 const FEW_LIT: usize = 3;

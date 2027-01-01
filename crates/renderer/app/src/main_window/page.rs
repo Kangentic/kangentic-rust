@@ -11,7 +11,7 @@ use js_sys::{Array, Promise, Uint8Array};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::NotificationSound;
 use kangentic_ui_common::page::{self, Listener};
-use kangentic_ui_hooks::panel_drag::PanelCursor;
+use kangentic_ui_hooks::input::panel_drag::PanelCursor;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_board::page::Element as _;
 use kangentic_ui_utils_text::page::Frames as _;

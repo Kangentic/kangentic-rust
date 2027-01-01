@@ -16,9 +16,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::asking::{ask, go_on};
+use kangentic_ui_common::controls::kebab_menu::{KebabMenu, KebabMenuItem};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
-use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuItem};
-use kangentic_ui_common::vendor_mark::AgentLogo;
+use kangentic_ui_common::marks::vendor_mark::AgentLogo;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::sorting::array_move;
@@ -44,13 +44,13 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_board::agent_display_name::agent_display_name;
-use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
+use kangentic_ui_utils_board::format::agent_display_name::agent_display_name;
+use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
 use kangentic_window_api::messages::accounts::AddKeyFile;
 
+use crate::fields::tile::{choice, glyph, ids, saves, tile};
 use crate::kept_focus::use_kept_focus;
 use crate::rich::with_parts;
-use crate::tile::{choice, glyph, ids, saves, tile};
 use crate::wait::Every;
 
 const CLOCK_TICK_MS: i32 = 30_000;

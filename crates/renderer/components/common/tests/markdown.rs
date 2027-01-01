@@ -14,11 +14,11 @@ use dioxus_html::{
 use futures_util::FutureExt;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_common::markdown_nodes::markdown_nodes;
-use kangentic_ui_common::markdown_renderer::{
+use kangentic_ui_common::text::markdown_renderer::{
     Answer, ColorScheme, MarkdownDocumentOptions, MarkdownRenderer, default_url_transform,
 };
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
-use kangentic_ui_utils_text::markdown_repo_link::anchor_element_ids;
+use kangentic_ui_utils_text::links::markdown_repo_link::anchor_element_ids;
 
 /// Every case that differs is printed, not just the first.
 fn every_case(recording: &str, compare: impl Fn(&Case)) {

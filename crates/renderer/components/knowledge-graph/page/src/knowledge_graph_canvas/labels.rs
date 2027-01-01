@@ -11,8 +11,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphCluster, KnowledgeGraphNode, Number};
 
 use super::styles::{Labelled, region_key};
-use crate::compose_islands::Island;
-use crate::knowledge_graph_scene::{ViewportInsets, WORLD_SIZE};
+use crate::knowledge_graph_canvas::compose_islands::Island;
+use crate::knowledge_graph_canvas::knowledge_graph_scene::{ViewportInsets, WORLD_SIZE};
 
 /// As many titles as show at once.
 pub const NODE_LABEL_POOL: usize = 48;

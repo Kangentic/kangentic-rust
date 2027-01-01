@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use kangentic_port_fixtures::{Case, load};
-use kangentic_ui_backlog::use_backlog_drag_drop::{BacklogDrag, compute_slot_reorder};
+use kangentic_ui_backlog::view::use_backlog_drag_drop::{BacklogDrag, compute_slot_reorder};
 use kangentic_ui_kit::drag::{DragEvent, Held, Over, Point, Rect};
 use kangentic_ui_stores::Shared;
 use serde::Serialize;

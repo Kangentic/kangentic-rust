@@ -4,14 +4,18 @@ use std::rc::Rc;
 
 use kangentic_shared_types::LinkClickTarget;
 use kangentic_ui_app::hooks::use_terminal::terminal_link_handler::TerminalLinkHandler;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 use kangentic_ui_utils_text::page::Timers;
-use kangentic_ui_utils_text::terminal_links::buffer_line_text::{CellPoint, CellRange};
-use kangentic_ui_utils_text::terminal_links::link_gesture::{LinkPress, TerminalLinkGesture};
-use kangentic_ui_utils_text::terminal_links::link_targets::{
+use kangentic_ui_utils_text::terminal::terminal_links::buffer_line_text::{CellPoint, CellRange};
+use kangentic_ui_utils_text::terminal::terminal_links::link_gesture::{
+    LinkPress, TerminalLinkGesture,
+};
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::{
     TerminalLinkBrowser, TerminalLinkTargets,
 };
-use kangentic_ui_utils_text::terminal_links::link_tip::{LinkHover, LinkTip, TerminalLinkKind};
+use kangentic_ui_utils_text::terminal::terminal_links::link_tip::{
+    LinkHover, LinkTip, TerminalLinkKind,
+};
 use serde_json::json;
 
 use crate::cases;

@@ -1,7 +1,7 @@
 //! What these screens ask of the page beside `kangentic_ui_common::page`.
 
 use kangentic_ui_common::page;
-use kangentic_ui_utils_text::motion_reduced::motion_reduced;
+use kangentic_ui_utils_text::look::motion_reduced::motion_reduced;
 use web_sys::wasm_bindgen::JsCast;
 use web_sys::{Element, FocusOptions, HtmlElement};
 

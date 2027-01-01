@@ -35,7 +35,7 @@ use kangentic_ui_board::browser_page::BrowserFrames;
 use kangentic_ui_common::outside::{use_outside, use_outside_provider};
 use kangentic_ui_common::page::{self, ElementRef, Timeout, use_element_ref};
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_kit::link::{Core, use_core_provider};
 use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores::accounts::{Accounts, AccountsState};
@@ -51,12 +51,12 @@ use kangentic_ui_terminal::open::{
 use kangentic_ui_terminal::terminals_page::{
     TerminalsPage, TerminalsParts, use_terminals_page_provider,
 };
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_text::minute_clock::MinuteClock;
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
-use kangentic_ui_utils_text::terminal_init_queue::TerminalInitQueue;
-use kangentic_ui_utils_text::terminal_typing::TerminalTyping;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal::terminal_init_queue::TerminalInitQueue;
+use kangentic_ui_utils_text::terminal::terminal_typing::TerminalTyping;
 use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;

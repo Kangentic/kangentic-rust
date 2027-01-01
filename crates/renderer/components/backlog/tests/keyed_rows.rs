@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use kangentic_port_fixtures::load;
 use kangentic_ui_backlog::keyed_rows::KeyedRows;
-use kangentic_ui_common::virtual_rows::Scroller;
+use kangentic_ui_common::layout::virtual_rows::Scroller;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

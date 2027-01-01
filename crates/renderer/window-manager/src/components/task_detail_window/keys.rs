@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page::{self, ElementRef};
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, Shortcuts, use_keybinding};
 use kangentic_ui_hooks::input::{InputEvent, InputKind, InputTarget};
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, Shortcuts, use_keybinding};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_task_detail::ColumnStepDirection;
-use kangentic_ui_utils_board::keybindings::ComboEvent;
+use kangentic_ui_utils_board::input::keybindings::ComboEvent;
 use wasm_bindgen::JsCast;
 
 use crate::app::use_windows_app;

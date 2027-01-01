@@ -11,7 +11,7 @@ use kangentic_shared_types::{
     ActivityState, PopOutDescriptor, SeenByCore, Session, SpawnTransientSessionResult,
 };
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_board::board_prompt_start::*;
+use kangentic_ui_utils_board::board::board_prompt_start::*;
 use kangentic_ui_utils_board::dev_restart::{DevRestart, DevRestartHost, count_working_agents};
 use kangentic_ui_utils_board::open::*;
 use kangentic_ui_utils_board::page::Spawn;

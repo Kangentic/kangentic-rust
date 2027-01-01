@@ -17,17 +17,17 @@ use kangentic_ui_artifacts::artifacts::publish_toasts::{
     PublishEndedToastOptions, publish_ended_toast, show_publish_button, toast_publish_ended,
 };
 use kangentic_ui_artifacts::artifacts::use_artifact_account_names::ArtifactAccountNames;
+use kangentic_ui_artifacts::artifacts::view::agent::open_artifacts_agent_settings::open_artifacts_agent_settings;
 use kangentic_ui_artifacts::artifacts::view::artifacts_view_model::ORIGINAL;
-use kangentic_ui_artifacts::artifacts::view::open_artifact_link::{
+use kangentic_ui_artifacts::artifacts::view::links::open_artifact_link::{
     copy_artifact_link, open_artifact_link,
 };
-use kangentic_ui_artifacts::artifacts::view::open_artifacts_agent_settings::open_artifacts_agent_settings;
-use kangentic_ui_artifacts::artifacts::view::open_in_default_browser::open_in_default_browser;
+use kangentic_ui_artifacts::artifacts::view::links::open_in_default_browser::open_in_default_browser;
+use kangentic_ui_artifacts::artifacts::view::overview::use_artifact_stills::{
+    ArtifactStillRequest, StillQueue,
+};
 use kangentic_ui_artifacts::artifacts::view::use_artifact_picture_menu::{
     ArtifactPictureTarget, copy_artifact_picture,
-};
-use kangentic_ui_artifacts::artifacts::view::use_artifact_stills::{
-    ArtifactStillRequest, StillQueue,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::accounts::AccountsState;

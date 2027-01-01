@@ -27,7 +27,7 @@ use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageDashboardWindow}
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
 use kangentic_ui_stores::{Store, Subscription};
 use kangentic_ui_stores_board::screen::Screens;
-use kangentic_ui_utils_text::terminal_clipboard::Clipboard;
+use kangentic_ui_utils_text::terminal::terminal_clipboard::Clipboard;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

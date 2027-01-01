@@ -4,11 +4,11 @@
 //! original:
 //!
 //! - [`core_shell`] opens a link or a file through the core.
-//! - [`import_dialog::rows_in_view`] and [`keyed_rows`] say which rows of a long list are drawn.
-//! - [`linear`] is what the crate with the Linear screens hands over.
+//! - [`import::import_dialog::rows_in_view`] and [`keyed_rows`] say which rows of a long list are drawn.
+//! - [`connect::linear`] is what the crate with the Linear screens hands over.
 //! - `manage_labels::parts` is what the menus for labels and for priorities have in common.
 //! - [`messages`] names what these screens ask the core.
-//! - [`page_text`] measures a text as the page draws it.
+//! - [`view::page_text`] measures a text as the page draws it.
 //! - [`rich`] draws a text with bright words in it.
 //! - [`stores`] holds the stores these screens use.
 //! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
@@ -22,36 +22,18 @@
 //!   new changes, because a lookup can end after another edit. Apply it to the changes as they are then.
 //! - [`issue_links::pending_issue_lookups::pending_issue_lookup`] is the lookup a save has to wait for.
 //! - [`connect::use_browser_sign_in::use_browser_sign_in`] and [`connect::connect_parts`] are what the dialogs
-//!   that connect a tracker are made of. Their properties are [`import_providers::ProviderSetupDialogProps`], and
-//!   those of a list of teams or boards [`import_providers::SourcePickerProps`].
+//!   that connect a tracker are made of. Their properties are [`import::import_providers::ProviderSetupDialogProps`], and
+//!   those of a list of teams or boards [`import::import_providers::SourcePickerProps`].
 
-pub mod asana;
-pub mod backlog_bulk_toolbar;
-pub mod backlog_context_menu;
 pub mod backlog_dialogs;
-pub mod backlog_view;
-pub mod bitbucket;
 pub mod connect;
 pub mod core_shell;
-pub mod github_icon;
-pub mod gitlab;
-pub mod import_dialog;
-pub mod import_popover;
-pub mod import_providers;
-pub mod import_source_form;
-pub mod import_source_label;
-pub mod import_submenu;
+pub mod import;
 pub mod issue_links;
-pub mod jira;
 pub mod keyed_rows;
-pub mod linear;
 pub mod manage_labels;
 pub mod messages;
 pub mod new_backlog_task_dialog;
-pub mod page_text;
-pub mod promote_popover;
 pub mod rich;
 pub mod stores;
-pub mod trello;
-pub mod use_backlog_drag_drop;
 pub mod view;

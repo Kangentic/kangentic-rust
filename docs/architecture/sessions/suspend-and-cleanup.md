@@ -121,7 +121,7 @@ the task index entry, and every per-session map entry keyed on the id (`remove_s
 
 The page also refuses to show a session for a task in a `todo`-role lane, whatever row the store
 holds (`lane_holds_session` and the lane-aware `task_detail_surface_for` in
-`crates/renderer/utils/board/src/task_progress.rs`; `use_task_session_state` resolves such a task's
+`crates/renderer/utils/board/src/board/task_progress.rs`; `use_task_session_state` resolves such a task's
 session to null), and both ways to start an agent refuse the To Do and Done roles regardless of
 `auto_spawn`, so that classification is true rather than assumed.
 

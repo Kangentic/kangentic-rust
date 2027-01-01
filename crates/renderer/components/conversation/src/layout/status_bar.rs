@@ -7,7 +7,7 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::sessions::{is_design_agent_session, is_shell_pane_session};
 use kangentic_shared_types::{DEFAULT_AGENT, SessionStatus, SwimlaneRole};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::pill::{Pill, PillSize, Trans};
+use kangentic_ui_common::badges::pill::{Pill, PillSize, Trans};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CLIPBOARD_CHECK, SQUARE_TERMINAL};

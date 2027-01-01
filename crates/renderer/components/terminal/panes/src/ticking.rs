@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page::Timeout;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stores_board::screen::use_effect_on;
 
 use crate::terminals_page::use_terminals_page;

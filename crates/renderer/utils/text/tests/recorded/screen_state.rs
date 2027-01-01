@@ -11,41 +11,41 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ProjectFolderLeft, ProjectPathProbe, Session, Swimlane, SwimlaneRole, WorkflowSummary,
 };
-use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTarget;
+use kangentic_ui_utils_board::browser::browser_navigation_registry::BrowserNavigationTarget;
 use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts};
 use kangentic_ui_utils_board::page::{Clock, Spawn};
-use kangentic_ui_utils_text::intent_keyboard_sensor::{
+use kangentic_ui_utils_text::input::intent_keyboard_sensor::{
     FocusOrigin, FocusOriginEvent, FocusTarget, KeyboardActivation, KeyboardDrag, KeyboardIntent,
     next_focus_origin,
+};
+use kangentic_ui_utils_text::input::page_back_registry::PageBacks;
+use kangentic_ui_utils_text::input::push_to_talk_buttons::PUSH_TO_TALK_ACTION_ID;
+use kangentic_ui_utils_text::input::rebind_state::RebindCapture;
+use kangentic_ui_utils_text::links::pop_out_link_browser::{PopOutBrowsers, PopOutLinkBrowser};
+use kangentic_ui_utils_text::links::task_link_browser::{
+    PENDING_TASK_LINK_MS, TaskBrowserStores, TaskLinkBrowsers,
 };
 use kangentic_ui_utils_text::minute_clock::MinuteClock;
 use kangentic_ui_utils_text::on_idle::on_idle;
 use kangentic_ui_utils_text::open::{OpeningToast, OpeningToasts};
-use kangentic_ui_utils_text::open_task_from_notification::{
+use kangentic_ui_utils_text::page::{IdleCallbacks, Timers};
+use kangentic_ui_utils_text::projects::project_folder_toast::toast_project_folder_left;
+use kangentic_ui_utils_text::projects::project_probe::{ProjectPaths, ProjectProbes};
+use kangentic_ui_utils_text::registration::Registration;
+use kangentic_ui_utils_text::shared_resize_observer::{ResizeObserver, SharedResizeObserver};
+use kangentic_ui_utils_text::tasks::open_task_from_notification::{
     TaskWindows, open_task_from_notification,
 };
-use kangentic_ui_utils_text::page::{IdleCallbacks, Timers};
-use kangentic_ui_utils_text::page_back_registry::PageBacks;
-use kangentic_ui_utils_text::pop_out_link_browser::{PopOutBrowsers, PopOutLinkBrowser};
-use kangentic_ui_utils_text::project_folder_toast::toast_project_folder_left;
-use kangentic_ui_utils_text::project_probe::{ProjectPaths, ProjectProbes};
-use kangentic_ui_utils_text::push_to_talk_buttons::PUSH_TO_TALK_ACTION_ID;
-use kangentic_ui_utils_text::rebind_state::RebindCapture;
-use kangentic_ui_utils_text::registration::Registration;
-use kangentic_ui_utils_text::session_toggle::{TaskSessions, run_session_toggle};
-use kangentic_ui_utils_text::shared_resize_observer::{ResizeObserver, SharedResizeObserver};
-use kangentic_ui_utils_text::task_automations::{
+use kangentic_ui_utils_text::tasks::session_toggle::{TaskSessions, run_session_toggle};
+use kangentic_ui_utils_text::tasks::task_automations::{
     TaskAutomationWrites, TaskAutomationsContext, toggle_task_automations,
 };
-use kangentic_ui_utils_text::task_link_browser::{
-    PENDING_TASK_LINK_MS, TaskBrowserStores, TaskLinkBrowsers,
-};
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
-use kangentic_ui_utils_text::window_closing::WindowClosing;
-use kangentic_ui_utils_text::workflow_refusal::{
+use kangentic_ui_utils_text::tasks::workflow_refusal::{
     TaskSessionNow, WorkflowStores, refuse_restore_if_locked, refused_board_move, refused_restore,
     task_stopped_now,
 };
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_text::window_closing::WindowClosing;
 use serde_json::{Map, Value, json};
 
 use crate::cases;

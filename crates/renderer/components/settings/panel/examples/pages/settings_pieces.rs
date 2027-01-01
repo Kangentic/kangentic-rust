@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_content::keybindings::registry::get_keybinding;
-use kangentic_ui_common::segmented_control::SegmentedControlOption;
+use kangentic_ui_common::controls::segmented_control::SegmentedControlOption;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::{
@@ -31,7 +31,9 @@ use kangentic_ui_settings_panel::settings::shared::{
     NoSearchResults, ReportedError, Select, SelectOption, SettingTextInput, SettingTextInputKind,
     ToggleSwitch,
 };
-use kangentic_ui_utils_board::dnd_accessibility::{drag_instructions, sortable_role_description};
+use kangentic_ui_utils_board::input::dnd_accessibility::{
+    drag_instructions, sortable_role_description,
+};
 
 /// The words of the app's drags, `DND_ACCESSIBILITY`.
 struct Help;

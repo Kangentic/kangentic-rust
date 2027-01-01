@@ -13,18 +13,18 @@ use kangentic_ui_command_bar::command_terminal_browser::{
     toggle_command_terminal_shell, use_command_terminal_browser_alive,
     use_command_terminal_browser_bridge, use_command_terminal_browser_crash,
 };
-use kangentic_ui_command_bar::command_terminal_grid_fit::{
-    COMMAND_TERMINAL_FLOOR, command_terminal_area_min_width, command_terminal_grid_minimum,
-};
 use kangentic_ui_command_bar::command_terminal_shortcuts::{
     run_command_terminal_shortcut, runnable_shortcuts,
 };
-use kangentic_ui_command_bar::command_window_reconcile::plan_command_window_reconciliation;
-use kangentic_ui_command_bar::earlier_search::match_earlier_entries;
-use kangentic_ui_command_bar::reopen_panel::{
+use kangentic_ui_command_bar::history::earlier_search::match_earlier_entries;
+use kangentic_ui_command_bar::layer::command_terminal_grid_fit::{
+    COMMAND_TERMINAL_FLOOR, command_terminal_area_min_width, command_terminal_grid_minimum,
+};
+use kangentic_ui_command_bar::layer::command_window_reconcile::plan_command_window_reconciliation;
+use kangentic_ui_command_bar::panel::reopen_panel::{
     clear_panel_enter_skip, is_panel_enter_skipped, reopen_command_terminal_panel_after_restart,
 };
-use kangentic_ui_command_bar::stop_command_terminal::kill_command_terminal_in_slot;
+use kangentic_ui_command_bar::window::stop_command_terminal::kill_command_terminal_in_slot;
 use kangentic_ui_stores::toasts::Toast;
 use kangentic_ui_stores_board::{Running, Shared, Subscription};
 use serde_json::{Value, json};

@@ -1,7 +1,7 @@
 //! Which terminal is next, and which one is before.
 
 use kangentic_shared_types::{Project, ProjectGroup, Session};
-use kangentic_ui_hooks::cycle_targets::*;
+use kangentic_ui_hooks::input::cycle_targets::*;
 use serde_json::{Value, json};
 
 use crate::check;

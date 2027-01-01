@@ -12,16 +12,16 @@ use kangentic_ui_app::hooks::use_terminal_refit::{
     RefitOptions, RefitTerminal, use_terminal_refit,
 };
 use kangentic_ui_app::use_terminal_page;
+use kangentic_ui_common::overlays::portal::Portal;
 use kangentic_ui_common::page::{self, Frame, Timeout};
-use kangentic_ui_common::portal::Portal;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_deferred_terminal_init::{
+use kangentic_ui_hooks::terminal::use_deferred_terminal_init::{
     TerminalInitCallbacks, use_deferred_terminal_init,
 };
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_text::terminal_find::FindDirection;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal::terminal_find::FindDirection;
 use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;

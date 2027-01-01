@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 pub use kangentic_page::page::*;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 
 /// Which of Ctrl, Cmd, Alt and Shift were held for a click.
 #[must_use]

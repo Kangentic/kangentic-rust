@@ -9,9 +9,9 @@ use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation, PRMergeRea
 use kangentic_ui_common::outside::{
     KeybindingOptions, LinkOpener, Outside, PrPillLook, SuggestionMenuOptions, SuggestionMenuState,
 };
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_utils_board::open::{FailureFields, TimedToastInput};
-use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
+use kangentic_ui_utils_text::look::icon_registry::IconCatalogSource;
 
 use crate::common::Example;
 use crate::stage::SceneOutside;

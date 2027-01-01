@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_utils_text::intent_keyboard_sensor::{
+use kangentic_ui_utils_text::input::intent_keyboard_sensor::{
     FocusTarget, KeyboardActivation, KeyboardIntent,
 };
 use kangentic_ui_utils_text::registration::Registration;

@@ -17,7 +17,7 @@ use kangentic_ui_app::hooks::use_value_pulse::{PulseLook, ValuePulse};
 use kangentic_ui_app::use_frame;
 use kangentic_ui_command_bar::elsewhere as command;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_hooks::use_deferred_terminal_init::{
+use kangentic_ui_hooks::terminal::use_deferred_terminal_init::{
     TerminalInitCallbacks, use_deferred_terminal_init,
 };
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
@@ -31,9 +31,9 @@ use kangentic_ui_terminal::terminal_look::{
     use_may_focus_on_arrival, use_pane_element, use_terminal_look,
 };
 use kangentic_ui_terminal::terminals_page::use_terminals_page;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_text::terminal_find::TerminalFind;
-use kangentic_ui_workflows::workflow_strip::{
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal::terminal_find::TerminalFind;
+use kangentic_ui_workflows::progress::workflow_strip::{
     ProjectStripLabel, WorkflowStepTrack, WorkflowStripLabel,
 };
 use web_sys::HtmlElement;

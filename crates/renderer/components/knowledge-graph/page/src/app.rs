@@ -12,7 +12,7 @@ use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::sessions::SessionReplica;
 use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_stores_board::Sessions;
-use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_utils_text::terminal::terminal_webgl::WebglAttachments;
 use kangentic_ui_window_manager::WindowManager;
 
 /// The parts of a [`KnowledgeGraphApp`].

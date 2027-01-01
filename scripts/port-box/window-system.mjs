@@ -942,7 +942,7 @@ await check('the page hears the microphone', async () => {
     if (said === 'late') throw new Error(`no answer within 20 s: ${name}`);
     return said;
   };
-  // As `crates/renderer/hooks/src/audio_capture.rs` does it, with the same script on the thread of the sound.
+  // As `crates/renderer/hooks/src/dictation/audio_capture.rs` does it, with the same script on the thread of the sound.
   assert.ok(await step('is there one', () => Boolean(navigator.mediaDevices)), 'the page has no navigator.mediaDevices');
   const label = await step('getUserMedia', async () => {
     const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };

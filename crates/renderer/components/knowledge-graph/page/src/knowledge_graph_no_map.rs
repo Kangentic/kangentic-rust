@@ -12,9 +12,9 @@ use kangentic_ui_settings_panel::settings::settings_card::{
 };
 
 use crate::app::use_knowledge_graph_app;
-use crate::index_panel_lines::build_progress_row;
-use crate::panel_card::{CARD_CLASS, GroupLabel, OpenSettingsButton, SectionHeader};
-use crate::use_index_source_lines::use_index_source_lines;
+use crate::panel::index_panel_lines::build_progress_row;
+use crate::panel::panel_card::{CARD_CLASS, GroupLabel, OpenSettingsButton, SectionHeader};
+use crate::panel::use_index_source_lines::use_index_source_lines;
 
 /// Why there is no map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

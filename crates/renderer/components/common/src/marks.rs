@@ -1,5 +1,9 @@
 //! The marks that are no lucide icon: the activity marks, the brandmark and the vendors' own.
 
+pub mod activity_mark;
+pub mod brand_mark;
+pub mod swimlane_icons;
+pub mod vendor_mark;
 #[rustfmt::skip]
 mod data;
 

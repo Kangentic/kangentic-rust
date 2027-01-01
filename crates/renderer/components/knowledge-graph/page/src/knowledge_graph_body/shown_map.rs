@@ -10,9 +10,9 @@ use kangentic_ui_stores::knowledge_graph::{ChatTurn, ChatTurnStatus, GraphSnapsh
 
 use super::choices::{MapChoices, MapOffers};
 use super::lit::{Asked, conversation_for, explore_indices, facet_indices, highlighted, whole};
-use crate::active_clustering::resolve_clustering;
-use crate::answer_focus::answer_focus_indices;
-use crate::knowledge_graph_node_detail::{KnowledgeGraphDetailBackTarget, Neighbor};
+use crate::knowledge_graph_canvas::active_clustering::resolve_clustering;
+use crate::knowledge_graph_canvas::answer_focus::answer_focus_indices;
+use crate::panel::knowledge_graph_node_detail::{KnowledgeGraphDetailBackTarget, Neighbor};
 
 /// How many close conversations the panel names.
 const DETAIL_NEIGHBOR_COUNT: usize = 6;

@@ -2,12 +2,12 @@
 
 use kangentic_diff_editor::ranges::{Position, Range};
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_diff_editor::view::coloring::Coloring;
-use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::told::{Message, Word, long_line_message};
-use kangentic_diff_editor::view::unusual::{
+use kangentic_diff_editor::view::draw::coloring::Coloring;
+use kangentic_diff_editor::view::notices::told::{Message, Word, long_line_message};
+use kangentic_diff_editor::view::notices::unusual::{
     Character, Found, Unusual, is_in_comment, may_have_unusual,
 };
+use kangentic_diff_editor::view::text::Text;
 use kangentic_port_fixtures::load;
 
 /// The recordings have none where there are too many.

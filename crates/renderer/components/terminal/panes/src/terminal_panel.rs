@@ -9,21 +9,25 @@ use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{
     ACTIVITY_TAB, ActivityReason, ActivityState, Session, SessionDisplayState,
 };
-use kangentic_ui_board::agent_wait::title_row_mark;
-use kangentic_ui_board::use_activity_reason_tip::use_activity_reason_tip;
+use kangentic_ui_board::activity::agent_wait::title_row_mark;
+use kangentic_ui_board::activity::use_activity_reason_tip::use_activity_reason_tip;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::activity_mark::ActivityMark;
-use kangentic_ui_common::isolated_badge::IsolatedBadge;
+use kangentic_ui_common::badges::isolated_badge::IsolatedBadge;
+use kangentic_ui_common::marks::activity_mark::ActivityMark;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ACTIVITY, CHEVRON_DOWN, CHEVRON_UP};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::{SessionState, shown_activity_session_id};
 use kangentic_ui_stores_board::{Rows, Shared};
-use kangentic_ui_utils_board::focused_sessions::{PanelSessionInput, derive_panel_session_id};
-use kangentic_ui_utils_board::task_progress::{TaskProgressInputs, get_task_progress};
-use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};
-use kangentic_ui_utils_text::terminal_force_collapse::PanelSessionCounts;
+use kangentic_ui_utils_board::board::task_progress::{TaskProgressInputs, get_task_progress};
+use kangentic_ui_utils_board::terminal::focused_sessions::{
+    PanelSessionInput, derive_panel_session_id,
+};
+use kangentic_ui_utils_text::terminal::panel_sessions::{
+    PanelSessionsInput, derive_panel_sessions,
+};
+use kangentic_ui_utils_text::terminal::terminal_force_collapse::PanelSessionCounts;
 
 use crate::activity_log::ActivityLog;
 use crate::context_bar::ContextBar;

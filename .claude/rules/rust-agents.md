@@ -38,7 +38,7 @@ waits for ever. Making a worktree is slow and runs without it, so read the task 
 
 **No agent takes the keyboard.** A tool call opens, raises and focuses no window. A pane that an agent opens is out of sight until
 the user looks. A terminal that comes on the screen asks `may_take_arrival_focus`
-(`crates/renderer/utils/board/src/terminal_arrival_focus.rs`) and never decides for itself.
+(`crates/renderer/utils/board/src/terminal/terminal_arrival_focus.rs`) and never decides for itself.
 
 **The end has an order.** `crates/main/startup/src/quit/` and `crates/main/core/src/startup/quit.rs` have it. Settings in memory are written, then the
 rows of what runs, and then the terminals end. No step may stop the ones after it, and none waits without a limit. A row that is

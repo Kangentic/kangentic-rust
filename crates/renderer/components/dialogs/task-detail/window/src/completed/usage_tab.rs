@@ -13,7 +13,7 @@ use kangentic_shared_types::{
     TaskReportCallOutcome, TaskReportRun, permission_label,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::data_table::{
+use kangentic_ui_common::layout::data_table::{
     ColumnAlign, SortIndicator, SortLevel, SortValue, SortableColumn, TableFn, compute_next_sorts,
     sort_hint, sort_rows, sort_state_of,
 };
@@ -24,8 +24,10 @@ use kangentic_ui_kit::icon::{
     WORKFLOW,
 };
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_board::format_session::{format_call_duration, format_cost, format_span};
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::format_session::{
+    format_call_duration, format_cost, format_span,
+};
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 
 use super::agent_kind_labels::agent_kind_label;
 use super::report_parts::{

@@ -3,8 +3,10 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, PanelDragPage, follow_panel_drag};
-use kangentic_ui_hooks::task_split_ratio::{
+use kangentic_ui_hooks::input::panel_drag::{
+    PanelCursor, PanelDrag, PanelDragPage, follow_panel_drag,
+};
+use kangentic_ui_hooks::tasks::task_split_ratio::{
     clamp_split_ratio, displayed_split_ratio, split_ratio_from_pointer,
 };
 use kangentic_ui_kit::drag::Point;

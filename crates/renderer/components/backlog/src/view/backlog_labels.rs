@@ -4,11 +4,13 @@ use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::pill::{Pill, PillElement, PillJustify, PillSize, label_pill_look};
+use kangentic_ui_common::badges::pill::{
+    Pill, PillElement, PillJustify, PillSize, label_pill_look,
+};
 use kangentic_ui_hooks::reactive::use_memo_with;
 
 use super::column_widths::{LABELS_CONTENT_PX, layout_labels};
-use crate::page_text::PageText;
+use crate::view::page_text::PageText;
 
 /// A row's labels in one line. Those that do not fit are behind a "+N".
 ///

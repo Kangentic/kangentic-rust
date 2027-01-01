@@ -5,8 +5,8 @@ use kangentic_i18n::{ListForm, Message, format_number, join_list, language, msg,
 use kangentic_shared_domain::git::IMAGE_PREVIEW_MAX_BYTES;
 use kangentic_shared_domain::js::to_fixed;
 use kangentic_shared_types::{AppConfigDiffViewMode, Number, OrUnknown};
-use kangentic_ui_common::tooltip::Tooltip;
-use kangentic_ui_hooks::format_bytes::format_bytes;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
+use kangentic_ui_hooks::format::format_bytes::format_bytes;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     BLEND, CHEVRONS_LEFT_RIGHT, COLUMNS_2, IMAGE_OFF, IconData, LOADER_CIRCLE, ROWS_2, SCAN_SEARCH,
@@ -14,7 +14,7 @@ use kangentic_ui_kit::icon::{
 };
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::{DiffImageContent, DiffImageSide};
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 
 use crate::diff_content::{ImageCompareMode, ImageCompareState, image_compare_state};
 use crate::pixel_diff_client::{

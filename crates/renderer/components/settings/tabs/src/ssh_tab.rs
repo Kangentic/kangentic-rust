@@ -10,15 +10,15 @@ use kangentic_shared_types::{
     SshHostProgram, SshHostStatus, SshHostUpdateInput, SshSignIn,
 };
 use kangentic_ui_common::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::badges::pill::{Pill, PillSize};
+use kangentic_ui_common::controls::segmented_control::{SegmentedControl, SegmentedControlOption};
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::host_address_input::HostAddressInput;
 use kangentic_ui_common::i18n::host_status_copy::describe_host_link_detail;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page;
-use kangentic_ui_common::pill::{Pill, PillSize};
-use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlOption};
-use kangentic_ui_common::tooltip::Tooltip;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{
@@ -35,11 +35,11 @@ use kangentic_ui_settings_panel::settings::shared::{INPUT_CLASS, ReportedError};
 use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::{Running, Shared};
 use kangentic_ui_stores_board::screen::{Life, use_effect_after_children, use_effect_on};
-use kangentic_ui_utils_text::project_folder_toast::toast_project_folder_left;
+use kangentic_ui_utils_text::projects::project_folder_toast::toast_project_folder_left;
 use kangentic_window_api::messages::dialog::SelectFile;
 
 use crate::app::use_settings_tabs_app;
-use crate::tile::{choice, glyph};
+use crate::fields::tile::{choice, glyph};
 use crate::toast::{OpeningTabToasts, show_in_folder};
 use crate::wait::Every;
 

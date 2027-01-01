@@ -17,15 +17,15 @@ sources:
   - resource: crates/main/artifacts/src/page/page_copy.rs
   - resource: crates/main/agent/commands/src/artifacts/artifact_params.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_chip.rs
-  - resource: crates/renderer/components/common/src/stack_chevron.rs
-  - resource: crates/renderer/components/common/src/link_list_menu.rs
-  - resource: crates/renderer/components/board/src/task_card_view.rs
+  - resource: crates/renderer/components/common/src/badges/stack_chevron.rs
+  - resource: crates/renderer/components/common/src/pickers/link_list_menu.rs
+  - resource: crates/renderer/components/board/src/card/task_card_view.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_field.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/artifact_draft.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/use_artifact_account_names.rs
   - resource: crates/renderer/components/common/src/marks.rs
   - resource: crates/renderer/hooks/src/use_link_opener.rs
-  - resource: crates/renderer/utils/text/src/task_link_browser.rs
+  - resource: crates/renderer/utils/text/src/links/task_link_browser.rs
 ---
 # Artifacts
 

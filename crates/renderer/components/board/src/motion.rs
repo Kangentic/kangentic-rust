@@ -1,7 +1,14 @@
 //! What the board's two motions ask of the page.
 
+pub mod resting_transform;
+pub mod run_order_slide;
+pub mod use_board_drag_drop;
+pub mod use_run_order_motion;
+
 use kangentic_ui_common::page;
-use kangentic_ui_utils_text::motion_reduced::{NO_MOTION_CLASS, motion_reduced as is_reduced};
+use kangentic_ui_utils_text::look::motion_reduced::{
+    NO_MOTION_CLASS, motion_reduced as is_reduced,
+};
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
 use web_sys::Element;

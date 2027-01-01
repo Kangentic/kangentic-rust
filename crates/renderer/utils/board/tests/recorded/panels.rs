@@ -2,10 +2,10 @@ use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{
     CommandTerminalPanelGeometry, CommandTerminalPanelPlaces, CommandTerminalPanelShape,
 };
-use kangentic_ui_utils_board::command_terminal_panel::*;
 use kangentic_ui_utils_board::diff_scroll_memory::*;
-use kangentic_ui_utils_board::dnd_accessibility::*;
-use kangentic_ui_utils_board::folding_edge_drag::*;
+use kangentic_ui_utils_board::input::dnd_accessibility::*;
+use kangentic_ui_utils_board::input::folding_edge_drag::*;
+use kangentic_ui_utils_board::terminal::command_terminal_panel::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

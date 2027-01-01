@@ -12,16 +12,16 @@ use kangentic_ui_common::outside::{
     DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside,
     SuggestionMenuOptions, SuggestionMenuState, use_outside_provider,
 };
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::page;
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::drag::provide_drag_help;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::Screens;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::open::{TimedToastInput, ToastVariant as ShownVariant};
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
-use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
+use kangentic_ui_utils_text::look::icon_registry::IconCatalogSource;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use wasm_bindgen::JsValue;

@@ -26,8 +26,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use url::Url;
 
-use super::live_link_page::{LiveLinkPage, OnLivePageClosed};
-use super::open_in_default_browser::{invalid_url, set_parameter};
+use super::links::live_link_page::{LiveLinkPage, OnLivePageClosed};
+use super::links::open_in_default_browser::{invalid_url, set_parameter};
 use crate::app::{ArtifactsApp, use_artifacts_app};
 use crate::guest::{Guest, GuestEvent, GuestPage};
 use crate::messages::{ArtifactUrls, PickElement};

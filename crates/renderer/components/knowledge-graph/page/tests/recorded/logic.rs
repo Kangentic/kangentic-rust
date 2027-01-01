@@ -9,20 +9,22 @@ use kangentic_shared_types::{
     KnowledgeGraphClustering, KnowledgeGraphCoverageSummary, KnowledgeGraphGranularity,
     KnowledgeGraphNode, KnowledgeGraphProjectSummary, KnowledgeGraphSnapshot,
 };
-use kangentic_ui_knowledge_graph::active_clustering::{
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::active_clustering::{
     DEFAULT_GRANULARITY, available_granularities, resolve_clustering,
 };
-use kangentic_ui_knowledge_graph::answer_focus::answer_focus_indices;
-use kangentic_ui_knowledge_graph::color_mode_availability::available_color_modes;
-use kangentic_ui_knowledge_graph::compose_islands::{IslandSource, compose_islands, place_islands};
-use kangentic_ui_knowledge_graph::open_knowledge_graph_conversation::{
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::answer_focus::answer_focus_indices;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::color_mode_availability::available_color_modes;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::compose_islands::{
+    IslandSource, compose_islands, place_islands,
+};
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::use_graph_view::{
+    GraphViewParts, LastComposition, least_build_progress, sum_coverage,
+};
+use kangentic_ui_knowledge_graph::knowledge_graph_chat::open_knowledge_graph_conversation::{
     Conversation, close_knowledge_graph_conversations_for_other_project,
     open_knowledge_graph_conversation,
 };
 use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_graph_settings;
-use kangentic_ui_knowledge_graph::use_graph_view::{
-    GraphViewParts, LastComposition, least_build_progress, sum_coverage,
-};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::knowledge_graph::GraphSnapshot;
 use kangentic_ui_window_manager::store::window_store::WindowManagers;

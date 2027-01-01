@@ -1,7 +1,7 @@
 //! Scrolling across to pieces of rows once they are drawn: `HorizontalRevealRequest` of `viewLines.js`.
 
-use super::layout::VisibleRows;
-use super::overlays::Measured;
+use super::draw::layout::VisibleRows;
+use super::draw::overlays::Measured;
 use crate::ranges::Range;
 
 /// Pieces of rows to scroll to once they are drawn.
@@ -63,7 +63,7 @@ impl RevealAcross {
 mod tests {
     use super::*;
     use crate::ranges::Position;
-    use crate::view::overlays::Piece;
+    use crate::view::draw::overlays::Piece;
 
     fn reveal(pieces: &[(usize, usize, usize, usize)]) -> RevealAcross {
         let range = |&(line, column, to_line, to_column): &(usize, usize, usize, usize)| {

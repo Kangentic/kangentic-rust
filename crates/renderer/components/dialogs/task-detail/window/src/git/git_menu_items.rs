@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::GitPushAction;
-use kangentic_ui_common::kebab_menu::KebabMenuItem;
+use kangentic_ui_common::controls::kebab_menu::KebabMenuItem;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARROW_UP, GIT_COMMIT_HORIZONTAL, GIT_PULL_REQUEST_CREATE};
 

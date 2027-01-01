@@ -12,7 +12,7 @@ use kangentic_shared_types::{
     AppConfigDiffFileSort, ChangesFileGroup, GitStageFilesInputPaths, GitStageFilesInputPathsAll,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::count_badge::CountBadge;
+use kangentic_ui_common::badges::count_badge::CountBadge;
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{self, Resized, SizeWatch, use_element_ref};
 use kangentic_ui_hooks::reactive::use_memo_with;
@@ -20,7 +20,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, CHEVRON_RIGHT, MINUS, PLUS};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 

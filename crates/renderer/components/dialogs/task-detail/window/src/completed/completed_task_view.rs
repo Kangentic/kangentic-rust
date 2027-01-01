@@ -6,7 +6,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{ConversationTabRequest, Task};
-use kangentic_ui_common::tabs::{TabItem, Tabs, TabsFit, tab_ids};
+use kangentic_ui_common::controls::tabs::{TabItem, Tabs, TabsFit, tab_ids};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::CompletedTab;

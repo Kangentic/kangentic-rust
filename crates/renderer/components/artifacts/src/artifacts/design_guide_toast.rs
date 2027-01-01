@@ -5,7 +5,7 @@ use kangentic_shared_types::DesignGuideChangedEvent;
 use kangentic_ui_stores::toasts::{Callback, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 
-use super::view::open_artifacts_agent_settings::open_artifacts_settings;
+use super::view::agent::open_artifacts_agent_settings::open_artifacts_settings;
 use crate::app::ArtifactsApp;
 
 /// Reads the settings again, and says what changed. Only the main window hears it.

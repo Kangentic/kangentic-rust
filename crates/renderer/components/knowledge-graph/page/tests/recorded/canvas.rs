@@ -8,12 +8,15 @@ use kangentic_shared_types::{
     KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection,
     Number,
 };
-use kangentic_ui_knowledge_graph::active_clustering::resolve_clustering;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::active_clustering::resolve_clustering;
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::cards::{
     HoverCard, PointerPlace, RegionHoverCard,
 };
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::facts::{
     format_compact_count, format_cost, format_cost_with_tokens, format_duration, node_set_key,
+};
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::knowledge_graph_scene::{
+    ViewportInsets, WORLD_SIZE,
 };
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::labels::{
     Names, Placed, island_anchors, with_label_room,
@@ -22,7 +25,6 @@ use kangentic_ui_knowledge_graph::knowledge_graph_canvas::styles::{
     LastPointed, Look, Ranks, drawn_count,
 };
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::{Hover, KnowledgeGraphCanvas};
-use kangentic_ui_knowledge_graph::knowledge_graph_scene::{ViewportInsets, WORLD_SIZE};
 use kangentic_ui_knowledge_graph::use_chrome_insets::{Bounds, covered};
 use kangentic_ui_stores::Shared;
 use serde::Deserialize;

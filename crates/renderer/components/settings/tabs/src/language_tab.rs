@@ -12,7 +12,7 @@ use kangentic_ui_kit::use_core;
 use kangentic_ui_settings_panel::settings::settings_card::{CardRow, SettingsCard};
 use kangentic_window_api::messages::language::GetInfo;
 
-use crate::tile::{glyph, ids, tile};
+use crate::fields::tile::{glyph, ids, tile};
 
 fn option_of(locale: Locale) -> ComboboxOption {
     ComboboxOption {

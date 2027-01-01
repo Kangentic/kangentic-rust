@@ -130,16 +130,16 @@ const NAMES_AN_AGENT: [(&str, &str); 13] = [
         "the agent a new project starts with",
     ),
     (
-        "renderer/components/artifacts/src/artifacts/view/artifacts_intro_card.rs",
+        "renderer/components/artifacts/src/artifacts/view/overview/artifacts_intro_card.rs",
         "the same website",
     ),
     (
-        "renderer/components/artifacts/src/artifacts/view/artifacts_overview.rs",
+        "renderer/components/artifacts/src/artifacts/view/overview/artifacts_overview.rs",
         "the same website",
     ),
     ("renderer/components/common/src/marks/data.rs", "the logos"),
     (
-        "renderer/utils/board/src/agent_display_name.rs",
+        "renderer/utils/board/src/format/agent_display_name.rs",
         "the names and pages that are shown",
     ),
     (
@@ -680,7 +680,7 @@ const DEBUG_BUILDS_DIFFER: [(&str, &str); 15] = [
         "the time of the first drawing",
     ),
     (
-        "renderer/components/common/src/tooltip.rs",
+        "renderer/components/common/src/overlays/tooltip.rs",
         "a warning for who writes a tooltip",
     ),
     ("renderer/kit/src/live.rs", "live updates"),

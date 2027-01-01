@@ -8,7 +8,7 @@ sources:
   - resource: crates/renderer/components/conversation/src/layout/welcome_screen.rs
   - resource: crates/renderer/components/conversation/src/layout/welcome_readiness.rs
   - resource: crates/renderer/components/workflows/src/search_palette.rs
-  - resource: crates/renderer/components/common/src/filter_popover.rs
+  - resource: crates/renderer/components/common/src/pickers/filter_popover.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_project_order.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/use_sidebar_drag_drop.rs

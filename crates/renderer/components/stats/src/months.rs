@@ -3,7 +3,7 @@
 use jiff::civil::Date;
 use kangentic_i18n::DateForm;
 use kangentic_shared_types::{Number, UsageCustomWindow};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 
 use super::dates;
 

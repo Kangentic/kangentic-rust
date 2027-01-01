@@ -10,19 +10,23 @@ use kangentic_shared_types::{
     AgentDetectionInfo, GitWorkState, GitWorkStateInput, LeftoverStopOutcome, Number,
     ProjectEnsureGitResult, ProjectPathProbe, SelectFolderOptions,
 };
-use kangentic_ui_hooks::use_add_project::{AddProject, AddProjectWindow, use_add_project};
-use kangentic_ui_hooks::use_agent_capability_resolution::{
+use kangentic_ui_hooks::agents::use_agent_capability_resolution::{
     AgentCapabilityResolution, use_agent_capability_resolution,
 };
-use kangentic_ui_hooks::use_all_existing_labels::{all_existing_labels, use_all_existing_labels};
-use kangentic_ui_hooks::use_git_work_state::{
-    GitWorkBadge, GitWorkStateRequest, GitWorkStates, GitWorkWindow, is_working, use_git_work_state,
-};
-use kangentic_ui_hooks::use_known_models::{
+use kangentic_ui_hooks::agents::use_known_models::{
     known_models, model_aliases, model_context_windows, model_display_names, use_known_models,
     use_model_aliases, use_model_context_windows, use_model_display_names,
 };
-use kangentic_ui_hooks::use_label_usage::{LabelledItems, use_label_usage};
+use kangentic_ui_hooks::git::use_git_work_state::{
+    GitWorkBadge, GitWorkStateRequest, GitWorkStates, GitWorkWindow, is_working, use_git_work_state,
+};
+use kangentic_ui_hooks::projects::use_add_project::{
+    AddProject, AddProjectWindow, use_add_project,
+};
+use kangentic_ui_hooks::tasks::use_all_existing_labels::{
+    all_existing_labels, use_all_existing_labels,
+};
+use kangentic_ui_hooks::tasks::use_label_usage::{LabelledItems, use_label_usage};
 use kangentic_ui_hooks::use_leftover_recheck::{
     LeftoverRecheckPage, recheck_leftovers, use_leftover_recheck,
 };

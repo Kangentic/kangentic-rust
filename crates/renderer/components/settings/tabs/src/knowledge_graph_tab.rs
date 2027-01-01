@@ -1,5 +1,7 @@
 //! The local model, the agent that answers from the index, and what the index holds: `KnowledgeGraphTab.tsx`.
 
+pub mod index_sources;
+
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -19,10 +21,10 @@ use kangentic_shared_types::{
     KnowledgeGraphModelStatus, KnowledgeGraphSemanticState, KnowledgeGraphStatus, Number,
 };
 use kangentic_ui_common::asking::{Show as _, ask, go_on, use_life};
+use kangentic_ui_common::controls::segmented_control::SegmentedControlOption;
 use kangentic_ui_common::dialogs::confirm_dialog::ConfirmDialog;
+use kangentic_ui_common::fields::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_common::messages::open_external;
-use kangentic_ui_common::segmented_control::SegmentedControlOption;
-use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_hooks::knowledge_graph_support::knowledge_graph_unavailable_tag;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{BRAIN, DATABASE, ROTATE_CCW};
@@ -38,15 +40,15 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_window_api::messages::knowledge_graph::{GetStatus, RebuildIndex, RebuildPlan};
 
-use crate::answer_agent_rows::{
+use crate::app::use_settings_tabs_app;
+use crate::fields::answer_agent_rows::{
     AnswerAgentChoice, AnswerAgentPatch, AnswerAgentRows, AnswerAgentSettings,
 };
-use crate::app::use_settings_tabs_app;
-use crate::index_sources::{
+use crate::fields::tile::{change, choice, glyph, ids, saves, tile};
+use crate::knowledge_graph_tab::index_sources::{
     SourceRequirementInput, SourceRequirements, always_on_line, code_info, code_line,
     source_requirements, summaries_info, summaries_line,
 };
-use crate::tile::{change, choice, glyph, ids, saves, tile};
 use crate::toast::failure_toast;
 use crate::wait::{Every, after};
 

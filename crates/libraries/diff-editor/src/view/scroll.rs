@@ -1,7 +1,7 @@
 //! Where a text is scrolled to, its scrollbars, and how far to scroll for a place to be seen. A port of `scrollable.js`,
 //! `scrollbarState.js`, the wheel of `scrollableElement.js`, and the revealing of `viewLines.js`.
 
-use super::wrap::as_float;
+use super::text::wrap::as_float;
 
 /// The smallest part of a scrollbar one can still take hold of.
 const SMALLEST_SLIDER: f64 = 20.0;

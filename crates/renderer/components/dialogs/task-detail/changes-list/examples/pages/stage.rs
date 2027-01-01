@@ -28,11 +28,11 @@ use kangentic_ui_changes_list::{
     SelectedHistoryCommit, SelectedPath, WindowDictation,
 };
 use kangentic_ui_common::outside as common;
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::page::{self, Listener};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
-use kangentic_ui_hooks::datetime::LocalTime;
-use kangentic_ui_hooks::use_dictation::DictationPage;
-use kangentic_ui_hooks::use_dictation_chip_position::ChipPositionPage;
+use kangentic_ui_hooks::dictation::use_dictation::DictationPage;
+use kangentic_ui_hooks::dictation::use_dictation_chip_position::ChipPositionPage;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::dictation::{DictationState, Element as TargetElement};
 use kangentic_ui_stores::{Shared, Subscription};

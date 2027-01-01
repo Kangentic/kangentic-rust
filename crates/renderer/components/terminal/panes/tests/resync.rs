@@ -11,7 +11,7 @@ use dioxus::prelude::*;
 use kangentic_shared_types::AppConfig;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::project_cache::{BoardSnapshot, ProjectSnapshot};
-use kangentic_ui_terminal::resync_board_after_monitor_write::resync_board_after_monitor_write;
+use kangentic_ui_terminal::monitor::resync_board_after_monitor_write::resync_board_after_monitor_write;
 use kangentic_ui_terminal::terminals_page::TerminalsPage;
 use serde_json::{Value, json};
 

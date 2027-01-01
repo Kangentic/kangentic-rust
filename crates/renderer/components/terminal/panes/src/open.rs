@@ -12,9 +12,9 @@ use kangentic_shared_types::{
     TerminalCursorStyle,
 };
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_text::terminal_find::TerminalFind;
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal::terminal_find::TerminalFind;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 use web_sys::HtmlElement;
 
 /// What `useTerminalFileDrop` gives the overlay of a terminal.

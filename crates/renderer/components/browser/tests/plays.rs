@@ -32,12 +32,12 @@ use kangentic_ui_browser::use_drawing_overlay::{
     DrawPoint, DrawingCanvas, DrawingHost, DrawingOverlay, Pointer, Stroke, chorded_stroke_change,
 };
 use kangentic_ui_browser::webview_types::SCRIPT_TIMEOUT;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::input::{Handler, InputEvent, InputKind, InputPage, InputTarget};
 use kangentic_ui_hooks::reactive::{Live, use_live};
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{Shared, start};
-use kangentic_ui_utils_board::keybindings::ComboEvent;
+use kangentic_ui_utils_board::input::keybindings::ComboEvent;
 use serde::Serialize;
 use serde_json::{Value, json};
 use support::{Scene, app, play, read};

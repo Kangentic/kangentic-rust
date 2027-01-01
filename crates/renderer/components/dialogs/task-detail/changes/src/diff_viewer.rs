@@ -22,13 +22,13 @@ use kangentic_shared_types::{
     AppConfigDiffViewMode, GitBlameInput, GitBlameLine, GitDiffStatus, OrUnknown,
 };
 use kangentic_ui_changes_list::file_status::file_status_config;
-use kangentic_ui_common::markdown_renderer::{
+use kangentic_ui_common::overlays::tooltip::Tooltip;
+use kangentic_ui_common::page::{self, ElementRef, Listener, use_element_ref};
+use kangentic_ui_common::text::markdown_renderer::{
     ColorScheme, MarkdownDocumentOptions, MarkdownRenderer,
 };
-use kangentic_ui_common::page::{self, ElementRef, Listener, use_element_ref};
-use kangentic_ui_common::tooltip::Tooltip;
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     CHEVRON_DOWN, CHEVRON_UP, COLUMNS_2, EYE, FILE_CODE, IMAGE_OFF, IconData, LOADER_CIRCLE, ROWS_2,
@@ -38,8 +38,8 @@ use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::diff_scroll_memory::make_diff_scroll_key;
-use kangentic_ui_utils_text::markdown_repo_link::anchor_element_ids;
-use kangentic_ui_utils_text::text_measure::mono_font_family;
+use kangentic_ui_utils_text::links::markdown_repo_link::anchor_element_ids;
+use kangentic_ui_utils_text::look::text_measure::mono_font_family;
 use kangentic_window_api::messages::{clipboard, git};
 use wasm_bindgen::{JsCast, JsValue};
 

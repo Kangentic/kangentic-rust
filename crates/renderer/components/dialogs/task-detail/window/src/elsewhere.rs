@@ -8,13 +8,13 @@ use kangentic_shared_types::{
     PermissionMode, PopOutTaskParams, SerializedWorkspaceWindowKind, Task, TaskArtifact,
     TaskArtifactChanges, TaskRunMode,
 };
-use kangentic_ui_common::activity_mark::ActivityMarkName;
-use kangentic_ui_common::icon_badge::IconBadgeKind;
+use kangentic_ui_common::badges::icon_badge::IconBadgeKind;
+use kangentic_ui_common::marks::activity_mark::ActivityMarkName;
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_kit::icon::IconData;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::sessions::PaneViewMode;
-use kangentic_ui_utils_text::worktree_placement::{HintPart, WorktreeBlocker};
+use kangentic_ui_utils_text::tasks::worktree_placement::{HintPart, WorktreeBlocker};
 
 /// A window inside this one, as `useWindowStore` lists it.
 #[derive(Debug, Clone, PartialEq)]

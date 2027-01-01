@@ -40,7 +40,7 @@ pub const PORTED: &[(&str, &[&str])] = &[
         "@tanstack/virtual-core",
         &[
             "crates/libraries/virtual-list",
-            "crates/renderer/components/terminal/panes/src/event_rows.rs",
+            "crates/renderer/components/terminal/panes/src/activity_log/event_rows.rs",
         ],
     ),
     ("@xterm/addon-search", &["crates/libraries/terminal-view"]),
@@ -123,7 +123,7 @@ pub const PORTED: &[(&str, &[&str])] = &[
         "react-markdown",
         &[
             "crates/libraries/markdown/src",
-            "crates/renderer/components/common/src/markdown_renderer.rs",
+            "crates/renderer/components/common/src/text/markdown_renderer.rs",
         ],
     ),
     ("recharts", &["crates/libraries/charts"]),
@@ -235,12 +235,12 @@ pub const PORTED_WITHOUT_PACKAGE: &[Part] = &[
     },
     Part {
         name: "unicode-utils, by Alex Dima (MIT, says its package.json), a table of monaco-editor. https://github.com/alexdima/unicode-utils",
-        at: &["crates/libraries/diff-editor/src/view/graphemes/table.rs"],
+        at: &["crates/libraries/diff-editor/src/view/text/graphemes/table.rs"],
         texts: Texts::Files(&["crates/libraries/diff-editor/LICENSE-monaco.txt"]),
     },
     Part {
         name: "vscode-unicode-data, a table of monaco-editor. https://github.com/hediet/vscode-unicode-data",
-        at: &["crates/libraries/diff-editor/src/view/unusual.rs"],
+        at: &["crates/libraries/diff-editor/src/view/notices/unusual.rs"],
         texts: Texts::Files(&["crates/libraries/diff-editor/LICENSE-monaco.txt"]),
     },
 ];

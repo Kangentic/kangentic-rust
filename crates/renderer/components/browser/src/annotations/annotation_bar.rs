@@ -8,7 +8,7 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::{ElementRef, WebEvent, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{GRIP_VERTICAL, HIGHLIGHTER, UNDO_2};
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 use serde::{Deserialize, Serialize};
 
 use crate::page_parts::{client_point, local_storage};

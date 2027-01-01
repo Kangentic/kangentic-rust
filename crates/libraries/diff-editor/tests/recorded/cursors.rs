@@ -2,12 +2,14 @@
 
 use kangentic_diff_editor::ranges::{LineRange, Position};
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_diff_editor::view::blocks::{between_brackets, between_quotes, bracket_to_go_to};
-use kangentic_diff_editor::view::copied::{System, copy};
+use kangentic_diff_editor::view::cursor::blocks::{
+    between_brackets, between_quotes, bracket_to_go_to,
+};
+use kangentic_diff_editor::view::cursor::copied::{System, copy};
+use kangentic_diff_editor::view::cursor::cursors::{Cursors, Held, Stretch};
+use kangentic_diff_editor::view::cursor::keys::{Command, Follows};
 use kangentic_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
-use kangentic_diff_editor::view::cursors::{Cursors, Held, Stretch};
-use kangentic_diff_editor::view::keys::{Command, Follows};
-use kangentic_diff_editor::view::line::SpaceSigns;
+use kangentic_diff_editor::view::draw::line::SpaceSigns;
 use kangentic_diff_editor::view::pane::{Font, Pane, PaneOptions};
 use kangentic_diff_editor::view::text::Text;
 use kangentic_port_fixtures::load;
@@ -258,7 +260,7 @@ fn goes_back_to_what_was_selected_as_monaco_does() {
             has_glyphs: false,
         };
         let text = Text::new(&["abcde".repeat(20).as_str(); 40].join("\n"));
-        let coloring = kangentic_diff_editor::view::coloring::Coloring::new(
+        let coloring = kangentic_diff_editor::view::draw::coloring::Coloring::new(
             Known::default(),
             LanguageId::new("plaintext"),
             Theme::Dark,

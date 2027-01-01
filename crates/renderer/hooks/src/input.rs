@@ -1,10 +1,17 @@
 //! Keys and buttons as the whole page hears them.
 
+pub mod cycle_targets;
+pub mod panel_drag;
+pub mod use_browser_mouse_navigation;
+pub mod use_command_bar;
+pub mod use_cycle_shortcuts;
+pub mod use_keybinding;
+
 use std::rc::Rc;
 
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_ui_stores::Subscription;
-use kangentic_ui_utils_board::keybindings::{ComboEvent, PointerEventKind, PointerInput};
+use kangentic_ui_utils_board::input::keybindings::{ComboEvent, PointerEventKind, PointerInput};
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen::prelude::Closure;
 

@@ -456,8 +456,8 @@ async function checkEdits() {
   const inCrates = (name) => path.join(checkout, 'crates', ...name.split('/'));
   const files = {
     board: inCrates('renderer/components/board/src/kanban_board.rs'),
-    lane: inCrates('renderer/components/board/src/swimlane.rs'),
-    badge: inCrates('renderer/components/common/src/count_badge.rs'),
+    lane: inCrates('renderer/components/board/src/lanes/swimlane.rs'),
+    badge: inCrates('renderer/components/common/src/badges/count_badge.rs'),
     shared: inCrates('shared/domain/src/release/announcements.rs'),
     manifest: inCrates('renderer/components/board/Cargo.toml'),
     core: inCrates('main/core/src/startup/quit.rs'),

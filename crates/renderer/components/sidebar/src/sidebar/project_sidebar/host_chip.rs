@@ -3,13 +3,13 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::remote::host_held_by_another_installation;
 use kangentic_shared_types::SshHostConnectionState;
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::badges::icon_slot::IconSlot;
 use kangentic_ui_common::i18n::host_status_copy::describe_host_link_detail;
-use kangentic_ui_common::icon_slot::IconSlot;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CIRCLE_EXCLAMATION_POINT, LOADER_CIRCLE, SERVER};
 
-use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
+use kangentic_ui_hooks::projects::sidebar_app::use_sidebar_app;
 
 /// The host a project is on, and how the way to it is.
 #[component]

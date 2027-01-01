@@ -22,14 +22,14 @@ Paths without a folder are in `crates/renderer/components/common/src/`.
 **Menus and dialogs.**
 
 - **A menu is drawn over the page.** Its `OverlayPopover` has `portal: true`, and its place comes from `PopoverOptions::FIXED`
-  (`popover_position.rs`). Without these two, the defaults keep the menu inside its parent, where a scrolling list cuts it off. `KebabMenu` sets both itself.
+  (`overlays/popover_position.rs`). Without these two, the defaults keep the menu inside its parent, where a scrolling list cuts it off. `KebabMenu` sets both itself.
 - **A dialog is a `BaseDialog`** and a question is a `ConfirmDialog` (`dialogs/`). Whatever else covers the page calls
-  `use_register_open_overlay` (`overlay_entry.rs`). Otherwise a toast over it takes the clicks.
+  `use_register_open_overlay` (`overlays/overlay_entry.rs`). Otherwise a toast over it takes the clicks.
 - **Escape closes the innermost thing alone,** so a menu takes the key before the dialog around it hears it.
 
 **Hints.**
 
-- **Hover text is a `Tooltip`** (`tooltip.rs`), and no element of the page has a `title` attribute, but for the board's overlay for developers.
+- **Hover text is a `Tooltip`** (`overlays/tooltip.rs`), and no element of the page has a `title` attribute, but for the board's overlay for developers.
   The system's own hint comes late, and nobody who uses the keyboard sees it.
 - It says what the control does not say already: no copy of a label, and no "Click to". A shortcut in it comes from the list of
   shortcuts and is not typed in, because people change them.
@@ -45,9 +45,9 @@ Paths without a folder are in `crates/renderer/components/common/src/`.
 
 **What moves.**
 
-- **A mark of an agent's state is `ActivityMark`,** and `agent_activity_mark` (`crates/renderer/components/board/src/agent_wait.rs`)
+- **A mark of an agent's state is `ActivityMark`,** and `agent_activity_mark` (`crates/renderer/components/board/src/activity/agent_wait.rs`)
   picks it. Never draw a second one or sort the states again.
-- **An icon that turns into another element stands in an `IconSlot`** (`icon_slot.rs`). Without it a click that began on the old one is lost.
+- **An icon that turns into another element stands in an `IconSlot`** (`badges/icon_slot.rs`). Without it a click that began on the old one is lost.
 - **Coming back is no entrance.** A window or a list that a project switch brings back uses `skip_enter_animation` or `skip_enter`, and a number that
   switches to another task or project gets a new `reset_key`.
 

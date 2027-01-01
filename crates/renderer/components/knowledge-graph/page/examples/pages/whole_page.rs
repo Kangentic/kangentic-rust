@@ -5,23 +5,23 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
+use kangentic_ui_common::overlays::portal::Draw;
 use kangentic_ui_common::page;
-use kangentic_ui_common::portal::Draw;
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_conversation::conversation::conversation_body::ConversationBody;
 use kangentic_ui_conversation::conversation::use_conversation_state::{
     ConversationStateOptions, use_conversation_state,
 };
 use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::projects::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_cross_project_page::AppPages;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_knowledge_graph::knowledge_graph_page::KnowledgeGraphPage;
 use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
 use kangentic_ui_stores::{Shared, Store};
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
-use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;

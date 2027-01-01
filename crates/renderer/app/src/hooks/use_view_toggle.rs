@@ -1,7 +1,7 @@
 //! The shortcut that switches between the board and the backlog.
 
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_stores_board::board::BoardView;
 
 use crate::frame::use_frame;

@@ -8,7 +8,7 @@ use kangentic_i18n::{Message, msg, t};
 use kangentic_shared_types::{
     AppConfig, ConfigPatch, NAMED_THEMES, NamedTheme, OrUnknown, ThemeBase, ThemeChoice, ThemeMode,
 };
-use kangentic_ui_common::brand_mark::BrandMark;
+use kangentic_ui_common::marks::brand_mark::BrandMark;
 use kangentic_ui_common::page::{self, ElementRef, Timeout, use_element_ref};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::PALETTE;
@@ -20,7 +20,7 @@ use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores_board::Subscription;
 use serde_json::json;
 
-use crate::tile::{change, glyph, ids, tile};
+use crate::fields::tile::{change, glyph, ids, tile};
 
 type Theme = OrUnknown<ThemeMode>;
 

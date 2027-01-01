@@ -20,14 +20,14 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_kit::IconData;
 use kangentic_ui_kit::icon::GIT_PULL_REQUEST;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::open::{FailureFields, TimedToastInput};
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
-use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
+use kangentic_ui_utils_text::look::icon_registry::IconCatalogSource;
 
+use crate::overlays::popover_position::{PopoverOptions, PopoverPlacement};
+use crate::overlays::tooltip::TooltipRow;
 use crate::page::{self, ElementRef};
-use crate::popover_position::{PopoverOptions, PopoverPlacement};
-use crate::tooltip::TooltipRow;
 
 /// The gate of a page that has none of its own.
 static WINDOW_OVERLAYS: GlobalSignal<OverlayGate> = Signal::global(OverlayGate::default);

@@ -19,7 +19,7 @@ use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::{
     BoardState, Ids, SessionState, Shared, State, Store, Subscription,
 };
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_text::page::Timers;
 use kangentic_ui_window_manager::bridge::pane_open_action::{
     PaneOpenFacts, resolve_pane_open_action,

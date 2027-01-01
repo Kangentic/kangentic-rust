@@ -18,9 +18,9 @@ use kangentic_shared_content::retrieval::answer_agent::{
     AgentJob, agent_job_choice, answer_setup_gap, code_index_on, resolve_answer_agent,
 };
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphRelatedTask};
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page::{after_this, use_element_ref};
-use kangentic_ui_common::tooltip::Tooltip;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{BRAIN, COMPASS, CORNER_DOWN_LEFT, SPARKLES, X};
@@ -33,19 +33,23 @@ pub use choices::{MapChoices, MapOffers};
 pub use lit::region_entries;
 pub use shown_map::{Lights, ShownMap, back_target, neighbors_of, use_lights};
 
-use crate::active_clustering::resolve_clustering;
 use crate::app::{KnowledgeGraphApp, use_knowledge_graph_app};
 use crate::knowledge_graph_canvas::KnowledgeGraphCanvas;
+use crate::knowledge_graph_canvas::active_clustering::resolve_clustering;
+use crate::knowledge_graph_canvas::use_graph_view::{GraphView, use_graph_view};
+use crate::knowledge_graph_canvas::use_knowledge_graph_scene::CameraMemory;
+use crate::knowledge_graph_chat::open_knowledge_graph_conversation::{
+    Conversation, open_knowledge_graph_conversation,
+};
 use crate::knowledge_graph_chat::{CanOpenTask, KnowledgeGraphChat};
-use crate::knowledge_graph_controls::{DisplayProps, KnowledgeGraphControls};
 use crate::knowledge_graph_no_map::{KnowledgeGraphNoMap, NoMapMode};
-use crate::knowledge_graph_node_detail::{KnowledgeGraphNodeDetail, open_conversation_for_node};
-use crate::knowledge_graph_projects_picker::KnowledgeGraphProjectsPicker;
 use crate::knowledge_graph_reading_notice::{CenteredNotice, KnowledgeGraphReadingNotice};
-use crate::open_knowledge_graph_conversation::{Conversation, open_knowledge_graph_conversation};
+use crate::panel::knowledge_graph_controls::{DisplayProps, KnowledgeGraphControls};
+use crate::panel::knowledge_graph_node_detail::{
+    KnowledgeGraphNodeDetail, open_conversation_for_node,
+};
+use crate::panel::knowledge_graph_projects_picker::KnowledgeGraphProjectsPicker;
 use crate::use_chrome_insets::use_chrome_insets;
-use crate::use_graph_view::{GraphView, use_graph_view};
-use crate::use_knowledge_graph_scene::CameraMemory;
 
 /// What the chosen agent is, and what is missing before it can answer: the rule the core follows too.
 #[derive(Debug, Clone, PartialEq)]

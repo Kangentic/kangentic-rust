@@ -12,11 +12,11 @@ use kangentic_ui_stores::knowledge_graph::KnowledgeGraph;
 use kangentic_ui_stores::monitor::Monitor;
 use kangentic_ui_stores::updater::Updater;
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
+use kangentic_ui_utils_text::input::page_back_registry::PageBacks;
 use kangentic_ui_utils_text::minute_clock::MinuteClock;
-use kangentic_ui_utils_text::page_back_registry::PageBacks;
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_window_manager::WindowManager;
 
 use crate::open::WorkflowsOthers;

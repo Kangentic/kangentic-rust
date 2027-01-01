@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::PopOutDescriptor;
-use kangentic_ui_common::app_chrome::{BESIDE_RAIL_CLASS, PAGE_HEADER_CLASS};
+use kangentic_ui_common::layout::app_chrome::{BESIDE_RAIL_CLASS, PAGE_HEADER_CLASS};
 use kangentic_ui_common::page::{is_key, use_document_bubble};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;

@@ -6,19 +6,19 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_shared_types::{PastedImageCapability, Session, SessionStatus, Swimlane, Task};
-use kangentic_ui_common::launch_overlay::LaunchOverlay;
 use kangentic_ui_common::outside::use_outside;
+use kangentic_ui_common::overlays::launch_overlay::LaunchOverlay;
 use kangentic_ui_common::page::{Frame, Timeout};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_deferred_terminal_init::{
+use kangentic_ui_hooks::terminal::use_deferred_terminal_init::{
     TerminalInitCallbacks, use_deferred_terminal_init,
 };
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::SessionState;
-use kangentic_ui_utils_board::task_progress::{TaskSessions, terminal_overlay_label};
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_board::board::task_progress::{TaskSessions, terminal_overlay_label};
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 
 use crate::file_drop_overlay::FileDropOverlay;
 use crate::open::{TerminalOptions, TerminalRefit, UsedTerminal};

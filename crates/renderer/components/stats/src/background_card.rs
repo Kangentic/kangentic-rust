@@ -8,8 +8,8 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{BOT, INFO};
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_board::format_session::format_cost;
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::format_session::format_cost;
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 use wasm_bindgen::JsCast as _;
 
 use super::background_display::{

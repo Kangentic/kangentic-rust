@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 
 use kangentic_ui_app::hooks::use_popover_position::{PopoverPage, TriggerEdges, place};
-use kangentic_ui_common::popover_position::{
+use kangentic_ui_common::overlays::popover_position::{
     PopoverHorizontal, PopoverMode, PopoverOptions, PopoverStrategy, PopoverVertical, PreferRight,
 };
 use serde::Deserialize;

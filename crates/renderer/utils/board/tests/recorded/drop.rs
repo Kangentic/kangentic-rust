@@ -2,7 +2,7 @@
 
 use kangentic_shared_domain::sessions::{RunGroup, RunOrderAnchor};
 use kangentic_shared_types::Task;
-use kangentic_ui_utils_board::board_drop_preview::*;
+use kangentic_ui_utils_board::board::board_drop_preview::*;
 use serde_json::{Value, json};
 
 use crate::fake_page::FakePage;

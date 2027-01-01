@@ -72,7 +72,7 @@ fight over the terminal's size.
 - `dialog_session_ids` in `crates/renderer/stores/app/src/sessions.rs` lists what the task windows show.
   `claim_dialog_session` and `release_dialog_session` change it. Several windows can be open.
 - `crates/renderer/window-manager/src/bridge/use_window_session_claims.rs` compares it with the windows that are mounted.
-- `derive_panel_sessions` in `crates/renderer/utils/text/src/panel_sessions.rs` leaves the claimed ones out of the
+- `derive_panel_sessions` in `crates/renderer/utils/text/src/terminal/panel_sessions.rs` leaves the claimed ones out of the
   panel. `crates/renderer/components/terminal/panes/src/terminal_panel.rs` draws the rest.
 
 ## Race guards

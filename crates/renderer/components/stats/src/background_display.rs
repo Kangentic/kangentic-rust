@@ -13,9 +13,9 @@ use kangentic_shared_types::{
     BackgroundCallTotals, BackgroundDayUsage, BackgroundJobUsage, BackgroundModelCount, Number,
 };
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
-use kangentic_ui_utils_board::agent_display_name::agent_short_name;
-use kangentic_ui_utils_board::format_session::{format_cost, format_duration};
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::agent_display_name::agent_short_name;
+use kangentic_ui_utils_board::format::format_session::{format_cost, format_duration};
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 use serde::Serialize;
 
 use super::use_stats_data::largest_first;

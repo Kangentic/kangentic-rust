@@ -7,12 +7,14 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::issue_links::issue_chip::{IssueChip, IssueChipVariant};
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page;
-use kangentic_ui_hooks::pr_state::pr_state_presentation;
+use kangentic_ui_hooks::git::pr_state::pr_state_presentation;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CIRCLE_CHECK, CIRCLE_X, GIT_PULL_REQUEST};
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_board::format_session::{format_cost, format_span, format_span_compact};
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::format_session::{
+    format_cost, format_span, format_span_compact,
+};
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 
 use super::agent_kind_labels::agent_kind_label;
 use super::report_parts::elapsed_ms_of;

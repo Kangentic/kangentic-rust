@@ -1,7 +1,7 @@
 //! Finds the terminal that gets the keyboard back when what covered the board closes.
 
 use kangentic_ui_utils_board::page::{Element, Page};
-use kangentic_ui_utils_board::terminal_arrival_focus::{
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::{
     focus_is_in_typing_surface, is_arriving_terminal_visible,
 };
 

@@ -46,7 +46,7 @@ impl HooksWindow for PushWindow {
     fn open_task(&self, project_id: &str, task_id: &str) {
         self.window.open_task(project_id, task_id);
     }
-    fn local_time(&self) -> kangentic_ui_hooks::datetime::LocalTime {
+    fn local_time(&self) -> kangentic_ui_hooks::format::datetime::LocalTime {
         self.window.local_time()
     }
 }

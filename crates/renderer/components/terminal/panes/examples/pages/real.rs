@@ -14,7 +14,7 @@ use kangentic_terminal_view::web::{Event, Options, Terminal};
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_terminal::open::{TerminalControl, TerminalHandle, TerminalOptions, UsedTerminal};
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDirection, FindResults, TerminalBufferReach, TerminalFind,
 };
 use web_sys::HtmlElement;

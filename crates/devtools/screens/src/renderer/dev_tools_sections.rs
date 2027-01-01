@@ -9,8 +9,8 @@ use kangentic_shared_types::{
     ConfigPatch, DOCS_GETTING_STARTED_URL, DOCS_MOBILE_URL, UpdateBlockedInfo, UpdatePhase,
     UpdateStatus,
 };
+use kangentic_ui_common::fields::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_common::page;
-use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{COMPASS, IconData, MEGAPHONE, SPARKLES, WRENCH};

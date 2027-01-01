@@ -5,9 +5,13 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{AppConfig, ConfigPatch, Number};
-use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, press_point, start_panel_drag};
+use kangentic_ui_hooks::input::panel_drag::{
+    PanelCursor, PanelDrag, press_point, start_panel_drag,
+};
 use kangentic_ui_hooks::reactive::{Live, use_effect_with, use_live};
-use kangentic_ui_utils_board::folding_edge_drag::{FoldingEdgeDrag, resolve_folding_edge_drag};
+use kangentic_ui_utils_board::input::folding_edge_drag::{
+    FoldingEdgeDrag, resolve_folding_edge_drag,
+};
 use kangentic_window_api::messages::config;
 use serde_json::{Value, json};
 

@@ -26,13 +26,13 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Project, ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::app_chrome::BOARD_TOOLBAR_HEIGHT_PX;
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
+use kangentic_ui_common::layout::app_chrome::BOARD_TOOLBAR_HEIGHT_PX;
 use kangentic_ui_common::page::{focus, stop_context_menu, use_element_ref};
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
+use kangentic_ui_hooks::projects::use_add_project::use_add_project;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
-use kangentic_ui_hooks::use_add_project::use_add_project;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::sorting::array_move;
 use kangentic_ui_kit::drag::{Direction, DragArea, DragId, DragOverlay, SortableList};
@@ -43,8 +43,8 @@ use kangentic_ui_stores::projects::OpenProjectOutcome;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::{Screens, ask, use_effect_on};
-use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
-use kangentic_ui_utils_text::project_folder_toast::toast_project_folder_left;
+use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
+use kangentic_ui_utils_text::projects::project_folder_toast::toast_project_folder_left;
 use kangentic_window_api::messages::shell::{OpenPath, ShowItemInFolder};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
@@ -62,7 +62,7 @@ use self::sidebar_footer_actions::SidebarFooterActions;
 use self::use_sidebar_drag_drop::{SidebarGrouping, use_sidebar_drag_drop};
 use crate::rich_text::with_strong;
 use crate::toasts::WindowToasts;
-use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
+use kangentic_ui_hooks::projects::sidebar_app::use_sidebar_app;
 
 /// The projects whose name or folder has `term` in it, and the groups that have such a project. `term` is in
 /// lower case.

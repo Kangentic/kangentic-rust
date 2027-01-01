@@ -10,15 +10,15 @@ use kangentic_shared_types::{
     BoardProfile, BoardProfileEntry, ColumnAutomation, Swimlane, SwimlaneRole, Task,
 };
 
-use crate::automation_drafts::{
+use crate::automation::automation_drafts::{
     AutomationDraft, AutomationDraftsByColumn, describe_automation_changes, dirty_column_ids,
     drafts_by_column, find_empty_name, unreadable_columns,
 };
-use crate::column_drafts::{
+use crate::column::column_drafts::{
     Columns, carry_unmapped_entry_keys, diff_strategy_against_base, fold_profile_over_draft,
     is_dirty, is_new_draft_id, is_order_changed, make_new_draft, reconcile_lane_order,
 };
-use crate::column_rail::ALL_COLUMNS_ID;
+use crate::column::column_rail::ALL_COLUMNS_ID;
 
 /// Why a save does not start.
 #[derive(Debug, Clone, PartialEq, Eq)]

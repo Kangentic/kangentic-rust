@@ -8,10 +8,10 @@ use kangentic_ui_artifacts::app::Storage;
 use kangentic_ui_artifacts::artifacts::artifact_agent_state::{
     ArtifactAgentSession, DesignerState, designer_state_of, select_artifact_agent_session,
 };
-use kangentic_ui_artifacts::artifacts::view::artifact_agent::{
+use kangentic_ui_artifacts::artifacts::view::agent::artifact_agent::{
     ArtifactAgentInput, resolve_artifact_agent,
 };
-use kangentic_ui_artifacts::artifacts::view::artifact_tool_choice::{
+use kangentic_ui_artifacts::artifacts::view::agent::artifact_tool_choice::{
     next_artifact_tool, read_artifact_tool, store_artifact_tool,
 };
 use kangentic_ui_stores_board::{Shared, rows};

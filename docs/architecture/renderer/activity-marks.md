@@ -4,16 +4,16 @@ title: Activity marks
 description: Why the fifteen activity glyphs live upstream in @kangentic/branding, how a question, an approval, a finished turn and a stopped card each get their own mark, why motion must be composited, the cascade and swallowed-click incidents, why the OS reduced-motion preference never stops motion, mark sizing, color, and what stays lucide.
 tags: [activity-marks, branding, motion, design]
 sources:
-  - resource: crates/renderer/components/common/src/activity_mark.rs
+  - resource: crates/renderer/components/common/src/marks/activity_mark.rs
   - resource: crates/renderer/components/common/src/marks/data.rs
     title: The shapes, generated from @kangentic/branding
-  - resource: crates/renderer/components/board/src/agent_wait.rs
-  - resource: crates/renderer/components/board/src/use_activity_reason_tip.rs
+  - resource: crates/renderer/components/board/src/activity/agent_wait.rs
+  - resource: crates/renderer/components/board/src/activity/use_activity_reason_tip.rs
   - resource: crates/renderer/components/terminal/panes/src/terminal_panel.rs
-  - resource: crates/renderer/components/common/src/icon_slot.rs
-  - resource: crates/renderer/components/board/src/activity_cell_content.rs
-  - resource: crates/renderer/components/workflows/src/workflow_progress_pill.rs
-  - resource: crates/renderer/utils/text/src/icon_registry.rs
+  - resource: crates/renderer/components/common/src/badges/icon_slot.rs
+  - resource: crates/renderer/components/board/src/activity/activity_cell_content.rs
+  - resource: crates/renderer/components/workflows/src/progress/workflow_progress_pill.rs
+  - resource: crates/renderer/utils/text/src/look/icon_registry.rs
   - resource: crates/app/src/window/pages.rs
     title: What the app starts its browser with on Windows
   - resource: crates/main/browser/chromium/src/helper.rs
@@ -34,7 +34,7 @@ repo, so desktop, web, and mobile cannot drift from each other. Their shapes are
 `crates/renderer/components/common/src/marks/data.rs`, which `fixtures/marks.mjs` of that crate writes from branding 2.19.0.
 Their motion is `crates/renderer/kit/styles/activity.css`, an unchanged copy of the package's file: a test
 (`crates/renderer/kit/tests/styles.rs`) fails when either one changes.
-`ActivityMark` (`crates/renderer/components/common/src/activity_mark.rs`) is the only component that draws them. It puts the shapes into a `<g>`
+`ActivityMark` (`crates/renderer/components/common/src/marks/activity_mark.rs`) is the only component that draws them. It puts the shapes into a `<g>`
 inside an `<svg>` of its own.
 
 That `<svg>` is the root, with no element around it, because it is
@@ -68,7 +68,7 @@ has no tooltip, because a person opens the task to read why, and its accessible 
 
 A stall outlives the agent it happened to, so a stalled task's card keeps the pennant while its
 session is paused or ended, and wears it when no session ever started (`is_stall_flagged` in
-`crates/renderer/components/board/src/agent_wait.rs`, fed by the workflow's own `stall_reason`). It replaced a warning
+`crates/renderer/components/board/src/activity/agent_wait.rs`, fed by the workflow's own `stall_reason`). It replaced a warning
 triangle on the card's strip and in the open workflow's header, which said the same thing twice
 (#1432). A running session keeps the mark its own reason gives it, so a stalled task whose agent
 works shows the ring and its card and its session tab agree. The cost: an agent that hung and
@@ -219,7 +219,7 @@ hit-testable, and the `<g>` never gets a `key` of the mark.
 
 That covers a mark FLIP only. An icon that changes element type between states (lucide at rest,
 `ActivityMark` when active) unmounts the `<svg>` too, which no change inside `ActivityMark` can
-reach. Those render every branch through `IconSlot` (`crates/renderer/components/common/src/icon_slot.rs`), a fixed-size `<span>` (a minimum
+reach. Those render every branch through `IconSlot` (`crates/renderer/components/common/src/badges/icon_slot.rs`), a fixed-size `<span>` (a minimum
 width with `grow`) all branches share: the one span stays in place across the swap, so the node under the
 pointer survives, and the span absorbs the pointer on the glyph's behalf.
 
@@ -293,7 +293,7 @@ reduced-motion query.
 ## What stays lucide
 
 Everything else. Column and shortcut icons are persisted as kebab-case names in
-the DB, so any lucide glyph can come back by name. `crates/renderer/utils/text/src/icon_registry.rs` resolves the ones a
+the DB, so any lucide glyph can come back by name. `crates/renderer/utils/text/src/look/icon_registry.rs` resolves the ones a
 stock board names from a small list. The catalog with every glyph is a text in the app, half a megabyte, and is read
 only when the icon picker opens, when an Icon button in the Board Manager or the Shortcuts
 settings is hovered or focused, or when a persisted name outside that list has to paint.

@@ -7,8 +7,8 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{INFO, WALLPAPER};
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
-use kangentic_ui_utils_board::format_session::format_cost;
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::format_session::format_cost;
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 
 use super::charts::number::text;
 use super::use_stats_data::largest_first;

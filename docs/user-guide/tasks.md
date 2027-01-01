@@ -5,7 +5,7 @@ description: "The task lifecycle: the New Task dialog (Column Settings or Agent 
 tags: [tasks, lifecycle, profiles, done]
 sources:
   - resource: crates/renderer/components/dialogs/forms/src/new_task_dialog.rs
-  - resource: crates/renderer/components/board/src/task_context_menu.rs
+  - resource: crates/renderer/components/board/src/task_menus/task_context_menu.rs
   - resource: crates/renderer/components/dialogs/task-detail/window/src/completed/
 ---
 # Tasks

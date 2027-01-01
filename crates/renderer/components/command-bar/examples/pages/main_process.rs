@@ -16,22 +16,22 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{GitBranchChoice, GitResolveRefResult, ProjectPathProbe, Session};
 use kangentic_ui_board::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_command_bar::command_terminal_page::CommandTerminalPage;
-use kangentic_ui_hooks::use_base_ref_kind::BaseRefWindow;
+use kangentic_ui_hooks::git::use_base_ref_kind::BaseRefWindow;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::link::Answer as RawAnswer;
 use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::Screens;
-use kangentic_ui_utils_board::dictation_target::{
+use kangentic_ui_utils_board::dictation::dictation_target::{
     FocusedWindow, TerminalView, TerminalWindowLayer, TerminalWindowLayers, WindowContent,
 };
 use kangentic_ui_utils_board::git_branches::BranchSource;
 use kangentic_ui_utils_board::open::TransientSessionEntry;
 use kangentic_ui_utils_board::page::{Clock, Spawn};
-use kangentic_ui_utils_board::terminal_arrival_focus::{ArrivalFocus, ArrivalFocusSite};
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
-use kangentic_ui_utils_text::project_probe::ProjectPaths;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::{ArrivalFocus, ArrivalFocusSite};
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_text::projects::project_probe::ProjectPaths;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

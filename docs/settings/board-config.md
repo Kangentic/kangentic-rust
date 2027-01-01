@@ -8,7 +8,7 @@ sources:
   - resource: crates/main/config/src/config/board/manager.rs
   - resource: crates/shared/types/src/board_config.rs
     title: BoardConfig, BoardColumnConfig, BoardFirstMessageConfig, BoardAutomationFilter, TaskFilterList, BoardProfile
-  - resource: crates/renderer/utils/text/src/template_vars.rs
+  - resource: crates/renderer/utils/text/src/tasks/template_vars.rs
     title: ShortcutContext, resolve_shortcut_command, SHORTCUT_TEMPLATE_VARS
   - resource: crates/shared/content/src/board/prompts.rs
     title: BoardPromptEntry, PROMPT_STARTERS, resolve_board_prompts, apply_board_prompt_change
@@ -28,7 +28,7 @@ Each shortcut has a label, Lucide icon name and shell command. Every shortcut wi
 
 A new shortcut is saved once it has both a label and a command, and an edit that blanks either one is not saved. A file with no shortcuts has no `shortcuts` key.
 
-Template variables available in shortcut commands (defined in `crates/renderer/utils/text/src/template_vars.rs`):
+Template variables available in shortcut commands (defined in `crates/renderer/utils/text/src/tasks/template_vars.rs`):
 
 | Variable | Value |
 |----------|-------|

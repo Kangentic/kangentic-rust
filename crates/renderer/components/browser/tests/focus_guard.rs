@@ -3,7 +3,7 @@
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::Session;
 use kangentic_ui_browser::agent_input_focus_guard::*;
-use kangentic_ui_utils_board::dictation_target::LastFocusedTerminal;
+use kangentic_ui_utils_board::dictation::dictation_target::LastFocusedTerminal;
 use kangentic_ui_utils_board::page::Page;
 use serde::Serialize;
 use serde_json::{Value, json};

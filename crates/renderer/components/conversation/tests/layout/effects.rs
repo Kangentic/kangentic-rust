@@ -10,7 +10,7 @@ use dioxus_html::{
 };
 use futures_util::FutureExt;
 use kangentic_shared_types::Number;
-use kangentic_ui_board::prompts_button::PromptLaunch;
+use kangentic_ui_board::toolbar::prompts_button::PromptLaunch;
 use kangentic_ui_conversation::layout::app_layout::AppLayout;
 use kangentic_ui_hooks::input::{InputKind, InputPage, InputTarget};
 use kangentic_ui_utils_board::page::Spawn;

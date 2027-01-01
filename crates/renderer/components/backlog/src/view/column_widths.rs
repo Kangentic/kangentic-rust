@@ -3,9 +3,11 @@
 use indexmap::IndexMap;
 use kangentic_ui_common::backlog::priority_badge::PRIORITY_PILL_CHROME_PX;
 use kangentic_ui_common::backlog::priority_meter::priority_meter_width;
-use kangentic_ui_common::data_table::DATA_TABLE_CELL_PADDING_X_PX;
-use kangentic_ui_common::pill::{PILL_SM_MIN_WIDTH_PX, PILL_SM_PADDING_X_PX};
-use kangentic_ui_utils_text::text_measure::{TextMeasurer, body_font_family, measure_text_width};
+use kangentic_ui_common::badges::pill::{PILL_SM_MIN_WIDTH_PX, PILL_SM_PADDING_X_PX};
+use kangentic_ui_common::layout::data_table::DATA_TABLE_CELL_PADDING_X_PX;
+use kangentic_ui_utils_text::look::text_measure::{
+    TextMeasurer, body_font_family, measure_text_width,
+};
 
 pub const CELL_PADDING_PX: f64 = DATA_TABLE_CELL_PADDING_X_PX as f64;
 /// The place of a head's sort arrow, and the gap before it.

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::ImportSource;
-use kangentic_ui_backlog::import_providers::PROVIDERS;
+use kangentic_ui_backlog::import::import_providers::PROVIDERS;
 use kangentic_ui_common::asking::{Host, use_lasting_callback};
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_task_detail::linear::{LinearSetupDialog, LinearTeamPicker};

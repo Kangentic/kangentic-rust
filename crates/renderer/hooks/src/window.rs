@@ -11,7 +11,7 @@ pub use kangentic_ui_stores::window::Answer;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::page::Timers;
 
-use crate::datetime::LocalTime;
+use crate::format::datetime::LocalTime;
 
 /// What more than one module here needs. What it spawns must go on when the screen that started it goes away.
 pub trait HooksWindow: Spawn {

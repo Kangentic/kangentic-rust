@@ -6,12 +6,12 @@
 use std::rc::Rc;
 
 use kangentic_shared_domain::browser::{TERMINAL_LINK_SCHEMES, is_allowed_external_url};
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 
-use kangentic_ui_utils_text::terminal_links::buffer_line_text::CellRange;
-use kangentic_ui_utils_text::terminal_links::link_gesture::TerminalLinkGesture;
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkTargets;
-use kangentic_ui_utils_text::terminal_links::link_tip::{LinkHover, TerminalLinkKind};
+use kangentic_ui_utils_text::terminal::terminal_links::buffer_line_text::CellRange;
+use kangentic_ui_utils_text::terminal::terminal_links::link_gesture::TerminalLinkGesture;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkTargets;
+use kangentic_ui_utils_text::terminal::terminal_links::link_tip::{LinkHover, TerminalLinkKind};
 
 pub struct TerminalLinkHandler {
     pub targets: Rc<TerminalLinkTargets>,

@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::{GitWorkBadge, git_work_badge, pushable_commit_count};
 use kangentic_shared_types::GitWorkState;
-use kangentic_ui_common::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlacement};
-use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_common::badges::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlacement};
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
 
 #[must_use]
 pub fn changes_badge_kind(

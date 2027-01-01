@@ -1,8 +1,8 @@
 use indexmap::IndexMap;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{Number, SwimlaneRole, Task, WorkflowSummary};
+use kangentic_ui_utils_board::board::board_workflow::*;
 use kangentic_ui_utils_board::board_task_index::BoardTaskIndex;
-use kangentic_ui_utils_board::board_workflow::*;
 use serde_json::{Value, json};
 
 use crate::{cases, check};

@@ -3,7 +3,7 @@
 use jiff::tz::TimeZone;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{TaskReport, TaskReportActivityBand, TaskReportRouteColumn};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_task_detail::completed::route_timeline::tip_for;
 use kangentic_ui_task_detail::completed::route_timeline_layout::{
     TimelineSegment, layout_route_timeline, segment_at_percent,

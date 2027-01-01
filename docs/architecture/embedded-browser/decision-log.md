@@ -42,11 +42,11 @@ sources:
   - resource: crates/shared/domain/src/browser/owner.rs
   - resource: crates/shared/domain/src/browser/zoom.rs
   - resource: crates/renderer/components/browser/src/
-  - resource: crates/renderer/components/command-bar/src/command_terminal_browser_host.rs
-  - resource: crates/renderer/hooks/src/use_agent_drive_veil.rs
+  - resource: crates/renderer/components/command-bar/src/command_terminal_browser/command_terminal_browser_host.rs
+  - resource: crates/renderer/hooks/src/agents/use_agent_drive_veil.rs
   - resource: crates/renderer/stores/app/src/agent_drive.rs
-  - resource: crates/renderer/utils/board/src/agent_pane_open.rs
-  - resource: crates/renderer/utils/board/src/text_target.rs
+  - resource: crates/renderer/utils/board/src/browser/agent_pane_open.rs
+  - resource: crates/renderer/utils/board/src/dictation/text_target.rs
   - resource: crates/renderer/window-manager/src/bridge/window_parking.rs
   - resource: crates/renderer/window-manager/src/bridge/use_browser_download_toast.rs
 ---
@@ -200,7 +200,7 @@ On 0.74.0 the focus did move into the page for the length of a drive, and three 
 
 ## 21. Text can reach the pane's note input without a keyboard
 
-The note ("What should the agent do with this?") was the one place in this workflow that needed a keyboard. Dictation could only write into a TERMINAL. `crates/renderer/utils/board/src/text_target.rs` puts text into any field of the app.
+The note ("What should the agent do with this?") was the one place in this workflow that needed a keyboard. Dictation could only write into a TERMINAL. `crates/renderer/utils/board/src/dictation/text_target.rs` puts text into any field of the app.
 
 **Any focused text field is a target,** anywhere in the app: a new task's title, a search box, a rename field. It first shipped as a mark on each field. That is easier to reason about and wrong in practice, because every new field silently did nothing until somebody marked it, and no user can predict where dictation works. So the exceptions follow from the field: a `type` that holds no prose (`password` above all), disabled, read-only, and `data-no-text-target` on the field or anything around it.
 
@@ -224,7 +224,7 @@ It is now a set of session ids, checked after the target is known. A refused pre
 
 ## 23. The dictation chip anchors to the target, not to the window
 
-It used to sit in the middle of the focused WINDOW. In a split task window that is the divider: measured on a real one, the window went from 538 to 2022, the terminal from 539 to 1280 and the Browser pane from 1281 to 2021. The chip lay over the seam whichever side was dictated into, and over the pane's own controls. It now anchors to where the words land (`crates/renderer/utils/board/src/dictation_anchor.rs`).
+It used to sit in the middle of the focused WINDOW. In a split task window that is the divider: measured on a real one, the window went from 538 to 2022, the terminal from 539 to 1280 and the Browser pane from 1281 to 2021. The chip lay over the seam whichever side was dictated into, and over the pane's own controls. It now anchors to where the words land (`crates/renderer/utils/board/src/dictation/dictation_anchor.rs`).
 
 **A field is its own anchor. A terminal's anchor is its PANE, not its caret.** The caret was tried first, through the terminal's hidden textarea, which sits on the cursor so that an input method composes in the right place. That holds only while the cursor is SHOWN. An agent hides it, and the textarea then parked somewhere else and jumped onto the caret when input came: the chip slid 468px up the screen on every utterance. The band at the pane's bottom is stable and lands where the caret would have been, because an agent keeps its input box there.
 
@@ -238,7 +238,7 @@ The chip goes below its anchor, and above when there is no room, which is the co
 
 Dictation into a field of the page was first left out, on the reasoning that it needed a slow question to the page at each press and a second way to drive it beside the agent's. Both were wrong. The app can run a script in the page without the agent's driver, its queue or its signal, so nothing flashes "Agent is driving" on the user's own dictation. On 0.74.0 it took 1 ms to read the focused field and 2 ms to write into it.
 
-`crates/renderer/utils/board/src/guest_text_target.rs` has the two scripts, `guest_probe.js` and `guest_write.js`. They run inside somebody else's page, so they stay JavaScript, and they are tiny: read some facts, or write one exact text. Every DECISION stays in the app, where a test can reach it. The app's page asks the core, and the core runs the script in the pane.
+`crates/renderer/utils/board/src/dictation/guest_text_target.rs` has the two scripts, `guest_probe.js` and `guest_write.js`. They run inside somebody else's page, so they stay JavaScript, and they are tiny: read some facts, or write one exact text. Every DECISION stays in the app, where a test can reach it. The app's page asks the core, and the core runs the script in the pane.
 
 A password field refuses, and the chip says so beside the field. **Dictation never SUBMITS in a page, it only fills.** An earlier version used the rule of decision 21 on the page's own form. That rule is a guess about a page we do not control: a box that says "type DELETE to confirm" is one field. Pressing Enter yourself costs one key.
 
@@ -469,7 +469,7 @@ An agent in a project whose own `.mcp.json` shipped Playwright MCP drove that se
 
 A Command Terminal's agent that asked for a browser got `no-caller-task`, because its address named no session. In one case the agent then took the user's Chrome extension, which the instructions forbid. Each Command Terminal now has the pane a task has.
 
-*Where the pane lives.* The panel is taken down on each hide, on a project switch and when it moves to its own window, and a page ends with its pane. A lane for each hide would load the page twice and lose `sessionStorage`. Keeping the whole panel would keep its terminals too. So `CommandTerminalBrowserHost` (`crates/renderer/components/command-bar/src/command_terminal_browser_host.rs`) keeps the pane outside the panel, and the window draws only an empty place for it. The host lays the pane over that place, follows it when it moves, and leaves it out of sight where it last was while no window shows it. The page goes along when the panel moves to its own window (decision 7).
+*Where the pane lives.* The panel is taken down on each hide, on a project switch and when it moves to its own window, and a page ends with its pane. A lane for each hide would load the page twice and lose `sessionStorage`. Keeping the whole panel would keep its terminals too. So `CommandTerminalBrowserHost` (`crates/renderer/components/command-bar/src/command_terminal_browser/command_terminal_browser_host.rs`) keeps the pane outside the panel, and the window draws only an empty place for it. The host lays the pane over that place, follows it when it moves, and leaves it out of sight where it last was while no window shows it. The page goes along when the panel moves to its own window (decision 7).
 
 *Who owns it.* The key is `command-terminal::<projectId>::<slot>` (`crates/shared/domain/src/browser/owner.rs`) and not the session, because a restart in place gives the slot another session and the page belongs to the slot. The address of its tools names its session, and `resolve_mcp_caller` finds the slot from it. A call from a terminal reaches only its own page. Before, it took the single open pane of the project.
 
@@ -514,7 +514,7 @@ Task #1042. A user who saw five problems on a page made five round trips to the 
 
 Task #1145. A Design agent opened the pane to measure its own boards (#1131). The pane slid in beside the terminal on a white page, and nothing said what it was. `open_pane` took only an address, so the app could not tell "look at this" from "I am using this myself".
 
-*Two required inputs.* `purpose` is `for-user` or `own-work`, and `reason` is one line of at most 80 characters that follows "Agent is". A `for-user` call shows the pane in a window that is open. An `own-work` call opens a new pane HELD (decision 36), behind the terminal, so the badge on the Browser button is the only change, and it leaves a pane that is there as it is. `apply_agent_pane_open` in `crates/renderer/utils/board/src/agent_pane_open.rs` decides for a task and for a Command Terminal. An agent never hides a pane the user looks at.
+*Two required inputs.* `purpose` is `for-user` or `own-work`, and `reason` is one line of at most 80 characters that follows "Agent is". A `for-user` call shows the pane in a window that is open. An `own-work` call opens a new pane HELD (decision 36), behind the terminal, so the badge on the Browser button is the only change, and it leaves a pane that is there as it is. `apply_agent_pane_open` in `crates/renderer/utils/board/src/browser/agent_pane_open.rs` decides for a task and for a Command Terminal. An agent never hides a pane the user looks at.
 
 *A call that gives no purpose is refused (option 2C).* Showing it repeats #1131, and hiding it buries a page meant for the user. The tool's own input schema refuses it, so the agent reads what to send and nothing opens.
 

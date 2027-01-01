@@ -16,7 +16,7 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_window_api::messages::browser::ClearStorage;
 
-use crate::tile::{change, glyph, ids, saves, tile};
+use crate::fields::tile::{change, glyph, ids, saves, tile};
 use crate::toast::failure_toast;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

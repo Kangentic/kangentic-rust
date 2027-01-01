@@ -5,14 +5,14 @@ use web_sys::HtmlElement;
 
 use super::Error;
 use super::diff::{BOTH, DiffEditor, Side, State, at};
-use super::hover::Hint;
-use super::target::{Pointer, Target};
+use super::input::hover::Hint;
+use super::input::target::{Pointer, Target};
 use crate::ranges::{LineRange, Position, Range};
 use crate::view::cursor::Selection;
-use crate::view::overlays::Decoration;
+use crate::view::draw::overlays::Decoration;
 use crate::view::pane::{Injections, Owner, Pane, ROW_HEIGHT, Sizes};
 use crate::view::scroll::{Reveal, Room};
-use crate::view::wrap::{Injected, Side as BreakSide};
+use crate::view::text::wrap::{Injected, Side as BreakSide};
 
 /// A text of the app before a line, such as who wrote it.
 #[derive(Clone, Debug, PartialEq, Eq)]

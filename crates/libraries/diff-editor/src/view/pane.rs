@@ -4,27 +4,27 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
-use super::blocks::{around, between_brackets, between_quotes, bracket_to_go_to, touching};
-use super::characters::{has_right_to_left, is_basic_ascii};
-use super::coloring::Coloring;
-use super::copied::{Copied, System, copy};
+use super::cursor::blocks::{around, between_brackets, between_quotes, bracket_to_go_to, touching};
+use super::cursor::copied::{Copied, System, copy};
+use super::cursor::cursors::{Cursors, Held, Stretch};
 use super::cursor::{Cursor, Move, Page, Press, Selection, Shown};
-use super::cursors::{Cursors, Held, Stretch};
-use super::layout::{Layout, VisibleRows, Zone};
-use super::line::{
+use super::draw::coloring::Coloring;
+use super::draw::layout::{Layout, VisibleRows, Zone};
+use super::draw::line::{
     DecorationKind, DrawnLine, LineDecoration, LineInput, Places, SpaceSigns, draw_line,
 };
-use super::overlays::{
+use super::draw::overlays::{
     Decoration, Frame, Marks, Measure, Overlays, RulerColor, SelectionEdges, Widths, marks_in_view,
 };
+use super::draw::rows::Rows;
+use super::draw::spaces::SpaceDrawing;
 use super::reveal::RevealAcross;
-use super::rows::Rows;
 use super::scroll::{
     Axis, Reveal, Room, fits_across, fits_down, reveal_across, reveal_down, round, whole,
 };
-use super::spaces::SpaceDrawing;
 use super::text::Text;
-use super::wrap::{Breaks, CharacterWidths, Injected, ShownLine, Side, as_float};
+use super::text::characters::{has_right_to_left, is_basic_ascii};
+use super::text::wrap::{Breaks, CharacterWidths, Injected, ShownLine, Side, as_float};
 use crate::ranges::{LineRange, Position, Range};
 use crate::tokens::Theme;
 

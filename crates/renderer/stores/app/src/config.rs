@@ -14,7 +14,7 @@ use kangentic_shared_types::{
     ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult, Number, OnboardingBaseline,
     OnboardingStepKey, OrUnknown, SerializedWorkspace, ThemeChoice, ThemeMode,
 };
-use kangentic_ui_utils_board::command_terminal_panel::read_panel_places;
+use kangentic_ui_utils_board::terminal::command_terminal_panel::read_panel_places;
 use serde_json::{Map, Value, json};
 
 use crate::handle::{Latest, after_this_moment, handle, state};

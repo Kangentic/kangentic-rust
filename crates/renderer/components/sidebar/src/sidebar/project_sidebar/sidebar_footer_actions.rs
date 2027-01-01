@@ -1,12 +1,12 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::app_chrome::PANEL_FOOTER_HEIGHT_PX;
-use kangentic_ui_common::overlay_popover::OverlayPopover;
-use kangentic_ui_common::page::{is_key, use_document_bubble, use_element_ref, use_outside_press};
-use kangentic_ui_common::popover_position::{
+use kangentic_ui_common::layout::app_chrome::PANEL_FOOTER_HEIGHT_PX;
+use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::popover_position::{
     PopoverOptions, PopoverVertical, PreferRight, use_popover_position,
 };
+use kangentic_ui_common::page::{is_key, use_document_bubble, use_element_ref, use_outside_press};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_UP, FOLDER_PLUS, FOLDER_TREE};
 

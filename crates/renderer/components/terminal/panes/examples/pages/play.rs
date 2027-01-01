@@ -13,7 +13,7 @@ use kangentic_ui_terminal::open::{
     FileDrop, TerminalControl, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
 };
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDirection, FindResults, TerminalBufferReach, TerminalFind,
 };
 use serde_json::{Value, json};

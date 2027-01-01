@@ -5,13 +5,13 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{OrUnknown, PRCheck, PRCheckStatus, PRChecks, PRMergeReadiness, Task};
 use kangentic_ui_app::hooks::use_pr_checks::pr_fix_count;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::count_badge::{
+use kangentic_ui_common::badges::count_badge::{
     CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant,
 };
+use kangentic_ui_common::badges::pill::{TINTED_PILL_EDGE, TINTED_PILL_FILL};
+use kangentic_ui_common::badges::pr_link::PrOpenButton;
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::messages::open_external;
-use kangentic_ui_common::pill::{TINTED_PILL_EDGE, TINTED_PILL_FILL};
-use kangentic_ui_common::pr_link::PrOpenButton;
 use kangentic_ui_kit::icon::{
     CHECK, CIRCLE_X, CLOCK, EXTERNAL_LINK, GIT_MERGE_CONFLICT, LOADER_CIRCLE, SEND,
 };

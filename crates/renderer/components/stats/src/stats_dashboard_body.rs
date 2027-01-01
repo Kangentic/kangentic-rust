@@ -7,15 +7,15 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, UsageDayDrill, UsageStatsScopeKind, UsageTimePeriod};
 use kangentic_ui_common::page::Timeout;
 use kangentic_ui_common::{Tooltip, page};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::INFO;
 use kangentic_ui_stores::sessions::SessionField;
 use kangentic_ui_stores::usage_dashboard::{CostKnown, LoadStats, UsageDashboard, UsageMetricMode};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
-use kangentic_ui_utils_board::format_tokens::format_token_count;
-use kangentic_ui_utils_text::motion_reduced::motion_reduced;
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
+use kangentic_ui_utils_text::look::motion_reduced::motion_reduced;
 
 use super::background_card::BackgroundCard;
 use super::background_history_card::BackgroundHistoryCard;

@@ -12,7 +12,7 @@ use kangentic_ui_app::hooks::use_sidebar_resize::use_sidebar_resize;
 use kangentic_ui_app::hooks::use_ssh_hosts_sync::use_ssh_hosts_sync;
 use kangentic_ui_app::hooks::use_view_toggle::use_view_toggle;
 use kangentic_ui_artifacts::artifacts::version_tag::VersionTag;
-use kangentic_ui_artifacts::artifacts::view::open_artifacts_agent_settings::use_artifacts_settings_requests;
+use kangentic_ui_artifacts::artifacts::view::agent::open_artifacts_agent_settings::use_artifacts_settings_requests;
 use kangentic_ui_artifacts::language::language_suggestion::LanguageSuggestion;
 use kangentic_ui_artifacts::onboarding::overseer_mascot::{OverseerMascot, OverseerSequence};
 use kangentic_ui_artifacts::onboarding::use_walkthrough_activation::use_walkthrough_activation;
@@ -20,10 +20,10 @@ use kangentic_ui_artifacts::onboarding::walkthrough_layer::WalkthroughLayer;
 use kangentic_ui_artifacts::onboarding::walkthrough_steps::{resolve_next_step, step_of};
 use kangentic_ui_artifacts::onboarding::welcome_checklist_dialog::WelcomeChecklistDialog;
 use kangentic_ui_board::open::CommandTerminalControl;
-use kangentic_ui_command_bar::command_terminal_browser_host::{
+use kangentic_ui_command_bar::command_terminal_browser::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
-use kangentic_ui_command_bar::command_terminal_layer::{
+use kangentic_ui_command_bar::layer::command_terminal_layer::{
     CommandTerminalLayer, use_close_command_window_on_removal,
 };
 use kangentic_ui_command_bar::use_command_terminal_control::{
@@ -35,16 +35,16 @@ use kangentic_ui_conversation::app::{
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_knowledge_graph::knowledge_graph_page::KnowledgeGraphPage;
 use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
-use kangentic_ui_terminal::monitor_page::MonitorPage;
+use kangentic_ui_terminal::monitor::monitor_page::MonitorPage;
+use kangentic_ui_terminal::monitor::use_monitor_detail_ownership::use_monitor_detail_ownership;
 use kangentic_ui_terminal::terminal_panel::TerminalPanel;
-use kangentic_ui_terminal::use_monitor_detail_ownership::use_monitor_detail_ownership;
+use kangentic_ui_workflows::detail::use_workflows_detail_ownership::use_workflows_detail_ownership;
+use kangentic_ui_workflows::list::workflows_page::WorkflowsPage;
 use kangentic_ui_workflows::search_palette::SearchPalette as Search;
-use kangentic_ui_workflows::update_state::{
+use kangentic_ui_workflows::updates::update_state::{
     UpdateStateIcon, update_needs_attention, update_state_tip,
 };
-use kangentic_ui_workflows::updates_page::UpdatesPage;
-use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
-use kangentic_ui_workflows::workflows_page::WorkflowsPage;
+use kangentic_ui_workflows::updates::updates_page::UpdatesPage;
 
 use super::app::Links;
 use super::dictation::WindowDictation;

@@ -7,29 +7,29 @@ use kangentic_i18n::{language, t};
 use kangentic_shared_types::BacklogTask;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::backlog::priority_badge::PriorityBadge;
-use kangentic_ui_common::data_table::{
+use kangentic_ui_common::layout::data_table::{
     DATA_TABLE_GRIP_WIDTH_PX, DataTableColumn, SortDirection, SortValue, TableFn,
 };
 use kangentic_ui_common::page;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::EXTERNAL_LINK;
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::Ids;
+use kangentic_ui_utils_text::look::text_measure::body_font_family;
 use kangentic_ui_utils_text::strip_markdown::strip_markdown;
-use kangentic_ui_utils_text::text_measure::body_font_family;
 
 use super::backlog_labels::BacklogLabels;
 use super::backlog_row_actions::{BacklogRowActions, ROW_MENU_BUTTON_SIZE_PX};
 use super::column_widths::{
     CELL_PADDING_PX, LABELS_WIDTH_PX, priority_column_width_px, updated_column_width_px,
 };
+use crate::connect::github_icon::GitHubIcon;
 use crate::core_shell::CoreShell;
-use crate::github_icon::GitHubIcon;
-use crate::import_providers::get_provider_label;
-use crate::page_text::use_page_text;
+use crate::import::import_providers::get_provider_label;
+use crate::view::page_text::use_page_text;
 
 pub type BacklogColumn = DataTableColumn<Shared<BacklogTask>>;
 

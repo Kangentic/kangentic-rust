@@ -11,8 +11,8 @@ sources:
   - resource: crates/main/pr/src/git_actions/actions.rs
   - resource: crates/main/ipc/task-handlers/src/git/git_actions.rs
   - resource: crates/main/agent/common/src/shared/temp_text_file.rs
-  - resource: crates/renderer/hooks/src/use_git_work_state.rs
-  - resource: crates/renderer/components/common/src/icon_badge.rs
+  - resource: crates/renderer/hooks/src/git/use_git_work_state.rs
+  - resource: crates/renderer/components/common/src/badges/icon_badge.rs
   - resource: crates/renderer/components/dialogs/task-detail/window/src/git/use_git_actions.rs
   - resource: crates/renderer/components/dialogs/task-detail/changes-list/src/changes_next_step.rs
 ---

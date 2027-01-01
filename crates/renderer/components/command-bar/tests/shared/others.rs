@@ -15,19 +15,19 @@ use kangentic_ui_command_bar::elsewhere::{
     CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill,
     PaneTerminal, SplitResize, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
 };
-use kangentic_ui_common::icon_badge::IconBadgeKind;
+use kangentic_ui_common::badges::icon_badge::IconBadgeKind;
+use kangentic_ui_common::overlays::portal::Draw;
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_common::portal::Draw;
-use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{CommandTerminalTone, PaneViewMode};
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_text::registration::Registration;
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDirection, FindResults, TerminalBufferReach, TerminalFind,
 };
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
 use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;

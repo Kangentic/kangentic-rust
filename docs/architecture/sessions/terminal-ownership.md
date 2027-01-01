@@ -4,21 +4,21 @@ title: Terminal ownership and clipboard
 description: "How the bottom panel and task-detail windows share one terminal per session (dialog_session_ids, the focused set), the may_take_arrival_focus keyboard arbiter, and terminal I/O: bracketed paste, image paste and file drop, copy, OSC 52 clipboard writes, and terminal links (OSC 8, printed URLs and paths, a click for the chosen browser and Ctrl or Cmd click for the other)."
 tags: [terminal, ownership, focus, paste, clipboard]
 sources:
-  - resource: crates/renderer/utils/board/src/terminal_arrival_focus.rs
+  - resource: crates/renderer/utils/board/src/terminal/terminal_arrival_focus.rs
   - resource: crates/renderer/window-manager/src/bridge/use_window_session_claims.rs
-  - resource: crates/renderer/utils/text/src/panel_sessions.rs
-  - resource: crates/renderer/utils/text/src/terminal_force_collapse.rs
-  - resource: crates/renderer/utils/board/src/focused_sessions.rs
-  - resource: crates/renderer/utils/text/src/terminal_clipboard.rs
+  - resource: crates/renderer/utils/text/src/terminal/panel_sessions.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_force_collapse.rs
+  - resource: crates/renderer/utils/board/src/terminal/focused_sessions.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_clipboard.rs
   - resource: crates/renderer/app/src/hooks/use_terminal/terminal_link_handler.rs
-  - resource: crates/renderer/utils/text/src/terminal_links/buffer_line_text.rs
-  - resource: crates/renderer/utils/text/src/terminal_links/link_gesture.rs
-  - resource: crates/renderer/utils/text/src/terminal_links/link_path_cache.rs
-  - resource: crates/renderer/utils/text/src/terminal_links/link_providers.rs
-  - resource: crates/renderer/utils/text/src/terminal_links/link_tip.rs
-  - resource: crates/renderer/utils/text/src/terminal_links/link_targets.rs
-  - resource: crates/renderer/utils/text/src/link_open.rs
-  - resource: crates/renderer/utils/text/src/pop_out_link_browser.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_links/buffer_line_text.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_links/link_gesture.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_links/link_path_cache.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_links/link_providers.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_links/link_tip.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_links/link_targets.rs
+  - resource: crates/renderer/utils/text/src/links/link_open.rs
+  - resource: crates/renderer/utils/text/src/links/pop_out_link_browser.rs
   - resource: crates/main/browser/sessions/src/pane/pop_out.rs
   - resource: crates/main/agent/common/src/terminal_links/resolve_link_path.rs
   - resource: crates/main/agent/common/src/terminal_links/link_path_service.rs
@@ -69,7 +69,7 @@ sources:
   `derive_focused_session_ids()` names the windows' sessions and the panel's own. A window takes output
   only for the sessions in that set.
 - **Which of them gets the keyboard when it arrives is decided, not raced**
-  (`crates/renderer/utils/board/src/terminal_arrival_focus.rs`). Opening a task claims its session, so the
+  (`crates/renderer/utils/board/src/terminal/terminal_arrival_focus.rs`). Opening a task claims its session, so the
   panel mounts a terminal for a different session at the moment the window mounts its own. Each waits
   150 to 400 ms for its snapshot. If each took the focus at its end, the last one would win, and a user
   who opened a task and typed could type into the panel's agent. `may_take_arrival_focus()` decides from

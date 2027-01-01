@@ -13,7 +13,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::Case;
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_kit::drag::provide_drag_help;
-use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
+use kangentic_ui_utils_text::look::icon_registry::IconCatalogSource;
 use serde_json::{Value, json};
 
 use crate::drawn::drawn;

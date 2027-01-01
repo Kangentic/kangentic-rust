@@ -18,7 +18,7 @@ use kangentic_ui_command_bar::command_terminal_page::{
 use kangentic_ui_command_bar::command_terminal_shortcuts::runnable_shortcuts;
 use kangentic_ui_command_bar::elsewhere::CommandTerminalOthers;
 use kangentic_ui_hooks::ipc_error;
-use kangentic_ui_hooks::use_cross_project_page::AppPages;
+use kangentic_ui_hooks::projects::use_cross_project_page::AppPages;
 use kangentic_ui_kit::link::{Answer as RawAnswer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, Configs};
@@ -32,12 +32,12 @@ use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::sessions::{BrowserOpenOptions, SessionWindow, upsert_session};
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Sessions, Shared, Store};
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_text::page::Timers;
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
-use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_window_manager::terminal::browser::PageElement;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_window_manager::{

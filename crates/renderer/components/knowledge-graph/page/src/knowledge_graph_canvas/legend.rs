@@ -2,8 +2,8 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_common::tooltip::Tooltip;
 
 #[component]
 fn KeyCap(#[props(into)] name: String) -> Element {

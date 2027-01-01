@@ -17,16 +17,16 @@ use kangentic_ui_stores_board::screen::use_effect_after_children;
 use serde_json::{Map, Value};
 use wasm_bindgen::JsCast;
 
-use super::agent_back_button::AgentBackButton;
-use super::artifact_agent::use_artifact_agent;
-use super::artifact_agent_drawer::ArtifactAgentDrawer;
+use super::agent::agent_back_button::AgentBackButton;
+use super::agent::artifact_agent::use_artifact_agent;
+use super::agent::artifact_agent_drawer::ArtifactAgentDrawer;
 use super::artifact_detail::ArtifactDetail;
-use super::artifacts_intro_card::ArtifactsIntroCard;
-use super::artifacts_overview::ArtifactsOverview;
 use super::artifacts_view_model::{Building, link_name};
-use super::canvas_dots::CANVAS_DOTS;
 use super::floating_pill::FloatingRow;
-use super::link_opening_view::{LinkCopy, LinkOpeningView};
+use super::links::link_opening_view::{LinkCopy, LinkOpeningView};
+use super::overview::artifacts_intro_card::ArtifactsIntroCard;
+use super::overview::artifacts_overview::ArtifactsOverview;
+use super::overview::canvas_dots::CANVAS_DOTS;
 use crate::app::use_artifacts_app;
 use crate::messages::WarmAgent;
 

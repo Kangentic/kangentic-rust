@@ -6,13 +6,13 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::pill::{Pill, PillSize};
+use kangentic_ui_common::badges::pill::{Pill, PillSize};
 use kangentic_ui_common::{Tooltip, page};
 use kangentic_ui_hooks::ipc_error::capitalize_first_word;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, SEARCH};
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 use wasm_bindgen::JsCast as _;
 
 use super::app_settings_panel::tab_icon;

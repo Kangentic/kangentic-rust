@@ -11,13 +11,13 @@ use kangentic_shared_domain::agent::{
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ModelAliasOption, Number};
-use kangentic_ui_common::overlay_popover::OverlayPopover;
-use kangentic_ui_common::popover_position::{PopoverOptions, use_popover_position};
+use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, use_popover_position};
 use kangentic_ui_common::{Tooltip, page};
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, X};
-use kangentic_ui_utils_board::format_tokens::{
+use kangentic_ui_utils_board::format::format_tokens::{
     DisplayNames, alias_row_view, build_offered_ids_by_display_name, model_alias_group_heading,
     model_alias_title, model_context_badge_label, model_row_label, model_version_section_label,
 };

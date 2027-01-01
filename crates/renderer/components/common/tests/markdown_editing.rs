@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 
 use kangentic_port_fixtures::Case;
-use kangentic_ui_common::markdown_editing::{
+use kangentic_ui_common::text::markdown_editing::{
     MarkdownEdit, TextArea, apply_textarea_edit, continue_list_on_enter, indent_list_selection,
     is_single_line_absolute_url, link_from_pasted_url, link_selection, should_convert_pasted_html,
     toggle_wrap,

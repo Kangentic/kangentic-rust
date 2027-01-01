@@ -28,13 +28,15 @@ use kangentic_ui_changes_list::{
     CommitSelectionBar, CountScope, FileTreePanel, FileTreeStaging, PickedFiles, ProjectFolderChip,
     RAIL_SECTION_HEADER_PX, SelectedHistoryCommit, SelectedPath,
 };
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page::{self, ElementRef, Listener, Timeout, use_element_ref};
-use kangentic_ui_common::tooltip::Tooltip;
+use kangentic_ui_hooks::git::use_base_ref_kind::{short_ref_label, use_base_ref_kind};
+use kangentic_ui_hooks::input::panel_drag::{PanelCursor, PanelDrag, start_panel_drag};
+use kangentic_ui_hooks::input::use_keybinding::{
+    KeybindingOptions, use_formatted_combo, use_keybinding,
+};
 use kangentic_ui_hooks::ipc_error::{describe_ipc_error, ipc_failure_toast_fields};
-use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, start_panel_drag};
 use kangentic_ui_hooks::reactive::{Live, use_live, use_memo_with, use_store};
-use kangentic_ui_hooks::use_base_ref_kind::{short_ref_label, use_base_ref_kind};
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_formatted_combo, use_keybinding};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     CHECK, CHEVRONS_LEFT_RIGHT, CHEVRONS_RIGHT_LEFT, GIT_BRANCH, GIT_COMMIT_HORIZONTAL, IconData,
@@ -52,7 +54,7 @@ use kangentic_ui_stores_board::{Ids, Shared};
 use kangentic_ui_task_detail::app::use_task_detail_app;
 use kangentic_ui_task_detail::git::use_git_actions::{GitCheckout, use_git_actions};
 use kangentic_ui_task_detail::git::use_staging_actions::use_staging_actions;
-use kangentic_ui_utils_board::escape_ownership;
+use kangentic_ui_utils_board::input::escape_ownership;
 use kangentic_window_api::messages::{analytics, git, tasks};
 use wasm_bindgen::JsCast;
 

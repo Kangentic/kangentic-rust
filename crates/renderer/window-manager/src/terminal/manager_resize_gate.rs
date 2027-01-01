@@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::{Microtasks, TimerId, Timers};
 use serde_json::{Value, json};
 

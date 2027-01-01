@@ -3,14 +3,14 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 pub use kangentic_ui_board::open::CommandTerminalControl;
-use kangentic_ui_common::icon_slot::IconSlot;
+use kangentic_ui_common::badges::icon_slot::IconSlot;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::LOADER_CIRCLE;
 use kangentic_ui_stores_board::sessions::select_command_terminal_summary;
 
-use crate::command_terminal_icon::CommandTerminalIcon;
 use crate::command_terminal_page::use_command_terminal_page;
+use crate::window::command_terminal_icon::CommandTerminalIcon;
 
 /// What the button of the open project's panel says.
 #[must_use]

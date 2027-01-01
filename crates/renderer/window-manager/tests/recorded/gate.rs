@@ -4,9 +4,9 @@ use std::rc::Rc;
 
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_board::page::Clock;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::{Microtasks, TimerId, Timers};
-use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_window_manager::terminal::browser::{BrowserWindow, PageElement};
 use kangentic_ui_window_manager::terminal::manager_resize_gate::{
     GateEvent, GatePage, GatePointer, ManagerResizeGate, ManagerResizeGesture,

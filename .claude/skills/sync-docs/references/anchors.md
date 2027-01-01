@@ -80,7 +80,7 @@ Files are in `crates/renderer/components/settings/panel/src/settings/`.
 
 | Anchor | File | Target doc |
 |--------|------|------------|
-| Variables of a shortcut | `crates/renderer/utils/text/src/template_vars.rs` | settings/board-config.md (canonical, Shortcuts). user-guide/settings.md and integrations/agents/adapter-interface.md link to it |
+| Variables of a shortcut | `crates/renderer/utils/text/src/tasks/template_vars.rs` | settings/board-config.md (canonical, Shortcuts). user-guide/settings.md and integrations/agents/adapter-interface.md link to it |
 | Variables of a task | `crates/shared/domain/src/templates/vars.rs` | architecture/automations/transition-engine.md (canonical, Template Variables), architecture/system-overview.md (the same list). `cargo tools docs` checks both |
 
 ## Services

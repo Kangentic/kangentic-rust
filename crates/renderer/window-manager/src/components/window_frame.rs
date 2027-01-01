@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use crate::components::pane_focus::KEEPS_PANE_FOCUS_ATTRIBUTE;
 use dioxus::prelude::*;
-use kangentic_ui_common::overlay_phase::{OverlayVariant, use_overlay_phase};
+use kangentic_ui_common::overlays::overlay_phase::{OverlayVariant, use_overlay_phase};
 use kangentic_ui_common::page::{self, ElementRef, Listener, WebEvent, use_element_ref};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores_board::Shared;

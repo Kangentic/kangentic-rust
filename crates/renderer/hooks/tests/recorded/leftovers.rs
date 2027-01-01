@@ -4,7 +4,7 @@ use indexmap::{IndexMap, IndexSet};
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_shared_types::{LeftoverProcess, LeftoverProcessReport};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::leftover_processes::{
     LeftoverRowState, describe_leftover_report, group_by_task, recheck_delay_ms, report_age_of,
     report_has_settled, report_title_of, row_detail_of, row_state_of, rows_to_recheck, sections_of,

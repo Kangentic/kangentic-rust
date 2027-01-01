@@ -1,7 +1,7 @@
 //! The dashboard as it is drawn first. `drawn(element)` of `scripts/port-record-page.ts` drew the original.
 
 use dioxus::prelude::*;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stats::lazy_stats_dashboard::StatsDashboardSkeleton;
 use kangentic_ui_stats::stats_dashboard_body::StatsDashboardBody;
 

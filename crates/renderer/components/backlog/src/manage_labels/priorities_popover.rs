@@ -9,7 +9,7 @@ use kangentic_ui_common::backlog::priority_labels::{
 use kangentic_ui_common::backlog::priority_meter::{MAX_PRIORITY_LEVELS, PriorityMeter};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_common::pickers::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
@@ -20,7 +20,7 @@ use kangentic_ui_kit::drag::{
 };
 use kangentic_ui_kit::icon::{GRIP_VERTICAL, PLUS};
 use kangentic_ui_kit::link::{Core, use_core};
-use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
+use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
 
 use super::parts::{
     ColorButton, DeleteButton, GRAY, MenuButton, NameField, RenameButton, TintedPill,

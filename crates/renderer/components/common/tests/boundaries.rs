@@ -10,11 +10,11 @@ use dioxus_html::{
 use futures_util::FutureExt;
 use kangentic_core_link::Failure;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_ui_common::error_boundary::ErrorBoundary;
+use kangentic_ui_common::failures::error_boundary::ErrorBoundary;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::failures::root_restart_failure::RootRestartFailure;
 use kangentic_ui_common::messages::{Restart, SetFocused, send};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
-use kangentic_ui_common::root_restart_failure::RootRestartFailure;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_kit::use_core;
 use serde_json::json;

@@ -2,7 +2,9 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{OrUnknown, UsageCustomWindow, UsageTimePeriod};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGroupSize};
+use kangentic_ui_common::controls::button_group::{
+    ButtonGroup, ButtonGroupOption, ButtonGroupSize,
+};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::X;
 

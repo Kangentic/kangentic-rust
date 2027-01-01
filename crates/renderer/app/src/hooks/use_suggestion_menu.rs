@@ -2,8 +2,8 @@
 
 use dioxus::prelude::*;
 use kangentic_ui_common::outside::{SuggestionMenuOptions, SuggestionMenuState};
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, use_popover_position};
 use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::popover_position::{PopoverOptions, use_popover_position};
 
 /// `Outside::use_suggestion_menu` of the app. The field keeps the keyboard, so it hands its keys over.
 #[must_use]

@@ -4,6 +4,14 @@
 //! place of its own in that row. While the window keeps the pane, only attributes of that place change, because a
 //! page is lost when its element is taken away or moved.
 
+pub mod description_content;
+pub mod handoff_timeline;
+pub mod image_preview_overlay;
+pub mod queued_placeholder;
+pub mod task_detail_edit_form;
+pub mod use_attachments;
+pub mod use_branch_config;
+
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::pop_out::shell_pop_out_params;
@@ -17,12 +25,12 @@ use kangentic_ui_common::dialogs::attachment_chip_strip::{
     AttachmentChipItem, AttachmentChipStrip,
 };
 use kangentic_ui_common::dialogs::attachment_utils::is_image_media_type;
-use kangentic_ui_common::launch_overlay::LaunchOverlay;
-use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::overlays::launch_overlay::LaunchOverlay;
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::text::markdown_renderer::MarkdownRenderer;
+use kangentic_ui_hooks::agents::use_agent_drive_veil::use_agent_drive_veil;
 use kangentic_ui_hooks::reactive::{Live, use_live, use_store};
-use kangentic_ui_hooks::use_agent_drive_veil::use_agent_drive_veil;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOADER_CIRCLE, PLAY, ROTATE_CCW};
 use kangentic_ui_stores::Shared;
@@ -30,19 +38,19 @@ use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::{
     PaneViewMode, select_shell_pane_open, select_shell_pane_session,
 };
-use kangentic_ui_utils_board::task_progress::{
+use kangentic_ui_utils_board::board::task_progress::{
     SessionDisplayKind, TaskDetailSurface, task_detail_surface_for,
 };
 
 use crate::app::use_task_detail_app;
 use crate::completed::completed_task_view::CompletedTaskView;
-use crate::description_content::task_has_description_content;
 use crate::elsewhere::{
     ChangesSplit, TaskBrowserPane, TaskChangesPanel, TaskShellPane, TaskSplitResize, TaskTerminal,
 };
-use crate::queued_placeholder::QueuedPlaceholder;
+use crate::task_detail_body::description_content::task_has_description_content;
+use crate::task_detail_body::queued_placeholder::QueuedPlaceholder;
+use crate::task_detail_body::use_attachments::AttachmentWithPreview;
 use crate::task_detail_host::use_task_detail_host;
-use crate::use_attachments::AttachmentWithPreview;
 
 /// How long the terminal takes to come or to go when a panel takes the whole row or gives it back.
 const EXPAND_MS: u32 = 260;

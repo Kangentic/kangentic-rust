@@ -14,7 +14,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ConfigPatch, ConfigSetResult, ProjectRelocateOptions, ProjectRelocateResult,
 };
-use kangentic_ui_hooks::panel_drag::PanelCursor;
+use kangentic_ui_hooks::input::panel_drag::PanelCursor;
 use kangentic_ui_hooks::reactive::Live;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_pop_out::app::Pushes;

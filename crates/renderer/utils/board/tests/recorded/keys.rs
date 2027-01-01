@@ -1,5 +1,5 @@
 use kangentic_port_fixtures::Case;
-use kangentic_ui_utils_board::keybindings::*;
+use kangentic_ui_utils_board::input::keybindings::*;
 use serde_json::{Value, json};
 
 use crate::{cases, check};

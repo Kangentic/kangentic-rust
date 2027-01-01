@@ -127,7 +127,7 @@ mod tests {
             assert!(is_there, "{folder} is not there");
         }
         for file in [
-            "crates/renderer/components/board/src/swimlane.rs",
+            "crates/renderer/components/board/src/lanes/swimlane.rs",
             "crates/libraries/drag/src/lib.rs",
         ] {
             assert!(checkout.join(file).is_file(), "{file} is not there");

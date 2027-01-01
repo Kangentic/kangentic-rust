@@ -22,28 +22,28 @@ use kangentic_ui_common::outside::{
     PrCardLook, PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions,
     SuggestionMenuState, TemplateSegment, TemplateVariableTrigger,
 };
-use kangentic_ui_common::page::{self, Listener, Timeout, use_element_ref};
-use kangentic_ui_common::popover_position::{
+use kangentic_ui_common::overlays::popover_position::{
     PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy,
     PopoverVertical, PreferRight, use_popover_position,
 };
-use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
+use kangentic_ui_common::page::{self, Listener, Timeout, use_element_ref};
 use kangentic_ui_kit::icon::{
     BAN, CIRCLE_CHECK, CIRCLE_X, CLOCK, GIT_MERGE, GIT_MERGE_CONFLICT, GIT_PULL_REQUEST,
     GIT_PULL_REQUEST_CLOSED, GIT_PULL_REQUEST_DRAFT, INFO,
 };
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_kit::{Icon, IconData};
-use kangentic_ui_utils_board::description_mentions::{
+use kangentic_ui_utils_board::input::description_mentions::{
     DescriptionMentionTrigger, detect_description_mention_trigger,
     extend_description_mention_range_for_trailing_space, replace_description_range,
 };
-use kangentic_ui_utils_board::keybindings::{
+use kangentic_ui_utils_board::input::keybindings::{
     ClickModifiers, ComboEvent, format_combo_segments, matches_combo,
 };
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
-use kangentic_ui_utils_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
-use kangentic_ui_utils_text::link_open::{LinkTarget, plan_link_actions};
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
+use kangentic_ui_utils_text::links::link_open::{LinkTarget, plan_link_actions};
+use kangentic_ui_utils_text::look::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlElement, HtmlTextAreaElement};
 

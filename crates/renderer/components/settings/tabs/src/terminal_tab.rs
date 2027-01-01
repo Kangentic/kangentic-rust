@@ -14,9 +14,9 @@ use kangentic_shared_types::{
 use kangentic_ui_backlog::manage_labels::color_picker_popover::{
     ColorPickerPopover, PRESET_COLORS,
 };
+use kangentic_ui_common::badges::pill::{Pill, PillSize, Trans};
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::pill::{Pill, PillSize, Trans};
-use kangentic_ui_common::tooltip::Tooltip;
 use kangentic_ui_dialogs::font_combobox::FontCombobox;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
@@ -26,11 +26,13 @@ use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_sco
 use kangentic_ui_settings_panel::settings::settings_card::{CardChoiceRow, CardRow, SettingsCard};
 use kangentic_ui_settings_panel::settings::shared::{INPUT_CLASS, Select, SelectOption};
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_text::terminal_font::{TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN};
+use kangentic_ui_utils_text::terminal::terminal_font::{
+    TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN,
+};
 
 use crate::app::use_settings_tabs_app;
+use crate::fields::tile::{change, choice, filled, glyph, ids, saves, tile};
 use crate::theme_tab::theme_choice;
-use crate::tile::{change, choice, filled, glyph, ids, saves, tile};
 
 /// A color of the terminal that can be changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

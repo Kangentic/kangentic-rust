@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_kit::link::FakeCore;
-use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_utils_text::terminal::terminal_webgl::WebglAttachments;
 
 use crate::screen;
 

@@ -8,20 +8,20 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{DictationModelProgress, DictationModelProgressStatus};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::overlay_phase::{OverlayVariant, use_overlay_phase};
+use kangentic_ui_common::overlays::overlay_phase::{OverlayVariant, use_overlay_phase};
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_browser_mouse_navigation::{
+use kangentic_ui_hooks::dictation::use_dictation::{DictationPage, DictationPlace, use_dictation};
+use kangentic_ui_hooks::dictation::use_dictation_chip_position::use_dictation_chip_position;
+use kangentic_ui_hooks::input::use_browser_mouse_navigation::{
     MouseNavigation, use_browser_mouse_navigation,
 };
-use kangentic_ui_hooks::use_dictation::{DictationPage, DictationPlace, use_dictation};
-use kangentic_ui_hooks::use_dictation_chip_position::use_dictation_chip_position;
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{DOWNLOAD, MIC, ROTATE_CCW};
 use kangentic_ui_stores::dictation::{
     DictationBusyReason, DictationRefusal, DictationState, DictationStatus,
 };
-use kangentic_ui_utils_board::dictation_anchor::ChipSide;
+use kangentic_ui_utils_board::dictation::dictation_anchor::ChipSide;
 
 use crate::styles::{pixels, styles};
 

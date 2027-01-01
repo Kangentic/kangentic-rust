@@ -3,7 +3,9 @@
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_text::page::{Frames, Microtasks};
-use kangentic_ui_utils_text::terminal_layout_transition::{LAYOUT_SCOPE_ATTRIBUTE, LayoutElement};
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::{
+    LAYOUT_SCOPE_ATTRIBUTE, LayoutElement,
+};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 

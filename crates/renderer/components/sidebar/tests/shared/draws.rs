@@ -6,42 +6,48 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_content::automations::describe::{AutomationRowMark, AutomationRowMarkKind};
 use kangentic_shared_types::{AutomationTaskFilter, AutomationTrigger, Number, Swimlane};
-use kangentic_ui_board_manager::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
-use kangentic_ui_board_manager::automation_drafts::{AutomationDraft, move_row, set_enabled};
-use kangentic_ui_board_manager::automation_icons::{AutomationIcon, AutomationMarks};
-use kangentic_ui_board_manager::automations_pane::{
+use kangentic_ui_board_manager::automation::add_automation_picker::{
+    AddAutomationPicker, ColumnDrafts,
+};
+use kangentic_ui_board_manager::automation::automation_drafts::{
+    AutomationDraft, move_row, set_enabled,
+};
+use kangentic_ui_board_manager::automation::automation_icons::{AutomationIcon, AutomationMarks};
+use kangentic_ui_board_manager::automation::automations_pane::{
     AutomationMove, AutomationsPane, FirstMessageRowState,
 };
-use kangentic_ui_board_manager::board_manager_dialog::BoardManagerDialog;
-use kangentic_ui_board_manager::column_rail::{ALL_COLUMNS_ID, ColumnRail, RailRow};
-use kangentic_ui_board_manager::columns_overview::{
-    ColumnsOverview, OverviewFlag, OverviewRow, OverviewValue,
-};
-use kangentic_ui_board_manager::edit_automation_dialog::{
+use kangentic_ui_board_manager::automation::edit_automation_dialog::{
     EditAutomationDialog, FirstMessageDialog, FirstMessageEdit,
+};
+use kangentic_ui_board_manager::automation::pattern_lines_field::PatternLinesField;
+use kangentic_ui_board_manager::automation::text_match_patterns_tip::TextMatchPatternsTip;
+use kangentic_ui_board_manager::board_manager_dialog::BoardManagerDialog;
+use kangentic_ui_board_manager::column::column_rail::{ALL_COLUMNS_ID, ColumnRail, RailRow};
+use kangentic_ui_board_manager::column::columns_overview::{
+    ColumnsOverview, OverviewFlag, OverviewRow, OverviewValue,
 };
 use kangentic_ui_board_manager::form_layout::{
     DisabledSectionNotice, GroupHeading, SECTION_FULL_SPAN, SECTION_GRID_CLASS, SectionCard,
     SettingField,
 };
-use kangentic_ui_board_manager::pattern_lines_field::PatternLinesField;
-use kangentic_ui_board_manager::profile_bar::ProfileBar;
-use kangentic_ui_board_manager::profile_name_dialog::{ProfileNameDialog, ProfileNameMode};
-use kangentic_ui_board_manager::text_match_patterns_tip::TextMatchPatternsTip;
+use kangentic_ui_board_manager::profile::profile_bar::ProfileBar;
+use kangentic_ui_board_manager::profile::profile_name_dialog::{
+    ProfileNameDialog, ProfileNameMode,
+};
 use kangentic_ui_common::column_picker::ColumnPickerChoice;
+use kangentic_ui_common::marks::swimlane_icons::ColumnIcon;
 use kangentic_ui_common::page::{self, Listener, use_element_ref};
-use kangentic_ui_common::swimlane_icons::ColumnIcon;
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
 use kangentic_ui_kit::icon::{BOT, ZAP};
 use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_board::dnd_accessibility::{
+use kangentic_ui_utils_board::input::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
     drag_started_text, sortable_role_description,
 };
-use kangentic_ui_utils_text::intent_keyboard_sensor::{
+use kangentic_ui_utils_text::input::intent_keyboard_sensor::{
     FocusOrigin, FocusOriginEvent, moves_focus_by_default, next_focus_origin,
 };
 use kangentic_ui_utils_text::page::Timers;

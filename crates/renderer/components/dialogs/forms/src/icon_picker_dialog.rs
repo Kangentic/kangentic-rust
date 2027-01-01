@@ -6,15 +6,15 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
+use kangentic_ui_common::layout::pieces::use_in_pieces;
+use kangentic_ui_common::marks::swimlane_icons::use_icon_registry;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page;
-use kangentic_ui_common::pieces::use_in_pieces;
-use kangentic_ui_common::swimlane_icons::use_icon_registry;
 use kangentic_ui_kit::icon::{SEARCH, SMILE};
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
-use kangentic_ui_utils_text::icon_registry::{CatalogIcon, canonical_icon_name};
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::icon_registry::{CatalogIcon, canonical_icon_name};
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 
 use crate::rich_text::without_tags;
 

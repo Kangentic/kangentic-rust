@@ -1,5 +1,7 @@
 //! What the agents of the bottom panel do, one line for each event, the newest at the end.
 
+pub(super) mod event_rows;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -19,7 +21,7 @@ use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Rows, Shared};
 use web_sys::{Element as WebElement, ScrollBehavior, ScrollToOptions};
 
-use crate::event_rows::{Align, EventRows, Shown};
+use crate::activity_log::event_rows::{Align, EventRows, Shown};
 use crate::scroller::{PageScroller, Scroller};
 use crate::terminals_page::use_terminals_page;
 

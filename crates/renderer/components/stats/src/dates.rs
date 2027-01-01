@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use kangentic_i18n::{DateForm, format_date};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 
 /// The furthest a JavaScript `Date` goes from 1970, either way.
 const LAST_DATE_MS: f64 = 8.64e15;

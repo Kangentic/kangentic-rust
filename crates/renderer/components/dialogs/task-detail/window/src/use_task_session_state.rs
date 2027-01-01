@@ -13,7 +13,7 @@ use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::SessionState;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::{find_session_for_task, shown_activity_session_id};
-use kangentic_ui_utils_board::task_progress::{
+use kangentic_ui_utils_board::board::task_progress::{
     SessionDisplayKind, TaskProgressInputs, get_task_progress, has_session_lifecycle,
     is_active_kind, lane_holds_session, session_lifecycle_phase,
 };

@@ -1,10 +1,10 @@
 //! Which lines stay at the top, compared with what monaco keeps there.
 
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_diff_editor::view::coloring::Coloring;
-use kangentic_diff_editor::view::line::SpaceSigns;
+use kangentic_diff_editor::view::draw::coloring::Coloring;
+use kangentic_diff_editor::view::draw::line::SpaceSigns;
+use kangentic_diff_editor::view::draw::sticky::{blocks_by_indent, nested, sticky_lines};
 use kangentic_diff_editor::view::pane::{Font, Pane, PaneOptions, ROW_HEIGHT};
-use kangentic_diff_editor::view::sticky::{blocks_by_indent, nested, sticky_lines};
 use kangentic_diff_editor::view::text::Text;
 use kangentic_port_fixtures::load;
 use serde_json::json;

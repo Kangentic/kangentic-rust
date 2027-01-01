@@ -1,8 +1,10 @@
 //! What a press of the shortcut for dictation does, and how a hold ends.
 
 use kangentic_port_fixtures::{Case, load};
-use kangentic_ui_hooks::dictation_hold::{PressState, decide_press, hold_end_from_pointer};
-use kangentic_ui_utils_board::keybindings::PointerInput;
+use kangentic_ui_hooks::dictation::dictation_hold::{
+    PressState, decide_press, hold_end_from_pointer,
+};
+use kangentic_ui_utils_board::input::keybindings::PointerInput;
 use serde_json::{Value, json};
 
 use crate::check;

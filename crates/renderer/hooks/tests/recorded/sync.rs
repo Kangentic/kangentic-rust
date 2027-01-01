@@ -9,14 +9,14 @@ use kangentic_shared_types::{
     SerializedWorkspaceWindowKind as WindowKind, SerializedWorkspaceWindowState as WindowState,
     Session,
 };
-use kangentic_ui_hooks::use_agent_drive_veil::{
+use kangentic_ui_hooks::agents::use_agent_drive_veil::{
     AgentDriveVeil, AgentDriveVeilDrawn, AgentDriveVeilPage, use_agent_drive_veil,
 };
-use kangentic_ui_hooks::use_focused_sessions_sync::{
+use kangentic_ui_hooks::terminal::use_focused_sessions_sync::{
     FocusedSessions, FocusedSessionsPage, FocusedSessionsWindow, TerminalWindow, TerminalsOnScreen,
     use_focused_sessions_sync,
 };
-use kangentic_ui_hooks::use_mobile_terminal_streams_sync::{
+use kangentic_ui_hooks::terminal::use_mobile_terminal_streams_sync::{
     MobileStreamsPage, MobileStreamsWindow, follow_mobile_terminal_streams,
     use_mobile_terminal_streams_sync,
 };
@@ -25,11 +25,11 @@ use kangentic_ui_stores::sessions::{SessionField, SessionState};
 use kangentic_ui_stores::{Shared, State, Store, Subscription, rows};
 use kangentic_ui_stores_board::board::{BoardState, BoardView};
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
-use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
-use kangentic_ui_utils_text::terminal_webgl::{
+use kangentic_ui_utils_board::terminal::focused_terminals::FocusedTerminals;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_text::terminal::parked_terminals::ParkedTerminals;
+use kangentic_ui_utils_text::terminal::terminal_webgl::{
     AttachWebglOptions, DEFAULT_RETRY_DELAYS_MS, TerminalRendererType, WEBGL_ATTACH_BUDGET,
     WebglAddon, WebglAttachments,
 };

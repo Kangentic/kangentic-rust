@@ -11,7 +11,7 @@ use kangentic_pty_output::buffer::manager::FLUSH_INTERVAL_MS;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pty::RoundTripInput;
 use kangentic_shared_types::Number;
-use kangentic_ui_utils_text::scroll_latency_probe::RendererRoundTripStage;
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::RendererRoundTripStage;
 use serde::{Deserialize, Serialize};
 
 use crate::rounded_tenth;

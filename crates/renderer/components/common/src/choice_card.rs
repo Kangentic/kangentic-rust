@@ -1,8 +1,8 @@
 use dioxus::prelude::*;
 
+use crate::controls::segmented_control::{SegmentedControl, SegmentedControlOption};
+use crate::fields::setting_text::SettingText;
 use crate::outside::use_outside;
-use crate::segmented_control::{SegmentedControl, SegmentedControlOption};
-use crate::setting_text::SettingText;
 use crate::toggle_card::TOGGLE_CARD_SURFACE;
 
 /// A setting with a few short choices beside its name.

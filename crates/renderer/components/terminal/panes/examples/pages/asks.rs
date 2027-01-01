@@ -11,7 +11,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::config::ConfigWindow;
 use kangentic_ui_stores::features::FeatureWindow;

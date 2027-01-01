@@ -5,16 +5,18 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task, TaskDetailBundleConfig};
-use kangentic_ui_hooks::use_branch_settings::BranchChoice;
+use kangentic_ui_hooks::git::use_branch_settings::BranchChoice;
 use kangentic_ui_stores::{Shared, rows};
 use kangentic_ui_task_detail::TaskDetailHost;
 use kangentic_ui_task_detail::completed::use_task_report::{
     use_task_changes, use_task_last_message, use_task_report,
 };
-use kangentic_ui_task_detail::use_attachments::{LocalFile, PastedFile, use_attachments};
-use kangentic_ui_task_detail::use_branch_config::branch_config;
-use kangentic_ui_task_detail::use_copy_display_id::use_copy_display_id;
-use kangentic_ui_task_detail::use_header_pill_overflow::compute_hidden_pills;
+use kangentic_ui_task_detail::task_detail_body::use_attachments::{
+    LocalFile, PastedFile, use_attachments,
+};
+use kangentic_ui_task_detail::task_detail_body::use_branch_config::branch_config;
+use kangentic_ui_task_detail::task_detail_header::use_copy_display_id::use_copy_display_id;
+use kangentic_ui_task_detail::task_detail_header::use_header_pill_overflow::compute_hidden_pills;
 use kangentic_ui_task_detail::use_task_session_state::{TaskSessionInput, use_task_session_state};
 use serde::Deserialize;
 use serde_json::{Value, json};

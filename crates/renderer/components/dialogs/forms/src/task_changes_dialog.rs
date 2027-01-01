@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{PopOutTaskParams, Task};
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::GIT_COMPARE;

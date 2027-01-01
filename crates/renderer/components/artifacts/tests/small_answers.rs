@@ -3,7 +3,7 @@
 
 use kangentic_shared_types::{LocalArtifactSummary, TaskArtifact};
 use kangentic_ui_artifacts::artifacts::artifacts_chip::{only_artifact_id, task_artifact_count};
-use kangentic_ui_artifacts::artifacts::view::artifact_agent_drawer::{
+use kangentic_ui_artifacts::artifacts::view::agent::artifact_agent_drawer::{
     AGENT_DRAWER_DEFAULT_HEIGHT, AGENT_DRAWER_MIN_HEIGHT, agent_drawer_height,
 };
 use serde_json::json;

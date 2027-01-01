@@ -5,9 +5,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, ConversationTabRequest, Task};
-use kangentic_ui_artifacts::artifacts::view::artifact_agent_drawer;
+use kangentic_ui_artifacts::artifacts::view::agent::artifact_agent_drawer;
 use kangentic_ui_artifacts::artifacts::view::artifacts_view::{ArtifactsView, ArtifactsViewMotion};
-use kangentic_ui_common::portal::Draw;
+use kangentic_ui_common::overlays::portal::Draw;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 

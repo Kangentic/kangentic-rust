@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::{Message, msg};
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
 
 /// The parts of the window that fail by themselves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -27,11 +27,13 @@ use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Subscription, screen};
-use kangentic_ui_utils_board::dictation_target::{TerminalWindowLayer, TerminalWindowLayers};
+use kangentic_ui_utils_board::dictation::dictation_target::{
+    TerminalWindowLayer, TerminalWindowLayers,
+};
 use kangentic_ui_utils_board::page::{Clock, Spawn};
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocus;
-use kangentic_ui_utils_text::icon_registry::IconRegistry;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocus;
+use kangentic_ui_utils_text::look::icon_registry::IconRegistry;
 use kangentic_ui_utils_text::page::Timers;
 use kangentic_ui_window_manager::store::window_store::{WindowManager, WindowManagers};
 use kangentic_window_api::messages::Push;

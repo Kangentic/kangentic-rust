@@ -13,7 +13,7 @@ use kangentic_shared_types::{
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::page;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::icon::GIT_BRANCH;
 use kangentic_ui_kit::link::Core;

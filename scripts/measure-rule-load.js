@@ -41,8 +41,8 @@ const INSTRUCTION_FILES = [path.join(REPO_ROOT, 'AGENTS.md'), path.join(REPO_ROO
  * rather than a silently wrong measurement.
  */
 const PROBE_PATHS = [
-  'crates/renderer/components/board/src/task_card.rs',
-  'crates/renderer/components/command-bar/src/command_terminal_window.rs',
+  'crates/renderer/components/board/src/card/task_card.rs',
+  'crates/renderer/components/command-bar/src/window/command_terminal_window.rs',
   'crates/renderer/stores/app/src/sessions.rs',
   'crates/main/pty/sessions/src/manager.rs',
   'crates/main/browser/sessions/src/drive/pane_driver.rs',

@@ -14,7 +14,7 @@ use kangentic_i18n::{Locale, language};
 use kangentic_shared_types::{
     PopOutDescriptor, PopOutKind, RendererErrorContext, RendererErrorContextBoundary,
 };
-use kangentic_ui_common::error_boundary::ErrorBoundary;
+use kangentic_ui_common::failures::error_boundary::ErrorBoundary;
 use kangentic_ui_common::messages::TrackRendererError;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_hooks::window::Answer;

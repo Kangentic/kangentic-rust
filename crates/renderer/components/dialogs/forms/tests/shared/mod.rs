@@ -16,12 +16,12 @@ use kangentic_ui_dialogs::app::{
     DialogPieces, DialogsApp, DialogsParts, Elsewhere, Pieces, SelectField, TaskBoardFacts,
     use_dialogs_app_provider,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
+use kangentic_ui_hooks::git::use_base_ref_kind::{BaseRefWindow, BaseRefs};
+use kangentic_ui_hooks::git::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::projects::use_add_project::{AddProject, AddProjectWindow};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_add_project::{AddProject, AddProjectWindow};
-use kangentic_ui_hooks::use_base_ref_kind::{BaseRefWindow, BaseRefs};
-use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_hooks::use_leftover_recheck::LeftoverRecheckPage;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::Icon;
@@ -39,7 +39,7 @@ use kangentic_ui_stores_board::board::BoardWindow;
 use kangentic_ui_utils_board::git_branches::{BranchSource, BranchesAnswer, GitBranches};
 use kangentic_ui_utils_board::page::{Clock, Spawn};
 use kangentic_ui_utils_text::page::{TimerId, Timers};
-use kangentic_ui_utils_text::project_probe::{ProjectPaths, ProjectProbes};
+use kangentic_ui_utils_text::projects::project_probe::{ProjectPaths, ProjectProbes};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 

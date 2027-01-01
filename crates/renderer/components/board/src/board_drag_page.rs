@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use crate::use_board_drag_drop::{BoardDragPage, BoardDragWindow};
+use crate::motion::use_board_drag_drop::{BoardDragPage, BoardDragWindow};
 use kangentic_shared_types::{GitPendingChangesInput, GitPendingChangesResult};
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::window::{Answer, HooksWindow};

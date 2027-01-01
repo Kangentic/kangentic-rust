@@ -6,7 +6,7 @@ use std::rc::Rc;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_ui_hooks::input::{Handler, InputEvent, InputKind, InputPage, InputTarget};
 use kangentic_ui_stores::Subscription;
-use kangentic_ui_utils_board::keybindings::ComboEvent;
+use kangentic_ui_utils_board::input::keybindings::ComboEvent;
 use serde_json::json;
 
 use super::stage::Scene;

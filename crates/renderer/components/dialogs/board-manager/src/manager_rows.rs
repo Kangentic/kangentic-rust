@@ -12,17 +12,17 @@ use kangentic_shared_types::{
     AgentDetectionInfo, AutomationTrigger, DEFAULT_AGENT, ModelAliasOption, Project, SessionTarget,
     Swimlane, default_permissions, permission_label,
 };
-use kangentic_ui_hooks::use_known_models::union_known_models;
-use kangentic_ui_utils_board::format_tokens::{
+use kangentic_ui_hooks::agents::use_known_models::union_known_models;
+use kangentic_ui_utils_board::format::format_tokens::{
     build_offered_ids_by_display_name, model_alias_title, model_row_label,
 };
 
-use crate::automation_drafts::{
+use crate::automation::automation_drafts::{
     column_facts, is_column_dirty, runnable_automation_counts, runnable_rows,
 };
-use crate::column_drafts::{ProfileField, overview_value_changed};
-use crate::column_rail::RailRow;
-use crate::columns_overview::{OverviewFlag, OverviewRow, OverviewValue};
+use crate::column::column_drafts::{ProfileField, overview_value_changed};
+use crate::column::column_rail::RailRow;
+use crate::column::columns_overview::{OverviewFlag, OverviewRow, OverviewValue};
 use crate::dialog_parts::{is_terminal, role_name};
 use crate::manager_state::ManagerState;
 

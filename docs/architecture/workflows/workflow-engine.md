@@ -489,7 +489,7 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
     Its `workflow_stalled` row is the latch and what the card's mark reads, so a restart keeps
     both. A card waiting on its owner wears `agent-stopped` in the title row
     (`crates/main/automations/src/runner/stopped_mark.rs`). A stalled card wears it while its agent is not running
-    (paused, exited or never started; `is_stall_flagged`, `crates/renderer/components/board/src/agent_wait.rs`), and keeps
+    (paused, exited or never started; `is_stall_flagged`, `crates/renderer/components/board/src/activity/agent_wait.rs`), and keeps
     its working ring while its agent reads as running. A spent row alone does not, because
     recovery can still clear it, and the turn-end runner's `Needs a person` check never runs for a
     workflow task: the agent classifies itself with the `Needs owner:` line.

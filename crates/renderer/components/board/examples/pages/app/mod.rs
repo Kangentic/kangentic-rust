@@ -29,10 +29,10 @@ use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provi
 use kangentic_ui_board::browser_page::{BrowserFocus, BrowserMicrotasks};
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::window::WindowFocus;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
@@ -50,12 +50,12 @@ use kangentic_ui_stores_board::board::{DoneMove, PendingDoneConfirm};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
 use kangentic_ui_stores_board::sessions::{plan_transient_recovery, set_sessions};
 use kangentic_ui_stores_board::{Board, BoardState, SessionState, Sessions, Shared, Store};
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_utils_board::dnd_accessibility::{
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::input::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
     drag_started_text, sortable_role_description,
 };
-use kangentic_ui_utils_text::rebind_state::RebindCapture;
+use kangentic_ui_utils_text::input::rebind_state::RebindCapture;
 use kangentic_window_api::messages::git::CheckPendingChanges;
 use kangentic_window_api::messages::sessions::GetActivityStats;
 use kangentic_window_api::messages::tasks;

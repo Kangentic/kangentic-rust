@@ -20,15 +20,15 @@ use kangentic_shared_types::{
     BoardPromptScope, Number, PromptStarterId,
 };
 use kangentic_ui_common::asking::go_on;
+use kangentic_ui_common::controls::segmented_control::SegmentedControl;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
+use kangentic_ui_common::fields::template_text_field::TemplateTextField;
+use kangentic_ui_common::fields::template_variable_picker::TemplateVariablePicker;
 use kangentic_ui_common::list_keys::unique_keys;
-use kangentic_ui_common::overlay_popover::OverlayPopover;
+use kangentic_ui_common::marks::swimlane_icons::RegistryIcon;
+use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, use_popover_position};
 use kangentic_ui_common::page::{self, use_element_ref, use_escape, use_outside_press};
-use kangentic_ui_common::popover_position::{PopoverOptions, use_popover_position};
-use kangentic_ui_common::segmented_control::SegmentedControl;
-use kangentic_ui_common::swimlane_icons::RegistryIcon;
-use kangentic_ui_common::template_text_field::TemplateTextField;
-use kangentic_ui_common::template_variable_picker::TemplateVariablePicker;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::sorting::array_move;
@@ -41,12 +41,12 @@ use kangentic_ui_settings_panel::settings::saved_list::{
 };
 use kangentic_ui_settings_panel::settings::settings_card::{CardTile, SettingsCard};
 use kangentic_ui_stores::{Running, Shared};
-use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
+use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
 
 use crate::app::{SettingsTabsApp, use_settings_tabs_app};
+use crate::fields::saved_item_name::SavedItemName;
+use crate::fields::tile::{choice, tile};
 use crate::kept_focus::use_kept_focus;
-use crate::saved_item_name::SavedItemName;
-use crate::tile::{choice, tile};
 use crate::toast::failed_save;
 
 /// Saves a change of the prompts of the project with this path, as the settings panel does.

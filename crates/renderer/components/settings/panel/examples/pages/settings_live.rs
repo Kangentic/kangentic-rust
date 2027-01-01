@@ -7,9 +7,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_shared_content::keybindings::registry::get_keybinding;
+use kangentic_ui_common::controls::segmented_control::SegmentedControlOption;
 use kangentic_ui_common::outside::{KeybindingOptions, Outside};
 use kangentic_ui_common::page::{self, Listener};
-use kangentic_ui_common::segmented_control::SegmentedControlOption;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::sorting::array_move;
@@ -29,10 +29,10 @@ use kangentic_ui_settings_panel::settings::settings_editor_dialog::SettingsEdito
 use kangentic_ui_settings_panel::settings::shared::{
     INPUT_CLASS, Select, SelectOption, SettingTextInput,
 };
-use kangentic_ui_utils_board::dnd_accessibility::{
+use kangentic_ui_utils_board::input::dnd_accessibility::{
     DRAG_START_DISTANCE_PX, drag_instructions, sortable_role_description,
 };
-use kangentic_ui_utils_board::keybindings::{ComboEvent, matches_combo};
+use kangentic_ui_utils_board::input::keybindings::{ComboEvent, matches_combo};
 use wasm_bindgen::JsCast as _;
 
 /// The shortcuts and the fields that `ui-common` takes from the app.

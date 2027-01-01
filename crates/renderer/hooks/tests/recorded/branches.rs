@@ -8,10 +8,10 @@ use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Message;
 use kangentic_shared_types::{GitResolveRefResult, ProjectPathProbe};
-use kangentic_ui_hooks::use_base_ref_kind::{
+use kangentic_ui_hooks::git::use_base_ref_kind::{
     BaseRefKind, BaseRefRow, BaseRefWindow, BaseRefs, short_ref_label, use_base_ref_kind,
 };
-use kangentic_ui_hooks::use_branch_settings::{
+use kangentic_ui_hooks::git::use_branch_settings::{
     BranchChoice, BranchSettings, BranchSettingsOptions, BranchSettingsPage, BranchSettingsState,
     use_branch_settings,
 };
@@ -19,7 +19,7 @@ use kangentic_ui_hooks::window::Answer;
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_utils_board::git_branches::{BranchSource, BranchesAnswer, GitBranches};
 use kangentic_ui_utils_board::page::Spawn as _;
-use kangentic_ui_utils_text::project_probe::{ProjectPaths, ProjectProbes};
+use kangentic_ui_utils_text::projects::project_probe::{ProjectPaths, ProjectProbes};
 use serde_json::{Value, json};
 
 use super::check;

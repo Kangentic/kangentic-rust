@@ -11,11 +11,11 @@ use kangentic_shared_content::keybindings::registry::{
 };
 use kangentic_shared_types::{AppConfig, KeybindingsProbeGlobalResultValue};
 use kangentic_ui_common::asking::{Show as _, ask, go_on};
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::pill::{Pill, PillSize, Trans};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
-use kangentic_ui_common::pieces::use_in_pieces;
-use kangentic_ui_common::pill::{Pill, PillSize, Trans};
-use kangentic_ui_common::tooltip::Tooltip;
+use kangentic_ui_common::layout::pieces::use_in_pieces;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_kit::icon::{
     APP_WINDOW, BUG, FILE_DIFF, GLOBE, KEYBOARD, MIC, PANEL_TOP, ROTATE_CCW, SQUARE_TERMINAL,
 };
@@ -27,11 +27,11 @@ use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_sco
 use kangentic_ui_settings_panel::settings::settings_card::SettingsCard;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
-use kangentic_ui_utils_board::keybindings::is_mac_platform;
+use kangentic_ui_utils_board::input::keybindings::is_mac_platform;
 use kangentic_window_api::messages::keybindings::ProbeGlobal;
 
 use crate::app::use_settings_tabs_app;
-use crate::tile::{change, glyph, ids};
+use crate::fields::tile::{change, glyph, ids};
 
 fn group_card(group: KeyGroup) -> (String, String, IconData) {
     match group {

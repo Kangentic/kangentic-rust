@@ -8,7 +8,7 @@ use kangentic_i18n::t;
 use kangentic_shared_types::Number;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::{Frame, Timeout, use_element_ref};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_kit::icon::{BUG, CHECK, COPY, DOWNLOAD, LIST, ROTATE_CW, SETTINGS, X};
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores::Shared;

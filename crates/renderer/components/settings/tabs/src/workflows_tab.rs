@@ -18,13 +18,13 @@ use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_sco
 use kangentic_ui_settings_panel::settings::settings_card::{CardTile, SettingsCard};
 use kangentic_ui_stores::Shared;
 
-use crate::answer_agent_rows::{
+use crate::fields::answer_agent_rows::{
     AgentRun, AnswerAgentChoice, AnswerAgentPatch, AnswerAgentRows, AnswerAgentSettings,
 };
-use crate::prompt_setting_field::{
+use crate::fields::prompt_setting_field::{
     PromptEditorDialog, PromptExpandButton, PromptSetting, PromptSettingSpec,
 };
-use crate::tile::{change, glyph, ids, tile};
+use crate::fields::tile::{change, glyph, ids, tile};
 
 const PROMPT_TEST_ID: &str = "workflow-agent-prompt";
 

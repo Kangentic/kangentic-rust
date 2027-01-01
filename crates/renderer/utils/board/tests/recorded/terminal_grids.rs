@@ -8,12 +8,12 @@
 use std::rc::Rc;
 
 use indexmap::IndexSet;
-use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_board::page::Element;
-use kangentic_ui_utils_board::terminal_capture_registry::{
+use kangentic_ui_utils_board::terminal::focused_terminals::FocusedTerminals;
+use kangentic_ui_utils_board::terminal::terminal_capture_registry::{
     ReadableTerminal, TerminalBuffer, TerminalLine,
 };
-use kangentic_ui_utils_board::terminal_grid_registry::*;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

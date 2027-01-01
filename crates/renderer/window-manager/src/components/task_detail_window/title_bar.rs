@@ -4,14 +4,14 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::Task;
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::controls::header_action_button::HeaderActionButton;
 use kangentic_ui_common::dialogs::dialog_maximize::MaximizeToggleButton;
-use kangentic_ui_common::header_action_button::HeaderActionButton;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, COPY, PENCIL, WORKFLOW, X};
 use kangentic_ui_pop_out::pop_out_window_controls::PopOutWindowControls;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_task_detail::artifacts_header_button::TaskArtifactsButton;
+use kangentic_ui_task_detail::task_detail_header::artifacts_header_button::TaskArtifactsButton;
 
 const CLOSE_CLASS: &str = "p-1.5 text-fg-faint hover:text-fg-tertiary hover:bg-surface-hover rounded transition-colors flex-shrink-0";
 

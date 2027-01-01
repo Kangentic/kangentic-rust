@@ -15,15 +15,15 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::list_keys::unique_keys;
-use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
+use kangentic_ui_common::marks::swimlane_icons::ColumnIcon;
 use kangentic_ui_common::page::{SizeWatch, use_element_ref};
-use kangentic_ui_common::swimlane_icons::ColumnIcon;
+use kangentic_ui_common::text::markdown_renderer::MarkdownRenderer;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CLOCK, SETTINGS};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_board::format_session::{format_span, format_span_compact};
+use kangentic_ui_utils_board::format::format_session::{format_span, format_span_compact};
 
 use super::report_parts::{
     ColumnPill, LinkButton, OPENS_CONVERSATION_DETAIL, ReportCard, elapsed_ms_of,

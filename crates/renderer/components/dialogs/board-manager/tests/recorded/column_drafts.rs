@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use indexmap::IndexSet;
 use kangentic_shared_types::{BoardProfile, BoardProfileEntry, Swimlane};
-use kangentic_ui_board_manager::column_drafts::{
+use kangentic_ui_board_manager::column::column_drafts::{
     Columns, build_create_input, build_update_input, carry_unmapped_entry_keys,
     diff_strategy_against_base, fold_profile_over_draft, is_dirty, is_new_draft_id,
     is_order_changed, overview_value_changed, plan_exit_choices, profile_sets_field,

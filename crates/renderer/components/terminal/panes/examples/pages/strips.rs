@@ -6,7 +6,7 @@ use kangentic_shared_types::{
     MonitorRowTrack, SwimlaneRole, WorkflowColumnEnd, WorkflowRouteStepState, WorkflowTaskPlace,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
+use kangentic_ui_common::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::FOLDER;
 

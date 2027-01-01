@@ -16,13 +16,13 @@ use kangentic_ui_common::outside::{
     SplicedText, SuggestionMenuOptions, SuggestionMenuState, TemplateSegment,
     TemplateVariableTrigger, use_outside_provider,
 };
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_dialogs::app::DialogPieces;
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
+use kangentic_ui_hooks::git::use_base_ref_kind::BaseRefs;
+use kangentic_ui_hooks::git::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
-use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
-use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_kit::IconData;
 use kangentic_ui_kit::drag::provide_drag_help;
 use kangentic_ui_kit::icon::{CALENDAR, CLOCK};
@@ -57,13 +57,13 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::board::Board;
-use kangentic_ui_utils_board::format_session::format_duration;
+use kangentic_ui_utils_board::format::format_session::format_duration;
 use kangentic_ui_utils_board::git_branches::GitBranches;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::open::{TimedToastInput, ToastVariant as ShownVariant};
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
-use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
-use kangentic_ui_utils_text::progress_color::progress_color;
-use kangentic_ui_utils_text::project_probe::ProjectProbes;
+use kangentic_ui_utils_text::look::icon_registry::IconCatalogSource;
+use kangentic_ui_utils_text::look::progress_color::progress_color;
+use kangentic_ui_utils_text::projects::project_probe::ProjectProbes;
 use kangentic_ui_utils_text::rate_limit_window::window_elapsed_percentage;
 use kangentic_window_api::messages::{
     Call, Push, accounts, agents, analytics, board_config, browser, config, dialog, dictation,

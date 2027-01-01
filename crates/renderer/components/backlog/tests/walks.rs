@@ -27,8 +27,8 @@ use dioxus_html::{
     SerializedKeyboardData, SerializedMouseData, set_event_converter,
 };
 use kangentic_core_link::Failure;
-use kangentic_ui_backlog::import_providers::SourcePickerProps;
-use kangentic_ui_backlog::linear::LinearScreens;
+use kangentic_ui_backlog::connect::linear::LinearScreens;
+use kangentic_ui_backlog::import::import_providers::SourcePickerProps;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

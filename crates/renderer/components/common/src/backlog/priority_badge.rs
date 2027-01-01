@@ -5,8 +5,8 @@ use kangentic_shared_types::AppConfigBacklogPriority;
 use super::priority_labels::display_priority_label;
 use super::priority_meter::PriorityMeter;
 use crate::Tooltip;
+use crate::badges::pill::{Pill, PillSize, tinted_pill_style};
 use crate::outside::use_outside;
-use crate::pill::{Pill, PillSize, tinted_pill_style};
 
 const PRIORITY_PILL_PADDING_X_PX: f64 = 8.0;
 /// What a priority's pill has around its meter: the padding and the border on both sides.

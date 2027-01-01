@@ -7,14 +7,14 @@ use kangentic_i18n::{language, t};
 use kangentic_shared_types::{SessionSummary, Swimlane, Task};
 use kangentic_ui_board::open::BoardOthers;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::data_table::{ColumnAlign, DataTableColumn, SortValue, TableFn};
+use kangentic_ui_common::layout::data_table::{ColumnAlign, DataTableColumn, SortValue, TableFn};
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARROW_DOWN, ARROW_UP};
 use kangentic_ui_stores_board::{Ids, Rows, Shared};
-use kangentic_ui_utils_board::format_session::{format_cost, format_span};
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::format_session::{format_cost, format_span};
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 
 use crate::row_actions::RowActions;
 use crate::stale_task_warning::StaleTaskWarning;

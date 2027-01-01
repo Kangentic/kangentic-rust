@@ -26,36 +26,38 @@ use kangentic_ui_common::dialogs::dialog_maximize::{
 use kangentic_ui_common::outside::{self, use_outside};
 use kangentic_ui_common::page::{self, use_document_bubble, use_element_ref};
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_hooks::input::{InputEvent, InputTarget};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{SETTINGS_2, TRASH_2, X};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
-use kangentic_ui_utils_text::swimlane_icons::used_icons;
+use kangentic_ui_utils_text::look::swimlane_icons::used_icons;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
 
-use crate::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
-use crate::automation_drafts::{
+use crate::automation::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
+use crate::automation::automation_drafts::{
     AutomationDraft, append_row, copy_automation, make_new_automation, remove_row, replace_row,
     taken_names_for,
 };
-use crate::column_page::{ColumnPage, EditedRow, Overlays};
-use crate::column_rail::{ALL_COLUMNS_ID, ColumnRail};
-use crate::columns_overview::ColumnsOverview;
+use crate::automation::edit_automation_dialog::{
+    EditAutomationDialog, FirstMessageDialog, FirstMessageEdit,
+};
+use crate::column::column_page::{ColumnPage, EditedRow, Overlays};
+use crate::column::column_rail::{ALL_COLUMNS_ID, ColumnRail};
+use crate::column::columns_overview::ColumnsOverview;
 use crate::dialog_parts::{RemoveColumnTarget, is_terminal};
 use crate::discard_changes::DiscardChanges;
-use crate::edit_automation_dialog::{EditAutomationDialog, FirstMessageDialog, FirstMessageEdit};
 use crate::manager_rows::{RowSources, agent_named, default_agent_of};
 use crate::manager_save::BoardSave;
 use crate::manager_state::{ManagerState, MissingName, RemovalRefusal};
-use crate::profile_bar::ProfileBar;
-use crate::profile_name_dialog::{ProfileNameDialog, ProfileNameMode};
-use kangentic_ui_hooks::sidebar_app::{SidebarApp, use_sidebar_app};
+use crate::profile::profile_bar::ProfileBar;
+use crate::profile::profile_name_dialog::{ProfileNameDialog, ProfileNameMode};
+use kangentic_ui_hooks::projects::sidebar_app::{SidebarApp, use_sidebar_app};
 
 /// Under this name the session store knows whether the dialog fills the window.
 const BOARD_MANAGER_ENTITY_ID: &str = "board-manager-dialog";

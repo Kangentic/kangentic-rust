@@ -12,18 +12,20 @@ use kangentic_shared_types::*;
 use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_app::terminal_page::PageClipboard;
 use kangentic_ui_app::{AppStores, Frame};
-use kangentic_ui_command_bar::command_terminal_layer::reconcile_command_terminal_windows;
 use kangentic_ui_command_bar::command_terminal_page::CommandTerminalPage;
-use kangentic_ui_command_bar::reopen_panel::clear_panel_enter_skip;
+use kangentic_ui_command_bar::layer::command_terminal_layer::reconcile_command_terminal_windows;
+use kangentic_ui_command_bar::panel::reopen_panel::clear_panel_enter_skip;
+use kangentic_ui_hooks::git::use_base_ref_kind::BaseRefWindow;
+use kangentic_ui_hooks::git::use_git_work_state::GitWorkWindow;
+use kangentic_ui_hooks::input::use_command_bar::{CommandBarWindow, OpenPanel};
+use kangentic_ui_hooks::input::use_cycle_shortcuts::{CycleHost, CycleWindow};
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
-use kangentic_ui_hooks::use_add_project::AddProjectWindow;
-use kangentic_ui_hooks::use_base_ref_kind::BaseRefWindow;
-use kangentic_ui_hooks::use_command_bar::{CommandBarWindow, OpenPanel};
-use kangentic_ui_hooks::use_cycle_shortcuts::{CycleHost, CycleWindow};
-use kangentic_ui_hooks::use_focused_sessions_sync::{FocusedSessionsWindow, TerminalWindow};
-use kangentic_ui_hooks::use_git_work_state::GitWorkWindow;
-use kangentic_ui_hooks::use_mobile_terminal_streams_sync::MobileStreamsWindow;
-use kangentic_ui_hooks::use_terminal_resize::TerminalPanelWindow;
+use kangentic_ui_hooks::projects::use_add_project::AddProjectWindow;
+use kangentic_ui_hooks::terminal::use_focused_sessions_sync::{
+    FocusedSessionsWindow, TerminalWindow,
+};
+use kangentic_ui_hooks::terminal::use_mobile_terminal_streams_sync::MobileStreamsWindow;
+use kangentic_ui_hooks::terminal::use_terminal_resize::TerminalPanelWindow;
 use kangentic_ui_hooks::window::{HooksWindow, WindowFocus};
 use kangentic_ui_settings_panel::app::SettingsWindow;
 use kangentic_ui_settings_panel::settings::accounts::login_terminal::{
@@ -39,19 +41,19 @@ use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::sessions::{CommandTerminalPromptLaunch, find_session_for_task};
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Shared, Subscription};
-use kangentic_ui_utils_board::board_prompt_start::{
+use kangentic_ui_utils_board::board::board_prompt_start::{
     start_board_prompt_in_background, toast_no_terminal_for_board_prompt,
 };
-use kangentic_ui_utils_board::dictation_target::{
+use kangentic_ui_utils_board::dictation::dictation_target::{
     FocusedWindow, TerminalView, TerminalWindowLayer, TerminalWindowLayers, WindowContent,
     resolve_focused_window_terminal,
 };
 use kangentic_ui_utils_board::git_branches::{BranchSource, BranchesAnswer};
 use kangentic_ui_utils_board::open::TransientSessionEntry;
 use kangentic_ui_utils_board::page::Spawn;
-use kangentic_ui_utils_board::terminal_arrival_focus::{ArrivalFocus, ArrivalFocusSite};
-use kangentic_ui_utils_text::project_probe::ProjectPaths;
-use kangentic_ui_utils_text::terminal_clipboard::Clipboard;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::{ArrivalFocus, ArrivalFocusSite};
+use kangentic_ui_utils_text::projects::project_probe::ProjectPaths;
+use kangentic_ui_utils_text::terminal::terminal_clipboard::Clipboard;
 use kangentic_ui_window_manager::terminal::browser::PageElement;
 use kangentic_ui_window_manager::{ManagedWindow, WindowManager, WindowsApp};
 use kangentic_window_api::local_fonts::LocalFontList;

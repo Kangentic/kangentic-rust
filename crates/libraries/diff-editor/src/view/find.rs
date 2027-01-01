@@ -2,20 +2,26 @@
 //! A port of `findState.js`, `findModel.js`, `findDecorations.js` and `findController.js`, without replacing, and of the
 //! keys in `multicursor.js` that put a cursor at the next match or at all of them.
 
+pub mod find_history;
+pub mod goto;
+pub(super) mod matching;
+pub mod quick;
+pub mod search;
+
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use serde::Serialize;
 
 use super::cursor::Selection;
-use super::keys::Toggle;
-use super::occurrences::{Matching, are_same_texts, places_beside, word_at};
-use super::overlays::{Decoration, Look, RulerColor};
+use super::cursor::keys::Toggle;
+use super::cursor::occurrences::{Matching, are_same_texts, places_beside, word_at};
+use super::draw::overlays::{Decoration, Look, RulerColor};
+use super::find::search::{Pattern, Search, goes_over_lines};
 use super::pane::Pane;
 use super::scroll::float;
-use super::search::{Pattern, Search, goes_over_lines};
 use super::text::Text;
-use super::wrap::as_float;
+use super::text::wrap::as_float;
 use crate::ranges::{Position, Range};
 use crate::tokens::escape;
 

@@ -18,11 +18,11 @@ use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::window::InProject;
 
-use crate::automation_drafts::{
+use crate::automation::automation_drafts::{
     ColumnRename, plan_automation_save, prune_column_rows, remap_draft_ids,
     rename_columns_in_drafts,
 };
-use crate::column_drafts::{build_create_input, build_update_input, is_new_draft_id};
+use crate::column::column_drafts::{build_create_input, build_update_input, is_new_draft_id};
 use crate::manager_state::ManagerState;
 
 /// Changes what the dialog holds, unless the dialog is gone.

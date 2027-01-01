@@ -16,13 +16,15 @@ use kangentic_shared_domain::terminal::strip_ansi_escapes;
 use kangentic_shared_types::{
     OrUnknown, TaskReportColumn, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype,
 };
-use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderActionSize, SizedIcon};
-use kangentic_ui_common::isolated_badge::IsolatedIcon;
+use kangentic_ui_common::badges::isolated_badge::IsolatedIcon;
+use kangentic_ui_common::controls::header_action_button::{
+    HeaderActionButton, HeaderActionSize, SizedIcon,
+};
 use kangentic_ui_common::list_keys::unique_keys;
-use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
+use kangentic_ui_common::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_common::page::Timeout;
-use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_common::text::markdown_renderer::MarkdownRenderer;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::icon::{
     BOT, CHECK, CHEVRON_DOWN, CHEVRON_RIGHT, COPY, FILE_TEXT, TERMINAL, USER, WRENCH,

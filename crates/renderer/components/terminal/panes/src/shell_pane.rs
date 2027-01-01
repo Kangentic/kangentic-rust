@@ -7,7 +7,7 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{PopOutDescriptor, PopOutTaskParams};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::outside::use_outside;
-use kangentic_ui_hooks::use_deferred_terminal_init::{
+use kangentic_ui_hooks::terminal::use_deferred_terminal_init::{
     TerminalInitCallbacks, use_deferred_terminal_init,
 };
 use kangentic_ui_kit::icon::{CHEVRONS_LEFT_RIGHT, CHEVRONS_RIGHT_LEFT, FOLDER};
@@ -16,7 +16,7 @@ use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::PaneViewMode;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
 
 use crate::file_drop_overlay::FileDropOverlay;
 use crate::open::{TerminalOptions, TerminalRefit, UsedTerminal};

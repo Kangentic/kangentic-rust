@@ -1,5 +1,7 @@
 //! The Browser pane beside a Command Terminal, and its place beside the Changes and the Shell pane.
 
+pub mod command_terminal_browser_host;
+
 use std::cell::RefCell;
 
 use indexmap::IndexSet;
@@ -14,14 +16,14 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::task_split_ratio::{DEFAULT_SPLIT_RATIO, clamp_split_ratio};
+use kangentic_ui_hooks::tasks::task_split_ratio::{DEFAULT_SPLIT_RATIO, clamp_split_ratio};
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::sessions::{
     BrowserOpenOptions, SessionField, command_terminal_changes_entity_id, select_shell_pane_open,
     shell_pane_entity_id,
 };
 use kangentic_ui_stores_board::{Running, SessionState, Subscription};
-use kangentic_ui_utils_board::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
+use kangentic_ui_utils_board::browser::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
 use kangentic_window_api::messages::browser::{
     GetCommandTerminalState, OnPaneCloseRequest, OnPaneOpenRequest, SetCommandTerminalState,
 };

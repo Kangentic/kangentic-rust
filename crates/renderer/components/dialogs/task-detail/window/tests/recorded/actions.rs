@@ -8,7 +8,9 @@ use kangentic_ui_backlog::issue_links::pending_issue_lookups::track_issue_lookup
 use kangentic_ui_stores::{Shared, rows};
 use kangentic_ui_task_detail::TaskDetailHost;
 use kangentic_ui_task_detail::task_detail_body::PendingAction;
-use kangentic_ui_task_detail::use_branch_config::{BranchConfigState, use_branch_config};
+use kangentic_ui_task_detail::task_detail_body::use_branch_config::{
+    BranchConfigState, use_branch_config,
+};
 use kangentic_ui_task_detail::use_task_actions::{
     AfterSave, TaskActions, TaskActionsInput, TaskForm, use_task_actions,
 };

@@ -8,10 +8,10 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{OnboardingStepKey, Project, UpdatePhase, UpdateStatus};
 use kangentic_ui_board::open::CommandTerminalControl;
-use kangentic_ui_board::prompts_button::PromptLaunch;
-use kangentic_ui_common::activity_mark::ActivityMark;
-use kangentic_ui_common::icon_slot::IconSlot;
+use kangentic_ui_board::toolbar::prompts_button::PromptLaunch;
+use kangentic_ui_common::badges::icon_slot::IconSlot;
 use kangentic_ui_common::marks::ActivityMarkName;
+use kangentic_ui_common::marks::activity_mark::ActivityMark;
 use kangentic_ui_conversation::app::{
     Elsewhere, LayoutApp, OnboardingProgress, SearchPalette, SidebarResize, TerminalPanelView,
 };

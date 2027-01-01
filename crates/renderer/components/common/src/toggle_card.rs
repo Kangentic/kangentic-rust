@@ -3,8 +3,8 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::INFO;
 
 use crate::Tooltip;
+use crate::fields::setting_text::SettingText;
 use crate::page;
-use crate::setting_text::SettingText;
 
 /// The fill of a card one can press, and of one that cannot be pressed.
 pub struct ToggleCardSurface {

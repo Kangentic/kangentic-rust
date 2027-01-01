@@ -1,4 +1,4 @@
-use kangentic_ui_utils_board::description_mentions::*;
+use kangentic_ui_utils_board::input::description_mentions::*;
 
 use crate::check;
 

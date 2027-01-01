@@ -14,39 +14,41 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::SshConfigHost;
 use kangentic_ui_common::Pill;
-use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::backlog::priority_meter::{
     PriorityMeter, priority_meter_bars, priority_meter_width, snap_to_device_pixels,
 };
-use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGroupSize};
-use kangentic_ui_common::centered_spinner::CenteredSpinner;
-use kangentic_ui_common::column_picker::{ColumnPicker, ColumnPickerChoice};
-use kangentic_ui_common::count_badge::{
+use kangentic_ui_common::badges::count_badge::{
     CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant,
 };
-use kangentic_ui_common::disclosure_section::DisclosureSection;
-use kangentic_ui_common::external_link_button::ExternalLinkButton;
-use kangentic_ui_common::field::Field;
-use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderActionSize};
-use kangentic_ui_common::host_address::{describe_config_host, matching_config_hosts};
-use kangentic_ui_common::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlacement};
-use kangentic_ui_common::icon_slot::IconSlot;
-use kangentic_ui_common::marks::ACTIVITY_MARK_NAMES;
-use kangentic_ui_common::outside::{Outside, use_outside_provider};
-use kangentic_ui_common::pill::{PillElement, PillJustify, PillShape, PillSize};
-use kangentic_ui_common::segmented_control::{
+use kangentic_ui_common::badges::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlacement};
+use kangentic_ui_common::badges::icon_slot::IconSlot;
+use kangentic_ui_common::badges::pill::{PillElement, PillJustify, PillShape, PillSize};
+use kangentic_ui_common::badges::stack_chevron::StackChevron;
+use kangentic_ui_common::column_picker::{ColumnPicker, ColumnPickerChoice};
+use kangentic_ui_common::controls::button_group::{
+    ButtonGroup, ButtonGroupOption, ButtonGroupSize,
+};
+use kangentic_ui_common::controls::external_link_button::ExternalLinkButton;
+use kangentic_ui_common::controls::header_action_button::{HeaderActionButton, HeaderActionSize};
+use kangentic_ui_common::controls::segmented_control::{
     SegmentedControl, SegmentedControlGround, SegmentedControlOption,
 };
-use kangentic_ui_common::setting_text::SettingText;
-use kangentic_ui_common::stack_chevron::StackChevron;
-use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
-use kangentic_ui_common::tabs::{TabItem, Tabs, TabsFit};
+use kangentic_ui_common::controls::tabs::{TabItem, Tabs, TabsFit};
+use kangentic_ui_common::fields::field::Field;
+use kangentic_ui_common::fields::setting_text::SettingText;
+use kangentic_ui_common::host_address::{describe_config_host, matching_config_hosts};
+use kangentic_ui_common::layout::centered_spinner::CenteredSpinner;
+use kangentic_ui_common::layout::disclosure_section::DisclosureSection;
+use kangentic_ui_common::marks::ACTIVITY_MARK_NAMES;
+use kangentic_ui_common::marks::activity_mark::ActivityMark;
+use kangentic_ui_common::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
+use kangentic_ui_common::marks::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
+use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::toggle_card::{ToggleCard, ToggleIndicator};
-use kangentic_ui_common::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::INBOX;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
-use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
+use kangentic_ui_utils_text::look::icon_registry::IconCatalogSource;
 
 use pieces::pieces;
 

@@ -3,11 +3,13 @@
 use std::rc::Rc;
 
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme, TokenStyle};
-use kangentic_diff_editor::view::colorize::colorize;
-use kangentic_diff_editor::view::line::{
+use kangentic_diff_editor::view::draw::colorize::colorize;
+use kangentic_diff_editor::view::draw::line::{
     DecorationKind, DrawnLine, LineDecoration, LineInput, Place, SpaceSigns, draw_line,
 };
-use kangentic_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected, ShownPlace, Side};
+use kangentic_diff_editor::view::text::wrap::{
+    Breaks, CharacterWidths, Injected, ShownPlace, Side,
+};
 use kangentic_port_fixtures::{Case, load};
 use serde_json::{Value, json};
 

@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::swimlane_icons::use_icon_registry;
+use kangentic_ui_common::marks::swimlane_icons::use_icon_registry;
 use kangentic_ui_common::{Tooltip, page};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{DragItem, DragItemOptions, use_drag_item};

@@ -1,18 +1,26 @@
 //! The cursor and what is selected. Parts of `oneCursor.js`, `cursorMoveOperations.js`, `cursorMoveCommands.js` and
 //! `viewController.js`.
 //!
-//! This is one cursor. [`super::cursors`] has several of them.
+//! This is one cursor. [`super::cursor::cursors`] has several of them.
+
+pub mod blocks;
+pub mod copied;
+pub mod cursors;
+pub mod keys;
+pub mod occurrences;
+pub mod press;
+pub mod target;
 
 use std::borrow::Cow;
 
-use super::characters::first_not_blank;
-use super::graphemes::{after, before, column_at, visible_column};
-use super::rows::Rows;
+use super::draw::rows::Rows;
 use super::text::Text;
-use super::words::{
+use super::text::characters::first_not_blank;
+use super::text::graphemes::{after, before, column_at, visible_column};
+use super::text::words::{
     taken_at, taken_to, word_left, word_part_left, word_part_right, word_right, word_start_left,
 };
-use super::wrap::Side;
+use super::text::wrap::Side;
 use crate::ranges::{Position, Range};
 
 /// Two places of the text. The cursor is the end that moves.

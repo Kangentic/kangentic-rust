@@ -2,7 +2,7 @@
 
 use jiff::tz::TimeZone;
 use kangentic_i18n::{Locale, RelativeStyle, msg};
-use kangentic_ui_hooks::datetime::{LocalTime, Moment};
+use kangentic_ui_hooks::format::datetime::{LocalTime, Moment};
 use serde_json::{Value, json};
 
 use crate::check;

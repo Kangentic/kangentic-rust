@@ -7,12 +7,12 @@ use std::cell::{Cell, RefCell};
 
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
-use kangentic_ui_common::data_table::{
+use kangentic_ui_common::layout::data_table::{
     ColumnAlign, DATA_TABLE_GRIP_WIDTH_PX, DataTable, DataTableColumn, DataTableColumnGroup,
     SortDirection, SortLevel, SortValue, SortableColumn, TableFn, compute_next_sorts, sort_rows,
     sort_state_of,
 };
-use kangentic_ui_common::virtual_rows::{Scroller, Shown, VirtualRows};
+use kangentic_ui_common::layout::virtual_rows::{Scroller, Shown, VirtualRows};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

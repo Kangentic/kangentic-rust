@@ -1,7 +1,7 @@
 //! What the field of the find widget shows of earlier searches, against recordings of monaco's own.
 
 use kangentic_diff_editor::view::find::Way;
-use kangentic_diff_editor::view::find_history::{History, HistoryPlace};
+use kangentic_diff_editor::view::find::find_history::{History, HistoryPlace};
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 

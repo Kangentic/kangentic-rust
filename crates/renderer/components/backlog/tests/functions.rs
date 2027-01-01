@@ -3,24 +3,24 @@
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{ExternalIssue, ImportSource, OrUnknown, TaskIssueLinkChanges};
-use kangentic_ui_backlog::import_dialog::ImportIssueRow;
-use kangentic_ui_backlog::import_dialog::issues::{
+use kangentic_ui_backlog::connect::trello::group_boards::group_boards_by_workspace;
+use kangentic_ui_backlog::import::import_dialog::ImportIssueRow;
+use kangentic_ui_backlog::import::import_dialog::issues::{
     LoadedIssue, display_id, search_haystack, sort_by_created_desc,
 };
-use kangentic_ui_backlog::import_providers::{
+use kangentic_ui_backlog::import::import_providers::{
     PROVIDERS, ProviderMark, get_provider_for_source, get_provider_label, get_saved_source_label,
     get_source_form_title, get_source_icon, get_source_label, get_source_type_option,
 };
-use kangentic_ui_backlog::import_source_label::label_from_source_text;
+use kangentic_ui_backlog::import::import_source_label::label_from_source_text;
 use kangentic_ui_backlog::issue_links::issue_link_draft::{
     draft_add_issue_link, draft_remove_issue_link, has_issue_link_changes, preview_issue_links,
 };
-use kangentic_ui_backlog::trello::group_boards::group_boards_by_workspace;
 use kangentic_ui_backlog::view::column_widths::{
     fit_labels, label_pill_width_px, layout_labels, priority_column_width_px,
     updated_column_width_px,
 };
-use kangentic_ui_utils_text::text_measure::TextMeasurer;
+use kangentic_ui_utils_text::look::text_measure::TextMeasurer;
 use serde_json::{Value, json};
 
 use crate::drawn;
@@ -176,7 +176,7 @@ fn in_a_page(check: impl FnOnce()) {
 }
 
 fn providers() -> Vec<Value> {
-    let provider = |provider: &kangentic_ui_backlog::import_providers::Provider| {
+    let provider = |provider: &kangentic_ui_backlog::import::import_providers::Provider| {
         let source_types = provider.source_types.iter().map(|option| {
             json!({
                 "value": option.value,

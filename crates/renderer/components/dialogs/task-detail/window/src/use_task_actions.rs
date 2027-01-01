@@ -28,12 +28,12 @@ use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
-use kangentic_ui_utils_board::board_workflow::translated_workflow_refusal;
+use kangentic_ui_utils_board::board::board_workflow::translated_workflow_refusal;
+use kangentic_ui_utils_board::board::task_progress::{SessionDisplayKind, has_session_lifecycle};
 use kangentic_ui_utils_board::open::{self, PersistentToastInput, TimedToastInput, Toasts};
-use kangentic_ui_utils_board::task_progress::{SessionDisplayKind, has_session_lifecycle};
 use kangentic_ui_utils_text::open::IpcErrorTexts;
-use kangentic_ui_utils_text::send_to_backlog_confirm::send_to_backlog_asks_first;
-use kangentic_ui_utils_text::session_toggle::{
+use kangentic_ui_utils_text::tasks::send_to_backlog_confirm::send_to_backlog_asks_first;
+use kangentic_ui_utils_text::tasks::session_toggle::{
     SessionToggleDirection, session_failure_body, session_toggle_failure_toast,
     toast_if_reconnected_resume,
 };
@@ -42,8 +42,8 @@ use serde_json::{Map, json};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};
 use crate::task_detail_body::PendingAction;
+use crate::task_detail_body::use_branch_config::BranchConfigState;
 use crate::task_detail_host::{TaskDetailHost, use_task_detail_host};
-use crate::use_branch_config::BranchConfigState;
 use crate::use_task_session_state::TaskSessionState;
 
 /// How long the window shows that a session pauses or resumes when nothing comes of it.

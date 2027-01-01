@@ -9,17 +9,17 @@ use kangentic_shared_types::{
     ProjectCreateInput, ProjectRemote, SshDirectoryEntry, SshDirectoryListing,
     SshHostConnectionState,
 };
+use kangentic_ui_common::badges::pill::{Pill, PillSize};
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
-use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
+use kangentic_ui_common::fields::field::{FIELD_CONTROL_CLASS, Field};
 use kangentic_ui_common::outside::{SuggestionMenuOptions, use_outside};
 use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::pill::{Pill, PillSize};
-use kangentic_ui_common::suggestion_menu::{SuggestionMenu, SuggestionOption};
+use kangentic_ui_common::pickers::suggestion_menu::{SuggestionMenu, SuggestionOption};
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
+use kangentic_ui_hooks::projects::use_add_project::use_add_project;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::search_as_typed::use_search_as_typed;
-use kangentic_ui_hooks::use_add_project::use_add_project;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     CHEVRON_RIGHT, CIRCLE_EXCLAMATION_POINT, FOLDER, LAPTOP, LOADER_CIRCLE, SERVER,

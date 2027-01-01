@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use kangentic_ui_common::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::ElementRef;
 
 /// The popover under a button that edits the labels or the priorities.

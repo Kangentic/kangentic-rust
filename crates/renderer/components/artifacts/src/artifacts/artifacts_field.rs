@@ -11,11 +11,11 @@ use kangentic_shared_content::artifacts::task_artifacts::{
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{TaskArtifact, TaskArtifactChanges};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
+use kangentic_ui_common::fields::field::{FIELD_CONTROL_CLASS, Field};
 use kangentic_ui_common::list_keys::unique_keys;
+use kangentic_ui_common::marks::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_common::outside::{LinkOpener, use_outside};
 use kangentic_ui_common::page::{self, WebEvent};
-use kangentic_ui_common::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{PENCIL, PLUS, X};
 use wasm_bindgen::JsCast;

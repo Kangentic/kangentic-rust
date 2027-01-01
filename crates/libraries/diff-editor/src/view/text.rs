@@ -1,7 +1,13 @@
 //! A text as an editor holds it: its lines, and how wide a tab is in it. Parts of `textModel.js` and all of
 //! `indentationGuesser.js`.
 
-use super::characters::{SPACE, TAB, first_not_blank, is_high_surrogate};
+pub(super) mod characters;
+pub mod font;
+pub(super) mod graphemes;
+pub mod words;
+pub mod wrap;
+
+use super::text::characters::{SPACE, TAB, first_not_blank, is_high_surrogate};
 use crate::ranges::{Position, Range};
 
 /// Past either of these monaco colors nothing, wraps nothing and folds nothing.

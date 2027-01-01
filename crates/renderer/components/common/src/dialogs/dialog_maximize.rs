@@ -73,7 +73,7 @@ pub fn MaximizeToggleButton(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app_chrome::BESIDE_RAIL_CLASS;
+    use crate::layout::app_chrome::BESIDE_RAIL_CLASS;
 
     #[test]
     fn a_maximized_dialog_starts_beside_the_rail() {

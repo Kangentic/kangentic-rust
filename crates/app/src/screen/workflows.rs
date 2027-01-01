@@ -15,10 +15,10 @@ use kangentic_ui_app::hooks::use_workflow_agent_working::{
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
-use kangentic_ui_terminal::monitor_detail_layer::MonitorDetailContent;
+use kangentic_ui_terminal::monitor::monitor_detail_layer::MonitorDetailContent;
 use kangentic_ui_terminal::terminal_find_bar::TerminalFindBar;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_text::terminal_find::TerminalFind;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal::terminal_find::TerminalFind;
 use kangentic_ui_window_manager::TaskDetailRenderInput;
 use kangentic_ui_workflows::open::{
     TerminalFileDrop, TerminalHandle, TerminalOptions, TerminalRefit, WorkflowsOthers,

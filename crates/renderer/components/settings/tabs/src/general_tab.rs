@@ -14,7 +14,7 @@ use kangentic_ui_settings_panel::settings::use_settings_project::use_settings_pr
 use kangentic_ui_stores::Shared;
 
 use crate::app::use_settings_tabs_app;
-use crate::tile::{glyph, ids, tile};
+use crate::fields::tile::{glyph, ids, tile};
 
 #[component]
 pub fn GeneralTab() -> Element {

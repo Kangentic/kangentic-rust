@@ -5,11 +5,11 @@ use std::cell::{Cell, RefCell};
 
 use kangentic_shared_types::Session;
 
-use kangentic_ui_utils_board::dictation_target::is_running_session;
-use kangentic_ui_utils_board::page::{Element, Page};
-use kangentic_ui_utils_board::text_target::{
+use kangentic_ui_utils_board::dictation::dictation_target::is_running_session;
+use kangentic_ui_utils_board::dictation::text_target::{
     XTERM_HELPER_CLASS, apply_bytes_to_text_target, is_text_target,
 };
+use kangentic_ui_utils_board::page::{Element, Page};
 
 /// How long after an agent's input the guard still gives the keyboard back.
 pub const AGENT_INPUT_GUARD_TAIL_MS: u32 = 150;

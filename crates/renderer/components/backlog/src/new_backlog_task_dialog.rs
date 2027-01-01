@@ -13,7 +13,6 @@ use kangentic_shared_types::{
     BacklogTaskUpdateInput, BacklogTaskUpdateInputPendingAttachment, Number,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::description_editor::DescriptionEditor;
 use kangentic_ui_common::dialogs::attachment_chip_strip::{
     AttachmentChipItem, AttachmentChipStrip,
 };
@@ -25,10 +24,11 @@ use kangentic_ui_common::dialogs::dialog_maximize::{
     MaximizeToggleButton, maximized_dialog_layout,
 };
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
-use kangentic_ui_common::name_from_prompt_button::NameFromPromptButton;
 use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside};
 use kangentic_ui_common::page::{self, ElementRef, use_element_ref, use_escape};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_common::text::description_editor::DescriptionEditor;
+use kangentic_ui_common::text::name_from_prompt_button::NameFromPromptButton;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{PENCIL, PLUS, TRASH_2, X};

@@ -13,7 +13,7 @@ use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_knowledge_graph::app::use_knowledge_graph_app_provider;
 use kangentic_ui_knowledge_graph::knowledge_graph_body::KnowledgeGraphBody;
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::KnowledgeGraphCanvas;
-use kangentic_ui_knowledge_graph::use_knowledge_graph_scene::CameraMemory;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::use_knowledge_graph_scene::CameraMemory;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_window_manager::RevealTask;
@@ -374,7 +374,9 @@ struct Lists {
     strengths: Option<Shared<std::collections::HashMap<usize, f64>>>,
     ringed: Option<Shared<std::collections::HashSet<usize>>>,
     focus_indices: Option<Shared<Vec<usize>>>,
-    islands: Option<Shared<Vec<kangentic_ui_knowledge_graph::compose_islands::Island>>>,
+    islands: Option<
+        Shared<Vec<kangentic_ui_knowledge_graph::knowledge_graph_canvas::compose_islands::Island>>,
+    >,
 }
 
 #[derive(Clone)]

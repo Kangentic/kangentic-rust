@@ -14,11 +14,11 @@ use kangentic_shared_types::{
     Number, OrUnknown,
 };
 use kangentic_ui_common::asking::{Show as _, ask, go_on, use_life};
+use kangentic_ui_common::controls::segmented_control::SegmentedControlOption;
+use kangentic_ui_common::fields::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::outside::use_outside;
-use kangentic_ui_common::segmented_control::SegmentedControlOption;
-use kangentic_ui_common::setting_text::SETTING_LABEL_CLASS;
-use kangentic_ui_common::tooltip::Tooltip;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{AUDIO_LINES, MIC, PENCIL};
 use kangentic_ui_kit::{Icon, use_core};
@@ -32,13 +32,13 @@ use kangentic_ui_settings_panel::settings::shared::{
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
-use kangentic_ui_utils_board::keybindings::format_combo;
-use kangentic_ui_utils_text::push_to_talk_buttons::push_to_talk_combo;
+use kangentic_ui_utils_board::input::keybindings::format_combo;
+use kangentic_ui_utils_text::input::push_to_talk_buttons::push_to_talk_combo;
 use kangentic_window_api::messages::dictation::GetInfo;
 use serde_json::json;
 
 use crate::app::use_settings_tabs_app;
-use crate::tile::{change, choice, glyph, ids, saves, tile, typed};
+use crate::fields::tile::{change, choice, glyph, ids, saves, tile, typed};
 
 const LIVE_MODEL_DESCRIPTION: Message =
     msg!("Preview while you speak: streaming is instant, chunked is accurate.");

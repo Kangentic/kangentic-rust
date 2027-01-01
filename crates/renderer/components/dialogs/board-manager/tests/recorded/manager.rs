@@ -10,8 +10,8 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{
     AutomationTrigger, AutomationType, BoardProfile, ColumnAutomation, Swimlane,
 };
-use kangentic_ui_board_manager::automation_drafts::make_new_automation;
-use kangentic_ui_board_manager::column_drafts::plan_exit_choices;
+use kangentic_ui_board_manager::automation::automation_drafts::make_new_automation;
+use kangentic_ui_board_manager::column::column_drafts::plan_exit_choices;
 use kangentic_ui_board_manager::manager_save::BoardSave;
 use kangentic_ui_board_manager::manager_state::{ManagerState, MissingName};
 use kangentic_ui_stores::Shared;

@@ -18,14 +18,14 @@ use kangentic_ui_artifacts::app::{
     AgentTerminal, ArtifactsApp, ArtifactsParts, Elsewhere, Storage, use_artifacts_app_provider,
 };
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::{TypingField, TypingPage};
-use kangentic_ui_artifacts::artifacts::view::artifact_notes_model::read_notes_draft;
+use kangentic_ui_artifacts::artifacts::view::notes::artifact_notes_model::read_notes_draft;
 use kangentic_ui_artifacts::guest::GuestPage;
 use kangentic_ui_artifacts::onboarding::walkthrough_steps::OnboardingProgress;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_kit::Core;
 use kangentic_ui_kit::link::{Answer as CoreAnswer, CoreLink, Following, RawUpdate};
 use kangentic_ui_pop_out::page::{HearKey, PopOutPage};
@@ -41,9 +41,9 @@ use kangentic_ui_stores::{Shared, Store, Subscription};
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::{BoardState, SessionState, Sessions};
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_utils_board::format_session::format_duration;
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::format::format_session::format_duration;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
