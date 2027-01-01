@@ -2,7 +2,7 @@
  * The script each recorded Artifacts board carries: it tells the viewer page how high the board is and
  * which color fills it. Its text is the one the app's own server puts into a board, from
  * `crates/main/artifacts/src/scripts/`, put together as `board_script.rs` there does.
- * `tests/unit/port-demo-parts.test.ts` holds it equal to the original.
+ * `tests/unit/port-demo-parts.test.ts` holds it equal to what was recorded of the desktop app.
  *
  * It reads files, so only what runs in Node may import it.
  */

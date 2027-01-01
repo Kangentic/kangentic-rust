@@ -1,8 +1,11 @@
 //! The script the artifact server puts into every board's page.
 //!
 //! It runs inside a page an agent wrote, in a sandboxed frame, so it stays JavaScript. It tells the viewer
-//! how high the page is, which color fills it and when it has painted. While someone plays the board, it
-//! passes on what the frame would swallow: Escape, the mouse's back button, a zoom and a pan.
+//! how high the page is, which color fills it and when it has painted. A board out of view may load with no
+//! boxes, and then nothing tells its page when it gets them, so the script looks again by itself. While someone
+//! plays the board, it passes on what the frame would swallow: Escape, the mouse's back button, a zoom and a
+//! pan. With a tool on, the viewer takes the clicks. It asks the script to press what lies under one, and the
+//! script answers whether there was something to press.
 
 /// The text of the original, with a line break after each statement. `__TARGET__` stands for the origin.
 const REPORTER: &str = include_str!("scripts/board-height-reporter.js");
@@ -55,7 +58,7 @@ mod tests {
 
     #[test]
     fn writes_the_originals_script() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "board-height-reporter") {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "newer/board-height-reporter") {
             let gestures = case
                 .raw_argument(1)
                 .and_then(|options| options.get("gestures")?.as_bool());

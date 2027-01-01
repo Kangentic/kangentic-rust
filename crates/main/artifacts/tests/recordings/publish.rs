@@ -477,7 +477,7 @@ fn viewer_of(input: &Value) -> Viewer {
 
 #[tokio::test(start_paused = true)]
 async fn a_publish_is_written_as_in_the_original() {
-    for case in load("publish-builds") {
+    for case in load("newer/publish-builds") {
         let input = case.raw_argument(0).unwrap();
         let memory = Arc::new(MemoryFs::default());
         for (file, text) in input["files"].as_object().unwrap() {

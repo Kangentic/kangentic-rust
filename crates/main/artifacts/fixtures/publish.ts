@@ -167,10 +167,14 @@ const LINKS = [
   'https://www.figma.com/design/abc/X', 'https://example.com/x', 'https://gist.github.com/a/b', 'https://docs.google.com/document/d/abc/edit', 'https://a.atlassian.net/browse/X-1', '', 'https://',
 ];
 
+/** The pages hold the script of a board, which is newer than 0.74.0. */
+export const publishBuilds = {
+  'publish-builds': { platform: 'linux', now: '2026-01-02T03:04:05.678Z', call: published, inputs: TRIES.map((input) => [input]) },
+};
+
 export const publish = {
   'board-scripts': { call: () => [drawnBoards.readBoardScript(NONCE), drawnBoards.READ_FRAMES_SCRIPT], inputs: [[]] },
   'drawn-shapes': { call: (value: unknown) => drawnBoards.isDrawnBoard(value), inputs: SHAPES.map((value) => [value]) },
   'flat-boards': { call: flattened, inputs: FLAT },
-  'publish-builds': { platform: 'linux', now: '2026-01-02T03:04:05.678Z', call: published, inputs: TRIES.map((input) => [input]) },
   'published-links': { call: isPublishedPageLink, inputs: LINKS.map((link) => [link]) },
 };
