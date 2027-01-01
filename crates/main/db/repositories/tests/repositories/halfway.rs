@@ -125,6 +125,42 @@ fn what_a_move_runs_and_a_backlog_task_are_changed_whole_or_not_at_all() {
     assert_eq!(rows(&world.connection, &tables), before);
 }
 
+/// An automation names the column it moves a task to. One that kept the old name would move nothing any more.
+#[test]
+fn a_column_is_renamed_with_the_automations_that_name_it_or_not_at_all() {
+    let world = World::new(Project);
+    world
+        .connection
+        .execute_batch(
+            r#"INSERT INTO column_automations (id, swimlane_id, "trigger", type, name, config_json, position, created_at, updated_at)
+               SELECT 'move', id, 'turn_end', 'move_to_column', 'Move', '{"targetColumn":"Executing"}', 0, 't', 't'
+                 FROM swimlanes WHERE name = 'Planning'"#,
+        )
+        .unwrap();
+    let tables = ["swimlanes", "boards", "column_automations"];
+    let before = rows(&world.connection, &tables);
+    let columns = SwimlaneRepository::new(&world.connection, &world.stamps);
+    let all = columns.list_all().unwrap();
+    let executing = all.iter().find(|column| column.name == "Executing");
+    let rename = || input(json!({ "id": executing.unwrap().id, "name": "Building" }));
+
+    refuse(&world.connection, "UPDATE ON column_automations");
+    assert!(columns.update(rename()).is_err());
+    assert_eq!(rows(&world.connection, &tables), before);
+
+    world
+        .connection
+        .execute_batch("DROP TRIGGER fails")
+        .unwrap();
+    columns.update(rename()).unwrap();
+    let target = "SELECT json_extract(config_json, '$.targetColumn') FROM column_automations";
+    let target: String = world
+        .connection
+        .query_row(target, [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(target, "Building");
+}
+
 /// The sweep for leftovers keeps every folder whose session is in this list, so a failed read must not look like
 /// a board with no session.
 #[test]

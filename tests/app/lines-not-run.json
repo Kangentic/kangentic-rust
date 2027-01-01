@@ -2395,6 +2395,13 @@
   },
   {
     "file": "crates/main/db/database/src/upkeep.rs",
+    "function": "put_every_column_on_a_board",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The statement is fixed and the tables were compared with the crate own just before, so only a disk that refuses at this moment gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/upkeep.rs",
     "function": "record_usage_when_none",
     "kind": "cannot-happen",
     "most": 1,
