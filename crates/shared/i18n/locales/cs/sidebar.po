@@ -75,6 +75,12 @@ msgstr "Přemýšlí: {thinkingCount}"
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 #, fuzzy
+msgid "Add group"
+msgstr "Přidat skupinu"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
 msgid "Add project"
 msgstr "Přidat projekt"
 
@@ -82,6 +88,11 @@ msgstr "Přidat projekt"
 #, fuzzy
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "Opravdu chcete odstranit <0>„{projectName}“</0>?"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Zrušit"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
@@ -100,8 +111,18 @@ msgstr "Připojování…"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
+msgid "Couldn't create group"
+msgstr "Skupinu se nepodařilo vytvořit"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
 msgid "Couldn't delete project"
 msgstr "Projekt se nepodařilo odstranit"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Create"
+msgstr "Vytvořit"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -125,7 +146,13 @@ msgstr "Odstranit skupinu <0>„{groupName}“</0>?"
 msgid "Delete Project"
 msgstr "Odstranit projekt"
 
-#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Edit columns"
+msgstr "Upravit sloupce"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "Group name"
 msgstr "Název skupiny"
@@ -157,16 +184,15 @@ msgstr "Přesunout dolů"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Move to"
-msgstr "Přesunout do"
+msgid "Move to group"
+msgstr "Přesunout do skupiny"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #, fuzzy
 msgid "Move up"
 msgstr "Přesunout nahoru"
 
-#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
-#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "New group"
 msgstr "Nová skupina"
@@ -215,7 +241,7 @@ msgstr "Projekt odstraněn"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Project Settings"
+msgid "Project settings"
 msgstr "Nastavení projektu"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx

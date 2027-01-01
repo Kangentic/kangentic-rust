@@ -495,7 +495,7 @@ fn files_are_attached_as_the_original_attaches_them() {
 
 #[test]
 fn projects_are_offered_in_the_order_of_the_sidebar() {
-    each_case("new-task-projects", |case| {
+    each_case("newer/new-task-projects", |case| {
         let projects = rows(case.argument::<Vec<Project>>(0));
         let groups = rows(case.argument::<Vec<ProjectGroup>>(1));
         let ordered = projects_in_sidebar_order(&projects, &groups);

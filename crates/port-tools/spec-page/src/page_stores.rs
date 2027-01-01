@@ -484,6 +484,7 @@ impl PageStores {
                 "createProject"(input: ProjectCreateInput) => {
                     Answer::may_give(projects.create_project(&input))
                 },
+                "deleteGroup"(id: String) => Answer::may_give(projects.delete_group(&id)),
                 "deleteProject"(id: String) => Answer::may_give(projects.delete_project(&id)),
                 "loadCurrent"() => Answer::ends(projects.load_current()),
                 "loadProjects"() => Answer::ends(projects.load_projects()),

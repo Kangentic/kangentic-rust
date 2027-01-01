@@ -27,7 +27,7 @@ pub fn group_header_id(group_id: &str) -> String {
 /// The groups, and the rows with no group, as lists of project ids.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SidebarContainers {
-    /// By group id, from the top of the sidebar to its end. [`UNGROUPED_CONTAINER`] is the last.
+    /// By group id, from the top of the sidebar to its end. [`UNGROUPED_CONTAINER`] is the first.
     pub ids_by_container: IndexMap<String, Vec<String>>,
     pub container_by_project_id: HashMap<String, String>,
 }
@@ -59,6 +59,7 @@ where
             .ids_by_container
             .insert(key.to_owned(), project_ids);
     };
+    add(UNGROUPED_CONTAINER, ids(&grouping.ungrouped_projects));
     for group in &grouping.sorted_groups {
         let projects = grouping.grouped_projects.get(&group.id);
         add(
@@ -66,7 +67,6 @@ where
             projects.map_or_else(Vec::new, |projects| ids(projects)),
         );
     }
-    add(UNGROUPED_CONTAINER, ids(&grouping.ungrouped_projects));
     containers
 }
 
@@ -251,7 +251,7 @@ where
         if let Some(first) = first {
             place(first)?
         } else {
-            // An empty group: after every project of the groups above it.
+            // An empty group: after every project above it.
             let container_place =
                 |container: &str| containers.ids_by_container.get_index_of(container);
             let target_place = container_place(&target.container)?;

@@ -37,15 +37,18 @@ fn stepping_through_terminals() {
             direction(&case.argument(2)),
         ))
     });
-    check("project-cycle-order", |case| {
-        let projects: Vec<Project> = case.argument(0);
-        let groups: Vec<ProjectGroup> = case.argument(1);
-        // Another task ports the sidebar's order, so the recording brings the original's.
-        project_cycle_order(&projects, &groups, |asked_projects, asked_groups| {
-            assert_eq!((asked_projects, asked_groups), (&projects[..], &groups[..]));
-            case.argument(2)
-        })
-    });
+    // The sidebar lists the projects without a group first since. Its own crate has that order.
+    for recording in ["project-cycle-order", "newer/project-cycle-order"] {
+        check(recording, |case| {
+            let projects: Vec<Project> = case.argument(0);
+            let groups: Vec<ProjectGroup> = case.argument(1);
+            // Another task ports the sidebar's order, so the recording brings the original's.
+            project_cycle_order(&projects, &groups, |asked_projects, asked_groups| {
+                assert_eq!((asked_projects, asked_groups), (&projects[..], &groups[..]));
+                case.argument(2)
+            })
+        });
+    }
     check("terminal-cycle-list", |case| {
         let input: Value = case.argument(0);
         build_terminal_cycle_list(&TerminalCycleListInput {

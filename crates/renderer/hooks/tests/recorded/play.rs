@@ -107,6 +107,8 @@ pub struct FakeWindow {
     focus: Listeners,
     pushes: Pushes,
     inputs: Rc<RefCell<Vec<InputListener>>>,
+    /// The groups of the sidebar, and whether each is folded.
+    pub groups: RefCell<std::collections::HashMap<String, bool>>,
     /// What a click on the last toast does.
     on_open: RefCell<Option<Callback>>,
 }

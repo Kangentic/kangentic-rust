@@ -184,9 +184,14 @@ fn fill(app: &FakeApp, state: &Value) {
             ssh.hosts = Shared::new(given(state, "hosts"));
         }
         match state.get("addProject") {
-            Some(Value::String(kind)) if kind == "chooser" => ssh.open_add_project_chooser(),
+            Some(Value::String(kind)) if kind == "chooser" => ssh.open_add_project_chooser(None),
             Some(Value::String(_)) => ssh.close_add_project_dialog(),
-            Some(remote) => ssh.open_add_remote_project(&given::<String>(remote, "hostId")),
+            Some(remote) => {
+                ssh.open_add_remote_project(
+                    &given::<String>(remote, "hostId"),
+                    given(remote, "groupId"),
+                );
+            }
             None => {}
         }
     });

@@ -1,8 +1,10 @@
-// What the app's hooks do that changed in the desktop app after 0.74.0. Recorded from a clone of its repo, with `--original <folder>`.
+// What the app's hooks do and answer where the desktop app changed after 0.74.0. Recorded from a clone of its repo at 62d359c82 or later, with
+// `node scripts/port-record.mjs crates/renderer/app/fixtures/newer/record.ts --original <the clone>`.
 // First, so that the page of the scenes takes the place of the one it makes.
 import '../../../../../scripts/port-record-page';
 import type { Step } from '../../../hooks/fixtures/record/page';
 import { go, playHook, ready, result, wait } from '../record/hooks';
+import { fixedFlyouts, placed, places, type Options, type Place } from '../record/popover';
 
 const loaded: Step = ['lay', 'config', { loading: false }];
 const restarts = (answer: string): Step[] => [['clickToast', 'toast-1'], ['answer', 'updater.installUpdate', answer], result, ['toasts'], ['page']];
@@ -31,4 +33,7 @@ const inputs: Array<[string, Record<string, unknown>, Step[]]> = [
   ['updateToasts', {}, [loaded, ['lay', 'updater', ready('10.0.0')], go, ['toasts'], ['lay', 'updater', ready('10.0.0', 'blocked')], result, ['toasts'], ['page'], ['lay', 'updater', ready('10.0.0')], ['toasts']]],
 ];
 
-export default { hooks: { call: playHook, inputs } };
+export default {
+  hooks: { call: playHook, inputs },
+  'fixed-flyout-position': { call: placed, inputs: fixedFlyouts.flatMap((option) => places.map((place): [Options, Place] => [option, place])) },
+};

@@ -529,7 +529,7 @@ pub fn WelcomeScreen() -> Element {
                 p { class: "text-lg text-fg-muted mb-0", {t!("Kanban for AI coding agents")} }
                 div { class: "mt-8 text-center",
                     button {
-                        onclick: move |_| add_project.start_add_project(),
+                        onclick: move |_| add_project.start_add_project(None),
                         disabled: !is_resolved,
                         class: "inline-flex items-center gap-2 px-8 py-3 rounded-lg font-medium shadow-md transition-opacity {open_class}",
                         "data-testid": "welcome-open-project",

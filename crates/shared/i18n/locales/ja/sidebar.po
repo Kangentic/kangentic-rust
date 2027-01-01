@@ -75,6 +75,12 @@ msgstr "思考中 {thinkingCount}"
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 #, fuzzy
+msgid "Add group"
+msgstr "グループを追加"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
 msgid "Add project"
 msgstr "プロジェクトを追加"
 
@@ -82,6 +88,11 @@ msgstr "プロジェクトを追加"
 #, fuzzy
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "<0>「{projectName}」</0>を削除してもよろしいですか?"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "キャンセル"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
@@ -100,8 +111,18 @@ msgstr "接続中…"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
+msgid "Couldn't create group"
+msgstr "グループを作成できませんでした"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
 msgid "Couldn't delete project"
 msgstr "プロジェクトを削除できませんでした"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Create"
+msgstr "作成"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -125,7 +146,13 @@ msgstr "グループ<0>「{groupName}」</0>を削除しますか?"
 msgid "Delete Project"
 msgstr "プロジェクトを削除"
 
-#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Edit columns"
+msgstr "列を編集"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "Group name"
 msgstr "グループ名"
@@ -157,16 +184,15 @@ msgstr "下へ移動"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Move to"
-msgstr "移動先"
+msgid "Move to group"
+msgstr "グループへ移動"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #, fuzzy
 msgid "Move up"
 msgstr "上へ移動"
 
-#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
-#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "New group"
 msgstr "新しいグループ"
@@ -215,7 +241,7 @@ msgstr "プロジェクトを削除しました"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Project Settings"
+msgid "Project settings"
 msgstr "プロジェクト設定"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx

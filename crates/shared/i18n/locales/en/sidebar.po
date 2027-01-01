@@ -61,12 +61,21 @@ msgstr "{thinkingCount} thinking"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+msgid "Add group"
+msgstr "Add group"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 msgid "Add project"
 msgstr "Add project"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "Are you sure you want to delete <0>\"{projectName}\"</0>?"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Cancel"
+msgstr "Cancel"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Clear search"
@@ -81,8 +90,16 @@ msgid "Connecting…"
 msgstr "Connecting…"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
+msgid "Couldn't create group"
+msgstr "Couldn't create group"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Couldn't delete project"
 msgstr "Couldn't delete project"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Create"
+msgstr "Create"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -102,7 +119,12 @@ msgstr "Delete group <0>\"{groupName}\"</0>?"
 msgid "Delete Project"
 msgstr "Delete Project"
 
-#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+msgid "Edit columns"
+msgstr "Edit columns"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "Group name"
 msgstr "Group name"
 
@@ -127,15 +149,14 @@ msgid "Move down"
 msgstr "Move down"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
-msgid "Move to"
-msgstr "Move to"
+msgid "Move to group"
+msgstr "Move to group"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 msgid "Move up"
 msgstr "Move up"
 
-#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
-#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "New group"
 msgstr "New group"
 
@@ -174,8 +195,8 @@ msgid "Project deleted"
 msgstr "Project deleted"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
-msgid "Project Settings"
-msgstr "Project Settings"
+msgid "Project settings"
+msgstr "Project settings"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Projects"

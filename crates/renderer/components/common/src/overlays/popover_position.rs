@@ -32,7 +32,7 @@ pub enum PopoverStrategy {
     /// In its place in the page. An element around it that clips cuts it off.
     #[default]
     Absolute,
-    /// In the window, for a popover at the end of the page.
+    /// In the window, for a popover at the end of the page, and for a flyout of a menu that can scroll.
     Fixed,
 }
 

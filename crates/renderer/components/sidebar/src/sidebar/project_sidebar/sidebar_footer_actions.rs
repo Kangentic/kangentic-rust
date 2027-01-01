@@ -8,7 +8,7 @@ use kangentic_ui_common::overlays::popover_position::{
 };
 use kangentic_ui_common::page::{is_key, use_document_bubble, use_element_ref, use_outside_press};
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{CHEVRON_UP, FOLDER_PLUS, FOLDER_TREE};
+use kangentic_ui_kit::icon::{CHEVRON_UP, FOLDER_PLUS, FOLDER_TREE, IconData};
 
 const MENU_OPTIONS: PopoverOptions = PopoverOptions {
     prefer_vertical: PopoverVertical::Above,
@@ -16,11 +16,11 @@ const MENU_OPTIONS: PopoverOptions = PopoverOptions {
     ..PopoverOptions::FIXED
 };
 
-/// The button that adds a project, and beside it a menu with a new group.
+/// The button that adds a project, and beside it a menu with all that can be added.
 #[component]
 pub fn SidebarFooterActions(
     onaddproject: EventHandler<()>,
-    onnewgroup: EventHandler<()>,
+    onaddgroup: EventHandler<()>,
 ) -> Element {
     let mut menu_open = use_signal(|| false);
     let container = use_element_ref();
@@ -83,21 +83,47 @@ pub fn SidebarFooterActions(
                 transform_origin: placement.center_origin(),
                 role: "menu",
                 "data-testid": "sidebar-footer-menu",
-                class: "fixed z-[2147483646] min-w-[170px] bg-surface-raised border border-edge-input rounded-md shadow-xl py-1",
-                button {
-                    r#type: "button",
-                    role: "menuitem",
-                    onmousedown: move |event| event.prevent_default(),
-                    onclick: move |_| {
+                class: "fixed z-[2147483646] min-w-[170px] max-w-[288px] bg-surface-raised border border-edge-input rounded-md shadow-xl py-1",
+                FooterMenuItem {
+                    icon: FOLDER_TREE,
+                    label: t!("Add group"),
+                    test_id: "sidebar-new-group-button",
+                    onselect: move |()| {
                         menu_open.set(false);
-                        onnewgroup.call(());
+                        onaddgroup.call(());
                     },
-                    class: "w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center gap-2 text-fg-tertiary hover:bg-surface-hover hover:text-fg",
-                    "data-testid": "sidebar-new-group-button",
-                    Icon { icon: FOLDER_TREE, size: 14.0, class: "text-fg-faint" }
-                    {t!("New group")}
+                }
+                FooterMenuItem {
+                    icon: FOLDER_PLUS,
+                    label: t!("Add project"),
+                    test_id: "sidebar-menu-add-project",
+                    onselect: move |()| {
+                        menu_open.set(false);
+                        onaddproject.call(());
+                    },
                 }
             }
+        }
+    }
+}
+
+#[component]
+fn FooterMenuItem(
+    icon: IconData,
+    label: String,
+    test_id: &'static str,
+    onselect: EventHandler<()>,
+) -> Element {
+    rsx! {
+        button {
+            r#type: "button",
+            role: "menuitem",
+            onmousedown: move |event| event.prevent_default(),
+            onclick: move |_| onselect.call(()),
+            class: "w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center gap-2 text-fg-tertiary enabled:hover:bg-surface-hover enabled:hover:text-fg disabled:opacity-40",
+            "data-testid": test_id,
+            Icon { icon, size: 14.0, class: "flex-shrink-0 text-fg-faint" }
+            span { class: "truncate", {label} }
         }
     }
 }

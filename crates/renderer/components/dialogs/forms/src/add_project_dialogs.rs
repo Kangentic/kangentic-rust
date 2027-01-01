@@ -6,7 +6,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ProjectCreateInput, ProjectRemote, SshDirectoryEntry, SshDirectoryListing,
+    Project, ProjectCreateInput, ProjectRemote, SshDirectoryEntry, SshDirectoryListing,
     SshHostConnectionState,
 };
 use kangentic_ui_common::badges::pill::{Pill, PillSize};
@@ -17,7 +17,7 @@ use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_common::pickers::suggestion_menu::{SuggestionMenu, SuggestionOption};
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
-use kangentic_ui_hooks::projects::use_add_project::use_add_project;
+use kangentic_ui_hooks::projects::use_add_project::{place_project_in_group, use_add_project};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::search_as_typed::use_search_as_typed;
 use kangentic_ui_kit::Icon;
@@ -25,8 +25,9 @@ use kangentic_ui_kit::icon::{
     CHEVRON_RIGHT, CIRCLE_EXCLAMATION_POINT, FOLDER, LAPTOP, LOADER_CIRCLE, SERVER,
 };
 use kangentic_ui_stores::ssh::{AddProjectDialog, SshState};
+use kangentic_ui_stores::{Running, Shared, start};
 
-use crate::app::{use_dialog_pieces, use_dialogs_app};
+use crate::app::{DialogsApp, use_dialog_pieces, use_dialogs_app};
 use crate::remote_directory::{
     HOME_DIRECTORY, MAX_SUGGESTIONS, TypedDirectory, breadcrumb_of, choose_folder,
     matching_folders, split_typed_directory,
@@ -92,11 +93,12 @@ fn ChooserRow(
 
 /// The choice between this computer and the hosts.
 #[component]
-fn AddProjectChooser() -> Element {
+fn AddProjectChooser(group_id: Option<String>) -> Element {
     let app = use_dialogs_app();
     let add_project = use_add_project();
     let hosts = use_store(app.hosts.store(), |ssh| ssh.hosts.clone());
     let (closing, choosing) = (app.clone(), app.clone());
+    let of_this_computer = group_id.clone();
     rsx! {
         BaseDialog {
             onclose: move |()| {
@@ -116,7 +118,7 @@ fn AddProjectChooser() -> Element {
                     test_id: "add-project-this-computer",
                     onclick: move |()| {
                         choosing.hosts.set(SshState::close_add_project_dialog);
-                        add_project.start_local_add_project();
+                        add_project.start_local_add_project(of_this_computer.clone());
                     },
                 }
                 for status in hosts.iter() {
@@ -128,8 +130,10 @@ fn AddProjectChooser() -> Element {
                         test_id: "add-project-host",
                         onclick: {
                             let (app, host_id) = (app.clone(), status.host.id.clone());
+                            let group_id = group_id.clone();
                             move |()| {
-                                app.hosts.set(|ssh| ssh.open_add_remote_project(&host_id));
+                                app.hosts
+                                    .set(|ssh| ssh.open_add_remote_project(&host_id, group_id.clone()));
                             }
                         },
                     }
@@ -398,10 +402,30 @@ fn use_suggested_folders(
     );
 }
 
+/// Creates a project and puts it in its group. It goes on when the form that asked is gone, so that a project
+/// whose form was closed meanwhile still joins the group.
+fn create_in_group(
+    app: &DialogsApp,
+    input: &ProjectCreateInput,
+    group_id: Option<String>,
+) -> Running<Result<Shared<Project>, CaughtError>> {
+    let (created, window) = (app.projects.create_project(input), Rc::clone(&app.window));
+    start(|rest| app.window.spawn(rest), async move {
+        let project = created.await?;
+        if let Some(group_id) = group_id {
+            place_project_in_group(&window, &project.id, &group_id);
+        }
+        Ok(project)
+    })
+}
+
 /// The form of a project on a host. `start` is what stands in it at first.
 #[component]
 pub fn AddRemoteProjectForm(
     host_id: String,
+    /// The group the project joins.
+    #[props(default)]
+    group_id: Option<String>,
     #[props(default)] start: RemoteProjectDraft,
 ) -> Element {
     let app = use_dialogs_app();
@@ -467,6 +491,7 @@ pub fn AddRemoteProjectForm(
                 return;
             }
             let (app, host_id, host_name) = (app.clone(), host_id.clone(), host_name.clone());
+            let group_id = group_id.clone();
             {
                 let mut draft = draft.write();
                 draft.is_busy = true;
@@ -497,7 +522,7 @@ pub fn AddRemoteProjectForm(
                         default_model: None,
                         default_effort: None,
                     };
-                    app.projects.create_project(&input).await.map(Ok)
+                    create_in_group(&app, &input, group_id).await.map(Ok)
                 };
                 let error = match added.await {
                     Ok(Ok(project)) => {
@@ -719,13 +744,13 @@ pub fn AddProjectDialogs() -> Element {
     let dialog = use_store(app.hosts.store(), |ssh| ssh.add_project_dialog.clone());
     match dialog {
         AddProjectDialog::Closed => VNode::empty(),
-        AddProjectDialog::Chooser => rsx! {
-            AddProjectChooser {}
+        AddProjectDialog::Chooser { group_id } => rsx! {
+            AddProjectChooser { group_id }
         },
-        AddProjectDialog::Remote { host_id } => rsx! {
+        AddProjectDialog::Remote { host_id, group_id } => rsx! {
             // A list of one, so that another host gets a new form.
             for host_id in [host_id] {
-                AddRemoteProjectForm { key: "{host_id}", host_id: host_id.clone() }
+                AddRemoteProjectForm { key: "{host_id}", host_id: host_id.clone(), group_id: group_id.clone() }
             }
         },
     }

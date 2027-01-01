@@ -28,6 +28,10 @@ pub const FILE: File = File::sharing(&[
         missing_folder,
     ),
     (
+        "Add project in a group's menu puts the project on the host into that group",
+        into_a_group,
+    ),
+    (
         "marks a remote project with its host, and warns above the board only while the host is down",
         host_mark_and_strip,
     ),
@@ -261,6 +265,38 @@ fn add_row_on_host(page: &Page, name: &str) -> Locator {
     let row = add_on_host(page, name);
     expect(&row).to_have_count(1);
     row
+}
+
+fn into_a_group() {
+    let page = open();
+    add_host(&page);
+    let group: String = page.read(
+        "async () => {
+          const store = window.__zustandStores.project;
+          return (await store.getState().createGroup({ name: 'Servers' })).id;
+        }",
+        (),
+    );
+    page.get_by_test_id(&format!("project-group-{group}"))
+        .right_click();
+    page.get_by_test_id("group-context-menu")
+        .locator("text=Add project")
+        .click();
+    page.get_by_test_id("add-project-host").click();
+    let form = page.get_by_test_id("add-remote-project");
+    let name = unique("grouped");
+    folder(&form).fill(&format!("/srv/{name}"));
+    submit(&form);
+    expect(&form).to_have_count(0);
+    let rows = page.locator(&format!(
+        r#"[data-sidebar-group-list="{group}"] [data-testid^="project-row-"]"#
+    ));
+    expect(&rows.having_text(&name)).to_have_count(1);
+    // The next case finds no group.
+    page.evaluate_with(
+        "(group) => window.__zustandStores.project.getState().deleteGroup(group)",
+        &group,
+    );
 }
 
 #[track_caller]

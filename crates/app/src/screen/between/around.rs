@@ -552,13 +552,13 @@ impl AddProjectWindow for PageAround {
         fn ensure_git(this, path: &str) -> ProjectEnsureGitResult = projects::EnsureGit { path: path.to_owned() };
     }
 
-    fn open_project(&self, project_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn open_project(&self, project_id: &str) -> LocalBoxFuture<'static, bool> {
         let opened = self.stores.projects.open_project(project_id);
         // The store has told the user why a project did not open.
-        Box::pin(async move { _ = opened.await })
+        Box::pin(async move { opened.await == OpenProjectOutcome::Opened })
     }
 
-    fn open_project_by_path(&self, path: &str, name: &str) -> Answer<bool> {
+    fn open_project_by_path(&self, path: &str, name: &str) -> Answer<Option<String>> {
         let overrides = ProjectOpenByPathOverrides {
             name: Some(name.to_owned()),
             ..ProjectOpenByPathOverrides::default()
@@ -567,7 +567,29 @@ impl AddProjectWindow for PageAround {
             .stores
             .projects
             .open_project_by_path(path, Some(overrides));
-        Box::pin(async move { opened.await.map(|project| project.is_some()) })
+        Box::pin(async move {
+            opened
+                .await
+                .map(|project| project.map(|project| project.id.clone()))
+        })
+    }
+
+    fn is_group_collapsed(&self, group_id: &str) -> Option<bool> {
+        let projects = self.stores.projects.get();
+        let group = projects.groups.iter().find(|group| group.id == group_id);
+        group.map(|group| group.is_collapsed)
+    }
+
+    fn set_project_group(&self, project_id: &str, group_id: &str) -> LocalBoxFuture<'static, ()> {
+        Box::pin(
+            self.stores
+                .projects
+                .set_project_group(project_id, Some(group_id)),
+        )
+    }
+
+    fn toggle_group_collapsed(&self, group_id: &str) -> LocalBoxFuture<'static, ()> {
+        Box::pin(self.stores.projects.toggle_group_collapsed(group_id))
     }
 }
 

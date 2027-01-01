@@ -203,11 +203,27 @@ impl AddProjectWindow for FakeWindow {
         fn select_folder(options: &SelectFolderOptions) -> Option<String> = "dialog.selectFolder";
         fn probe_path(path: &str) -> ProjectPathProbe = "projects.probePath";
         fn ensure_git(path: &str) -> ProjectEnsureGitResult = "projects.ensureGit";
-        fn open_project_by_path(path: &str, name: &str) -> bool = "projects.openByPath";
+        fn open_project_by_path(path: &str, name: &str) -> Option<String> = "projects.openByPath";
     }
 
-    fn open_project(&self, _: &str) -> LocalBoxFuture<'static, ()> {
-        Box::pin(ready(()))
+    fn open_project(&self, _: &str) -> LocalBoxFuture<'static, bool> {
+        Box::pin(ready(true))
+    }
+
+    fn is_group_collapsed(&self, group_id: &str) -> Option<bool> {
+        let projects = self.projects.get();
+        let group = projects.groups.iter().find(|group| group.id == group_id);
+        group.map(|group| group.is_collapsed)
+    }
+
+    fn set_project_group(&self, project_id: &str, group_id: &str) -> LocalBoxFuture<'static, ()> {
+        let saved = self.call::<()>("projects.setGroup", json!([project_id, group_id]));
+        Box::pin(async move { drop(saved.await) })
+    }
+
+    fn toggle_group_collapsed(&self, group_id: &str) -> LocalBoxFuture<'static, ()> {
+        let saved = self.call::<()>("projectGroups.setCollapsed", json!([group_id]));
+        Box::pin(async move { drop(saved.await) })
     }
 }
 

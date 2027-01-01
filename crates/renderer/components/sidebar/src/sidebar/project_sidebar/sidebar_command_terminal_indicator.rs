@@ -55,7 +55,7 @@ pub fn SidebarCommandTerminalIndicator(
                             stop(&event);
                             onopen.call(opened.clone());
                         },
-                        class: "flex-shrink-0 flex items-center gap-1 rounded px-0.5 text-[11px] tabular-nums outline-none transition-colors hover:bg-surface-hover/60 {tone_class}",
+                        class: "-mx-0.5 flex-shrink-0 flex items-center gap-1 rounded px-0.5 text-[11px] tabular-nums outline-none transition-colors hover:bg-surface-hover/60 {tone_class}",
                         "aria-label": name.clone(),
                         "data-testid": "project-terminals-{project_id}",
                         "data-activity": tone_name(tone),

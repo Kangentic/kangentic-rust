@@ -180,12 +180,6 @@ export const attached = async (attachments: Attachment[], how: 'paste' | 'drop',
   return { attachments: form.states.attachments, toasts: toasts() };
 };
 
-/** The projects in the order the form offers them. */
-export const offered = (projects: Project[], groups: ProjectGroup[]) => {
-  const form = open({}, {}, { projects, groups });
-  return form.find((props) => props.testId === 'workflow-task-project').options.map((option: { value: string }) => option.value);
-};
-
 const row = (more: object = {}) => project(more) as unknown as Project;
 const column = (more: object = {}) => lane(more) as unknown as Swimlane;
 const agents = [claude, codex] as unknown as AgentDetectionInfo[];
@@ -312,6 +306,7 @@ const listed = [
   row({ id: 'a', position: 4 }), row({ id: 'b', position: 1, group_id: 'one' }), row({ id: 'c', position: 0, group_id: 'two' }), row({ id: 'd', position: 0, group_id: 'one' }),
   row({ id: 'e', position: 2, group_id: 'gone' }), row({ id: 'f', position: 1, group_id: 'one' }),
 ];
-export const offeredInputs: Parameters<typeof offered>[] = [
+/** The order of the projects in the form changed after 0.74.0, so `newer/record.ts` records it. */
+export const offeredInputs: [Project[], ProjectGroup[]][] = [
   [listed, []], [listed, [group('one', 1), group('two', 0)]], [listed, [group('two', 3), group('one', 3)]], [[], [group('one', 1)]],
 ];

@@ -64,12 +64,22 @@ msgstr "{thinkingCount} 个思考中"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "Add group"
+msgstr "添加分组"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 msgid "Add project"
 msgstr "添加项目"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "确定要删除<0>「{projectName}」</0>吗？"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Cancel"
+msgstr "取消"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Clear search"
@@ -87,8 +97,17 @@ msgstr "正在连接…"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
+msgid "Couldn't create group"
+msgstr "无法创建分组"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
 msgid "Couldn't delete project"
 msgstr "无法删除项目"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Create"
+msgstr "创建"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -108,7 +127,13 @@ msgstr "删除分组<0>「{groupName}」</0>？"
 msgid "Delete Project"
 msgstr "删除项目"
 
-#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Edit columns"
+msgstr "编辑列"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "Group name"
 msgstr "分组名称"
 
@@ -134,15 +159,15 @@ msgid "Move down"
 msgstr "下移"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
-msgid "Move to"
-msgstr "移至"
+#, fuzzy
+msgid "Move to group"
+msgstr "移至分组"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 msgid "Move up"
 msgstr "上移"
 
-#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
-#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "New group"
 msgstr "新建分组"
 
@@ -183,7 +208,8 @@ msgid "Project deleted"
 msgstr "项目已删除"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
-msgid "Project Settings"
+#, fuzzy
+msgid "Project settings"
 msgstr "项目设置"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx

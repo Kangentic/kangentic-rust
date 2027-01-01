@@ -144,13 +144,42 @@ fn place_dropdown(
     placement
 }
 
-fn place_flyout(page: &dyn PopoverPage, trigger: TriggerEdges, padding: f64) -> PopoverPlacement {
+fn place_flyout(
+    page: &dyn PopoverPage,
+    trigger: TriggerEdges,
+    options: PopoverOptions,
+) -> PopoverPlacement {
+    let padding = options.viewport_padding;
     let (width, height) = page.popover_size();
     let (window_width, window_height) = page.window_size();
     let fits_right = trigger.right + width + padding <= window_width;
     let fits_left = trigger.left - width >= padding;
     let has_more_room_left = trigger.left > window_width - trigger.right;
     let goes_left = !fits_right && (fits_left || has_more_room_left);
+    let placement = PopoverPlacement {
+        vertical: PopoverVertical::Below,
+        horizontal: if goes_left {
+            PopoverHorizontal::Left
+        } else {
+            PopoverHorizontal::Right
+        },
+    };
+    if options.strategy == PopoverStrategy::Fixed {
+        page.write("position", "fixed");
+        page.write("margin-left", "");
+        page.write("margin-right", "");
+        // One pixel over its trigger, so the pointer crosses no gap on its way.
+        if goes_left {
+            page.write("left", "");
+            page.write("right", &px(page.layout_size().0 - trigger.left - 1.0));
+        } else {
+            page.write("left", &px(trigger.right - 1.0));
+            page.write("right", "");
+        }
+        let lowest_top = window_height - padding - height;
+        page.write("top", &px(trigger.top.min(lowest_top).max(padding)));
+        return placement;
+    }
     if goes_left {
         page.write("right", "100%");
         page.write("left", "");
@@ -167,14 +196,7 @@ fn place_flyout(page: &dyn PopoverPage, trigger: TriggerEdges, padding: f64) -> 
     if overflow > 0.0 {
         page.write("top", &format!("-{overflow}px"));
     }
-    PopoverPlacement {
-        vertical: PopoverVertical::Below,
-        horizontal: if goes_left {
-            PopoverHorizontal::Left
-        } else {
-            PopoverHorizontal::Right
-        },
-    }
+    placement
 }
 
 /// Measures and places the popover, and says which side it came out on.
@@ -191,7 +213,7 @@ pub fn place(page: &dyn PopoverPage, options: PopoverOptions) -> PopoverPlacemen
             page.write("width", &width);
             place_dropdown(page, trigger, options)
         }
-        PopoverMode::Flyout => place_flyout(page, trigger, options.viewport_padding),
+        PopoverMode::Flyout => place_flyout(page, trigger, options),
     };
     page.write("visibility", "visible");
     placement
