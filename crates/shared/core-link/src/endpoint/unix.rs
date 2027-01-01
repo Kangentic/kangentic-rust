@@ -77,6 +77,14 @@ pub(crate) async fn connect(data_dir: &Path, role: Role) -> Result<ClientStream,
     Ok(stream)
 }
 
+/// The process that listens. It answers also when that one is busy.
+#[cfg(target_os = "linux")]
+pub(crate) async fn process(data_dir: &Path, role: Role) -> Option<u32> {
+    // Nobody listens, or it is somebody else.
+    let stream = connect(data_dir, role).await.ok()?;
+    u32::try_from(stream.peer_cred().ok()?.pid()?).ok()
+}
+
 fn belongs_to(stream: &UnixStream, user: u32) -> bool {
     stream.peer_cred().is_ok_and(|peer| peer.uid() == user)
 }

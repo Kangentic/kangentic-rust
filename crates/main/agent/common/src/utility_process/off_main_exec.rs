@@ -7,7 +7,7 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 
 use crate::process::{Child, ChildEvent, ExitStatus, NodeError, Signal, SpawnOptions};
-use crate::shared::child_env::{Environment, process_environment, without_crashpad_pipe_name};
+use crate::shared::child_env::{Environment, process_environment, without_own_process_variables};
 use crate::text_decoder::Utf8Decoder;
 use crate::utility_process::off_main_cli::OffMain;
 use kangentic_shared_types::text_enum;
@@ -218,7 +218,7 @@ impl OffMain {
         command: ExecCommand,
         options: ExecOptions,
     ) -> Result<ExecOutput, ExecError> {
-        let env = without_crashpad_pipe_name(&options.env.unwrap_or_else(process_environment));
+        let env = without_own_process_variables(&options.env.unwrap_or_else(process_environment));
         let options = ExecOptions {
             env: Some(env),
             ..options

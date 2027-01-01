@@ -6,7 +6,7 @@ use std::sync::Arc;
 use futures_util::future::BoxFuture;
 use tokio::sync::mpsc;
 
-use crate::shared::child_env::{Environment, without_crashpad_pipe_name};
+use crate::shared::child_env::{Environment, without_own_process_variables};
 use crate::utility_process::off_main_cli::OffMain;
 
 /// `OffMainPtyOptions`
@@ -105,7 +105,7 @@ impl OffMain {
         open_here: &OffMainPtySpawner,
     ) -> Result<OffMainPty, PtyError> {
         let options = OffMainPtyOptions {
-            env: without_crashpad_pipe_name(&requested.env),
+            env: without_own_process_variables(&requested.env),
             ..requested.clone()
         };
         let in_host = crate::read(&self.pty_spawner).clone();

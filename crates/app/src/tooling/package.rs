@@ -677,6 +677,7 @@ impl Layout {
                     linux::command_place(),
                     linux::old_place(),
                     linux::kind_place(),
+                    linux::manifest_place(),
                 ],
                 // The entry of the menu and its icon.
                 adds: texts(&["usr/share/"]),
@@ -771,6 +772,7 @@ mod tests {
             ("usr/lib/KangenticPort/kangentic-port", 8),
             ("usr/lib/KangenticPort/agent-hook", 1),
             ("usr/lib/KangenticPort/package-type", 3),
+            ("usr/lib/KangenticPort/resources/linux-base.json", 5),
             ("usr/share/applications/kangentic-port.desktop", 4),
         ]);
         let layout = Layout::of("linux");

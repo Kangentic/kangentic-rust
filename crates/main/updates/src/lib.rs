@@ -27,3 +27,4 @@ mod system;
 pub use engine::{Engine, KIND_FILE};
 pub use launch_install::{Launch, install_at_launch};
 pub use news::{News, NewsParts, ThisProgram};
+pub use system::InstallPrograms;

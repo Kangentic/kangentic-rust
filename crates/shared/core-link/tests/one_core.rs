@@ -74,6 +74,24 @@ async fn a_second_one_refuses_and_the_first_goes_on() {
     let _next = claim(&guard, Role::Core).unwrap();
 }
 
+/// Two versions of the app can be on a computer, and a window has to be of the same one as its core.
+// runs-here: the core is a task of this test, and no program starts
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn the_program_of_a_core_is_known_also_before_it_serves() {
+    use kangentic_core_link::program_of;
+
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    assert_eq!(program_of(&guard, Role::Core).await, None);
+    let claimed = claim(&guard, Role::Core).unwrap();
+    let own = std::env::current_exe().unwrap().canonicalize().unwrap();
+    assert_eq!(program_of(&guard, Role::Core).await, Some(own));
+    assert_eq!(program_of(&guard, Role::Terminals).await, None);
+    drop(claimed);
+    assert_eq!(program_of(&guard, Role::Core).await, None);
+}
+
 /// One that has claimed its role and does not serve yet is waited for, and not started again.
 #[tokio::test]
 async fn one_that_never_answers_ends_the_wait_in_time() {

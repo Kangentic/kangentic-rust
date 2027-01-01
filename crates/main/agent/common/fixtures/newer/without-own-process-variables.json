@@ -1,0 +1,16 @@
+{
+  "commit": "62d359c8251e471f0461117af797f0c1d86ee4a0",
+  "sources": ["src/main/shared/child-env.ts"],
+  "cases": [
+    {"input":[{"PATH":"/bin","CHROME_CRASHPAD_PIPE_NAME":"x"}],"output":{"PATH":"/bin"}},
+    {"input":[{"Chrome_Crashpad_Pipe_Name":"x","OTHER":"kept"}],"output":{"OTHER":"kept"}},
+    {"input":[{"SET":"value","UNSET":{"$js":"undefined"}}],"output":{"SET":"value"}},
+    {"input":[{"CHROME_DEVEL_SANDBOX":"/opt/Kangentic/chrome-sandbox","OTHER":"kept"}],"output":{"OTHER":"kept"}},
+    {"input":[{"CHROME_DEVEL_SANDBOX":"/usr/lib/chromium/chrome-sandbox","OTHER":"kept"}],"output":{"CHROME_DEVEL_SANDBOX":"/usr/lib/chromium/chrome-sandbox","OTHER":"kept"}},
+    {"input":[{"CHROME_DEVEL_SANDBOX":"/home/dev/Kangentic/chrome-sandbox","OTHER":"kept"}],"output":{"OTHER":"kept"}},
+    {"input":[{"CHROME_DEVEL_SANDBOX":"/opt/Kangentic/chrome-sandbox ","OTHER":"kept"}],"output":{"CHROME_DEVEL_SANDBOX":"/opt/Kangentic/chrome-sandbox ","OTHER":"kept"}},
+    {"input":[{"CHROME_DEVEL_SANDBOX":"/opt/kangentic/chrome-sandbox","OTHER":"kept"}],"output":{"CHROME_DEVEL_SANDBOX":"/opt/kangentic/chrome-sandbox","OTHER":"kept"}},
+    {"input":[{"CHROME_DEVEL_SANDBOX":"","OTHER":"kept"}],"output":{"CHROME_DEVEL_SANDBOX":"","OTHER":"kept"}},
+    {"input":[{"chrome_devel_sandbox":"/opt/Kangentic/chrome-sandbox"}],"output":{"chrome_devel_sandbox":"/opt/Kangentic/chrome-sandbox"}}
+  ]
+}

@@ -41,9 +41,6 @@ pub const TOOL_SERVER: &str = "the tool server";
 /// What the original's `index.ts` does by itself: updates, announcements, the other projects, and the measuring.
 pub const PROGRAM: &str = "the program";
 
-/// What the Electron app left in the home folder on Linux.
-pub const OLD_APP: &str = "the old app's versions";
-
 /// Every service, in the order they start. The parts of the core leave them with `Registry::after_the_board`.
 pub const SERVICES: &[Service] = &[
     // First, because an agent that comes back needs it.
@@ -86,10 +83,6 @@ pub const SERVICES: &[Service] = &[
     Service {
         name: PROGRAM,
         start: |desk| desk.start_service(PROGRAM),
-    },
-    Service {
-        name: OLD_APP,
-        start: |desk| desk.start_service(OLD_APP),
     },
 ];
 
