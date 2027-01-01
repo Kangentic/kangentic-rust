@@ -1,20 +1,24 @@
 //! `project-folder-removal.ts`: deletes the `.kangentic` folder of a project that was removed.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::error::Error;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures_util::future::{LocalBoxFuture, join_all};
+use futures_util::FutureExt;
+use futures_util::future::{LocalBoxFuture, Shared, WeakShared, join_all};
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_analytics::analytics::handled_report::ran_for_bucket;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::process::zombie_reaper::ZombieReaper;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_git_worktrees::removal::worktree_removal::holder_tree_of;
-use kangentic_shared_types::ProjectFolderLeft;
+use kangentic_shared_types::{ProjectDeleteResult, ProjectFolderLeft};
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{AppState, Failure, FixedTags, HANDLER_STEP};
@@ -209,10 +213,57 @@ struct ProjectDeletion {
     done: CancellationToken,
 }
 
-/// `deletionsInProgress`. The app has one.
+/// Why a deletion failed, for each of those who wait for it. An error cannot be copied, so the first gets it as it is, and
+/// each other one an error with its text.
+struct SharedFailure {
+    first: Cell<Option<Failure>>,
+    text: String,
+    is_refusal: bool,
+}
+
+impl SharedFailure {
+    fn new(error: Failure) -> Self {
+        Self {
+            text: error.to_string(),
+            is_refusal: error.is::<RefusalError>(),
+            first: Cell::new(Some(error)),
+        }
+    }
+
+    fn take(&self) -> Failure {
+        self.first.take().unwrap_or_else(|| {
+            let text = self.text.clone();
+            if self.is_refusal {
+                RefusalError::new(text).into()
+            } else {
+                Box::<dyn Error>::from(text)
+            }
+        })
+    }
+}
+
+type Deleting = LocalBoxFuture<'static, Result<ProjectDeleteResult, Rc<SharedFailure>>>;
+
+/// `projectDeletions`, by the id of the project. Whoever waits for a deletion holds it, and this list does not.
+type DeletionsById = Rc<RefCell<HashMap<String, WeakShared<Deleting>>>>;
+
+/// A project that is being deleted, until this is dropped.
+struct BeingDeleted {
+    project_id: String,
+    by_id: DeletionsById,
+}
+
+impl Drop for BeingDeleted {
+    fn drop(&mut self) {
+        self.by_id.borrow_mut().remove(&self.project_id);
+    }
+}
+
+/// `deletionsInProgress` and `projectDeletions`. The app has one.
 #[derive(Clone)]
 pub struct ProjectDeletions {
     running: Rc<RefCell<Vec<Rc<ProjectDeletion>>>>,
+    by_id: DeletionsById,
     platform: Platform,
 }
 
@@ -235,8 +286,55 @@ impl ProjectDeletions {
     pub fn new(platform: Platform) -> Self {
         Self {
             running: Rc::default(),
+            by_id: Rc::default(),
             platform,
         }
+    }
+
+    /// Runs the deletion of a project, or waits for the one that is under way. Both get its answer.
+    ///
+    /// # Errors
+    /// Those of the deletion.
+    pub async fn once(
+        &self,
+        project_id: &str,
+        run: impl Future<Output = Result<ProjectDeleteResult, Failure>> + 'static,
+    ) -> Result<ProjectDeleteResult, Failure> {
+        let under_way = self.by_id.borrow().get(project_id).cloned();
+        let deletion = under_way
+            .and_then(|deletion| deletion.upgrade())
+            .unwrap_or_else(|| self.begin(project_id, run));
+        deletion.await.map_err(|failure| failure.take())
+    }
+
+    fn begin(
+        &self,
+        project_id: &str,
+        run: impl Future<Output = Result<ProjectDeleteResult, Failure>> + 'static,
+    ) -> Shared<Deleting> {
+        let being_deleted = BeingDeleted {
+            project_id: project_id.to_owned(),
+            by_id: self.by_id.clone(),
+        };
+        let deleting: Deleting = Box::pin(async move {
+            // Also when it fails, and when nobody waits for it any more.
+            let _being_deleted = being_deleted;
+            run.await
+                .map_err(|error| Rc::new(SharedFailure::new(error)))
+        });
+        let deletion = deleting.shared();
+        if let Some(listed) = deletion.downgrade() {
+            self.by_id
+                .borrow_mut()
+                .insert(project_id.to_owned(), listed);
+        }
+        deletion
+    }
+
+    /// Whether the project is being deleted. Its row is still there for most of that time.
+    #[must_use]
+    pub fn is_deleting(&self, project_id: &str) -> bool {
+        self.by_id.borrow().contains_key(project_id)
     }
 
     /// `trackProjectDeletion`: runs a deletion that [`settle`](Self::settle) can call off and wait for.

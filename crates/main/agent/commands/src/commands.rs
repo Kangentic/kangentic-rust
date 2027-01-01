@@ -94,6 +94,18 @@ pub const COMMANDS: &[&str] = &[
     "design_guide",
 ];
 
+/// The commands after which the board's file is written. What a pull brought to it is taken over before they look at the board.
+/// The prompts have a list of their own in that file, which is read and written in one go.
+const WRITES_BOARD_FILE: &[&str] = &[
+    "update_column",
+    "create_column",
+    "delete_column",
+    "set_automations",
+    "create_board_profile",
+    "update_board_profile",
+    "delete_board_profile",
+];
+
 /// Runs a command. `None` when there is none with this name.
 ///
 /// # Errors
@@ -114,6 +126,11 @@ async fn answer(
     params: Params<'_>,
     context: &CommandContext,
 ) -> Option<Result<CommandResponse>> {
+    if WRITES_BOARD_FILE.contains(&command)
+        && let Err(error) = context.app.settings.catch_up_with_files().await
+    {
+        return Some(Err(error));
+    }
     Some(match command {
         "create_task" => tasks::create_task(params, context).await,
         "update_task" => tasks::update_task(params, context).await,

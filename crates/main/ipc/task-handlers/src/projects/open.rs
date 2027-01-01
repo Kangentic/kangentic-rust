@@ -19,7 +19,9 @@ use kangentic_ipc_task_lifecycle::projects::recovery_report::{
 };
 use kangentic_ipc_task_lifecycle::projects::tool_breakdown_repair::ToolBreakdownRepair;
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_shared_types::ipc::{PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX};
+use kangentic_shared_types::ipc::{
+    PROJECT_BEING_DELETED_PREFIX, PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX,
+};
 use kangentic_shared_types::{Project, ProjectOpenByPathOverrides};
 
 use super::{
@@ -432,6 +434,11 @@ impl ProjectMessages {
                 RefusalError::new(format!("{PROJECT_NOT_FOUND_PREFIX}{project_id}")).into(),
             );
         };
+        // Its row is still there, and to open it would make its database again.
+        if self.parts.deletions.is_deleting(project_id) {
+            let why = format!("{PROJECT_BEING_DELETED_PREFIX}{project_id}");
+            return Err(RefusalError::new(why).into());
+        }
         if !self.parts.files.exists(&project.path) {
             let why = format!("{PROJECT_PATH_MISSING_PREFIX}{}", project.path);
             return Err(RefusalError::new(why).into());
@@ -470,7 +477,7 @@ impl ProjectMessages {
     /// `PROJECT_OPEN`: shows the project. What is brought in order the first time follows by itself.
     ///
     /// # Errors
-    /// A refusal when there is no such project, or its folder is gone. Otherwise why the projects cannot be
+    /// A refusal when there is no such project, it is being deleted, or its folder is gone. Otherwise why the projects cannot be
     /// written.
     pub fn open(&self, project_id: &str) -> Result<(), Failure> {
         let parts = Rc::clone(&self.parts);

@@ -1,0 +1,6 @@
+{
+  "sources": ["crates/shared/i18n/locales"],
+  "cases": [
+    {"input":["This project is being deleted.",null],"output":"Z88NTv"}
+  ]
+}

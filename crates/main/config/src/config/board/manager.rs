@@ -434,6 +434,11 @@ async fn turn_later<T: Send + 'static>(
         .ok()
 }
 
+/// The app is on its way out, or the work broke. A change after that would write over what was not read.
+fn not_caught_up() -> RepositoryError {
+    RepositoryError::Failed("The board file could not be read, so nothing was changed.".to_owned())
+}
+
 impl Turn<'_> {
     fn next_number(&mut self) -> u64 {
         self.state.last_number += 1;
@@ -513,6 +518,12 @@ impl Turn<'_> {
             .active
             .as_ref()
             .is_some_and(|active| active.project == project)
+    }
+
+    /// Whether the project is open now, also for work that was asked while another one was.
+    fn is_open(&self, project_id: &str) -> bool {
+        let active = self.state.active.as_ref();
+        active.is_some_and(|active| active.id == project_id)
     }
 
     fn is_active(&self, project_id: &str, project: &Path) -> bool {
@@ -840,6 +851,56 @@ impl BoardConfigManager {
     #[must_use]
     pub fn exists_for_path(&self, project: &Path) -> bool {
         self.change(Some(project), |turn| turn.exists(project)).0
+    }
+
+    /// Applies the files of a project that is not open, before an agent changes its board. The write after that change puts
+    /// the database in the file, and the database has not seen what a pull brought since the project was open last. The open
+    /// project hears of a pull by itself.
+    ///
+    /// A file that cannot be read or applied is no error: the write leaves it alone too.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub async fn catch_up_with_files(
+        &self,
+        project_id: &str,
+        project: &Path,
+    ) -> Result<(), RepositoryError> {
+        if self.inner.outside.is_ephemeral {
+            return Ok(());
+        }
+        let (id, folder) = (project_id.to_owned(), project.to_path_buf());
+        let begun = self.later(move |manager| {
+            // Nothing here has read the file of a project on a host yet.
+            let read = manager.inner.turn(|turn| {
+                let is_open = turn.is_open(&id);
+                (!is_open).then(|| turn.read_host_file(&folder)).flatten()
+            });
+            match read {
+                Some(read) => Ok(Some(read)),
+                None => manager.apply_unless_open(&id, &folder).map(|()| None),
+            }
+        });
+        let Some(read) = begun.await.unwrap_or_else(|| Err(not_caught_up()))? else {
+            return Ok(());
+        };
+        host_file::until_read(read).await;
+        let (id, folder) = (project_id.to_owned(), project.to_path_buf());
+        let applied = self.later(move |manager| manager.apply_unless_open(&id, &folder));
+        applied.await.unwrap_or_else(|| Err(not_caught_up()))
+    }
+
+    /// The project can have been opened while its host answered, and that applied the file. A host's text from before an edit
+    /// that never reached it would undo the edit, which the next write sends.
+    fn apply_unless_open(&self, project_id: &str, project: &Path) -> Result<(), RepositoryError> {
+        let apply = |turn: &mut Turn<'_>| {
+            let has_unsaved_edit = |file: &mut host_file::HostFile| file.has_unsaved_edit;
+            if turn.is_open(project_id) || turn.host_file(project).is_some_and(has_unsaved_edit) {
+                return Ok(());
+            }
+            turn.apply_config(project_id, project, Text::show).map(drop)
+        };
+        self.change(Some(project), apply).0
     }
 
     /// What to wait for before the open project's files are applied. None when they are on this computer.

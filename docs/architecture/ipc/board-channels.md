@@ -34,8 +34,8 @@ sources:
 |---------|---------|---------|
 | `project:list` | invoke | Fetch all projects (ordered by position) |
 | `project:create` | invoke | Create new project (inserted at position 0) |
-| `project:delete` | invoke | Delete project, close its task windows, reap its tasks' leftover processes, and clean up resources. Answers `{ folderLeft }`: null, or `{ path, reported }` for a folder that stayed on disk after 30 seconds of retries, where `reported` says the failure went to error reporting. The folder is the project's `.kangentic`, or, for an SSH project, Kangentic's own shell folder on this computer. Nothing on the host is touched |
-| `project:open` | invoke | Open project (init DB, recover sessions) |
+| `project:delete` | invoke | Delete project, close its task windows, reap its tasks' leftover processes, and clean up resources. Answers `{ folderLeft }`: null, or `{ path, reported }` for a folder that stayed on disk after 30 seconds of retries, where `reported` says the failure went to error reporting. The folder is the project's `.kangentic`, or, for an SSH project, Kangentic's own shell folder on this computer. Nothing on the host is touched. A second one for the same project, from the page or from a tool, waits for the first and gets its answer |
+| `project:open` | invoke | Open project (init DB, recover sessions). Refused with `PROJECT_BEING_DELETED_PREFIX` while the project is being deleted, because its row is still there and opening it would make its database again. The page says so in a toast |
 | `project:getCurrent` | invoke | Get currently loaded project |
 | `project:openByPath` | invoke | Open project by filesystem path |
 | `project:probePath` | invoke | Inspect a folder before adding it (exists, is a directory, git state, suggested name, already-registered project id) |

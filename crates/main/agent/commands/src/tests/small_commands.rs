@@ -7,6 +7,7 @@ use tracing_subscriber::layer::SubscriberExt as _;
 
 use super::workflow_calls::Lines;
 use super::world::{answers, answers_in};
+use crate::commands::COMMANDS;
 use crate::error::CommandError;
 
 const TODO: &str = "00000000-0000-4000-8000-000000000001";
@@ -226,4 +227,32 @@ fn a_task_that_goes_while_its_save_is_noted_does_not_fail_the_save() {
     );
     assert_eq!(told[0]["success"], json!(true), "{told:?}");
     assert!(!told[1].to_string().contains("Task t1"), "{told:?}");
+}
+
+/// Each of them writes the board's file afterwards. One that looked at the board first would write the old board over what a
+/// pull brought.
+#[test]
+fn what_changes_the_board_takes_over_its_file_before_anything_else() {
+    let why = json!("The disk is gone.");
+    let stops = |command: &str| {
+        let world = state(json!({ "catchUpFails": why }));
+        answers_in(world, &[(command, json!({}))])[0] == why
+    };
+    let stopped: Vec<&str> = COMMANDS
+        .iter()
+        .copied()
+        .filter(|command| stops(command))
+        .collect();
+    assert_eq!(
+        stopped,
+        [
+            "update_column",
+            "create_column",
+            "delete_column",
+            "set_automations",
+            "create_board_profile",
+            "update_board_profile",
+            "delete_board_profile",
+        ]
+    );
 }

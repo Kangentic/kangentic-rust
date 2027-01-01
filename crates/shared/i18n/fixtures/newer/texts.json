@@ -1,0 +1,6 @@
+{
+  "sources": ["lingui.config.ts","crates/shared/i18n/locales"],
+  "cases": [
+    {"input":["This project is being deleted.",null,{"$js":"undefined"}],"output":["This project is being deleted.","此项目正在删除。","此專案正在刪除。","Ce projet est en cours de suppression.","Dieses Projekt wird gerade gelöscht.","Questo progetto è in fase di eliminazione.","Este proyecto se está eliminando.","このプロジェクトは削除中です。","이 프로젝트를 삭제하는 중입니다.","Этот проект удаляется.","Este projeto está sendo excluído.","Bu proje siliniyor.","Ten projekt jest właśnie usuwany.","Tento projekt se právě maže.","A projekt törlése folyamatban van."]}
+  ]
+}

@@ -679,6 +679,9 @@ pub const PROJECT_PATH_MISSING_PREFIX: &str = "PROJECT_PATH_MISSING:";
 /// Starts the error for a project id the index does not hold. The window then reads the project list again.
 pub const PROJECT_NOT_FOUND_PREFIX: &str = "PROJECT_NOT_FOUND:";
 
+/// Starts the error for a project that is asked for while it is being deleted. The window says so, and keeps its list.
+pub const PROJECT_BEING_DELETED_PREFIX: &str = "PROJECT_BEING_DELETED:";
+
 /// Starts the error for a folder being added that cannot hold `.kangentic`. The window shows its own
 /// sentence, and the text after the prefix is for the log.
 pub const PROJECT_FOLDER_NOT_WRITABLE_PREFIX: &str = "PROJECT_FOLDER_NOT_WRITABLE:";

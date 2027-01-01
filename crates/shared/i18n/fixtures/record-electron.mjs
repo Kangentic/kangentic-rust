@@ -1,14 +1,18 @@
 // Records what the app shows: every text in every language through the app's own Lingui, and every
 // number, list, date and relative time through Electron's own Intl.
 //
-//   node crates/shared/i18n/fixtures/record-electron.mjs
+//   node crates/shared/i18n/fixtures/record-electron.mjs            what 0.74.0 shows
+//   node crates/shared/i18n/fixtures/record-electron.mjs --newer    the texts that only locales/ of this crate has
+//
+// The second one reads the PO files beside this folder and writes newer/ids.json and newer/texts.json alone. Play it
+// after you added a text.
 //
 // This does not go through scripts/port-record.mjs, for two reasons. That one runs in Node, and
 // Node's Intl does not answer like Electron's. At the same ICU version it writes `AM` where Electron
 // writes `오전`, and another space in a Traditional Chinese date. It also cannot read a PO file.
 // So this script starts itself again inside Electron, running as plain Node with no window, and
 // writes recordings of the same shape. scripts/port-check.mjs does not check that they are up to
-// date. src/ is frozen, so they go stale only when Electron or a catalog changes.
+// date. src/ is frozen, so they go stale only when Electron changes, and those in newer/ when a text is added.
 //
 // It also writes src/browser_data.rs, the date, relative time and percent patterns taken apart with
 // `formatToParts`. The recordings come from `format`, on other moments than the patterns.
@@ -23,7 +27,7 @@ const root = path.resolve(crate, '../../..');
 
 if (!process.versions.electron) {
   const { default: electron } = await import('electron');
-  const { status } = spawnSync(electron, [fileURLToPath(import.meta.url)], {
+  const { status } = spawnSync(electron, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], {
     cwd: root,
     stdio: 'inherit',
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NODE_ENV: 'production', TZ: 'UTC' },
@@ -31,6 +35,7 @@ if (!process.versions.electron) {
   process.exit(status ?? 1);
 }
 
+const isNewer = process.argv.includes('--newer');
 const fromRoot = (file) => import(pathToFileURL(path.join(root, file)).href);
 const { APP_LOCALES } = await fromRoot('src/shared/i18n/locales.ts');
 
@@ -44,6 +49,7 @@ function encode(value) {
 
 function write(name, sources, cases) {
   const lines = cases.map(({ input, output }) => `    ${JSON.stringify({ input: encode(input), output: encode(output) })}`);
+  fs.mkdirSync(path.dirname(path.join(fixtures, name)), { recursive: true });
   fs.writeFileSync(path.join(fixtures, `${name}.json`), `{\n  "sources": ${JSON.stringify(sources)},\n  "cases": [\n${lines.join(',\n')}\n  ]\n}\n`);
   console.log(`${name}: ${cases.length} cases`);
 }
@@ -56,6 +62,12 @@ const { setupI18n } = await import('@lingui/core');
 const { compileMessageOrThrow, compileMessage } = await import('@lingui/message-utils/compileMessage');
 
 const config = getConfig({ cwd: root });
+/** Ids of 0.74.0, for a run that records only what came after it. */
+const known = new Set();
+if (isNewer) {
+  for (const catalog of await getCatalogs(config)) for (const id of Object.keys((await catalog.read('en')) ?? {})) known.add(id);
+  config.catalogs = config.catalogs.map((catalog) => ({ ...catalog, path: catalog.path.replace('/src/locales/', '/crates/shared/i18n/locales/') }));
+}
 const catalogs = await getCatalogs(config);
 /** id -> { message, context } */
 const english = new Map();
@@ -112,10 +124,13 @@ function samples(message) {
   }));
 }
 
-const ids = [...english].sort(([left], [right]) => (left < right ? -1 : 1));
+const ids = [...english].filter(([id]) => !known.has(id)).sort(([left], [right]) => (left < right ? -1 : 1));
 const everyLanguage = (id, values) => APP_LOCALES.map((locale) => translators[locale]._(id, values));
-write('ids', ['src/locales'], ids.map(([id, { message, context }]) => ({ input: [message, context], output: id })));
-write('texts', ['lingui.config.ts', 'src/locales'], ids.flatMap(([id, { message, context }]) => samples(message).map((values) => ({ input: [message, context, values], output: everyLanguage(id, values) }))));
+const [folder, source] = isNewer ? ['newer/', 'crates/shared/i18n/locales'] : ['', 'src/locales'];
+write(`${folder}ids`, [source], ids.map(([id, { message, context }]) => ({ input: [message, context], output: id })));
+write(`${folder}texts`, ['lingui.config.ts', source], ids.flatMap(([id, { message, context }]) => samples(message).map((values) => ({ input: [message, context, values], output: everyLanguage(id, values) }))));
+// All below comes from Lingui and Electron, and not from a catalog.
+if (isNewer) process.exit(0);
 
 // How a text treats a value that is not a whole number or a short word.
 const ODD_VALUES = [-1, -0, 0.1, 1e21, 1e-7, 123456789012, 1234.56789, 1.0004, NaN, Infinity, -Infinity, '5', ' 5 ', 'five', '', undefined,
