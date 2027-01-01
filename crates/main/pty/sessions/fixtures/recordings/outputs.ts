@@ -5,6 +5,8 @@ import {
 } from '../../../../../../src/main/pty/launch-output-class';
 // What the original's own tests hand to the classifier, most of it captured from real shells.
 import captured from './launch-outputs.json';
+import * as launchOutput from '../../../../../../src/main/pty/launch-output-class';
+import shellLines from './shell-lines.json';
 
 export type Typed = Partial<Omit<TypedInput, 'shimPrograms'>> & { shimPrograms?: string[] };
 
@@ -71,6 +73,22 @@ const typedLines: Array<[string, Typed]> = [
 const typedCases = typedLines.flatMap(([term, typed]) => [`sh: ${term}: not found`, `zsh: command not found: ${term}`, `'${term}' is not recognized as an internal or external command,`, `${term} : The term '${term}' is not recognized as the name`].map((text): [string, Typed[]] => [text, [typed]]));
 
 const agents: Agent[] = [{}, { setup: { failure: 'login_required', line: 'Log in' }, screen: 'sign_in' }, { setup: { failure: 'bad_configuration', line: 'Bad' } }, { missing: 'one', screen: 'trust_prompt' }, { missing: 'two', screen: 'trust_prompt' }, { missing: '' }];
+
+/** The output of a shell beside the line that was typed to it, most of it captured from real shells by the original's tests. 0.74.0 asks neither. */
+const lineState = (text: string, typedLine: string | null) => {
+  const { newestLineOf: newestLine, shellLineStateOf } = launchOutput as unknown as Record<string, (text: string, typedLine?: string) => string>;
+  return [newestLine(text, typedLine ?? undefined), shellLineStateOf(text, typedLine ?? undefined)];
+};
+const LONG_LINE = `clear; eval "$(cat '/tmp/session/launch.sh')" '${'fix the export button '.repeat(1_100)}'`;
+const shellLineCases: Array<[string, string | null]> = [
+  ...(shellLines as Array<[string, string | null]>),
+  // A line longer than the end that is read of any other output.
+  ...['Update the theme now? [Y/n] ', 'dev@host:~$ '].map((before): [string, string] => [`${before}${LONG_LINE}`, LONG_LINE]),
+  // The words of every other recorded output, against no line and against one they do not hold.
+  ...made.flatMap((text): Array<[string, string | null]> => [[text, null], [text, 'clear; claude']]),
+];
+
+export const shellLineStates = { 'shell-line-states': { call: lineState, inputs: shellLineCases } };
 
 export const recordings = {
   'launch-output': { call: outputs, inputs: [...(captured as Array<[string, Typed[]]>), ...made.map((text): [string, Typed[]] => [text, everyWay]), ...typedCases] },

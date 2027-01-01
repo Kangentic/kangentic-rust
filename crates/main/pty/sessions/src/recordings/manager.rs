@@ -960,6 +960,16 @@ fn a_pause_looks_for_an_id_in_what_its_own_run_printed() {
     assert_all_play("newer/manager-pauses-windows", Platform::Windows);
 }
 
+/// A profile that takes longer than usual keeps its terminal. The start of an agent in it was ended after 30 s or two
+/// minutes once, and the prompt was lost with it.
+#[test]
+fn a_shell_that_may_still_run_its_line_keeps_its_terminal() {
+    assert_all_play("newer/manager-unrun-line", Platform::Linux);
+    assert_all_play("newer/manager-slow-shells", Platform::Linux);
+    assert_all_play("newer/manager-lists-slow-shells", Platform::Linux);
+    assert_all_play("newer/manager-slow-shells-windows", Platform::Windows);
+}
+
 #[test]
 fn what_the_terminal_host_tells_reaches_the_app() {
     assert_all_play("manager-host-events", Platform::Linux);

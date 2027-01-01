@@ -62,7 +62,8 @@ use crate::store::{Content, LocalArtifactStore};
 
 const MAX_CAPTURE_BYTES: usize = 20 * 1024 * 1024;
 /// `AGENT_STARTING_REFUSAL`
-const AGENT_STARTING_REFUSAL: &str = "The agent is still starting. Try again in a moment.";
+pub(crate) const AGENT_STARTING_REFUSAL: &str =
+    "The agent is still starting. Try again in a moment.";
 const NOTHING_TO_SEND: &str = "Write a note first";
 const ARTIFACT_GONE: &str = "That artifact is gone.";
 
@@ -314,13 +315,20 @@ impl ArtifactDeliveries {
     /// waits for the next agent, and never runs in that shell.
     async fn task_agent_target(&self, task_id: &str) -> Result<TaskSendTarget> {
         let agents = &self.parts.agents;
-        if let Some(live) = agents.live_session(task_id)
-            && agents.is_writable(&live)
-            && agents.has_agent_left(&live).await
-        {
-            agents.retire(&live);
-            if agents.is_writable(&live) {
-                return refused("The agent just exited. Try again in a minute.");
+        let live = agents.live_session(task_id);
+        if let Some(live) = live.filter(|live| agents.is_writable(live)) {
+            // Asked before the look, because the line can run during it.
+            let was_pending = agents.is_launch_line_pending(&live);
+            if agents.has_agent_left(&live).await {
+                agents.retire(&live);
+                // A slow shell keeps its session, because it may not have run the line yet.
+                if agents.is_writable(&live) {
+                    return refused(if was_pending {
+                        AGENT_STARTING_REFUSAL
+                    } else {
+                        "The agent just exited. Try again in a minute."
+                    });
+                }
             }
         }
         Ok(agents.send_target(task_id))

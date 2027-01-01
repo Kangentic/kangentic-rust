@@ -2,6 +2,7 @@
 import { SessionIdScanner } from '../../../../../../src/main/pty/lifecycle/session-id-manager';
 import { recordings as failureRecordings, type Failure } from '../recordings/failures';
 import { refusedLive as refusedStart, remote, story, type Story } from '../recordings/flow';
+import { longerWait } from '../recordings/trackers';
 import { isQuotedSessionId, matchUnquotedSessionId, quotedIdTokens } from '../../../../../../src/main/pty/lifecycle/quoted-session-ids';
 
 const QUOTED_UUID = '019d60ac-b67c-7a22-bcbb-af55c8295c38';
@@ -42,6 +43,18 @@ const startStory = async (told: Story, shellLabel: string) => {
   const idsIn = (name: string, at: number) => (calls.find((call) => call[0] === name)?.[at] as { quotedSessionIds?: string[] } | undefined)?.quotedSessionIds ?? null;
   return { host: idsIn('host.spawn', 1), row: idsIn('add', 2) };
 };
+
+/** The line that is typed, which a launcher file replaces by a fixed one, and the line that the shell shows. */
+const typedStory = async (told: Story, shellLabel: string) => {
+  const { calls } = await story(told, shellLabel) as { calls: unknown[][] };
+  const row = calls.find((call) => call[0] === 'add')?.[2] as { typedLine?: string; typedLineEcho?: string } | undefined;
+  return { line: row?.typedLine ?? null, echo: row?.typedLineEcho ?? null };
+};
+const typed: Array<[Story, string]> = [
+  ...['bash', 'zsh', 'fish', 'pwsh'].map((shell): [Story, string] => [{ input: {}, agent: 'full', shell: `/bin/${shell}` }, shell]),
+  ...[{ command: '' }, { command: 'claude <x*2000>', statusOutputPath: remote.statusOutputPath }, { ...remote, command: 'claude <x*2000>' }, remote].map((input): [Story, string] => [{ input, agent: 'full' }, 'bash']),
+  [{ input: remote, agent: 'full', rejoin: 7 }, 'bash'],
+];
 
 type Outcome = NonNullable<Failure['liveRefusal']>['outcome'];
 /** What became of a terminal that was let go of. 0.74.0 knows neither the outcomes nor what was sent to it before. */
@@ -88,6 +101,8 @@ const starts: Story[] = [
 ];
 
 export default {
+  ...longerWait,
+  'spawn-flow-typed-line': { call: typedStory, platform: 'linux' as const, files: { '/project/file': '', '/home/dev/file': '', '/bin/bash': '' }, inputs: typed },
   'spawn-flow-sent-ids': { call: startStory, platform: 'linux' as const, files: { '/project/file': '', '/home/dev/file': '', '/bin/bash': '' }, inputs: starts.map((told): [Story, string] => [told, 'bash']) },
   'spawn-flow-let-go': {
     call: settledStory, platform: 'linux' as const, files: { '/project/file': '', '/home/dev/file': '', '/bin/bash': '' },

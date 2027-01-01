@@ -199,7 +199,7 @@ const stories: Step[][] = [
   [start('s1', ['held', 'window']), ['line', 's1', 1_000], wait(10), start('other', ['held', 'window']), ['line', 'other', 90_000], wait(100), ['answer', 0, 'found']],
   [start('s1', ['held', 'window']), ['line', 's1', 90_000], wait(20), start('other', ['held', 'window']), ['line', 'other', 5_000], wait(80), ['answer', 0, 'found']],
   [start('s1', ['held', 'window']), ['line', 's1', 44_000], wait(75), start('other', ['held', 'window']), wait(15), ['answer', 0, 'found']],
-  [start('other', ['held', 'window']), wait(100), start('s1', ['held', 'window']), wait(10), ['answer', 1, 'found']], [start('other', ['held', 'window']), wait(100), start('s1', ['held', 'window']), wait(20), ['answer', 1, 'found']],
+  [start('other', ['held', 'window']), wait(100), start('s1', ['held', 'window']), wait(10), ['answer', 1, 'found']],
   // A scan that asks about each file.
   [start('a'), wait(18), start('b'), wait(10), ...turn('a'), wait(5), ...turn('b'), wait(5)], [start('a'), wait(18), start('b'), wait(10), ...turn('b'), wait(5), ...turn('a'), wait(5)],
   [start('a'), wait(51), start('b'), wait(18), start('c'), start('d'), start('e'), wait(5), ...['b', 'c', 'd', 'e', 'a'].flatMap((id) => turn(id, id === 'a' ? -73_000 : id === 'b' ? -22_000 : -4_000)), wait(300)],
@@ -253,12 +253,20 @@ function randomStories(count: number, length: number): Step[][] {
   });
 }
 
+/** A line that nobody saw run may still run. 0.74.0 waits two minutes for it, so these have another answer there. */
+const longerWaits: Step[][] = [
+  ...[20_000, 139_999, 140_000, 140_001].map((after): Step[] => [start('other', ['held', 'window']), wait(100), start('s1', ['held', 'window']), ['advance', after], ['answer', 1, 'found']]),
+  randomStories(2, 24)[1],
+];
+
 const inputs = (all: Step[][]) => all.map((steps) => [steps] as [Step[]]);
+
+export const longerWait = { 'session-ids-longer-wait': { call: sessionIdStory, inputs: inputs(longerWaits), platform: 'linux' } };
 
 export const recordings = {
   'session-id-scanner': { call: scannerStory, inputs: scannerInputs },
   'session-ids-win32': { call: sessionIdStory, inputs: inputs([...stories, ...windowsFolders]), platform: 'win32' },
   'session-ids-darwin': { call: sessionIdStory, inputs: inputs(stories.filter((steps) => steps[0][0] === 'spawn' && steps[0][1] === 'other')), platform: 'darwin' },
   'session-ids-linux': { call: sessionIdStory, inputs: inputs(stories.filter((steps) => steps[0][0] === 'spawn' && steps[0][1] === 'other')), platform: 'linux' },
-  'session-ids-random': { call: sessionIdStory, inputs: inputs(randomStories(60, 24)), platform: 'linux' },
+  'session-ids-random': { call: sessionIdStory, inputs: inputs(randomStories(60, 24).filter((_, index) => index !== 1)), platform: 'linux' },
 };

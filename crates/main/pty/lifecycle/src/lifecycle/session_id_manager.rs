@@ -22,7 +22,7 @@ use kangentic_shared_domain::terminal::strip_ansi_escapes;
 use kangentic_shared_types::StoredCliTarget;
 use serde::Serialize;
 
-use super::agent_output_tracker::AGENT_START_CEILING_MS;
+use super::agent_output_tracker::UNRUN_LINE_CEILING_MS;
 use super::deferred_kill::KILL_GRACE_MS;
 use super::quoted_session_ids::match_unquoted_session_id;
 use crate::Platform;
@@ -945,7 +945,7 @@ impl SessionIdManager {
             .get()
             .map_or(now_ms, |departure| departure.at_ms);
         // For as long as the shell may still run the line, its agent may already be there without a sign.
-        let may_have_run = until - spawned_at < AGENT_START_CEILING_MS;
+        let may_have_run = until - spawned_at < UNRUN_LINE_CEILING_MS;
         (
             spawned_at,
             if may_have_run {

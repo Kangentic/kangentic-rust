@@ -4,6 +4,7 @@
 use kangentic_activity_tracking::background_shell::process_tree::{
     ProcessInfo, has_no_non_console_descendants, is_console_host, walk_descendants,
 };
+use kangentic_shared_domain::js;
 
 use crate::protocol::HostProcessInfo;
 use crate::words::words;
@@ -40,6 +41,41 @@ pub fn agent_process_presence_of(rows: &[HostProcessInfo], shell_pid: u32) -> Ag
     } else {
         AgentProcessPresence::Present
     }
+}
+
+/// Linux keeps this much of a program's name, so a longer one is listed cut.
+const LINUX_NAME_CHARACTERS: usize = 15;
+
+/// The name a program is listed under: no folder, no extension of Windows, in lower case. The path can come from
+/// either kind of computer.
+fn listed_name_of(program_path: &str) -> String {
+    let file_name = program_path.rsplit(['\\', '/']).next().unwrap_or("");
+    let name = file_name.to_lowercase();
+    let extensions = [".exe", ".cmd", ".bat", ".ps1"];
+    let bare = extensions
+        .iter()
+        .find_map(|extension| name.strip_suffix(extension));
+    bare.unwrap_or(&name).to_owned()
+}
+
+/// `isLaunchedProgramUnder`: whether the program a start typed runs under the shell. A shell that is still in
+/// its profile has other programs under it, such as git or a prompt's theme, so only the program's own name
+/// counts. A profile runs `node` too, so an agent that is listed as `node` is not found.
+#[must_use]
+pub fn is_launched_program_under(
+    rows: &[HostProcessInfo],
+    shell_pid: u32,
+    program_path: Option<&str>,
+) -> bool {
+    let listed_name = listed_name_of(program_path.unwrap_or(""));
+    if listed_name.is_empty() {
+        return false;
+    }
+    let cut_name = js::first_units(&listed_name, LINUX_NAME_CHARACTERS);
+    let all: Vec<ProcessInfo> = rows.iter().map(ProcessInfo::from).collect();
+    walk_descendants(&all, shell_pid)
+        .iter()
+        .any(|row| row.comm == listed_name || row.comm == cut_name)
 }
 
 /// `markShellsChildren`: marks what a shell started that is itself gone from the list. A row that names the
@@ -139,6 +175,47 @@ mod tests {
                 "{rows:?}"
             );
         }
+    }
+
+    /// The cases of the desktop app's own test at d1b1d8652.
+    #[test]
+    fn finds_the_launched_program_by_its_own_name_alone() {
+        let under = |comm: &str, program: Option<&str>| {
+            let rows = [row(SHELL, 1, "pwsh"), row(110, SHELL, comm)];
+            is_launched_program_under(&rows, SHELL, program)
+        };
+        let long = "/opt/a-very-long-agent-name";
+        let cases = [
+            ("codex", Some("C:\\tools\\Codex.exe"), true),
+            ("codex", Some("/usr/local/bin/codex"), true),
+            ("codex", Some("C:/tools/codex.CMD"), true),
+            ("codex", Some("codex.ps1"), true),
+            ("a-very-long-age", Some(long), true),
+            ("a-very-long", Some(long), false),
+            ("git", Some("/usr/local/bin/codex"), false),
+            ("node", Some("/usr/local/bin/codex"), false),
+            ("codex", Some("/usr/local/bin/"), false),
+            ("codex", None, false),
+        ];
+        for (comm, program, found) in cases {
+            assert_eq!(under(comm, program), found, "{comm} {program:?}");
+        }
+        let beside_the_shell = [row(SHELL, 1, "pwsh"), row(110, 1, "codex")];
+        assert!(!is_launched_program_under(
+            &beside_the_shell,
+            SHELL,
+            Some("codex")
+        ));
+        let below_another = [
+            row(SHELL, 1, "pwsh"),
+            row(110, SHELL, "cmd"),
+            row(120, 110, "codex"),
+        ];
+        assert!(is_launched_program_under(
+            &below_another,
+            SHELL,
+            Some("codex")
+        ));
     }
 
     #[test]

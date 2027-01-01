@@ -205,6 +205,31 @@ fn makes_the_rows_of_the_original() {
     }
 }
 
+/// A session whose shell is slow to run the agent's command is marked, and its card says that it starts.
+#[tokio::test]
+async fn a_row_says_whether_its_agent_is_slow_to_start() {
+    let clock = FixedClock(parse_date(NOW, &TimeZone::UTC).unwrap());
+    for case in load(env!("CARGO_MANIFEST_DIR"), "newer/monitor-slow-starts") {
+        let world = case.raw_argument(0).unwrap();
+        let projects = Arc::new(RecordedProjects::of(&world["projects"]));
+        let sessions = Arc::new(RecordedSessions(world.clone()));
+        let snapshot = build_monitor_snapshot(projects, sessions, HashSet::new(), &clock);
+        case.assert_returns(&snapshot.await.unwrap());
+    }
+}
+
+/// The snapshot without the mark of a slow start, which 0.74.0 does not know.
+fn without_slow_starts(snapshot: &impl serde::Serialize) -> Value {
+    let mut snapshot = serde_json::to_value(snapshot).unwrap();
+    for row in snapshot["rows"].as_array_mut().unwrap() {
+        assert_eq!(
+            row.as_object_mut().unwrap().shift_remove("startSlow"),
+            Some(json!(false))
+        );
+    }
+    snapshot
+}
+
 async fn rows_of_the_original() {
     let clock = FixedClock(parse_date(NOW, &TimeZone::UTC).unwrap());
     let recorded = ["monitor-snapshot", "newer/monitor-snapshot-on-boards"];
@@ -215,7 +240,7 @@ async fn rows_of_the_original() {
         let sessions = Arc::new(RecordedSessions(world.clone()));
         let browser_owners: HashSet<String> = typed(&world["browserOwners"]).unwrap_or_default();
         let snapshot = build_monitor_snapshot(projects.clone(), sessions, browser_owners, &clock);
-        case.assert_returns(&snapshot.await.unwrap());
+        case.assert_returns(&without_slow_starts(&snapshot.await.unwrap()));
         // A project and a workflow are read once for all their sessions, also when that fails.
         for read in ["broken columns", "home workflows w", "home workflows bad"] {
             assert!(projects.times_read(read) <= 1, "{read}");

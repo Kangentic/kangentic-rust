@@ -152,6 +152,8 @@ impl SessionRow for FakeRow {
 pub struct FakeRows {
     pub log: StoryLog,
     pub rows: RefCell<Vec<Rc<FakeRow>>>,
+    /// The line that the newest row was typed, and what its shell shows of it.
+    pub typed: RefCell<Option<Value>>,
 }
 
 impl FakeRows {
@@ -159,6 +161,7 @@ impl FakeRows {
         Self {
             log: log.clone(),
             rows: RefCell::default(),
+            typed: RefCell::default(),
         }
     }
 
@@ -175,7 +178,7 @@ impl FakeRows {
     }
 }
 
-/// `plainRow` of the recordings: the keys in order, without what is empty or off.
+/// `plainRow` of the recordings: the keys in order, without what is empty or off. 0.74.0 does not know `typedLineEcho`.
 fn plain_row(session: &NewSession) -> Value {
     let has_pty = matches!(session.state, NewSessionState::Running(_));
     let mut plain = Map::new();
@@ -187,7 +190,9 @@ fn plain_row(session: &NewSession) -> Value {
     let mut fields: Vec<(String, Value)> = fields
         .into_iter()
         .filter(|(key, value)| {
-            *value != Value::Bool(false) && (!value.is_null() || key == "isolatedSwimlaneId")
+            key != "typedLineEcho"
+                && *value != Value::Bool(false)
+                && (!value.is_null() || key == "isolatedSwimlaneId")
         })
         .collect();
     if !has_pty {
@@ -214,6 +219,9 @@ impl SessionRows for FakeRows {
     fn add(&self, session: NewSession) -> Rc<dyn SessionRow> {
         self.log
             .push(json!(["add", session.id, plain_row(&session)]));
+        let all = json!(session);
+        let typed = json!({ "line": all["typedLine"], "echo": all["typedLineEcho"] });
+        *self.typed.borrow_mut() = Some(typed);
         let (status, pty, exit_code) = match session.state {
             NewSessionState::Running(running) => (SessionStatus::Running, Some(running.pty), None),
             NewSessionState::Failed { .. } => (SessionStatus::Exited, None, Some(-1)),

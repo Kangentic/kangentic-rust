@@ -33,7 +33,7 @@ use crate::agent::{BackgroundMove, Conversation, HookLoadQuery, LoginQuery, Stor
 use crate::events::{ManagerEvent, TurnEnded};
 use crate::queue::QueueHost;
 use crate::registry::{AgentRanBy, ManagedSession, is_synthetic_session_event};
-use crate::reports::launch::facts::label_of;
+use crate::reports::launch::facts::{label_of, launch_owes_agent_sign};
 use crate::reports::launch::{CaptureChecks, Check};
 
 pub(crate) struct Link(pub(crate) Weak<SessionManager>);
@@ -433,12 +433,12 @@ impl SessionManager {
             if !is_synthetic {
                 self.set_once(&session.agent_own_event_at);
             }
-            let by = if is_synthetic {
-                AgentRanBy::SyntheticEvent
-            } else {
-                AgentRanBy::Hook
-            };
-            self.note_agent_ran(&session, by);
+            // A stand-in from before the shell ran the typed line is no agent yet, and counts once that line runs.
+            if !is_synthetic {
+                self.note_agent_ran(&session, AgentRanBy::Hook);
+            } else if !launch_owes_agent_sign(&session) {
+                self.note_agent_ran(&session, AgentRanBy::SyntheticEvent);
+            }
         }
         if event.r#type == EventType::Prompt {
             self.took_prompt.borrow_mut().insert(session_id.to_owned());
@@ -800,7 +800,11 @@ impl TelemetryHost for Link {
     fn is_activity_held(&self, session_id: &str) -> bool {
         self.manager().is_some_and(|manager| {
             let session = manager.registry.get(session_id);
-            session.is_some_and(|session| manager.is_on_host_with_link_down(&session))
+            // No agent is there before the shell ran the typed line, and that can take longer than the watchdog waits.
+            session.is_some_and(|session| {
+                manager.is_on_host_with_link_down(&session)
+                    || manager.is_launch_line_pending(session_id)
+            })
         })
     }
 

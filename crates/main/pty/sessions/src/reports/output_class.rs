@@ -20,7 +20,8 @@ use typed_launch::{Origin, origin_of};
 
 pub use terms::{MissingProgram, UnrecognizedTerm, missing_program_of, unrecognized_term_of};
 pub use typed_launch::{
-    NewestLine, OtherFrom, OtherUnknownBy, newest_line_of, other_from_of, shell_at_bare_prompt,
+    NewestLine, OtherFrom, OtherUnknownBy, ShellLineState, newest_line_of, other_from_of,
+    shell_at_bare_prompt, shell_line_state_of,
 };
 
 /// A pattern of the original, as it was written there.
@@ -232,6 +233,8 @@ static OUTPUT_SHAPES: LazyLock<Vec<(LaunchOutputClass, Vec<JsRegex>)>> = LazyLoc
 #[derive(Clone, Copy, Default)]
 pub struct TypedInput<'a> {
     pub typed_line: Option<&'a str>,
+    /// The line of every start, as the terminal echoes it.
+    pub typed_line_echo: Option<&'a str>,
     /// The agent's own program.
     pub command_head: Option<&'a str>,
     /// Somebody typed into the terminal, so a refusal can be of that.
@@ -454,7 +457,8 @@ pub fn launch_output_detail_tags(
                 add("other_unknown_by", unknown_by.as_str());
             }
             if origin.unknown_by == Some(OtherUnknownBy::NoHandoff) {
-                add("newest_line", newest_line_of(raw_scrollback).as_str());
+                let newest_line = newest_line_of(raw_scrollback, typed.typed_line_echo);
+                add("newest_line", newest_line.as_str());
             }
             if !startup_refusals_of(raw_scrollback, &lines, typed).is_empty() {
                 add("startup_refused", "yes");

@@ -163,6 +163,27 @@ pub fn launch_never_started(session: &ManagedSession) -> bool {
     session.reports_agent_start && !has_agent_run_evidence(session)
 }
 
+/// `launchShowedNoAgent(session)`: the same with the stand-ins set aside, which a shell's output makes too.
+#[must_use]
+pub fn launch_showed_no_agent(session: &ManagedSession) -> bool {
+    session.reports_agent_start && !has_agent_own_run_evidence(session)
+}
+
+/// `launchOwesAgentSign(session)`: no sign of the agent's own, and no stand-in since its shell ran the typed line.
+/// Before that line no agent had the prompt, so a stand-in says nothing.
+#[must_use]
+pub fn launch_owes_agent_sign(session: &ManagedSession) -> bool {
+    launch_showed_no_agent(session)
+        && (session.agent_output_at.get().is_none()
+            || session.agent_hook_observed_at.get().is_none())
+}
+
+/// `typedLineUnseen(session)`: a shell whose clear nobody recognizes never shows the line.
+#[must_use]
+pub fn typed_line_unseen(session: &ManagedSession) -> bool {
+    session.agent_output_at.get().is_none() && !has_agent_own_run_evidence(session)
+}
+
 /// `isIdentifiedFailureClass(outputClass)`
 #[must_use]
 pub const fn is_identified_failure_class(output_class: LaunchOutputClass) -> bool {
@@ -230,6 +251,26 @@ pub(super) fn agent_ended_at(session: &ManagedSession, agent_ran_at: f64, exited
         }
         _ => exited_at,
     }
+}
+
+/// The seconds of `seconds_bucket` are too coarse here: it reads 124 s and 240 s alike.
+const START_WAIT_BUCKETS: [(f64, &str); 4] = [
+    (120_000.0, "under_120"),
+    (150_000.0, "120_150"),
+    (180_000.0, "150_180"),
+    (240_000.0, "180_240"),
+];
+
+/// `startWaitTag(session)`: how long a start was waited on before it was judged.
+pub(crate) fn start_wait_tag(session: &ManagedSession, now_ms: f64) -> &'static str {
+    let elapsed_ms = now_ms - session.started_at_ms();
+    if !elapsed_ms.is_finite() {
+        return "unknown";
+    }
+    START_WAIT_BUCKETS
+        .iter()
+        .find(|(below, _)| elapsed_ms < *below)
+        .map_or("over_240", |(_, label)| label)
 }
 
 /// `typedLineTag(session)`: how long the shell took to run the typed line.

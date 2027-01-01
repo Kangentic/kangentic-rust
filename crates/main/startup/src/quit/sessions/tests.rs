@@ -288,6 +288,7 @@ impl Row {
                 last_pty_grid: Grid { cols: 80, rows: 24 },
                 typed_line_bytes: None,
                 typed_line: None,
+                typed_line_echo: None,
                 launcher_used: false,
                 typed_route: None,
                 launcher_path: None,

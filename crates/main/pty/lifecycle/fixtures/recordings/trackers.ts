@@ -8,7 +8,7 @@ import { isTurnSettled } from '../../../../../../src/main/pty/turn-settled';
 import type { PtyHandle } from '../../../../../../src/main/pty/host/pty-host-client';
 import type { ActivityState } from '../../../../../../src/shared/types';
 import { expand } from './long-text';
-import { recordings as sessionIdRecordings } from './session-ids';
+import { longerWait as longerWaitForIds, recordings as sessionIdRecordings } from './session-ids';
 import { withWarnings } from './warnings';
 
 const ESC = '\x1b';
@@ -117,8 +117,11 @@ const agentOutputStories: OutputStep[][] = [
   [...feed(powershellPrompt + clearHost + 'READY', 'more'), ['data', 's2', 'READY'], ['remove', 's1'], ...feed(powershellPrompt + clearHost + 'READY'), ['clear'], ...feed(powershellPrompt + clearHost + 'READY')],
   [...feed(powershellPrompt), ['advance', 119_999], ...feed(clearHost, 'READY')],
   [...feed(powershellPrompt), ['advance', 120_000], ...feed(clearHost, 'READY')],
-  [...feed(powershellPrompt), ['advance', 120_001], ...feed(clearHost, 'READY'), ['data', 's2', `${powershellPrompt}${clearHost}READY`], ['remove', 's1'], ...feed(`${powershellPrompt}${clearHost}READY`)],
 ];
+/** How long the line that starts an agent is watched for. 0.74.0 gives up after two minutes. */
+const longerWatched = [120_001, 239_999, 240_000, 240_001].map((after): OutputStep[] => [
+  ...feed(powershellPrompt), ['advance', after], ...feed(clearHost, 'READY'), ['data', 's2', `${powershellPrompt}${clearHost}READY`], ['remove', 's1'], ...feed(`${powershellPrompt}${clearHost}READY`),
+]);
 
 type FirstStep = ['consume', string, string, boolean] | ['mark', string] | ['has', string] | ['snapshot'] | ['remove', string] | ['clear'] | ['arm', string, number] | ['disarm', string] | ['advance', number];
 const firstOutputStory = (steps: FirstStep[]) => withTime((time) => {
@@ -182,6 +185,8 @@ const settled = (state: ActivityState | null, held: boolean, acceptHeld: boolean
   return { answer, asked };
 };
 const activities: Array<ActivityState | null> = ['idle', 'thinking', 'permission', null];
+
+export const longerWait = { 'agent-output-longer-wait': { call: agentOutputStory, inputs: longerWatched.map((steps) => [steps] as [OutputStep[]]) }, ...longerWaitForIds };
 
 export const recordings = {
   'young-session': { call: (startedAt: string, altScreenEnteredAt: number | null, now: number) => isYoungSession({ startedAt, altScreenEnteredAt: altScreenEnteredAt ?? undefined }, now), inputs: youngInputs },

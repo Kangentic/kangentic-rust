@@ -877,6 +877,7 @@ impl SessionManager {
             self.arm_agent_ready_ceiling(id);
             self.arm_unjudged_launch_check(id);
             self.arm_launch_start_bound(id);
+            self.arm_unrun_line_look(id);
         }
         if input.resuming == Some(true) && input.transient != Some(true) && !is_rejoin {
             let resumed_id = input.agent_session_id.clone().flatten();

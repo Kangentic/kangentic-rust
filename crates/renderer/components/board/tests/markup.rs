@@ -678,6 +678,12 @@ fn a_card_draws_as_in_the_original() {
     draws_as_the_original("draw-cards");
 }
 
+/// The start already names a model, and the card would otherwise show an agent that runs at 0%.
+#[test]
+fn a_card_says_that_its_agent_starts_while_its_shell_is_slow() {
+    draws_as_the_original("newer/draw-slow-starts");
+}
+
 #[test]
 fn the_parts_of_a_card_draw_as_in_the_original() {
     draws_as_the_original("draw-card-parts");

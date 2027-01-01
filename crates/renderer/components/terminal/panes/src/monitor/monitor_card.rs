@@ -385,6 +385,15 @@ fn MonitorCardFooter(row: MonitorRow, divider: bool) -> Element {
             PendingFooter { state, divider, test_id: "monitor-card-status" }
         };
     }
+    if row.status == SessionStatus::Running && row.start_slow == Some(true) {
+        return rsx! {
+            PendingFooter {
+                state: PendingFooterState::Starting,
+                divider,
+                test_id: "monitor-card-usage",
+            }
+        };
+    }
     if row.status == SessionStatus::Running && !row.model_reported {
         return rsx! {
             NoModelFooter {

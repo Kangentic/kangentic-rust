@@ -482,6 +482,28 @@ async fn waits_for_the_next_agent_once_the_last_one_left_its_shell() {
     assert_eq!(rig.held().len(), 1);
 }
 
+/// The shell of a slow start has no agent yet, and keeps its session. It may run the line during the look.
+#[tokio::test]
+async fn is_refused_while_a_slow_shell_has_not_started_its_agent() {
+    for runs_line_in_look in [false, true] {
+        let rig = Rig::new();
+        let task = rig.task();
+        rig.agents.set(|state| {
+            state.has_left = true;
+            state.stays_writable = true;
+            state.is_line_pending = true;
+            state.runs_line_in_look = runs_line_in_look;
+        });
+        let refusal = "The agent is still starting. Try again in a moment.";
+        assert_eq!(
+            rig.send(&task, OWN, notes("bluer")).await,
+            Err(refusal.to_owned())
+        );
+        assert_eq!(rig.pasted(), [""; 0]);
+        assert!(rig.held().is_empty());
+    }
+}
+
 #[tokio::test]
 async fn is_held_for_an_agent_that_starts_and_said_to_be_sent() {
     let rig = Rig::new();

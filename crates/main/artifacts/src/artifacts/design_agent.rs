@@ -45,6 +45,7 @@ use super::design_agent_resume_report::DesignAgentResumeReports;
 use super::design_agent_usage::DesignAgentUsage;
 use super::design_guide_delivery::DesignGuideDeliveries;
 use super::outside::{DesignAgentHost, DesignerSessions, Designers, ServedBuilds, SpawnPlaces};
+use crate::delivery::AGENT_STARTING_REFUSAL;
 use crate::lock;
 use kangentic_app_traits::{PartError, ProjectDatabases, Projects, Settings};
 
@@ -375,7 +376,13 @@ impl DesignAgents {
         }
         let on_other_choice = started_on.is_some_and(|started_on| started_on != chosen);
         let sessions = &self.parts.sessions;
-        if let Some(live) = live.filter(|live| !on_other_choice || has_user_input(live))
+        let live = live.filter(|live| !on_other_choice || has_user_input(live));
+        // One whose shell has not run its line is still starting, and is not started again. Asked before the look,
+        // because the line can run during it.
+        let was_pending = live
+            .as_ref()
+            .is_some_and(|live| sessions.is_launch_line_pending(&live.id));
+        if let Some(live) = live
             && !sessions.has_agent_left(&live.id).await
         {
             let is_stalled = sessions
@@ -393,6 +400,12 @@ impl DesignAgents {
             self.parts.builds.ensure(project_id, task_id);
             self.hand_over(&live.id);
             return Ok(Some(live.id));
+        }
+        if was_pending {
+            if lock(&self.state).stopping.contains_key(task_id) {
+                return Err(refused(ENDED_WHILE_STARTING));
+            }
+            return Err(refused(AGENT_STARTING_REFUSAL));
         }
         let start = self.begin_start(project_id, task_id, started_by, None)?;
         start.ended().await.map(Some)

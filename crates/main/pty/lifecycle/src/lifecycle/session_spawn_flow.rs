@@ -982,6 +982,7 @@ impl SpawnFlow {
             typed_line: launch
                 .filter(|launch| is_local && launch.launcher.is_none())
                 .map(|launch| launch.typed_line.clone()),
+            typed_line_echo: launch.map(|launch| launch.typed_line.clone()),
             launcher_used: launcher.is_some(),
             typed_route: launch.map(|launch| launch.route),
             launcher_path: launcher

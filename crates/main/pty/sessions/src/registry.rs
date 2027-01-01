@@ -107,6 +107,8 @@ pub struct ManagedSessionSummary {
     pub exit_code: Option<Number>,
     pub start_blocked_reason: Option<StartBlockedReason>,
     pub suspended_by: Option<SuspendedBy>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_slow: Option<bool>,
     pub agent_name: Option<String>,
     pub isolated_swimlane_id: Option<String>,
     pub transient: bool,
@@ -129,6 +131,7 @@ impl From<&ManagedSession> for ManagedSessionSummary {
             exit_code: session.exit_code.get().map(Number::from),
             start_blocked_reason: session.start_blocked_reason.get(),
             suspended_by: session.suspended_by.get(),
+            start_slow: session.shown_start_slow(),
             agent_name: session.agent_name.clone(),
             isolated_swimlane_id: session.isolated_swimlane_id.clone().flatten(),
             transient: session.transient,

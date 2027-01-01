@@ -207,6 +207,11 @@ fn the_bar_under_a_terminal_draws_as_in_the_original() {
 }
 
 #[test]
+fn the_bar_and_the_monitor_say_that_an_agent_starts_while_its_shell_is_slow() {
+    draws_as_the_original("newer/draw-slow-starts");
+}
+
+#[test]
 fn the_tools_of_a_session_draw_as_in_the_original() {
     draws_as_the_original("draw-tables");
 }

@@ -241,6 +241,7 @@ impl Rows<'_> {
                 }
             }),
             model_reported: model_name.is_some(),
+            start_slow: Some(session.start_slow == Some(true)),
             start_blocked_reason: session.start_blocked_reason.clone(),
             suspended_by: session.suspended_by.clone(),
             browser_running: self.is_browser_running(session),

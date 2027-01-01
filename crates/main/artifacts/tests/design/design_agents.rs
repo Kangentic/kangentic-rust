@@ -29,6 +29,7 @@ use super::lines::Lines;
 
 const MOVED_ON: &str = "The task moved on before its Design agent started.";
 const EXITED: &str = "The Design agent exited as it started.";
+const STARTING: &str = "The agent is still starting. Try again in a moment.";
 const WAITING: &str = "The Design agent is waiting for an answer in its terminal.";
 
 #[tokio::test]
@@ -400,6 +401,144 @@ async fn refuses_an_agent_that_ended_before_its_input_box() {
         assert!(rig.sessions.rows.lock().unwrap().is_empty(), "case {index}");
         assert!(rig.sessions.called("stalled").is_empty(), "case {index}");
     }
+}
+
+/// The line that starts the agent waits until the first look, and the shell runs it then.
+fn run_line_in_look(rig: &Rig, is_gone_at_first: bool) {
+    rig.sessions.is_line_pending.store(true, Ordering::Relaxed);
+    let was_looked_at = AtomicBool::new(false);
+    rig.sessions.agent_left.always(move |sessions, _| {
+        sessions.is_line_pending.store(false, Ordering::Relaxed);
+        !was_looked_at.swap(true, Ordering::Relaxed) && is_gone_at_first
+    });
+}
+
+/// How often the agent's input box and its first drawing were waited for.
+fn waits(rig: &Rig) -> (usize, usize) {
+    let called = |name: &str| rig.sessions.called(name).len();
+    (called("input_ready"), called("startup_drawn"))
+}
+
+/// A shell that is slow to run the line has no agent yet. It starts only then, so its input box is waited for again.
+#[tokio::test]
+async fn waits_for_a_slow_shell_to_start_the_agent() {
+    let found_none = |rig: &Rig| run_line_in_look(rig, true);
+    let found_one = |rig: &Rig| run_line_in_look(rig, false);
+    let runs_after_the_look = |rig: &Rig| {
+        rig.sessions.is_line_pending.store(true, Ordering::Relaxed);
+        rig.sessions.agent_left.once(async { true });
+    };
+    let arrangements: [fn(&Rig); 3] = [found_none, found_one, runs_after_the_look];
+    for (index, arrange) in arrangements.into_iter().enumerate() {
+        let rig = Rig::new();
+        let task = rig.databases.add_task();
+        arrange(&rig);
+        assert_eq!(
+            rig.start(&task).await.unwrap(),
+            rig.spawned_ids()[0],
+            "case {index}"
+        );
+        assert_eq!(rig.spawned().len(), 1, "case {index}");
+        assert!(rig.killed().is_empty(), "case {index}");
+        assert_eq!(
+            rig.sessions.called("late_line"),
+            rig.spawned_ids(),
+            "case {index}"
+        );
+        assert_eq!(waits(&rig), (2, 2), "case {index}");
+    }
+}
+
+/// A shell whose clear nobody recognizes never shows the line, and its agent is there all the same.
+#[tokio::test]
+async fn hands_over_an_agent_that_is_there_though_its_line_never_showed() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    rig.sessions.is_line_pending.store(true, Ordering::Relaxed);
+    assert_eq!(rig.start(&task).await.unwrap(), rig.spawned_ids()[0]);
+    assert!(rig.sessions.called("late_line").is_empty());
+    assert_eq!(waits(&rig), (1, 1));
+}
+
+#[tokio::test]
+async fn keeps_a_conversation_whose_line_a_slow_shell_had_not_run() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    rig.keep(&task, json!({}));
+    run_line_in_look(&rig, true);
+    assert_eq!(rig.start(&task).await.unwrap(), rig.spawned_ids()[0]);
+    assert_eq!(rig.spawned().len(), 1);
+    let resumed = rig.spawned()[0].agent_session_id.clone().flatten();
+    assert_eq!(resumed.as_deref(), Some("conversation-1"));
+    assert!(rig.kept(&task).is_some());
+}
+
+#[tokio::test]
+async fn an_agent_that_reaches_its_input_box_after_its_late_line_is_not_stalled() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    run_line_in_look(&rig, true);
+    // Only the second whole wait says yes, and the last question, with no wait, says no again.
+    rig.sessions.input_ready.once(async { false });
+    rig.sessions.input_ready.once(async { true });
+    rig.sessions.input_ready.always(|_, _| false);
+    assert_eq!(rig.start(&task).await.unwrap(), rig.spawned_ids()[0]);
+    assert!(rig.sessions.called("stalled").is_empty());
+}
+
+#[tokio::test]
+async fn refuses_a_message_to_an_agent_whose_line_has_not_run() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    rig.start(&task).await.unwrap();
+    run_line_in_look(&rig, true);
+    assert_eq!(rig.refusal(&task).await, STARTING);
+    assert!(rig.killed().is_empty());
+    assert_eq!(rig.spawned().len(), 1);
+}
+
+#[tokio::test]
+async fn refuses_an_agent_that_left_after_its_late_line_or_whose_line_never_ran() {
+    for ran in [true, false] {
+        let rig = Rig::new();
+        let task = rig.databases.add_task();
+        rig.sessions.is_line_pending.store(true, Ordering::Relaxed);
+        rig.sessions.agent_left.always(|_, _| true);
+        rig.sessions.late_line.always(move |_, _| ran);
+        assert_eq!(rig.refusal(&task).await, EXITED, "{ran}");
+        assert!(rig.sessions.rows.lock().unwrap().is_empty(), "{ran}");
+        assert_eq!(
+            rig.sessions.called("agent_left").len(),
+            if ran { 2 } else { 1 }
+        );
+    }
+}
+
+/// The task that ends during that wait ends it.
+#[tokio::test]
+async fn the_end_of_a_task_ends_the_wait_for_a_slow_shell() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    run_line_in_look(&rig, true);
+    let (_never, waits) = gate();
+    rig.sessions.late_line.once(waits);
+    let start = rig.begin(&task);
+    until(|| !rig.sessions.called("late_line").is_empty()).await;
+    rig.agents.end_for(Some(PROJECT), &task).await.unwrap();
+    assert_eq!(refusal(start.await.unwrap()), MOVED_ON);
+    assert_eq!(rig.killed(), rig.spawned_ids());
+}
+
+/// One that is replaced is not refused as still starting.
+#[tokio::test]
+async fn replaces_an_unused_agent_whose_line_has_not_run() {
+    let rig = Rig::new();
+    let (task, first) = warmed(&rig).await;
+    rig.choose(json!({ "agent": "claude", "permissionMode": "acceptEdits" }));
+    rig.sessions.is_line_pending.store(true, Ordering::Relaxed);
+    let second = rig.start(&task).await.unwrap();
+    assert_eq!(rig.killed(), from_ref(&first));
+    assert_eq!(rig.spawned_ids(), [first, second]);
 }
 
 #[tokio::test]

@@ -34,7 +34,8 @@ use crate::reports::history_view::HistoryViewReports;
 use crate::reports::launch::facts::{
     exit_fact_tags, has_agent_own_run_evidence, has_agent_run_evidence,
     is_identified_failure_class, is_launch_retry_pointless, is_user_setup_failure_class,
-    launch_never_started, place_tag_of, shell_label_of,
+    launch_never_started, launch_owes_agent_sign, launch_showed_no_agent, place_tag_of,
+    shell_label_of, typed_line_unseen,
 };
 use crate::reports::launch::tags::put_trust;
 use crate::reports::launch::{
@@ -430,6 +431,14 @@ impl Player {
             ),
             "tags" => return Some(json!(reporter.launch_tags_of(&self.row(step)))),
             "look" => return Some(self.look(&self.row(step))),
+            "owes" => {
+                let row = self.row(step);
+                return Some(json!([
+                    launch_showed_no_agent(&row),
+                    launch_owes_agent_sign(&row),
+                    typed_line_unseen(&row),
+                ]));
+            }
             "classified" => {
                 return Some(json!(
                     reporter.classified_output_of(&self.row(step), step.text(2))
@@ -542,11 +551,13 @@ fn plays(name: &str, platform: Platform) {
 #[test]
 fn a_launch_reports_what_the_original_does() {
     plays("launch-stories", Platform::Linux);
+    plays("newer/launch-stories", Platform::Linux);
 }
 
 #[test]
 fn a_launch_on_windows_reports_what_the_original_does() {
     plays("launch-stories-windows", Platform::Windows);
+    plays("newer/launch-stories-windows", Platform::Windows);
 }
 
 #[test]

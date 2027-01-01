@@ -55,6 +55,10 @@ impl TaskAgents for NoDesignAgent {
         false
     }
 
+    fn is_launch_line_pending(&self, _session_id: &str) -> bool {
+        false
+    }
+
     fn retire(&self, _session_id: &str) {}
 
     fn send_target(&self, _task_id: &str) -> TaskSendTarget {

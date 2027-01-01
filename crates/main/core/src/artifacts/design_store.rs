@@ -57,6 +57,10 @@ impl TaskAgents for DesignApp {
         DesignerSessions::has_agent_left(self, session_id).await
     }
 
+    fn is_launch_line_pending(&self, session_id: &str) -> bool {
+        DesignerSessions::is_launch_line_pending(self, session_id)
+    }
+
     fn retire(&self, session_id: &str) {
         let id = session_id.to_owned();
         self.0

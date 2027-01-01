@@ -24,7 +24,7 @@ use regex::Regex;
 use super::SessionManager;
 use crate::events::{Events, ManagerEvent};
 use crate::registry::ManagedSession;
-use crate::reports::launch::facts::launch_never_started;
+use crate::reports::launch::facts::launch_owes_agent_sign;
 use crate::typing::TypingSessions;
 use crate::typing::safe_point::SafePointReader;
 
@@ -429,7 +429,7 @@ impl SessionManager {
             return Some("a permission prompt is open".to_owned());
         }
         let session = self.registry.get(session_id);
-        if session.is_some_and(|session| launch_never_started(&session)) {
+        if session.is_some_and(|session| launch_owes_agent_sign(&session)) {
             return Some("the agent has not shown it started".to_owned());
         }
         let open_work = self.telemetry.open_work(session_id);
@@ -437,27 +437,32 @@ impl SessionManager {
         Some(format!("the {} tool call has not ended", open_call.tool))
     }
 
-    /// `automatedKeysScreenBlocker(sessionId)`
+    /// `automatedKeysScreenBlocker(sessionId)`: a shell that has not started the agent, or a prompt on the screen
+    /// that no hook tells of.
     #[must_use]
     pub fn automated_keys_screen_blocker(
         &self,
         session_id: &str,
     ) -> LocalBoxFuture<'static, Option<String>> {
-        let session = self.registry.get(session_id);
-        let session = session.filter(|session| session.pty.borrow().is_some());
-        let blocker_on = session.and_then(|session| session.agent.as_ref()?.screen_blocker());
-        let Some(blocker_on) = blocker_on else {
+        let has_terminal = |session: &Rc<ManagedSession>| session.pty.borrow().is_some();
+        let Some(session) = self.registry.get(session_id).filter(has_terminal) else {
             return Box::pin(std::future::ready(None));
         };
-        let screen = self.parts.host.seed_frame(session_id, false, Some(0));
         let this = self.this.clone();
         Box::pin(async move {
-            match screen.await {
+            let manager = this.upgrade()?;
+            if manager.is_shell_without_agent(&session).await {
+                return Some("the shell has not started the agent".to_owned());
+            }
+            if !has_terminal(&session) {
+                return None;
+            }
+            let blocker_on = session.agent.as_ref()?.screen_blocker()?;
+            let host = &manager.parts.host;
+            match host.seed_frame(&session.id, false, Some(0)).await {
                 Ok(screen) => blocker_on(&screen.frame),
                 Err(error) => {
-                    if let Some(manager) = this.upgrade() {
-                        manager.report(&super::caught(&error), "screen_prompt_read");
-                    }
+                    manager.report(&super::caught(&error), "screen_prompt_read");
                     None
                 }
             }

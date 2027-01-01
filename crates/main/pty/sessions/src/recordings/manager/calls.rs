@@ -153,6 +153,8 @@ pub fn call(
         "launchOutputClass" => later(manager.launch_output_class(text(1))),
         "abandonedLaunchTags" => now(manager.abandoned_launch_tags(text(2))),
         "hasAgentLeft" => later(manager.has_agent_left(text(1))),
+        "isLaunchLinePending" => now(manager.is_launch_line_pending(text(1))),
+        "awaitLateLaunchLine" => later(manager.await_late_launch_line(text(1))),
         "noteAgentExitedAtStart" => nothing(manager.note_agent_exited_at_start(text(1))),
         "noteDesignAgentExitedAtStart" => {
             nothing(manager.note_design_agent_exited_at_start(text(1), get(step, at + 2)))

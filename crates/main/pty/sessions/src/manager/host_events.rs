@@ -165,6 +165,12 @@ impl SessionManager {
                         .launches
                         .log_step(&session, LaunchStep::TypedLineRan);
                     self.parts.launches.note_typed_line_ran(&session);
+                    self.set_start_slow(&session, false);
+                    // The stand-in that was kept back counts from here, so whoever waits for it is told.
+                    if session.reports_agent_start && session.agent_hook_observed_at.get().is_some()
+                    {
+                        self.note_agent_ran(&session, AgentRanBy::SyntheticEvent);
+                    }
                 }
                 self.mark_agent_ready(&session_id);
             }

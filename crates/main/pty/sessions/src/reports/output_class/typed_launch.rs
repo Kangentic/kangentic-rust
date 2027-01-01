@@ -119,6 +119,10 @@ static ZSH_MISSING_NEWLINE_MARK: LazyLock<JsRegex> = pattern!(r"\x1b\[7m[%#]\x1b
 /// `[y/N]`
 static CHOICE_END: LazyLock<JsRegex> = pattern!(r"[[(]\w{1,6}(?:\/\w{1,6})+[\])]$");
 static PERCENTAGE_END: LazyLock<JsRegex> = pattern!(r"\d\s*%$");
+/// A row PowerShell quotes a line on: `+ ...` in an error record, `1 | ...` in the short form of PowerShell 7.
+static POWERSHELL_QUOTED_ROW: LazyLock<JsRegex> = pattern!(r"^(?:\+|\d+ \|)\s+(.*)$");
+/// What PowerShell puts where it cut a quoted line.
+static POWERSHELL_QUOTE_CUTS: LazyLock<JsRegex> = pattern!(r"^\s*(?:\.\.\.|…)|(?:\.\.\.|…)\s*$");
 static ENDS_ON_NEW_ROW: LazyLock<JsRegex> = pattern!(r"[\r\n]\s*$");
 
 static POSIX_SHELL_DIAGNOSTICS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
@@ -340,33 +344,128 @@ pub fn shell_at_bare_prompt(raw_scrollback: &str) -> bool {
         })
 }
 
-/// `newestLineOf(rawScrollback)`
+/// So that a line reads the same however a terminal wrapped it.
+fn without_whitespace(text: &str) -> String {
+    text.chars()
+        .filter(|character| !js::is_space(*character))
+        .collect()
+}
+
+/// The shortest piece of the typed line that says a row is part of it.
+const TYPED_LINE_PIECE_CHARACTERS: usize = 12;
+
+fn is_piece_of(piece: &str, typed: &str) -> bool {
+    js::length(piece) >= TYPED_LINE_PIECE_CHARACTERS && typed.contains(piece)
+}
+
+fn typed_line_start_on(row: &str) -> Option<usize> {
+    let found = TYPED_LINE_STARTS.iter();
+    found.filter_map(|start| row.find(start)).min()
+}
+
+/// What stands in front of the typed line when the newest row is part of it, and `None` when it is not. A line
+/// that is wider than the terminal goes on over several rows, and its last one can end in anything the task's
+/// prompt does. So the rows from its start on are joined and compared with what was typed.
+fn before_newest_typed_line<'rows>(
+    rows: &'rows [String],
+    typed_line_echo: Option<&str>,
+) -> Option<&'rows str> {
+    let newest = rows.last()?;
+    let typed = without_whitespace(typed_line_echo.unwrap_or(""));
+    let mut after = String::new();
+    for (index, row) in rows.iter().enumerate().rev() {
+        if js::length(&after) > js::length(&typed) {
+            break;
+        }
+        // zsh wraps by drawing the next row's first key alone, then the row over it.
+        let is_drawn_again = |next: &String| next.starts_with(row.as_str());
+        if js::length(row) == 1 && rows.get(index + 1).is_some_and(is_drawn_again) {
+            continue;
+        }
+        if let Some(start) = typed_line_start_on(row)
+            && typed.starts_with(&(without_whitespace(&row[start..]) + &after))
+        {
+            return Some(js::trim(&row[..start]));
+        }
+        after.insert_str(0, &without_whitespace(row));
+    }
+    if let Some(start) = typed_line_start_on(newest) {
+        return Some(js::trim(&newest[..start]));
+    }
+    // The line's start is gone from what was kept, and the newest row is still a piece of it.
+    is_piece_of(&without_whitespace(newest), &typed).then_some("")
+}
+
+/// `newestLineOf(rawScrollback, typedLineEcho)`
 #[must_use]
-pub fn newest_line_of(raw_scrollback: &str) -> NewestLine {
-    let tail = js::last_units(raw_scrollback, FINAL_OUTPUT_TAIL_CHARACTERS);
+pub fn newest_line_of(raw_scrollback: &str, typed_line_echo: Option<&str>) -> NewestLine {
+    // Room for the line with the escapes it is drawn with, else a long one pushes its own start out.
+    let room = 4 * typed_line_echo.map_or(0, js::length);
+    let tail = js::last_units(raw_scrollback, FINAL_OUTPUT_TAIL_CHARACTERS + room);
     let tail = without_stepped_back_keys(&ZSH_MISSING_NEWLINE_MARK.replace_all(tail, ""));
     let lines = readable_lines(&tail);
     let Some(newest) = lines.last() else {
         return NewestLine::None;
     };
-    let typed_at = TYPED_LINE_STARTS
-        .iter()
-        .filter_map(|start| newest.find(start))
-        .min();
-    let shown = typed_at.map_or(newest.as_str(), |typed_at| js::trim(&newest[..typed_at]));
+    let before_typed_line = before_newest_typed_line(&lines, typed_line_echo);
+    let holds_typed_line = before_typed_line.is_some();
+    let shown = before_typed_line.unwrap_or(newest);
     let is_cursor_after =
-        || typed_at.is_some() || !ENDS_ON_NEW_ROW.is_match(&readable_terminal_text(&tail));
+        || holds_typed_line || !ENDS_ON_NEW_ROW.is_match(&readable_terminal_text(&tail));
     if shown.ends_with('?')
         || CHOICE_END.is_match(shown)
         || shown.ends_with(':') && is_cursor_after()
     {
         NewestLine::Question
-    } else if typed_at.is_some() {
+    } else if holds_typed_line {
         NewestLine::TypedLine
     } else if PROMPT_END_MARK.is_match(shown) && !PERCENTAGE_END.is_match(shown) {
         NewestLine::BarePrompt
     } else {
         NewestLine::Text
+    }
+}
+
+/// PowerShell quotes our own line when it could not run it, and then only the part around the error. A quote of
+/// anything else is an error of the profile, which can come after our line was echoed.
+fn quotes_typed_line(row: &str, typed_line_echo: Option<&str>) -> bool {
+    let Some(quoted) = POWERSHELL_QUOTED_ROW.group(row, 1) else {
+        return false;
+    };
+    let piece = || without_whitespace(&POWERSHELL_QUOTE_CUTS.replace_all(quoted, ""));
+    let typed = || without_whitespace(typed_line_echo.unwrap_or(""));
+    quoted.contains(POWERSHELL_TYPED_LINE_START) || is_piece_of(&piece(), &typed())
+}
+
+/// `ShellLineState`: whether a shell that was not seen to run the typed line may still run it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellLineState {
+    /// A shell that is busy in its profile can show our line, a banner or nothing.
+    Waiting,
+    /// It waits at a question or at its bare prompt with our line gone, or it refused the line.
+    Stopped,
+}
+
+/// `shellLineStateOf(rawScrollback, typedLineEcho)`
+#[must_use]
+pub fn shell_line_state_of(raw_scrollback: &str, typed_line_echo: Option<&str>) -> ShellLineState {
+    // The line ran, so a question after it is the agent's.
+    if find_spawn_handoff_clear(raw_scrollback, false).is_some() {
+        return ShellLineState::Waiting;
+    }
+    let is_at_rest = matches!(
+        newest_line_of(raw_scrollback, typed_line_echo),
+        NewestLine::Question | NewestLine::BarePrompt
+    );
+    let tail = || readable_lines(js::last_units(raw_scrollback, FINAL_OUTPUT_TAIL_CHARACTERS));
+    let is_refused = || {
+        let quotes = |row: &String| quotes_typed_line(row, typed_line_echo);
+        tail().iter().any(quotes)
+    };
+    if is_at_rest || is_refused() {
+        ShellLineState::Stopped
+    } else {
+        ShellLineState::Waiting
     }
 }
 

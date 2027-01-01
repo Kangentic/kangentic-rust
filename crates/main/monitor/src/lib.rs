@@ -97,6 +97,9 @@ pub struct ManagedSession {
     pub start_blocked_reason: Option<OrUnknown<StartBlockedReason>>,
     /// Who paused it.
     pub suspended_by: Option<OrUnknown<SuspendedBy>>,
+    /// Its shell is slow to run the agent's command.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_slow: Option<bool>,
     /// The agent that runs in it.
     pub agent_name: Option<String>,
     /// The column it runs for on its own.
