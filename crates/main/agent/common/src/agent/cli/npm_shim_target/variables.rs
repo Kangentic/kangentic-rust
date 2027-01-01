@@ -37,6 +37,55 @@ pub(super) struct CarriedVariables {
     pub unset: IndexMap<String, String>,
 }
 
+/// What the variables hold when a line of a shim begins. cmd expands a whole line before it runs any of it, so
+/// a `SET` earlier on the same line does not count.
+pub(super) struct KnownVariables<'shim> {
+    inherited: &'shim Environment,
+    carried: CarriedVariables,
+    /// What these hold is not known, so they have no value here.
+    generator_variables: &'shim [&'shim str],
+    complete: bool,
+}
+
+impl<'shim> KnownVariables<'shim> {
+    /// After a `SET` that could not be carried. Each of the shim's own variables may be that one's.
+    pub fn incomplete(inherited: &'shim Environment) -> Self {
+        Self {
+            inherited,
+            carried: CarriedVariables::default(),
+            generator_variables: &[],
+            complete: false,
+        }
+    }
+
+    pub const fn is_complete(&self) -> bool {
+        self.complete
+    }
+
+    /// `entryIgnoringCase(environmentUnder(inherited, carried, generatorVariables), name)`
+    pub fn value_of(&self, name: &str) -> Option<&str> {
+        if is_one_of(self.generator_variables, name)
+            || self.carried.unset.contains_key(&name.to_lowercase())
+        {
+            return None;
+        }
+        entry_ignoring_case(&self.carried.environment, name)
+            .or_else(|| entry_ignoring_case(self.inherited, name))
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+/// What the start of a shim's program carries, and what a variable on its start line holds.
+pub(super) struct ShimVariables<'shim> {
+    pub carried: CarriedVariables,
+    pub at_start: KnownVariables<'shim>,
+}
+
+/// The part that the next shim of a chain inherits.
+pub(super) fn carried_of(variables: Result<ShimVariables<'_>, RefusedVariable>) -> ChainVariables {
+    variables.map(|variables| variables.carried)
+}
+
 /// A variable a direct start cannot carry.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RefusedVariable {
@@ -74,7 +123,7 @@ fn entry_ignoring_case<'environment>(
 }
 
 /// `expandedSetValue(value, shimFolder, lookup)`
-fn expanded_set_value(
+pub(super) fn expanded_set_value(
     value: &str,
     shim_folder: &str,
     lookup: impl Fn(&str) -> Option<String>,
@@ -222,7 +271,7 @@ fn refusal_of_set(
 }
 
 /// `batchShimFolderOf(shimPath)`: what `%~dp0` stands for in the shim.
-fn batch_shim_folder_of(shim_path: &str, platform: Platform) -> String {
+pub(super) fn batch_shim_folder_of(shim_path: &str, platform: Platform) -> String {
     let folder = platform.normalize(&platform.dirname(shim_path));
     let separator = platform.separator();
     if folder.ends_with(separator) {
@@ -234,14 +283,14 @@ fn batch_shim_folder_of(shim_path: &str, platform: Platform) -> String {
 
 /// `chainVariablesAfter(shim, before, generatorVariables, inherited)`: what the start of this shim's program
 /// carries, after the shims before it.
-pub(super) fn chain_variables_after(
+pub(super) fn chain_variables_after<'shim>(
     shim_path: &str,
     content: &str,
     platform: Platform,
     before: &ChainVariables,
-    generator_variables: &[&str],
-    inherited: &Environment,
-) -> ChainVariables {
+    generator_variables: &'shim [&'shim str],
+    inherited: &'shim Environment,
+) -> Result<ShimVariables<'shim>, RefusedVariable> {
     let mut reading = Reading {
         carried: before.clone()?,
         setlocal_stack: Vec::new(),
@@ -250,6 +299,7 @@ pub(super) fn chain_variables_after(
         shim_folder: batch_shim_folder_of(shim_path, platform),
         generator_variables,
         inherited,
+        at_start: None,
     };
     let lines: Vec<String> = batch_lines_of(content)
         .iter()
@@ -266,7 +316,11 @@ pub(super) fn chain_variables_after(
             reading.refuse_a_set_after_the_start(&lines[program.index + 1..])?;
         }
     }
-    Ok(reading.carried)
+    let at_start = reading.at_start.take();
+    Ok(ShimVariables {
+        at_start: at_start.unwrap_or_else(|| reading.known_now()),
+        carried: reading.carried,
+    })
 }
 
 struct Reading<'shim> {
@@ -278,9 +332,20 @@ struct Reading<'shim> {
     shim_folder: String,
     generator_variables: &'shim [&'shim str],
     inherited: &'shim Environment,
+    /// What is known when the start line begins.
+    at_start: Option<KnownVariables<'shim>>,
 }
 
-impl Reading<'_> {
+impl<'shim> Reading<'shim> {
+    fn known_now(&self) -> KnownVariables<'shim> {
+        KnownVariables {
+            inherited: self.inherited,
+            carried: self.carried.clone(),
+            generator_variables: self.generator_variables,
+            complete: true,
+        }
+    }
+
     fn is_generator_variable(&self, name: &str) -> bool {
         is_one_of(self.generator_variables, name)
     }
@@ -305,8 +370,7 @@ impl Reading<'_> {
         if is_program_line {
             commands.pop();
         }
-        // cmd expands a whole line before it runs any of it.
-        let at_line_start = self.carried.clone();
+        let at_line_start = self.known_now();
         let mut line_conditional = false;
         for command in &commands {
             if self
@@ -316,6 +380,9 @@ impl Reading<'_> {
                 break;
             }
         }
+        if is_program_line {
+            self.at_start = Some(at_line_start);
+        }
         Ok(())
     }
 
@@ -323,7 +390,7 @@ impl Reading<'_> {
     fn read_command(
         &mut self,
         command: &BatchCommand<'_>,
-        at_line_start: &CarriedVariables,
+        at_line_start: &KnownVariables<'_>,
         line_conditional: &mut bool,
     ) -> Result<std::ops::ControlFlow<()>, RefusedVariable> {
         use std::ops::ControlFlow::{Break, Continue};
@@ -390,7 +457,7 @@ impl Reading<'_> {
         assignment: &SetAssignment<'_>,
         command: &BatchCommand<'_>,
         runs_conditionally: bool,
-        at_line_start: &CarriedVariables,
+        at_line_start: &KnownVariables<'_>,
     ) -> Result<(), RefusedVariable> {
         let name = assignment.name;
         if self.is_generator_variable(name) {
@@ -418,16 +485,7 @@ impl Reading<'_> {
             self.carried.unset.insert(key, spelling);
             return Ok(());
         }
-        let lookup = |wanted: &str| {
-            if self.is_generator_variable(wanted)
-                || at_line_start.unset.contains_key(&wanted.to_lowercase())
-            {
-                return None;
-            }
-            entry_ignoring_case(&at_line_start.environment, wanted)
-                .or_else(|| entry_ignoring_case(self.inherited, wanted))
-                .map(|(_, value)| value.clone())
-        };
+        let lookup = |wanted: &str| at_line_start.value_of(wanted).map(str::to_owned);
         let expanded = match expanded_set_value(assignment.value, &self.shim_folder, lookup) {
             Ok(expanded) => expanded,
             Err(shape) => return refused(shape, name),

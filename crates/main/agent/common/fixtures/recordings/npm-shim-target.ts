@@ -1,12 +1,12 @@
 import * as shims from '../../../../../../src/main/agent/shared/npm-shim-target';
 import * as made from '../../../../../../tests/fixtures/npm-shim-fixtures';
 
-type Files = Record<string, string>;
+export type Files = Record<string, string>;
 type Environment = Record<string, string>;
-type Input = [shim: string, files: Files, environment: Environment];
+export type Input = [shim: string, files: Files, environment: Environment];
 
-const FOLDER = 'C:\\Users\\dev\\shims';
-const SHIM = `${FOLDER}\\claude.cmd`;
+export const FOLDER = 'C:\\Users\\dev\\shims';
+export const SHIM = `${FOLDER}\\claude.cmd`;
 const INNER = `${FOLDER}\\node_modules\\.bin\\claude.cmd`;
 const EXE = 'C:\\tools\\claude\\claude.exe';
 const JS = 'D:\\apps\\claude\\cli.js';
@@ -21,12 +21,12 @@ const onDisk = [
   'C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'C:\\cdtools\\claude.exe', 'C:\\été\\claude.exe', '\\\\server\\share\\claude.exe', '\\\\server\\share\\pwsh.exe', 'C:\\a\\pwsh.exe', 'C:\\b\\pwsh.exe', 'C:\\tools\\bun.exe',
   ...['claude.ps1', 'cli.js', 'cli.cjs', 'Tool.PS1', 'tool.sh', 'tool.py', 'tool', 'bin\\claude.exe', 'bin\\tool.ps1', 'pkg\\cli.js', 'pkg\\bin\\claude.exe', 'pkg\\tool.ps1'].map((name) => `${FOLDER}\\${name}`),
 ];
-const there = (without: string[] = [], extra: string[] = []): Files => Object.fromEntries([...onDisk, ...extra].filter((name) => !without.includes(name)).map((name) => [name, '']));
-const text = (...lines: string[]): string => ['@echo off', ...lines, ''].join('\r\n');
+export const there = (without: string[] = [], extra: string[] = []): Files => Object.fromEntries([...onDisk, ...extra].filter((name) => !without.includes(name)).map((name) => [name, '']));
+export const text = (...lines: string[]): string => ['@echo off', ...lines, ''].join('\r\n');
 const input = (content: string, environment: Environment = {}, files: Files = there()): Input => [SHIM, { ...files, [SHIM]: content }, environment];
 const lines = (...content: string[]): Input => input(text(...content));
 
-const call = (shim: string, files: Files, environment: Environment) => {
+export const call = (shim: string, files: Files, environment: Environment) => {
   const dependencies = {
     readFile: (candidate: string): string => {
       if (files[candidate] === undefined) throw new Error('ENOENT');
@@ -101,6 +101,8 @@ const innerPs1 = made.pnpmPs1CmdShim('..\\..\\bin\\tool.ps1');
 const toInner = made.npmDirectCmdShim('node_modules\\.bin\\claude.cmd');
 const hops = (count: number): Files => Object.fromEntries(Array.from({ length: count }, (_, hop) => [hop === 0 ? SHIM : `${FOLDER}\\next${hop}.cmd`, hop === count - 1 ? made.npmCmdShim('cli.js') : made.npmDirectCmdShim(`next${hop + 1}.cmd`)]));
 
+/** Started since 0.74.0, so its answer is recorded in `fixtures/newer`. */
+export const scriptWithoutExtension = made.npmCmdShim('tool');
 const sibling = there([], [`${FOLDER}\\pwsh.exe`, `${FOLDER}\\node.exe`]);
 const shimTexts = [
   ...['cli.js', 'bin\\claude.exe', 'bin\\tool.ps1', 'tool', 'tool.sh', 'tool.py', 'gone.js', 'cli.cjs', '\\\\', 'cli.js'].map((target) => made.npmCmdShim(target)),
@@ -131,7 +133,7 @@ const mixed = (count: number): Input[] => {
 const inherited = { Path: 'C:\\Windows', INHERITED: 'old', PATHEXT: '.COM;.EXE', SYSTEMROOT: 'C:\\Windows' };
 
 /** Without the files no shim of the case names, which are never looked for. */
-const small = ([shim, files, environment]: Input): Input => {
+export const small = ([shim, files, environment]: Input): Input => {
   const contents = Object.values(files).join('\n').toLowerCase();
   const isNamed = ([name, content]: [string, string]): boolean => content !== '' || /\\(?:node|pwsh)\.exe$/.test(name) || contents.includes(name.toLowerCase().split('\\').at(-1) ?? '');
   return [shim, Object.fromEntries(Object.entries(files).filter(isNamed)), environment];
@@ -151,7 +153,7 @@ export const recordings = {
       input(made.powerShellTrampolineCmdShim('@"%~dp0pwsh.exe" -NoProfile -File', 'claude.ps1'), {}, sibling),
       ...ps1Shims.flatMap((content) => [there(), sibling].map((files) => input(text(...content), {}, files))),
       ...launchers.map((content) => lines(...content)), input(Array.from({ length: 3 }, () => 'rem x').join('\n')),
-      ...shimTexts.flatMap((content) => [there(), sibling].map((files) => input(content, {}, files))),
+      ...shimTexts.filter((content) => content !== scriptWithoutExtension).flatMap((content) => [there(), sibling].map((files) => input(content, {}, files))),
       chain(toInner, innerJs), chain(made.pnpmCmdShim('node_modules\\.bin\\claude.cmd', { nodeScript: false }), innerJs), chain(toInner, innerJs, {}, [`${FOLDER}\\node_modules\\.bin\\node.exe`]), chain(toInner.replace('@ECHO off', '@ECHO off\r\nSET FOO='), innerJs), chain(toInner, made.npmCmdShim('..\\..\\bin\\claude.exe')),
       chain(made.pnpmCmdShim('node_modules\\.bin\\claude.cmd', { nodeScript: false, nodePath: NODE_PATH }), innerJs), chain(made.pnpmCmdShim('node_modules\\.bin\\claude.cmd', { nodeScript: false, nodePath: NODE_PATH }), made.npmCmdShim('..\\..\\bin\\claude.exe')), chain(made.pnpmCmdShim('node_modules\\.bin\\claude.cmd', { nodeScript: false, nodePath: NODE_PATH }), innerPs1),
       chain(toInner, innerPs1), chain(toInner, innerPs1, {}, [`${FOLDER}\\node_modules\\.bin\\pwsh.exe`]), chain(text('set URL=https://proxy.invalid', '"%~dp0node_modules\\.bin\\claude.cmd" %*'), innerPs1), chain(text('set /p URL=Endpoint: ', '"%~dp0node_modules\\.bin\\claude.cmd" %*'), innerPs1),

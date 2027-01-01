@@ -15,12 +15,16 @@ use kangentic_shared_domain::js::{trim, trim_start};
 
 pub(super) static FULLY_QUALIFIED_WINDOWS_PATH: LazyLock<JsRegex> =
     LazyLock::new(|| JsRegex::new(r"^(?:[a-z]:[\\/]|[\\/]{2})", "i"));
-static VARIABLE_ROOT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^%(~?\w+)%", ""));
+/// A word rooted at a variable, whose name may be any that cmd allows, such as `ProgramFiles(x86)`.
+static VARIABLE_ROOT: LazyLock<JsRegex> =
+    LazyLock::new(|| JsRegex::new(r"^%([^\s%~*\d][^%]*)%", ""));
 
-/// A line that starts a program by its full path.
+/// A line that starts a program by its full path, or by one under a variable.
 #[derive(Debug, Clone)]
-pub(super) struct AbsoluteProgramLine {
-    pub target: String,
+pub(super) struct WrapperProgramLine {
+    pub shape: BatchShimShape,
+    /// The last quoted word before `%*`, with its variables as the line writes them.
+    pub written_target: String,
     pub command_words: Vec<String>,
     pub text_after_arguments: bool,
     /// Every program line has the same command.
@@ -28,13 +32,19 @@ pub(super) struct AbsoluteProgramLine {
     pub nothing_else_runs: bool,
 }
 
+/// `isUnderVariable(writtenPath)`: rooted at a variable other than the shim's own folder.
+fn is_under_variable(written_path: &str) -> bool {
+    VARIABLE_ROOT
+        .group(written_path, 1)
+        .is_some_and(|variable| variable.to_lowercase() != "dp0")
+}
+
 /// `programLineOf(content)`
-pub(super) fn program_line_of(content: &str) -> (BatchShimShape, Option<AbsoluteProgramLine>) {
+pub(super) fn program_line_of(content: &str) -> (BatchShimShape, Option<WrapperProgramLine>) {
     static CALL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^call$", "i"));
     static SET: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^set$", "i"));
     static SHIM_FOLDER_REFERENCE: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(SHIM_FOLDER_ROOT, "i"));
-    static SHIM_FOLDER_NAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^~?dp0$", "i"));
 
     let lines: Vec<String> = batch_lines_of(content)
         .iter()
@@ -47,7 +57,11 @@ pub(super) fn program_line_of(content: &str) -> (BatchShimShape, Option<Absolute
     let command_words = last_command_words(program_line.command);
     let first_word = command_words.first().copied().unwrap_or_default();
     let program_word = unquoted(first_word.strip_prefix('@').unwrap_or(first_word));
-    if CALL.is_match(program_word) || is_windows_batch_shim(program_word) {
+    // A batch file under a variable, alone on its line, can be read in turn.
+    let runs_variable_target =
+        command_words.len() == 1 && first_word.starts_with('"') && is_under_variable(program_word);
+    if CALL.is_match(program_word) || (is_windows_batch_shim(program_word) && !runs_variable_target)
+    {
         return (BatchShimShape::CallsBatch, None);
     }
     if SET.is_match(program_word) {
@@ -64,28 +78,28 @@ pub(super) fn program_line_of(content: &str) -> (BatchShimShape, Option<Absolute
         };
         return (shape, None);
     };
-    let target = unquoted(quoted_word);
-    if FULLY_QUALIFIED_WINDOWS_PATH.is_match(target) {
-        let absolute = AbsoluteProgramLine {
-            target: target.to_owned(),
-            command_words: command_words
-                .iter()
-                .map(|word| (*word).to_owned())
-                .collect(),
-            text_after_arguments: !trim(program_line.around_arguments().1).is_empty(),
-            single_start: program_lines
-                .iter()
-                .all(|other| other.command == program_line.command),
-            nothing_else_runs: nothing_else_runs_beside(&lines, program_line),
-        };
-        return (BatchShimShape::AbsolutePath, Some(absolute));
-    }
-    match VARIABLE_ROOT.group(target, 1) {
-        Some(variable) if !SHIM_FOLDER_NAME.is_match(variable) => {
-            (BatchShimShape::EnvVarPath, None)
-        }
-        _ => (BatchShimShape::Other, None),
-    }
+    let written_target = unquoted(quoted_word);
+    let shape = if FULLY_QUALIFIED_WINDOWS_PATH.is_match(written_target) {
+        BatchShimShape::AbsolutePath
+    } else if is_under_variable(written_target) {
+        BatchShimShape::EnvVarPath
+    } else {
+        return (BatchShimShape::Other, None);
+    };
+    let wrapper = WrapperProgramLine {
+        shape,
+        written_target: written_target.to_owned(),
+        command_words: command_words
+            .iter()
+            .map(|word| (*word).to_owned())
+            .collect(),
+        text_after_arguments: !trim(program_line.around_arguments().1).is_empty(),
+        single_start: program_lines
+            .iter()
+            .all(|other| other.command == program_line.command),
+        nothing_else_runs: nothing_else_runs_beside(&lines, program_line),
+    };
+    (shape, Some(wrapper))
 }
 
 /// `LINE_RUNS_NOTHING`

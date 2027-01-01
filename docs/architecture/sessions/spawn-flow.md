@@ -282,7 +282,9 @@ blocks its `.ps1` or the sibling is missing. So:
    starts what the last one starts (Sentry DESKTOP-3Y). A shim whose target is a `.ps1` starts the
    PowerShell the shim names, with the shim's own flags, when its text names one such start and no
    shim of the chain sets `NODE_PATH` or a variable of its own that cannot be carried. Any other
-   `.ps1` shim is still refused (the same issue again, on 0.60.0). A variable the chain sets for
+   `.ps1` shim is still refused (the same issue again, on 0.60.0). A shim whose target has no
+   extension starts node when the shim's own line hands it to node, and is refused for any other
+   program (the same issue again, on 0.75.0). A variable the chain sets for
    what it starts is carried: the launch returns it (`TypedLaunch::environment`), and
    `perform_spawn` puts it on the PTY's environment after the adapter's and before the task tag and
    `build_spawn_env`, which keeps a `CLAUDE_CODE_*` it names (the same issue again, on 0.66.0; what
@@ -290,10 +292,11 @@ blocks its `.ps1` or the sibling is missing. So:
    is carried as an unset (`TypedLaunch::unset`), and `perform_spawn` takes that name off the PTY's
    environment (the same issue again, on 0.72.0). Emptying `PATH`, `SystemRoot`, `ComSpec` or
    `windir` refuses the start instead (`empty_value`), and `KANGENTIC_TASK_ID` and
-   `KANGENTIC_EVENTS_PATH` are never removed. A wrapper that quotes its target in full (scoop's, or
-   a hand-written `"C:\tools\claude\claude.exe" %*`) starts that `.exe`, Node script or `.ps1` when
-   its line says exactly what it starts, and is refused otherwise (the same issue again, on 0.65.0;
-   see [Shells and paths](../../platforms/shells-and-paths.md)). The shim refusal is reported,
+   `KANGENTIC_EVENTS_PATH` are never removed. A wrapper that quotes its target in full, or under a
+   `%NAME%` (scoop's, a hand-written `"C:\tools\claude\claude.exe" %*`, or
+   `"%LOCALAPPDATA%\Programs\codex\codex.exe" %*`) starts that `.exe`, Node script or `.ps1`, or
+   follows a `.cmd` or `.bat` under a variable, when its line says exactly what it starts, and is
+   refused otherwise (the same issue again, on 0.65.0, and on 0.77.0 for the variable; see [Shells and paths](../../platforms/shells-and-paths.md)). The shim refusal is reported,
    unlike a prompt too long, because a shim the launcher cannot resolve is the launcher's gap; a
    queued promotion reports it too, since no caller does. A prompt too long is never reported, on
    any path: `report_preflight_failure` counts it (and counts nothing once a quit has begun) and
