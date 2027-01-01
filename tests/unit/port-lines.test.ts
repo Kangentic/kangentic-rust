@@ -237,7 +237,7 @@ describe('what is left open', () => {
     // The longer way broke the line.
     expect(changed(['    crate::push(row, 1);'], ['    crate::git::push(', '        row,', '        1,', '    );'])).toEqual(new Set());
     // Another type, another module of somebody else and another call are changes.
-    for (const [gone, come] of [['Row::new()', 'Task::new()'], ['fs::read(a)', 'net::read(a)'], ['crate::push(a)', 'crate::git::pull(a)']]) expect(changed([gone], [come]), come).toEqual(new Set([3]));
+    for (const [gone, come] of [['Row::new()', 'Task::new()'], ['fs::read(a)', 'net::read(a)'], ['crate::push(a)', 'crate::git::pull(a)'], ['say("Open task")', 'say("Opentask")']]) expect(changed([gone], [come]), come).toEqual(new Set([3]));
   });
 
   it('takes lines for old that came from another file, and not one that is there by chance', () => {
@@ -246,6 +246,8 @@ describe('what is left open', () => {
     const moved = ['fn new() {', ...block.map((line) => `    ${line.replace('super', 'crate::rows')}`), '    more();'];
     expect(changedLines(diff(moved)).get(file)).toEqual(new Set([10, 17]));
     expect(changedLines(diff(['    return None;', '}'])).get(file)).toEqual(new Set([10, 11]));
+    // It went away once, so a second copy is new.
+    expect(changedLines(diff([...block, 'between();', ...block])).get(file)).toEqual(new Set([16, 17, 18, 19, 20, 21, 22]));
   });
 
   it('reads a removed line that looks like the head of a file as a line', () => {

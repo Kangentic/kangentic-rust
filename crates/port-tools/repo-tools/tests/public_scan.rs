@@ -89,6 +89,8 @@ mod what_a_line_may_not_show {
             "/home/pat/code",
             &[Kind::Home],
         );
+        // A tool for tests, and no test.
+        at("scripts/port-page/test.ts", "/home/pat/code", &[Kind::Home]);
         at(
             "crates/app/fixtures/paths.json",
             "/home/Casey/code",

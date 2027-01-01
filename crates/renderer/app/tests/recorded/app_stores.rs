@@ -214,7 +214,7 @@ impl MainWindowOutside for Around {
 }
 
 /// `agentWaitKind`, which another crate ports.
-fn wait_kind(
+pub fn wait_kind(
     state: Option<ActivityState>,
     reason: Option<&ActivityReason>,
 ) -> Option<AgentWaitKind> {

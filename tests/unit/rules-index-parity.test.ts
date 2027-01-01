@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CLAUDE_CODE_ONLY_RULES } from '../../scripts/cursor-rules.js';
@@ -268,14 +269,20 @@ describe('rules index parity: always-on rules and path-scoped rules agree with t
 
   // A folder that moved leaves the entry behind, and the rule then never loads for it.
   it('every entry of paths: below crates/ matches a file', () => {
-    const files = fs.readdirSync(path.join(REPO_ROOT, 'crates'), { recursive: true, encoding: 'utf8' })
-      .map((file) => 'crates/' + file.replaceAll(path.sep, '/'));
+    // Git knows them at once. Reading every folder took 3 of the 5 seconds a test has.
+    const listing = ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'crates'];
+    const files = execFileSync('git', listing, { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0');
     const entries = [...ruleFilePathByBasename].flatMap(([basename, file]) => {
       const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(file, 'utf8'))?.[1] ?? '';
       return [...head.matchAll(/^\s*- "(crates\/.*)"\r?$/gm)].map((match) => ({ basename, glob: match[1] }));
     });
     expect(entries.length).toBeGreaterThan(50);
-    const matchesNothing = entries.filter(({ glob }) => !files.some((file) => path.posix.matchesGlob(file, glob)));
+    // Node reads the glob anew for each file, so only the files that begin like it are asked.
+    const isMatched = (glob: string): boolean => {
+      const plainStart = glob.split(/[*?{[]/)[0];
+      return files.some((file) => file.startsWith(plainStart) && path.posix.matchesGlob(file, glob));
+    };
+    const matchesNothing = entries.filter(({ glob }) => !isMatched(glob));
     expect(matchesNothing.map(({ basename, glob }) => `${basename}: ${glob}`)).toEqual([]);
   });
 });

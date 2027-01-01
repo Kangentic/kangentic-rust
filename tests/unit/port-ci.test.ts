@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -758,8 +758,9 @@ describe('the real window by hand', () => {
   });
 
   it('names only crates that are there, also in what no pull request starts', () => {
-    const folders = fs.readdirSync(path.join(ROOT, 'crates'), { recursive: true, encoding: 'utf8' }).filter((file) => path.basename(file) === 'Cargo.toml');
-    const there = new Set(folders.map((file) => /^name = "(.*)"$/m.exec(read(path.join('crates', file)))?.[1]));
+    const listing = ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'crates/**/Cargo.toml'];
+    const manifests = execFileSync('git', listing, { cwd: ROOT, encoding: 'utf8' }).split('\0').filter((file) => fs.existsSync(path.join(ROOT, file)) && file !== '');
+    const there = new Set(manifests.map((file) => /^name = "(.*)"$/m.exec(read(file))?.[1]));
     const named = workflows.flatMap((text) => [...text.matchAll(/ -p (kangentic-[\w-]+)/g)].map((match) => match[1]));
     expect(named.length).toBeGreaterThan(2);
     expect(named.filter((name) => !there.has(name))).toEqual([]);

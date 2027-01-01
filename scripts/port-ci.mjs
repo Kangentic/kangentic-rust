@@ -434,7 +434,7 @@ function breaks() {
   const said = path.join(ROOT, 'dist', 'port-box', 'results.txt');
   const { passed, missed } = judge(status, fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '');
   annotate(`${name}: ${missed.length} breaks that no test noticed`, missed.join('\n'), { kind: 'notice' });
-  if (!passed) annotate(`${name}: nothing could be broken`, 'The container says why, in the log. When none of many breaks was noticed, it did not compile these files', {});
+  if (!passed) annotate(`${name}: nothing could be broken`, 'The container says why, in the log. When none of many breaks was noticed, it did not compile these files, or no test holds them', {});
   return passed ? 0 : 1;
 }
 

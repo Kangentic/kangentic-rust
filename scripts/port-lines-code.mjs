@@ -262,8 +262,8 @@ export function withoutListed(joined, list) {
 
 /** So many lines in a row that stood elsewhere before are moved. Fewer, such as `return None;`, can be there by chance. */
 const MOVED_LINES = 5;
-/** A line without what a move changes in it: the way to a name, and who may see it. */
-const withoutPlace = (line) => line.replace(/\b(?:crate|super|self|kangentic_\w+)::(?:(?:super|[a-z_][a-z0-9_]*)::)*/g, '').replace(/\bpub(?:\([^)]*\))?\s+/g, '').replace(/\s+/g, '');
+/** A line without what a move changes in it: the way to a name, and who may see it. A space in a text counts. */
+const withoutPlace = (line) => line.replace(/\b(?:crate|super|self|kangentic_\w+)::(?:(?:super|[a-z_][a-z0-9_]*)::)*/g, '').replace(/\bpub(?:\([^)]*\))?\s+/g, '').replace(/('"'|"(?:[^"\\]|\\.)*")|\s+/g, (_, words) => words ?? '');
 /** Lines as one text, because a way that got longer breaks them anew. */
 const asOne = (lines) => lines.map(withoutPlace).join('').replace(/,(?=[)\]}])/g, '');
 const blocksOf = (lines) => {
@@ -299,10 +299,13 @@ export function changedLines(diff) {
       for (let line = part.first; line < part.first + Number(count); line += 1) lines.add(line);
     }
   }
-  const gone = new Set(parts.flatMap((one) => blocksOf(one['-'])).map(({ text }) => text));
+  const isSame = (one) => one['-'].length > 0 && asOne(one['-']) === asOne(one['+']);
+  const gone = new Map();
+  for (const { text } of parts.filter((one) => !isSame(one)).flatMap((one) => blocksOf(one['-']))) gone.set(text, (gone.get(text) ?? 0) + 1);
+  // What went away once came back once. A second copy of it is new.
+  const cameBack = ({ text }) => gone.get(text) > 0 && gone.set(text, gone.get(text) - 1);
   for (const one of parts) {
-    const isSame = one['-'].length > 0 && asOne(one['-']) === asOne(one['+']);
-    const old = isSame ? [{ first: 0, last: one['+'].length - 1 }] : blocksOf(one['+']).filter(({ text }) => gone.has(text));
+    const old = isSame(one) ? [{ first: 0, last: one['+'].length - 1 }] : blocksOf(one['+']).filter(cameBack);
     for (const { first, last } of old) for (let index = first; index <= last; index += 1) one.lines.delete(one.first + index);
   }
   return files;

@@ -38,6 +38,13 @@ pub fn place(card: &Card) -> usize {
     expect(rest).toEqual([['first(card,2)', -1], ['first(card,3)', 1]]);
   });
 
+  it('shows another type in front of a name, and a space in a text', () => {
+    for (const [old, now] of [['crate::Card::default()', 'crate::Lane::default()'], ['"Open task"', '"Opentask"']]) {
+      expect(compare([`fn a() { ${old}; }`], [`fn a() { ${now}; }`]), now).toMatchObject({ onlyBefore: 1, onlyAfter: 1 });
+    }
+    expect(compare(['fn a() { crate::cards::Card::default("a b", 1); }'], ['fn a() {\n    super::Card::default(\n        "a b", 1);\n}']).rest).toEqual([]);
+  });
+
   it('shows a test that got lost', () => {
     const found = compare([BEFORE], [BEFORE.slice(0, BEFORE.indexOf('#[test]'))]);
     expect(found).toMatchObject({ testsBefore: 1, testsAfter: 0, onlyAfter: 0 });
