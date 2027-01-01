@@ -236,6 +236,29 @@ mod tests {
         );
     }
 
+    /// 501 is one more than the height the board starts with, and no pixel asked for it.
+    #[test]
+    fn keeps_the_height_of_a_board_that_was_never_asked() {
+        let before = [load(0), height_of(0, 700), load(1), height_of(1, 501)];
+        assert_eq!(
+            after_each_from("", &json!({ "version": 1 }), &before, &[wait(400)]),
+            [stands("501px", "laid-out")]
+        );
+    }
+
+    #[test]
+    fn takes_a_pixel_that_a_board_grows_by_after_its_answer() {
+        let steps = [wait(200), height_of(1, 500), height_of(1, 501)];
+        assert_eq!(
+            after_each("", &steps),
+            [
+                stands("501px", "loading"),
+                stands("500px", "laid-out"),
+                stands("501px", "laid-out"),
+            ]
+        );
+    }
+
     #[test]
     fn keeps_asking_while_another_board_changes_its_height() {
         let (heights, _) = &after_each("", &[wait(200), height_of(0, 950)])[1];
