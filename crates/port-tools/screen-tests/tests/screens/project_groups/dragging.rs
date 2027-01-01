@@ -158,6 +158,40 @@ impl Groups {
         x
     }
 
+    /// The groups the panel shows, from the top.
+    #[track_caller]
+    fn expect_groups(&self, names: &[&str]) {
+        let shown = self.page.locator(r#"[data-testid^="project-group-"]"#);
+        poll(|| shown.all_text_contents()).to_be(names);
+    }
+
+    fn header(&self, group: &str) -> Locator {
+        self.page.get_by_test_id(&format!("project-group-{group}"))
+    }
+
+    /// A group's header and its rows, which move together.
+    fn group(&self, group: &str) -> Locator {
+        self.page.get_by_test_id(&format!("group-block-{group}"))
+    }
+
+    /// Picks up a group at its header, and goes to this height with it.
+    #[track_caller]
+    fn drag_group(&self, group: &str, y: f64) {
+        let (x, from) = self.header(group).bounding_box().middle();
+        self.page.mouse_move(x, from);
+        self.page.mouse_down();
+        self.page.mouse_move_in(x, from + 10.0, 3);
+        expect(&self.group(group)).to_have_css("opacity", "0.4");
+        self.page.mouse_move_in(x, y, 12);
+    }
+
+    /// The lower edge of a row.
+    #[track_caller]
+    fn below(&self, name: &str) -> f64 {
+        let area = self.row(name).bounding_box();
+        area.y + area.height
+    }
+
     #[track_caller]
     fn drop(&self) {
         self.page.mouse_up();
@@ -338,4 +372,89 @@ pub fn within_a_group() {
 
     groups.expect_listed(group_a, &["Beta", "Alpha"]);
     poll(|| groups.writes()).to_be(json!({ "reorder": 1, "setGroup": 0 }));
+}
+
+pub fn a_whole_group() {
+    let groups = Groups::open();
+    let Seed {
+        group_a, group_b, ..
+    } = &groups.seed;
+    groups.expect_groups(&["GroupA", "GroupB"]);
+    let before = groups.stored();
+    groups.count_writes();
+
+    groups.drag_group(group_a, groups.below("Delta"));
+    // The other one makes room with all its rows.
+    expect(&groups.group(group_b))
+        .not()
+        .to_have_css("transform", "none");
+    expect(&groups.page.get_by_test_id("sidebar-drag-ghost")).to_have_text("GroupA");
+    expect(&groups.slot()).to_have_count(0);
+    groups.drop();
+
+    groups.expect_groups(&["GroupB", "GroupA"]);
+    // It did not fold, and its projects came along.
+    groups.expect_listed(group_a, &["Alpha", "Beta"]);
+    groups.expect_listed(group_b, &["Gamma", "Delta"]);
+    assert_eq!(groups.stored(), before);
+    assert_eq!(groups.writes(), json!({ "reorder": 0, "setGroup": 0 }));
+
+    // And up again, over the project without a group, which is no place for one.
+    groups.drag_group(group_a, groups.row("Epsilon").bounding_box().y + 5.0);
+    groups.drop();
+    groups.expect_groups(&["GroupA", "GroupB"]);
+    groups.expect_listed(UNGROUPED, &["Epsilon"]);
+}
+
+pub fn a_group_under_a_search() {
+    let groups = Groups::open();
+    groups.page.evaluate(
+        "() => window.__zustandStores.project.getState().createGroup({ name: 'GroupC' })",
+    );
+    groups.expect_groups(&["GroupA", "GroupB", "GroupC"]);
+    let search = groups.page.get_by_test_id("project-sidebar-search");
+    search.fill("ta");
+    groups.expect_groups(&["GroupA", "GroupB"]);
+
+    groups.drag_group(&groups.seed.group_a, groups.below("Delta"));
+    groups.drop();
+    groups.expect_groups(&["GroupB", "GroupA"]);
+    search.press("Escape");
+    groups.expect_groups(&["GroupB", "GroupA", "GroupC"]);
+}
+
+pub fn to_the_top_of_the_list() {
+    let groups = Groups::open();
+    let Seed {
+        group_a,
+        group_b,
+        ids,
+    } = &groups.seed;
+    groups.page.evaluate_with(
+        "([project, group]) => window.__zustandStores.project.getState().setProjectGroup(project, group)",
+        [&ids["Epsilon"], group_b],
+    );
+    let ungrouped = groups
+        .page
+        .locator(&format!(r#"[data-sidebar-group-list="{UNGROUPED}"]"#));
+    expect(&ungrouped).to_have_count(0);
+    let header = groups.header(group_a).bounding_box();
+
+    // The header of its own group is the one in the way, the harder of the two cases.
+    let x = groups.pick_up("Alpha");
+    groups.drag_over(x, header, 0.25, 12);
+    expect(&groups.slot()).to_have_count(1);
+    let away = (groups.slot().bounding_box().y - header.y).abs();
+    assert!(away < 3.0, "the slot opens {away} from the first header");
+    // Back on the rows it closes.
+    groups.drag_over(x, groups.row("Beta").bounding_box(), 0.5, 8);
+    expect(&groups.slot()).to_have_count(0);
+    groups.page.mouse_move_in(x, header.y - 10.0, 12);
+    expect(&groups.slot()).to_have_count(1);
+    groups.drop();
+
+    groups.expect_listed(UNGROUPED, &["Alpha"]);
+    groups.expect_listed(group_a, &["Beta"]);
+    expect(&groups.slot()).to_have_count(0);
+    assert_eq!(group_of(&groups.stored(), "Alpha"), None);
 }

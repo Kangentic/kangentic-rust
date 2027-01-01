@@ -13,6 +13,9 @@ use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_background_menu::Sid
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_counts::{
     AgentCounts, count_running_agents, paused_count_fits, roll_up_command_terminals,
 };
+use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_drag_ghost::{
+    GroupDragGhost, ProjectDragGhost,
+};
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_menu::MenuPoint;
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_name_dialog::SidebarNameDialog;
 use kangentic_ui_stores::{Shared, start};
@@ -111,6 +114,21 @@ fn Part() -> Element {
                         onmenu: |_| {},
                         oncancelrename: |()| {},
                         onopencommandterminals: |_| {},
+                        handle: Vec::new(),
+                    }
+                },
+                "projectGhost" => rsx! {
+                    ProjectDragGhost {
+                        project: row(&props["project"]),
+                        is_active: is("isActive"),
+                        is_grouped: is("isGrouped"),
+                    }
+                },
+                "groupGhost" => rsx! {
+                    GroupDragGhost {
+                        group: row(&props["group"]),
+                        projects: rows(&props, "projects"),
+                        is_expanded: is("isExpanded"),
                     }
                 },
                 other => rsx! { "There is no {other}" },

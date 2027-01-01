@@ -17,7 +17,8 @@ use super::sidebar_row_counts::{RowTerminals, SidebarRowCounts};
 
 pub const GROUP_NAME_CLASS: &str = "text-xs font-semibold uppercase tracking-wider";
 
-/// The row over a group's projects. A click opens or closes the group, and a project can be dropped on it.
+/// The row over a group's projects. A click opens or closes the group, a project can be dropped on it, and dragging it moves
+/// the group.
 #[component]
 pub fn GroupHeader(
     group: Shared<ProjectGroup>,
@@ -35,8 +36,14 @@ pub fn GroupHeader(
     onmenu: EventHandler<(MouseEvent, String)>,
     oncancelrename: EventHandler<()>,
     onopencommandterminals: EventHandler<String>,
+    /// What starts a drag of the whole group.
+    handle: Vec<Attribute>,
 ) -> Element {
     let item = use_drag_item(DragItemOptions::target(group_header_id(&group.id)));
+    let mut dragging = item.node();
+    dragging.extend(handle);
+    // Dioxus compares the attributes of two renders in the order of their names.
+    dragging.sort_by_key(|attribute| attribute.name);
     let border = if is_first_row { "border-t-0" } else { "" };
     let look = if item.is_over() {
         "bg-accent/10 ring-1 ring-inset ring-accent/50"
@@ -61,7 +68,7 @@ pub fn GroupHeader(
             oncontextmenu: move |event| onmenu.call((event, pressed.clone())),
             "data-testid": "project-group-{group_id}",
             class: "sidebar-group-row group flex items-center gap-1.5 pl-[5px] pr-3 py-2 cursor-pointer transition-colors {border} {look}",
-            ..item.node(),
+            ..dragging,
             span { class: "-mr-0.5 flex-shrink-0 p-0.5 text-fg-muted",
                 Icon { icon: chevron, size: 14.0 }
             }

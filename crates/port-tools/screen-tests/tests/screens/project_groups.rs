@@ -83,6 +83,18 @@ pub const FILE: File = File::free(&[
         menu_escape,
     ),
     (
+        "Drag and drop > a group dragged by its header takes its projects along and does not fold",
+        dragging::a_whole_group,
+    ),
+    (
+        "Drag and drop > a group dragged under a search keeps the groups the search hides",
+        dragging::a_group_under_a_search,
+    ),
+    (
+        "Drag and drop > with every project in a group, one dragged to the top of the list leaves its group",
+        dragging::to_the_top_of_the_list,
+    ),
+    (
         "Drag and drop > a project from the group below lands last in the group above",
         dragging::up_into_a_group,
     ),

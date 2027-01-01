@@ -11,6 +11,7 @@ pub mod sidebar_activity_counts;
 pub mod sidebar_background_menu;
 pub mod sidebar_command_terminal_indicator;
 pub mod sidebar_counts;
+pub mod sidebar_drag_ghost;
 pub mod sidebar_drop;
 pub mod sidebar_drop_slot;
 pub mod sidebar_footer_actions;
@@ -23,6 +24,7 @@ pub mod sidebar_rename_input;
 pub mod sidebar_row;
 pub mod sidebar_row_counts;
 pub mod sidebar_row_menu_button;
+pub mod ungrouped_drop_spot;
 pub mod use_sidebar_drag_drop;
 
 use std::rc::Rc;
@@ -60,7 +62,8 @@ use self::group_context_menu::GroupContextMenu;
 use self::project_context_menu::ProjectContextMenu;
 use self::project_list_item::ProjectListItem;
 use self::sidebar_background_menu::SidebarBackgroundMenu;
-use self::sidebar_drop::{DropSide, UNGROUPED_CONTAINER};
+use self::sidebar_drag_ghost::{GroupDragGhost, ProjectDragGhost};
+use self::sidebar_drop::{DropSide, UNGROUPED_CONTAINER, group_block_id, group_id_of_block};
 use self::sidebar_drop_slot::SidebarDropSlot;
 use self::sidebar_footer_actions::SidebarFooterActions;
 use self::sidebar_group_block::SidebarGroupBlock;
@@ -68,7 +71,8 @@ use self::sidebar_menu::MenuPoint;
 use self::sidebar_name_dialog::SidebarNameDialog;
 use self::sidebar_project_order::{MoveStep, move_project_by_step, sibling_projects};
 use self::sidebar_row::SIDEBAR_ROW_LIST_CLASS;
-use self::use_sidebar_drag_drop::{SidebarGrouping, use_sidebar_drag_drop};
+use self::ungrouped_drop_spot::UngroupedDropSpot;
+use self::use_sidebar_drag_drop::{SidebarDropPreview, SidebarGrouping, use_sidebar_drag_drop};
 use crate::rich_text::with_strong;
 use crate::toasts::WindowToasts;
 use kangentic_ui_hooks::projects::sidebar_app::{SidebarApp, use_sidebar_app};
@@ -170,12 +174,13 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
     let search_field = use_element_ref();
 
     let drag = {
-        let (reorders, sets_group) = (app.clone(), app.clone());
+        let (reorders, sets_group, reorders_groups) = (app.clone(), app.clone(), app.clone());
         use_sidebar_drag_drop(
             &projects,
             &groups,
             move |ids| drop(reorders.projects.reorder_projects(ids)),
             move |id, group_id| drop(sets_group.projects.set_project_group(id, group_id)),
+            move |ids| drop(reorders_groups.projects.reorder_groups(ids)),
         )
     };
 
@@ -330,26 +335,26 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
         use_callback(move |id: String| drop(app.projects.toggle_group_collapsed(&id)))
     };
 
-    let rows_of = |container: &str,
-                   container_projects: &[Shared<Project>],
-                   is_grouped: bool|
-     -> Element {
-        let slot = drag
-            .drop_preview
-            .as_ref()
-            .filter(|slot| slot.container == container);
-        let slot_name = slot
-            .and_then(|slot| {
-                projects
-                    .iter()
-                    .find(|project| project.id == slot.project_id)
-            })
-            .map(|project| project.name.clone());
+    // The empty row, where `is_here` says it is in this list.
+    let slot_in = |container: &str, is_here: &dyn Fn(&SidebarDropPreview) -> bool| {
+        let slot = drag.drop_preview.as_ref()?;
+        let slot = Some(slot).filter(|slot| slot.container == container && is_here(slot))?;
+        let held = projects
+            .iter()
+            .find(|project| project.id == slot.project_id)?;
+        Some(rsx! {
+            SidebarDropSlot {
+                project_name: held.name.clone(),
+                height_px: slot.height_px,
+                is_grouped: container != UNGROUPED_CONTAINER,
+            }
+        })
+    };
+    let rows_of = |container: &str, container_projects: &[Shared<Project>]| -> Element {
+        let is_grouped = container != UNGROUPED_CONTAINER;
         let slot_row = |project: &Project, side: DropSide| {
-            let slot = slot.filter(|slot| slot.anchor_id == project.id && slot.side == side)?;
-            let project_name = slot_name.clone()?;
-            Some(rsx! {
-                SidebarDropSlot { project_name, height_px: slot.height_px, is_grouped }
+            slot_in(container, &|slot| {
+                slot.anchor_id == project.id && slot.side == side
             })
         };
         let items: Vec<DragId> = container_projects
@@ -388,15 +393,19 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             .cloned()
             .unwrap_or_default()
     };
-    let shown_groups = shown
+    let shown_groups: Vec<&Shared<ProjectGroup>> = shown
         .sorted_groups
         .iter()
-        .filter(|group| !is_searching || shown.grouped_projects.contains_key(&group.id));
-    let group_rows = shown_groups.enumerate().map(|(index, group)| {
+        .filter(|group| !is_searching || shown.grouped_projects.contains_key(&group.id))
+        .collect();
+    let group_blocks: Vec<DragId> = shown_groups
+        .iter()
+        .map(|group| DragId::from(group_block_id(&group.id)))
+        .collect();
+    let group_rows = shown_groups.into_iter().enumerate().map(|(index, group)| {
         let projects = group_projects(group);
         let is_expanded = is_searching || !group.is_collapsed;
-        let rows =
-            (is_expanded && !projects.is_empty()).then(|| rows_of(&group.id, &projects, true));
+        let rows = (is_expanded && !projects.is_empty()).then(|| rows_of(&group.id, &projects));
         rsx! {
             SidebarGroupBlock {
                 key: "{group.id}",
@@ -470,23 +479,35 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             }
         })
     });
-    let held_project = {
-        let (projects, current_id) = (projects.clone(), current_id.clone());
+    let held = {
+        let (projects, current_id, shown) = (projects.clone(), current_id.clone(), shown.clone());
+        let ungrouped = drag.grouping.ungrouped_projects.clone();
         use_callback(move |id: DragId| {
+            if let Some(group_id) = group_id_of_block(&id) {
+                let Some(group) = shown
+                    .sorted_groups
+                    .iter()
+                    .find(|group| group.id == group_id)
+                else {
+                    return VNode::empty();
+                };
+                let projects = shown.grouped_projects.get(group_id).cloned();
+                return rsx! {
+                    GroupDragGhost {
+                        group: group.clone(),
+                        projects: projects.unwrap_or_default(),
+                        is_expanded: is_searching || !group.is_collapsed,
+                    }
+                };
+            }
             let Some(project) = projects.iter().find(|project| *project.id == *id) else {
                 return VNode::empty();
             };
-            let look = if current_id.as_ref() == Some(&project.id) {
-                "border-accent text-fg"
-            } else {
-                "border-edge text-fg-muted"
-            };
             rsx! {
-                div { class: "bg-surface-raised border rounded px-3 py-1.5 text-sm shadow-lg opacity-90 {look}",
-                    div { class: "flex items-center gap-2 min-w-0",
-                        span { class: "flex-shrink-0 w-1.5 h-1.5 rounded-full bg-fg-faint" }
-                        span { class: "truncate font-medium", {project.name.clone()} }
-                    }
+                ProjectDragGhost {
+                    project: project.clone(),
+                    is_active: current_id.as_ref() == Some(&project.id),
+                    is_grouped: ungrouped.iter().all(|candidate| candidate.id != project.id),
                 }
             }
         })
@@ -588,11 +609,13 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                     on_over: drag.on_move,
                     on_end: drag.on_end,
                     on_cancel: move |_| drag.on_cancel.call(()),
-                    if !shown.ungrouped_projects.is_empty() {
-                        {rows_of(UNGROUPED_CONTAINER, &shown.ungrouped_projects, false)}
+                    if shown.ungrouped_projects.is_empty() {
+                        UngroupedDropSpot { {slot_in(UNGROUPED_CONTAINER, &|_| true)} }
+                    } else {
+                        {rows_of(UNGROUPED_CONTAINER, &shown.ungrouped_projects)}
                     }
-                    {group_rows}
-                    DragOverlay { content: held_project }
+                    SortableList { items: group_blocks, direction: Direction::Vertical, {group_rows} }
+                    DragOverlay { content: held }
                 }
                 if projects.is_empty() {
                     div { class: "p-6 text-center",
