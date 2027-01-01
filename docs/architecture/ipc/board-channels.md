@@ -120,7 +120,7 @@ sources:
 | `attachment:open` | invoke | Open attachment in the system default application. Resolves to `''` on success or an error string the page surfaces as a toast; races a timeout so the invoke is always answered, and reveals the file in the file manager when no default app handles it |
 
 ## Local artifacts (28 channels)
-A task's local artifacts (#1370), read from and deleted on the machine the project's files live on (the host for an SSH project). An invoke that reads or changes a task's artifacts names the project it was made in as its last argument. Handlers in `crates/main/ipc/task-handlers/src/local_artifacts.rs`; see [Artifact tools](../../integrations/mcp-server/artifact-tools.md).
+A task's local artifacts (#1370), read from and deleted on the machine the project's files live on (the host for an SSH project). An invoke that reads or changes a task's artifacts names the project it was made in as its last argument. `artifacts:still` and `artifacts:copy-picture` have it third, before the version. Handlers in `crates/main/ipc/task-handlers/src/local_artifacts.rs`; see [Artifact tools](../../integrations/mcp-server/artifact-tools.md).
 
 | Channel | Pattern | Purpose |
 |---------|---------|---------|

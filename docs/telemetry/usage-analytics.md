@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Usage analytics
-description: The analytics events Kangentic sends to its own Umami server and their properties (app_launch, settings_snapshot, app_error sources, utility_worker_crashed, gpu_process_gone), how the 32-character clientId and last-run uptime are derived, what is never collected, the KANGENTIC_TELEMETRY switches, and the local sink for checking events.
+description: The analytics events 0.74.0 sends to its own Umami server and their properties (app_launch, settings_snapshot, app_error sources, utility_worker_crashed, gpu_process_gone), how the 32-character clientId and last-run uptime are derived, what is never collected, the KANGENTIC_TELEMETRY switches, and the local sink for checking events.
 tags: [analytics, umami, privacy, events]
 sources:
   - resource: src/main/analytics/analytics.ts
@@ -23,6 +23,9 @@ sources:
   - resource: crates/main/browser/app-window/examples/pane_check/quiet.rs
 ---
 # Usage analytics
+
+**The app in `crates/` sends none of this.** Its core drops every count (`NoUsage` in `crates/main/core/src/diagnostics.rs`). This page says what
+0.74.0 sends.
 
 Kangentic collects usage statistics to understand adoption and improve the product.
 Every product event below goes to Kangentic's own server, which runs [Umami](https://umami.is)
