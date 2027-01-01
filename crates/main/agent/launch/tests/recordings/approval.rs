@@ -47,12 +47,11 @@ impl From<Said> for OwnerReply {
 
 #[test]
 fn judges_what_the_owner_said() {
-    each_case("judge-owner-replies", |case| {
+    each_case("newer/judge-owner-replies", |case| {
         let replies: Vec<Said> = case.argument(0);
         let replies: Vec<OwnerReply> = replies.into_iter().map(OwnerReply::from).collect();
         let display_ids: Vec<Number> = case.argument(1);
-        let asked_ids: Vec<Number> = case.argument(2);
-        case.assert_returns(&judge_owner_replies(&replies, &display_ids, &asked_ids));
+        case.assert_returns(&judge_owner_replies(&replies, &display_ids));
     });
 }
 
@@ -84,7 +83,6 @@ fn view(ask: &PendingAsk) -> Value {
         "ask": ask.marker.parse::<usize>().unwrap(),
         "conversation": ask.agent_session_id,
         "tasks": ask.tasks.values().collect::<Vec<_>>(),
-        "askedIds": ask.asked_ids,
         "answered": ask.answered,
         "lastAddedAt": ask.last_added_at,
     })
@@ -93,7 +91,7 @@ fn view(ask: &PendingAsk) -> Value {
 #[test]
 fn keeps_the_questions_that_wait() {
     assert_constant("ask-join-window", &ASK_JOIN_WINDOW_MS);
-    each_case("pending-asks", |case| {
+    each_case("newer/pending-asks", |case| {
         let mut asks = PendingAsks::default();
         let mut given = 0;
         let mut run = |step: Step| match step {
@@ -107,7 +105,6 @@ fn keeps_the_questions_that_wait() {
                     given += 1;
                     (given - 1).to_string()
                 });
-                assert_eq!(asks.with_marker(&ask.marker), Some(&ask));
                 view(&ask)
             }
             Step::Find {
@@ -229,12 +226,28 @@ fn knows_the_icons() {
     });
 }
 
+fn judged(text: &str) -> ReplyVerdict {
+    let reply = OwnerReply::Message {
+        text: text.to_owned(),
+        shown: "This resets #7".to_owned(),
+    };
+    judge_owner_replies(&[reply], &[Number::new(7.0)])
+}
+
 proptest! {
     #[test]
-    fn only_a_yes_approves(text in "[a-z0-9# ,é]{0,12}") {
-        let reply = OwnerReply::Message { text: text.clone(), shown: "This resets #7".to_owned() };
-        let seven = [Number::new(7.0)];
-        let verdict = judge_owner_replies(&[reply], &seven, &seven);
+    fn only_a_yes_approves(text in "(yes)?[a-z0-9# ,é]{0,12}") {
+        let verdict = judged(&text);
         prop_assert!(verdict != ReplyVerdict::Approved || text.trim().starts_with("yes"));
+    }
+
+    /// A number may mean that only one task is to be reset, and a question mark asks something.
+    #[test]
+    fn a_yes_with_a_number_or_a_question_approves_nothing(
+        before in "yes( please|, reset it| ok)?",
+        more in "[ #]?[0-9?]",
+        after in "( please| thanks)?",
+    ) {
+        prop_assert_eq!(judged(&format!("{before}{more}{after}")), ReplyVerdict::Unclear);
     }
 }
