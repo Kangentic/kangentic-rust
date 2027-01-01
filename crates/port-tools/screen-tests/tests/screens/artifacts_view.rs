@@ -545,6 +545,32 @@ fn intro_once() {
     assert_eq!(seen["computer"], true);
     assert_eq!(seen["project"], Value::Null);
 
+    // A press on the card keeps it, and one on the dim beside it puts it away for good.
+    page.evaluate(
+        "async () => {
+          await window.electronAPI.config.set({ artifactsIntroSeen: false });
+          await window.__zustandStores.config.getState().loadConfig();
+        }",
+    );
+    expect(&page.get_by_test_id("artifacts-intro-dismiss")).to_be_focused();
+    page.locator("#artifacts-intro-title").click();
+    settle_frames(&page, 2);
+    expect_shown(&page, "artifacts-intro-card");
+    let dim = page.get_by_test_id("artifacts-intro").bounding_box();
+    let beside = (dim.x + 8.0, dim.y + dim.height / 2.0);
+    let on_dim = page.evaluate_with(
+        "([x, y]) => document.elementFromPoint(x, y)?.getAttribute('data-testid')",
+        beside,
+    );
+    assert_eq!(on_dim, "artifacts-intro");
+    page.mouse_click(beside.0, beside.1);
+    expect_gone(&page, "artifacts-intro");
+    expect_shown(&page, VIEW);
+    poll(|| {
+        page.evaluate("async () => (await window.electronAPI.config.get()).artifactsIntroSeen")
+    })
+    .to_be(true);
+
     // The card goes also when the file of the settings cannot be written.
     page.evaluate(
         "async () => {
