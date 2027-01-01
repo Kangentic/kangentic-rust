@@ -5,12 +5,16 @@ use kangentic_program::identity::{COMMAND, OLD_APP};
 /// The first lines of the installer's script. The names come from the identity of this build, so the script has none.
 pub fn hooks() -> String {
     format!(
-        "!define COMMAND \"{COMMAND}\"\n!define OLDAPP \"{OLD_APP}\"\n!include \"${{TAURIDIR}}\\installer\\one-click.nsh\"\n"
+        "!define COMMAND \"{COMMAND}\"\n!define OLDAPP \"{OLD_APP}\"\n\
+         !include /CHARSET=UTF8 \"${{TAURIDIR}}\\installer\\one-click.nsh\"\n"
     )
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
+    use kangentic_i18n::Locale;
     use kangentic_program::shipped;
 
     use super::*;
@@ -26,6 +30,67 @@ mod tests {
         }
         assert!(told.contains("one-click.nsh"), "{told}");
         assert!(!script.contains(COMMAND) && !script.contains(OLD_APP));
+    }
+
+    /// The window of an update that runs as the app opens is all that somebody sees until then.
+    #[test]
+    fn an_update_is_named_in_every_language_of_the_app() {
+        let script = include_str!("../../../installer/one-click.nsh");
+        let function = script.split("Function NameTheUpdate").nth(1).unwrap();
+        let function = function.split("FunctionEnd").next().unwrap();
+        let lines: Vec<_> = function.lines().map(str::trim).collect();
+        let mut texts = BTreeSet::new();
+        for locale in Locale::ALL {
+            // As Windows numbers the languages, without the country.
+            let case = match locale {
+                Locale::En => "${CaseElse}",
+                Locale::ZhCn | Locale::ZhTw => "${Case} 4 ;",
+                Locale::Fr => "${Case} 12 ;",
+                Locale::De => "${Case} 7 ;",
+                Locale::It => "${Case} 16 ;",
+                Locale::Es => "${Case} 10 ;",
+                Locale::Ja => "${Case} 17 ;",
+                Locale::Ko => "${Case} 18 ;",
+                Locale::Ru => "${Case} 25 ;",
+                Locale::PtBr => "${Case} 22 ;",
+                Locale::Tr => "${Case} 31 ;",
+                Locale::Pl => "${Case} 21 ;",
+                Locale::Cs => "${Case} 5 ;",
+                Locale::Hu => "${Case} 14 ;",
+            };
+            let place = lines.iter().position(|line| line.starts_with(case));
+            let text = lines[place.unwrap() + 1];
+            assert!(
+                text.starts_with("StrCpy $1 \"") && text.contains("${PRODUCTNAME}"),
+                "{text}"
+            );
+            texts.insert(text);
+        }
+        // Both kinds of Chinese write it alike.
+        assert_eq!(texts.len(), Locale::ALL.len() - 1);
+        // A silent one has no window to say it in.
+        let install = script.split("!macro NSIS_HOOK_PREINSTALL").nth(1).unwrap();
+        assert!(install.contains("${IfNot} ${Silent}\n      Call NameTheUpdate\n    ${EndIf}\n"));
+        // Else the compiler reads the letters in the code page of the builder.
+        assert!(hooks().contains("!include /CHARSET=UTF8 "));
+    }
+
+    /// Nothing else opens the app for somebody who opened it while it was updated after its end.
+    #[test]
+    fn the_app_opens_once_after_an_update_it_was_opened_during() {
+        let script = include_str!("../../../installer/one-click.nsh");
+        let after = script.split("!macro NSIS_HOOK_POSTINSTALL").nth(1).unwrap();
+        let steps = [
+            "Call LetTheBrowserRead",
+            "\"--force-run\"",
+            "${Else}",
+            "\"--updated\"",
+            r#"${FileExists} "$EXEDIR\reopen-after-update""#,
+            r#"Delete "$EXEDIR\reopen-after-update""#,
+            "${ElseIf} $OneClick = 1",
+        ];
+        let places = steps.map(|step| after.find(step).unwrap_or_else(|| panic!("{step}")));
+        assert!(places.is_sorted(), "{places:?}");
     }
 
     /// Without that right the browser starts nothing on some computers. An update makes the folder anew, so nothing may ask

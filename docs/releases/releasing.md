@@ -37,14 +37,14 @@ commands and a certificate that nobody trusts. The accounts themselves first wor
 
 ## Each one
 
-1. Set the version: `node scripts/port-version.mjs 0.75.0`. It has to be higher than the one people have.
+1. Set the version: `node scripts/port-version.mjs 0.78.0`. It has to be higher than the one people have, which is 0.77.0 or newer.
 2. Write `RELEASE_NOTES.md`. The draft, the feeds and the Updates page take it from there.
 3. Land both on `main`. Wait for a whole run of `rust-ci.yml` and one of `rust-nightly.yml` on that commit, or start both by hand.
 4. Build the installers for users with `rust-installers.yml` and try them.
 5. Start the release, before anything else lands on `main`: Actions, Release, Run workflow, with the version.
 6. Look at the draft, install it on each system, and publish it. Until then no app sees it.
 
-An installed 0.74.0 finds it within 15 minutes and updates itself. The way back is in [Rollback](deployment.md#rollback).
+An installed Electron app finds it within 15 minutes and downloads it. 0.77.0 installs it when it is closed or opened the next time, or on Restart to update. 0.74.0 also does so by itself after 15 minutes without a key. The way back is in [Rollback](deployment.md#rollback).
 
 ## What it does
 

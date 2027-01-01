@@ -102,8 +102,9 @@ impl Package {
         let_run(&about.join("postinst")).map_err(failed())?;
         let name = format!("{PRODUCT}_{}_{processor}.deb", self.version);
         let mut pack = plain(Path::new("dpkg-deb"), tree);
-        // Every dpkg reads gzip. What Ubuntu takes by itself, the one of Debian 11 does not.
-        pack.args(["--root-owner-group", "-Zgzip", "-z6", "--build", "."])
+        // Every dpkg reads xz, and so does `tar` on a system without dpkg, where 0.77.0 unpacks a deb itself. What Ubuntu takes
+        // when nobody says, the dpkg of Debian 11 does not read.
+        pack.args(["--root-owner-group", "-Zxz", "--build", "."])
             .arg(folder.join(name));
         finish(pack, "dpkg-deb")
     }
@@ -418,6 +419,10 @@ mod tests {
                 "usr/share/icons/hicolor/512x512/apps/kangentic-port.png",
             ]
         );
+        // 0.77.0 unpacks this package into the home folder when it finds `resources/linux-base.json` beside that link, and would
+        // never let go of its own package. Without the file it asks the package manager to install this one.
+        let of_old_app = places.iter().filter(|place| place.starts_with("opt/"));
+        assert_eq!(of_old_app.collect::<Vec<_>>(), [&old_place()]);
         // The desktop starts what the entry names, and knows the window and its icon by the name of that program.
         let menu = tree.join("usr/share/applications/kangentic-port.desktop");
         let menu = fs::read_to_string(menu).unwrap();

@@ -7,7 +7,8 @@
 ; that the person took away.
 ;
 ; It takes the place of the Electron app too: into the same folder, with the shortcuts of that app, which then lead to
-; this one. Both apps start it for an update with `--updated /S`, and with `--force-run` when the app has to open again.
+; this one. Both apps start it for an update with `--updated /S`, and with `--force-run` when the app has to open again. An
+; update that waited until the app was opened runs without `/S`, and its window is all that the person sees until then.
 ;
 ; `/P` and `/S` stay what Tauri made them. `crates/app/src/tooling/package/windows.rs` defines COMMAND and OLDAPP.
 
@@ -98,6 +99,44 @@ Var OldFolder
     ${Else}
       StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${COMMAND}"
     ${EndIf}
+  FunctionEnd
+
+  ; Tauri's line reads like a first installation. Its script holds English alone, so this asks for the language of Windows, whose
+  ; lowest ten bits name it without the country.
+  Function NameTheUpdate
+    System::Call 'kernel32::GetUserDefaultUILanguage() i .r0'
+    IntOp $0 $0 & 0x3FF
+    ${Select} $0
+      ${Case} 4 ; Chinese
+        StrCpy $1 "正在更新 ${PRODUCTNAME}..."
+      ${Case} 12 ; French
+        StrCpy $1 "Mise à jour de ${PRODUCTNAME}..."
+      ${Case} 7 ; German
+        StrCpy $1 "${PRODUCTNAME} wird aktualisiert..."
+      ${Case} 16 ; Italian
+        StrCpy $1 "Aggiornamento di ${PRODUCTNAME}..."
+      ${Case} 10 ; Spanish
+        StrCpy $1 "Actualizando ${PRODUCTNAME}..."
+      ${Case} 17 ; Japanese
+        StrCpy $1 "${PRODUCTNAME} を更新しています..."
+      ${Case} 18 ; Korean
+        StrCpy $1 "${PRODUCTNAME} 업데이트 중..."
+      ${Case} 25 ; Russian
+        StrCpy $1 "Обновление ${PRODUCTNAME}..."
+      ${Case} 22 ; Portuguese
+        StrCpy $1 "Atualizando o ${PRODUCTNAME}..."
+      ${Case} 31 ; Turkish
+        StrCpy $1 "${PRODUCTNAME} güncelleniyor..."
+      ${Case} 21 ; Polish
+        StrCpy $1 "Aktualizowanie ${PRODUCTNAME}..."
+      ${Case} 5 ; Czech
+        StrCpy $1 "Aktualizace ${PRODUCTNAME}..."
+      ${Case} 14 ; Hungarian
+        StrCpy $1 "A ${PRODUCTNAME} frissítése..."
+      ${CaseElse}
+        StrCpy $1 "Updating ${PRODUCTNAME}..."
+    ${EndSelect}
+    !insertmacro MUI_HEADER_TEXT "$1" ""
   FunctionEnd
 
   ; An app that starts its own update ends by itself. After half a minute nobody waits any longer.
@@ -216,6 +255,9 @@ Var OldFolder
   ${GetOptions} $InstallerArgs "--updated" $0
   ${IfNot} ${Errors}
     StrCpy $UpdateMode 1
+    ${IfNot} ${Silent}
+      Call NameTheUpdate
+    ${EndIf}
     Call WaitForTheApp
   ${ElseIf} $OneClick = 1
     StrCpy $PassiveMode 0
@@ -233,11 +275,20 @@ Var OldFolder
   ${GetOptions} $InstallerArgs "--force-run" $0
   ${IfNot} ${Errors}
     Call RunMainBinary
-  ${ElseIf} $OneClick = 1
-    ; With `/R` Tauri's own part starts the app after this.
-    ${GetOptions} $InstallerArgs "/R" $0
-    ${If} ${Errors}
+  ${Else}
+    ; The app was opened while it was updated after its end. It left this empty file beside the installer and ended, because it
+    ; would have been in the way. Who opens it after this line opens nothing, and the next click opens the new version.
+    ${GetOptions} $InstallerArgs "--updated" $0
+    ${IfNot} ${Errors}
+    ${AndIf} ${FileExists} "$EXEDIR\reopen-after-update"
+      Delete "$EXEDIR\reopen-after-update"
       Call RunMainBinary
+    ${ElseIf} $OneClick = 1
+      ; With `/R` Tauri's own part starts the app after this.
+      ${GetOptions} $InstallerArgs "/R" $0
+      ${If} ${Errors}
+        Call RunMainBinary
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 !macroend
