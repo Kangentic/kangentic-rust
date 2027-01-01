@@ -18,6 +18,11 @@ const RECT_BYTES: i32 = size_of::<Rect>() as i32;
 const QUAD_BYTES: i32 = size_of::<Quad>() as i32;
 /// The corners of a rectangle 1 wide and 1 high, one byte a number.
 const CORNERS: [u8; 8] = [0, 0, 1, 0, 0, 1, 1, 1];
+/// Lets a page ask whether a program is linked without waiting for it.
+const PARALLEL: &str = "KHR_parallel_shader_compile";
+const COMPLETION_STATUS: u32 = 0x91B1;
+/// After so many frames the programs are waited for, whatever the browser says of them.
+const MOST_FRAMES: u32 = 30;
 
 const PLACE: &str = "
 vec4 place(vec2 at) {
@@ -90,7 +95,9 @@ void main() {{
     )
 }
 
-fn build(gl: &Gl, vertex: &str, fragment: &str) -> Result<WebGlProgram, Error> {
+/// Has the browser compile and link a program. Whether that worked is asked later, because the answer waits for
+/// the graphics card.
+fn start(gl: &Gl, vertex: &str, fragment: &str) -> Result<WebGlProgram, Error> {
     let program = gl.create_program().ok_or(Error::Missing("WebGL program"))?;
     for (kind, source) in [(Gl::VERTEX_SHADER, vertex), (Gl::FRAGMENT_SHADER, fragment)] {
         let shader = gl
@@ -103,16 +110,7 @@ fn build(gl: &Gl, vertex: &str, fragment: &str) -> Result<WebGlProgram, Error> {
         gl.delete_shader(Some(&shader));
     }
     gl.link_program(&program);
-    if gl
-        .get_program_parameter(&program, Gl::LINK_STATUS)
-        .as_bool()
-        .unwrap_or(false)
-    {
-        Ok(program)
-    } else {
-        let log = gl.get_program_info_log(&program).unwrap_or_default();
-        Err(Error::Program(log))
-    }
+    Ok(program)
 }
 
 /// Something that is drawn many times at once, from a list of places.
@@ -133,7 +131,7 @@ impl Batch {
         stride: i32,
         parts: &[(i32, u32, bool, i32)],
     ) -> Result<Self, Error> {
-        let program = build(gl, vertex, fragment)?;
+        let program = start(gl, vertex, fragment)?;
         let array = gl
             .create_vertex_array()
             .ok_or(Error::Missing("WebGL vertex array"))?;
@@ -152,12 +150,27 @@ impl Batch {
             gl.vertex_attrib_divisor(index, 1);
         }
         Ok(Self {
-            resolution: gl.get_uniform_location(&program, "u_resolution"),
+            resolution: None,
             program,
             array,
             buffer,
             corners,
         })
+    }
+
+    fn says(&self, gl: &Gl, what: u32) -> bool {
+        let answer = gl.get_program_parameter(&self.program, what);
+        answer.as_bool().unwrap_or(false)
+    }
+
+    /// Waits until the program is linked.
+    fn finish(&mut self, gl: &Gl) -> Result<(), Error> {
+        if !self.says(gl, Gl::LINK_STATUS) {
+            let log = gl.get_program_info_log(&self.program);
+            return Err(Error::Program(log.unwrap_or_default()));
+        }
+        self.resolution = gl.get_uniform_location(&self.program, "u_resolution");
+        Ok(())
     }
 
     fn draw(&self, gl: &Gl, bytes: &[u8], stride: i32) {
@@ -195,12 +208,22 @@ pub struct GlCanvas {
     rects: Batch,
     glyphs: Batch,
     page_size: Option<WebGlUniformLocation>,
+    /// Whether the programs are linked and have their numbers.
+    is_ready: bool,
+    /// Whether the browser can say that a program is linked.
+    can_ask: bool,
+    /// How many frames came before the programs were linked.
+    waited: u32,
+    /// The scene's, in screen pixels.
+    size: (u32, u32),
     copies: Vec<Copy>,
     layout: u64,
     bytes: Vec<u8>,
 }
 
 impl GlCanvas {
+    /// The browser still links the programs when this is back. [`Self::is_ready`] asks for that, and
+    /// [`Self::finish`] waits for it.
     pub fn new(canvas: HtmlCanvasElement) -> Result<Self, Error> {
         let options = WebGlContextAttributes::new();
         options.set_antialias(false);
@@ -209,6 +232,8 @@ impl GlCanvas {
             .get_context_with_context_options("webgl2", &options)?
             .and_then(|context| context.dyn_into().ok())
             .ok_or(Error::Missing("WebGL2"))?;
+        // Before the programs, or the browser does not keep the answer for them.
+        let can_ask = gl.get_extension(PARALLEL).is_ok_and(|one| one.is_some());
         let rects = Batch::new(
             &gl,
             (&rect_vertex(), RECT_FRAGMENT),
@@ -230,14 +255,14 @@ impl GlCanvas {
                 (1, Gl::UNSIGNED_SHORT, false, 12),
             ],
         )?;
-        gl.use_program(Some(&glyphs.program));
-        let units: Vec<i32> = (0..MOST_PAGES as i32).collect();
-        let pages = gl.get_uniform_location(&glyphs.program, "u_pages");
-        gl.uniform1iv_with_i32_array(pages.as_ref(), &units);
         gl.enable(Gl::BLEND);
         gl.blend_func(Gl::SRC_ALPHA, Gl::ONE_MINUS_SRC_ALPHA);
         Ok(Self {
-            page_size: gl.get_uniform_location(&glyphs.program, "u_page_size"),
+            page_size: None,
+            is_ready: false,
+            can_ask,
+            waited: 0,
+            size: (0, 0),
             canvas,
             gl,
             rects,
@@ -246,6 +271,38 @@ impl GlCanvas {
             layout: 0,
             bytes: Vec::new(),
         })
+    }
+
+    /// Waits until the programs are linked, and gives them what they need.
+    pub fn finish(&mut self) -> Result<(), Error> {
+        let gl = &self.gl;
+        self.rects.finish(gl)?;
+        self.glyphs.finish(gl)?;
+        let program = &self.glyphs.program;
+        gl.use_program(Some(program));
+        let units: Vec<i32> = (0..MOST_PAGES as i32).collect();
+        let pages = gl.get_uniform_location(program, "u_pages");
+        gl.uniform1iv_with_i32_array(pages.as_ref(), &units);
+        self.page_size = gl.get_uniform_location(program, "u_page_size");
+        self.is_ready = true;
+        self.show_size();
+        Ok(())
+    }
+
+    /// Whether it can draw now. Asked once a frame.
+    pub fn is_ready(&mut self) -> Result<bool, Error> {
+        // A graphics card that was taken away draws nothing, and tells so by itself.
+        if self.is_ready || self.gl.is_context_lost() {
+            return Ok(true);
+        }
+        let is_linked = |batch: &Batch| batch.says(&self.gl, COMPLETION_STATUS);
+        let waits = self.can_ask && self.waited < MOST_FRAMES;
+        if waits && !(is_linked(&self.rects) && is_linked(&self.glyphs)) {
+            self.waited += 1;
+            return Ok(false);
+        }
+        self.finish()?;
+        Ok(true)
     }
 
     #[must_use]
@@ -259,7 +316,15 @@ impl GlCanvas {
     }
 
     /// `width` and `height` are the scene's, in screen pixels.
-    pub fn resize(&self, width: u32, height: u32) {
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.size = (width, height);
+        if self.is_ready {
+            self.show_size();
+        }
+    }
+
+    fn show_size(&self) {
+        let (width, height) = self.size;
         self.gl.viewport(0, 0, width as i32, height as i32);
         for batch in [&self.rects, &self.glyphs] {
             self.gl.use_program(Some(&batch.program));

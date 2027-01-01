@@ -280,6 +280,8 @@ pub(super) struct Inner {
     /// The frame the browser was asked for.
     pub asked_frame: Cell<Option<f64>>,
     pub draws_cursor: Cell<bool>,
+    /// Whether the canvas has shown anything since the terminal was made.
+    pub has_drawn: Cell<bool>,
     pub glides: Cell<bool>,
     pub moves_text_box: Cell<bool>,
     /// A right click has put it under the mouse, above all else, for the browser's own menu.
@@ -391,6 +393,7 @@ impl Terminal {
             clocks: RefCell::default(),
             asked_frame: Cell::new(None),
             draws_cursor: Cell::new(false),
+            has_drawn: Cell::new(false),
             glides: Cell::new(false),
             moves_text_box: Cell::new(true),
             is_text_box_at_mouse: Cell::new(false),

@@ -299,6 +299,74 @@ test('a graphics card that comes back broken', async ({ page }) => {
   expect(await picture(page)).toEqual(before);
 });
 
+/** What the browser says of a program that is not linked yet. The questions are counted by their number. The program that draws in place of a
+ *  graphics card cannot be asked, so the page is told that it can. */
+const holdLinking = (page: Page, how: 'until told' | 'fails') => page.evaluate((way) => {
+  const extension = WebGL2RenderingContext.prototype.getExtension as (this: WebGL2RenderingContext, name: string) => unknown;
+  WebGL2RenderingContext.prototype.getExtension = function getExtension(this: WebGL2RenderingContext, name: string) {
+    return name === 'KHR_parallel_shader_compile' ? {} : extension.call(this, name);
+  } as typeof WebGL2RenderingContext.prototype.getExtension;
+  const own = WebGL2RenderingContext.prototype.getProgramParameter;
+  const state = { asked: {} as Record<number, number>, isHeld: true };
+  WebGL2RenderingContext.prototype.getProgramParameter = function getProgramParameter(program, name) {
+    state.asked[name] = (state.asked[name] ?? 0) + 1;
+    // COMPLETION_STATUS_KHR
+    if (name === 0x91b1) return way === 'until told' ? !state.isHeld : true;
+    return way === 'fails' ? false : own.call(this, program, name);
+  };
+  Object.assign(window, { linking: state });
+}, how);
+type Linking = { linking: { asked: Record<number, number>; isHeld: boolean } };
+const LINK_STATUS = 0x8b82;
+const waitedFor = (page: Page) => page.evaluate((name) => (window as unknown as Linking).linking.asked[name] ?? 0, LINK_STATUS);
+
+test('a new terminal does not wait for the programs of the graphics card', async ({ page }) => {
+  oursAlone('xterm waits');
+  await pretend(page);
+  await holdLinking(page, 'until told');
+  await open(page, { rows: 3, columns: 12 });
+  await page.evaluate(() => window.terminal.write('text', () => {}));
+  expect(await waitedFor(page)).toBe(0);
+  await page.evaluate(() => { (window as unknown as Linking).linking.isHeld = false; });
+  await settle(page);
+  expect(await waitedFor(page)).toBe(2);
+  expect(await page.evaluate(() => window.terminal.isWebgl())).toBe(true);
+  const drawn = await picture(page);
+  expect(drawn.drawn).toBeGreaterThan(50);
+  // One that shows something gets a canvas that draws at once.
+  await page.evaluate(() => { window.terminal.useWebgl(false); (window as unknown as Linking).linking.isHeld = true; });
+  await settle(page);
+  await page.evaluate(() => window.terminal.useWebgl(true));
+  expect(await waitedFor(page)).toBe(4);
+  expect(await picture(page)).toEqual(drawn);
+});
+
+test('programs of which the browser never says that they are linked', async ({ page }) => {
+  oursAlone('xterm waits');
+  await pretend(page);
+  await holdLinking(page, 'until told');
+  await open(page, { rows: 3, columns: 12 });
+  await write(page, 'text');
+  await expect.poll(() => waitedFor(page)).toBe(2);
+  expect((await picture(page)).drawn).toBeGreaterThan(50);
+});
+
+test('a new terminal whose programs the graphics card refuses', async ({ page }) => {
+  oursAlone('xterm throws');
+  await pretend(page);
+  await holdLinking(page, 'fails');
+  await open(page, { rows: 3, columns: 12, webgl: false });
+  await page.evaluate(() => {
+    document.querySelector('#host')!.replaceChildren();
+    window.terminal = new window.part.Shown(document.querySelector('#host')!, 12, 3, { font: 'Stage', size: 16 }, (name, value) => { window.heard.push(`${name} ${value}`.trim()); });
+    window.terminal.useWebgl(true);
+  });
+  await write(page, 'text');
+  expect(await heard(page, 'webgl lost')).toEqual(['webgl lost']);
+  expect(await page.evaluate(() => window.terminal.isWebgl())).toBe(false);
+  expect((await picture(page)).drawn).toBeGreaterThan(50);
+});
+
 const NOTHING: Record<string, string> = {
   createProgram: 'WebGL program', createShader: 'WebGL shader', createVertexArray: 'WebGL vertex array', createBuffer: 'WebGL buffer',
 };

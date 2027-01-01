@@ -77,9 +77,20 @@ impl Inner {
     }
 
     fn draw(&self, rows: Dirty) {
+        let is_ready = match &mut self.painter.borrow_mut().surface {
+            Surface::Gl(surface) => surface.is_ready(),
+            Surface::Flat(_) => Ok(true),
+        };
         // It is told once nothing of the terminal is borrowed any more, because the owner may call it.
-        if let Some(fault) = self.draw_rows(rows) {
-            self.tell(Event::Fault(fault));
+        match is_ready {
+            Ok(true) => {
+                if let Some(fault) = self.draw_rows(rows) {
+                    self.tell(Event::Fault(fault));
+                }
+            }
+            // The next frame asks again.
+            Ok(false) => self.act(crate::view::View::redraw),
+            Err(_) => self.lose_webgl(),
         }
     }
 
@@ -107,6 +118,7 @@ impl Inner {
             is_cursor_on: self.blink.borrow().is_on(),
             find: options.find_colors,
         };
+        self.has_drawn.set(true);
         scene.update(&view, rows, &setting, &mut *atlas);
         let layout = atlas.layout();
         match surface {
@@ -148,7 +160,7 @@ impl Inner {
                 canvas.set_width(width);
                 canvas.set_height(height);
             }
-            if let Surface::Gl(surface) = &painter.surface {
+            if let Surface::Gl(surface) = &mut painter.surface {
                 surface.resize(width, height);
             }
             painter.scene.clear();
@@ -227,7 +239,13 @@ impl Inner {
         }
         let canvas = new_canvas(&self.document, 1, 1)?;
         let surface = if is_wanted {
-            Surface::Gl(GlCanvas::new(canvas)?)
+            let mut surface = GlCanvas::new(canvas)?;
+            // A terminal that shows something would be empty until the programs are linked. A new one shows nothing
+            // yet, and its owner goes on meanwhile.
+            if self.has_drawn.get() {
+                surface.finish()?;
+            }
+            Surface::Gl(surface)
         } else {
             Surface::Flat(FlatCanvas::new(&self.document)?)
         };
@@ -274,7 +292,11 @@ impl Inner {
     /// The graphics card is back, with nothing left of what was on it.
     fn rebuild_webgl(&self) {
         let canvas = self.painter.borrow().surface.canvas().clone();
-        match GlCanvas::new(canvas) {
+        let made = GlCanvas::new(canvas).and_then(|mut surface| {
+            surface.finish()?;
+            Ok(surface)
+        });
+        match made {
             Ok(surface) => {
                 self.painter.borrow_mut().surface = Surface::Gl(surface);
                 self.show_size();
