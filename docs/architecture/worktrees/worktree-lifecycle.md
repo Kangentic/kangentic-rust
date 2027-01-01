@@ -644,7 +644,7 @@ What each call answers, measured on Windows 11 in the Electron app:
 
 A folder that is about to go answers exactly like one that never will. So no removal gives up early
 on a denied folder, and a project delete keeps its 30 seconds of retries for one. The deleter retries a
-copy that stayed at each project open, with a line in the log only. There is no backoff, since what is
+copy that stayed at each project open and after a later Done move, with a line in the log only. There is no backoff, since what is
 left of such a copy is a few folders.
 
 A rename fails when something still holds the directory (Windows refuses to rename a folder with a
@@ -654,12 +654,12 @@ next project open sweeps the folder. Project relocation stops it before the fold
 project delete runs it to the end, without the gate, before it removes `.kangentic/`. A Done move
 that lands while the deleter is stopping starts no new one inside that folder; the next open
 deletes its copy. A copy that fails to delete, or whose delete ends in a panic, is
-skipped for the rest of that run and retried at the next open.
+skipped until the deleter has ended, and retried at the next Done move or the next open.
 
 A link that will not come out refuses the removal. When a `node_modules` junction or symlink, or a
 linked folder the record names, cannot be removed, when Windows refuses to say whether
-`node_modules` is a link (any `readlink` error but `EINVAL` or `EISDIR`, which is the answer of a file
-system that does not know the question), or when the link record itself cannot be read,
+`node_modules` is a link (any `readlink` error but `ENOENT`, `EINVAL` or `EISDIR`, and the last is the
+answer of a file system that does not know the question), or when the link record itself cannot be read,
 `clear_worktree_links` answers false and the removal stops before `git worktree remove --force`
 and the recursive delete: the worktree stays where it is, with its links. The removal then fails
 like any other (`removed: false`), and its failure report carries `refused: true`. A worktree is

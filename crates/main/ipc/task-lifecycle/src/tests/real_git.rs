@@ -852,14 +852,7 @@ fn the_folder_of_a_removed_project_is_there_until_it_is_deleted() {
     std::fs::write(format!("{folder}/sessions/one/status.json"), "{}").unwrap();
     let own = format!("{}/notes.txt", project.path);
     std::fs::write(&own, "mine").unwrap();
-    let reaper = kangentic_git_core::process::zombie_reaper::ZombieReaper::new(
-        project.worktrees.git(),
-        std::process::id(),
-    );
-    let folders = WorktreeFolders {
-        worktrees: project.worktrees.clone(),
-        reaper: Arc::new(reaper),
-    };
+    let folders = folders_of(&project);
     assert!(folders.exists(&folder));
     run(async { folders.remove(&folder, None).await }).unwrap();
     assert!(!folders.exists(&folder));
@@ -909,15 +902,15 @@ struct Denied(String);
 impl Denied {
     fn new(folder: &str) -> Self {
         let denied = Self(folder.to_owned());
-        denied.set(if cfg!(windows) {
+        assert!(denied.set(if cfg!(windows) {
             "/inheritance:r"
         } else {
             "000"
-        });
+        }));
         denied
     }
 
-    fn set(&self, rights: &str) {
+    fn set(&self, rights: &str) -> bool {
         let mut command = if cfg!(windows) {
             let mut icacls = Command::new("icacls");
             icacls.args([&self.0, rights]);
@@ -927,13 +920,15 @@ impl Denied {
             chmod.args([rights, &self.0]);
             chmod
         };
-        assert!(command.output().unwrap().status.success(), "{rights}");
+        command.output().is_ok_and(|done| done.status.success())
     }
 }
 
 impl Drop for Denied {
     fn drop(&mut self) {
-        self.set(if cfg!(windows) { "/reset" } else { "700" });
+        let is_reset = self.set(if cfg!(windows) { "/reset" } else { "700" });
+        // A second panic would end every other test too.
+        assert!(is_reset || std::thread::panicking());
     }
 }
 

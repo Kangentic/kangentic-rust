@@ -227,7 +227,7 @@ impl ProjectParts {
                 let error = Failure::from(error);
                 self.report_delete(&error, "delete_links_unreadable");
                 tracing::error!(
-                    "[PROJECT_DELETE] Could not list {worktrees}, so .kangentic stays on disk: {error}"
+                    "[PROJECT_DELETE] Could not list {worktrees}, so a link in it may not be cleared first: {error}"
                 );
                 (Vec::new(), false)
             }

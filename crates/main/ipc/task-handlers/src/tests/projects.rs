@@ -1658,6 +1658,36 @@ fn a_worktree_folder_that_cannot_be_listed_is_told_and_the_projects_folder_goes(
     }
 }
 
+/// The report of a folder that stays says what the steps before it could not do.
+#[test]
+fn a_folder_that_stays_is_reported_with_what_went_wrong_before() {
+    for (is_listed, left_running, links_cleared, reap_left_running) in [
+        (true, json!([]), "yes", "no"),
+        (false, json!(["0123abcdef"]), "no", "yes"),
+    ] {
+        let bench = Bench::new();
+        let answers = json!({
+            "remove-folder": { "$throws": "it is busy" },
+            "end-leftovers": left_running,
+        });
+        let app = app(&bench, one_project(answers));
+        if !is_listed {
+            let denied = io::ErrorKind::PermissionDenied;
+            app.desk
+                .disk
+                .fail("list", "/p/.kangentic/worktrees", denied);
+        }
+        let (left, events) = delete_p(&bench, &app);
+        assert!(left.is_some());
+        let report = events
+            .iter()
+            .find(|event| event.to_string().contains("delete_kangentic_folder"))
+            .unwrap();
+        assert_eq!(report[4]["links_cleared"], links_cleared);
+        assert_eq!(report[4]["reap_left_running"], reap_left_running);
+    }
+}
+
 #[test]
 fn a_database_file_that_will_not_go_is_said_and_the_project_still_goes() {
     let bench = Bench::new();
