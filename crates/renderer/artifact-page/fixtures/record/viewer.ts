@@ -70,6 +70,10 @@ const LOADS: (() => Promise<unknown>)[] = [
   () => import('../../../../../src/artifact-viewer/viewer.ts?63'),
   () => import('../../../../../src/artifact-viewer/viewer.ts?64'),
   () => import('../../../../../src/artifact-viewer/viewer.ts?65'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?66'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?67'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?68'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?69'),
 ];
 
 const QUERY = `?a=${TOKEN}&keep=1&theme=light&background=%23102030&dot=nocolor`;
@@ -210,6 +214,16 @@ const written: Scenario[] = [
   { query: QUERY, cannotMove: true, steps: [...opened, show({ version: 2, kind: 'canvas' }), answer('/v2/canvas.json', 200, THREE), answer('/v2', 200, SAME), load(2), painted(2), advance(2000), page] },
 ];
 
+/** The dots while the Designer works. Kept apart, so that the mixed ones after the list above stay the same. */
+const designer: Scenario[] = [
+  // What the first word after a load shows, a fade, and a turn that starts inside one.
+  { query: QUERY, steps: [...opened, call('setDesignerWorking', true, false), page, call('setDesignerWorking', false, false), page, advance(499), page, advance(1), page, call('setDesignerWorking', true, false), call('setDesignerWorking', false, false), advance(200), call('setDesignerWorking', true, false), page, advance(600), page, call('setDesignerWorking', false, false), advance(300), call('setDesignerWorking', false, false), page, advance(300), page, advance(200), page] },
+  { query: QUERY, steps: [call('setDesignerWorking', false, false), page, call('setDesignerWorking', true, false), page, call('setDesignerWorking', 'yes', false), page, call('setDesignerWorking', 1), advance(500), page] },
+  // With less motion there is no fade and no breath, and Animations can be switched while it works.
+  { query: QUERY, reducedMotion: true, steps: [call('setDesignerWorking', true), page, call('setDesignerWorking', true, false), page, call('setDesignerWorking', true, true), page, call('setDesignerWorking', false, true), page, call('setDesignerWorking', true, false), call('setDesignerWorking', false, true), page, advance(500), page] },
+  { query: `${QUERY}&accent=%23abcdef`, steps: [page, call('setTheme', 'light', { accent: 'white' }), page, call('setTheme', 'light', { accent: 'no color' }), call('setTheme', 'dark', { dot: '#222' }), page] },
+];
+
 /** Steps picked at random, the same ones on every run. */
 function mixed(seed: number): Scenario {
   let state = seed * 7919 + 1;
@@ -259,7 +273,7 @@ function mixed(seed: number): Scenario {
   return { query: QUERY, steps: [...steps.slice(0, 70), page, ...steps.slice(70), page] };
 }
 
-const scenarios = [...written, ...Array.from({ length: LOADS.length - written.length }, (_, seed) => mixed(seed))];
+const scenarios = [...written, ...Array.from({ length: LOADS.length - written.length - designer.length }, (_, seed) => mixed(seed)), ...designer];
 
 export const viewerRecordings = {
   viewer: {

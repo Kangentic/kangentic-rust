@@ -297,6 +297,7 @@ impl Elsewhere for Links {
         let state = artifact_agent::use_designer_state(project_id, task_id)?;
         Some(match state {
             artifact_agent::DesignerState::Working => DesignerState::Working,
+            artifact_agent::DesignerState::Asking => DesignerState::Asking,
             artifact_agent::DesignerState::Waiting => DesignerState::Waiting,
         })
     }

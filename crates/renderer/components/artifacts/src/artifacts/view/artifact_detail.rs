@@ -63,6 +63,7 @@ use super::artifact_viewer_frame::{
 use super::artifacts_view_model::{
     Building, ORIGINAL, artifact_bytes, building_version_of, shown_version, versions_bytes,
 };
+use super::designer_sign::DesignerEdge;
 use super::floating_pill::{ArtifactPill, FloatingRow, PillDivider};
 use super::links::artifact_publish_button::{ArtifactPublishButton, use_publish_button_state};
 use super::links::live_link_page::OnLivePageClosed;
@@ -885,6 +886,7 @@ pub(super) fn ArtifactDetail(
     agent: ArtifactAgent,
     agent_button: Element,
     onshowagent: EventHandler<()>,
+    designer_working: bool,
 ) -> Element {
     let app = use_artifacts_app();
     let is_mac = use_outside().is_mac();
@@ -1362,6 +1364,7 @@ pub(super) fn ArtifactDetail(
                         theme: viewer_theme,
                         theme_name: theme.as_str().to_owned(),
                         beside_original,
+                        designer_working,
                         insets,
                         initial_view,
                         live_link_url: original_url.clone(),
@@ -1496,6 +1499,7 @@ pub(super) fn ArtifactDetail(
                             ontext: move |text| message.set(text),
                             onimages: move |files| images.add_images(files),
                             to_design_agent: agent.design_agent.is_some(),
+                            designer_working,
                             sending,
                             sendable,
                             onremove: move |note_id: String| {
@@ -1557,6 +1561,9 @@ pub(super) fn ArtifactDetail(
             onmounted: move |event| detail_element.keep(&event),
             class: "@container relative flex min-h-0 flex-1 flex-col",
             "data-artifact-detail": "true",
+            if showing {
+                DesignerEdge { working: designer_working }
+            }
             FloatingRow { left: pill, right: corner }
             {canvas}
             if let Some(menu) = picture_menu.menu() {

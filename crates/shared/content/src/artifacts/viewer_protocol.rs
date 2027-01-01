@@ -80,6 +80,9 @@ pub struct ViewerThemeColors {
     /// A board tab's edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub border: Option<String>,
+    /// The dots while the Designer works.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -376,6 +379,8 @@ pub trait ViewerCommands {
     fn set_tool_keys(&self, keys: ViewerToolKeys);
     /// While the Timeline is open: a drag moves the canvas and nothing marks it.
     fn set_view_only(&self, on: bool);
+    /// Whether the Designer works, which the dots of the canvas say. The first after a load shows at once. Later ones fade.
+    fn set_designer_working(&self, on: bool, reduce_motion: bool);
     /// A saved picture over the first board until the next version is drawn, or `None` to take it away.
     fn show_picture(&self, data_url: Option<String>);
     fn mark_places(&self) -> ViewerMarkPlaces;

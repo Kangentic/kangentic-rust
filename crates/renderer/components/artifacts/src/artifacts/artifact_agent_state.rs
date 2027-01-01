@@ -2,8 +2,9 @@
 
 use dioxus::prelude::*;
 use kangentic_shared_domain::activity_engine::is_active;
-use kangentic_shared_types::{ActivityState, Session, SessionStatus};
-use kangentic_ui_board::activity::agent_wait::agent_wait_kind;
+use kangentic_shared_types::{ActivityReason, ActivityState, Session, SessionStatus};
+use kangentic_ui_board::activity::agent_wait::{agent_activity_mark, agent_wait_kind};
+use kangentic_ui_common::marks::ActivityMarkName;
 use kangentic_ui_common::page::Timeout;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores::local_artifacts::{ArtifactBuilding, local_artifacts_key};
@@ -154,10 +155,13 @@ pub fn use_artifact_agent_session(
     }
 }
 
-/// What a task's Design agent does, for a mark on the card.
+/// What a task's Design agent does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DesignerState {
     Working,
+    /// It stopped at something only a person can answer.
+    Asking,
+    /// Its turn ended, or it never had one.
     Waiting,
 }
 
@@ -168,8 +172,9 @@ pub fn designer_state_of(agent: &ArtifactAgentSession) -> Option<DesignerState> 
         .session
         .as_ref()
         .filter(|session| is_design_session(session))?;
+    // A message on its way lies behind the question, so the person is still the one it waits for.
     if agent.waits_on_person {
-        return Some(DesignerState::Waiting);
+        return Some(DesignerState::Asking);
     }
     if agent.message_on_its_way {
         return Some(DesignerState::Working);
@@ -182,6 +187,44 @@ pub fn designer_state_of(agent: &ArtifactAgentSession) -> Option<DesignerState> 
     } else {
         DesignerState::Waiting
     })
+}
+
+/// The mark in the Designer's bar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DesignerMark<'a> {
+    pub mark: ActivityMarkName,
+    pub tone_class: &'static str,
+    /// Why the agent does what it does, where that is about this state.
+    pub reason: Option<&'a ActivityReason>,
+}
+
+/// The state decides, because the activity alone is wrong twice. It still says idle while a message is on its way, and
+/// still says thinking when the start met a sign-in and asks.
+#[must_use]
+pub fn designer_mark(
+    state: DesignerState,
+    activity: Option<ActivityState>,
+    reason: Option<&ActivityReason>,
+) -> DesignerMark<'_> {
+    if state == DesignerState::Working {
+        return DesignerMark {
+            mark: ActivityMarkName::AgentWorking,
+            tone_class: "text-active",
+            reason: reason.filter(|_| is_active(activity)),
+        };
+    }
+    if state == DesignerState::Asking && agent_wait_kind(activity, reason).is_none() {
+        return DesignerMark {
+            mark: ActivityMarkName::AgentQuestion,
+            tone_class: "text-attention",
+            reason: None,
+        };
+    }
+    DesignerMark {
+        mark: agent_activity_mark(activity, reason),
+        tone_class: "text-attention",
+        reason,
+    }
 }
 
 /// [`designer_state_of`] a task, kept up to date.

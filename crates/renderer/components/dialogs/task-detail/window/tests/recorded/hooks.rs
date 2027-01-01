@@ -22,7 +22,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::play::check;
-use super::stage::{Act, Played, Stage, host, put_sessions, read};
+use super::stage::{Act, Drawing, Played, Stage, host, put_sessions, read};
 
 fn no_step(_: &Stage, name: &str, _: &[Value]) {
     unreachable!("{name}");
@@ -131,47 +131,64 @@ struct Shows {
     dormant: bool,
 }
 
+/// What the window knows of a session, as a recording writes it down. 0.74.0 does not say whether a turn ended.
+const fn session_state(tells_turn_end: bool) -> Played {
+    Played {
+        hook: if tells_turn_end {
+            |props, stage| shown_session(props, stage, true)
+        } else {
+            |props, stage| shown_session(props, stage, false)
+        },
+        step: |stage, name, values| {
+            assert_eq!(name, "sessions");
+            put_sessions(stage, values);
+        },
+        host: |stage| host(&stage.scene),
+    }
+}
+
+fn shown_session(props: &Value, stage: &Stage, tells_turn_end: bool) -> Drawing {
+    let shows: Shows = read(props);
+    let state = use_task_session_state(TaskSessionInput {
+        task: Shared::new(shows.task),
+        is_editing: shows.is_editing,
+        is_archived: shows.is_archived,
+        is_in_todo: shows.is_in_todo,
+        current_swimlane_role: shows.current_swimlane_role,
+        dormant: shows.dormant,
+    });
+    let replica = stage.fake.app.replica.clone();
+    let view = move || {
+        let mut view = json!({
+            "session": state.session.as_ref().map(|session| &session.id),
+            "displayState": state.display_state,
+            "canToggle": state.can_toggle,
+            "isSessionActive": state.is_session_active,
+            "isQueued": state.is_queued,
+            "isSuspended": state.is_suspended,
+            "isThinking": state.is_thinking,
+            "isIdle": state.is_idle,
+            "hasSessionContext": state.has_session_context,
+            "isInDone": state.is_in_done,
+            "canShowChanges": state.can_show_changes,
+            "claimed": replica.get().dialog_session_ids,
+        });
+        if tells_turn_end {
+            view["turnEnded"] = json!(state.turn_ended);
+        }
+        view
+    };
+    (Rc::new(view), no_act())
+}
+
 #[test]
 fn a_window_knows_the_session_of_its_task() {
-    check(
-        "session-state",
-        Played {
-            hook: |props, stage| {
-                let shows: Shows = read(props);
-                let state = use_task_session_state(TaskSessionInput {
-                    task: Shared::new(shows.task),
-                    is_editing: shows.is_editing,
-                    is_archived: shows.is_archived,
-                    is_in_todo: shows.is_in_todo,
-                    current_swimlane_role: shows.current_swimlane_role,
-                    dormant: shows.dormant,
-                });
-                let replica = stage.fake.app.replica.clone();
-                let view = move || {
-                    json!({
-                        "session": state.session.as_ref().map(|session| &session.id),
-                        "displayState": state.display_state,
-                        "canToggle": state.can_toggle,
-                        "isSessionActive": state.is_session_active,
-                        "isQueued": state.is_queued,
-                        "isSuspended": state.is_suspended,
-                        "isThinking": state.is_thinking,
-                        "isIdle": state.is_idle,
-                        "hasSessionContext": state.has_session_context,
-                        "isInDone": state.is_in_done,
-                        "canShowChanges": state.can_show_changes,
-                        "claimed": replica.get().dialog_session_ids,
-                    })
-                };
-                (Rc::new(view), no_act())
-            },
-            step: |stage, name, values| {
-                assert_eq!(name, "sessions");
-                put_sessions(stage, values);
-            },
-            host: |stage| host(&stage.scene),
-        },
-    );
+    check("session-state", session_state(false));
+}
+
+#[test]
+fn a_window_tells_the_work_of_its_own_agent_from_that_of_the_designer() {
+    check("newer/session-state", session_state(true));
 }
 
 #[derive(Deserialize)]

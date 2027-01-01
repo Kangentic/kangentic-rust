@@ -58,7 +58,7 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_window_api::messages::{tasks, transcripts};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};
-use crate::elsewhere::{PromptsFlyout, PromptsPopover};
+use crate::elsewhere::{DesignerState, PromptsFlyout, PromptsPopover};
 use crate::git::git_badge::{changes_badge_kind, changes_facts};
 use crate::git::git_menu_items::GitMenuItems;
 use crate::git::use_git_actions::{GitActions, GitCheckout, use_git_actions};
@@ -81,6 +81,9 @@ pub fn PauseButtonIcon(
     is_thinking: bool,
     is_idle: bool,
     is_session_active: bool,
+    /// Only the task's Designer is busy, so nothing here needs the person.
+    #[props(default)]
+    is_quiet: bool,
 ) -> Element {
     let glyph = if toggling {
         rsx! {
@@ -92,7 +95,11 @@ pub fn PauseButtonIcon(
         }
     } else if is_idle {
         rsx! {
-            ActivityMark { mark: ActivityMarkName::ControlPauseIdle, size: 20.0, class: "text-attention" }
+            ActivityMark {
+                mark: ActivityMarkName::ControlPauseIdle,
+                size: 20.0,
+                class: if is_quiet { "text-fg-muted" } else { "text-attention" },
+            }
         }
     } else if is_queued {
         rsx! {
@@ -127,6 +134,8 @@ pub struct TaskDetailHeaderProps {
     pub is_thinking: bool,
     /// The agent waits for the person.
     pub is_idle: bool,
+    /// Its own turn ended, and it asks nothing.
+    pub turn_ended: bool,
     pub is_archived: bool,
     pub is_isolated: bool,
     pub toggling: bool,
@@ -325,6 +334,7 @@ fn LeadingControls(
     is_queued: bool,
     is_thinking: bool,
     is_idle: bool,
+    is_quiet: bool,
     toggling: bool,
     ontoggle: EventHandler<()>,
 ) -> Element {
@@ -372,6 +382,7 @@ fn LeadingControls(
                             is_thinking,
                             is_idle,
                             is_session_active,
+                            is_quiet,
                         }
                     }
                 },
@@ -590,6 +601,11 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
     let designer_state = app
         .elsewhere
         .use_designer_state(&props.artifacts_project_id, &task.id);
+    let designer_is_busy = matches!(
+        designer_state,
+        Some(DesignerState::Working | DesignerState::Asking)
+    );
+    let is_quiet = props.turn_ended && designer_is_busy;
     let artifacts_button = rsx! {
         ArtifactsHeaderButton { open: props.artifacts_open, ontoggle: props.ontoggleartifacts, designer_state }
     };
@@ -630,7 +646,8 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
             });
         }
     };
-    // Its badge is the window's only sign of what a Designer does.
+    // While the view is closed, its badge is the window's only sign of what a Designer does. The number stays when the
+    // view opens, so that the header does not move.
     let artifacts_priority = if designer_state.is_some() { 45 } else { 19 };
     offer(true, "artifacts-view", artifacts_priority);
     offer(find.available, "find", 22);
@@ -705,6 +722,7 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
                     is_queued: props.is_queued,
                     is_thinking: props.is_thinking,
                     is_idle: props.is_idle,
+                    is_quiet,
                     toggling: props.toggling,
                     ontoggle: props.ontoggle,
                 }

@@ -58,7 +58,8 @@ const smallScenes: Step[][] = [
   [['show', { part: 'palette', cwd: '/mock/project' }], ['answer', LIST, COMMANDS], ['click', 'data-command-item'], key('Escape'), ['gone']],
   [['show', { part: 'handoffs', taskId: 'task-1' }], ['answer', HANDOFFS, [handoff('h1', 'claude', 'codex'), handoff('h2', 'codex', 'gemini'), handoff('h3', 'gemini', 'something-new')]], ['show', { part: 'handoffs', taskId: 'task-2' }], ['answer', HANDOFFS, []], ['gone']],
   [['show', { part: 'handoffs', taskId: 'task-1' }], ['show', { part: 'handoffs', taskId: 'task-2' }], ['answer', HANDOFFS, [handoff('h1', 'claude', 'codex')]], ['answer', HANDOFFS, [handoff('h2', 'codex', 'claude')]], ['gone']],
-  ...([null, 'working', 'waiting'] as const).map((designerState): Step[] => [['show', { part: 'button', open: false, designerState }], ['click', 'artifacts-view-toggle'], ['show', { part: 'button', open: true, designerState }], ['gone']]),
+  // With a Designer the button changed since 0.74.0: `../newer` records it.
+  [['show', { part: 'button', open: false, designerState: null }], ['click', 'artifacts-view-toggle'], ['show', { part: 'button', open: true, designerState: null }], ['gone']],
   [['show', { part: 'task button', open: false, projectId: 'p1' }], ['show', { part: 'task button', open: true, projectId: 'p2' }], ['click', 'artifacts-view-toggle'], ['gone']],
   // A command and a skill of one name.
   [['show', { part: 'commands' }], ['answer', LIST, [command('deploy'), command('deploy', { source: 'skill', description: 'The skill' }), command('test')]], key('ArrowDown'), key('Enter'), ['gone']],

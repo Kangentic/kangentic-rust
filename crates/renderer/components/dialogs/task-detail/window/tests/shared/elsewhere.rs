@@ -280,7 +280,13 @@ impl Elsewhere for FakeElsewhere {
     }
 
     fn use_designer_state(&self, project_id: &str, task_id: &str) -> Option<DesignerState> {
-        (project_id == "p1" && task_id == "task-1").then_some(DesignerState::Working)
+        match task_id {
+            _ if project_id != "p1" => None,
+            "task-1" => Some(DesignerState::Working),
+            "task-asks" => Some(DesignerState::Asking),
+            "task-waits" => Some(DesignerState::Waiting),
+            _ => None,
+        }
     }
 
     fn use_task_split_resize(&self, task_id: &str, _: &ElementRef) -> TaskSplitResize {

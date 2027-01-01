@@ -74,6 +74,8 @@ pub fn ArtifactNotesPanel(
     ontext: EventHandler<String>,
     onimages: EventHandler<Vec<File>>,
     to_design_agent: bool,
+    /// The empty field says so. It takes the next message all the same.
+    designer_working: bool,
     sending: bool,
     sendable: bool,
     onremove: EventHandler<String>,
@@ -119,6 +121,8 @@ pub fn ArtifactNotesPanel(
         t!("Add a message")
     } else if sending {
         t!("Sending")
+    } else if to_design_agent && designer_working {
+        t!("Designer is working. Send a message")
     } else if to_design_agent {
         t!("Send a message to the Designer")
     } else {

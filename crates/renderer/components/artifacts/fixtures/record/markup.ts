@@ -11,14 +11,16 @@ const hasWords = ({ draw, props }: Walk) => draw !== 'language-restart' || props
 
 type Drawing = Pick<Walk, 'draw' | 'props' | 'state'>;
 
-export const markup = {
-  markup: {
-    call: ({ draw, props = {}, state = {} }: Drawing) => {
-      startOver();
-      fill(state);
-      return pieces(drawn(createElement(DRAWS[draw], { props })));
-    },
-    inputs: walks.filter(hasWords).map(({ draw, props, state }): [Drawing] => [{ draw, ...(props ? { props } : {}), ...(state ? { state } : {}) }]),
-    now: NOW,
+const recorded = (of: Walk[]) => ({
+  call: ({ draw, props = {}, state = {} }: Drawing) => {
+    startOver();
+    fill(state);
+    return pieces(drawn(createElement(DRAWS[draw], { props })));
   },
-};
+  inputs: of.filter(hasWords).map(({ draw, props, state }): [Drawing] => [{ draw, ...(props ? { props } : {}), ...(state ? { state } : {}) }]),
+  now: NOW,
+});
+
+export const markup = { markup: recorded(walks.filter(({ draw }) => draw !== 'view')) };
+/** The canvas has the sign of its Designer since 0.74.0: `../newer` records these. */
+export const viewMarkup = recorded(walks.filter(({ draw }) => draw === 'view'));

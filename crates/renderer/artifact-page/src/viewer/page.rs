@@ -16,6 +16,8 @@ pub enum Part {
     Canvas,
     /// Everything on the canvas. The view moves it and scales it.
     Layer,
+    /// The dots of the canvas in the accent, over its gray ones and behind the boards.
+    DesignerDots,
     /// The frame a PDF is shown in.
     Document,
 }
@@ -59,6 +61,8 @@ pub enum Timer {
     StillHeight,
     /// The boards that said no height are asked once more.
     SilentBoards,
+    /// The sign that the Designer works has faded out.
+    DesignerFade,
 }
 
 /// A file the viewer fetches.
@@ -150,6 +154,8 @@ pub trait Page: 'static {
     /// An address relative to the page's own.
     fn resolve(&self, relative: &str) -> String;
     fn prefers_reduced_motion(&self) -> bool;
+    /// Puts every CSS animation in an element in step with the clock, and lets its new style land now.
+    fn anchor_breath(&self, node: &Self::Node);
     /// `CSS.supports('color', text)`.
     fn supports_color(&self, text: &str) -> bool;
 }
@@ -233,6 +239,7 @@ pub enum Command {
     SetTool,
     SetToolKeys,
     SetViewOnly,
+    SetDesignerWorking,
     ShowPicture,
     SetMarks,
     MarkPlaces,
@@ -242,7 +249,7 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Show,
         Self::Next,
         Self::GetView,
@@ -258,6 +265,7 @@ impl Command {
         Self::SetTool,
         Self::SetToolKeys,
         Self::SetViewOnly,
+        Self::SetDesignerWorking,
         Self::ShowPicture,
         Self::SetMarks,
         Self::MarkPlaces,
@@ -285,6 +293,7 @@ impl Command {
             Self::SetTool => "setTool",
             Self::SetToolKeys => "setToolKeys",
             Self::SetViewOnly => "setViewOnly",
+            Self::SetDesignerWorking => "setDesignerWorking",
             Self::ShowPicture => "showPicture",
             Self::SetMarks => "setMarks",
             Self::MarkPlaces => "markPlaces",

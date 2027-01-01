@@ -6,10 +6,12 @@ use std::rc::{Rc, Weak};
 
 use js_sys::futures::{JsFuture, spawn_local};
 use js_sys::{Array, Function, JSON, Object, Promise, Reflect};
+use kangentic_shared_content::artifacts::designer_sign::designer_breath_start;
 use kangentic_shared_content::artifacts::view_zoom::WheelTurn;
 use kangentic_shared_content::artifacts::viewer_protocol::VIEWER_GLOBAL;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use wasm_bindgen::closure::Closure;
+use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
     AddEventListenerOptions, Document, Element, Event, EventTarget, FocusOptions,
@@ -24,6 +26,13 @@ use super::{
 };
 use crate::loose::Loose;
 use crate::view_math::Size;
+
+#[wasm_bindgen]
+extern "C" {
+    /// `CSSAnimation`, which `web-sys` offers only behind a build flag.
+    #[wasm_bindgen(js_name = CSSAnimation)]
+    type CssAnimation;
+}
 
 const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 /// How deep a command's argument is read. The deepest the viewer needs is a number of a point in a mark's stroke.
@@ -297,6 +306,7 @@ impl Page for Browser {
             Part::Body => self.document.body().map(Into::into),
             Part::Canvas => Some(self.by_id("canvas")),
             Part::Layer => Some(self.by_id("layer")),
+            Part::DesignerDots => Some(self.by_id("designer-dots")),
             Part::Document => Some(self.by_id("document")),
         }
         .unwrap_or_else(|| self.create("div"))
@@ -557,6 +567,29 @@ impl Page for Browser {
     fn prefers_reduced_motion(&self) -> bool {
         let query = self.window.match_media("(prefers-reduced-motion: reduce)");
         query.ok().flatten().is_some_and(|query| query.matches())
+    }
+
+    fn anchor_breath(&self, node: &Element) {
+        let Some(clock) = self.window.performance() else {
+            return;
+        };
+        let options = Object::new();
+        // A new object takes every property.
+        let _ = Reflect::set(&options, &"subtree".into(), &JsValue::TRUE);
+        let Ok(ask) = reads(node, "getAnimations").dyn_into::<Function>() else {
+            return;
+        };
+        let Ok(found) = ask.call1(node, &options) else {
+            return;
+        };
+        let start = designer_breath_start(clock.time_origin()).into();
+        for animation in Array::from(&found) {
+            // The fade is a transition, which keeps its own start.
+            if animation.is_instance_of::<CssAnimation>() {
+                // An animation takes every start.
+                let _ = Reflect::set(&animation, &"startTime".into(), &start);
+            }
+        }
     }
 
     fn supports_color(&self, text: &str) -> bool {

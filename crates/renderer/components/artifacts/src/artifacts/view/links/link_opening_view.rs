@@ -18,6 +18,7 @@ use kangentic_ui_utils_board::terminal::terminal_arrival_focus::focus_is_in_typi
 use super::live_link_page::{LiveLinkPage, OnLivePageClosed};
 use super::open_artifact_link::copy_artifact_link;
 use crate::app::use_artifacts_app;
+use crate::artifacts::view::designer_sign::{DesignerDots, DesignerEdge};
 use crate::artifacts::view::floating_pill::{ArtifactPill, FloatingRow};
 use crate::artifacts::view::overview::artifact_card::ArtifactSourceIcon;
 
@@ -55,6 +56,8 @@ pub fn LinkOpeningView(
     copy: LinkCopy,
     onback: EventHandler<()>,
     agent_button: Element,
+    /// Whether the Designer works. `None` while the view is hidden, where no sign is drawn.
+    designer_sign: Option<bool>,
 ) -> Element {
     let app = use_artifacts_app();
     let root = use_element_ref();
@@ -143,6 +146,7 @@ pub fn LinkOpeningView(
                 may_take_focus,
                 onleave,
                 onclosed,
+                designer_sign,
             }
         },
         LinkCopy::Copying | LinkCopy::Saved { .. } => rsx! {
@@ -156,6 +160,11 @@ pub fn LinkOpeningView(
             class: "relative flex min-h-0 flex-1 flex-col",
             "data-testid": "artifact-link-opening",
             "data-artifact-url": shown_url,
+            // The dots lie over those of the whole view, which show here until a live page covers them.
+            if let Some(working) = designer_sign {
+                DesignerDots { working }
+                DesignerEdge { working }
+            }
             FloatingRow {
                 left: rsx! {
                     ArtifactPill { onback,
