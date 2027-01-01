@@ -184,6 +184,11 @@ msgstr "아래로 이동"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "이동"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "그룹으로 이동"
 
@@ -238,6 +243,11 @@ msgstr "유휴 상태로 일시 중지됨"
 #, fuzzy
 msgid "Project deleted"
 msgstr "프로젝트가 삭제됨"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "프로젝트 설정"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

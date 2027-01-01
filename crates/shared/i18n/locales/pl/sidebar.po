@@ -184,6 +184,11 @@ msgstr "Przenieś w dół"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "Przenieś do"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "Przenieś do grupy"
 
@@ -238,6 +243,11 @@ msgstr "Wstrzymany podczas bezczynności"
 #, fuzzy
 msgid "Project deleted"
 msgstr "Projekt został usunięty"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Ustawienia projektu"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

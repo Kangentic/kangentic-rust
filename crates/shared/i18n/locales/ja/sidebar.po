@@ -184,6 +184,11 @@ msgstr "下へ移動"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "移動先"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "グループへ移動"
 
@@ -238,6 +243,11 @@ msgstr "アイドル中のため一時停止"
 #, fuzzy
 msgid "Project deleted"
 msgstr "プロジェクトを削除しました"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "プロジェクト設定"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

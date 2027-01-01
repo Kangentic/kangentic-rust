@@ -184,6 +184,11 @@ msgstr "Mozgatás lefelé"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
+msgid "Move to"
+msgstr "Áthelyezés ide"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
 msgid "Move to group"
 msgstr "Áthelyezés csoportba"
 
@@ -238,6 +243,11 @@ msgstr "Tétlenség miatt szüneteltetve"
 #, fuzzy
 msgid "Project deleted"
 msgstr "Projekt törölve"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Projektbeállítások"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy

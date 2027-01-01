@@ -149,6 +149,10 @@ msgid "Move down"
 msgstr "Move down"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+msgid "Move to"
+msgstr "Move to"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 msgid "Move to group"
 msgstr "Move to group"
 
@@ -193,6 +197,10 @@ msgstr "Paused while idle"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Project deleted"
 msgstr "Project deleted"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+msgid "Project Settings"
+msgstr "Project Settings"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 msgid "Project settings"
