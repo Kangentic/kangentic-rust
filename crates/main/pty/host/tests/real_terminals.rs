@@ -299,8 +299,10 @@ async fn a_system_without_a_terminal_left_says_so() {
     assert_eq!(error.to_string(), "forkpty(3) failed.");
 }
 
-/// `fork` copies the page tables of the whole process, so a host that grew could start terminals slowly. The numbers go
-/// past the test's captured output. A start took 0.5 ms with no other terminal open, and 1.6 ms with 80.
+/// `fork` copies the page tables of the whole process, so a start costs more in a host with many terminals or much
+/// memory. How much more depends on the computer: 400 MB held made one 28 ms on a small runner of GitHub. So the cost of
+/// a bare `fork` of this process is measured at the same moment, and only what a start does beside it has a limit in
+/// milliseconds. The numbers go past the test's captured output.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -310,31 +312,56 @@ async fn a_start_stays_quick_with_80_terminals_open() {
 
     const OPEN: usize = 80;
     const TIMES: usize = 15;
-    /// Milliseconds. A quiet computer needs one or two.
-    const MOST: f64 = 25.0;
+    /// Milliseconds a start may take beyond two bare forks. A start has work beside its `fork`, which was a few
+    /// milliseconds on a desktop computer with 400 MB held.
+    const BESIDE: f64 = 25.0;
 
-    /// The fastest call. Its middle and that of the time until the shell's first text are printed. A busy computer slows
-    /// some of the calls, and a host that grew slows each of them.
-    async fn measure(what: &str) -> f64 {
+    fn since(from: Instant) -> f64 {
+        from.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// A `fork` whose process ends at once: what the copy of this process costs here and now.
+    fn bare_fork() -> f64 {
+        let from = Instant::now();
+        // SAFETY: the new process does nothing but end, see below.
+        let pid = unsafe { libc::fork() };
+        if pid == 0 {
+            // SAFETY: it is safe after a `fork`, and runs nothing of this program.
+            unsafe { libc::_exit(0) };
+        }
+        let took = since(from);
+        assert!(pid > 0);
+        // SAFETY: it takes numbers, and no status is asked for.
+        let ended = unsafe { libc::waitpid(pid, std::ptr::null_mut(), 0) };
+        assert_eq!(ended, pid);
+        took
+    }
+
+    /// The fastest start, and the fastest of the bare forks between the starts. Taken in turns, both meet the same load
+    /// and the same memory. The middles are printed, with that of the time until the shell's first text.
+    async fn measure(what: &str) -> (f64, f64) {
+        let mut forks = Vec::new();
         let mut calls = Vec::new();
         let mut firsts = Vec::new();
         for _ in 0..TIMES {
+            forks.push(bare_fork());
             let from = Instant::now();
             let (terminal, mut feed) = start(Some("echo here"));
-            calls.push(from.elapsed().as_secs_f64() * 1000.0);
+            calls.push(since(from));
             read_until(&mut feed, "here").await;
-            firsts.push(from.elapsed().as_secs_f64() * 1000.0);
+            firsts.push(since(from));
             exit_of(&mut feed).await;
             terminal.release();
         }
+        forks.sort_by(f64::total_cmp);
         calls.sort_by(f64::total_cmp);
         firsts.sort_by(f64::total_cmp);
-        let (call, first) = (calls[TIMES / 2], firsts[TIMES / 2]);
+        let (fork, call, first) = (forks[TIMES / 2], calls[TIMES / 2], firsts[TIMES / 2]);
         let line = format!(
-            "\nstart of a terminal, {what}: {call:.2} ms, its first text after {first:.2} ms\n"
+            "\nstart of a terminal, {what}: {call:.2} ms, its first text after {first:.2} ms, a bare fork {fork:.2} ms\n"
         );
         std::io::stderr().write_all(line.as_bytes()).unwrap();
-        calls[0]
+        (calls[0], forks[0])
     }
 
     LocalSet::new()
@@ -353,10 +380,12 @@ async fn a_start_stays_quick_with_80_terminals_open() {
                 terminal.write("\r").unwrap();
                 exit_of(feed).await;
             }
-            assert!(
-                with_open < MOST && grown < MOST,
-                "{with_open} and {grown} ms"
-            );
+            for (call, fork) in [with_open, grown] {
+                assert!(
+                    call < 2.0 * fork + BESIDE,
+                    "a start took {call} ms, a bare fork {fork} ms"
+                );
+            }
         })
         .await;
 }
