@@ -512,12 +512,14 @@ fn slow_list_of_sessions() {
         .to_have_attribute("data-collapsed", "false");
     expect_saved_height(&page);
 
-    let heights: Vec<f64> = page.read("() => window.__heights", ());
-    let [first, .., last] = heights[..] else {
-        panic!("the panel had one height only: {heights:?}");
-    };
+    let heights = || -> Vec<f64> { page.read("() => window.__heights", ()) };
     // It had no height until the list came.
-    assert!(first <= 1.0, "{heights:?}");
-    assert!(last >= SAVED_HEIGHT - TOLERANCE, "{heights:?}");
+    assert!(heights()[0] <= 1.0, "{:?}", heights());
+    // They are written down once a frame, so the last one can come after the height read above.
+    let reached = || {
+        let last = heights().last().copied();
+        last.is_some_and(|last| last >= SAVED_HEIGHT - TOLERANCE)
+    };
+    poll(reached).to_be(true);
     assert_eq!(page.evaluate("() => window.__slides"), 0);
 }
