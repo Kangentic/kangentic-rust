@@ -39,7 +39,7 @@ done, it asks something, its start stopped at a sign-in or trust prompt, or nobo
 message yet. No badge means none is running.
 
 The first time you open the view on a computer, a card names its six features. **Got it**, Escape or
-a click outside puts it away for good.
+a click outside puts it away for good. A click on a toast does not.
 
 The view also opens by itself the first time an agent saves an artifact for a task, except in To Do.
 If you are typing in the terminal, it waits until you have paused for three seconds, and the terminal
