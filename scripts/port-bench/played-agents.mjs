@@ -31,7 +31,7 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
   const ways = [];
   /** What the page wanted to show on the desktop. It stays here, so that no notice comes up over the work of a person. */
   const notices = [];
-  const played = { agents, ways, notices, told: 0, bytes: 0, isBusy: true, pieces: null };
+  const played = { agents, ways, notices, told: 0, bytes: 0, isBusy: true, pieces: null, asked: null };
   window.__played = played;
 
   const push = (channel, method, params) => {
@@ -216,8 +216,25 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
     return undefined;
   };
 
+  /** What a question is called in the notes, and the size that a terminal is given. */
+  const nameOf = (command, members) => {
+    if (command !== 'core_request') return command;
+    if (members.name !== 'session:resize') return members.name;
+    const { cols, rows } = JSON.parse(members.params);
+    return `${members.name} ${cols}x${rows}`;
+  };
+
   // What Tauri puts there is frozen, so another one takes its place.
   const invoke = (command, members) => {
+    const answered = answerTo(command, members);
+    if (!played.asked) return answered;
+    const note = { what: nameOf(command, members), from: performance.now(), to: null };
+    played.asked.push(note);
+    const end = () => { note.to = performance.now(); };
+    void Promise.resolve(answered).then(end, end);
+    return answered;
+  };
+  const answerTo = (command, members) => {
     if (command === 'core_request' && ['notification:show', 'window:flashFrame'].includes(members.name)) {
       notices.push({ name: members.name, ...JSON.parse(members.params) });
       return Promise.resolve('null');
