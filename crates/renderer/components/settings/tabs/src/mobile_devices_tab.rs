@@ -1,5 +1,8 @@
 //! The bridge to the phones: its relay, the paired phones and pairing one: `MobileDevicesTab.tsx`.
 
+pub mod edit_phone_dialog;
+pub mod mobile_permission_labels;
+
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -16,14 +19,14 @@ use kangentic_shared_types::{
     MobilePairingEndedPayloadKind, OrUnknown, RemoteServerStatus,
 };
 use kangentic_ui_common::asking::{Host, Show as _, ask, go_on, use_life};
+use kangentic_ui_common::badges::pill::{Pill, PillSize, Trans};
+use kangentic_ui_common::controls::external_link_button::ExternalLinkButton;
+use kangentic_ui_common::controls::segmented_control::{SegmentedControl, SegmentedControlOption};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
-use kangentic_ui_common::external_link_button::ExternalLinkButton;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page::{self, Timeout};
-use kangentic_ui_common::pill::{Pill, PillSize, Trans};
 use kangentic_ui_common::qr_image::QrImage;
-use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlOption};
-use kangentic_ui_common::tooltip::Tooltip;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{
@@ -46,8 +49,10 @@ use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::app::use_settings_tabs_app;
-use crate::edit_phone_dialog::{EditPhoneDialog, PhoneAccessControl, capabilities_for_level};
-use crate::tile::{change, choice, glyph, ids, saves, tile};
+use crate::fields::tile::{change, choice, glyph, ids, saves, tile};
+use crate::mobile_devices_tab::edit_phone_dialog::{
+    EditPhoneDialog, PhoneAccessControl, capabilities_for_level,
+};
 use crate::toast::failure_toast;
 
 const MOBILE_DOCS_URL: &str = "https://kangentic.com/mobile/";

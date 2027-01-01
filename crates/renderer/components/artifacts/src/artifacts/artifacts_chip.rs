@@ -4,15 +4,15 @@ use kangentic_shared_content::artifacts::local_artifacts::{LinkCopies, pair_link
 use kangentic_shared_content::artifacts::task_artifacts::list_artifacts;
 use kangentic_shared_types::{LocalArtifactSummary, Number, Task, TaskArtifact};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::link_list_menu::{LinkListEditItem, LinkListItem, LinkListMenu};
-use kangentic_ui_common::link_pill_classes::{
+use kangentic_ui_common::badges::link_pill_classes::{
     CARD_PRESSED_CLASS, CARD_REST_CLASS, CARD_SLOT_CLASS, METRIC_CLASS,
 };
+use kangentic_ui_common::badges::pill::{Pill, PillShape, PillSize};
+use kangentic_ui_common::badges::stack_chevron::StackChevron;
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::page::{self, SizeWatch, use_element_ref};
-use kangentic_ui_common::pill::{Pill, PillShape, PillSize};
-use kangentic_ui_common::stack_chevron::StackChevron;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_common::pickers::link_list_menu::{LinkListEditItem, LinkListItem, LinkListMenu};
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{SHARE_2, WALLPAPER};
@@ -22,7 +22,7 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use super::artifacts_focus::open_artifacts_view;
 use super::use_artifact_account_names::use_artifact_account_names;
 use super::version_tag::VersionTag;
-use super::view::artifact_card::ArtifactSourceIcon;
+use super::view::overview::artifact_card::ArtifactSourceIcon;
 use crate::app::{ArtifactsApp, use_artifacts_app};
 
 fn paired<'copies>(

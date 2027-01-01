@@ -3,17 +3,17 @@
 use dioxus::prelude::*;
 use kangentic_i18n::{Message, msg, t};
 use kangentic_ui_common::asking::{Show as _, ask};
+use kangentic_ui_common::fields::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::page::{self, Timeout};
-use kangentic_ui_common::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_kit::icon::{CHART_COLUMN, CHECK, COPY, HARD_DRIVE, MAIL, TOGGLE_LEFT};
 use kangentic_ui_kit::{Icon, use_core};
 use kangentic_ui_settings_panel::settings::settings_card::{CardTile, SettingsCard};
 use kangentic_window_api::messages::analytics::GetClientId;
 use wasm_bindgen_futures::JsFuture;
 
+use crate::fields::tile::{glyph, ids};
 use crate::rich::with_parts;
-use crate::tile::{glyph, ids};
 
 const PRIVACY_CONTACT_EMAIL: &str = "support@kangentic.com";
 const COPIED_MS: i32 = 1500;

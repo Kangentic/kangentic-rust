@@ -23,7 +23,7 @@ use kangentic_ui_dialogs::new_task_dialog::{
 use kangentic_ui_dialogs::workflow_task_form::{
     WorkflowTaskInitial, run_settings_from, shows_planned_task_rows,
 };
-use kangentic_ui_hooks::use_branch_settings::{
+use kangentic_ui_hooks::git::use_branch_settings::{
     BranchChoice, BranchSettings, BranchSettingsOptions,
 };
 use kangentic_ui_stores::Shared;

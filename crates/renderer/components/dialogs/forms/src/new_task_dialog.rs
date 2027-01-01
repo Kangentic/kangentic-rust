@@ -18,7 +18,6 @@ use kangentic_shared_types::{
     ProjectGroup, Task, TaskCreateInput, TaskCreateInputPendingAttachment, TaskRunMode,
     WorkflowTaskInput, WorkflowTaskRunSettings,
 };
-use kangentic_ui_common::description_editor::DescriptionEditor;
 use kangentic_ui_common::dialogs::attachment_chip_strip::{
     AttachmentChipItem, AttachmentChipStrip,
 };
@@ -34,22 +33,23 @@ use kangentic_ui_common::dialogs::dialog_maximize::{
 };
 use kangentic_ui_common::dialogs::image_compress::compress_clipboard_image;
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
-use kangentic_ui_common::name_from_prompt_button::NameFromPromptButton;
 use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside};
 use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
-use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
-use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_store};
-use kangentic_ui_hooks::read_as_data_url::read_as_data_url;
-use kangentic_ui_hooks::use_branch_settings::{
+use kangentic_ui_common::text::description_editor::DescriptionEditor;
+use kangentic_ui_common::text::name_from_prompt_button::NameFromPromptButton;
+use kangentic_ui_hooks::format::read_as_data_url::read_as_data_url;
+use kangentic_ui_hooks::git::use_branch_settings::{
     BranchChoice, BranchSettings, BranchSettingsOptions, use_branch_settings,
 };
+use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
+use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{FOLDER_OPEN, PENCIL, PLUS, X};
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
-use kangentic_ui_utils_text::worktree_placement::HintPart;
+use kangentic_ui_utils_text::tasks::worktree_placement::HintPart;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 

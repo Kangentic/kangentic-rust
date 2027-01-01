@@ -60,8 +60,8 @@ sources:
   - resource: crates/shared/domain/src/browser/zoom.rs
   - resource: crates/shared/content/src/keybindings/combo_match.rs
   - resource: crates/renderer/window-manager/src/bridge/use_browser_pane_request_bridge.rs
-  - resource: crates/renderer/hooks/src/use_browser_mouse_navigation.rs
-  - resource: crates/renderer/utils/board/src/browser_navigation_registry.rs
+  - resource: crates/renderer/hooks/src/input/use_browser_mouse_navigation.rs
+  - resource: crates/renderer/utils/board/src/browser/browser_navigation_registry.rs
 ---
 # Embedded browser pane
 

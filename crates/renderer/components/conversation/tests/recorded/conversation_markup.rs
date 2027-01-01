@@ -31,9 +31,9 @@ use kangentic_ui_conversation::conversation::use_conversation_paging::{EdgeStatu
 use kangentic_ui_conversation::conversation::use_conversation_state::{
     Conversation, ConversationState, ConversationStateOptions,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::input::BrowserInput;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_stores_board::{Shared, Store};
 use serde::Deserialize;
 use serde_json::{Value, json};

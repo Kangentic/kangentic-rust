@@ -4,10 +4,10 @@ use std::rc::Rc;
 
 use dioxus::core::{queue_effect, use_drop, use_hook};
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_hooks::use_keybinding::use_keybinding;
+use kangentic_ui_hooks::input::use_keybinding::use_keybinding;
 use kangentic_ui_stores_board::screen::Screens;
-use kangentic_ui_utils_text::terminal_find::TerminalFind;
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_text::terminal::terminal_find::TerminalFind;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlElement;
 

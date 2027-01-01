@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 
 use crate::changes_rail_section::{BodyHeight, ChangesRailSection};
 

@@ -37,9 +37,9 @@ use kangentic_ui_common::outside::{
     Outside, SuggestionMenuOptions, SuggestionMenuState, use_outside_provider,
 };
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_hooks::panel_drag::{PanelDrag, PanelDragPage, follow_panel_drag};
+use kangentic_ui_hooks::input::panel_drag::{PanelDrag, PanelDragPage, follow_panel_drag};
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::reactive::{Live, use_effect_with, use_live, use_store};
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::page::Spawn;

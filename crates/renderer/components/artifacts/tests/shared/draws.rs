@@ -20,27 +20,27 @@ use kangentic_shared_types::{
 use kangentic_ui_artifacts::app::use_artifacts_app;
 use kangentic_ui_artifacts::artifacts::artifacts_chip::{ArtifactsCardChip, ArtifactsChip};
 use kangentic_ui_artifacts::artifacts::artifacts_field::ArtifactsField;
-use kangentic_ui_artifacts::artifacts::view::agent_back_button::AgentBackButton;
-use kangentic_ui_artifacts::artifacts::view::artifact_card::{ArtifactCard, CardAccount};
-use kangentic_ui_artifacts::artifacts::view::artifact_no_agent_row::ArtifactNoAgentRow;
-use kangentic_ui_artifacts::artifacts::view::artifact_publish_button::{
-    ArtifactPublishButton, use_publish_button_state,
-};
+use kangentic_ui_artifacts::artifacts::view::agent::agent_back_button::AgentBackButton;
+use kangentic_ui_artifacts::artifacts::view::agent::artifact_no_agent_row::ArtifactNoAgentRow;
 use kangentic_ui_artifacts::artifacts::view::artifact_toolbar::ArtifactToolbar;
-use kangentic_ui_artifacts::artifacts::view::artifacts_intro_card::ArtifactsIntroCard;
 use kangentic_ui_artifacts::artifacts::view::artifacts_view::{ArtifactsView, ArtifactsViewMotion};
 use kangentic_ui_artifacts::artifacts::view::floating_pill::{ArtifactPill, FloatingRow};
-use kangentic_ui_artifacts::artifacts::view::mark_note_field::MarkNoteField;
-use kangentic_ui_artifacts::artifacts::view::zoom_control::ZoomControl;
+use kangentic_ui_artifacts::artifacts::view::links::artifact_publish_button::{
+    ArtifactPublishButton, use_publish_button_state,
+};
+use kangentic_ui_artifacts::artifacts::view::notes::mark_note_field::MarkNoteField;
+use kangentic_ui_artifacts::artifacts::view::overview::artifact_card::{ArtifactCard, CardAccount};
+use kangentic_ui_artifacts::artifacts::view::overview::artifacts_intro_card::ArtifactsIntroCard;
+use kangentic_ui_artifacts::artifacts::view::overview::zoom_control::ZoomControl;
 use kangentic_ui_artifacts::language::language_restart_dialog::LanguageRestartDialog;
 use kangentic_ui_artifacts::language::language_suggestion::LanguageSuggestion;
 use kangentic_ui_artifacts::onboarding::overseer_mascot::{OverseerMascot, OverseerSequence};
 use kangentic_ui_artifacts::onboarding::walkthrough_layer::WalkthroughLayer;
 use kangentic_ui_artifacts::onboarding::welcome_checklist_dialog::WelcomeChecklistDialog;
 use kangentic_ui_common::outside::{KeybindingOptions, LinkOpener, Outside};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_hooks::input::use_keybinding::combo_of;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_keybinding::combo_of;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::local_artifacts::{
     ArtifactBuilding, ArtifactImport, ArtifactLinkCopyState, ArtifactStill, LocalArtifactsState,
@@ -48,7 +48,7 @@ use kangentic_ui_stores::local_artifacts::{
 };
 use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::SessionState;
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

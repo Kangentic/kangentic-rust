@@ -8,7 +8,7 @@ use kangentic_shared_types::{
     SessionStatus, ShellPaneOwner, TokenSeriesPoint, UsageCustomWindow, UsageDashboardStats,
     UsageKpis,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stats::background_display::{
     background_calls_title, background_job_title, background_metric_text, background_model_label,
     background_model_line, format_average_call_time, format_call_count, legend_columns,

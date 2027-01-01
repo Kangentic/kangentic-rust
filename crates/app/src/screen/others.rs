@@ -13,18 +13,20 @@ use kangentic_ui_app::hooks::use_now::use_now;
 use kangentic_ui_app::hooks::use_project_board_prompts::use_project_board_prompts;
 use kangentic_ui_app::hooks::use_queue_place::{HeldQueuePlace, use_queue_place};
 use kangentic_ui_artifacts::artifacts::artifacts_chip::ArtifactsCardChip;
-use kangentic_ui_backlog::import_popover::ImportPopover;
+use kangentic_ui_backlog::import::import_popover::ImportPopover;
 use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
 use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
-use kangentic_ui_board_manager::automation_drafts::{runnable_automation_counts, to_draft};
+use kangentic_ui_board_manager::automation::automation_drafts::{
+    runnable_automation_counts, to_draft,
+};
 use kangentic_ui_board_manager::board_manager_dialog::BoardManagerDialog;
 use kangentic_ui_command_bar::use_command_terminal_control::{
     CommandTerminalControlMark, use_command_terminal_control,
 };
-use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_common::pickers::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
 use kangentic_ui_dialogs::new_task_dialog::{NewTaskDialog, use_close_form};
 use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
@@ -33,14 +35,14 @@ use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
 use kangentic_ui_stores_board::sessions::CompletedTab as Tab;
-use kangentic_ui_task_detail::open_completed_task::open_completed_task;
-use kangentic_ui_terminal::resync_board_after_monitor_write::resync_board_after_monitor_write;
-use kangentic_ui_workflows::workflow_graph::{can_block, can_wait, workflow_color};
-use kangentic_ui_workflows::workflow_layout::transitive_reduction;
-use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
-use kangentic_ui_workflows::workflow_strip::{
+use kangentic_ui_task_detail::opening::open_completed_task::open_completed_task;
+use kangentic_ui_terminal::monitor::resync_board_after_monitor_write::resync_board_after_monitor_write;
+use kangentic_ui_workflows::canvas::workflow_graph::{can_block, can_wait, workflow_color};
+use kangentic_ui_workflows::canvas::workflow_layout::transitive_reduction;
+use kangentic_ui_workflows::progress::workflow_strip::{
     CurrentStepStyle, WorkflowCardStrip as StripOfCard, WorkflowGlyph, WorkflowStripLabel,
 };
+use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use kangentic_window_api::messages::monitor::RevealTask;
 
 use super::app::Links;

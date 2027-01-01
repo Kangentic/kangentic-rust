@@ -10,8 +10,8 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{AppConfig, Is, McpConnectionCheck, McpServerCheckConnectionOptions};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::fields::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_common::messages::open_external;
-use kangentic_ui_common::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_kit::icon::{CHECK, CIRCLE_EXCLAMATION_POINT, LOADER_CIRCLE, PLUG, SIGNAL};
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_kit::{Icon, use_core};
@@ -27,7 +27,7 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_window_api::messages::mcp_server::CheckConnection;
 
-use crate::tile::{glyph, ids, saves, tile};
+use crate::fields::tile::{glyph, ids, saves, tile};
 
 /// A check that could not be made is a failed one.
 async fn check_connection(core: &Core, explicit: bool) -> McpConnectionCheck {

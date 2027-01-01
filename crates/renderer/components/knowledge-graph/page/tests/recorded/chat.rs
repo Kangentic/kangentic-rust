@@ -6,11 +6,11 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::KnowledgeGraphRelatedTask;
-use kangentic_ui_knowledge_graph::knowledge_graph_chat::{CanOpenTask, KnowledgeGraphChat};
-use kangentic_ui_knowledge_graph::knowledge_graph_chat_text::{
+use kangentic_ui_knowledge_graph::knowledge_graph_chat::knowledge_graph_chat_text::{
     KnowledgeGraphChatText, TasksByTicket, break_paths_at_slashes, keep_marks_with_punctuation,
     linkify_tickets, strip_protocol_line, ticket_ref,
 };
+use kangentic_ui_knowledge_graph::knowledge_graph_chat::{CanOpenTask, KnowledgeGraphChat};
 use kangentic_ui_utils_text::markdown_document_pipeline::Node;
 use serde_json::Value;
 

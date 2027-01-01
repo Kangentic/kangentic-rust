@@ -12,7 +12,7 @@ sources:
   - resource: crates/app/src/window/own_browser.rs
   - resource: crates/main/browser/chromium/src/lib.rs
   - resource: crates/main/browser/chromium/src/app_side/graphics.rs
-  - resource: crates/renderer/utils/text/src/terminal_webgl.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_webgl.rs
 ---
 # GPU process failures
 

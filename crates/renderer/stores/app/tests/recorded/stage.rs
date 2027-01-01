@@ -25,7 +25,7 @@ use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageDashboardState};
 use kangentic_ui_stores::workflows::{DetailWatch, Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState};
 use kangentic_ui_stores::{Board, BoardState, Shared, State, Store, Subscription};
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
 use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;

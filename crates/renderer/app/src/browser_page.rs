@@ -476,7 +476,7 @@ impl Spawn for PageWork {
 
 /// Whether the user wants no motion: the app's own setting, or the computer's.
 pub(crate) fn motion_reduced() -> bool {
-    use kangentic_ui_utils_text::motion_reduced::{NO_MOTION_CLASS, motion_reduced};
+    use kangentic_ui_utils_text::look::motion_reduced::{NO_MOTION_CLASS, motion_reduced};
     let root = page::document().and_then(|document| document.document_element());
     motion_reduced(
         root.is_some_and(|root| root.class_list().contains(NO_MOTION_CLASS)),

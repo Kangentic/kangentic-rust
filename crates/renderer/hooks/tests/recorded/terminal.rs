@@ -6,18 +6,18 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{ConfigPatch, Session};
-use kangentic_ui_hooks::datetime::LocalTime;
-use kangentic_ui_hooks::page_element::SizedElement;
-use kangentic_ui_hooks::panel_drag::PanelDrag;
-use kangentic_ui_hooks::use_deferred_terminal_init::{
+use kangentic_ui_hooks::format::datetime::LocalTime;
+use kangentic_ui_hooks::input::panel_drag::PanelDrag;
+use kangentic_ui_hooks::terminal::page_element::SizedElement;
+use kangentic_ui_hooks::terminal::use_deferred_terminal_init::{
     DeferredTerminalInit, TerminalInitCallbacks, use_deferred_terminal_init,
+};
+use kangentic_ui_hooks::terminal::use_terminal_resize::{
+    TerminalPanel, TerminalPanelGiven, TerminalPanelPage, TerminalPanelWindow, TerminalResize,
+    resolve_content_action, use_terminal_resize,
 };
 use kangentic_ui_hooks::use_device_pixel_ratio::{
     DevicePixelRatio, PixelRatioPage, use_device_pixel_ratio,
-};
-use kangentic_ui_hooks::use_terminal_resize::{
-    TerminalPanel, TerminalPanelGiven, TerminalPanelPage, TerminalPanelWindow, TerminalResize,
-    resolve_content_action, use_terminal_resize,
 };
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::drag::Point;
@@ -26,7 +26,7 @@ use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::{Store, Subscription, rows};
 use kangentic_ui_utils_board::page::Spawn;
-use kangentic_ui_utils_text::terminal_init_queue::TerminalInitQueue;
+use kangentic_ui_utils_text::terminal::terminal_init_queue::TerminalInitQueue;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

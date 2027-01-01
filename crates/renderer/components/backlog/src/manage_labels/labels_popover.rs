@@ -3,9 +3,9 @@ use kangentic_i18n::{compare_text, t};
 use kangentic_shared_domain::js;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_common::pickers::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_label_usage::use_label_usage;
+use kangentic_ui_hooks::tasks::use_label_usage::use_label_usage;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{PLUS, TAGS};
 

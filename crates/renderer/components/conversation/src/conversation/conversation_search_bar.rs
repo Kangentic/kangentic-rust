@@ -5,7 +5,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
-use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderActionSize};
+use kangentic_ui_common::controls::header_action_button::{HeaderActionButton, HeaderActionSize};
 use kangentic_ui_common::page::{self, ElementRef, Timeout};
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;

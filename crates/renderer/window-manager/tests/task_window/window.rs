@@ -14,7 +14,7 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_common::outside::{Outside as _, use_outside};
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::use_link_opener::Links;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_pop_out::app::Pushes;
@@ -25,11 +25,11 @@ use kangentic_ui_task_detail::TaskDetailHostProvider;
 use kangentic_ui_task_detail::app::{
     TaskDetailApp, TaskDetailPage, TaskDetailParts, use_task_detail_app_provider,
 };
-use kangentic_ui_utils_board::overlay_gate::{OverlayEntry, OverlayGate};
+use kangentic_ui_utils_board::input::overlay_gate::{OverlayEntry, OverlayGate};
 use kangentic_ui_utils_board::page::{Clock, Spawn};
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::Microtasks;
-use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_window_manager::components::TaskDetailWindow;
 use kangentic_ui_window_manager::store::geometry::ContainerSize;
 use kangentic_ui_window_manager::store::types::WindowContentKind;

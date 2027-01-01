@@ -14,8 +14,8 @@ use kangentic_shared_types::{
     GitLabDetectServerResultFailedCode,
 };
 use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogSaveAction};
+use kangentic_ui_common::marks::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_common::outside::{Outside, use_outside};
-use kangentic_ui_common::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{KEY_ROUND, LOADER_CIRCLE};
 use kangentic_ui_kit::link::{Core, use_core};
@@ -24,7 +24,7 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use crate::connect::connect_parts::{
     ConnectChoice, ConnectChoices, ConnectError, ConnectFooter, ConnectStep, ConnectSteps,
 };
-use crate::import_providers::ProviderSetupDialogProps;
+use crate::import::import_providers::ProviderSetupDialogProps;
 use crate::messages::{
     CancelBitbucketSignIn, CancelGitLabSignIn, ConnectBitbucketToken, ConnectGitLabToken,
     DetectBitbucketServer, DetectGitLabServer, ReopenBitbucketSignIn, ReopenGitLabSignIn,

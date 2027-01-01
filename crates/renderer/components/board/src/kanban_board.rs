@@ -5,8 +5,10 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use crate::board_task_filter::{FilterableTask, board_task_filter, matches_board_task_filter};
-use crate::use_board_drag_drop::{
+use crate::lanes::board_task_filter::{
+    FilterableTask, board_task_filter, matches_board_task_filter,
+};
+use crate::motion::use_board_drag_drop::{
     BoardDragDrawn, DrawnRunGroups, sortable_column_ids, use_board_drag_drop,
 };
 use dioxus::prelude::*;
@@ -25,25 +27,25 @@ use kangentic_ui_kit::icon::{TRIANGLE_EXCLAMATION_POINT, X};
 use kangentic_ui_stores_board::board::{BoardState, CompletingTask, LanePin};
 use kangentic_ui_stores_board::screen::{BOARD, Life, SESSIONS, Screens, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Ids, Rows, Shared};
-use kangentic_ui_utils_board::column_run_groups::{
+use kangentic_ui_utils_board::board::column_run_groups::{
     CardRunState, ColumnRunGroups, RunCard, RunColumn, arriving_run_group, card_run_state,
     next_column_run_groups, run_group_of_column,
 };
-use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
+use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
 
-use crate::board_dialogs::BoardDialogs;
 use crate::board_page::{lane_role, use_board_page};
-use crate::collapsed_lane::CollapsedLane;
-use crate::done_swimlane::DoneSwimlane;
-use crate::lane_widths::{
+use crate::card::task_card::TaskCard;
+use crate::lanes::collapsed_lane::CollapsedLane;
+use crate::lanes::done_swimlane::DoneSwimlane;
+use crate::lanes::lane_widths::{
     LaneShape, LaneShapeInput, lane_flex_style, lane_shape, lane_shapes_key, lane_width_range,
 };
+use crate::lanes::swimlane::Swimlane;
+use crate::lanes::use_lane_width_motion::{LaneWidthChange, use_lane_width_motion};
 use crate::motion::motion_reduced;
-use crate::swimlane::Swimlane;
-use crate::task_card::TaskCard;
-use crate::use_lane_width_motion::{LaneWidthChange, use_lane_width_motion};
-use crate::use_run_order_motion::{RunOrders, use_run_order_motion};
-use crate::workflow_links_overlay::WorkflowLinksOverlay;
+use crate::motion::use_run_order_motion::{RunOrders, use_run_order_motion};
+use crate::task_menus::board_dialogs::BoardDialogs;
+use crate::workflow::workflow_links_overlay::WorkflowLinksOverlay;
 
 #[component]
 fn SortableSwimlane(

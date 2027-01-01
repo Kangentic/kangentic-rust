@@ -18,7 +18,7 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{EventType, OrUnknown, SessionEvent};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_terminal::activity_log::{EventLine, is_renderable_event_type};
 use serde::de::DeserializeOwned;

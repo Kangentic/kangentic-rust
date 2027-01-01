@@ -10,23 +10,23 @@ use crate::hooks::use_terminal::write_batcher::WriteBatcher;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pty::{RoundTripInput, is_single_keystroke, is_single_mouse_report};
 use kangentic_shared_types::Number;
+use kangentic_ui_hooks::input::use_keybinding::{Handler, KeybindingOptions};
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
-use kangentic_ui_hooks::use_keybinding::{Handler, KeybindingOptions};
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_text::scroll_latency_probe::NotedStage;
-use kangentic_ui_utils_text::terminal_clipboard::{
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::NotedStage;
+use kangentic_ui_utils_text::terminal::terminal_clipboard::{
     ClipboardTerminal, KeyAnswer, PasteFiles, TerminalClipboard, TerminalKeyEvent,
     copy_selection_to_clipboard,
 };
-use kangentic_ui_utils_text::terminal_font::AppliedTerminalFont;
-use kangentic_ui_utils_text::terminal_links::link_gesture::{
+use kangentic_ui_utils_text::terminal::terminal_font::AppliedTerminalFont;
+use kangentic_ui_utils_text::terminal::terminal_links::link_gesture::{
     TerminalLinkGesture, held_press_after_report, is_button_report,
 };
-use kangentic_ui_utils_text::terminal_links::link_targets::{
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::{
     TerminalLinkTargets, read_link_click_target,
 };
-use kangentic_ui_utils_text::terminal_links::register_terminal_links::link_opens_on;
-use kangentic_ui_utils_text::terminal_webgl::{
+use kangentic_ui_utils_text::terminal::terminal_links::register_terminal_links::link_opens_on;
+use kangentic_ui_utils_text::terminal::terminal_webgl::{
     AttachWebglOptions, DEFAULT_RETRY_DELAYS_MS, WEBGL_ATTACH_BUDGET,
 };
 use kangentic_window_api::messages::sessions::ResetTerminal;

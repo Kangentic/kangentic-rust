@@ -14,17 +14,17 @@ use kangentic_ui_command_bar::elsewhere::{
     CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill,
     SplitResize, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
 };
-use kangentic_ui_common::icon_badge::IconBadgeKind;
+use kangentic_ui_common::badges::icon_badge::IconBadgeKind;
+use kangentic_ui_common::overlays::portal::Draw;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_common::portal::Draw;
 use kangentic_ui_sidebar::sidebar::project_sidebar::command_terminal_summary_label::command_terminal_summary_label;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
-use kangentic_ui_task_detail::command_palette_popover::CommandPalettePopover;
 use kangentic_ui_task_detail::git::git_badge::{changes_badge_kind, changes_facts};
 use kangentic_ui_task_detail::git::git_menu_items::GitMenuItems;
 use kangentic_ui_task_detail::git::use_git_actions::{GitCheckout, use_git_actions};
-use kangentic_ui_task_detail::use_header_pill_overflow::{
+use kangentic_ui_task_detail::task_detail_header::command_palette_popover::CommandPalettePopover;
+use kangentic_ui_task_detail::task_detail_header::use_header_pill_overflow::{
     HeaderPillSpec, HeaderRefs, use_header_pill_overflow,
 };
 use kangentic_ui_terminal::context_bar::ContextBar;
@@ -32,7 +32,7 @@ use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
 use kangentic_ui_terminal::open as terminals;
 use kangentic_ui_terminal::shell_pane::ShellPane;
 use kangentic_ui_terminal::terminal_find_bar::TerminalFindBar;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
 use web_sys::HtmlElement;
 
 use super::app::Links;

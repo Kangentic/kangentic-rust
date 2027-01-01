@@ -27,8 +27,8 @@ use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::dialogs::dialog_footer_actions::DialogFooterActions;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
+use kangentic_ui_hooks::agents::use_agent_drive_veil::use_agent_drive_veil;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_agent_drive_veil::use_agent_drive_veil;
 use kangentic_ui_hooks::use_link_opener::Links;
 use kangentic_ui_kit::icon::TRASH_2;
 use kangentic_ui_kit::{INERT, Icon};
@@ -39,7 +39,7 @@ use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{TaskRequest, select_shell_pane_open};
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_task_detail::app::use_task_detail_app;
-use kangentic_ui_task_detail::open_task_pop_out::open_task_pop_out;
+use kangentic_ui_task_detail::opening::open_task_pop_out::open_task_pop_out;
 use kangentic_ui_task_detail::use_task_actions::{
     AfterSave, TaskActions, TaskActionsInput, TaskForm,
 };
@@ -50,12 +50,12 @@ use kangentic_ui_task_detail::{
     use_branch_config, use_copy_display_id, use_task_actions, use_task_detail_host,
     use_task_session_state,
 };
-use kangentic_ui_utils_board::task_progress::{
+use kangentic_ui_utils_board::board::task_progress::{
     SessionDisplayKind, TaskDetailSurface, TaskProgressInputs, get_task_progress,
     opens_on_edit_form, task_detail_surface_for,
 };
-use kangentic_ui_utils_board::terminal_arrival_focus::focus_is_in_typing_surface;
-use kangentic_ui_utils_text::template_vars::{ShortcutContext, resolve_shortcut_command};
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::focus_is_in_typing_surface;
+use kangentic_ui_utils_text::tasks::template_vars::{ShortcutContext, resolve_shortcut_command};
 use kangentic_window_api::messages::{shell, window as system_window};
 use wasm_bindgen::JsCast;
 

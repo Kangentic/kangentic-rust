@@ -16,7 +16,7 @@ use kangentic_ui_window_manager::dnd::use_window_resize::{
 use kangentic_ui_window_manager::store::geometry::ContainerSize;
 
 use crate::app::use_knowledge_graph_app;
-use crate::open_knowledge_graph_conversation::close_knowledge_graph_conversations_for_other_project;
+use crate::knowledge_graph_chat::open_knowledge_graph_conversation::close_knowledge_graph_conversations_for_other_project;
 
 #[component]
 fn KnowledgeGraphDetailBridge() -> Element {

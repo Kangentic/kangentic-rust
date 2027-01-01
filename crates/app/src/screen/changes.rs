@@ -18,14 +18,14 @@ use kangentic_ui_changes::diff_render_options::viewer_theme;
 use kangentic_ui_changes_list::outside::Outside;
 use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::mounted;
-use kangentic_ui_hooks::use_git_work_state::GitWorkWindow;
+use kangentic_ui_hooks::git::use_git_work_state::GitWorkWindow;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::diff_scroll_memory::DiffScrollMemory;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_text::text_measure::mono_font_family;
+use kangentic_ui_utils_text::look::text_measure::mono_font_family;
 
 use super::app::use_app;
 use super::around::PageAround;

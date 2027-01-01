@@ -12,7 +12,7 @@ use web_sys::wasm_bindgen::JsCast;
 
 use super::labels::{Names, Placed, Placement};
 use super::styles::{Labelled, RegionKey, region_key};
-use crate::knowledge_graph_scene::KnowledgeGraphScene;
+use crate::knowledge_graph_canvas::knowledge_graph_scene::KnowledgeGraphScene;
 
 struct Chip {
     element: HtmlElement,

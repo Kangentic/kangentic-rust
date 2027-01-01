@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use kangentic_ui_utils_board::task_progress::SessionDisplayKind;
+use kangentic_ui_utils_board::board::task_progress::SessionDisplayKind;
 
 /// `BodySessionView`
 #[derive(Debug, Clone, PartialEq, Eq)]

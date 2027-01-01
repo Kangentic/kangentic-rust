@@ -10,8 +10,8 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_text::terminal_find::TerminalFind;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal::terminal_find::TerminalFind;
 use kangentic_ui_window_manager::TaskDetailRenderInput;
 use web_sys::HtmlElement;
 

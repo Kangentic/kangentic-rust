@@ -3,10 +3,10 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{Announcement, AnnouncementLink};
-use kangentic_ui_common::external_link_button::ExternalLinkButton;
+use kangentic_ui_common::controls::external_link_button::ExternalLinkButton;
 use kangentic_ui_common::list_keys::unique_keys;
-use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
 use kangentic_ui_common::qr_image::QrImage;
+use kangentic_ui_common::text::markdown_renderer::MarkdownRenderer;
 
 const QR_SIZE_PX: u32 = 180;
 

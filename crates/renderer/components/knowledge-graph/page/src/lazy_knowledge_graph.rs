@@ -5,7 +5,7 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_window_manager::context::RevealTask;
 
 use crate::knowledge_graph_body::KnowledgeGraphBody;

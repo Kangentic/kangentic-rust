@@ -1,4 +1,4 @@
-use kangentic_ui_utils_text::markdown_repo_link::{
+use kangentic_ui_utils_text::links::markdown_repo_link::{
     anchor_element_ids, resolve_markdown_href, resolve_repo_asset_path,
 };
 

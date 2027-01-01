@@ -29,15 +29,15 @@ use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::workflows::Workflows;
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::{Board, Sessions, Store, Subscription};
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
 use kangentic_ui_utils_board::open::{
     PersistentToastInput, TimedToastInput, Toasts as HelperToasts,
 };
 use kangentic_ui_utils_text::open::{OpeningToast, OpeningToasts};
-use kangentic_ui_utils_text::open_task_from_notification::{
+use kangentic_ui_utils_text::tasks::open_task_from_notification::{
     TaskWindows, open_task_from_notification,
 };
-use kangentic_ui_utils_text::workflow_refusal::{TaskSessionNow, WorkflowStores};
+use kangentic_ui_utils_text::tasks::workflow_refusal::{TaskSessionNow, WorkflowStores};
 use kangentic_window_api::messages::monitor::RevealTask;
 
 use super::{AppWindow, AppWindowParts};

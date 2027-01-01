@@ -5,8 +5,8 @@ use std::rc::{Rc, Weak};
 
 use dioxus::core::use_hook;
 use kangentic_ui_common::page::{self, Listener};
-use kangentic_ui_hooks::page_element::SizedElement;
 use kangentic_ui_hooks::reactive::use_effect_with;
+use kangentic_ui_hooks::terminal::page_element::SizedElement;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_ui_window_manager::terminal::browser::PageElement;

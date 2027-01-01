@@ -16,10 +16,10 @@ use kangentic_shared_types::{
     ShortcutConfig,
 };
 use kangentic_ui_common::asking::{ask, go_on};
-use kangentic_ui_common::segmented_control::SegmentedControl;
-use kangentic_ui_common::swimlane_icons::ShortcutGlyph;
-use kangentic_ui_common::template_text_field::TemplateTextField;
-use kangentic_ui_common::template_variable_picker::TemplateVariablePicker;
+use kangentic_ui_common::controls::segmented_control::SegmentedControl;
+use kangentic_ui_common::fields::template_text_field::TemplateTextField;
+use kangentic_ui_common::fields::template_variable_picker::TemplateVariablePicker;
+use kangentic_ui_common::marks::swimlane_icons::ShortcutGlyph;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
@@ -35,14 +35,14 @@ use kangentic_ui_settings_panel::settings::saved_list::{
 use kangentic_ui_settings_panel::settings::settings_card::SettingsCard;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::Toasts;
-use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
-use kangentic_ui_utils_text::template_vars::SHORTCUT_TEMPLATE_VARS;
+use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
+use kangentic_ui_utils_text::tasks::template_vars::SHORTCUT_TEMPLATE_VARS;
 use kangentic_window_api::messages::board_config::SetShortcuts;
 
 use crate::app::{SettingsTabsApp, use_settings_tabs_app};
+use crate::fields::saved_item_name::SavedItemName;
+use crate::fields::tile::{choice, glyph, ids};
 use crate::kept_focus::use_kept_focus;
-use crate::saved_item_name::SavedItemName;
-use crate::tile::{choice, glyph, ids};
 use crate::toast::failure_toast;
 
 const COMMAND_EXAMPLE: &str = r#"code "{{cwd}}""#;

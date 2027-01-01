@@ -12,11 +12,11 @@ use std::rc::Rc;
 use futures_channel::oneshot;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared};
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use serde_json::{Value, json};
 
 use kangentic_ui_utils_text::page::{TimerId, Timers};
-use kangentic_ui_utils_text::terminal_layout_transition::whole;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::whole;
 
 /// The wait never ends this soon after the new size on quiet alone.
 pub const REPAINT_WAIT_MIN_MS: f64 = 190.0;

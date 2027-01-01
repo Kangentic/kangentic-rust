@@ -1,9 +1,9 @@
 use indexmap::{IndexMap, IndexSet};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{ActivityState, Session, SessionUsage, Swimlane, SwimlaneRole, Task};
-use kangentic_ui_utils_board::column_run_groups::*;
-use kangentic_ui_utils_board::focused_sessions::*;
-use kangentic_ui_utils_board::task_progress::*;
+use kangentic_ui_utils_board::board::column_run_groups::*;
+use kangentic_ui_utils_board::board::task_progress::*;
+use kangentic_ui_utils_board::terminal::focused_sessions::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

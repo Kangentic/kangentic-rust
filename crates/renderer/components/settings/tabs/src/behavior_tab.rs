@@ -11,7 +11,7 @@ use kangentic_ui_settings_panel::settings::settings_card::{
 };
 use kangentic_ui_stores::Shared;
 
-use crate::tile::{choice, glyph, ids, saves, tile};
+use crate::fields::tile::{choice, glyph, ids, saves, tile};
 
 #[component]
 pub fn BehaviorTab(global_config: Shared<AppConfig>) -> Element {

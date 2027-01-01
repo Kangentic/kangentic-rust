@@ -9,14 +9,14 @@ use kangentic_ui_backlog::connect::connect_parts::ConnectWaiting;
 use kangentic_ui_backlog::connect::use_browser_sign_in::{
     BrowserSignInAnswer, BrowserSignInOutcome, BrowserSignInProvider, use_browser_sign_in,
 };
-use kangentic_ui_backlog::import_providers::ProviderSetupDialogProps;
+use kangentic_ui_backlog::import::import_providers::ProviderSetupDialogProps;
 use kangentic_ui_backlog::rich::with_bright_words;
 use kangentic_ui_common::asking::{Host, Show, ask, ask_or_report, go_on, use_life};
 use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogSaveAction};
+use kangentic_ui_common::marks::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_kit::icon::{
     ARROW_LEFT, CHEVRON_RIGHT, EXTERNAL_LINK, EYE, EYE_OFF, KEY_ROUND, LOADER_CIRCLE,
 };

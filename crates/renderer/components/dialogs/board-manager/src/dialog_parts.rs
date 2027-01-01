@@ -5,13 +5,13 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{OrUnknown, Swimlane, SwimlaneRole};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::pill::{Pill, PillSize, Trans};
-use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
+use kangentic_ui_common::badges::pill::{Pill, PillSize, Trans};
+use kangentic_ui_common::fields::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::ROTATE_CCW;
 use kangentic_ui_settings_panel::settings::settings_card::InfoTip;
 
-use crate::column_mark::ColumnMark;
+use crate::column::column_mark::ColumnMark;
 
 const PALE_PILL_CLASS: &str = "bg-surface-control/60 text-fg-faint flex-shrink-0";
 

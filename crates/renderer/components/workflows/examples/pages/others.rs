@@ -13,12 +13,12 @@ use kangentic_ui_common::page::{self, ElementRef};
 use kangentic_ui_hooks::reactive::use_effect_with;
 use kangentic_ui_stores_board::screen::{SESSIONS, Screens, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Shared, Subscription};
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_text::registration::Registration;
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDirection, FindResults, TerminalBufferReach, TerminalFind,
 };
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_window_manager::{TaskDetailRenderInput, use_windows_app};
 use kangentic_ui_workflows::open::{
     TerminalFileDrop, TerminalHandle, TerminalOptions, TerminalRefit, WorkflowsOthers,

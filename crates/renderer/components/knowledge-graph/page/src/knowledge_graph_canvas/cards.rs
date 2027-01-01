@@ -8,13 +8,13 @@ use kangentic_shared_types::{
     KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphNode,
     KnowledgeGraphNodeOutcome, KnowledgeGraphProjection, Number,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores::Shared;
 
 use super::facts::{format_cost_with_tokens, format_duration};
-use crate::active_clustering::region_at;
-use crate::knowledge_graph_scene::cluster_hue;
+use crate::knowledge_graph_canvas::active_clustering::region_at;
+use crate::knowledge_graph_canvas::knowledge_graph_scene::cluster_hue;
 
 /// Between the pointer and the card.
 const HOVER_CARD_OFFSET: f64 = 16.0;

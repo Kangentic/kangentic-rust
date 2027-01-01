@@ -5,8 +5,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_types::{WorkflowCanvasPosition, WorkflowDetail, WorkflowViewLink};
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_workflows::workflow_canvas::{MoveCards, WorkflowCanvas};
-use kangentic_ui_workflows::workflow_layout::Point;
+use kangentic_ui_workflows::canvas::workflow_canvas::{MoveCards, WorkflowCanvas};
+use kangentic_ui_workflows::canvas::workflow_layout::Point;
 use serde_json::{Value, json};
 
 use super::app::{read, use_app};

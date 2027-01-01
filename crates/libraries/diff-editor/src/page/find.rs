@@ -3,33 +3,38 @@
 //!
 //! Left out: replacing, and Alt, which keeps a hint.
 
+pub(super) mod find_widget;
+pub(super) mod pattern;
+pub(super) mod quick;
+pub(super) mod tip;
+
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use wasm_bindgen::JsCast;
 use web_sys::{FocusEvent, HtmlElement, KeyboardEvent, MouseEvent};
 
-use super::aria::{Urgency, tell};
 use super::diff::{BOTH, Side, State, act, at};
-use super::find_widget::{FindView, LEFT, RIGHT, WIDTH, flags_of};
-use super::listen::Order;
-use super::mouse::{Grip, HOVER_WAIT, stop};
-use super::node::Node;
-use super::pattern::compile;
+use super::dom::listen::Order;
+use super::dom::node::Node;
+use super::dom::timer::Timer;
+use super::find::find_widget::{FindView, LEFT, RIGHT, WIDTH, flags_of};
+use super::find::pattern::compile;
+use super::find::tip::Group;
+use super::input::mouse::{Grip, HOVER_WAIT, stop};
 use super::side::{Maker, ViewZone};
-use super::timer::Timer;
-use super::tip::Group;
+use super::widgets::aria::{Urgency, tell};
 use super::{Error, window};
 use crate::ranges::Range;
 use crate::tokens::{Known, LanguageId};
+use crate::view::cursor::keys::{Command, Key, Place, Toggle, command_of};
+use crate::view::draw::overlays::Measure;
+use crate::view::find::find_history::{History, HistoryPlace};
 use crate::view::find::{Change, Find, Flags, Seed, Several, Way, selection_of};
-use crate::view::find_history::{History, HistoryPlace};
-use crate::view::font::Platform;
-use crate::view::keys::{Command, Key, Place, Toggle, command_of};
-use crate::view::overlays::Measure;
 use crate::view::pane::{Owner, Pane};
 use crate::view::scroll::{Reveal, Room, float};
-use crate::view::wrap::Side as BreakSide;
+use crate::view::text::font::Platform;
+use crate::view::text::wrap::Side as BreakSide;
 
 /// How high the room above the first line is taken for before there is any.
 const FIRST_HEIGHT: i64 = 33;
@@ -1037,7 +1042,7 @@ impl State {
     ) -> Result<bool, Error> {
         let view = self.own_view(side)?;
         let is_press = matches!(key.code, SPACE | ENTER);
-        let place = |toggles: &[super::find_widget::ToggleView; 3]| {
+        let place = |toggles: &[super::find::find_widget::ToggleView; 3]| {
             toggles.iter().position(|toggle| toggle.element == *target)
         };
         let (own, small) = (place(&view.toggles), place(&view.option_toggles));

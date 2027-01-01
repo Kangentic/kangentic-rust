@@ -8,7 +8,7 @@ sources:
   - resource: crates/main/browser/sessions/src/pane/pane_opener.rs
   - resource: crates/main/browser/sessions/src/pane/pane_reasons.rs
   - resource: crates/main/browser/sessions/src/drive/engine.rs
-  - resource: crates/renderer/utils/board/src/agent_pane_open.rs
+  - resource: crates/renderer/utils/board/src/browser/agent_pane_open.rs
   - resource: crates/main/browser/sessions/src/registry.rs
   - resource: crates/main/browser/sessions/src/lanes.rs
   - resource: crates/main/browser/sessions/src/lanes/lane_handoff.rs

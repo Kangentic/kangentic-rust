@@ -20,27 +20,27 @@ use kangentic_terminal_view::web::{Error, Event, Options, Terminal};
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 use kangentic_ui_utils_board::page::{Element as _, Rect, StyledElement as _};
-use kangentic_ui_utils_board::terminal_capture_registry::{
+use kangentic_ui_utils_board::terminal::terminal_capture_registry::{
     ReadableTerminal, TerminalBuffer, TerminalLine, read_viewport_lines,
 };
-use kangentic_ui_utils_board::terminal_grid_registry::{MountedTerminal, ScrollRegion};
-use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
-use kangentic_ui_utils_text::terminal_clipboard::{ClipboardTerminal, TerminalKeyEvent};
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::{MountedTerminal, ScrollRegion};
+use kangentic_ui_utils_text::terminal::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
+use kangentic_ui_utils_text::terminal::terminal_clipboard::{ClipboardTerminal, TerminalKeyEvent};
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDecorations, FindDirection, FindResults, TerminalSearch,
 };
-use kangentic_ui_utils_text::terminal_links::buffer_line_text::{
+use kangentic_ui_utils_text::terminal::terminal_links::buffer_line_text::{
     self, CellPoint, CellRange, TerminalBuffer as LinkBuffer, TerminalCell,
 };
-use kangentic_ui_utils_text::terminal_links::link_gesture::LinkPress;
-use kangentic_ui_utils_text::terminal_links::link_providers::TerminalLink;
-use kangentic_ui_utils_text::terminal_links::register_terminal_links::{
+use kangentic_ui_utils_text::terminal::terminal_links::link_gesture::LinkPress;
+use kangentic_ui_utils_text::terminal::terminal_links::link_providers::TerminalLink;
+use kangentic_ui_utils_text::terminal::terminal_links::register_terminal_links::{
     SessionLinkPaths, TerminalLinkParts, TerminalLinks, register_terminal_links,
 };
-use kangentic_ui_utils_text::terminal_typing::TerminalKeydown;
-use kangentic_ui_utils_text::terminal_webgl::WebglAddon;
+use kangentic_ui_utils_text::terminal::terminal_typing::TerminalKeydown;
+use kangentic_ui_utils_text::terminal::terminal_webgl::WebglAddon;
 use kangentic_ui_window_manager::terminal::browser::PageElement;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;

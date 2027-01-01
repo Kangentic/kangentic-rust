@@ -378,13 +378,13 @@ sequence is in [Crash Recovery](sessions/crash-recovery.md#crash-recovery-sessio
 
 ## Performance
 
-- **Terminals draw with WebGL,** at most 8 at a time (`WEBGL_ATTACH_BUDGET` in `crates/renderer/utils/text/src/terminal_webgl.rs`), because a browser
+- **Terminals draw with WebGL,** at most 8 at a time (`WEBGL_ATTACH_BUDGET` in `crates/renderer/utils/text/src/terminal/terminal_webgl.rs`), because a browser
   engine drops the oldest of more than about 16 without a word. The terminals used last have it, and the rest draw with the page's own
   text. A terminal that lost WebGL tries again after 2, 10, 30, 30 and 60 seconds and then every 120, because the engine refuses it for up to two minutes after two losses.
   Which terminals have it is settled before a hidden one shows, because the two ways to draw have cells of another width.
-- **A hidden terminal gets no output.** A window that is parked or covered stops following its session. When it shows again it is drawn from the scrollback (`crates/renderer/utils/text/src/parked_terminals.rs`). See
+- **A hidden terminal gets no output.** A window that is parked or covered stops following its session. When it shows again it is drawn from the scrollback (`crates/renderer/utils/text/src/terminal/parked_terminals.rs`). See
   [Output streaming](sessions/output-streaming.md#focus-catch-up-and-mouse-reports).
-- **One terminal is built per frame,** and none while a card is dragged (`crates/renderer/utils/text/src/terminal_init_queue.rs`). Building one takes the page's
+- **One terminal is built per frame,** and none while a card is dragged (`crates/renderer/utils/text/src/terminal/terminal_init_queue.rs`). Building one takes the page's
   only thread for about 10 ms, so panes that open together would add up. While the user types, it takes the next gap between two keys,
   40 ms after the last one, or 500 ms after it was asked for. 0.74.0 waited for a pause of 500 ms, because its terminals took 21 to 130 ms to build.
 - **A pane tells its size after 200 ms** without a change (`crates/renderer/app/src/hooks/use_terminal_refit.rs`), and not while an edge is dragged.

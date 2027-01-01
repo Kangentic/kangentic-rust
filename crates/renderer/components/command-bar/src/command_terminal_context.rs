@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 
-use crate::command_terminal_layer::LayerActions;
 use crate::command_terminal_page::CommandTerminalPage;
+use crate::layer::command_terminal_layer::LayerActions;
 
 /// What became of a start whose slot was taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -10,7 +10,7 @@ use kangentic_ui_common::page::{ElementRef, Listener, SizeWatch, all_in};
 use kangentic_ui_stores_board::screen::{use_effect_after_children, use_effect_on};
 use web_sys::Element as WebElement;
 
-use crate::knowledge_graph_scene::ViewportInsets;
+use crate::knowledge_graph_canvas::knowledge_graph_scene::ViewportInsets;
 
 /// Between a panel and what the map draws beside it.
 const CHROME_CLEARANCE: f64 = 12.0;

@@ -16,7 +16,9 @@ use kangentic_ui_dialogs::combobox::{Combobox, ComboboxMenu, ComboboxOption};
 use kangentic_ui_dialogs::font_combobox::{FontCombobox, FontComboboxMenu};
 use kangentic_ui_dialogs::model_combobox::{ModelCombobox, ModelComboboxMenu, id_for_typed_name};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
-use kangentic_ui_utils_board::format_tokens::{DisplayNames, build_offered_ids_by_display_name};
+use kangentic_ui_utils_board::format::format_tokens::{
+    DisplayNames, build_offered_ids_by_display_name,
+};
 use serde_json::json;
 
 use crate::drawn;

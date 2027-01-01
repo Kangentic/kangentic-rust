@@ -14,9 +14,9 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::SessionResizeResult;
 use kangentic_ui_stores_board::{Running, Subscription};
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_board::terminal_grid_registry::ScrollRegion;
-use kangentic_ui_utils_text::terminal_clipboard::strip_osc52_sequences;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::ScrollRegion;
+use kangentic_ui_utils_text::terminal::terminal_clipboard::strip_osc52_sequences;
 use serde_json::{Value, json};
 
 use super::TerminalPane;

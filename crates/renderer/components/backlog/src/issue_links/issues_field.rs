@@ -9,13 +9,13 @@ use kangentic_shared_types::{
     IssueLinkRefusal, ResolveIssueLinkResult, TaskIssueLink, TaskIssueLinkChanges,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
+use kangentic_ui_common::fields::field::{FIELD_CONTROL_CLASS, Field};
 use kangentic_ui_common::issue_links::issue_links_focus::{
     has_issue_links_focus_request, take_issue_links_focus,
 };
+use kangentic_ui_common::marks::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_common::outside::{LinkOpener, use_outside};
 use kangentic_ui_common::page::{self, Frame, WebEvent, click_modifiers, use_element_ref};
-use kangentic_ui_common::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{EXTERNAL_LINK, LOADER_CIRCLE, PLUS, X};

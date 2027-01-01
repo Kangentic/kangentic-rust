@@ -18,17 +18,17 @@ use kangentic_i18n::Locale;
 use kangentic_shared_types::{ActivityState, TranscriptEntry, TranscriptSource};
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_board::kanban_board::KanbanBoard;
-use kangentic_ui_common::data_table::{
+use kangentic_ui_common::layout::data_table::{
     ColumnAlign, DataTable, DataTableColumn, SortValue, TableFn,
 };
-use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
 use kangentic_ui_common::outside::use_outside_provider;
+use kangentic_ui_common::text::markdown_renderer::MarkdownRenderer;
 use kangentic_ui_conversation::conversation::conversation_view::{
     ConversationView, InitialPosition,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::input::BrowserInput;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_stores_board::{Shared, Store};

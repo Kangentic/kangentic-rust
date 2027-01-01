@@ -3,8 +3,8 @@ use kangentic_i18n::t;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::ARROW_RIGHT;
 
-use crate::glyph_picker::{GlyphPicker, GlyphPickerChoice};
-use crate::swimlane_icons::{ColumnGlyph, ColumnIcon};
+use crate::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
+use crate::pickers::glyph_picker::{GlyphPicker, GlyphPickerChoice};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColumnPickerChoice {

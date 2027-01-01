@@ -25,7 +25,7 @@ use kangentic_ui_app::main_window::event_sound_player::{OpenSound, SoundSource};
 use kangentic_ui_app::main_window::focus_top_board_terminal::BoardCover;
 use kangentic_ui_app::main_window::{MainPage, MainWindowOutside};
 use kangentic_ui_app::{Frame, MainWindow, MainWindowParts};
-use kangentic_ui_hooks::panel_drag::PanelCursor;
+use kangentic_ui_hooks::input::panel_drag::PanelCursor;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_pop_out::app::Pushes;
@@ -34,12 +34,12 @@ use kangentic_ui_stores::toasts::Toast;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocus;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
-use kangentic_ui_utils_text::icon_registry::{IconCatalogSource, IconRegistry};
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::ArrivalFocus;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_text::look::icon_registry::{IconCatalogSource, IconRegistry};
 use kangentic_ui_utils_text::open::{AgentWaitKind, AgentWaitKindOf};
-use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
-use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_text::terminal::terminal_webgl::WebglAttachments;
 use kangentic_ui_window_manager::app::AppHost;
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::{
@@ -357,7 +357,7 @@ impl Scene {
                 Rc::clone(&trace),
                 Box::new(|| false),
             ),
-            overlays: kangentic_ui_utils_board::overlay_gate::OverlayGate::default(),
+            overlays: kangentic_ui_utils_board::input::overlay_gate::OverlayGate::default(),
             board: stores.board.store().clone(),
             sessions: stores.replica.store().clone(),
             configs: stores.configs.store().clone(),

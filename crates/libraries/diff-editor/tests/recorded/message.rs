@@ -1,7 +1,9 @@
 //! What is told who types into a text that cannot be changed, against the box monaco makes for it.
 
 use kangentic_diff_editor::ranges::Position;
-use kangentic_diff_editor::view::message::{Area, Bounds, CLASS, READ_ONLY, markup, place_box};
+use kangentic_diff_editor::view::notices::message::{
+    Area, Bounds, CLASS, READ_ONLY, markup, place_box,
+};
 use kangentic_port_fixtures::load;
 use serde_json::{Value, json};
 

@@ -6,22 +6,28 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{MonitorSessionRow, MonitorView, PerToolStat, SerializedWorkspace};
-use kangentic_ui_board::activity_line::{ActivityLineMark, ActivityLineTone, activity_line};
-use kangentic_ui_common::data_table::SortDirection;
-use kangentic_ui_hooks::datetime::LocalTime;
-use kangentic_ui_terminal::by_tool_table::{SortKey, SortState, format_tool_duration, sorted_rows};
-use kangentic_ui_terminal::context_bar_fold::{
+use kangentic_ui_board::activity::activity_line::{
+    ActivityLineMark, ActivityLineTone, activity_line,
+};
+use kangentic_ui_common::layout::data_table::SortDirection;
+use kangentic_ui_hooks::format::datetime::LocalTime;
+use kangentic_ui_terminal::context_bar::by_tool_table::{
+    SortKey, SortState, format_tool_duration, sorted_rows,
+};
+use kangentic_ui_terminal::context_bar::context_bar_fold::{
     ContextBarFoldId, ContextBarFoldInput, ContextBarFoldItem, resolve_context_bar_fold,
 };
-use kangentic_ui_terminal::monitor_view_model::{
+use kangentic_ui_terminal::context_bar::rate_limit_meter::{
+    format_reset_moment, format_reset_time,
+};
+use kangentic_ui_terminal::monitor::monitor_view_model::{
     MonitorGroup, MonitorRenderUnit, MonitorRow, apply_project_scope, bucket_of, filter_rows,
     group_rows, is_live_bucket, monitor_activity_mark, monitor_activity_sort_value,
     monitor_line_input, monitor_slot_kind, needs_user, sort_rows, summarize, to_render_units,
 };
-use kangentic_ui_terminal::monitor_workspace_restore::{
+use kangentic_ui_terminal::monitor::monitor_workspace_restore::{
     MonitorWorkspaceRestoreInput, plan_monitor_workspace_restore, should_persist_monitor_workspace,
 };
-use kangentic_ui_terminal::rate_limit_meter::{format_reset_moment, format_reset_time};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 

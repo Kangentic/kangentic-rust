@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::is_worktree_path;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::brand_mark::BrandMark;
+use kangentic_ui_common::marks::brand_mark::BrandMark;
 use kangentic_ui_common::messages::send;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{MINUS, SQUARE, X};

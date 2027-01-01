@@ -15,7 +15,7 @@ use kangentic_shared_types::{
 use kangentic_ui_hooks::reactive::use_effect_with;
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::{BoardField, Subscription};
-use kangentic_ui_utils_board::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
+use kangentic_ui_utils_board::browser::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
 use kangentic_window_api::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
 
 use super::pane_open_action::{PaneOpenAction, PaneOpenFacts, resolve_pane_open_action};

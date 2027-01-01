@@ -10,14 +10,14 @@ use kangentic_shared_types::{DOCS_GETTING_STARTED_URL, DOCS_MOBILE_PAIRING_URL};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::page::Timeout;
+use kangentic_ui_hooks::projects::use_add_project::use_add_project;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_add_project::use_add_project;
 use kangentic_ui_kit::icon::{
     CHEVRON_DOWN, CIRCLE_CHECK_BIG, CIRCLE_EXCLAMATION_POINT, COPY, EXTERNAL_LINK, FILE_TEXT,
     FOLDER_OPEN, GIT_BRANCH, LOADER_CIRCLE, REFRESH_CW, TERMINAL,
 };
 use kangentic_ui_kit::{Icon, IconData, use_core};
-use kangentic_ui_utils_board::agent_display_name::{
+use kangentic_ui_utils_board::format::agent_display_name::{
     RECOMMENDED_AGENT_ORDER, agent_install_url, agent_login_command,
 };
 

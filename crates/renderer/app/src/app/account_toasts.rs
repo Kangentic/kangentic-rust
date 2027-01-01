@@ -6,11 +6,11 @@ use kangentic_shared_types::{
     AgentAccountSwitched, AgentAccountsAllFull, AgentAccountsFollowing,
 };
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_utils_board::agent_display_name::agent_display_name;
-use kangentic_ui_utils_board::format_session::format_duration;
+use kangentic_ui_utils_board::format::agent_display_name::agent_display_name;
+use kangentic_ui_utils_board::format::format_session::format_duration;
 use serde::Serialize;
 
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 
 const DAY_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 

@@ -32,7 +32,7 @@ use kangentic_shared_types::{
     ConversationExpiredNotice, DesignGuideChangedEvent, LocalArtifactsChangedEvent, Task,
     TaskDetailBundle,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores::toasts::{Callback, NewToast};
@@ -40,7 +40,7 @@ use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{Shared, Subscription, start};
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::open::AgentWaitKindOf;
-use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_utils_text::terminal::terminal_webgl::WebglAttachments;
 use kangentic_ui_window_manager::app::WindowsApp;
 use kangentic_window_api::messages::tasks::TakeConversationExpired;
 use kangentic_window_api::messages::{Push, agent, backlog, monitor, swimlanes, tasks};

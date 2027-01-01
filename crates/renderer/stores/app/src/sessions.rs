@@ -19,7 +19,7 @@ use kangentic_ui_stores_board::sessions::{
     PendingTuiAnchor, TaskRequest, has_session_state, plan_transient_recovery, remove_sessions,
     set_sessions, upsert_session,
 };
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
 use kangentic_ui_utils_text::rate_limit_window::{RateLimitSnapshot, merge_rate_limit_snapshot};
 use serde_json::{Value, json};
 

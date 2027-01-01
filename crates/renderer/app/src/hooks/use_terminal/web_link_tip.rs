@@ -6,14 +6,14 @@ use std::rc::{Rc, Weak};
 
 use kangentic_terminal_view::web::Terminal;
 use kangentic_ui_common::page::{self, Listener, target_node};
-use kangentic_ui_utils_text::link_open::LinkTarget;
-use kangentic_ui_utils_text::terminal_links::link_tip::{
-    CellGrid, LinkTipRow, LinkTipShape, LinkTipView, ShownLinkTip, TerminalLinkTip,
-};
-use kangentic_ui_utils_text::tooltip::{
+use kangentic_ui_utils_text::links::link_open::LinkTarget;
+use kangentic_ui_utils_text::look::tooltip::{
     KEY_CHIP_CLASS, LABEL_TIP_ROW_CLASS, LABEL_TIP_TEXT_CLASS, STACK_TIP_HEAD_CLASS,
     STACK_TIP_ROW_KEYS_CLASS, STACK_TIP_ROWS_CLASS, STACK_TIP_RULE_CLASS, TIP_KEYS_CLASS, TipSide,
     TipSize, place_tip,
+};
+use kangentic_ui_utils_text::terminal::terminal_links::link_tip::{
+    CellGrid, LinkTipRow, LinkTipShape, LinkTipView, ShownLinkTip, TerminalLinkTip,
 };
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Document, Element, HtmlElement, KeyboardEvent};

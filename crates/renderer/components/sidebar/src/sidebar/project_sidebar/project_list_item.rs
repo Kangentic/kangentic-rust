@@ -19,7 +19,7 @@ use super::rename_field::RenameField;
 use super::sidebar_activity_counts::SidebarActivityCounts;
 use super::sidebar_command_terminal_indicator::SidebarCommandTerminalIndicator;
 use super::sidebar_paused_count::SidebarPausedCount;
-use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
+use kangentic_ui_hooks::projects::sidebar_app::use_sidebar_app;
 
 /// What the agents of one project do.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

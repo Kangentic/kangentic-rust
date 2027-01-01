@@ -6,10 +6,10 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use js_sys::{Object, Reflect};
-use kangentic_ui_command_bar::command_terminal_browser_host::{
+use kangentic_ui_command_bar::command_terminal_browser::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
-use kangentic_ui_command_bar::command_terminal_layer::{
+use kangentic_ui_command_bar::layer::command_terminal_layer::{
     CommandTerminalHost, CommandTerminalLayer, reconcile_command_terminal_windows,
     use_close_command_window_on_removal,
 };

@@ -4,14 +4,14 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Message;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{SeenByCore, UpdatePhase};
-use kangentic_ui_hooks::format_bytes::format_bytes;
+use kangentic_ui_hooks::format::format_bytes::format_bytes;
+use kangentic_ui_hooks::git::pr_pill_fit::choose_pr_pill_form;
+use kangentic_ui_hooks::git::pr_state::{
+    pr_card_presentation, pr_merge_readiness_tooltip, pr_pill_presentation, pr_state_presentation,
+};
 use kangentic_ui_hooks::ipc_error::{
     as_sentence_or, capitalize_first_word, describe_ipc_error, ipc_error_class_name,
     ipc_error_was_reported, ipc_failure_toast_fields_or,
-};
-use kangentic_ui_hooks::pr_pill_fit::choose_pr_pill_form;
-use kangentic_ui_hooks::pr_state::{
-    pr_card_presentation, pr_merge_readiness_tooltip, pr_pill_presentation, pr_state_presentation,
 };
 use kangentic_ui_hooks::update_notices::{
     NewUpdateToastState, lands_on_updates, new_since_version, new_update_toast_decision,

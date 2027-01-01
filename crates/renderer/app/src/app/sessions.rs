@@ -17,8 +17,10 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::sessions::idle_toast_subject;
 use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{SessionState, Shared, Subscription};
-use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};
-use kangentic_ui_utils_text::workflow_refusal::board_workflow_now;
+use kangentic_ui_utils_text::tasks::workflow_refusal::board_workflow_now;
+use kangentic_ui_utils_text::terminal::panel_sessions::{
+    PanelSessionsInput, derive_panel_sessions,
+};
 use kangentic_window_api::messages::{monitor, sessions};
 
 use super::toasts::opening;

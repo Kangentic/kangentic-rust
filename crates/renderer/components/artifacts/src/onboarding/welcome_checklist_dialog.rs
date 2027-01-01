@@ -1,8 +1,8 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{OnboardingBaseline, OnboardingStepKey};
-use kangentic_ui_common::app_chrome::BESIDE_RAIL_CLASS;
 use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, use_close_ref};
+use kangentic_ui_common::layout::app_chrome::BESIDE_RAIL_CLASS;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::CHECK;

@@ -4,7 +4,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::ConfigPatch;
-use kangentic_ui_common::kebab_menu::{
+use kangentic_ui_common::controls::kebab_menu::{
     KebabMenu, KebabMenuCheckItem, KebabMenuDivider, KebabMenuItem,
 };
 use kangentic_ui_hooks::reactive::use_store;

@@ -1,8 +1,8 @@
 //! What the screens share for markdown, terminal links, terminal fonts, tooltips and layout: 72 files of
 //! `src/renderer/utils/` and `src/renderer/addons/` in the original, one module each under the same name.
 //!
-//! The exceptions: `icon-catalog` is in [`icon_registry`], `terminal-font-apply` and `terminal-font-size` are in
-//! [`terminal_font`], `mono-font-family` is in [`text_measure`], and `native-terminal-defaults` is
+//! The exceptions: `icon-catalog` is in [`look::icon_registry`], `terminal-font-apply` and `terminal-font-size` are in
+//! [`terminal::terminal_font`], `mono-font-family` is in [`look::text_measure`], and `native-terminal-defaults` is
 //! `native_terminal_defaults` in `shared-domain`.
 //! `hmr-resync-scheduler` only serves hot reload, so it is not ported. Nor is `shouldForceCollapseTerminal`, which
 //! only the original's tests call, or a function that resets a module between tests: a test makes a new value here.
@@ -14,7 +14,7 @@
 //!   when it leaves.
 //! - **The page comes in as traits.** [`page`] has the timers and frames. The document's listeners are the
 //!   screen's: it hands each event to the type that wants it, such as
-//!   [`KeyboardIntent`](intent_keyboard_sensor::KeyboardIntent). An element is
+//!   [`KeyboardIntent`](input::intent_keyboard_sensor::KeyboardIntent). An element is
 //!   whatever type the screen has for one.
 //! - **The stores use this crate, so it never uses them.** Their answers come in as traits, values or closures,
 //!   beside the function that takes them. [`open`] has what several functions share.
@@ -42,54 +42,21 @@ macro_rules! page_wide {
     };
 }
 
-pub mod fit_addon;
-pub mod icon_registry;
-pub mod intent_keyboard_sensor;
-pub mod link_open;
-pub mod markdown_repo_link;
+pub mod input;
+pub mod links;
+pub mod look;
 pub mod minute_clock;
-pub mod motion_reduced;
 pub mod on_idle;
 pub mod open;
-pub mod open_task_from_notification;
 pub mod page;
-pub mod page_back_registry;
-pub mod panel_sessions;
-pub mod parked_terminals;
-pub mod pop_out_link_browser;
-pub mod progress_color;
-pub mod project_folder_toast;
-pub mod project_probe;
-pub mod push_to_talk_buttons;
+pub mod projects;
 pub mod rate_limit_window;
-pub mod rebind_state;
 pub mod registration;
-pub mod scroll_latency_probe;
-pub mod send_to_backlog_confirm;
-pub mod session_toggle;
 pub mod shared_resize_observer;
-pub mod swimlane_icons;
-pub mod task_automations;
-pub mod task_link_browser;
-pub mod template_vars;
-pub mod terminal_clipboard;
-pub mod terminal_file_place;
-pub mod terminal_find;
-pub mod terminal_find_registry;
-pub mod terminal_font;
-pub mod terminal_force_collapse;
-pub mod terminal_init_queue;
-pub mod terminal_layout_transition;
-pub mod terminal_links;
-pub mod terminal_mount_registry;
+pub mod tasks;
+pub mod terminal;
 pub mod terminal_query_replies;
-pub mod terminal_typing;
-pub mod terminal_webgl;
-pub mod text_measure;
-pub mod tooltip;
 pub mod window_closing;
-pub mod workflow_refusal;
-pub mod worktree_placement;
 
 use kangentic_markdown::js;
 pub use kangentic_markdown::{

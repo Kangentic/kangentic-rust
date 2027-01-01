@@ -6,11 +6,11 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
+use kangentic_ui_common::overlays::portal::Draw;
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::portal::Draw;
 use kangentic_ui_hooks::input::BrowserInput;
-use kangentic_ui_hooks::use_cross_project_page::AppPages;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::projects::use_cross_project_page::AppPages;
 use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 use kangentic_ui_stores_board::{Shared, Store};

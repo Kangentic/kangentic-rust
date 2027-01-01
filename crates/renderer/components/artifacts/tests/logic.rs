@@ -10,22 +10,22 @@ use kangentic_ui_artifacts::artifacts::artifact_draft::{
     draft_add_artifact, draft_name_of, draft_remove_artifact, draft_rename_artifact, links_to_add,
     preview_artifacts,
 };
-use kangentic_ui_artifacts::artifacts::view::artifact_notes_model::{
-    add_image_note, add_note, add_stroke, can_add_note, can_send, clear_pending, image_numbers,
-    images_to_send, note_pick, notes_to_send, notes_version, place_pick, read_notes_draft,
-    remove_note, update_note, viewer_marks, without_notes,
-};
 use kangentic_ui_artifacts::artifacts::view::artifacts_view_model::{
     ORIGINAL, artifact_bytes, artifact_card_kind, building_version_of, link_name,
     pair_links_with_local_copies, shown_version, versions_bytes, versions_newest_first,
 };
-use kangentic_ui_artifacts::artifacts::view::mark_note_place::{PlaceBox, place_note_field};
-use kangentic_ui_artifacts::artifacts::view::overview_layout::{
+use kangentic_ui_artifacts::artifacts::view::links::publish_button_state::publish_button_state;
+use kangentic_ui_artifacts::artifacts::view::notes::artifact_notes_model::{
+    add_image_note, add_note, add_stroke, can_add_note, can_send, clear_pending, image_numbers,
+    images_to_send, note_pick, notes_to_send, notes_version, place_pick, read_notes_draft,
+    remove_note, update_note, viewer_marks, without_notes,
+};
+use kangentic_ui_artifacts::artifacts::view::notes::mark_note_place::{PlaceBox, place_note_field};
+use kangentic_ui_artifacts::artifacts::view::overview::overview_layout::{
     OverviewLayout, OverviewSize, fit_layout, full_size_layout, held_overview, room_under,
     shift_into_view,
 };
-use kangentic_ui_artifacts::artifacts::view::publish_button_state::publish_button_state;
-use kangentic_ui_artifacts::artifacts::view::timeline_model::{
+use kangentic_ui_artifacts::artifacts::view::timeline::timeline_model::{
     dot_shows, first_shown_card, stop_at, stops_to_draw, tick_at, timeline_layout, timeline_stops,
 };
 use kangentic_ui_stores_board::Shared;

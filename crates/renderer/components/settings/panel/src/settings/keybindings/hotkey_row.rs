@@ -2,11 +2,11 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_content::keybindings::registry::KeybindingDefinition;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::pill::{Pill, PillSize, Trans};
-use kangentic_ui_common::setting_text::SETTING_LABEL_CLASS;
+use kangentic_ui_common::badges::pill::{Pill, PillSize, Trans};
+use kangentic_ui_common::fields::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOCK, ROTATE_CCW, TRIANGLE_EXCLAMATION_POINT};
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 
 use super::key_capture_input::{KeyCaptureInput, REBIND_BUTTON_BOX_CLASS, SaveCombo};
 use super::key_combo::KeyCombo;

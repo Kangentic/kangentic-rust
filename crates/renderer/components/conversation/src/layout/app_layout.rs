@@ -10,17 +10,21 @@ use kangentic_shared_types::{
     OnboardingStepKey, PopOutDescriptor, PopOutProjectParams, PopOutWorkflowsParams, Project,
     Session,
 };
-use kangentic_ui_board::prompts_button::PromptLaunch;
-use kangentic_ui_common::app_chrome::APP_RAIL_WIDTH_CLASS;
+use kangentic_ui_board::toolbar::prompts_button::PromptLaunch;
+use kangentic_ui_common::layout::app_chrome::APP_RAIL_WIDTH_CLASS;
 use kangentic_ui_common::page::mounted;
+use kangentic_ui_hooks::input::use_command_bar::use_command_bar;
+use kangentic_ui_hooks::input::use_cycle_shortcuts::{
+    CycleOptions, CyclePanel, use_cycle_shortcuts,
+};
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
+use kangentic_ui_hooks::projects::use_cross_project_page::{
+    AppPages, use_cross_project_page_showing,
+};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_command_bar::use_command_bar;
-use kangentic_ui_hooks::use_cross_project_page::{AppPages, use_cross_project_page_showing};
-use kangentic_ui_hooks::use_cycle_shortcuts::{CycleOptions, CyclePanel, use_cycle_shortcuts};
-use kangentic_ui_hooks::use_focused_sessions_sync::use_focused_sessions_sync;
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
-use kangentic_ui_hooks::use_mobile_terminal_streams_sync::use_mobile_terminal_streams_sync;
-use kangentic_ui_hooks::use_terminal_resize::{
+use kangentic_ui_hooks::terminal::use_focused_sessions_sync::use_focused_sessions_sync;
+use kangentic_ui_hooks::terminal::use_mobile_terminal_streams_sync::use_mobile_terminal_streams_sync;
+use kangentic_ui_hooks::terminal::use_terminal_resize::{
     COLLAPSED_HEIGHT, ResizablePanel, TerminalPanelGiven, TerminalPanelPage, use_terminal_resize,
 };
 use kangentic_ui_pop_out::use_pop_out::{PopOut, use_pop_out};
@@ -29,8 +33,10 @@ use kangentic_ui_stores_board::SessionState;
 use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_utils_text::page::Frames;
-use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};
-use kangentic_ui_utils_text::terminal_force_collapse::{
+use kangentic_ui_utils_text::terminal::panel_sessions::{
+    PanelSessionsInput, derive_panel_sessions,
+};
+use kangentic_ui_utils_text::terminal::terminal_force_collapse::{
     ForceCollapseInput, PanelSessionCounts, TerminalForceCollapse, resolve_terminal_force_collapse,
 };
 use kangentic_ui_window_manager::window_managers;

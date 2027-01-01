@@ -8,7 +8,7 @@ use jiff::tz::TimeZone;
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_board::browser_page::BrowserMicrotasks;
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::Store;
@@ -20,7 +20,7 @@ use kangentic_ui_stores::workflows::Workflows;
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::Sessions;
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
 
 use super::FakeApp;
 use main_process::MainProcess;

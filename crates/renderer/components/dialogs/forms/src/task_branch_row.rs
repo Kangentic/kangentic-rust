@@ -1,8 +1,8 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::field::Field;
-use kangentic_ui_utils_text::worktree_placement::WorktreeBlocker;
+use kangentic_ui_common::fields::field::Field;
+use kangentic_ui_utils_text::tasks::worktree_placement::WorktreeBlocker;
 
 use crate::branch_picker::{BranchPicker, BranchPickerVariant};
 use crate::worktree_placement_control::{WorktreePlacement, WorktreePlacementControl};

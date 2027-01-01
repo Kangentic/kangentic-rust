@@ -1,7 +1,7 @@
 //! The marks that stand for all of the text, against recordings of monaco's own.
 
-use kangentic_diff_editor::view::layout::{Layout, Zone};
-use kangentic_diff_editor::view::ruler::{Mark, Ruler};
+use kangentic_diff_editor::view::draw::layout::{Layout, Zone};
+use kangentic_diff_editor::view::draw::ruler::{Mark, Ruler};
 use kangentic_port_fixtures::{Case, load};
 
 const FOLDER: &str = env!("CARGO_MANIFEST_DIR");

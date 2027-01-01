@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
+use kangentic_ui_common::fields::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{INFO, IconData};
 

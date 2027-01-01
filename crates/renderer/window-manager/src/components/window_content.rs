@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::{Shared, Subscription};

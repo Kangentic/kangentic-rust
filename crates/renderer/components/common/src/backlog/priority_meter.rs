@@ -3,8 +3,8 @@
 use dioxus::prelude::*;
 use kangentic_shared_domain::js;
 
+use crate::badges::pill::one_value;
 use crate::outside::use_outside;
-use crate::pill::one_value;
 
 const BAR_WIDTH: f64 = 3.0;
 const BAR_HEIGHT: f64 = 10.0;

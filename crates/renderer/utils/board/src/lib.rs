@@ -1,7 +1,7 @@
 //! What the screens share for the board, focus, sounds, dictation and number formats: 52 files of
 //! `src/renderer/utils/` in the original, one module each under the same name. The exceptions are
 //! `dnd-sensor-options`, `hmr-flag` and `hmr-generation`. Of the first, the distance a drag starts at is in
-//! [`dnd_accessibility`], and the keyboard's option, which is a function of the drag library, waits for the
+//! [`input::dnd_accessibility`], and the keyboard's option, which is a function of the drag library, waits for the
 //! screens' drag code. The other two only serve Vite's hot reload and are not ported.
 //!
 //! - **State a whole window shares** was a variable of its module, and is a type here, such as
@@ -14,46 +14,23 @@
 //! - **No files, threads, processes or clock.** This crate runs in the window's page and builds for
 //!   `wasm32-unknown-unknown`. A function that needs the time takes it.
 
+pub mod board;
+pub mod browser;
+pub mod dictation;
+pub mod format;
+pub mod input;
 mod js;
 mod registration;
+pub mod terminal;
 
 pub use registration::Registration;
 
 pub mod open;
 pub mod page;
 
-pub mod activity_reason_start;
-pub mod agent_display_name;
-pub mod agent_pane_open;
-pub mod board_drop_preview;
-pub mod board_prompt_start;
 pub mod board_task_index;
-pub mod board_workflow;
-pub mod browser_navigation_registry;
 pub mod chunk_loader;
-pub mod column_run_groups;
-pub mod command_terminal_panel;
-pub mod description_mentions;
 pub mod dev_restart;
-pub mod dictation_anchor;
-pub mod dictation_sink;
-pub mod dictation_target;
 pub mod diff_scroll_memory;
-pub mod dnd_accessibility;
-pub mod escape_ownership;
-pub mod focused_sessions;
-pub mod focused_terminals;
-pub mod folding_edge_drag;
-pub mod format_session;
-pub mod format_tokens;
 pub mod git_branches;
-pub mod guest_text_target;
-pub mod keybindings;
-pub mod overlay_gate;
 pub mod renderer_failure;
-pub mod task_progress;
-pub mod terminal_anchor_registry;
-pub mod terminal_arrival_focus;
-pub mod terminal_capture_registry;
-pub mod terminal_grid_registry;
-pub mod text_target;

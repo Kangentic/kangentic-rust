@@ -12,7 +12,7 @@ use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ConfigPatch, MonitorGroupBy, MonitorLayout,
     MonitorSessionRow, MonitorSnapshot, MonitorSort, MonitorView, OrUnknown,
 };
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
 use serde_json::{Map, Value, json};
 
 use crate::config::ConfigWindow;

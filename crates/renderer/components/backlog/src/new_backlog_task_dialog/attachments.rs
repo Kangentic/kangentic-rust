@@ -15,7 +15,7 @@ use kangentic_ui_common::dialogs::attachment_utils::{
 use kangentic_ui_common::dialogs::image_compress::compress_clipboard_image;
 use kangentic_ui_common::outside::{Outside, use_outside};
 use kangentic_ui_common::page::WebEvent;
-use kangentic_ui_hooks::read_as_data_url::read_as_data_url;
+use kangentic_ui_hooks::format::read_as_data_url::read_as_data_url;
 use kangentic_ui_kit::link::{Core, use_core};
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_utils_board::open::{TimedToastInput, ToastVariant};

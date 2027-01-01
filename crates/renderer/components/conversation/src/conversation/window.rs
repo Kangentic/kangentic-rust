@@ -14,7 +14,7 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::outside::{Outside, use_outside};
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_kit::{Core, use_core};
 use kangentic_ui_stores_board::screen::{Screens, ask};
 use kangentic_ui_stores_board::window::Answer;

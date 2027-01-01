@@ -8,36 +8,38 @@ use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pty::RoundTripInput;
 use kangentic_shared_types::PastedImageCapability;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 use kangentic_ui_utils_board::open::FailureFields;
 use kangentic_ui_utils_board::page::Spawn;
+use kangentic_ui_utils_text::look::text_measure::{
+    TextMeasurer, body_font_family, measure_text_width, mono_font_family,
+};
 use kangentic_ui_utils_text::page::{Frames, Timers};
-use kangentic_ui_utils_text::scroll_latency_probe::{NotedStage, ScrollLatencyProbe};
-use kangentic_ui_utils_text::terminal_clipboard::{
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::{NotedStage, ScrollLatencyProbe};
+use kangentic_ui_utils_text::terminal::terminal_clipboard::{
     Clipboard, ClipboardTerminal, PasteFiles, TerminalClipboard, TerminalKeyEvent, UserInterrupts,
     WriteToSession, clean_selection, decode_osc52_payload, paste_dropped_items,
     strip_osc52_sequences,
 };
-use kangentic_ui_utils_text::terminal_file_place::{HostFiles, TerminalFilePlace};
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::terminal_file_place::{HostFiles, TerminalFilePlace};
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDecorations, FindDirection, FindResults, TERMINAL_FIND_HIGHLIGHT_LIMIT,
     TerminalBufferReach, TerminalSearch, blend_to_opaque_hex, clear_terminal_find,
     run_terminal_find, summarize_find_results,
 };
-use kangentic_ui_utils_text::terminal_font::{
+use kangentic_ui_utils_text::terminal::terminal_font::{
     AppliedTerminalFont, TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN,
     TERMINAL_LINE_HEIGHT_DEFAULT, resolve_terminal_font_size, resolve_terminal_line_height,
     terminal_font_moved,
 };
-use kangentic_ui_utils_text::terminal_force_collapse::{
+use kangentic_ui_utils_text::terminal::terminal_force_collapse::{
     ForceCollapseInput, resolve_terminal_force_collapse,
 };
-use kangentic_ui_utils_text::terminal_query_replies::{TERMINAL_VT_EXTENSIONS, is_xtversion_query};
-use kangentic_ui_utils_text::terminal_webgl::DEFAULT_RETRY_DELAYS_MS;
-use kangentic_ui_utils_text::text_measure::{
-    TextMeasurer, body_font_family, measure_text_width, mono_font_family,
+use kangentic_ui_utils_text::terminal::terminal_webgl::DEFAULT_RETRY_DELAYS_MS;
+use kangentic_ui_utils_text::terminal::{
+    terminal_init_queue, terminal_layout_transition, terminal_webgl,
 };
-use kangentic_ui_utils_text::{terminal_init_queue, terminal_layout_transition, terminal_webgl};
+use kangentic_ui_utils_text::terminal_query_replies::{TERMINAL_VT_EXTENSIONS, is_xtversion_query};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -312,7 +314,7 @@ fn says_why_the_panel_is_held_closed() {
         case.assert_returns(&json!({
             "reason": reason,
             "detached": input.counts.is_every_session_detached(),
-            "noHeight": reason.is_some_and(kangentic_ui_utils_text::terminal_force_collapse::TerminalForceCollapse::takes_no_height),
+            "noHeight": reason.is_some_and(kangentic_ui_utils_text::terminal::terminal_force_collapse::TerminalForceCollapse::takes_no_height),
             "collapsed": reason.is_some(),
         }));
     }

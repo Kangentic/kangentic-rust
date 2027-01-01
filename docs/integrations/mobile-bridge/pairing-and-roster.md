@@ -7,7 +7,7 @@ sources:
   - resource: crates/protocol/src/capabilities/levels.rs
   - resource: crates/main/mobile-bridge/bridge/src/dev_quick_pair.rs
   - resource: crates/renderer/components/settings/tabs/src/mobile_devices_tab.rs
-  - resource: crates/renderer/components/settings/tabs/src/edit_phone_dialog.rs
+  - resource: crates/renderer/components/settings/tabs/src/mobile_devices_tab/edit_phone_dialog.rs
   - resource: crates/main/mobile-bridge/relay/src/pairing/service.rs
   - resource: crates/main/mobile-bridge/relay/src/pairing/token.rs
   - resource: crates/main/mobile-bridge/bridge/src/roster_store.rs

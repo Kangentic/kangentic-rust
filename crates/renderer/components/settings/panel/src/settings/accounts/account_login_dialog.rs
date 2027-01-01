@@ -7,7 +7,7 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::USER_PLUS;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_board::agent_display_name::agent_display_name;
+use kangentic_ui_utils_board::format::agent_display_name::agent_display_name;
 
 use super::login_terminal::LoginTerminal;
 use crate::app::use_stats_accounts_app;

@@ -7,9 +7,9 @@ use kangentic_shared_types::{
     AppConfig, DictationModelProgress, DictationModelProgressStatus, Number,
 };
 use kangentic_ui_changes_list::WindowDictation;
+use kangentic_ui_hooks::dictation::use_dictation::DictationPage;
+use kangentic_ui_hooks::dictation::use_dictation_chip_position::ChipPositionPage;
 use kangentic_ui_hooks::input::{InputKind, InputTarget};
-use kangentic_ui_hooks::use_dictation::DictationPage;
-use kangentic_ui_hooks::use_dictation_chip_position::ChipPositionPage;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::dictation::{

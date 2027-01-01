@@ -9,12 +9,12 @@ use kangentic_shared_types::{
     Bytes, DictationAudioChunk, DictationHoldTrace, DictationMicPermission, DictationModelProgress,
     DictationStartOptions, DictationStartOutcome, GuestMouseButtonEvent,
 };
-use kangentic_ui_hooks::audio_capture::Microphone;
-use kangentic_ui_hooks::use_dictation::{
+use kangentic_ui_hooks::dictation::audio_capture::Microphone;
+use kangentic_ui_hooks::dictation::use_dictation::{
     Dictation, DictationActions, DictationCore, DictationPage, HearsText, ResolveTarget,
     to_preview_case, use_dictation,
 };
-use kangentic_ui_hooks::use_dictation_chip_position::{
+use kangentic_ui_hooks::dictation::use_dictation_chip_position::{
     ChipPosition, ChipPositionPage, ChipTarget, use_dictation_chip_position,
 };
 use kangentic_ui_hooks::window::Answer;
@@ -22,12 +22,12 @@ use kangentic_ui_stores::dictation::{
     AnchorRect, DictationState, DictationTargetKind, Element as ShownElement, GuestAnchor,
 };
 use kangentic_ui_stores::{Shared, Store, Subscription};
-use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets;
-use kangentic_ui_utils_board::dictation_sink::DictationTerminal;
-use kangentic_ui_utils_board::dictation_target::DictationTarget;
+use kangentic_ui_utils_board::browser::browser_navigation_registry::BrowserNavigationTargets;
+use kangentic_ui_utils_board::dictation::dictation_sink::DictationTerminal;
+use kangentic_ui_utils_board::dictation::dictation_target::DictationTarget;
 use kangentic_ui_utils_board::page::Page as _;
-use kangentic_ui_utils_board::terminal_anchor_registry::TerminalAnchors;
-use kangentic_ui_utils_text::page_back_registry::PageBacks;
+use kangentic_ui_utils_board::terminal::terminal_anchor_registry::TerminalAnchors;
+use kangentic_ui_utils_text::input::page_back_registry::PageBacks;
 use serde_json::{Map, Value, json};
 
 use crate::check;

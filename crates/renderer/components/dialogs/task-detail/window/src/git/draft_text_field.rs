@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::field::FIELD_CONTROL_CLASS;
+use kangentic_ui_common::fields::field::FIELD_CONTROL_CLASS;
 use kangentic_ui_common::page::{ElementRef, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::SPARKLE;

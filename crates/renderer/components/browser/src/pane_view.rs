@@ -8,14 +8,14 @@ use kangentic_shared_domain::js::round;
 use kangentic_shared_types::{BrowserViewportOverride, PopOutDescriptor, PopOutTaskParams};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::WebEvent;
-use kangentic_ui_hooks::use_agent_drive_veil::AgentDriveVeilState;
+use kangentic_ui_hooks::agents::use_agent_drive_veil::AgentDriveVeilState;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     ARROW_LEFT, ARROW_RIGHT, CIRCLE_STOP, IconData, LOADER_CIRCLE, MONITOR, PIN, ROTATE_CCW, SEND,
     ZOOM_IN, ZOOM_OUT,
 };
 use kangentic_ui_pop_out::pop_out_button::PopOutButton;
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 use wasm_bindgen::JsCast;
 
 use crate::annotations::annotation_bar::AnnotationBar;

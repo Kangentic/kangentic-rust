@@ -25,13 +25,15 @@ use kangentic_ui_app::hooks::use_terminal_refit::{
     RefitOptions, RefitTerminal, RefitWindow, TerminalRefit, resolve_panel_resize_action,
     resolve_refit_timer_action, should_observer_schedule_refit,
 };
-use kangentic_ui_hooks::page_element::SizedElement;
 use kangentic_ui_hooks::reactive::Effect;
+use kangentic_ui_hooks::terminal::page_element::SizedElement;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_board::page::Clock;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::{Frames, Timers};
-use kangentic_ui_utils_text::terminal_layout_transition::{LayoutElement, TerminalLayouts};
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::{
+    LayoutElement, TerminalLayouts,
+};
 use serde_json::{Value, json};
 
 use crate::check;

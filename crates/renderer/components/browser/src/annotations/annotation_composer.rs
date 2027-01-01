@@ -9,19 +9,19 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js::{self, first_units};
 use kangentic_shared_types::BrowserAnnotationItem;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::list_keys::unique_keys;
-use kangentic_ui_common::overlay_popover::OverlayPopover;
-use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::popover_position::{
+use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::popover_position::{
     PopoverOptions, PopoverVertical, use_popover_position,
 };
+use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     CHEVRON_DOWN, CHEVRON_RIGHT, LOADER_CIRCLE, PENCIL, SEND, SQUARE_MOUSE_POINTER, TRASH_2, X,
 };
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 use url::Url;
 use web_sys::Element as WebElement;
 

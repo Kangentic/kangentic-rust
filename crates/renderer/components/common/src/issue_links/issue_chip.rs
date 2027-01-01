@@ -5,16 +5,16 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::PENCIL;
 
 use crate::Tooltip;
-use crate::header_action_button::{HeaderActionButton, LinkTip, SizedIcon};
-use crate::link_list_menu::{LinkListEditItem, LinkListItem, LinkListMenu};
-use crate::link_pill_classes::{
+use crate::badges::link_pill_classes::{
     CARD_PRESSED_CLASS, CARD_REST_CLASS, CARD_SLOT_CLASS, METRIC_CLASS,
 };
+use crate::badges::pill::{Pill, PillShape, PillSize};
+use crate::badges::stack_chevron::StackChevron;
+use crate::controls::header_action_button::{HeaderActionButton, LinkTip, SizedIcon};
+use crate::marks::vendor_mark::ArtifactPlatformLogo;
 use crate::outside::use_outside;
 use crate::page::{self, use_element_ref};
-use crate::pill::{Pill, PillShape, PillSize};
-use crate::stack_chevron::StackChevron;
-use crate::vendor_mark::ArtifactPlatformLogo;
+use crate::pickers::link_list_menu::{LinkListEditItem, LinkListItem, LinkListMenu};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IssueChipVariant {

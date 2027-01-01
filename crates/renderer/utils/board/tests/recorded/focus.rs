@@ -7,12 +7,12 @@ use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::prefer_session_for_task;
 use kangentic_shared_types::{ActivityState, Session};
-use kangentic_ui_utils_board::dictation_sink::*;
-use kangentic_ui_utils_board::dictation_target::*;
+use kangentic_ui_utils_board::dictation::dictation_sink::*;
+use kangentic_ui_utils_board::dictation::dictation_target::*;
 use kangentic_ui_utils_board::open::TransientSessionEntry;
 use kangentic_ui_utils_board::page::Spawn;
-use kangentic_ui_utils_board::terminal_arrival_focus::*;
-use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::*;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::TerminalTrace;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

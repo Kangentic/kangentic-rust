@@ -4,7 +4,7 @@ title: Agent Monitor and usage stats
 description: The Agent Monitor (Mod+Shift+M) that watches every agent across all projects, with card, table and list layouts, grouping, filters, live output peek and in-place task detail, plus the Usage Stats dashboard (Mod+Shift+U) with cost and token metrics, ranges and background calls.
 tags: [monitor, usage, cost, tokens, agents]
 sources:
-  - resource: crates/renderer/components/terminal/panes/src/monitor_page.rs
+  - resource: crates/renderer/components/terminal/panes/src/monitor/monitor_page.rs
   - resource: crates/main/monitor/src/snapshot.rs
   - resource: crates/renderer/components/stats/
   - resource: crates/renderer/stores/app/src/usage_dashboard.rs

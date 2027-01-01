@@ -9,14 +9,14 @@ use indexmap::IndexMap;
 use kangentic_ui_common::page;
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores_board::screen::Screens;
-use kangentic_ui_utils_board::terminal_grid_registry::{
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::{
     MountedTerminal, RendererTraceEvent, TerminalGridReport, TerminalGridRows, TerminalGrids,
     TerminalRect, TerminalTrace,
 };
-use kangentic_ui_utils_text::scroll_latency_probe::{
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::{
     ArmedWindow, RendererRoundTripReading, ScrollLatencyProbe,
 };
-use kangentic_ui_utils_text::terminal_webgl::{TerminalRendererStatus, WebglAttachments};
+use kangentic_ui_utils_text::terminal::terminal_webgl::{TerminalRendererStatus, WebglAttachments};
 use serde_json::json;
 use wasm_bindgen::JsValue;
 

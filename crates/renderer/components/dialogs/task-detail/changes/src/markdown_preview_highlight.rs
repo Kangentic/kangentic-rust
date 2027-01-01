@@ -1,7 +1,7 @@
 //! Colors for the code in a document's preview: `markdown-preview-highlight.ts`.
 
 use kangentic_diff_editor::tokens::{Known, Language, LanguageId, Theme, languages};
-use kangentic_diff_editor::view::colorize::colorize;
+use kangentic_diff_editor::view::draw::colorize::colorize;
 
 /// The language a code block names, by its id, then by another name of it, then by an extension without its dot.
 #[must_use]

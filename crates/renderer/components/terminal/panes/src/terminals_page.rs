@@ -13,9 +13,9 @@ use dioxus::prelude::*;
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_stores::accounts::Accounts;
 use kangentic_ui_stores::monitor::Monitor;
-use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_utils_board::board::activity_reason_start::ReasonStarts;
 use kangentic_ui_utils_text::minute_clock::MinuteClock;
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
 
 use crate::open::TerminalsOthers;
 

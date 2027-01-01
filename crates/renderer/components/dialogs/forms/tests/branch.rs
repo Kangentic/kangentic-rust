@@ -15,7 +15,7 @@ use kangentic_ui_dialogs::branch_picker::{
 };
 use kangentic_ui_dialogs::task_branch_row::TaskBranchRow;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_text::worktree_placement::WorktreeBlocker;
+use kangentic_ui_utils_text::tasks::worktree_placement::WorktreeBlocker;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue};
 

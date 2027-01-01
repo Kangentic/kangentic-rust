@@ -11,7 +11,7 @@ use kangentic_ui_kit::drag::{
     SortableList, provide_drag_help, use_drag_item,
 };
 use kangentic_ui_kit::{Icon, IconData, icon};
-use kangentic_ui_utils_board::dnd_accessibility::{
+use kangentic_ui_utils_board::input::dnd_accessibility::{
     DRAG_START_DISTANCE_PX, DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions,
     drag_moved_text, drag_started_text, sortable_role_description,
 };

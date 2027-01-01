@@ -1,7 +1,9 @@
 //! Whether the canvas may move by itself.
 
 use kangentic_ui_common::page;
-use kangentic_ui_utils_text::motion_reduced::{NO_MOTION_CLASS, motion_reduced as is_reduced};
+use kangentic_ui_utils_text::look::motion_reduced::{
+    NO_MOTION_CLASS, motion_reduced as is_reduced,
+};
 
 /// `motionReduced`. With no page nobody asked for less motion, so a test draws what most people see.
 pub(crate) fn motion_reduced() -> bool {

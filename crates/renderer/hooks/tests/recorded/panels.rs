@@ -12,16 +12,16 @@ use kangentic_shared_types::{
     PopOutDescriptor, PopOutProjectParams, Project, ProjectGroup, Session,
     SpawnTransientSessionResult,
 };
-use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
-use kangentic_ui_hooks::use_command_bar::{
+use kangentic_ui_hooks::input::use_command_bar::{
     CommandBar, CommandBarDrawn, CommandBarPage, CommandBarWindow, OpenPanel, use_command_bar,
 };
-use kangentic_ui_hooks::use_cross_project_page::{AppPages, CrossProjectPage};
-use kangentic_ui_hooks::use_cycle_shortcuts::{
+use kangentic_ui_hooks::input::use_cycle_shortcuts::{
     CYCLE_ACTIONS, CycleHost, CycleOptions, CyclePage, CyclePanel, CycleShortcuts, CycleWindow,
     TerminalFocus, use_cycle_shortcuts,
 };
-use kangentic_ui_hooks::use_keybinding::{Keybinding, KeybindingOptions};
+use kangentic_ui_hooks::input::use_keybinding::{Keybinding, KeybindingOptions};
+use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
+use kangentic_ui_hooks::projects::use_cross_project_page::{AppPages, CrossProjectPage};
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores::projects::{OpenProjectOutcome, ProjectsState};
 use kangentic_ui_stores::sessions::SessionState;
@@ -30,10 +30,10 @@ use kangentic_ui_stores::{Shared, Store, Subscription, rows};
 use kangentic_ui_stores_board::sessions::{
     CommandTerminalPromptLaunch, CommandTerminalReveal, find_session_for_task,
 };
-use kangentic_ui_utils_board::board_prompt_start::{
+use kangentic_ui_utils_board::board::board_prompt_start::{
     OpenProject, PromptHost, start_board_prompt_in_background, toast_no_terminal_for_board_prompt,
 };
-use kangentic_ui_utils_board::dictation_target::{
+use kangentic_ui_utils_board::dictation::dictation_target::{
     FocusedWindow, TerminalView, TerminalWindowLayer, TerminalWindowLayers, WindowContent,
     resolve_focused_window_terminal,
 };
@@ -196,7 +196,7 @@ impl HooksWindow for BarHost {
     fn open_task(&self, project_id: &str, task_id: &str) {
         self.window.open_task(project_id, task_id);
     }
-    fn local_time(&self) -> kangentic_ui_hooks::datetime::LocalTime {
+    fn local_time(&self) -> kangentic_ui_hooks::format::datetime::LocalTime {
         self.window.local_time()
     }
 }

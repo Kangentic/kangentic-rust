@@ -23,7 +23,7 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_window_api::messages::board_config::{SetDefaultBaseBranch, SetStopScript};
 use kangentic_window_api::messages::config::Get;
 
-use crate::tile::{change, glyph, ids, saves, tile};
+use crate::fields::tile::{change, glyph, ids, saves, tile};
 use crate::toast::failure_toast;
 
 /// A project's Stop script, as the main process has it.

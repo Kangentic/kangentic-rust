@@ -3,7 +3,7 @@
 use kangentic_i18n::t;
 use kangentic_shared_types::ConversationExpiredNotice;
 
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 
 #[must_use]
 pub fn describe_conversation_expired(

@@ -1,11 +1,11 @@
 //! `ConditionList.tsx`, and `applyConditionLines` of `EditAutomationDialog.tsx`
 
 use kangentic_shared_types::AutomationTrigger;
-use kangentic_ui_board_manager::automation_drafts::AutomationDraft;
-use kangentic_ui_board_manager::condition_list::{
+use kangentic_ui_board_manager::automation::automation_drafts::AutomationDraft;
+use kangentic_ui_board_manager::automation::condition_list::{
     ConditionLines, addable_condition_kinds, condition_kind_unavailable,
 };
-use kangentic_ui_board_manager::edit_automation_dialog::apply_condition_lines;
+use kangentic_ui_board_manager::automation::edit_automation_dialog::apply_condition_lines;
 
 use crate::load;
 

@@ -9,8 +9,8 @@ use kangentic_shared_types::{
     ActivityReason, ActivityState, BrowserCrashKind, GitDiffStatus, OrUnknown, PermissionMode,
     Task, TaskArtifactChanges, TaskRunMode,
 };
-use kangentic_ui_common::activity_mark::ActivityMarkName;
-use kangentic_ui_common::icon_badge::IconBadgeKind;
+use kangentic_ui_common::badges::icon_badge::IconBadgeKind;
+use kangentic_ui_common::marks::activity_mark::ActivityMarkName;
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, MINUS, PENCIL, PLUS};
 use kangentic_ui_stores::Shared;

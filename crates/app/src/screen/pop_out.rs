@@ -11,17 +11,17 @@ use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_ch
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
 use kangentic_ui_changes::diff_error_boundary::DiffErrorBoundary;
 use kangentic_ui_changes::{changes_panel, diff_content, diff_viewer, open_file_window};
-use kangentic_ui_command_bar::command_terminal_browser_host::{
+use kangentic_ui_command_bar::command_terminal_browser::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
-use kangentic_ui_command_bar::command_terminal_layer::{
+use kangentic_ui_command_bar::layer::command_terminal_layer::{
     CommandTerminalHost, CommandTerminalLayer, use_close_command_window_on_removal,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::centered_spinner::CenteredSpinner;
-use kangentic_ui_common::error_boundary::ErrorBoundary;
+use kangentic_ui_common::failures::error_boundary::ErrorBoundary;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::layout::centered_spinner::CenteredSpinner;
 use kangentic_ui_common::page::{ElementRef, mounted, use_element_ref};
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_conversation::layout::toast_container::ToastContainer;
 use kangentic_ui_knowledge_graph::knowledge_graph_detail_layer::KnowledgeGraphDetailLayer;
 use kangentic_ui_knowledge_graph::lazy_knowledge_graph::LazyKnowledgeGraph;
@@ -41,10 +41,10 @@ use kangentic_ui_stores_board::{Ids, Shared, Subscription};
 use kangentic_ui_task_detail::completed::completed_changes_empty::CompletedChangesEmpty;
 use kangentic_ui_task_detail::completed::completed_changes_tab;
 use kangentic_ui_task_detail::completed::use_task_report;
-use kangentic_ui_terminal::lazy_monitor::LazyMonitor;
-use kangentic_ui_terminal::monitor_detail_layer::MonitorDetailLayer;
+use kangentic_ui_terminal::monitor::lazy_monitor::LazyMonitor;
+use kangentic_ui_terminal::monitor::monitor_detail_layer::MonitorDetailLayer;
+use kangentic_ui_terminal::monitor::use_monitor_detail_ownership::use_monitor_detail_ownership;
 use kangentic_ui_terminal::shell_pane::ShellPane;
-use kangentic_ui_terminal::use_monitor_detail_ownership::use_monitor_detail_ownership;
 use kangentic_ui_window_manager::bridge::use_detail_ownership_sync::{
     DetailOwnership, use_detail_ownership_sync,
 };
@@ -59,9 +59,9 @@ use kangentic_ui_window_manager::store::window_store::{OpenWindow, WindowStoreSt
 use kangentic_ui_window_manager::{
     TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions,
 };
-use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
-use kangentic_ui_workflows::workflows_detail_layer::WorkflowsDetailLayer;
-use kangentic_ui_workflows::workflows_page_body::WorkflowsPageBody;
+use kangentic_ui_workflows::detail::use_workflows_detail_ownership::use_workflows_detail_ownership;
+use kangentic_ui_workflows::detail::workflows_detail_layer::WorkflowsDetailLayer;
+use kangentic_ui_workflows::list::workflows_page_body::WorkflowsPageBody;
 use kangentic_window_api::messages::{config, knowledge_graph};
 use serde_json::{Map, Value, json};
 

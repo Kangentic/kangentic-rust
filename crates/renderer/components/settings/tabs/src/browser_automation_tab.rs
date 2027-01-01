@@ -7,7 +7,7 @@ use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_sco
 use kangentic_ui_settings_panel::settings::settings_card::{CardToggleRow, SettingsCard};
 use kangentic_ui_stores::Shared;
 
-use crate::tile::{glyph, ids, saves, tile};
+use crate::fields::tile::{glyph, ids, saves, tile};
 
 #[component]
 pub fn BrowserAutomationTab(global_config: Shared<AppConfig>) -> Element {

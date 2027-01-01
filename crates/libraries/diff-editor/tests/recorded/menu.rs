@@ -2,15 +2,15 @@
 
 use kangentic_diff_editor::ranges::{Change, LineRange};
 use kangentic_diff_editor::tokens::TokenStyle;
-use kangentic_diff_editor::view::copied::System;
-use kangentic_diff_editor::view::deleted::{DeletedLines, PagePlace, draw_deleted_lines};
-use kangentic_diff_editor::view::line::{Place, SpaceSigns};
-use kangentic_diff_editor::view::menu::{
+use kangentic_diff_editor::view::cursor::copied::System;
+use kangentic_diff_editor::view::diff::deleted::{DeletedLines, PagePlace, draw_deleted_lines};
+use kangentic_diff_editor::view::diff::menu::{
     Menu, Pressed, SIGN_CLASS, anchor_below, deleted_copy, deleted_items, highest, place,
     sign_place, sign_style,
 };
+use kangentic_diff_editor::view::draw::line::{Place, SpaceSigns};
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::wrap::{Breaks, CharacterWidths};
+use kangentic_diff_editor::view::text::wrap::{Breaks, CharacterWidths};
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use serde_json::{Value, json};

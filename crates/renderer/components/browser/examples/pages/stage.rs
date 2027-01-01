@@ -26,10 +26,10 @@ use kangentic_ui_browser::webview_types::{
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::page;
 use kangentic_ui_common::tab_focus::PageTimers;
+use kangentic_ui_hooks::agents::use_agent_drive_veil::AgentDriveVeilPage;
 use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::ipc_error;
-use kangentic_ui_hooks::use_agent_drive_veil::AgentDriveVeilPage;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_kit::link::{self, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_pop_out::app::{Pushes, use_pop_out_app_provider};
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
@@ -731,7 +731,7 @@ fn new_app(stage: &Rc<Stage>) -> (BrowserApp, Configs) {
         toasts,
         closing: Rc::default(),
         targets:
-            kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets::default(
+            kangentic_ui_utils_board::browser::browser_navigation_registry::BrowserNavigationTargets::default(
             ),
         keyboard: Rc::new(NoKeyboard),
         last_focused: Rc::default(),

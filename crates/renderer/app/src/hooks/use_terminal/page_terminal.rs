@@ -7,11 +7,11 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{TerminalColorOverrides, TerminalCursorStyle};
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::page::Rect;
-use kangentic_ui_utils_board::terminal_grid_registry::ScrollRegion;
-use kangentic_ui_utils_text::fit_addon::FitMeasurements;
-use kangentic_ui_utils_text::terminal_clipboard::ClipboardTerminal;
-use kangentic_ui_utils_text::terminal_find::TerminalSearch;
-use kangentic_ui_utils_text::terminal_webgl::WebglAddon;
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::ScrollRegion;
+use kangentic_ui_utils_text::terminal::fit_addon::FitMeasurements;
+use kangentic_ui_utils_text::terminal::terminal_clipboard::ClipboardTerminal;
+use kangentic_ui_utils_text::terminal::terminal_find::TerminalSearch;
+use kangentic_ui_utils_text::terminal::terminal_webgl::WebglAddon;
 
 use super::pty_echo::TerminalGrid;
 use super::theme::{TerminalTheme, build_terminal_theme};

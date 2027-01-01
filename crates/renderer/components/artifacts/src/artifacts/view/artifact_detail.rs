@@ -28,12 +28,12 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::outside::use_outside;
+use kangentic_ui_common::overlays::portal::Portal;
 use kangentic_ui_common::page::{self, SizeWatch, use_element_ref};
-use kangentic_ui_common::portal::Portal;
-use kangentic_ui_hooks::format_bytes::format_bytes;
+use kangentic_ui_hooks::format::format_bytes::format_bytes;
 use kangentic_ui_hooks::input::InputEvent;
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, When, use_keybinding};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, When, use_keybinding};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{GALLERY_THUMBNAILS, PENCIL_SPARKLES};
 use kangentic_ui_stores::Shared;
@@ -49,24 +49,14 @@ use kangentic_ui_stores_board::sessions::{ArtifactsTypedText, ArtifactsVersion, 
 use wasm_bindgen::JsCast;
 use web_sys::{File, HtmlElement, HtmlTextAreaElement, KeyboardEvent};
 
-use super::artifact_agent::ArtifactAgent;
-use super::artifact_card::ArtifactSourceIcon;
-use super::artifact_no_agent_row::ArtifactNoAgentRow;
-use super::artifact_notes_model::{
-    MAX_VIEW_IMAGES, add_image_note, add_note, add_stroke, can_add_note, clear_pending,
-    image_numbers, images_to_send, note_pick, notes_to_send, notes_version, place_pick,
-    remove_note, update_note, viewer_marks, without_notes,
-};
-use super::artifact_notes_panel::ArtifactNotesPanel;
-use super::artifact_picture_menu::ArtifactPictureMenu;
-use super::artifact_publish_button::{ArtifactPublishButton, use_publish_button_state};
-use super::artifact_timeline::ArtifactTimeline;
-use super::artifact_tool_choice::{
+use super::agent::artifact_agent::ArtifactAgent;
+use super::agent::artifact_no_agent_row::ArtifactNoAgentRow;
+use super::agent::artifact_tool_choice::{
     artifact_tool_key, artifact_zoom_key, next_artifact_tool, read_artifact_tool,
     store_artifact_tool,
 };
+use super::artifact_picture_menu::ArtifactPictureMenu;
 use super::artifact_toolbar::ArtifactToolbar;
-use super::artifact_version_menu::{ArtifactDeleteRequest, ArtifactNameMenu, ArtifactVersionMenu};
 use super::artifact_viewer_frame::{
     ArtifactViewerFrame, ArtifactViewerHandle, ShownMarks, ViewerSays,
 };
@@ -74,16 +64,28 @@ use super::artifacts_view_model::{
     Building, ORIGINAL, artifact_bytes, building_version_of, shown_version, versions_bytes,
 };
 use super::floating_pill::{ArtifactPill, FloatingRow, PillDivider};
-use super::live_link_page::OnLivePageClosed;
-use super::mark_note_field::MarkNoteField;
-use super::message_image::save_message_image;
-use super::open_in_default_browser::open_in_default_browser;
+use super::links::artifact_publish_button::{ArtifactPublishButton, use_publish_button_state};
+use super::links::live_link_page::OnLivePageClosed;
+use super::links::open_in_default_browser::open_in_default_browser;
+use super::notes::artifact_notes_model::{
+    MAX_VIEW_IMAGES, add_image_note, add_note, add_stroke, can_add_note, clear_pending,
+    image_numbers, images_to_send, note_pick, notes_to_send, notes_version, place_pick,
+    remove_note, update_note, viewer_marks, without_notes,
+};
+use super::notes::artifact_notes_panel::ArtifactNotesPanel;
+use super::notes::mark_note_field::MarkNoteField;
+use super::notes::message_image::save_message_image;
+use super::overview::artifact_card::ArtifactSourceIcon;
+use super::overview::zoom_control::ZoomControl;
+use super::timeline::artifact_timeline::ArtifactTimeline;
+use super::timeline::artifact_version_menu::{
+    ArtifactDeleteRequest, ArtifactNameMenu, ArtifactVersionMenu,
+};
+use super::timeline::use_artifact_timeline::{ArtifactTimelineState, use_artifact_timeline};
 use super::use_artifact_picture_menu::{
     ArtifactPictureMenuHandle, ArtifactPictureTarget, copy_artifact_picture,
     use_artifact_picture_menu,
 };
-use super::use_artifact_timeline::{ArtifactTimelineState, use_artifact_timeline};
-use super::zoom_control::ZoomControl;
 use crate::app::{ArtifactsApp, use_artifacts_app, use_life};
 use crate::page_state::{is_key_taken, motion_reduced};
 

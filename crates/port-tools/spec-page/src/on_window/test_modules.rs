@@ -7,7 +7,7 @@ use js_sys::{Array, Error, Function, JSON, Object, Promise, Reflect};
 use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_common::dialogs::image_compress::compress_image;
 use kangentic_ui_utils_board::renderer_failure::{RendererFailure, RendererFailures};
-use kangentic_ui_utils_text::terminal_webgl::{
+use kangentic_ui_utils_text::terminal::terminal_webgl::{
     AttachWebglOptions, WEBGL_ATTACH_BUDGET, WebglAddon, WebglAttachments,
 };
 use serde::Serialize;

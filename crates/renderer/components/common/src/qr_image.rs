@@ -1,10 +1,12 @@
 //! A text as a picture a phone can scan.
 
+pub(super) mod qr_code;
+
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use dioxus::prelude::*;
 
-use crate::qr_code::{QrCodeError, modules};
+use crate::qr_image::qr_code::{QrCodeError, modules};
 
 /// Light modules around the code.
 const MARGIN: u32 = 1;

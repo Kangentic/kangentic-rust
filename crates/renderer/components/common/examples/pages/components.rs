@@ -12,22 +12,36 @@ use kangentic_shared_types::{
     AgentSummarizeResult, AppConfigBacklogPriority, Is, IssueTracker, Number, OrUnknown,
     PRMergeReadiness, PRState, SshConfigHost, SwimlaneRole, TaskIssueLink,
 };
-use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::backlog::priority_badge::{PriorityBadge, PriorityBadgeVariant};
 use kangentic_ui_common::backlog::priority_meter::PriorityMeter;
 use kangentic_ui_common::backlog::task_pills::{TaskPills, TaskPillsSize};
-use kangentic_ui_common::brand_mark::BrandMark;
-use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGroupSize};
-use kangentic_ui_common::centered_spinner::CenteredSpinner;
-use kangentic_ui_common::choice_card::ChoiceCard;
-use kangentic_ui_common::column_picker::{ColumnPicker, ColumnPickerChoice, LeadingOption};
-use kangentic_ui_common::count_badge::{
+use kangentic_ui_common::badges::count_badge::{
     CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant,
 };
-use kangentic_ui_common::data_table::{
-    ColumnAlign, DataTable, DataTableColumn, DataTableColumnGroup, SortValue, TableFn,
+use kangentic_ui_common::badges::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlacement};
+use kangentic_ui_common::badges::icon_slot::IconSlot;
+use kangentic_ui_common::badges::isolated_badge::{IsolatedBadge, IsolatedIcon};
+use kangentic_ui_common::badges::optional_tag::OptionalTag;
+use kangentic_ui_common::badges::pill::{
+    LabelPillItems, LabelPillSize, PillJustify, PillShape, PillSize,
 };
-use kangentic_ui_common::description_editor::DescriptionEditor;
+use kangentic_ui_common::badges::pr_link::{PrCardRow, PrLink, PrLinkVariant, PrOpenButton};
+use kangentic_ui_common::badges::stack_chevron::StackChevron;
+use kangentic_ui_common::choice_card::ChoiceCard;
+use kangentic_ui_common::column_picker::{ColumnPicker, ColumnPickerChoice, LeadingOption};
+use kangentic_ui_common::controls::button_group::{
+    ButtonGroup, ButtonGroupOption, ButtonGroupSize,
+};
+use kangentic_ui_common::controls::external_link_button::ExternalLinkButton;
+use kangentic_ui_common::controls::header_action_button::{HeaderActionButton, HeaderActionSize};
+use kangentic_ui_common::controls::kebab_menu::{
+    KebabMenu, KebabMenuCheckItem, KebabMenuDivider, KebabMenuItem,
+};
+use kangentic_ui_common::controls::number_stepper::NumberStepper;
+use kangentic_ui_common::controls::segmented_control::{
+    SegmentedControl, SegmentedControlGround, SegmentedControlOption,
+};
+use kangentic_ui_common::controls::tabs::{TabItem, Tabs, TabsFit};
 use kangentic_ui_common::dialogs::attachment_chip_strip::{
     AttachmentChipItem, AttachmentChipStrip,
 };
@@ -44,55 +58,51 @@ use kangentic_ui_common::dialogs::image_compress::{
 };
 use kangentic_ui_common::dialogs::maximize_on_double_click::MaximizeOnDoubleClick;
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
-use kangentic_ui_common::disclosure_section::DisclosureSection;
-use kangentic_ui_common::error_boundary::ErrorBoundary;
-use kangentic_ui_common::external_link_button::ExternalLinkButton;
-use kangentic_ui_common::field::Field;
-use kangentic_ui_common::glyph_picker::{GlyphPicker, GlyphPickerChoice};
-use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderActionSize};
+use kangentic_ui_common::failures::error_boundary::ErrorBoundary;
+use kangentic_ui_common::failures::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::failures::root_restart_failure::RootRestartFailure;
+use kangentic_ui_common::fields::field::Field;
+use kangentic_ui_common::fields::label_input::LabelInput;
+use kangentic_ui_common::fields::setting_text::SettingText;
+use kangentic_ui_common::fields::template_text_field::TemplateTextField;
+use kangentic_ui_common::fields::template_variable_picker::{
+    TemplateVariable, TemplateVariablePicker,
+};
 use kangentic_ui_common::host_address_input::HostAddressInput;
-use kangentic_ui_common::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlacement};
-use kangentic_ui_common::icon_slot::IconSlot;
-use kangentic_ui_common::isolated_badge::{IsolatedBadge, IsolatedIcon};
 use kangentic_ui_common::issue_links::issue_chip::{IssueChip, IssueChipVariant};
-use kangentic_ui_common::kebab_menu::{
-    KebabMenu, KebabMenuCheckItem, KebabMenuDivider, KebabMenuItem,
+use kangentic_ui_common::layout::centered_spinner::CenteredSpinner;
+use kangentic_ui_common::layout::data_table::{
+    ColumnAlign, DataTable, DataTableColumn, DataTableColumnGroup, SortValue, TableFn,
 };
-use kangentic_ui_common::label_input::LabelInput;
-use kangentic_ui_common::launch_overlay::LaunchOverlay;
-use kangentic_ui_common::markdown_renderer::{
-    Answer, ColorScheme, MarkdownDocumentOptions, MarkdownRenderer,
-};
+use kangentic_ui_common::layout::disclosure_section::DisclosureSection;
 use kangentic_ui_common::marks::ACTIVITY_MARK_NAMES;
+use kangentic_ui_common::marks::activity_mark::ActivityMark;
+use kangentic_ui_common::marks::brand_mark::BrandMark;
+use kangentic_ui_common::marks::swimlane_icons::{
+    ColumnGlyph, ColumnIcon, RegistryIcon, ShortcutGlyph,
+};
+use kangentic_ui_common::marks::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
 use kangentic_ui_common::messages::{OpenExternal, SetFocused, Summarize, TrackRendererError};
-use kangentic_ui_common::multi_select_dropdown::{
+use kangentic_ui_common::outside::{use_outside, use_outside_provider};
+use kangentic_ui_common::overlays::launch_overlay::LaunchOverlay;
+use kangentic_ui_common::overlays::tooltip::{TooltipHeader, TooltipRow};
+use kangentic_ui_common::page::{self, WebEvent};
+use kangentic_ui_common::pickers::glyph_picker::{GlyphPicker, GlyphPickerChoice};
+use kangentic_ui_common::pickers::multi_select_dropdown::{
     MultiSelectAlign, MultiSelectDropdown, MultiSelectOption,
 };
-use kangentic_ui_common::name_from_prompt_button::NameFromPromptButton;
-use kangentic_ui_common::number_stepper::NumberStepper;
-use kangentic_ui_common::optional_tag::OptionalTag;
-use kangentic_ui_common::outside::{use_outside, use_outside_provider};
-use kangentic_ui_common::page::{self, WebEvent};
-use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
-use kangentic_ui_common::pill::{LabelPillItems, LabelPillSize, PillJustify, PillShape, PillSize};
-use kangentic_ui_common::pr_link::{PrCardRow, PrLink, PrLinkVariant, PrOpenButton};
-use kangentic_ui_common::projects_picker::{ProjectsPicker, ProjectsPickerItem};
-use kangentic_ui_common::qr_image::QrImage;
-use kangentic_ui_common::root_restart_failure::RootRestartFailure;
-use kangentic_ui_common::segmented_control::{
-    SegmentedControl, SegmentedControlGround, SegmentedControlOption,
+use kangentic_ui_common::pickers::projects_picker::{ProjectsPicker, ProjectsPickerItem};
+use kangentic_ui_common::pickers::toolbar_search_filter::{
+    ToolbarControlCollapse, ToolbarSearchFilter,
 };
-use kangentic_ui_common::setting_text::SettingText;
-use kangentic_ui_common::stack_chevron::StackChevron;
-use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon, RegistryIcon, ShortcutGlyph};
+use kangentic_ui_common::qr_image::QrImage;
 use kangentic_ui_common::tab_focus::tab_focus;
-use kangentic_ui_common::tabs::{TabItem, Tabs, TabsFit};
-use kangentic_ui_common::template_text_field::TemplateTextField;
-use kangentic_ui_common::template_variable_picker::{TemplateVariable, TemplateVariablePicker};
+use kangentic_ui_common::text::description_editor::DescriptionEditor;
+use kangentic_ui_common::text::markdown_renderer::{
+    Answer, ColorScheme, MarkdownDocumentOptions, MarkdownRenderer,
+};
+use kangentic_ui_common::text::name_from_prompt_button::NameFromPromptButton;
 use kangentic_ui_common::toggle_card::{ToggleCard, ToggleIndicator};
-use kangentic_ui_common::toolbar_search_filter::{ToolbarControlCollapse, ToolbarSearchFilter};
-use kangentic_ui_common::tooltip::{TooltipHeader, TooltipRow};
-use kangentic_ui_common::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
 use kangentic_ui_common::{Draw, Pill, Tooltip};
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::sorting::array_move;
@@ -103,11 +113,11 @@ use kangentic_ui_kit::drag::{
 use kangentic_ui_kit::icon::{INBOX, PENCIL, TRASH_2};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_kit::{Icon, IconData};
-use kangentic_ui_utils_board::dnd_accessibility::{
+use kangentic_ui_utils_board::input::dnd_accessibility::{
     DRAG_START_DISTANCE_PX, DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions,
     drag_moved_text, drag_started_text, sortable_role_description,
 };
-use kangentic_ui_utils_text::template_vars::SHORTCUT_TEMPLATE_VARS;
+use kangentic_ui_utils_text::tasks::template_vars::SHORTCUT_TEMPLATE_VARS;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
 

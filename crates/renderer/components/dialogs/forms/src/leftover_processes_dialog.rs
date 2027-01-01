@@ -4,9 +4,9 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{LeftoverProcess, LeftoverProcessReport};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::leftover_processes::{
     LeftoverRowState, group_by_task, report_age_of, report_title_of, row_detail_of, row_state_of,
     sections_of, split_process_label,

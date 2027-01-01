@@ -1,8 +1,8 @@
 use kangentic_port_fixtures::Case;
 use kangentic_shared_domain::agent::ModelDisplayGroup;
 use kangentic_shared_types::{ModelAliasOption, Number};
-use kangentic_ui_utils_board::format_session::*;
-use kangentic_ui_utils_board::format_tokens::*;
+use kangentic_ui_utils_board::format::format_session::*;
+use kangentic_ui_utils_board::format::format_tokens::*;
 use serde_json::Value;
 
 use crate::{cases, check};

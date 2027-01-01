@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::outside::use_outside;
-use kangentic_ui_utils_board::keybindings::{format_combo, format_combo_segments};
+use kangentic_ui_utils_board::input::keybindings::{format_combo, format_combo_segments};
 
 /// A shortcut, with a key cap for each part.
 #[component]

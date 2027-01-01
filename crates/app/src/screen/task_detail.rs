@@ -12,18 +12,18 @@ use kangentic_ui_app::hooks::use_task_split_resize::use_task_split_resize;
 use kangentic_ui_artifacts::artifacts::artifact_agent_state as artifact_agent;
 use kangentic_ui_artifacts::artifacts::artifacts_chip::{self, ArtifactsChip};
 use kangentic_ui_artifacts::artifacts::artifacts_field;
-use kangentic_ui_board::agent_wait::agent_activity_mark;
-use kangentic_ui_board::prompts_menu;
-use kangentic_ui_board_manager::automation_icons::AutomationIcon;
+use kangentic_ui_board::activity::agent_wait::agent_activity_mark;
+use kangentic_ui_board::toolbar::prompts_menu;
+use kangentic_ui_board_manager::automation::automation_icons::AutomationIcon;
 use kangentic_ui_browser::browser_badge_kind::browser_badge_kind;
 use kangentic_ui_browser::browser_pane::BrowserPane;
 use kangentic_ui_changes::changes_panel::ChangesPanel;
 use kangentic_ui_changes_list::changes_panel_skeleton::ChangesPanelSkeleton;
 use kangentic_ui_changes_list::file_status::file_status_config;
-use kangentic_ui_common::activity_mark::ActivityMarkName;
-use kangentic_ui_common::icon_badge::IconBadgeKind;
+use kangentic_ui_common::badges::icon_badge::IconBadgeKind;
+use kangentic_ui_common::marks::activity_mark::ActivityMarkName;
+use kangentic_ui_common::overlays::popover_position::PopoverVertical;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_common::popover_position::PopoverVertical;
 use kangentic_ui_conversation::conversation::conversation_body::ConversationBody;
 use kangentic_ui_conversation::conversation::use_conversation_state::{
     ConversationStateOptions, use_conversation_state,
@@ -35,7 +35,9 @@ use kangentic_ui_dialogs::new_task_dialog::drawn_hint;
 use kangentic_ui_dialogs::task_branch_row;
 use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_graph_settings;
 use kangentic_ui_settings_panel::settings::shared as settings;
-use kangentic_ui_settings_tabs::index_sources::{SourceRequirementInput, source_requirements};
+use kangentic_ui_settings_tabs::knowledge_graph_tab::index_sources::{
+    SourceRequirementInput, source_requirements,
+};
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_task_detail::elsewhere::{
     AdvancedOverrides, ArtifactsField, BranchName, CompletedConversation, DesignerState, Elsewhere,
@@ -44,12 +46,14 @@ use kangentic_ui_task_detail::elsewhere::{
     TaskShellPane, TaskSplitResize, TaskTerminal, ToggleSwitch, ToolBreakdown,
 };
 use kangentic_ui_terminal::context_bar::ContextBar;
-use kangentic_ui_terminal::pre_spawn_context_bar::PreSpawnContextBar;
-use kangentic_ui_terminal::queued_context_bar::QueuedContextBar;
+use kangentic_ui_terminal::context_bar::pre_spawn_context_bar::PreSpawnContextBar;
+use kangentic_ui_terminal::context_bar::queued_context_bar::QueuedContextBar;
+use kangentic_ui_terminal::context_bar::tool_breakdown_popover::{
+    ToolBreakdownPopover, ToolBreakdownSource,
+};
 use kangentic_ui_terminal::shell_pane::ShellPane;
 use kangentic_ui_terminal::terminal_tab::{LinkBrowser, TerminalTab};
-use kangentic_ui_terminal::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
-use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::TerminalLinkBrowser;
 
 use super::app::Links;
 use super::browser::expect_browser;

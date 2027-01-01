@@ -2,7 +2,7 @@
 
 use indexmap::IndexMap;
 use kangentic_port_fixtures::load;
-use kangentic_ui_board::run_order_slide::slide_offsets;
+use kangentic_ui_board::motion::run_order_slide::slide_offsets;
 
 #[test]
 fn slides_cards_to_their_new_place() {

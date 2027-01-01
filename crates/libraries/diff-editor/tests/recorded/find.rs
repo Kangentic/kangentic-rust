@@ -4,14 +4,16 @@ use std::rc::Rc;
 
 use kangentic_diff_editor::ranges::{Position, Range};
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::cursor::Selection;
+use kangentic_diff_editor::view::cursor::keys::Toggle;
+use kangentic_diff_editor::view::draw::coloring::Coloring;
+use kangentic_diff_editor::view::draw::line::SpaceSigns;
+use kangentic_diff_editor::view::draw::overlays::RulerColor;
+use kangentic_diff_editor::view::find::search::{
+    Finder, MOST_MATCHES, Pattern, Search, goes_over_lines,
+};
 use kangentic_diff_editor::view::find::{Change, Counted, Find, Flags, Seed, Way, selection_of};
-use kangentic_diff_editor::view::keys::Toggle;
-use kangentic_diff_editor::view::line::SpaceSigns;
-use kangentic_diff_editor::view::overlays::RulerColor;
 use kangentic_diff_editor::view::pane::{Font, Pane, PaneOptions};
-use kangentic_diff_editor::view::search::{Finder, MOST_MATCHES, Pattern, Search, goes_over_lines};
 use kangentic_diff_editor::view::text::Text;
 use kangentic_port_fixtures::load;
 use serde::Deserialize;

@@ -11,39 +11,43 @@ use kangentic_shared_types::{
     PopOutTaskParams, RateLimitWindow, Task, TaskDetailBundleConfig, TaskMoveInput,
     TaskUnarchiveInput, TaskUpdateInput,
 };
+use kangentic_ui_common::overlays::popover_position::PopoverVertical;
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::popover_position::PopoverVertical;
 use kangentic_ui_stores_board::sessions::PaneViewMode;
 use kangentic_ui_stores_board::{Rows, Running, Shared, start};
 use kangentic_ui_task_detail::task_detail_host::TaskDetailActions;
 use kangentic_ui_task_detail::{TaskDetailHost, TaskDetailHostProvider};
 use kangentic_ui_terminal::activity_log::ActivityLog;
-use kangentic_ui_terminal::by_tool_table::ByToolTable;
 use kangentic_ui_terminal::context_bar::ContextBar;
-use kangentic_ui_terminal::context_bar_fold::ContextBarFoldId;
-use kangentic_ui_terminal::context_bar_overflow::{ContextBarOverflow, ContextBarOverflowItem};
-use kangentic_ui_terminal::context_bar_popover::{
+use kangentic_ui_terminal::context_bar::by_tool_table::ByToolTable;
+use kangentic_ui_terminal::context_bar::context_bar_fold::ContextBarFoldId;
+use kangentic_ui_terminal::context_bar::context_bar_overflow::{
+    ContextBarOverflow, ContextBarOverflowItem,
+};
+use kangentic_ui_terminal::context_bar::context_bar_popover::{
     AliasPopoverOption, ContextBarPopover, PopoverOption,
 };
-use kangentic_ui_terminal::elapsed_time::ElapsedTime;
-use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
-use kangentic_ui_terminal::model_effort_picker::{
+use kangentic_ui_terminal::context_bar::elapsed_time::ElapsedTime;
+use kangentic_ui_terminal::context_bar::model_effort_picker::{
     ModelEffortPicker, ModelEffortTarget, PickerMode, RuntimePatch,
 };
-use kangentic_ui_terminal::monitor_body::MonitorBody;
-use kangentic_ui_terminal::monitor_card::MonitorCard;
-use kangentic_ui_terminal::monitor_summary_cards::MonitorSummaryCards;
-use kangentic_ui_terminal::monitor_table::MonitorTable;
-use kangentic_ui_terminal::monitor_toolbar::MonitorToolbar;
+use kangentic_ui_terminal::context_bar::pre_spawn_context_bar::PreSpawnContextBar;
+use kangentic_ui_terminal::context_bar::profile_picker::ProfilePicker;
+use kangentic_ui_terminal::context_bar::queued_context_bar::QueuedContextBar;
+use kangentic_ui_terminal::context_bar::rate_limit_meter::RateLimitTrack;
+use kangentic_ui_terminal::context_bar::tool_breakdown_popover::{
+    ToolBreakdownPopover, ToolBreakdownSource,
+};
+use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
+use kangentic_ui_terminal::monitor::monitor_body::MonitorBody;
+use kangentic_ui_terminal::monitor::monitor_card::MonitorCard;
+use kangentic_ui_terminal::monitor::monitor_summary_cards::MonitorSummaryCards;
+use kangentic_ui_terminal::monitor::monitor_table::MonitorTable;
+use kangentic_ui_terminal::monitor::monitor_toolbar::MonitorToolbar;
 use kangentic_ui_terminal::open::FileDrop;
-use kangentic_ui_terminal::pre_spawn_context_bar::PreSpawnContextBar;
-use kangentic_ui_terminal::profile_picker::ProfilePicker;
-use kangentic_ui_terminal::queued_context_bar::QueuedContextBar;
-use kangentic_ui_terminal::rate_limit_meter::RateLimitTrack;
 use kangentic_ui_terminal::shell_pane::ShellPane;
 use kangentic_ui_terminal::terminal_panel::TerminalPanel;
 use kangentic_ui_terminal::terminal_tab::TerminalTab;
-use kangentic_ui_terminal::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 

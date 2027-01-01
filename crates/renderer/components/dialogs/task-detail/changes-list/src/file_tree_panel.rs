@@ -12,9 +12,11 @@ use kangentic_shared_types::{
     GitFileHistoryCommit, GitResolveRefResultOkKind, GitStageFilesInputPaths, Number,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::popover_position::{
+    PopoverOptions, PreferRight, use_popover_position,
+};
 use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::popover_position::{PopoverOptions, PreferRight, use_popover_position};
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
@@ -24,7 +26,7 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_stores::Shared;
 use kangentic_ui_task_detail::app::{TaskDetailApp, use_task_detail_app};
 use kangentic_ui_task_detail::git::use_staging_actions::DiscardRestoresTo;
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 
 use crate::base_kind_icon::BaseKindIcon;
 use crate::branch_context_parts::{AheadBehindCounts, ProjectFolderChip};

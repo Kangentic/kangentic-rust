@@ -25,10 +25,10 @@ sources:
   - resource: crates/main/startup/src/updater/linux_command.rs
   - resource: crates/main/startup/src/updater/mac_signing.rs
   - resource: crates/main/startup/src/updater/setting.rs
-  - resource: crates/renderer/components/workflows/src/updates_page.rs
-  - resource: crates/renderer/components/workflows/src/release_sections.rs
-  - resource: crates/renderer/components/workflows/src/earlier_releases.rs
-  - resource: crates/renderer/components/workflows/src/baked_release_notes.rs
+  - resource: crates/renderer/components/workflows/src/updates/updates_page.rs
+  - resource: crates/renderer/components/workflows/src/updates/release_sections.rs
+  - resource: crates/renderer/components/workflows/src/updates/earlier_releases.rs
+  - resource: crates/renderer/components/workflows/src/updates/baked_release_notes.rs
   - resource: crates/shared/domain/src/release.rs
   - resource: .github/workflows/release.yml
   - resource: scripts/release-assets.js
@@ -92,7 +92,7 @@ What follows is what an app with that file does:
 
 **Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and so does closing the window when no agent runs or starts and no terminal runs, because the app would otherwise go on without a window for days. Once a minute the updater restarts into a ready update by itself when no agent is working and the computer has had no input for 15 minutes. It never does this where installing asks for a password: on Linux, or on a Mac whose app folder the user cannot write. Off: it still checks and downloads, and installs only on Restart to update. A version that was downloaded while it was off waits for that click also when it is on again.
 
-**After an update** the first start of a new version opens on the Updates page, however it was installed. The project, its windows and its agents come back underneath, and Escape, the rail's Projects, another page, the Command Terminal shortcut or opening a task leaves it. The version counts as seen when the user leaves the page (`lastWhatsNewShownVersion`, see [App config keys](../settings/app-config.md#top-level)), so a restart nobody watched opens on it again. A fresh install never does. Until the user leaves, or a check has answered, the header says Updated. Each earlier release newer than the version they came from is marked New to you, for the whole run. The board never shows ahead of the page. The running version's notes come from GitHub's list, or, when that cannot be read, from `RELEASE_NOTES.md`, which is compiled into the page (`crates/renderer/components/workflows/src/baked_release_notes.rs`).
+**After an update** the first start of a new version opens on the Updates page, however it was installed. The project, its windows and its agents come back underneath, and Escape, the rail's Projects, another page, the Command Terminal shortcut or opening a task leaves it. The version counts as seen when the user leaves the page (`lastWhatsNewShownVersion`, see [App config keys](../settings/app-config.md#top-level)), so a restart nobody watched opens on it again. A fresh install never does. Until the user leaves, or a check has answered, the header says Updated. Each earlier release newer than the version they came from is marked New to you, for the whole run. The board never shows ahead of the page. The running version's notes come from GitHub's list, or, when that cannot be read, from `RELEASE_NOTES.md`, which is compiled into the page (`crates/renderer/components/workflows/src/updates/baked_release_notes.rs`).
 
 The sections that follow are failures that users of 0.74.0 met. The updater knows each of them.
 

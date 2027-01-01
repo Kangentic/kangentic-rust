@@ -8,7 +8,7 @@ use kangentic_i18n::t;
 use kangentic_ui_common::page::{
     ElementRef, Frame, Listener, SizeWatch, Timeout, scroll_offset, use_element_ref, window,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::ARROW_DOWN;
 use kangentic_ui_stores_board::screen::use_effect_on;

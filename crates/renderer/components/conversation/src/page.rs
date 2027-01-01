@@ -2,7 +2,7 @@
 
 use dioxus::prelude::InteractionLocation;
 use kangentic_ui_common::page::{WebEvent, document, window, window_size};
-use kangentic_ui_utils_text::motion_reduced::{self, NO_MOTION_CLASS};
+use kangentic_ui_utils_text::look::motion_reduced::{self, NO_MOTION_CLASS};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;

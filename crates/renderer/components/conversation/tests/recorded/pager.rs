@@ -20,7 +20,7 @@ use kangentic_ui_conversation::conversation::use_conversation_paging::{
     ConversationPaging, ConversationPagingOptions, EdgeStatus, Pager, Transcript,
 };
 use kangentic_ui_conversation::conversation::window::ConversationWindow;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_utils_board::page::Spawn;

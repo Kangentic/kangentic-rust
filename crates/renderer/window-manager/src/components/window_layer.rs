@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_ui_common::overlays::portal::Moved;
 use kangentic_ui_common::page::{self, ElementRef, SizeWatch, use_element_ref};
-use kangentic_ui_common::portal::Moved;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::BoardView;

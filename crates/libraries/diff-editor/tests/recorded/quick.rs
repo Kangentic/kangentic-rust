@@ -1,11 +1,13 @@
 //! The box in which a line to go to is typed or one of a list is chosen, against the one monaco makes.
 
 use kangentic_diff_editor::ranges::Position;
-use kangentic_diff_editor::view::copied::System;
-use kangentic_diff_editor::view::goto::asked;
-use kangentic_diff_editor::view::quick::{BELOW_ROWS, Closing, Frame, QuickBox, Step, Task, Topic};
+use kangentic_diff_editor::view::cursor::copied::System;
+use kangentic_diff_editor::view::find::goto::asked;
+use kangentic_diff_editor::view::find::quick::{
+    BELOW_ROWS, Closing, Frame, QuickBox, Step, Task, Topic,
+};
+use kangentic_diff_editor::view::notices::unusual::{Character, SETTINGS};
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::unusual::{Character, SETTINGS};
 use kangentic_port_fixtures::{Case, load};
 use serde::Deserialize;
 use serde_json::{Value, json};

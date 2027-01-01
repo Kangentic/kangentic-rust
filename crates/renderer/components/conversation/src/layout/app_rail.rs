@@ -5,12 +5,12 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::workflows::workflow_shown_state;
 use kangentic_shared_types::{PopOutDescriptor, PopOutWorkflowsParams, WorkflowState};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
-use kangentic_ui_common::app_chrome::{
+use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::badges::icon_slot::IconSlot;
+use kangentic_ui_common::layout::app_chrome::{
     APP_RAIL_WIDTH_CLASS, BOARD_TOOLBAR_HEIGHT_PX, PANEL_FOOTER_HEIGHT_PX,
 };
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
-use kangentic_ui_common::icon_slot::IconSlot;
+use kangentic_ui_common::marks::activity_mark::{ActivityMark, ActivityMarkName};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{

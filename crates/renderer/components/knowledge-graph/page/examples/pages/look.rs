@@ -4,9 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexSet;
 use kangentic_shared_types::KnowledgeGraphGranularity;
-use kangentic_ui_knowledge_graph::color_mode_availability::KnowledgeGraphColorMode;
-use kangentic_ui_knowledge_graph::compose_islands::Island;
-use kangentic_ui_knowledge_graph::knowledge_graph_scene::ViewportInsets;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::color_mode_availability::KnowledgeGraphColorMode;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::compose_islands::Island;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::knowledge_graph_scene::ViewportInsets;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize, Clone, Copy)]

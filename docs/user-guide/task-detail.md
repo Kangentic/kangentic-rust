@@ -7,13 +7,13 @@ sources:
   - resource: crates/renderer/components/terminal/panes/src/shell_pane.rs
   - resource: crates/renderer/components/terminal/panes/src/terminal_panel.rs
   - resource: crates/renderer/components/dialogs/task-detail/window/src/task_detail_header.rs
-  - resource: crates/renderer/components/dialogs/task-detail/window/src/queued_placeholder.rs
+  - resource: crates/renderer/components/dialogs/task-detail/window/src/task_detail_body/queued_placeholder.rs
   - resource: crates/renderer/components/dialogs/task-detail/changes/
-  - resource: crates/renderer/components/common/src/pr_link.rs
+  - resource: crates/renderer/components/common/src/badges/pr_link.rs
   - resource: crates/renderer/components/backlog/src/issue_links/
   - resource: crates/main/agent/launch/src/issue_links.rs
   - resource: crates/shared/domain/src/issue_links.rs
-  - resource: crates/renderer/hooks/src/pr_state.rs
+  - resource: crates/renderer/hooks/src/git/pr_state.rs
   - resource: crates/renderer/app/src/hooks/use_pr_checks.rs
   - resource: crates/main/git/worktrees/src/state/task_changes.rs
   - resource: crates/main/git/core/src/diff/diff_service.rs

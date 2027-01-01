@@ -14,9 +14,9 @@ use kangentic_shared_types::{
 use kangentic_ui_common::dialogs::base_dialog::{
     BaseDialog, DialogFooterActions, DialogSaveAction, use_close_ref,
 };
-use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
+use kangentic_ui_common::fields::field::{FIELD_CONTROL_CLASS, Field};
+use kangentic_ui_hooks::git::use_base_ref_kind::use_base_ref_kind;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_base_ref_kind::use_base_ref_kind;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::GIT_PULL_REQUEST;
 use kangentic_ui_stores::Running;

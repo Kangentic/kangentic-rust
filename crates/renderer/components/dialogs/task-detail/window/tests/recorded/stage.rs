@@ -17,11 +17,11 @@ use kangentic_shared_types::{
     TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
-use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
+use kangentic_ui_hooks::git::use_base_ref_kind::BaseRefs;
+use kangentic_ui_hooks::git::use_branch_settings::BranchSettingsPage;
+use kangentic_ui_hooks::git::use_git_work_state::GitWorkStates;
 use kangentic_ui_hooks::ipc_error;
-use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
-use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
-use kangentic_ui_hooks::use_git_work_state::GitWorkStates;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
@@ -33,12 +33,12 @@ use kangentic_ui_task_detail::app::{TaskDetailPage, use_task_detail_app_provider
 use kangentic_ui_task_detail::task_detail_host::TaskDetailActions;
 use kangentic_ui_task_detail::{TaskDetailHost, TaskDetailHostProvider};
 use kangentic_ui_utils_board::git_branches::GitBranches;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 use kangentic_ui_utils_board::open::{self, FailureFields, TimedToastInput};
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
+use kangentic_ui_utils_text::look::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use kangentic_ui_utils_text::page::{TimerId, Timers};
-use kangentic_ui_utils_text::project_probe::ProjectProbes;
+use kangentic_ui_utils_text::projects::project_probe::ProjectProbes;
 use kangentic_ui_utils_text::registration::Registration;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

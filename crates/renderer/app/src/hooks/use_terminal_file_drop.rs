@@ -17,8 +17,8 @@ use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_utils_text::terminal_clipboard::paste_dropped_items;
-use kangentic_ui_utils_text::terminal_file_place::terminal_file_place;
+use kangentic_ui_utils_text::terminal::terminal_clipboard::paste_dropped_items;
+use kangentic_ui_utils_text::terminal::terminal_file_place::terminal_file_place;
 use kangentic_window_api::messages::clipboard::SaveImage;
 use wasm_bindgen::JsCast as _;
 

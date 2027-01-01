@@ -5,7 +5,7 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{IconData, LINE_SQUIGGLE, SQUARE_MOUSE_POINTER};
 
-use super::artifact_tool_choice::{artifact_tool_key, next_artifact_tool};
+use super::agent::artifact_tool_choice::{artifact_tool_key, next_artifact_tool};
 use super::floating_pill_classes::FLOAT_SURFACE_CLASS;
 
 /// The tools that mark a place on a canvas.

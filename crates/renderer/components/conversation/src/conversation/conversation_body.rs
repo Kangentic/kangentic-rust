@@ -3,9 +3,9 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::TaskReportRouteColumn;
-use kangentic_ui_common::isolated_badge::IsolatedIcon;
-use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
-use kangentic_ui_common::tabs::{TabItem, Tabs, TabsFit, tab_ids};
+use kangentic_ui_common::badges::isolated_badge::IsolatedIcon;
+use kangentic_ui_common::controls::tabs::{TabItem, Tabs, TabsFit, tab_ids};
+use kangentic_ui_common::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOADER_CIRCLE, MESSAGE_SQUARE};
 

@@ -2,12 +2,12 @@ use std::cell::RefCell;
 
 use futures_util::FutureExt;
 use kangentic_port_fixtures::Case;
-use kangentic_ui_utils_board::agent_pane_open::*;
-use kangentic_ui_utils_board::dictation_anchor::*;
-use kangentic_ui_utils_board::escape_ownership::*;
-use kangentic_ui_utils_board::guest_text_target::*;
-use kangentic_ui_utils_board::terminal_anchor_registry::TerminalAnchors;
-use kangentic_ui_utils_board::text_target::*;
+use kangentic_ui_utils_board::browser::agent_pane_open::*;
+use kangentic_ui_utils_board::dictation::dictation_anchor::*;
+use kangentic_ui_utils_board::dictation::guest_text_target::*;
+use kangentic_ui_utils_board::dictation::text_target::*;
+use kangentic_ui_utils_board::input::escape_ownership::*;
+use kangentic_ui_utils_board::terminal::terminal_anchor_registry::TerminalAnchors;
 use serde_json::{Value, json};
 
 use crate::fake_page::{FakeElement, FakePage};

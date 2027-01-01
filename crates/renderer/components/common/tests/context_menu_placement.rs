@@ -1,6 +1,6 @@
 //! Where a menu opens that has to stay in the window.
 
-use kangentic_ui_common::context_menu_placement::place_context_menu;
+use kangentic_ui_common::overlays::context_menu_placement::place_context_menu;
 
 use crate::cases;
 

@@ -1,7 +1,7 @@
 //! Where the model and the effort on the bar under a terminal come from.
 
 use kangentic_port_fixtures::load;
-use kangentic_ui_terminal::pill_provenance::{
+use kangentic_ui_terminal::context_bar::pill_provenance::{
     PillSources, resolve_effort_display, resolve_model_display,
 };
 

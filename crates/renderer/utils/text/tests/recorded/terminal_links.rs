@@ -8,37 +8,39 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::LinkClickTarget;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
 use kangentic_ui_utils_board::open::FailureFields;
 use kangentic_ui_utils_board::page::Spawn;
-use kangentic_ui_utils_text::link_open::plan_link_actions;
+use kangentic_ui_utils_text::links::link_open::plan_link_actions;
+use kangentic_ui_utils_text::look::tooltip::{CloseTip, TipSize, TipSlot, place_tip};
 use kangentic_ui_utils_text::page::Timers;
-use kangentic_ui_utils_text::terminal_file_place::{
+use kangentic_ui_utils_text::terminal::terminal_file_place::{
     HostFiles, TerminalFilePlace, terminal_file_place,
 };
-use kangentic_ui_utils_text::terminal_links::buffer_line_text::{
+use kangentic_ui_utils_text::terminal::terminal_links::buffer_line_text::{
     CellPoint, CellRange, TerminalBuffer, TerminalCell, TerminalLine, cell_range_of,
     read_logical_line, read_range_text,
 };
-use kangentic_ui_utils_text::terminal_links::link_gesture::{
+use kangentic_ui_utils_text::terminal::terminal_links::link_gesture::{
     LinkPress, TerminalLinkGesture, held_press_after_report, is_button_report,
 };
-use kangentic_ui_utils_text::terminal_links::link_path_cache::{
+use kangentic_ui_utils_text::terminal::terminal_links::link_path_cache::{
     LinkPathCache, LookupFailed, PathAnswers,
 };
-use kangentic_ui_utils_text::terminal_links::link_providers::TerminalLink;
-use kangentic_ui_utils_text::terminal_links::link_targets::{
+use kangentic_ui_utils_text::terminal::terminal_links::link_providers::TerminalLink;
+use kangentic_ui_utils_text::terminal::terminal_links::link_targets::{
     TerminalLinkBrowser, TerminalLinkTargets,
 };
-use kangentic_ui_utils_text::terminal_links::link_tip::{
+use kangentic_ui_utils_text::terminal::terminal_links::link_tip::{
     CellGrid, LinkHover, LinkTip, LinkTipView, ShownLinkTip, TerminalLinkKind, TerminalLinkTip,
     link_row_anchor, link_tip_content, osc8_destination,
 };
-use kangentic_ui_utils_text::terminal_links::parse_links::{TextSpan, parse_paths, parse_urls};
-use kangentic_ui_utils_text::terminal_links::register_terminal_links::{
+use kangentic_ui_utils_text::terminal::terminal_links::parse_links::{
+    TextSpan, parse_paths, parse_urls,
+};
+use kangentic_ui_utils_text::terminal::terminal_links::register_terminal_links::{
     SessionLinkPaths, TerminalLinkParts, link_opens_on, register_terminal_links,
 };
-use kangentic_ui_utils_text::tooltip::{CloseTip, TipSize, TipSlot, place_tip};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

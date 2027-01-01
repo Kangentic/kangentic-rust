@@ -13,12 +13,12 @@ use kangentic_graph_view::web::Input;
 use kangentic_shared_types::{
     KnowledgeGraphEdge, KnowledgeGraphGranularity, KnowledgeGraphNode, Number,
 };
-use kangentic_ui_knowledge_graph::active_clustering::region_at;
-use kangentic_ui_knowledge_graph::knowledge_graph_scene::{
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::active_clustering::region_at;
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::knowledge_graph_scene::{
     KnowledgeGraphScene, SceneNodeStyle, SceneOptions, ViewportInsets, apply_viewport,
     build_edge_strengths, cluster_hue, describe_viewport, fit_default_view,
 };
-use kangentic_ui_knowledge_graph::scene_host::{
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::scene_host::{
     Modifiers, Pane, RememberedCamera, SceneHost, ViewInputs,
 };
 use serde::{Deserialize, Serialize};

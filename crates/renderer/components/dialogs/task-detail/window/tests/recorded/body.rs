@@ -9,18 +9,18 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_task_detail::artifacts_header_button::{
+use kangentic_ui_task_detail::elsewhere::DesignerState;
+use kangentic_ui_task_detail::task_detail_body::handoff_timeline::HandoffTimeline;
+use kangentic_ui_task_detail::task_detail_body::image_preview_overlay::ImagePreviewOverlay;
+use kangentic_ui_task_detail::task_detail_body::queued_placeholder::QueuedPlaceholder;
+use kangentic_ui_task_detail::task_detail_body::{PendingAction, TaskDetailBody};
+use kangentic_ui_task_detail::task_detail_header::artifacts_header_button::{
     ArtifactsHeaderButton, TaskArtifactsButton,
 };
-use kangentic_ui_task_detail::command_palette_popover::CommandPalettePopover;
-use kangentic_ui_task_detail::command_search_list::CommandSearchList;
-use kangentic_ui_task_detail::elsewhere::DesignerState;
-use kangentic_ui_task_detail::handoff_timeline::HandoffTimeline;
-use kangentic_ui_task_detail::image_preview_overlay::ImagePreviewOverlay;
-use kangentic_ui_task_detail::queued_placeholder::QueuedPlaceholder;
-use kangentic_ui_task_detail::task_detail_body::{PendingAction, TaskDetailBody};
+use kangentic_ui_task_detail::task_detail_header::command_palette_popover::CommandPalettePopover;
+use kangentic_ui_task_detail::task_detail_header::command_search_list::CommandSearchList;
 use kangentic_ui_task_detail::{AttachmentWithPreview, TaskDetailHost, TaskDetailHostProvider};
-use kangentic_ui_utils_board::task_progress::SessionDisplayKind;
+use kangentic_ui_utils_board::board::task_progress::SessionDisplayKind;
 use serde_json::{Value, json};
 
 use super::stage::{Scene, Shown, Stage, read, scene_host};

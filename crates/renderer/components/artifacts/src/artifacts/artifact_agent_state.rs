@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_types::{ActivityState, Session, SessionStatus};
-use kangentic_ui_board::agent_wait::agent_wait_kind;
+use kangentic_ui_board::activity::agent_wait::agent_wait_kind;
 use kangentic_ui_common::page::Timeout;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores::local_artifacts::{ArtifactBuilding, local_artifacts_key};
@@ -11,7 +11,7 @@ use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::sessions::{find_session_for_task, select_design_agent_session};
 
-use super::view::artifact_agent::use_design_agent;
+use super::view::agent::artifact_agent::use_design_agent;
 use crate::app::use_artifacts_app;
 
 /// How long a message that arrived counts as being taken up.

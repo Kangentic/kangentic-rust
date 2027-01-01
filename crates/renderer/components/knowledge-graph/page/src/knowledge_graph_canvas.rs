@@ -1,15 +1,23 @@
 //! The map: a cloud of conversations to fly through, with its names, its cards and its camera toolbar.
 //! `KnowledgeGraphCanvas.tsx`.
 //!
-//! The component draws what stands still. The scene and its frames are in [`crate::use_knowledge_graph_scene`], and a
+//! The component draws what stands still. The scene and its frames are in [`crate::knowledge_graph_canvas::use_knowledge_graph_scene`], and a
 //! frame moves the names itself.
 
+pub mod active_clustering;
+pub mod answer_focus;
 pub mod cards;
+pub mod color_mode_availability;
+pub mod compose_islands;
 pub mod facts;
+pub mod knowledge_graph_scene;
 pub mod labels;
 mod legend;
 mod overlay;
+pub mod scene_host;
 pub mod styles;
+pub mod use_graph_view;
+pub mod use_knowledge_graph_scene;
 
 use std::cell::{Cell, OnceCell};
 use std::collections::{HashMap, HashSet};
@@ -24,10 +32,10 @@ use kangentic_shared_types::{
     KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphProjection, Number,
 };
 use kangentic_ui_common::list_keys::unique_keys;
+use kangentic_ui_common::overlays::tooltip::Tooltip;
 use kangentic_ui_common::page::{
     self, ElementRef, SizeWatch, WebEvent as _, use_document_capture, use_element_ref,
 };
-use kangentic_ui_common::tooltip::Tooltip;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{KEYBOARD, ROTATE_CCW};
@@ -42,16 +50,16 @@ use self::labels::{NODE_LABEL_POOL, Names, island_anchors, with_label_room};
 use self::legend::CameraLegend;
 use self::overlay::{Overlay, Press};
 use self::styles::{LastPointed, Look, Ranks, drawn_count};
-use crate::active_clustering::{DEFAULT_GRANULARITY, resolve_clustering};
 use crate::app::use_knowledge_graph_app;
-use crate::color_mode_availability::KnowledgeGraphColorMode;
-use crate::compose_islands::Island;
-use crate::knowledge_graph_scene::{ViewportInsets, cluster_hue};
-use crate::page_parts::{focus_in_place, is_motion_reduced};
-use crate::scene_host::ViewInputs;
-use crate::use_knowledge_graph_scene::{
+use crate::knowledge_graph_canvas::active_clustering::{DEFAULT_GRANULARITY, resolve_clustering};
+use crate::knowledge_graph_canvas::color_mode_availability::KnowledgeGraphColorMode;
+use crate::knowledge_graph_canvas::compose_islands::Island;
+use crate::knowledge_graph_canvas::knowledge_graph_scene::{ViewportInsets, cluster_hue};
+use crate::knowledge_graph_canvas::scene_host::ViewInputs;
+use crate::knowledge_graph_canvas::use_knowledge_graph_scene::{
     CameraMemory, GraphSceneOptions, KnowledgeGraphSceneHandle, use_knowledge_graph_scene,
 };
+use crate::page_parts::{focus_in_place, is_motion_reduced};
 use kangentic_graph_view::web::client_point;
 
 /// How far the pointer may go before a click is a drag. A hand moves a little when it lets go.
@@ -310,7 +318,7 @@ pub fn KnowledgeGraphCanvas(
         let (container, overlay) = (container.clone(), Rc::clone(&overlay));
         let (projection, islands) = (projection.clone(), island_list.clone());
         let island_keys = Rc::clone(&island_keys);
-        move |scene: &crate::knowledge_graph_scene::KnowledgeGraphScene| {
+        move |scene: &crate::knowledge_graph_canvas::knowledge_graph_scene::KnowledgeGraphScene| {
             let names = Names {
                 islands: islands.as_deref().map_or(&[], Vec::as_slice),
                 island_anchors: &overlay.island_anchors.borrow(),

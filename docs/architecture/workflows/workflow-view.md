@@ -8,14 +8,14 @@ sources:
   - resource: crates/renderer/stores/app/src/workflows.rs
   - resource: crates/renderer/stores/app/src/workflows_page.rs
   - resource: crates/libraries/flow-canvas/src/lib.rs
-  - resource: crates/renderer/components/common/src/projects_picker.rs
+  - resource: crates/renderer/components/common/src/pickers/projects_picker.rs
   - resource: crates/renderer/pop-out/src/roots/pop_out_workflows_root.rs
   - resource: crates/renderer/pop-out/src/surfaces/workflows_surface.rs
   - resource: crates/main/workflows/src/service/screen_read.rs
   - resource: crates/main/workflows/src/service/screen_edit.rs
-  - resource: crates/renderer/components/board/src/workflow_task_card_body.rs
-  - resource: crates/renderer/components/board/src/workflow_links_overlay.rs
-  - resource: crates/renderer/utils/board/src/board_workflow.rs
+  - resource: crates/renderer/components/board/src/workflow/workflow_task_card_body.rs
+  - resource: crates/renderer/components/board/src/workflow/workflow_links_overlay.rs
+  - resource: crates/renderer/utils/board/src/board/board_workflow.rs
   - resource: crates/shared/domain/src/workflows/lock.rs
   - resource: crates/shared/domain/src/workflows.rs
     title: workflow_shown_state
@@ -23,7 +23,7 @@ sources:
   - resource: crates/main/workflows/src/recovery/paused_tasks.rs
   - resource: crates/main/workflows/src/session_refresh.rs
   - resource: crates/main/agent/commands/src/workflows.rs
-  - resource: crates/renderer/utils/text/src/page_back_registry.rs
+  - resource: crates/renderer/utils/text/src/input/page_back_registry.rs
 ---
 # Workflows page
 
@@ -213,9 +213,9 @@ crates/renderer/components/board/src/
   workflow_menu_items.rs     # Open workflow, in the card menu's navigation item
   delete_task_dialog.rs      # the Delete task confirm, shared by the board card and the canvas menu
 crates/renderer/utils/
-  board/src/board_workflow.rs   # a card's workflow facts from the summaries, and the lock asked on the board
-  text/src/motion_reduced.rs    # the Animations setting (or the system's reduced motion), read when a motion starts
-  text/src/workflow_refusal.rs  # a refused move: the refusal sentence in the session's language, a click that opens the workflow, the links overlay
+  board/src/board/board_workflow.rs   # a card's workflow facts from the summaries, and the lock asked on the board
+  text/src/look/motion_reduced.rs    # the Animations setting (or the system's reduced motion), read when a motion starts
+  text/src/tasks/workflow_refusal.rs  # a refused move: the refusal sentence in the session's language, a click that opens the workflow, the links overlay
 ```
 
 - **One store** (`workflows.rs`): the project's summaries (each carries `board_tasks`, every

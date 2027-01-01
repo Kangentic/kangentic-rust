@@ -20,12 +20,10 @@ use kangentic_shared_types::{
     BoardConnectPrefill, ImportSource, LinkClickTarget, Swimlane, Task, TaskIssueLink,
     TaskIssueLinkChanges,
 };
-use kangentic_ui_backlog::backlog_context_menu::BacklogContextMenu;
 use kangentic_ui_backlog::backlog_dialogs::BacklogDialogs;
-use kangentic_ui_backlog::backlog_view::BacklogView;
-use kangentic_ui_backlog::import_dialog::ImportDialog;
-use kangentic_ui_backlog::import_popover::ImportPopover;
-use kangentic_ui_backlog::import_providers::{
+use kangentic_ui_backlog::import::import_dialog::ImportDialog;
+use kangentic_ui_backlog::import::import_popover::ImportPopover;
+use kangentic_ui_backlog::import::import_providers::{
     PROVIDERS, ProviderSetupDialogProps, SignInKind, SourcePicker, SourcePickerProps,
 };
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
@@ -34,43 +32,45 @@ use kangentic_ui_backlog::issue_links::issues_field::IssuesField;
 use kangentic_ui_backlog::issue_links::pending_issue_lookups::pending_issue_lookup;
 use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
 use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
-use kangentic_ui_backlog::page_text::PageText;
 use kangentic_ui_backlog::stores::{BacklogStores, use_backlog_stores};
+use kangentic_ui_backlog::view::backlog_context_menu::BacklogContextMenu;
+use kangentic_ui_backlog::view::backlog_view::BacklogView;
+use kangentic_ui_backlog::view::page_text::PageText;
 use kangentic_ui_backlog::view::use_backlog_columns::{
     ColumnsInput, backlog_min_table_width, use_backlog_columns,
 };
 use kangentic_ui_common::asking::{Host, go_on, use_life};
-use kangentic_ui_common::data_table::{SortDirection, SortValue, column_cell_props};
+use kangentic_ui_common::controls::kebab_menu::KebabMenu;
 use kangentic_ui_common::issue_links::issue_links_focus::request_issue_links_focus;
-use kangentic_ui_common::kebab_menu::KebabMenu;
+use kangentic_ui_common::layout::data_table::{SortDirection, SortValue, column_cell_props};
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::outside::{
     DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside,
     use_outside_provider,
 };
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
+use kangentic_ui_common::pickers::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_common::tab_focus::tab_focus;
-use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
-use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_failure_toast_fields_or};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_all_existing_labels::use_all_existing_labels;
+use kangentic_ui_hooks::tasks::use_all_existing_labels::use_all_existing_labels;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
 use kangentic_ui_kit::link::{
     Answer, Core, CoreLink, Following, RawUpdate, use_core, use_core_provider,
 };
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::{Shared, rows};
-use kangentic_ui_utils_board::dnd_accessibility::{
+use kangentic_ui_utils_board::input::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
     drag_started_text, sortable_role_description,
 };
-use kangentic_ui_utils_board::keybindings::{ClickModifiers, format_combo_segments};
+use kangentic_ui_utils_board::input::keybindings::{ClickModifiers, format_combo_segments};
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::open::{FailureFields, TimedToastInput};
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_text::link_open::plan_link_actions;
-use kangentic_ui_utils_text::text_measure::TextMeasurer;
+use kangentic_ui_utils_text::links::link_open::plan_link_actions;
+use kangentic_ui_utils_text::look::text_measure::TextMeasurer;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

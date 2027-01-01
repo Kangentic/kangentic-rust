@@ -3,8 +3,8 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
-use kangentic_ui_utils_board::format_session::format_cost;
-use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_ui_utils_board::format::format_session::format_cost;
+use kangentic_ui_utils_board::format::format_tokens::format_token_count;
 
 use super::chart_card::ChartCard;
 use super::charts::kng_donut::KngDonut;

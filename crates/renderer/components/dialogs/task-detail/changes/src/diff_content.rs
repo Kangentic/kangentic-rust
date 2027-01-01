@@ -20,7 +20,7 @@ use kangentic_shared_types::{
     GitDiffStatus, GitFileContentInput, GitFileContentResult, GitFileImageInput,
     GitFileImageInputKnownFingerprints, GitImageSide, Number,
 };
-use kangentic_ui_hooks::read_as_data_url::read_as_data_url;
+use kangentic_ui_hooks::format::read_as_data_url::read_as_data_url;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_pop_out::app::DiffContentScope;
 use kangentic_ui_stores::Shared;

@@ -8,11 +8,13 @@ use kangentic_devtools_screens::app::{DevtoolsApp, use_devtools_app_provider};
 use kangentic_devtools_screens::renderer::install::{DevtoolsBootstrap, InspectedTerminals};
 use kangentic_devtools_screens::renderer::state_mirror::PreviewStores;
 use kangentic_devtools_screens::renderer::web::WebPage;
-use kangentic_ui_utils_board::terminal_grid_registry::{
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::{
     RendererTraceEvent, TerminalGridReport, TerminalGridRows, TerminalRect,
 };
-use kangentic_ui_utils_text::scroll_latency_probe::{ArmedWindow, RendererRoundTripReading};
-use kangentic_ui_utils_text::terminal_webgl::TerminalRendererStatus;
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::{
+    ArmedWindow, RendererRoundTripReading,
+};
+use kangentic_ui_utils_text::terminal::terminal_webgl::TerminalRendererStatus;
 
 /// A page without a terminal.
 struct NoTerminals;

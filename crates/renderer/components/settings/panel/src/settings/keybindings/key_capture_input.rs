@@ -8,10 +8,10 @@ use kangentic_shared_types::KeybindingsProbeGlobalResultValue;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, ElementRef, Listener, Timeout};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
-use kangentic_ui_utils_board::keybindings::{
+use kangentic_ui_utils_board::input::keybindings::{
     ComboKeyState, combo_from_event, format_combo, held_mouse_tokens,
 };
-use kangentic_ui_utils_text::rebind_state::RebindCapture;
+use kangentic_ui_utils_text::input::rebind_state::RebindCapture;
 use wasm_bindgen::JsCast as _;
 
 use super::key_combo::KeyCombo;

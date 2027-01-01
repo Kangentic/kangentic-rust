@@ -1,5 +1,11 @@
 //! The bar on top of a task's window: `TaskDetailHeader.tsx`.
 
+pub mod artifacts_header_button;
+pub mod command_palette_popover;
+pub mod command_search_list;
+pub mod use_copy_display_id;
+pub mod use_header_pill_overflow;
+
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
@@ -16,26 +22,26 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
+use kangentic_ui_common::badges::icon_badge::IconBadge;
+use kangentic_ui_common::badges::icon_slot::IconSlot;
+use kangentic_ui_common::badges::isolated_badge::IsolatedBadge;
+use kangentic_ui_common::controls::header_action_button::{HeaderActionButton, SizedIcon};
+use kangentic_ui_common::controls::kebab_menu::{KebabMenu, KebabMenuDivider, KebabMenuItem};
 use kangentic_ui_common::dialogs::dialog_maximize::MaximizeToggleButton;
-use kangentic_ui_common::header_action_button::{HeaderActionButton, SizedIcon};
-use kangentic_ui_common::icon_badge::IconBadge;
-use kangentic_ui_common::icon_slot::IconSlot;
-use kangentic_ui_common::isolated_badge::IsolatedBadge;
 use kangentic_ui_common::issue_links::issue_chip::{IssueChip, IssueChipVariant};
 use kangentic_ui_common::issue_links::issue_links_focus::request_issue_links_focus;
-use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuDivider, KebabMenuItem};
 use kangentic_ui_common::list_keys::unique_keys;
+use kangentic_ui_common::marks::activity_mark::{ActivityMark, ActivityMarkName};
+use kangentic_ui_common::marks::swimlane_icons::{ShortcutGlyph, SwimlaneIcon};
 use kangentic_ui_common::outside::use_outside;
-use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::popover_position::{
+use kangentic_ui_common::overlays::popover_position::{
     PopoverHorizontal, PopoverMode, PopoverOptions, use_popover_position,
 };
-use kangentic_ui_common::swimlane_icons::{ShortcutGlyph, SwimlaneIcon};
+use kangentic_ui_common::page::{self, use_element_ref};
+use kangentic_ui_hooks::git::pr_state::pr_state_presentation;
+use kangentic_ui_hooks::git::use_base_ref_kind::{short_ref_label, use_base_ref_kind};
 use kangentic_ui_hooks::ipc_error::{as_sentence, ipc_failure_toast_fields_or};
-use kangentic_ui_hooks::pr_state::pr_state_presentation;
 use kangentic_ui_hooks::reactive::{Live, use_followed, use_live, use_store};
-use kangentic_ui_hooks::use_base_ref_kind::{short_ref_label, use_base_ref_kind};
 use kangentic_ui_kit::icon::{
     ALIGN_LEFT, ARCHIVE, ARROW_DOWN, ARROW_RIGHT_LEFT, CHECK, CHEVRON_LEFT, CHEVRON_RIGHT,
     CIRCLE_PAUSE, CIRCLE_PLAY, CIRCLE_STOP, CLOCK, COPY, FEATHER, FOLDER_GIT, FOLDER_GIT_2,
@@ -52,16 +58,18 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_window_api::messages::{tasks, transcripts};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};
-use crate::artifacts_header_button::ArtifactsHeaderButton;
-use crate::command_search_list::CommandSearchList;
 use crate::elsewhere::{PromptsFlyout, PromptsPopover};
 use crate::git::git_badge::{changes_badge_kind, changes_facts};
 use crate::git::git_menu_items::GitMenuItems;
 use crate::git::use_git_actions::{GitActions, GitCheckout, use_git_actions};
-use crate::open_task_conversation::open_task_conversation;
+use crate::opening::open_task_conversation::open_task_conversation;
+use crate::task_detail_header::artifacts_header_button::ArtifactsHeaderButton;
+use crate::task_detail_header::command_search_list::CommandSearchList;
+use crate::task_detail_header::use_copy_display_id::use_copy_display_id;
+use crate::task_detail_header::use_header_pill_overflow::{
+    HeaderPillSpec, HeaderRefs, use_header_pill_overflow,
+};
 use crate::task_detail_host::use_task_detail_host;
-use crate::use_copy_display_id::use_copy_display_id;
-use crate::use_header_pill_overflow::{HeaderPillSpec, HeaderRefs, use_header_pill_overflow};
 use crate::use_task_actions::has_worktree;
 
 /// The icon of the button that pauses and resumes. The pause stays the same while the ring around it says what the

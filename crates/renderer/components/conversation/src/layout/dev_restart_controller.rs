@@ -6,7 +6,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::Session;
 use kangentic_ui_common::dialogs::confirm_dialog::ConfirmDialog;
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::ROTATE_CW;
 use kangentic_ui_stores_board::SessionState;

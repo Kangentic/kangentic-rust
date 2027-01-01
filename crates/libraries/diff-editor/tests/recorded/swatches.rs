@@ -1,6 +1,6 @@
 //! The colors found in a text, against what monaco and its service for styles find.
 
-use kangentic_diff_editor::view::swatches::swatches;
+use kangentic_diff_editor::view::draw::swatches::swatches;
 use kangentic_diff_editor::view::text::Text;
 use kangentic_port_fixtures::load;
 

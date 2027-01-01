@@ -4,13 +4,13 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::SessionStatus;
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::controls::header_action_button::{HeaderActionButton, SizedIcon};
+use kangentic_ui_common::controls::kebab_menu::{KebabMenu, KebabMenuItem};
 use kangentic_ui_common::dialogs::dialog_maximize::MaximizeToggleButton;
-use kangentic_ui_common::header_action_button::{HeaderActionButton, SizedIcon};
-use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuItem};
 use kangentic_ui_common::page::{self, WebEvent, use_document_bubble, use_element_ref};
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
+use kangentic_ui_hooks::projects::use_cross_project_page::{AppPages, use_app_page_showing};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_cross_project_page::{AppPages, use_app_page_showing};
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     ARROW_UP_TO_LINE, CHECK, COPY, MESSAGE_SQUARE, PICTURE_IN_PICTURE_2, SQUARE_TERMINAL, X,

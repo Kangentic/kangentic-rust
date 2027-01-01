@@ -2,8 +2,8 @@
 
 use kangentic_ui_board::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_common::page;
-use kangentic_ui_utils_board::escape_ownership;
-use kangentic_ui_utils_text::motion_reduced::{self, NO_MOTION_CLASS};
+use kangentic_ui_utils_board::input::escape_ownership;
+use kangentic_ui_utils_text::look::motion_reduced::{self, NO_MOTION_CLASS};
 use wasm_bindgen::JsCast;
 
 use crate::app::Elsewhere;

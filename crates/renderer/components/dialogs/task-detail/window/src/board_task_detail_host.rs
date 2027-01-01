@@ -9,8 +9,8 @@ use kangentic_shared_types::{
     BacklogDemoteInput, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput,
     TaskUpdateInput,
 };
+use kangentic_ui_hooks::projects::use_cross_project_page::use_app_page_showing;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_cross_project_page::use_app_page_showing;
 use kangentic_ui_stores::window::InProject;
 use kangentic_ui_stores::{Running, Shared};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_shown};

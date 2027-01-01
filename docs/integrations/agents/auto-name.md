@@ -10,7 +10,7 @@ sources:
     title: answer-run output parsing
   - resource: crates/main/agent/launch/src/launch/summarize_slots.rs
   - resource: crates/renderer/app/src/main_window/auto_name_scheduler.rs
-  - resource: crates/renderer/components/common/src/name_from_prompt_button.rs
+  - resource: crates/renderer/components/common/src/text/name_from_prompt_button.rs
 ---
 # Auto-name (summarize)
 
@@ -18,7 +18,7 @@ Suggests a task title from the task description, and names a Command Terminal fr
 
 ## Surfaces
 
-- **`<NameFromPromptButton>`** (`crates/renderer/components/common/src/name_from_prompt_button.rs`) is a square Sparkles icon button placed alongside the title input (not inside it). It exposes a `use_name_from_prompt_available()` function and is used by `NewTaskDialog` and `TaskDetailEditForm`. The button shows only when the Automation agent can name tasks (`naming_agent_ready`) and the description is non-empty.
+- **`<NameFromPromptButton>`** (`crates/renderer/components/common/src/text/name_from_prompt_button.rs`) is a square Sparkles icon button placed alongside the title input (not inside it). It exposes a `use_name_from_prompt_available()` function and is used by `NewTaskDialog` and `TaskDetailEditForm`. The button shows only when the Automation agent can name tasks (`naming_agent_ready`) and the description is non-empty.
 - **Automatic rename** (`crates/renderer/app/src/main_window/auto_name_scheduler.rs`, scheduled from `crates/renderer/app/src/app.rs`) runs once per placeholder-titled task (`fix`, `wip`, etc., or empty), 30 seconds after its agent starts, in any project. It generates a title and applies it at the agent's next idle moment, never mid-turn, because the save also renames the task's branch and a branch cannot move under a running agent. It skips the save if the user renamed the task meanwhile. A timed "Task renamed" toast follows, only for the open project, and a click on it opens the task. The "already named" set is persisted in `autoNameAskedTaskIds` in the settings (drained on task delete), written only once a task proves nameable, so a restart never renames a task twice. The request carries the task's project and task ids, read when it was scheduled.
 
 ## Implementation

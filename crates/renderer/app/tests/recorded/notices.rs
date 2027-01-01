@@ -14,7 +14,7 @@ use kangentic_ui_app::app::conversation_expired_toast::{
     ConversationExpiredWindow, show_conversation_expired_notices,
 };
 use kangentic_ui_app::app::stop_script_toast::stop_script_failure_body;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::window::Answer;
 use kangentic_ui_utils_board::page::Spawn as _;
 use serde_json::json;

@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::field_focus_requests::FieldFocusRequests;
+use crate::fields::field_focus_requests::FieldFocusRequests;
 use crate::outside::Outside;
 use crate::page;
 

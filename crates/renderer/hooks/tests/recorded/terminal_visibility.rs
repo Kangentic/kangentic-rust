@@ -1,7 +1,7 @@
 //! Which terminals are drawn, and which of them with WebGL.
 
 use kangentic_port_fixtures::load;
-use kangentic_ui_hooks::terminal_visibility::{
+use kangentic_ui_hooks::terminal::terminal_visibility::{
     TerminalLayer, TerminalVisibilityInput, TerminalVisibilityWindow, compute_occluded_window_ids,
     plan_terminal_visibility,
 };

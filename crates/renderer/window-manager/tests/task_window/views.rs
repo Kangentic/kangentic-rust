@@ -7,14 +7,14 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, SessionStatus};
-use kangentic_ui_common::portal::Draw;
+use kangentic_ui_common::overlays::portal::Draw;
 use kangentic_ui_hooks::use_link_opener::Links;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::sessions::{DetailOptions, SessionReplica};
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_text::pop_out_link_browser::PopOutBrowsers;
-use kangentic_ui_utils_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
+use kangentic_ui_utils_text::links::pop_out_link_browser::PopOutBrowsers;
+use kangentic_ui_utils_text::links::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
 use kangentic_ui_window_manager::views::{
     ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView,
     TaskWorkflowPanelInput, WindowViews,

@@ -5,16 +5,16 @@ use kangentic_shared_types::{
     default_permissions, permission_label,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::field::{FIELD_SELECT_CLASS, Field};
-use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_agent_capability_resolution::use_agent_capability_resolution;
-use kangentic_ui_hooks::use_known_models::{
+use kangentic_ui_common::fields::field::{FIELD_SELECT_CLASS, Field};
+use kangentic_ui_hooks::agents::use_agent_capability_resolution::use_agent_capability_resolution;
+use kangentic_ui_hooks::agents::use_known_models::{
     use_model_aliases, use_model_context_windows, use_model_display_names,
 };
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::PENCIL;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_board::format_tokens::model_row_label;
+use kangentic_ui_utils_board::format::format_tokens::model_row_label;
 
 use crate::app::{SelectField, use_dialog_pieces, use_dialogs_app};
 use crate::combobox::{Combobox, ComboboxOption, PlaceholderVariant};

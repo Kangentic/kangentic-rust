@@ -19,25 +19,25 @@ use kangentic_ui_app::hooks::use_terminal::theme::{
 };
 use kangentic_ui_app::hooks::{use_spinner_wait, use_suggestion_menu};
 use kangentic_ui_app::index;
-use kangentic_ui_board_manager::automation_drafts;
+use kangentic_ui_board_manager::automation::automation_drafts;
 use kangentic_ui_common::outside::{
     DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside,
     PrCardLook, PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions,
     SuggestionMenuState, TemplateSegment, TemplateVariableTrigger, TerminalColors,
 };
+use kangentic_ui_common::overlays::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
 use kangentic_ui_common::page::{self, ElementRef};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
-use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_hooks::git::pr_pill_fit::{self, PrPillFitInput};
+use kangentic_ui_hooks::git::pr_state;
+use kangentic_ui_hooks::input::use_keybinding;
 use kangentic_ui_hooks::input::{BrowserInput, InputEvent, InputTarget};
-use kangentic_ui_hooks::pr_pill_fit::{self, PrPillFitInput};
-use kangentic_ui_hooks::use_all_existing_labels::all_existing_labels;
-use kangentic_ui_hooks::use_description_mentions::{
+use kangentic_ui_hooks::tasks::use_all_existing_labels::all_existing_labels;
+use kangentic_ui_hooks::tasks::use_description_mentions::{
     MentionField, MentionInputs, MentionPage, use_description_mentions,
 };
-use kangentic_ui_hooks::use_label_usage::LabelledItems;
-use kangentic_ui_hooks::{
-    ipc_error, pr_state, use_device_pixel_ratio, use_keybinding, use_link_opener,
-};
+use kangentic_ui_hooks::tasks::use_label_usage::LabelledItems;
+use kangentic_ui_hooks::{ipc_error, use_device_pixel_ratio, use_link_opener};
 use kangentic_ui_settings_panel::settings::settings_card::InfoTip;
 use kangentic_ui_settings_panel::settings::shared::INPUT_CLASS;
 use kangentic_ui_stores::backlog::BacklogState;
@@ -45,11 +45,11 @@ use kangentic_ui_stores::pr_sign_in::PrSignInState;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{BOARD, Screens, show_store};
 use kangentic_ui_stores_board::window::Window;
-use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::open::{FailureFields, TimedToastInput, Toasts as _};
-use kangentic_ui_utils_board::overlay_gate::OverlayGate;
-use kangentic_ui_utils_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
-use kangentic_ui_utils_text::link_open::LinkTarget;
+use kangentic_ui_utils_text::links::link_open::LinkTarget;
+use kangentic_ui_utils_text::look::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_window_api::messages::projects::SearchEntries;
 use wasm_bindgen::JsCast as _;

@@ -3,6 +3,21 @@
 //! A pill that does not fit folds away: it stays in the page unseen, and a copy of it goes into the list of
 //! [`ContextBarOverflow`]. What a pill and its copy share is a function here.
 
+pub mod by_tool_table;
+pub mod context_bar_fold;
+pub mod context_bar_overflow;
+pub mod context_bar_pill;
+pub mod context_bar_popover;
+pub mod elapsed_time;
+pub mod model_effort_picker;
+pub mod pill_provenance;
+pub mod pre_spawn_context_bar;
+pub mod profile_picker;
+pub mod queued_context_bar;
+pub mod rate_limit_meter;
+pub mod tool_breakdown_popover;
+pub mod use_context_bar_fold;
+
 use std::collections::BTreeSet;
 
 use crate::shell_display_name::shell_display_name;
@@ -14,9 +29,9 @@ use kangentic_shared_types::{
     AppConfigContextBar, Number, RateLimitWindow, SessionInjectSettingsInput, SessionUsage,
 };
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::overlays::tooltip::TooltipHeader;
 use kangentic_ui_common::page::{ElementRef, use_element_ref};
-use kangentic_ui_common::tooltip::TooltipHeader;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{
     ARROW_DOWN, ARROW_UP, CHEVRON_DOWN, HOURGLASS, LOADER_CIRCLE, TIMER, WRENCH,
@@ -25,26 +40,30 @@ use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_stores::accounts::account_name_for;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_shown};
-use kangentic_ui_utils_board::agent_display_name::agent_display_name;
-use kangentic_ui_utils_board::format_session::{format_cost, format_duration};
-use kangentic_ui_utils_board::format_tokens::{context_window_display_percent, format_token_count};
-use kangentic_ui_utils_text::progress_color::progress_color;
+use kangentic_ui_utils_board::format::agent_display_name::agent_display_name;
+use kangentic_ui_utils_board::format::format_session::{format_cost, format_duration};
+use kangentic_ui_utils_board::format::format_tokens::{
+    context_window_display_percent, format_token_count,
+};
+use kangentic_ui_utils_text::look::progress_color::progress_color;
 use kangentic_ui_utils_text::rate_limit_window::{
     live_rate_limit_windows, rate_limit_window_label, rate_limit_windows_for_account,
     rate_limit_windows_for_agent, rate_limit_windows_shortest_first, session_rate_limit_agent,
 };
 
-use crate::context_bar_fold::ContextBarFoldId;
-use crate::context_bar_overflow::{ContextBarOverflow, ContextBarOverflowItem};
-use crate::context_bar_pill::{PILL, pill_for_provenance};
-use crate::elapsed_time::ElapsedTime;
-use crate::model_effort_picker::{ModelEffortPicker, ModelEffortTarget, PickerMode, RuntimePatch};
-use crate::profile_picker::ProfilePicker;
-use crate::rate_limit_meter::{RateLimitTrack, format_reset_time, rate_limit_icon};
+use crate::context_bar::context_bar_fold::ContextBarFoldId;
+use crate::context_bar::context_bar_overflow::{ContextBarOverflow, ContextBarOverflowItem};
+use crate::context_bar::context_bar_pill::{PILL, pill_for_provenance};
+use crate::context_bar::elapsed_time::ElapsedTime;
+use crate::context_bar::model_effort_picker::{
+    ModelEffortPicker, ModelEffortTarget, PickerMode, RuntimePatch,
+};
+use crate::context_bar::profile_picker::ProfilePicker;
+use crate::context_bar::rate_limit_meter::{RateLimitTrack, format_reset_time, rate_limit_icon};
+use crate::context_bar::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
+use crate::context_bar::use_context_bar_fold::use_context_bar_fold;
 use crate::terminals_page::use_terminals_page;
 use crate::ticking::use_local_time_every;
-use crate::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
-use crate::use_context_bar_fold::use_context_bar_fold;
 
 /// The order of the list, which starts with what the bar shows first.
 const OVERFLOW_LIST_ORDER: [ContextBarFoldId; 10] = [

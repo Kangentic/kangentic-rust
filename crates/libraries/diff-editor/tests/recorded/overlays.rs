@@ -4,17 +4,17 @@ use std::rc::Rc;
 
 use kangentic_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::cursor::Selection;
-use kangentic_diff_editor::view::line::SpaceSigns;
-use kangentic_diff_editor::view::overlays::{
+use kangentic_diff_editor::view::draw::coloring::Coloring;
+use kangentic_diff_editor::view::draw::line::SpaceSigns;
+use kangentic_diff_editor::view::draw::overlays::{
     Decoration, Frame, Look, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths, joined,
     marks_in_view,
 };
+use kangentic_diff_editor::view::draw::rows::Rows;
 use kangentic_diff_editor::view::pane::{Font, Owner, Pane, PaneOptions};
-use kangentic_diff_editor::view::rows::Rows;
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::wrap::{Breaks, CharacterWidths, Side};
+use kangentic_diff_editor::view::text::wrap::{Breaks, CharacterWidths, Side};
 use kangentic_port_fixtures::load;
 use proptest::prelude::*;
 use serde_json::json;

@@ -1,9 +1,11 @@
 //! How each event is told, and the look of the toasts: `NotificationsTab.tsx`.
 
+pub mod notification_sound_picker;
+
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{AppConfig, NotificationConfig, NotificationEventKey};
-use kangentic_ui_common::number_stepper::NumberStepper;
+use kangentic_ui_common::controls::number_stepper::NumberStepper;
 use kangentic_ui_kit::icon::{BELL, BELL_DOT, BELL_OFF, MESSAGE_SQUARE};
 use kangentic_ui_settings_panel::setting_props;
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
@@ -14,8 +16,8 @@ use kangentic_ui_settings_panel::settings::settings_registry::SettingProps;
 use kangentic_ui_settings_panel::settings::shared::ToggleSwitch;
 use kangentic_ui_stores::Shared;
 
-use crate::notification_sound_picker::NotificationSoundPicker;
-use crate::tile::{change, glyph, ids, saves, tile};
+use crate::fields::tile::{change, glyph, ids, saves, tile};
+use crate::notifications_tab::notification_sound_picker::NotificationSoundPicker;
 
 /// Whether an event raises a toast, and whether it raises a desktop notification.
 fn channels(config: &NotificationConfig, event: NotificationEventKey) -> (bool, bool) {

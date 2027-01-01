@@ -24,7 +24,7 @@ use kangentic_ui_hooks::reactive::Live;
 use kangentic_ui_stores::toasts::{NewToast, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::{Shared, Subscription};
-use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTarget;
+use kangentic_ui_utils_board::browser::browser_navigation_registry::BrowserNavigationTarget;
 use kangentic_window_api::messages::browser::{
     CaptureAndSend, ClearViewportOverride, GetViewportOverride, OnAgentInput, OnPaneShortcut,
     OnUserKeyDuringDrive, OnViewportOverride, OnZoomChanged, RegisterPane, SetPaneVisibility,

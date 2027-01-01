@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use kangentic_diff_editor::view::font::{Look, Platform, font_of, measured, with_fallback};
+use kangentic_diff_editor::view::text::font::{Look, Platform, font_of, measured, with_fallback};
 use kangentic_port_fixtures::load;
 use serde_json::json;
 

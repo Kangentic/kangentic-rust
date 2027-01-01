@@ -35,15 +35,15 @@ sources:
   - resource: crates/renderer/app/src/hooks/use_terminal/pty_echo.rs
   - resource: crates/renderer/app/src/hooks/use_terminal/find.rs
   - resource: crates/renderer/app/src/hooks/use_terminal_refit.rs
-  - resource: crates/renderer/utils/text/src/fit_addon.rs
-  - resource: crates/renderer/utils/text/src/terminal_layout_transition.rs
+  - resource: crates/renderer/utils/text/src/terminal/fit_addon.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_layout_transition.rs
   - resource: crates/renderer/app/src/hooks/use_terminal/terminal_repaint_wait.rs
   - resource: crates/renderer/app/src/hooks/use_terminal/incoming_write_queue.rs
-  - resource: crates/renderer/utils/text/src/terminal_init_queue.rs
+  - resource: crates/renderer/utils/text/src/terminal/terminal_init_queue.rs
   - resource: crates/renderer/app/src/hooks/use_terminal/write_batcher.rs
-  - resource: crates/renderer/utils/board/src/focused_terminals.rs
+  - resource: crates/renderer/utils/board/src/terminal/focused_terminals.rs
   - resource: crates/renderer/window-manager/src/terminal/manager_resize_gate.rs
-  - resource: crates/renderer/components/common/src/error_boundary.rs
+  - resource: crates/renderer/components/common/src/failures/error_boundary.rs
   - resource: crates/main/ipc/task-handlers/src/sessions/session_grid_persistence.rs
   - resource: crates/shared/domain/src/terminal/width.rs
 ---
@@ -130,7 +130,7 @@ Cells can differ from 0.74.0's only for a repeated letter that carries marks.
 
 ### Grid width and fit
 
-- **One width per mount.** `describe_proposed_dimensions()` (`crates/renderer/utils/text/src/fit_addon.rs`) reads two things: the box of the container and the cell of the renderer in use. It must read nothing else that can change while a terminal mounts, because every other column count costs a resize and a full repaint that the user watches. A fit that took the scrollbar's space back in the alt screen once made each open refit by two columns. The space is measured and the same in both buffers. The terminal's own padding is 8px at the left, top and bottom.
+- **One width per mount.** `describe_proposed_dimensions()` (`crates/renderer/utils/text/src/terminal/fit_addon.rs`) reads two things: the box of the container and the cell of the renderer in use. It must read nothing else that can change while a terminal mounts, because every other column count costs a resize and a full repaint that the user watches. A fit that took the scrollbar's space back in the alt screen once made each open refit by two columns. The space is measured and the same in both buffers. The terminal's own padding is 8px at the left, top and bottom.
 - **A user's layout change shows at once, and each terminal holds its frame until the agent's is in (the frame hold).** Without the hold a new grid shows the old frame reflowed, then the console's repaint of the old screen, then the agent's frame. Measured with Claude Code on Windows, the console repaints within 65 ms and the agent's frame lands 98 to 181 ms after the resize.
   - A gesture that resizes terminals goes through `run_layout_change()` (`terminal_layout_transition.rs`): maximize and restore, a snap, a drop that docks, a released edge or seam, closing a tiled window, a task window's panel toggles, the changes of the Command Terminal panel, and the bottom panel's height.
   - The change runs at once and opens a landing on the nearest `data-terminal-layout-scope`. Once a terminal in it has fitted (`note_terminal_fit()`), the landing lasts at least 150 ms and until two frames pass with nothing moving. Until one has, it waits up to 500 ms. All of it ends by 700 ms, or by 5 s on a page that has not drawn 8 frames yet.

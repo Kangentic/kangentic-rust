@@ -3,10 +3,10 @@ use kangentic_i18n::t;
 
 use crate::backlog::priority_labels::display_priority_label;
 use crate::backlog::priority_meter::{PriorityMeter, priority_meter_width};
-use crate::field::Field;
-use crate::glyph_picker::{GlyphPicker, GlyphPickerChoice};
-use crate::label_input::LabelInput;
+use crate::fields::field::Field;
+use crate::fields::label_input::LabelInput;
 use crate::outside::use_outside;
+use crate::pickers::glyph_picker::{GlyphPicker, GlyphPickerChoice};
 
 /// The priority and the labels of a task, side by side in a form.
 #[component]

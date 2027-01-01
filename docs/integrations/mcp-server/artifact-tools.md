@@ -70,7 +70,7 @@ sources:
   - resource: crates/main/browser/sessions/src/lanes.rs
   - resource: crates/main/artifacts/src/pictures/picture_size.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_first_save.rs
-  - resource: crates/renderer/components/artifacts/src/artifacts/view/artifact_notes_model.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/view/notes/artifact_notes_model.rs
 ---
 # Artifact tools
 

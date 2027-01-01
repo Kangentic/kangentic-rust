@@ -4,7 +4,7 @@ use kangentic_shared_types::SshConfigHost;
 use crate::host_address::{describe_config_host, matching_config_hosts};
 use crate::outside::{SuggestionMenuOptions, use_outside};
 use crate::page::{self, use_element_ref};
-use crate::suggestion_menu::{SuggestionMenu, SuggestionOption};
+use crate::pickers::suggestion_menu::{SuggestionMenu, SuggestionOption};
 
 /// The address of a computer to reach over SSH, with the hosts of the SSH config as suggestions.
 #[component]

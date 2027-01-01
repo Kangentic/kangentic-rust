@@ -11,8 +11,8 @@ use web_sys::{Element as WebElement, HtmlElement};
 use super::maximize_on_double_click::MaximizeOnDoubleClick;
 use crate::Tooltip;
 use crate::outside::{KeybindingOptions, use_outside};
-use crate::overlay_entry::use_register_open_overlay;
-use crate::overlay_phase::{OverlayVariant, use_overlay_phase};
+use crate::overlays::overlay_entry::use_register_open_overlay;
+use crate::overlays::overlay_phase::{OverlayVariant, use_overlay_phase};
 use crate::page::{self, Timeout, WebEvent, use_element_ref};
 
 const FOCUSABLE_SELECTOR: &str = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])";

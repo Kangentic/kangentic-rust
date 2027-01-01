@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlOption};
+use kangentic_ui_common::controls::segmented_control::{SegmentedControl, SegmentedControlOption};
 use kangentic_ui_kit::icon::{FOLDER_GIT, FOLDER_GIT_2};
 use kangentic_ui_kit::{Icon, IconData};
 

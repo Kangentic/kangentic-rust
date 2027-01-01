@@ -12,12 +12,12 @@ use kangentic_ui_app::main_window::MainWindowOutside;
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
 use kangentic_ui_artifacts::artifacts::design_guide_toast::receive_design_guide_changed;
 use kangentic_ui_artifacts::artifacts::publish_toasts::toast_publish_ended;
-use kangentic_ui_board::activity_debug_overlay::ActivityDebugOverlay;
-use kangentic_ui_board::agent_wait::agent_wait_kind;
+use kangentic_ui_board::activity::activity_debug_overlay::ActivityDebugOverlay;
+use kangentic_ui_board::activity::agent_wait::agent_wait_kind;
 use kangentic_ui_command_bar::command_terminal_shortcuts;
-use kangentic_ui_command_bar::command_terminal_window::CommandTerminalWindow;
-use kangentic_ui_command_bar::reopen_panel::reopen_command_terminal_panel_after_restart;
-use kangentic_ui_common::portal::Draw;
+use kangentic_ui_command_bar::panel::reopen_panel::reopen_command_terminal_panel_after_restart;
+use kangentic_ui_command_bar::window::command_terminal_window::CommandTerminalWindow;
+use kangentic_ui_common::overlays::portal::Draw;
 use kangentic_ui_conversation::conversation::conversation_body::ConversationBody;
 use kangentic_ui_conversation::conversation::use_conversation_state::{
     ConversationStateOptions, use_conversation_state,
@@ -29,7 +29,7 @@ use kangentic_ui_window_manager::views::{
     ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput, WindowViews,
 };
 use kangentic_ui_window_manager::{ManagedWindow, TaskDetailRenderInput};
-use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
+use kangentic_ui_workflows::progress::task_workflow_panel::TaskWorkflowPanel;
 
 use super::app::Links;
 use super::developer;
@@ -164,7 +164,7 @@ impl MainWindowOutside for Links {
 #[component]
 pub fn TaskOfWindow(input: TaskDetailRenderInput, request_close: Callback) -> Element {
     rsx! {
-        kangentic_ui_terminal::monitor_detail_layer::MonitorDetailContent {
+        kangentic_ui_terminal::monitor::monitor_detail_layer::MonitorDetailContent {
             input: TaskDetailRenderInput { request_close, ..input },
         }
     }

@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{OrUnknown, ProjectPausedTask, SuspendedBy};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
+use kangentic_ui_common::marks::activity_mark::{ActivityMark, ActivityMarkName};
 use kangentic_ui_stores::Shared;
 
 /// How many tasks the tip names.

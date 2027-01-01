@@ -9,13 +9,15 @@ use kangentic_shared_types::{
     GitBranchChoice, GitResolveRefFailure, GitResolveRefResult, GitResolveRefResultOkKind,
 };
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::overlay_popover::OverlayPopover;
+use kangentic_ui_common::badges::pill::Pill;
+use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
+use kangentic_ui_common::overlays::popover_position::{
+    PopoverOptions, PreferRight, use_popover_position,
+};
 use kangentic_ui_common::page::{self, ElementRef, use_element_ref, use_escape, use_outside_press};
-use kangentic_ui_common::pill::Pill;
-use kangentic_ui_common::popover_position::{PopoverOptions, PreferRight, use_popover_position};
+use kangentic_ui_hooks::git::use_base_ref_kind::{BaseRefs, short_ref_label, use_base_ref_kind};
+use kangentic_ui_hooks::git::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_hooks::ipc_error::{describe_ipc_error, ipc_error_class_name, rejection_message};
-use kangentic_ui_hooks::use_base_ref_kind::{BaseRefs, short_ref_label, use_base_ref_kind};
-use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, CORNER_DOWN_LEFT, GIT_BRANCH, LOADER_CIRCLE, SEARCH};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};

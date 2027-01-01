@@ -1,5 +1,5 @@
 use kangentic_shared_types::PopOutTaskDetailParams;
-use kangentic_ui_utils_board::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
+use kangentic_ui_utils_board::browser::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
 use kangentic_window_api::messages::{browser, local_artifacts, monitor, sessions, tasks};
 
 use super::command_terminal_surface::{follow_activity, follow_first_output};

@@ -9,17 +9,17 @@ use futures_util::future::{LocalBoxFuture, ready};
 use indexmap::IndexSet;
 use kangentic_shared_types::GpuGraphicsStatus;
 use kangentic_ui_utils_text::page::{Frames, Microtasks, Timers};
-use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
 use kangentic_ui_utils_text::registration::Registration;
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
-use kangentic_ui_utils_text::terminal_font::schedule_font_apply;
-use kangentic_ui_utils_text::terminal_init_queue::TerminalInitQueue;
-use kangentic_ui_utils_text::terminal_layout_transition::{
+use kangentic_ui_utils_text::terminal::parked_terminals::ParkedTerminals;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal::terminal_font::schedule_font_apply;
+use kangentic_ui_utils_text::terminal::terminal_init_queue::TerminalInitQueue;
+use kangentic_ui_utils_text::terminal::terminal_layout_transition::{
     HiddenFrameCount, LayoutElement, TerminalLayouts, next_frame, terminal_layout_scope_of,
 };
-use kangentic_ui_utils_text::terminal_mount_registry::MountedTerminals;
-use kangentic_ui_utils_text::terminal_typing::TerminalTyping;
-use kangentic_ui_utils_text::terminal_webgl::{
+use kangentic_ui_utils_text::terminal::terminal_mount_registry::MountedTerminals;
+use kangentic_ui_utils_text::terminal::terminal_typing::TerminalTyping;
+use kangentic_ui_utils_text::terminal::terminal_webgl::{
     AttachWebglOptions, CreateWebglAddon, WebglAddon, WebglAttachments,
 };
 use serde_json::{Value, json};

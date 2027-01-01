@@ -2,7 +2,7 @@
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::Number;
-use kangentic_ui_board::board_task_filter::*;
+use kangentic_ui_board::lanes::board_task_filter::*;
 use serde::Serialize;
 use serde_json::{Value, json};
 

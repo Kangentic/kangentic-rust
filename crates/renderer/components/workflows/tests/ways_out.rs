@@ -42,18 +42,18 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{UpdatePhase, WorkflowStartedWaiter, WorkflowSummary};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_window_manager::store::window_store::OpenWindow;
 use kangentic_ui_workflows::app::WorkflowsApp;
-use kangentic_ui_workflows::show_project_board::show_project_board;
-use kangentic_ui_workflows::update_state::update_needs_attention;
-use kangentic_ui_workflows::workflow_back::{
+use kangentic_ui_workflows::detail::workflow_back::{
     go_to_workflow_back_target, workflows_page_back_blocked,
 };
-use kangentic_ui_workflows::workflow_breadcrumb::WorkflowBackTarget;
-use kangentic_ui_workflows::workflow_dialogs::{
+use kangentic_ui_workflows::detail::workflow_breadcrumb::WorkflowBackTarget;
+use kangentic_ui_workflows::detail::workflow_dialogs::{
     DeleteWorkflowDialog, StartWorkflowDialog, WaiterLine,
 };
+use kangentic_ui_workflows::list::show_project_board::show_project_board;
+use kangentic_ui_workflows::updates::update_state::update_needs_attention;
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use serde_json::{Value, json};
 

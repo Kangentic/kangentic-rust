@@ -8,8 +8,8 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::agent::agent_session_cap;
 use kangentic_shared_types::{AppConfig, AppConfigGraphicsAccelerationOffBy};
 use kangentic_ui_common::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::controls::number_stepper::NumberStepper;
 use kangentic_ui_common::dialogs::confirm_dialog::ConfirmDialog;
-use kangentic_ui_common::number_stepper::NumberStepper;
 use kangentic_ui_kit::icon::{
     CIRCLE_PAUSE, GAUGE, GLOBE, LAPTOP, LIST_ORDERED, ROTATE_CW, TRIANGLE_EXCLAMATION_POINT,
 };
@@ -25,7 +25,7 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_window_api::messages::gpu_health::SetAccelerationAndRestart;
 
-use crate::tile::{glyph, ids, saves, tile};
+use crate::fields::tile::{glyph, ids, saves, tile};
 
 #[component]
 pub fn PerformanceTab(global_config: Shared<AppConfig>) -> Element {

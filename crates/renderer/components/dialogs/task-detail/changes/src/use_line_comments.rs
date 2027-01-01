@@ -10,7 +10,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_diff_editor::page::{DiffEditor, Side, Spot};
 use kangentic_diff_editor::ranges::{Position, Range};
-use kangentic_diff_editor::view::overlays::{Decoration, Look};
+use kangentic_diff_editor::view::draw::overlays::{Decoration, Look};
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::DiffContent;

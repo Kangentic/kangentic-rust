@@ -10,9 +10,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::asking::use_life;
-use kangentic_ui_common::isolated_badge::IsolatedIcon;
+use kangentic_ui_common::badges::isolated_badge::IsolatedIcon;
+use kangentic_ui_common::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, WRENCH};

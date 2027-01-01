@@ -1,10 +1,10 @@
 //! `usePopoverPosition`, whose port is behind `Outside`. The example of `ui-common` has the same.
 
-use kangentic_ui_common::page;
-use kangentic_ui_common::popover_position::{
+use kangentic_ui_common::overlays::popover_position::{
     PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy,
     PopoverVertical, PreferRight,
 };
+use kangentic_ui_common::page;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 

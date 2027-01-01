@@ -11,10 +11,10 @@ use kangentic_ui_settings_panel::settings::settings_card::{
     CardToggleRow, SettingTag, SettingsCard,
 };
 use kangentic_ui_stores::Shared;
-use kangentic_ui_utils_board::keybindings::format_combo;
+use kangentic_ui_utils_board::input::keybindings::format_combo;
 
 use crate::app::use_settings_tabs_app;
-use crate::tile::{glyph, ids, saves, tile};
+use crate::fields::tile::{glyph, ids, saves, tile};
 
 #[component]
 pub fn DeveloperTab(global_config: Shared<AppConfig>) -> Element {

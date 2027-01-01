@@ -13,7 +13,7 @@ use kangentic_diff_editor::page::{
 };
 use kangentic_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_diff_editor::tokens::{LanguageId, Theme};
-use kangentic_diff_editor::view::overlays::{Decoration, Look};
+use kangentic_diff_editor::view::draw::overlays::{Decoration, Look};
 use kangentic_page_counters as _;
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast, JsError, JsValue};

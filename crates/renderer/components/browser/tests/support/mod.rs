@@ -263,7 +263,7 @@ pub fn app_on(scene: &Rc<Scene>, is_windows: bool) -> BrowserApp {
         ),
         closing: Rc::default(),
         targets:
-            kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets::default(
+            kangentic_ui_utils_board::browser::browser_navigation_registry::BrowserNavigationTargets::default(
             ),
         keyboard: scene.clone(),
         last_focused: Rc::default(),

@@ -16,7 +16,7 @@ use kangentic_shared_types::{
     PopOutDescriptor, Session, SpawnTransientSessionInput, SpawnTransientSessionResult,
 };
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields_or;
-use kangentic_ui_hooks::use_cross_project_page::AppPages;
+use kangentic_ui_hooks::projects::use_cross_project_page::AppPages;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::sessions::SessionReplica;
@@ -26,14 +26,14 @@ use kangentic_ui_stores::toasts::{
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Running, Sessions, Shared, Subscription, start};
-use kangentic_ui_utils_board::board_prompt_start::{OpenProject, PromptHost};
+use kangentic_ui_utils_board::board::board_prompt_start::{OpenProject, PromptHost};
 use kangentic_ui_utils_board::open::{
     PersistentToastInput, TimedToastInput, ToastVariant as HelperVariant,
 };
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
-use kangentic_ui_utils_text::pop_out_link_browser::PopOutBrowsers;
-use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::links::pop_out_link_browser::PopOutBrowsers;
+use kangentic_ui_utils_text::terminal::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_window_manager::WindowsApp;
 use kangentic_window_api::messages::Push;
 use kangentic_window_api::messages::browser::NavigatePopOut;

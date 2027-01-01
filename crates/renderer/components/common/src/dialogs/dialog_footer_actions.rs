@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 
 use crate::Tooltip;
 

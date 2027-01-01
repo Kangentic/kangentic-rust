@@ -4,26 +4,28 @@ use indexmap::IndexMap;
 use kangentic_shared_types::{
     AgentUsageWindowShape, RateLimitWindow, Session, SessionDisplayState, SwimlaneRole,
 };
-use kangentic_ui_utils_text::motion_reduced::motion_reduced;
-use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};
-use kangentic_ui_utils_text::progress_color::progress_color;
-use kangentic_ui_utils_text::push_to_talk_buttons::{
+use kangentic_ui_utils_text::input::push_to_talk_buttons::{
     push_to_talk_combo, push_to_talk_mouse_buttons,
 };
+use kangentic_ui_utils_text::look::motion_reduced::motion_reduced;
+use kangentic_ui_utils_text::look::progress_color::progress_color;
 use kangentic_ui_utils_text::rate_limit_window::{
     RateLimitSnapshot, account_usage_lines, live_rate_limit_windows, merge_rate_limit_snapshot,
     rate_limit_window_label, rate_limit_windows_for_account, rate_limit_windows_for_agent,
     rate_limit_windows_shortest_first, session_rate_limit_agent, window_elapsed_percentage,
 };
-use kangentic_ui_utils_text::send_to_backlog_confirm::send_to_backlog_asks_first;
-use kangentic_ui_utils_text::session_toggle::session_toggle_row_for;
-use kangentic_ui_utils_text::task_automations::offers_automations_switch;
-use kangentic_ui_utils_text::template_vars::{
+use kangentic_ui_utils_text::tasks::send_to_backlog_confirm::send_to_backlog_asks_first;
+use kangentic_ui_utils_text::tasks::session_toggle::session_toggle_row_for;
+use kangentic_ui_utils_text::tasks::task_automations::offers_automations_switch;
+use kangentic_ui_utils_text::tasks::template_vars::{
     SHORTCUT_TEMPLATE_VARS, TemplateVariableOption, resolve_shortcut_command,
 };
-use kangentic_ui_utils_text::worktree_placement::{
+use kangentic_ui_utils_text::tasks::worktree_placement::{
     BranchHintInput, HintPart, WorktreeBlocker, WorktreeProbe, compute_branch_hint,
     resolve_worktree_blocker,
+};
+use kangentic_ui_utils_text::terminal::panel_sessions::{
+    PanelSessionsInput, derive_panel_sessions,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -69,7 +71,7 @@ trait PanelIds {
     fn clone_ids(&self) -> Value;
 }
 
-impl PanelIds for kangentic_ui_utils_text::panel_sessions::PanelSessions<'_> {
+impl PanelIds for kangentic_ui_utils_text::terminal::panel_sessions::PanelSessions<'_> {
     fn clone_ids(&self) -> Value {
         let ids = |sessions: &[&Session]| -> Vec<String> {
             sessions.iter().map(|session| session.id.clone()).collect()

@@ -1,8 +1,8 @@
 //! The bar above a text with too many characters that look like others, against the one monaco makes.
 
-use kangentic_diff_editor::view::banner::{Banner, CLASS, HEIGHT};
+use kangentic_diff_editor::view::notices::banner::{Banner, CLASS, HEIGHT};
+use kangentic_diff_editor::view::notices::unusual::{Found, Unusual};
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::unusual::{Found, Unusual};
 use kangentic_port_fixtures::load;
 use serde_json::{Value, json};
 

@@ -9,18 +9,18 @@ use kangentic_shared_types::{
     Bytes, DictationAudioChunk, DictationHoldTrace, DictationMicPermission, DictationModelProgress,
     DictationStartOptions, DictationStartOutcome, GuestMouseButtonEvent,
 };
-use kangentic_ui_hooks::audio_capture::Microphone;
-use kangentic_ui_hooks::input::{Handler, InputKind, InputPage, InputTarget};
-use kangentic_ui_hooks::use_dictation::DictationPlace;
-use kangentic_ui_hooks::use_dictation::{
+use kangentic_ui_hooks::dictation::audio_capture::Microphone;
+use kangentic_ui_hooks::dictation::use_dictation::DictationPlace;
+use kangentic_ui_hooks::dictation::use_dictation::{
     DictationActions, DictationCore, DictationPage, HearsText,
 };
-use kangentic_ui_hooks::use_dictation_chip_position::ChipPositionPage;
-use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::dictation::use_dictation_chip_position::ChipPositionPage;
+use kangentic_ui_hooks::input::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::input::{Handler, InputKind, InputPage, InputTarget};
 use kangentic_ui_hooks::window::Answer;
 use kangentic_ui_stores::dictation::DictationState;
 use kangentic_ui_stores::{Store, Subscription};
-use kangentic_ui_utils_board::dictation_sink::DictationTerminal;
+use kangentic_ui_utils_board::dictation::dictation_sink::DictationTerminal;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::page::{Frames, TimerId, Timers};
 

@@ -4,14 +4,14 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderActionSize};
+use kangentic_ui_common::controls::header_action_button::{HeaderActionButton, HeaderActionSize};
 use kangentic_ui_common::page::{
     self, ElementRef, WebEvent, use_document_capture, use_element_ref,
 };
-use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
+use kangentic_ui_hooks::input::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, CHEVRON_UP, X};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
-use kangentic_ui_utils_text::terminal_find::{
+use kangentic_ui_utils_text::terminal::terminal_find::{
     FindDirection, FindResults, FindSummary, TERMINAL_FIND_HIGHLIGHT_LIMIT, TerminalBufferReach,
     summarize_find_results,
 };

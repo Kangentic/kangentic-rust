@@ -14,18 +14,18 @@ use kangentic_ui_backlog::connect::connect_parts::{
     ConnectChoice, ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote,
     ConnectOpenLink, ConnectStep, ConnectStepText, ConnectSteps, ConnectWaiting,
 };
-use kangentic_ui_backlog::github_icon::GitHubIcon;
-use kangentic_ui_backlog::import_submenu::{ImportSubmenuBack, ImportSubmenuHeader};
+use kangentic_ui_backlog::connect::github_icon::GitHubIcon;
+use kangentic_ui_backlog::import::import_submenu::{ImportSubmenuBack, ImportSubmenuHeader};
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
 use kangentic_ui_backlog::issue_links::issues_field::IssuesField;
-use kangentic_ui_backlog::page_text::PageText;
 use kangentic_ui_backlog::view::backlog_labels::BacklogLabels;
+use kangentic_ui_backlog::view::page_text::PageText;
 use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
-use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{GLOBE, KEY_ROUND};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
-use kangentic_ui_utils_text::text_measure::TextMeasurer;
+use kangentic_ui_utils_text::look::text_measure::TextMeasurer;
 
 use crate::drawn;
 

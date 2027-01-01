@@ -10,27 +10,27 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_workflows::new_workflow_menu::{NewWorkflowMenu, NewWorkflowPlace};
-use kangentic_ui_workflows::search_palette::SearchPalette;
-use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
-use kangentic_ui_workflows::updates_page::UpdatesPage;
-use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
-use kangentic_ui_workflows::workflow_agent_pane::WorkflowAgentPane;
-use kangentic_ui_workflows::workflow_breadcrumb::FirstCrumb;
-use kangentic_ui_workflows::workflow_card_menu::{TaskToDelete, WorkflowCardMenu};
-use kangentic_ui_workflows::workflow_dialogs::{
+use kangentic_ui_workflows::canvas::workflow_card_menu::{TaskToDelete, WorkflowCardMenu};
+use kangentic_ui_workflows::detail::use_workflows_detail_ownership::use_workflows_detail_ownership;
+use kangentic_ui_workflows::detail::workflow_agent_pane::WorkflowAgentPane;
+use kangentic_ui_workflows::detail::workflow_breadcrumb::FirstCrumb;
+use kangentic_ui_workflows::detail::workflow_dialogs::{
     DeleteWorkflowDialog, RemoveTaskDialog, RenameWorkflowDialog, StartWorkflowDialog, WaiterLine,
 };
-use kangentic_ui_workflows::workflow_header::WorkflowHeader;
-use kangentic_ui_workflows::workflow_inspector::{
+use kangentic_ui_workflows::detail::workflow_header::WorkflowHeader;
+use kangentic_ui_workflows::detail::workflow_inspector::{
     InspectorActions, InspectorPlace, LinkChange, WorkflowInspector,
 };
-use kangentic_ui_workflows::workflow_progress::ProgressCounts;
-use kangentic_ui_workflows::workflow_progress_pill::WorkflowProgressPill;
-use kangentic_ui_workflows::workflow_state_chip::WorkflowStateChip;
-use kangentic_ui_workflows::workflows_list_body::WorkflowsListBody;
-use kangentic_ui_workflows::workflows_page::WorkflowsPage;
-use kangentic_ui_workflows::workflows_view::WorkflowsView;
+use kangentic_ui_workflows::list::new_workflow_menu::{NewWorkflowMenu, NewWorkflowPlace};
+use kangentic_ui_workflows::list::workflows_list_body::WorkflowsListBody;
+use kangentic_ui_workflows::list::workflows_page::WorkflowsPage;
+use kangentic_ui_workflows::list::workflows_view::WorkflowsView;
+use kangentic_ui_workflows::progress::task_workflow_panel::TaskWorkflowPanel;
+use kangentic_ui_workflows::progress::workflow_progress::ProgressCounts;
+use kangentic_ui_workflows::progress::workflow_progress_pill::WorkflowProgressPill;
+use kangentic_ui_workflows::progress::workflow_state_chip::WorkflowStateChip;
+use kangentic_ui_workflows::search_palette::SearchPalette;
+use kangentic_ui_workflows::updates::updates_page::UpdatesPage;
 use serde_json::{Value, json};
 
 use super::app::read;

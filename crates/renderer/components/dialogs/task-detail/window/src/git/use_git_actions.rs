@@ -14,11 +14,11 @@ use kangentic_shared_types::{
     GitCreatePullRequestInput, GitWorkState, OrUnknown, PRCreateBlockKind, PRState, Task,
 };
 use kangentic_ui_common::messages::OpenExternal;
-use kangentic_ui_hooks::ipc_error::{as_sentence, ipc_failure_toast_fields};
-use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_git_work_state::{
+use kangentic_ui_hooks::git::use_git_work_state::{
     GitWorkStateRequest, GitWorkStates, use_git_work_state,
 };
+use kangentic_ui_hooks::ipc_error::{as_sentence, ipc_failure_toast_fields};
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};

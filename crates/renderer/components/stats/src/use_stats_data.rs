@@ -12,11 +12,11 @@ use kangentic_shared_domain::sessions::{
 use kangentic_shared_types::{
     CostSeriesPoint, Number, TokenSeriesPoint, UsageDashboardStats, UsageKpis, UsageStatsScopeKind,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageMetricMode};
-use kangentic_ui_utils_board::agent_display_name::agent_short_name;
+use kangentic_ui_utils_board::format::agent_display_name::agent_short_name;
 use serde::{Deserialize, Serialize};
 
 use super::dates;

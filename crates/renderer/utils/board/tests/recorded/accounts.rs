@@ -1,4 +1,4 @@
-use kangentic_ui_utils_board::agent_display_name::*;
+use kangentic_ui_utils_board::format::agent_display_name::*;
 
 use crate::check;
 

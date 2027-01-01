@@ -19,40 +19,44 @@ use kangentic_shared_types::{
     WorkflowBoardEnds, WorkflowDetail, WorkflowRouteStep, WorkflowSummary, WorkflowTaskPlace,
     WorkflowViewLink, WorkflowViewTask,
 };
-use kangentic_ui_board::activity_line::{ActivityLineMark, ActivityLineTone};
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_board::activity::activity_line::{ActivityLineMark, ActivityLineTone};
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
-use kangentic_ui_workflows::canvas_arrange::{arrange_change, arrange_start};
-use kangentic_ui_workflows::canvas_card_heights::{estimated_card_height, with_measured_heights};
-use kangentic_ui_workflows::plan_step_wait::{controlling_plan_step, plan_step_wait, wait_marker};
-use kangentic_ui_workflows::release_notes_sections::{
-    parse_release_sections, release_section_counts, section_key_for_heading,
+use kangentic_ui_workflows::canvas::canvas_arrange::{arrange_change, arrange_start};
+use kangentic_ui_workflows::canvas::canvas_card_heights::{
+    estimated_card_height, with_measured_heights,
 };
-use kangentic_ui_workflows::update_state::update_state_tip;
-use kangentic_ui_workflows::workflow_agent_pane::workflow_agent_pane_width;
-use kangentic_ui_workflows::workflow_aria_labels::{moved_text, node_description, port_label};
-use kangentic_ui_workflows::workflow_breadcrumb::{
+use kangentic_ui_workflows::canvas::workflow_canvas_card::planned_as_task;
+use kangentic_ui_workflows::canvas::workflow_graph as graph;
+use kangentic_ui_workflows::canvas::workflow_layout::{
+    LaidOutEdge, LayoutTask, Point, edge_id, layout_workflow, smooth_path, transitive_reduction,
+};
+use kangentic_ui_workflows::detail::workflow_agent_pane::workflow_agent_pane_width;
+use kangentic_ui_workflows::detail::workflow_breadcrumb::{
     BREADCRUMB_STEP_COUNT, FirstCrumbInput, breadcrumb_name_room, breadcrumb_step_attributes,
     first_crumb_back_target, page_back_target, resolve_first_crumb,
 };
-use kangentic_ui_workflows::workflow_canvas_card::planned_as_task;
-use kangentic_ui_workflows::workflow_graph as graph;
-use kangentic_ui_workflows::workflow_inspector::matches_find;
-use kangentic_ui_workflows::workflow_layout::{
-    LaidOutEdge, LayoutTask, Point, edge_id, layout_workflow, smooth_path, transitive_reduction,
+use kangentic_ui_workflows::detail::workflow_inspector::matches_find;
+use kangentic_ui_workflows::progress::plan_step_wait::{
+    controlling_plan_step, plan_step_wait, wait_marker,
 };
-use kangentic_ui_workflows::workflow_live_tasks::{
+use kangentic_ui_workflows::progress::workflow_live_tasks::{
     TaskSession, WorkflowTaskSession, workflow_live_state,
 };
-use kangentic_ui_workflows::workflow_progress::{ProgressCounts, progress_shape};
-use kangentic_ui_workflows::workflow_run_span::{
+use kangentic_ui_workflows::progress::workflow_progress::{ProgressCounts, progress_shape};
+use kangentic_ui_workflows::progress::workflow_run_span::{
     is_run_span_counting, row_clock, run_span_ms, shown_pause_at,
 };
-use kangentic_ui_workflows::workflow_strip::{CurrentStepStyle, WorkflowStepTrack};
+use kangentic_ui_workflows::progress::workflow_strip::{CurrentStepStyle, WorkflowStepTrack};
+use kangentic_ui_workflows::progress::workflow_track::track_stops;
+use kangentic_ui_workflows::updates::release_notes_sections::{
+    parse_release_sections, release_section_counts, section_key_for_heading,
+};
+use kangentic_ui_workflows::updates::update_state::update_state_tip;
+use kangentic_ui_workflows::workflow_aria_labels::{moved_text, node_description, port_label};
 use kangentic_ui_workflows::workflow_text::{
     counts_line, progress_bar_title, progress_text, tasks_text,
 };
-use kangentic_ui_workflows::workflow_track::track_stops;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

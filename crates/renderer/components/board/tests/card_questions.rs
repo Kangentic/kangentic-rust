@@ -14,8 +14,8 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::Task;
-use kangentic_ui_board::task_card::TaskCard;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_board::card::task_card::TaskCard;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
 use serde_json::{Value, json};
 

@@ -13,8 +13,8 @@ use kangentic_ui_artifacts::onboarding::walkthrough_steps::OnboardingProgress;
 use kangentic_ui_changes::line_comment_field;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::screen::ask;
-use kangentic_ui_terminal::context_bar_pill::PILL;
-use kangentic_ui_terminal::elapsed_time::ElapsedTime;
+use kangentic_ui_terminal::context_bar::context_bar_pill::PILL;
+use kangentic_ui_terminal::context_bar::elapsed_time::ElapsedTime;
 use kangentic_window_api::messages::local_artifacts::{
     OnImportProgress, OnLiveLinkEscape, OnSettingsRequested,
 };

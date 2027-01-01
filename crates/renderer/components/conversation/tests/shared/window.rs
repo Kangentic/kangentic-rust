@@ -8,11 +8,13 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
-use kangentic_ui_hooks::use_command_bar::{CommandBarWindow, OpenPanel};
-use kangentic_ui_hooks::use_cycle_shortcuts::{CycleHost, CycleWindow, TerminalFocus};
-use kangentic_ui_hooks::use_focused_sessions_sync::{FocusedSessionsWindow, TerminalWindow};
-use kangentic_ui_hooks::use_mobile_terminal_streams_sync::MobileStreamsWindow;
-use kangentic_ui_hooks::use_terminal_resize::TerminalPanelWindow;
+use kangentic_ui_hooks::input::use_command_bar::{CommandBarWindow, OpenPanel};
+use kangentic_ui_hooks::input::use_cycle_shortcuts::{CycleHost, CycleWindow, TerminalFocus};
+use kangentic_ui_hooks::terminal::use_focused_sessions_sync::{
+    FocusedSessionsWindow, TerminalWindow,
+};
+use kangentic_ui_hooks::terminal::use_mobile_terminal_streams_sync::MobileStreamsWindow;
+use kangentic_ui_hooks::terminal::use_terminal_resize::TerminalPanelWindow;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_stores::announcements::AnnouncementsWindow;
 use kangentic_ui_stores::config::Configs;

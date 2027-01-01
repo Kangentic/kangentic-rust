@@ -8,7 +8,7 @@ use kangentic_ui_common::dialogs::dialog_maximize::{
     MaximizeToggleButton, MaximizedDialogLayout, maximized_dialog_layout,
 };
 use kangentic_ui_common::outside::{KeybindingOptions, use_outside};
-use kangentic_ui_common::portal::Portal;
+use kangentic_ui_common::overlays::portal::Portal;
 
 /// A dialog over the settings that edits one long text. It asks before it loses a change.
 #[component]

@@ -2,11 +2,11 @@
 //!
 //! `ui-common` has the hook, and calls [`place_popover`] through its `Outside` each time a popover opens.
 
-use kangentic_ui_common::page;
-use kangentic_ui_common::popover_position::{
+use kangentic_ui_common::overlays::popover_position::{
     PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy,
     PopoverVertical, PreferRight,
 };
+use kangentic_ui_common::page;
 use wasm_bindgen::JsCast as _;
 use web_sys::{Element, HtmlElement};
 

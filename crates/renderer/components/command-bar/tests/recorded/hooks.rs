@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use kangentic_shared_types::CommandTerminalHistoryEntry;
-use kangentic_ui_command_bar::use_command_terminal_history::use_command_terminal_history;
-use kangentic_ui_command_bar::use_command_terminal_rename::use_command_terminal_rename;
-use kangentic_ui_command_bar::use_earlier_search::use_earlier_search;
+use kangentic_ui_command_bar::history::use_command_terminal_history::use_command_terminal_history;
+use kangentic_ui_command_bar::history::use_earlier_search::use_earlier_search;
+use kangentic_ui_command_bar::window::use_command_terminal_rename::use_command_terminal_rename;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::{Value, json};

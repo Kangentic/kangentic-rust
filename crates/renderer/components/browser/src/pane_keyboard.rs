@@ -7,9 +7,9 @@ use std::rc::Rc;
 
 use crate::agent_input_focus_guard::{AgentInputFocusGuard, PendingChecks};
 use kangentic_shared_types::Session;
-use kangentic_ui_hooks::use_dictation::{DictationActions, DictationPlace};
+use kangentic_ui_hooks::dictation::use_dictation::{DictationActions, DictationPlace};
 use kangentic_ui_utils_board::page::Page;
-use kangentic_ui_utils_board::terminal_arrival_focus::focus_is_in_typing_surface;
+use kangentic_ui_utils_board::terminal::terminal_arrival_focus::focus_is_in_typing_surface;
 use web_sys::Element;
 
 pub trait PaneKeyboard {

@@ -6,7 +6,7 @@ tags: [command-terminal, windows, branch, ephemeral, resume]
 sources:
   - resource: crates/renderer/components/command-bar/
   - resource: crates/renderer/pop-out/src/roots/pop_out_command_terminal_root.rs
-  - resource: crates/renderer/components/board/src/command_terminal_button.rs
+  - resource: crates/renderer/components/board/src/toolbar/command_terminal_button.rs
     title: The Command Terminal button
   - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
     title: The Terminal item

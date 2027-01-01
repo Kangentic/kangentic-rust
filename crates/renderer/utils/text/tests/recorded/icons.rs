@@ -6,11 +6,11 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_utils_board::page::Spawn;
-use kangentic_ui_utils_text::icon_registry::{
+use kangentic_ui_utils_text::look::icon_registry::{
     CatalogIcon, ICON_CATALOG_TEXT, IconCatalog, IconCatalogSource, IconRegistry,
     canonical_icon_name, to_display_label, to_kebab_case,
 };
-use kangentic_ui_utils_text::swimlane_icons::{
+use kangentic_ui_utils_text::look::swimlane_icons::{
     COLUMN_DOT_FALLBACK_COLOR, COLUMN_ICON_STROKE_WIDTH, column_dot_size, shortcut_icon,
     swimlane_icon_name, used_icons,
 };

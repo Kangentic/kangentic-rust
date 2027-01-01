@@ -11,7 +11,7 @@ use kangentic_shared_types::{
     ConversationSessionMeta, TaskReportColumn, TaskReportRouteColumn, TranscriptBlock,
     TranscriptEntry, TranscriptSystemSubtype,
 };
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
 
 use super::conversation_paging::TimeRange;

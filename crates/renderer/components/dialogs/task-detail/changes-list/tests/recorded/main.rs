@@ -13,9 +13,9 @@ use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{PRMergeReadiness, PRState};
 use kangentic_ui_changes_list::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::outside::{self as common, LinkOpener};
-use kangentic_ui_common::tooltip::TooltipRow;
-use kangentic_ui_hooks::datetime::LocalTime;
-use kangentic_ui_hooks::pr_state;
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
+use kangentic_ui_hooks::format::datetime::LocalTime;
+use kangentic_ui_hooks::git::pr_state;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_stores::Subscription;
 

@@ -8,7 +8,7 @@ use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorCon
 use kangentic_shared_types::{
     ConfigPatch, ConfigSetResult, Number, ProjectRelocateOptions, ProjectRelocateResult,
 };
-use kangentic_ui_hooks::use_cross_project_page::{AppPages, CrossProjectPage};
+use kangentic_ui_hooks::projects::use_cross_project_page::{AppPages, CrossProjectPage};
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::Running;
 use kangentic_ui_stores_board::board::BoardView;

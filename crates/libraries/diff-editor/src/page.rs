@@ -1,42 +1,18 @@
 //! The viewer in a page. It draws what [`crate::view`] works out, with the elements and class names of monaco-editor.
 
 mod app;
-mod aria;
-mod banner;
-mod bar;
 mod diff;
+mod dom;
 mod find;
-mod find_widget;
-mod folds;
-mod font;
-mod hover;
-mod keys;
-mod layer;
-mod links;
-mod listen;
-mod marks;
-mod measure;
-mod menu;
-mod message;
-mod mouse;
-mod node;
-mod pace;
-mod pattern;
-mod quick;
+mod input;
 mod resize;
-mod ruler;
 mod side;
-mod sticky;
-mod styles;
-mod target;
-mod timer;
-mod tip;
-mod unusual;
+mod widgets;
 
 pub use app::{LinePlace, Note, SavedView, Spot};
 pub use diff::{DiffEditor, Event, Fault, Options, Side};
 pub use find::FindMemory;
-pub use hover::Hint;
+pub use input::hover::Hint;
 
 /// Why the viewer cannot be shown.
 #[derive(Debug, thiserror::Error)]

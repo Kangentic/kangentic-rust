@@ -20,11 +20,13 @@ use kangentic_devtools_screens::renderer::store_state::{
 use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_stores::toasts::{NewToast, Toast};
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_utils_board::terminal_grid_registry::{
+use kangentic_ui_utils_board::terminal::terminal_grid_registry::{
     RendererTraceEvent, TerminalGridReport, TerminalGridRows, TerminalRect,
 };
-use kangentic_ui_utils_text::scroll_latency_probe::{ArmedWindow, RendererRoundTripReading};
-use kangentic_ui_utils_text::terminal_webgl::TerminalRendererStatus;
+use kangentic_ui_utils_text::terminal::scroll_latency_probe::{
+    ArmedWindow, RendererRoundTripReading,
+};
+use kangentic_ui_utils_text::terminal::terminal_webgl::TerminalRendererStatus;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

@@ -3,18 +3,20 @@
 use kangentic_diff_editor::compare::normalized;
 use kangentic_diff_editor::ranges::{Change, InnerChange, LineRange, Position, Range};
 use kangentic_diff_editor::tokens::TokenStyle;
-use kangentic_diff_editor::view::align::{Filling, LineZone, Maker, added_heights, align, zones};
-use kangentic_diff_editor::view::deleted::{
+use kangentic_diff_editor::view::diff::align::{
+    Filling, LineZone, Maker, added_heights, align, zones,
+};
+use kangentic_diff_editor::view::diff::deleted::{
     DeletedLines, DeletedSize, DrawnDeletedLines, draw_deleted_lines, measure_deleted_lines,
 };
-use kangentic_diff_editor::view::folds::{End, Fold, FoldOptions, Folds, From};
-use kangentic_diff_editor::view::guides::{active_guide_of_rows, guides_of_rows};
-use kangentic_diff_editor::view::layout::{Layout, PlacedZone, Zone};
-use kangentic_diff_editor::view::line::SpaceSigns;
-use kangentic_diff_editor::view::rows::Rows;
-use kangentic_diff_editor::view::spaces::{SpaceDrawing, draw_spaces};
+use kangentic_diff_editor::view::diff::folds::{End, Fold, FoldOptions, Folds, From};
+use kangentic_diff_editor::view::draw::guides::{active_guide_of_rows, guides_of_rows};
+use kangentic_diff_editor::view::draw::layout::{Layout, PlacedZone, Zone};
+use kangentic_diff_editor::view::draw::line::SpaceSigns;
+use kangentic_diff_editor::view::draw::rows::Rows;
+use kangentic_diff_editor::view::draw::spaces::{SpaceDrawing, draw_spaces};
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected, ShownLine, Side};
+use kangentic_diff_editor::view::text::wrap::{Breaks, CharacterWidths, Injected, ShownLine, Side};
 use kangentic_port_fixtures::{Case, load};
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -412,7 +414,7 @@ impl Laid {
         }
     }
 
-    fn added(&self) -> Vec<kangentic_diff_editor::view::align::Added> {
+    fn added(&self) -> Vec<kangentic_diff_editor::view::diff::align::Added> {
         added_heights(&self.rows, self.text.count(), &self.others, ROW_HEIGHT)
     }
 }

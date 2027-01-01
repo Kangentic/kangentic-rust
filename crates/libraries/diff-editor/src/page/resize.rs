@@ -4,10 +4,10 @@
 use std::rc::Weak;
 
 use super::diff::{State, act};
-use super::listen::Order;
-use super::timer::Timer;
+use super::dom::listen::Order;
+use super::dom::timer::Timer;
 use super::{Error, window};
-use crate::view::shape::Resize;
+use crate::view::draw::shape::Resize;
 
 /// How long after the last change of its size it still counts as the same, in milliseconds.
 const REST: i32 = 200;

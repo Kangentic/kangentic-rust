@@ -5,9 +5,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, start_panel_drag};
+use kangentic_ui_hooks::input::panel_drag::{PanelCursor, PanelDrag, start_panel_drag};
 use kangentic_ui_hooks::reactive::{Live, use_live, use_store};
-use kangentic_ui_hooks::task_split_ratio::{
+use kangentic_ui_hooks::tasks::task_split_ratio::{
     DEFAULT_SPLIT_RATIO, displayed_split_ratio, split_ratio_from_pointer,
 };
 

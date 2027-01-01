@@ -7,7 +7,7 @@ use kangentic_shared_types::{NotificationEventKey, WorkflowReopenNoticeEventKind
 use kangentic_ui_stores::toasts::{Callback, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_utils_text::workflow_refusal::WorkflowStores as _;
+use kangentic_ui_utils_text::tasks::workflow_refusal::WorkflowStores as _;
 use kangentic_window_api::messages::{tasks, workflows};
 
 use super::notifier::{Notice, Notifier};

@@ -15,48 +15,50 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{Number, OrUnknown};
-use kangentic_ui_board::activity_cell_content::{ActivityCellContent, ActivityCellTip};
-use kangentic_ui_board::activity_debug_overlay::{ActivityDebugOverlay, SnapshotRow};
-use kangentic_ui_board::activity_line::{
+use kangentic_ui_board::activity::activity_cell_content::{ActivityCellContent, ActivityCellTip};
+use kangentic_ui_board::activity::activity_debug_overlay::{ActivityDebugOverlay, SnapshotRow};
+use kangentic_ui_board::activity::activity_line::{
     ActivityLine, ActivityLineMark, ActivityLineState, ActivityLineTone,
 };
-use kangentic_ui_board::activity_reason_tooltip::{ActivityReasonTooltip, activity_reason_icon};
-use kangentic_ui_board::activity_timeline::ActivityTimeline;
-use kangentic_ui_board::archived_task_context_menu::ArchivedTaskContextMenu;
-use kangentic_ui_board::automations_disabled_strip::{
+use kangentic_ui_board::activity::activity_reason_tooltip::{
+    ActivityReasonTooltip, activity_reason_icon,
+};
+use kangentic_ui_board::activity::activity_timeline::ActivityTimeline;
+use kangentic_ui_board::card::automations_disabled_strip::{
     AutomationsDisabledCardStrip, AutomationsDisabledGlyph, AutomationsDisabledStrip,
 };
-use kangentic_ui_board::board_dialogs::BoardDialogs;
-use kangentic_ui_board::card_message_trail::{CardMessageTrail, ExcerptLines, TrailMode};
-use kangentic_ui_board::collapsed_lane::CollapsedLane;
-use kangentic_ui_board::column_header_menu::ColumnHeaderMenu;
-use kangentic_ui_board::command_terminal_button::CommandTerminalButton;
-use kangentic_ui_board::context_usage_footer::ContextUsageFooter;
-use kangentic_ui_board::delete_task_dialog::DeleteTaskDialog;
-use kangentic_ui_board::done_swimlane::DoneSwimlane;
-use kangentic_ui_board::host_degraded_strip::HostDegradedStrip;
-use kangentic_ui_board::kanban_board::KanbanBoard;
-use kangentic_ui_board::prompts_menu::{PromptsFlyout, PromptsPopover};
-use kangentic_ui_board::send_to_backlog_dialog::SendToBacklogDialog;
-use kangentic_ui_board::swimlane::Swimlane;
-use kangentic_ui_board::task_card::TaskCard;
-use kangentic_ui_board::task_card_view::{
+use kangentic_ui_board::card::card_message_trail::{CardMessageTrail, ExcerptLines, TrailMode};
+use kangentic_ui_board::card::context_usage_footer::ContextUsageFooter;
+use kangentic_ui_board::card::task_card::TaskCard;
+use kangentic_ui_board::card::task_card_view::{
     BrowserAliveGlobe, BrowserHost, CardStatusBar, NoModelFooter, PendingFooter,
     PendingFooterState, TicketNumber, WorkflowWaitingBar, use_task_card_view_model,
 };
-use kangentic_ui_board::task_context_menu::{MenuSessionToggle, TaskContextMenu};
-use kangentic_ui_board::view_toggle::ViewToggle;
-use kangentic_ui_board::workflow_menu_items::OpenWorkflowMenuItem;
-use kangentic_ui_board::workflow_task_card_body::WorkflowTaskCardBody;
+use kangentic_ui_board::kanban_board::KanbanBoard;
+use kangentic_ui_board::lanes::collapsed_lane::CollapsedLane;
+use kangentic_ui_board::lanes::column_header_menu::ColumnHeaderMenu;
+use kangentic_ui_board::lanes::done_swimlane::DoneSwimlane;
+use kangentic_ui_board::lanes::swimlane::Swimlane;
+use kangentic_ui_board::task_menus::archived_task_context_menu::ArchivedTaskContextMenu;
+use kangentic_ui_board::task_menus::board_dialogs::BoardDialogs;
+use kangentic_ui_board::task_menus::delete_task_dialog::DeleteTaskDialog;
+use kangentic_ui_board::task_menus::send_to_backlog_dialog::SendToBacklogDialog;
+use kangentic_ui_board::task_menus::task_context_menu::{MenuSessionToggle, TaskContextMenu};
+use kangentic_ui_board::toolbar::command_terminal_button::CommandTerminalButton;
+use kangentic_ui_board::toolbar::host_degraded_strip::HostDegradedStrip;
+use kangentic_ui_board::toolbar::prompts_menu::{PromptsFlyout, PromptsPopover};
+use kangentic_ui_board::toolbar::view_toggle::ViewToggle;
+use kangentic_ui_board::workflow::workflow_menu_items::OpenWorkflowMenuItem;
+use kangentic_ui_board::workflow::workflow_task_card_body::WorkflowTaskCardBody;
 use kangentic_ui_common::marks::ACTIVITY_MARK_NAMES;
+use kangentic_ui_common::overlays::popover_position::PopoverHorizontal;
+use kangentic_ui_common::overlays::tooltip::TooltipRow;
 use kangentic_ui_common::page::use_element_ref;
-use kangentic_ui_common::popover_position::PopoverHorizontal;
-use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
-use kangentic_ui_common::tooltip::TooltipRow;
-use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_common::pickers::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_hooks::format::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_utils_board::board_workflow::BoardWorkflow;
-use kangentic_ui_utils_text::session_toggle::{
+use kangentic_ui_utils_board::board::board_workflow::BoardWorkflow;
+use kangentic_ui_utils_text::tasks::session_toggle::{
     SessionToggleDirection, SessionToggleRow, SessionToggleState,
 };
 use serde::de::DeserializeOwned;
