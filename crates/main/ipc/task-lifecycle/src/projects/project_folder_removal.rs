@@ -14,6 +14,8 @@ use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_analytics::analytics::handled_report::ran_for_bucket;
 use kangentic_git_core::process::zombie_reaper::ZombieReaper;
 use kangentic_git_worktrees::Worktrees;
+use kangentic_git_worktrees::error::WorktreeError;
+use kangentic_git_worktrees::removal::removal_block::RemovalBlock;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_git_worktrees::removal::worktree_removal::holder_tree_of;
 use kangentic_shared_types::{ProjectDeleteResult, ProjectFolderLeft};
@@ -45,6 +47,9 @@ pub trait ProjectFolders {
 
     /// `holderTreeOf(await describeWorktreeHolders(folder))`
     fn holder_tree<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, &'static str>;
+
+    /// `removalBlockOf(error)`: what kept the entry on the disk that `remove` failed with.
+    fn blocked_by<'a>(&'a self, error: &'a Failure) -> LocalBoxFuture<'a, RemovalBlock>;
 }
 
 /// The folders on this computer.
@@ -92,6 +97,15 @@ impl ProjectFolders for WorktreeFolders {
             holder_tree_of(&self.reaper.describe_worktree_holders(folder, None).await)
         })
     }
+
+    fn blocked_by<'a>(&'a self, error: &'a Failure) -> LocalBoxFuture<'a, RemovalBlock> {
+        Box::pin(async move {
+            match error.downcast_ref::<WorktreeError>() {
+                Some(error) => self.worktrees.removal_block_of(error).await,
+                None => RemovalBlock::Other,
+            }
+        })
+    }
 }
 
 impl fmt::Debug for WorktreeFolders {
@@ -134,8 +148,9 @@ pub struct ProjectFolderRemover {
 }
 
 impl ProjectFolderRemover {
-    /// `removeProjectFolder`: the folder it had to leave, if any. It deletes nothing while a link may still be
-    /// inside, because what the link points at would go with it.
+    /// `removeProjectFolder`: the folder it had to leave, if any. A link that may be left keeps nothing but itself:
+    /// the removal takes a link out as a link and never enters what it cannot identify, so what a link points at is
+    /// out of its reach.
     pub async fn remove(
         &self,
         removal: &ProjectFolderRemoval,
@@ -155,11 +170,7 @@ impl ProjectFolderRemover {
             return None;
         }
         if !are_links_cleared {
-            tracing::error!("[PROJECT_DELETE] Left {folder}: a linked folder would not come out");
-            return Some(ProjectFolderLeft {
-                path: folder,
-                reported: false,
-            });
+            tracing::warn!("[PROJECT_DELETE] A link may be left in {folder}; removing the rest");
         }
         let started_at = self.timers.now_ms();
         let error = self.folders.remove(&folder, signal).await.err()?;
@@ -169,9 +180,11 @@ impl ProjectFolderRemover {
         )]
         let ran_for = ran_for_bucket((self.timers.now_ms() - started_at) as i64);
         let holder_tree = self.folders.holder_tree(&folder).await;
+        let blocked_by = self.folders.blocked_by(&error).await;
         if signal.is_some_and(CancellationToken::is_cancelled) || self.app.is_shutting_down() {
             return None;
         }
+        let yes_or_no = |is_so| if is_so { "yes" } else { "no" };
         let is_reported = self.reports.report_and_tell(
             HANDLER_STEP,
             &error,
@@ -179,14 +192,9 @@ impl ProjectFolderRemover {
             &[
                 ("ran_for", ran_for.as_str()),
                 ("holder_tree", holder_tree),
-                (
-                    "reap_left_running",
-                    if removal.reap_left_running {
-                        "yes"
-                    } else {
-                        "no"
-                    },
-                ),
+                ("reap_left_running", yes_or_no(removal.reap_left_running)),
+                ("blocked_by", blocked_by.as_str()),
+                ("links_cleared", yes_or_no(are_links_cleared)),
             ],
         );
         tracing::error!("[PROJECT_DELETE] Failed to remove {folder}: {error}");

@@ -219,7 +219,8 @@ impl Worktrees {
     }
 
     /// `clearWorktreeLinks(worktreePath, options)`: takes every link out, and `node_modules` whatever it is.
-    /// False when a link may still be there, and then nothing may delete the worktree.
+    /// False when a link may still be there, which includes what Windows will not identify. Then neither git nor
+    /// [`Worktrees::remove_with_retry`] may delete the worktree.
     pub async fn clear_worktree_links(
         &self,
         worktree_path: &str,

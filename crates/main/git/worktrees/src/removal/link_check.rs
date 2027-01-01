@@ -7,6 +7,8 @@ use kangentic_agent_common::files::{EntryKind, FileStat};
 use crate::disk::{DiskResult, WorktreeDisk};
 
 /// `isLinkEntry(entryPath, stats)`. Fails when Windows does not say whether a folder is a junction.
+///
+/// `EISDIR` is such a failure too: a file system that does not know the question proves nothing by it.
 pub(crate) fn is_link_entry(
     disk: &dyn WorktreeDisk,
     platform: Platform,

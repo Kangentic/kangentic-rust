@@ -115,6 +115,8 @@ In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
 - `git_removes_a_worktree_and_what_its_links_name_stays`, `what_git_refuses_is_removed_by_hand_and_pruned`
 - `a_path_a_creation_holds_is_only_the_holders_to_remove`, `a_removal_stops_the_setup_and_waits_for_the_creation`
 - `a_folder_that_is_held_costs_no_more_than_its_profile_allows`, `node_modules_gets_at_most_ten_seconds_of_the_thirty`
+- `git_is_never_asked_while_windows_will_not_say_what_node_modules_is`, and in `node_modules_link.rs`
+  `what_windows_will_not_identify_stays_and_may_be_a_link`
 - `tries_once_more_when_a_reap_ended_something`, `the_listeners_hear_of_a_removal_and_cannot_stop_it`
 
 **The move aside and the deferred delete** (same file and `removed_worktrees.rs`):
@@ -124,6 +126,11 @@ In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
 - `deletes_every_copy_in_the_background`, `waits_while_a_script_runs_and_stops_when_told`,
   `ends_between_two_batches_when_the_app_closes`
 - `only_what_lies_in_the_folder_may_be_deleted`, `never_enters_what_may_be_a_link`
+- `a_denied_folder_stays_alone_and_is_named`, and on a folder whose rights `icacls` took away
+  `a_folder_windows_really_denies_stays_alone_with_its_rights`
+- `a_folder_that_will_not_go_keeps_no_later_one`, `names_what_is_refused_before_what_is_held`,
+  `a_held_file_gets_one_try_after_three_that_used_up_theirs`
+- `a_panic_in_one_copy_is_reported_and_the_next_one_goes`, `a_stop_after_a_failure_is_still_a_stop`
 - `tries_a_folder_again_that_is_held_for_a_moment`, `clears_the_mark_of_a_read_only_file`
 
 `crates/main/transition-engine/engine/tests/recordings/cleanup.rs` covers the clean-up at a project
@@ -136,6 +143,11 @@ it (`a_leftover_with_a_name_of_ours_goes_though_git_lists_it`).
 
 `crates/main/ipc/task-lifecycle/src/tests/task_cleanup.rs` plays the end of a task, the removal of its worktree
 included (`replays_the_end_of_a_task`).
+
+What kept an entry on the disk is told apart in `removal_block.rs`. A project delete on a real folder is in
+`crates/main/ipc/task-lifecycle/src/tests/real_git.rs`: with one denied entry only that entry and its parents stay
+(`a_denied_folder_of_a_removed_project_keeps_nothing_beside_it`), and a held `.kangentic/` is left empty
+(`a_held_folder_of_a_removed_project_is_left_empty`).
 
 ## Git queue (`git_queue.rs`)
 

@@ -423,6 +423,8 @@ pub(crate) fn system_error(code: &str) -> io::Error {
         "ENAMETOOLONG" => 206,
         "EEXIST" => 183,
         "EXDEV" => 17,
+        // A file system that does not know the question (ERROR_INVALID_FUNCTION).
+        "EISDIR" => 1,
         "ENOSPC" => 112,
         "ELOOP" => 1921,
         // A network share that is out of reach (ERROR_BAD_NETPATH).
@@ -441,6 +443,7 @@ pub(crate) fn system_error(code: &str) -> io::Error {
         "ENAMETOOLONG" => libc::ENAMETOOLONG,
         "EEXIST" => libc::EEXIST,
         "EXDEV" => libc::EXDEV,
+        "EISDIR" => libc::EISDIR,
         "ENOSPC" => libc::ENOSPC,
         "ELOOP" => libc::ELOOP,
         "ENOTDIR" => libc::ENOTDIR,

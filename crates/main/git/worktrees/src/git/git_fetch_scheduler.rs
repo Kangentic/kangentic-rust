@@ -105,7 +105,7 @@ impl GitFetchScheduler {
             .unwrap_or_else(|error| {
                 let reporter = self.0.worktrees.git().worktree_reporter();
                 let tags = [("stage", "auto_fetch_config")];
-                crate::error::report(reporter, &*error, &tags, ReportLevel::Error);
+                crate::error::report(reporter, &*error, &tags, &[], ReportLevel::Error);
                 false
             })
     }

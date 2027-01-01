@@ -29,6 +29,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::process::git_checks::EnsureGitRepoResult;
 use kangentic_git_worktrees::git::remote_git_probe::HostGitProbe;
+use kangentic_git_worktrees::removal::removal_block::RemovalBlock;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_i18n::Text;
 use kangentic_ipc_task_lifecycle::app::{Agents, ServiceAgent};
@@ -1045,6 +1046,10 @@ impl ProjectFolders for Desk {
             "own_tree"
         }))
     }
+
+    fn blocked_by<'a>(&'a self, _: &'a Failure) -> LocalBoxFuture<'a, RemovalBlock> {
+        Box::pin(std::future::ready(RemovalBlock::Other))
+    }
 }
 
 impl SentReports for FakeApp {
@@ -1632,10 +1637,10 @@ fn a_deletion_that_failed_can_be_tried_again() {
     }
 }
 
-/// A link may hide in a folder that nobody could list, and what it points at would go with `.kangentic`.
+/// A link may hide in a folder that nobody could list. The removal of `.kangentic` enters no link, so the rest goes.
 #[test]
-fn a_worktree_folder_that_cannot_be_listed_keeps_the_projects_folder_on_disk() {
-    for (failure, keeps) in [
+fn a_worktree_folder_that_cannot_be_listed_is_told_and_the_projects_folder_goes() {
+    for (failure, is_told) in [
         (io::ErrorKind::PermissionDenied, true),
         (io::ErrorKind::NotFound, false),
     ] {
@@ -1644,13 +1649,12 @@ fn a_worktree_folder_that_cannot_be_listed_keeps_the_projects_folder_on_disk() {
         let listed = "/p/.kangentic/worktrees";
         app.desk.disk.fail("list", listed, failure);
         let (left, events) = delete_p(&bench, &app);
-        let left = left.map(|left| left.path);
-        assert_eq!(left.as_deref(), keeps.then_some("/p/.kangentic"));
-        assert_eq!(asked(&events, "remove-folder"), !keeps, "{events:?}");
+        assert!(left.is_none());
+        assert!(asked(&events, "remove-folder"), "{events:?}");
         let told = events
             .iter()
             .any(|event| event.to_string().contains("delete_links_unreadable"));
-        assert_eq!(told, keeps, "{events:?}");
+        assert_eq!(told, is_told, "{events:?}");
     }
 }
 

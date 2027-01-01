@@ -48,6 +48,8 @@ sources:
     title: pruneDirectory's orphan_sweep_refused report
   - resource: crates/main/transition-engine/engine/src/cleanup/orphan_worktree_facts.rs
     title: the counts of a refused worktree sweep
+  - resource: crates/main/git/worktrees/src/removal/removal_block.rs
+    title: blocked_by of a removal that failed
   - resource: src/main/git/worktree-task-mark.ts
   - resource: src/main/quit-cause.ts
   - resource: src/main/git/worktree-errors.ts
@@ -1078,9 +1080,13 @@ in one Sentry org, one triage surface.
     is not a removal (`worktree_removal` keeps those). `base_branch_write` (the worktree has no
     recorded base, so merge-back and `/pull-request` target `main` whatever it was cut from),
     `branch_rename`, `branch_remove`, `removed_listener`, `removing_listener`. Linked folders:
-    `link_record`, `link_create`, `link_remove` and `link_precheck`. The set-aside folder:
+    `link_record`, `link_create`, `link_remove` (a `node_modules` link that stayed, or on Windows a
+    `node_modules` that could not be read to tell) and `link_precheck`. The set-aside folder:
     `removed_deleter` (the background deleter stopped, so `removed-worktrees/` grows without
-    bound) and `removed_delete`. Spares: `spare_discard` and `spare_check`. `reap_walk` (the
+    bound), `removed_entry` (a code defect ended the delete of one set-aside copy, and the deleter
+    went on to the next, at `warning`) and `removed_delete` (a project delete's first pass over a
+    set-aside copy, at `warning`, since `delete_kangentic_folder` tries the same files again and
+    reports what stays; adds `blocked_by`, described under `worktree_removal` below). Spares: `spare_discard` and `spare_check`. `reap_walk` (the
     removal-failure reap's own walk threw). The Changes panel: `diff_watch`,
     `changes_commits_in_clone`, `changes_branch_log` and `changes_commit_files`, plus
     `untracked_count` and `untracked_count_worker`: an untracked file whose lines could not be
@@ -1159,8 +1165,10 @@ in one Sentry org, one triage surface.
       `delete_tasks_read`, `worktree_detach`, `delete_links_unreadable`,
       `delete_kangentic_folder` (a deleted project's `.kangentic` still there after 30 seconds of
       retries, which the user is told; adds `ran_for`, `holder_tree`, where `none` means no holder
-      was seen, and `reap_left_running`: `yes` when the delete left one of the project's processes
-      running in its worktree, else `no`; DESKTOP-86),
+      was seen, `reap_left_running`: `yes` when the delete left one of the project's processes
+      running in its worktree, else `no`, `blocked_by`, described under `worktree_removal` below, and
+      `links_cleared`: `no` when a worktree's link would not come out first or could not be looked for,
+      or when a set-aside copy that stayed may hold one; DESKTOP-86),
       `shell_folder_remove`, `tool_breakdown_repair`,
       `background_call_project_read`, `hide_suspend`
     - `relocate`: `terminal_kill`, `worktree_repair`, `adapter_relocate`
@@ -1213,9 +1221,10 @@ in one Sentry org, one triage surface.
 
     Four of the catches used to go on to a destructive step. A Backlog promote or demote whose
     attachment copy fails while the source file is still on disk now undoes the half-made row
-    and rethrows, so the originals are never deleted. A project delete that cannot read its
-    worktree links, or whose set-aside copies may still hold one, leaves `.kangentic` on disk
-    instead of deleting through a live link. An Earlier conversation whose transcript lookup
+    and rethrows, so the originals are never deleted. A project delete that could not read its
+    worktree links used to delete through a live one. It then left `.kangentic` on disk instead,
+    until its removal became a walk that takes a link out as a link and never enters an entry it
+    cannot identify, so now it removes everything else. An Earlier conversation whose transcript lookup
     threw keeps its row. A local-only commit count that failed on a real HEAD reads as "may
     have changes", not zero.
 
@@ -1236,7 +1245,7 @@ in one Sentry org, one triage surface.
     `watch`: `tree`, `git_meta`, `git_logs`, and `rearm`: `held` when the watch armed again,
     `polling` when it could not and a 10 s poll keeps the panel current instead; no path is sent),
     `worktree_removal` (tags `profile`,
-    `timed_out`, `holders`, `holder_tree`, `refused`, `platform`, `caller`, `path_class`, `syscall` and `reaped`, below), `preload` (our own windows only),
+    `timed_out`, `holders`, `holder_tree`, `refused`, `platform`, `caller`, `path_class`, `syscall`, `blocked_by` and `reaped`, below), `preload` (our own windows only),
     `pop_out_load` (tags `kind`, `error_code` and `stage`: `open` for a window a user opened,
     `warm` for a hidden warm window whose page did not load, `warm_build` for one that could not
     be built), `dictation` (tag `stage`: `download` and `prepare`
@@ -3629,8 +3638,26 @@ this".
   above, which it counts.
 
   A failure from the Done move's own removal, its scheduled retries or the startup retry reports as
-  a `warning`, since the board has already moved. Every other caller, a Stop from the list included,
-  reports as an `error`.
+  a `warning`, since the board has already moved. So does a project delete's (`project_delete`): its
+  last step removes the whole `.kangentic` folder, this worktree with it, for another 30 seconds,
+  and `delete_kangentic_folder` is the `error` for what still stays. A project that is itself a
+  worktree has no such step, and its user is shown nothing about the folder. Every other caller, a
+  Stop from the list included, reports as an `error`.
+
+  `blocked_by` says why the entry a removal ended on would not go
+  (`crates/main/git/worktrees/src/removal/removal_block.rs`). It is read from the final error, after the
+  retries, and kept out of the latch key. The entry's path is never sent.
+
+  - `no_access`: it cannot be read. Its rights deny this user, or it is marked for deletion while
+    another program still has it open. Windows answers the two the same way in every call
+    ([measured](../architecture/worktrees/worktree-lifecycle.md#a-folder-windows-denies-access-to)),
+    so this word never means the folder will stay for good.
+  - `no_delete`: it can be read and not deleted. Its rights say so, or a program is running from it.
+  - `held`: another program has it open (`EBUSY`).
+  - `other`: any other error, or an entry that was gone by the time it was looked at.
+
+  DESKTOP-86 and DESKTOP-96 are the reason: one denied folder kept a deleted project's whole
+  `.kangentic` folder, and `EPERM` alone could not tell a denied folder from a held one.
 
   What still reports carries three more fixed values to split the rest. `caller` names the path
   that asked: `done_fallback` (a Done move's in-place delete after its move aside failed),

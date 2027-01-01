@@ -19,7 +19,7 @@ import type { Project, ProjectCreateInput, ProjectOpenByPathOverrides } from '..
 import { scenarios, type Call, type Log, type Methods } from '../../../../automations/fixtures/record/steps';
 import { contextOf, Fake, openDatabases, replace, type World } from './world';
 
-interface ProjectWorld extends World {
+export interface ProjectWorld extends World {
   files?: Record<string, string>;
 }
 
@@ -155,9 +155,9 @@ function app(world: ProjectWorld, log: Log): Methods {
   } as Methods;
 }
 
-const projectScenarios = (inputs: Array<[ProjectWorld, Call[]]>) => ({ ...scenarios(app, inputs), files: (world: ProjectWorld) => world.files ?? {}, platform: 'linux' });
+export const projectScenarios = (inputs: Array<[ProjectWorld, Call[]]>) => ({ ...scenarios(app, inputs), files: (world: ProjectWorld) => world.files ?? {}, platform: 'linux' });
 
-const now = (name: string, answer: unknown): Call => ['now', name, answer];
+export const now = (name: string, answer: unknown): Call => ['now', name, answer];
 const theme = { theme: 'night', agent: { cliPaths: {} } };
 const known = [
   { id: 'old', path: '/old', last_opened: '2026-12-01T00:00:00.000Z', default_model: 'opus' },
@@ -209,22 +209,12 @@ const TOOLS: Array<[ProjectWorld, Call[]]> = [
   [{ files: { '/held/.kangentic': 'a file' }, answers: { tools: 'http://127.0.0.1:4000/mcp' } }, [['sync-tools', 'p', '/held'], ['files']]],
 ];
 
-const given = (changes: object = {}) => ({ projectPath: '/app', worktreePaths: ['/app/.kangentic/worktrees/one', '/app/.kangentic/worktrees/two'], worktreePathsListed: true, reapLeftRunning: false, ...changes });
-const own = { '/app/.kangentic/config.json': '{}' };
-const failing = { 'remove-folder': { $throws: 'EBUSY: the folder is held' }, holders: 'own_tree' };
+export const given = (changes: object = {}) => ({ projectPath: '/app', worktreePaths: ['/app/.kangentic/worktrees/one', '/app/.kangentic/worktrees/two'], worktreePathsListed: true, reapLeftRunning: false, ...changes });
+export const own = { '/app/.kangentic/config.json': '{}' };
+// Where a link may be left, or the folder stays, the app changed after 0.74.0: `../newer/record.ts`.
 const REMOVALS: Array<[ProjectWorld, Call[]]> = [
   [{ files: own, answers: { 'delete-removed': false } }, [['remove', given()], ['remove', given({ worktreePaths: [] })], ['delete', '/app', given()]]],
-  [{ files: own, answers: { 'delete-removed': true } }, [['remove', given()]]],
-  [{ files: own, answers: { 'clear-links': { $by: { '/app/.kangentic/worktrees/one': false } } } }, [['remove', given()]]],
-  [{ files: own }, [['remove', given({ worktreePathsListed: false })]]],
   [{ files: app1, answers: { 'delete-removed': true } }, [['remove', given()]]],
-  [{ files: own, answers: failing }, [['remove', given()], now('was-sent', true), ['remove', given({ reapLeftRunning: true })], now('shutting-down', true), ['remove', given()]]],
-  ...[999, 5000, 30_000, 120_000].map((after): [ProjectWorld, Call[]] => [
-    { files: own, answers: { ...failing, 'remove-folder': { $after: after, $value: failing['remove-folder'] } } }, [['remove', given()], ['tick', after]],
-  ]),
-  [{ files: own, answers: { ...failing, 'remove-folder': { $after: 1000, $value: failing['remove-folder'] } } }, [
-    ['delete', '/app', given()], ['tick', 10], ['delete', '/app/', given()], ['tick', 10], ['delete', '/other', given()], ['settle', '/none'], ['settle', '/app'], ['settle', '/app'], ['tick', 980], ['tick', 10], ['tick', 10], ['settle', '/app'],
-  ]],
 ];
 
 const TREE = [

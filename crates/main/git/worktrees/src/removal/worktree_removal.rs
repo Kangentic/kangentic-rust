@@ -29,6 +29,7 @@ use crate::disk::errno_of_start;
 use crate::error::WorktreeError;
 use crate::git::git_queue::GIT_REMOVAL_TIMEOUT;
 use crate::git::remote_worktree::{RemoteWorktreeBackend, RemoteWorktreeRemoval, WorktreeOwner};
+use crate::removal::removal_block::RemovalBlock;
 use crate::removal::rm_with_retry::RemoveWithRetryOptions;
 use crate::worktree_manager::{WorktreeManager, log_create_step};
 use crate::worktrees::{Worktrees, lock};
@@ -157,9 +158,10 @@ impl WorktreeRemovalCaller {
         )
     }
 
-    /// `BACKGROUND_REMOVAL_CALLERS`: nobody sees it fail.
-    const fn is_in_background(self) -> bool {
-        self.is_tried_again() || matches!(self, Self::DoneRetryFinal)
+    /// `WARNING_REMOVAL_CALLERS`: nobody sees it fail. After the one of a deleted project, the whole `.kangentic`
+    /// folder is removed for 30 seconds more, and what stays then is reported as an error.
+    const fn is_only_a_warning(self) -> bool {
+        self.is_tried_again() || matches!(self, Self::DoneRetryFinal | Self::ProjectDelete)
     }
 }
 
@@ -313,6 +315,8 @@ struct GitRemovalAttempt {
     errno: Option<String>,
     syscall: Option<&'static str>,
     path_class: Option<&'static str>,
+    /// What kept that entry on the disk.
+    blocked_by: Option<RemovalBlock>,
 }
 
 impl GitRemovalAttempt {
@@ -431,7 +435,13 @@ impl Worktrees {
 
     fn report_listener(&self, error: &Cause, stage: &'static str) {
         let reporter = self.git().worktree_reporter();
-        crate::error::report(reporter, &**error, &[("stage", stage)], ReportLevel::Error);
+        crate::error::report(
+            reporter,
+            &**error,
+            &[("stage", stage)],
+            &[],
+            ReportLevel::Error,
+        );
     }
 
     /// `notifyWorktreeRemoved(worktreePath)`
@@ -606,15 +616,20 @@ impl Worktrees {
             .stayed_for_ms
             .filter(|_| caller == WorktreeRemovalCaller::DoneRetryFinal)
             .map(|stayed_for| ("stayed_for", stayed_for_bucket(stayed_for)));
+        let blocked_by = attempt
+            .blocked_by
+            .map(|blocked_by| ("blocked_by", blocked_by.as_str()));
         let detail_tags = [("reaped", some_or_none(failure.reaped_any))]
             .into_iter()
+            .chain(blocked_by)
             .chain(stayed_for);
         let owned = |(name, value): (&str, &str)| (name.to_owned(), value.to_owned());
         let details = ChokepointDetails {
             tags: tags.into_iter().map(owned).collect(),
             detail_tags: detail_tags.map(owned).collect(),
-            // The folder stays for a retry or for the next start, and the user sees nothing of it.
-            level: if caller.is_in_background() {
+            // The folder stays for a retry, for the next start or for the rest of the delete, and the user sees nothing
+            // of it.
+            level: if caller.is_only_a_warning() {
                 ReportLevel::Warning
             } else {
                 ReportLevel::Error
@@ -883,43 +898,37 @@ impl WorktreeManager {
             }
             Err(error) => error,
         };
-        let (timed_out, disk_error) = match &error {
-            WorktreeError::RemovalTimeout(timeout) => {
-                tracing::warn!(
-                    "[WORKTREE] remove step=manual-rm timed out after {}ms (budget {}ms): {worktree_path}",
-                    started_at.elapsed().as_millis(),
-                    timeout.budget.as_millis()
-                );
-                (true, timeout.cause.as_ref())
-            }
-            WorktreeError::Disk(error) => (false, Some(error)),
-            _ => (false, None),
+        let timed_out = if let WorktreeError::RemovalTimeout(timeout) = &error {
+            tracing::warn!(
+                "[WORKTREE] remove step=manual-rm timed out after {}ms (budget {}ms): {worktree_path}",
+                started_at.elapsed().as_millis(),
+                timeout.budget.as_millis()
+            );
+            true
+        } else {
+            false
         };
-        let spawn_code = match &error {
-            WorktreeError::Git(kangentic_git_core::GitError::Spawn(failure)) => {
-                failure.code.clone()
-            }
-            _ => None,
-        };
+        let (disk_error, spawn_code) = (error.disk_error(), error.start_code());
         // Another process starts git, and what it tells of a failed start names neither call nor path.
         let path = disk_error.map(|error| error.path.as_str());
         let syscall = disk_error.map(|error| error.syscall);
         let errno = disk_error
             .map(|error| error.errno)
-            .or_else(|| errno_of_start(spawn_code.as_deref()?));
+            .or_else(|| errno_of_start(spawn_code?));
         let attempt = GitRemovalAttempt {
             removed: false,
             timed_out,
             refused: false,
             errno: disk_error
                 .map(|error| error.code().to_owned())
-                .or(spawn_code),
+                .or_else(|| spawn_code.map(str::to_owned)),
             syscall: Some(removal_syscall_of(syscall)),
             path_class: Some(removal_path_class_of(
                 worktrees.platform(),
                 worktree_path,
                 path,
             )),
+            blocked_by: Some(worktrees.removal_block_of(&error).await),
         };
         let message = disk_error.map_or_else(|| error.to_string(), ToString::to_string);
         tracing::warn!(

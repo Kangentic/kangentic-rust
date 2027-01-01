@@ -133,6 +133,23 @@ impl WorktreeError {
         }
     }
 
+    /// What the disk said, also when a removal ran out of time over it.
+    pub(crate) fn disk_error(&self) -> Option<&DiskError> {
+        match self {
+            Self::Disk(error) => Some(error),
+            Self::RemovalTimeout(timeout) => timeout.cause.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// `error.code` of a git that did not start.
+    pub(crate) fn start_code(&self) -> Option<&str> {
+        match self {
+            Self::Git(GitError::Spawn(failure)) => failure.code.as_deref(),
+            _ => None,
+        }
+    }
+
     /// Whether the work was called off, and so nothing went wrong.
     #[must_use]
     pub const fn is_abort(&self) -> bool {
@@ -188,19 +205,20 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
     Caught::new(facts, error.source().map(caught))
 }
 
-/// Reports an error with tags of fixed words, never a path or a title. Whether it was a new failure.
+/// Reports an error with tags of fixed words, never a path or a title. Whether it was a new failure. The detail tags do
+/// not make it one.
 #[track_caller]
 pub(crate) fn report(
     reporter: &ChokepointReporter,
     error: &(dyn Error + 'static),
     tags: &[(&'static str, &'static str)],
+    detail_tags: &[(&'static str, &'static str)],
     level: ReportLevel,
 ) -> bool {
-    let tags = tags
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
+    let owned = |(name, value): &(&str, &str)| ((*name).to_owned(), (*value).to_owned());
     let details = ChokepointDetails {
-        tags: tags.collect(),
+        tags: tags.iter().map(owned).collect(),
+        detail_tags: detail_tags.iter().map(owned).collect(),
         level,
         ..ChokepointDetails::default()
     };

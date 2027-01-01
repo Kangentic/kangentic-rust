@@ -20,6 +20,7 @@ use kangentic_agent_launch::disk::Disk;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_config::config::Values as SettingValues;
 use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
+use kangentic_git_worktrees::removal::removal_block::RemovalBlock;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -168,6 +169,11 @@ impl ProjectFolders for FakeFolders {
             assert_eq!(holders.await.unwrap(), json!("own_tree"));
             "own_tree"
         })
+    }
+
+    /// The recorded failures have no code.
+    fn blocked_by<'a>(&'a self, _: &'a Failure) -> LocalBoxFuture<'a, RemovalBlock> {
+        Box::pin(std::future::ready(RemovalBlock::Other))
     }
 }
 
@@ -534,6 +540,7 @@ fn an_agent_started_by_hand_finds_the_tools() {
 #[test]
 fn the_folder_of_a_deleted_project_goes() {
     replay("project-folders-removed", app, App::call);
+    replay("newer/project-folders-left", app, App::call);
 }
 
 // runs-here: git is made up, in a host that starts nothing.
