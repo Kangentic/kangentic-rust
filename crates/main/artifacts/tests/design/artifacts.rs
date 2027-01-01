@@ -42,7 +42,7 @@ fn says_who_draws_a_design() {
 
 #[test]
 fn tells_each_agent_its_own_texts() {
-    for case in load("design-role-texts") {
+    for case in load("newer/design-role-texts") {
         let role: DesignRole = case.argument(0);
         let some = Some(role);
         case.assert_returns(&json!({
@@ -131,13 +131,13 @@ fn answers_a_send_and_a_relay() {
 
 #[test]
 fn puts_the_guide_into_a_message_once() {
-    for case in load("design-guide-block") {
+    for case in load("newer/design-guide-block") {
         case.assert_returns(&design_guide_block(&case.argument::<String>(0)));
     }
-    for case in load("one-design-guide") {
+    for case in load("newer/one-design-guide") {
         case.assert_returns(&with_one_guide(&case.argument::<Vec<String>>(0)));
     }
-    for case in load("guide-in-text") {
+    for case in load("newer/guide-in-text") {
         case.assert_returns(&guide_in_text(&case.argument::<String>(0)));
     }
 }
@@ -225,6 +225,17 @@ fn stored_guide(changes: Vec<DesignGuideChange>) -> ArtifactsConfig {
     }
 }
 
+/// Claude Code cuts off a tool's description at 2 KB, and the end of this one says how two rules are kept from disagreeing.
+#[test]
+fn the_description_of_the_guides_tool_reaches_an_agent_whole() {
+    for role in [DesignRole::Drawer, DesignRole::TaskAgent, DesignRole::Unset] {
+        for has_own_task in [true, false] {
+            let text = roles::design_guide_description(role, has_own_task);
+            assert!(text.len() < 2048, "{} characters", text.len());
+        }
+    }
+}
+
 #[test]
 fn saves_the_owners_and_an_agents_change_of_the_guide() {
     for case in load("design-guide-edit") {
@@ -241,15 +252,17 @@ fn saves_the_owners_and_an_agents_change_of_the_guide() {
         });
         case.assert_result(&answer);
     }
-    for case in load("design-guide-agent-change") {
+    for case in load("newer/design-guide-agent-change") {
         let settings = FakeSettings::new(Some(stored_guide(case.argument(0))));
         settings.persists.store(case.argument(2), Ordering::Relaxed);
         let announcements = Arc::new(FakeAnnouncements::default());
         let store = DesignGuideStore::new(settings.clone(), announcements.clone());
-        let answer = store.save_agent_change("Added \"Be brief\"", |mut current| {
+        let add = |mut current: Vec<DesignGuideChange>| {
             current.push(case.argument(1));
             Ok::<_, ()>(current)
-        });
+        };
+        let task_id: Option<String> = case.argument(3);
+        let answer = store.save_agent_change("Added \"Be brief\"", add, task_id.as_deref());
         case.assert_returns(
             &json!({ "answer": answer.unwrap(), "saved": *settings.saved.lock().unwrap(), "sent": announcements.take() }),
         );
@@ -261,7 +274,7 @@ fn a_refused_change_of_the_guide_saves_nothing_and_tells_nobody() {
     let settings = FakeSettings::new(Some(stored_guide(Vec::new())));
     let announcements = Arc::new(FakeAnnouncements::default());
     let store = DesignGuideStore::new(settings.clone(), announcements.clone());
-    let answer = store.save_agent_change("Added \"Be brief\"", |_| Err("no such rule"));
+    let answer = store.save_agent_change("Added \"Be brief\"", |_| Err("no such rule"), None);
     assert_eq!(answer, Err("no such rule"));
     assert!(settings.saved.lock().unwrap().is_empty());
     assert!(announcements.take().is_empty());

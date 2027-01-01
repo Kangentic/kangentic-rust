@@ -466,7 +466,7 @@ impl Announcements for Around {
         fake().tell("send", json!([channel]))
     }
 
-    fn broadcast(&self, _: &str) {
+    fn broadcast(&self, _: &str, _: &[Value]) {
         unreachable!()
     }
 

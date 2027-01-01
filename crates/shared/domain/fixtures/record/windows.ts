@@ -52,6 +52,16 @@ const notificationSettings = [
   settings({ muted: true, appBadge: !DEFAULT_CONFIG.notifications.appBadge, cooldownSeconds: 7, toasts: { ...DEFAULT_CONFIG.notifications.toasts, durationSeconds: 9, maxCount: 1 } }),
 ];
 
+/** Recorded below `newer/`: a task's window hears one more push than in 0.74.0. */
+export const windowSurfaces = {
+  'pop-out-surfaces': constant(
+    popOut.POPOUT_KINDS.map((kind) => {
+      const { scope, title, defaultBounds, minSize, needsWebview, channels, maxInstances, prewarm } = popOut.POP_OUT_SURFACES[kind];
+      return { kind, scope, title: englishText(title), defaultBounds, minSize, needsWebview, channels, maxInstances: maxInstances ?? null, prewarm: prewarm ?? false, global: popOut.isGlobalPopOutKind(kind), project: popOut.isProjectPopOutKind(kind) };
+    }),
+  ),
+};
+
 export default {
   'from-base64': {
     call: (text: string) => [...Buffer.from(text, 'base64')],
@@ -78,12 +88,6 @@ export default {
     ]),
   },
   'pop-out-constants': constant([popOut.POPOUT_ARG_PREFIX, popOut.POPOUT_WARM_ARG_PREFIX, popOut.CHANGES_FILE_SEED_MAX_CHARS, popOut.DICTATION_CHANNELS]),
-  'pop-out-surfaces': constant(
-    popOut.POPOUT_KINDS.map((kind) => {
-      const { scope, title, defaultBounds, minSize, needsWebview, channels, maxInstances, prewarm } = popOut.POP_OUT_SURFACES[kind];
-      return { kind, scope, title: englishText(title), defaultBounds, minSize, needsWebview, channels, maxInstances: maxInstances ?? null, prewarm: prewarm ?? false, global: popOut.isGlobalPopOutKind(kind), project: popOut.isProjectPopOutKind(kind) };
-    }),
-  ),
   'is-pop-out-kind': { call: popOut.isPopOutKind, inputs: each(['stats', 'changes-file', '', 'Stats', 'task', 'changesfile']) },
   'pop-out-windows': {
     call: (descriptor: PopOutDescriptor) => [popOut.popOutInstanceKey(descriptor.kind, descriptor.params), englishText(popOut.resolveSurfaceTitle(popOut.POP_OUT_SURFACES[descriptor.kind], descriptor.params))],

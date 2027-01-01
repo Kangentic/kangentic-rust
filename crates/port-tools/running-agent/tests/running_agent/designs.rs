@@ -413,10 +413,11 @@ async fn a_note_of_the_owner_becomes_a_rule_of_the_design_guide_and_a_refused_sa
 
     let mut pushes = core.window.follow::<Pushes>().await.unwrap();
     let guide = "kangentic_design_guide";
+    let version = word_after(&studio.read(), "\nGuide version: ").to_owned();
     let rule = |note_id: &str| {
         json!({
             "action": "add", "rule": "The recommended option comes first.",
-            "summary": "Recommended option first", "noteId": note_id,
+            "summary": "Recommended option first", "noteId": note_id, "guideVersion": version,
         })
     };
     let refused = studio.design.call(guide, rule("00000000")).await;
@@ -434,7 +435,7 @@ async fn a_note_of_the_owner_becomes_a_rule_of_the_design_guide_and_a_refused_sa
         let read = json!({ "action": "read" });
         let read = studio.own.does(guide, read).await;
         assert!(
-            read.starts_with("The design guide in effect, one rule per paragraph:"),
+            read.starts_with("The design guide in effect, version "),
             "{read}"
         );
         read.contains("The recommended option comes first.")
@@ -447,6 +448,7 @@ async fn a_note_of_the_owner_becomes_a_rule_of_the_design_guide_and_a_refused_sa
     );
     let told = heard(&mut pushes, local_artifacts::OnDesignGuideChanged::METHOD).await;
     assert_eq!(told["event"]["summary"], "Recommended option first");
+    assert_eq!(told["event"]["taskId"], studio.task.id);
     assert!(has_rule().await);
     studio.core.finish_run().await;
 }

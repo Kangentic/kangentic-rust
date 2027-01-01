@@ -1,5 +1,6 @@
 // Runs a list of commands of the original with a made-up app around it: real tables in memory, and a list of what the
 // commands asked of everything else. `src/tests/world.rs` has the same for the port.
+import { createHash } from 'node:crypto';
 import { promises } from 'node:fs';
 import Database from 'better-sqlite3';
 import { agentRegistry } from '../../../../../../src/main/agent/agent-registry';
@@ -30,6 +31,8 @@ import type { PortForwardStatus } from '../../../../../../src/main/remote/protoc
 import type { CliPlace } from '../../../../../../src/main/agent/shared/cli-target';
 import { retrievalClient } from '../../../../../../src/main/retrieval/retrieval-client';
 import { usageStatsService } from '../../../../../../src/main/usage-stats/usage-stats-service';
+import { DEFAULT_DESIGN_GUIDE_RULES } from '../../../../../../src/shared/artifacts/design-guide';
+import { applyGuideChanges } from '../../../../../../src/shared/artifacts/design-guide-changes';
 import { applyBoardPromptChange, normalizeBoardPromptEntries, type BoardPromptFiles } from '../../../../../../src/shared/board/board-prompts';
 import { englishText } from '../../../../../../src/shared/i18n/english';
 import type { RunGroup } from '../../../../../../src/shared/sessions/column-run-order';
@@ -365,9 +368,9 @@ function answerForArtifacts(world: World, note: (...entry: unknown[]) => void) {
     },
     designGuide: {
       changes: () => structuredClone(world.guide?.changes ?? []),
-      save: (summary, change) => {
+      save: (summary, change, taskId) => {
         const changes = change(structuredClone(world.guide?.changes ?? []));
-        note('guide', summary, changes);
+        note('guide', summary, changes, taskId ?? null);
         world.guide = { ...world.guide, source: world.guide?.source ?? 'not_terminal', changes };
         return !world.guide.lost;
       },
@@ -591,8 +594,10 @@ function runner(extend: Extend[]) {
         filesBefore = onDisk();
         continue;
       }
-      const [command, params = {}, changed = {}] = step as [string, Values?, World?];
+      const [command, given = {}, changed = {}] = step as [string, Values?, World?];
       Object.assign(world, structuredClone(changed));
+      // The version that is in effect then, which the steps cannot write down ahead.
+      const params = given.guideVersion === 'now' ? { ...given, guideVersion: createHash('sha256').update(applyGuideChanges(DEFAULT_DESIGN_GUIDE_RULES, world.guide?.changes ?? []).trim()).digest('hex').slice(0, 8) } : given;
       log = [];
       const entry: Values = {};
       globalThis.recordedCommand = command;

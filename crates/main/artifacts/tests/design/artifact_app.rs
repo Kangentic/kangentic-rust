@@ -426,8 +426,8 @@ impl Announcements for FakeAnnouncements {
         self.0.lock().unwrap().push(sent.into());
     }
 
-    fn broadcast(&self, channel: &str) {
-        self.send_to_renderer(channel, &[]);
+    fn broadcast(&self, channel: &str, arguments: &[Value]) {
+        self.send_to_renderer(channel, arguments);
     }
 
     fn board_changed(&self, event: BoardChanged) {

@@ -1,4 +1,5 @@
 use kangentic_agent_launch::prompt::*;
+use kangentic_shared_content::artifacts::design_guide_block::design_guide_block;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{AutomationTrigger, Task};
 use serde::Deserialize;
@@ -72,11 +73,8 @@ impl TaskVarsHost for Host {
         IssueLinkServers::default()
     }
 
-    /// `designGuideBlock`, which another crate ports.
     fn design_guide_block(&self, guide: &str) -> String {
-        let guide = guide.trim().replace("<design_guide", "&lt;design_guide");
-        let replaces = "This guide replaces any design guide you were given before it.";
-        format!("<design_guide>\n{replaces}\n{guide}\n</design_guide>")
+        design_guide_block(guide)
     }
 
     fn workflow_lines(&self) -> WorkflowLines<'_> {
@@ -89,7 +87,7 @@ impl TaskVarsHost for Host {
 
 #[test]
 fn fills_in_every_variable_of_a_task() {
-    each_case("resolve-task-template-vars", |case| {
+    each_case("newer/resolve-task-template-vars", |case| {
         let context: Context = case.argument(0);
         let host = Host {
             host_folder: case.argument(1),

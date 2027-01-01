@@ -87,9 +87,7 @@ pub use command_terminal_history::{
 pub use design_agent_usage::{
     DesignAgentUsageRepository, DesignAgentUsageRow, RecordDesignAgentUsageInput,
 };
-pub use design_guide_deliveries::{
-    DesignGuideDeliveryRepository, GUIDE_DELIVERY_KEPT_MS, design_guide_key,
-};
+pub use design_guide_deliveries::{DesignGuideDeliveryRepository, GUIDE_DELIVERY_KEPT_MS};
 pub use dev_ports::{DevPortListener, DevPortListeners, DevPortRepository};
 pub use error::RepositoryError;
 pub use handoffs::{HandoffInput, HandoffRepository};

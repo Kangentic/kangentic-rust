@@ -43,6 +43,7 @@ sources:
   - resource: crates/shared/content/src/artifacts/design_guide.rs
   - resource: crates/shared/content/src/artifacts/design_guide_changes.rs
   - resource: crates/shared/content/src/artifacts/design_guide_block.rs
+  - resource: crates/shared/content/src/artifacts/design_guide_version.rs
   - resource: crates/main/artifacts/src/artifacts/design_guide_store.rs
   - resource: crates/main/artifacts/src/artifacts/design_guide_source.rs
   - resource: crates/main/artifacts/src/artifacts/design_note_id.rs
@@ -780,7 +781,8 @@ read one line saying the tool is not theirs, so the tools they draw with read as
 Keep what the owner said about how designs are presented as a rule in the design guide (#1510), so the
 next design follows it without being told again. An agent calls it without asking first. A rule is about
 presenting any design ("Put the recommended option first after Current"), never about one screen or the
-project ("The sidebar is 240px wide").
+project ("The sidebar is 240px wide"). The agent rewrites the note as a rule that holds for any design.
+Which notes become rules, and how that was measured, is in [Design guide rules](design-guide-rules.md).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -789,6 +791,7 @@ project ("The sidebar is 240px wide").
 | `target` | string | For `replace` and `drop` | The opening words of the rule to change. They have to match exactly one rule |
 | `summary` | string | For every change | What the change says, in at most 60 characters. The owner reads it in a notification |
 | `noteId` | string | From a task | The id of the owner's note the change comes from |
+| `guideVersion` | string | For every change | The version of the guide the agent compared its change with, from its copy or from the last answer |
 
 Only the owner's words make a rule, and the core checks it (`crates/main/agent/commands/src/artifacts/design_guide.rs`):
 
@@ -812,20 +815,34 @@ For a Command Terminal, `design_guide_source.rs` reads the newest turn in the re
 owner spoke in this turn, not that they asked for this rule. The notification and Undo cover the rest. A
 conversation that cannot be read is refused.
 
+**The note copied is no rule.** A rule from a note that shares 90% or more of its wording is refused, and the
+agent is told to rewrite it or to save nothing. Case, order and punctuation do not count
+(`shared_wording`). An option code or a name that is left in a rewrite is the agent's to catch.
+
+**A change is made from the guide in effect.** A conversation gets the guide once, so its copy can be older
+than the guide. Each copy names its version, the first 8 hex digits of a SHA-256 of the guide
+(`crates/shared/content/src/artifacts/design_guide_version.rs`). The block has it on a line of its own, and `read` and
+each answer to a change give it. A change with another version, or with none, is refused, and the refusal
+holds the current guide and its version. The agent compares again and calls once more in the same turn.
+The version is compared under the lock that saves the change, so of two agents with one copy the second
+is refused. The answer to a saved change has the agent hold every other rule against the new one.
+
 The owner's changes hold at most 12,000 characters together, and the default's own length does not count.
 Past that a call that would add text is refused until rules are merged or dropped. A hand edit in Settings
 is not capped. A rule with a blank line in it, one that holds a `<design_guide>` tag, and a change the
 guide already says are refused too. Every refusal says how to correct the call.
 
-A change is saved at once. The main window shows "Design guide updated" over the summary, and a click on
-it opens Settings > Artifacts, where the change is listed with Undo.
+A change is saved at once. The main window shows "Design guide updated" over the summary, and so does the
+window of the task whose agent made it, when the task is popped out. A click on it opens
+Settings > Artifacts in the main window, where the change is listed with Undo. A Command Terminal's change
+shows in the main window alone.
 
 ## The design guide
 
 How an agent lays out a canvas is the design guide: the built-in `DEFAULT_DESIGN_GUIDE_RULES`
 (`crates/shared/content/src/artifacts/design_guide.rs`), one paragraph per rule, with the owner's changes on top. It
 reaches an agent
-inside a `<design_guide>` block that opens by saying it replaces any earlier guide
+inside a `<design_guide>` block that opens by saying it replaces any earlier guide and which version it is
 (`design_guide_block`, `crates/shared/content/src/artifacts/design_guide_block.rs`), three ways:
 
 - **With the first notes or Edit** an agent conversation gets from the Artifacts view.

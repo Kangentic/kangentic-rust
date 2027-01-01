@@ -10,11 +10,11 @@ use kangentic_core_link::Request;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, AppConfigDiffViewMode, ArtifactBuildEndedEvent,
-    ArtifactPublishEndedEvent, AssistantMessageTrailEntry, GitDiffFileEntry, GitDiffRange,
-    GitDiffScope, GitFileContentInput, GitTaskChangesEmptyReason, GitTaskChangesResult,
-    LocalArtifactsChangedEvent, MonitorSnapshot, MonitorView, OrUnknown, PopOutChangesFileParams,
-    PopOutTaskParams, Project, QueueSnapshot, SessionEvent, SessionUsage, Task,
-    WorkflowChangedEvent,
+    ArtifactPublishEndedEvent, AssistantMessageTrailEntry, DesignGuideChangedEvent,
+    GitDiffFileEntry, GitDiffRange, GitDiffScope, GitFileContentInput, GitTaskChangesEmptyReason,
+    GitTaskChangesResult, LocalArtifactsChangedEvent, MonitorSnapshot, MonitorView, OrUnknown,
+    PopOutChangesFileParams, PopOutTaskParams, Project, QueueSnapshot, SessionEvent, SessionUsage,
+    Task, WorkflowChangedEvent,
 };
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_utils_board::terminal::focused_terminals::FocusedTerminals;
@@ -224,6 +224,8 @@ pub trait AppStores: SessionWindow {
     fn apply_publish_ended(&self, event: &ArtifactPublishEndedEvent);
     fn apply_build_ended(&self, event: &ArtifactBuildEndedEvent);
     fn load_known_artifact_tasks(&self);
+    /// `showDesignGuideToast`
+    fn show_design_guide_toast(&self, event: &DesignGuideChangedEvent);
     fn handle_artifacts_changed(&self, event: &LocalArtifactsChangedEvent);
 }
 

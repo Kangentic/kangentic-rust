@@ -96,8 +96,8 @@ pub trait Announcements: Send + Sync {
     /// `sendToRenderer(mainWindow, channel, ...args)`
     fn send_to_renderer(&self, channel: &str, arguments: &[Value]);
 
-    /// `broadcast(mainWindow, channel)`: the main window and every other window that listens.
-    fn broadcast(&self, channel: &str);
+    /// `broadcast(mainWindow, channel, ...args)`: the main window and every other window that listens.
+    fn broadcast(&self, channel: &str, arguments: &[Value]);
 
     /// `boardEvents.emitBoardChanged(event)`
     fn board_changed(&self, event: BoardChanged);

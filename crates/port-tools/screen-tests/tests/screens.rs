@@ -24,6 +24,7 @@ mod archived_lazy_load;
 mod artifact_viewer_board_tab_rust_only;
 mod artifact_viewer_live_board_rust_only;
 mod artifact_viewer_page_rust_only;
+mod artifacts_design_guide_rust_only;
 mod artifacts_designer_rust_only;
 mod artifacts_image_message_outcomes;
 mod artifacts_pop_out_saved_view;
@@ -443,6 +444,10 @@ pub const FILES: &[(&str, &File)] = &[
     (
         "artifact_viewer_page_rust_only",
         &artifact_viewer_page_rust_only::FILE,
+    ),
+    (
+        "artifacts_design_guide_rust_only",
+        &artifacts_design_guide_rust_only::FILE,
     ),
     (
         "artifacts_designer_rust_only",

@@ -42,6 +42,9 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoteHostRequest, RemoveFilesResult,
 };
 use kangentic_retrieval_index::search::task_knowledge::{KnownCommit, TaskKnowledge, TaskSummary};
+use kangentic_shared_content::artifacts::design_guide::DEFAULT_DESIGN_GUIDE_RULES;
+use kangentic_shared_content::artifacts::design_guide_changes::apply_guide_changes;
+use kangentic_shared_content::artifacts::design_guide_version::design_guide_version;
 use kangentic_shared_content::board::profile_references::{
     DeletedColumn, prune_profile_references,
 };
@@ -880,7 +883,14 @@ impl TestApp {
             move_task_to_project(task_id, text("column"), &self.context(), &target)
                 .map(|answer| json!(answer))
         } else {
-            let answer = run(command, params, &self.context()).await;
+            let mut params = params.clone();
+            // The version that is in effect then, which a recording cannot write down ahead.
+            if let Some(version) = params.get_mut("guideVersion").filter(|it| **it == "now") {
+                let changes = crate::app::DesignGuide::changes(&*self.world);
+                let guide = apply_guide_changes(&DEFAULT_DESIGN_GUIDE_RULES, &changes);
+                *version = json!(design_guide_version(&guide));
+            }
+            let answer = run(command, &params, &self.context()).await;
             let answer = answer.unwrap_or_else(|| panic!("no command {command}"));
             answer.map(|answer| json!(answer))
         };

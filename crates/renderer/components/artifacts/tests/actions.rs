@@ -12,7 +12,9 @@ use kangentic_ui_artifacts::artifacts::artifacts_first_save::{
     TypingField, handle_artifacts_changed, open_artifacts_for_agent,
 };
 use kangentic_ui_artifacts::artifacts::artifacts_focus::open_artifacts_view;
-use kangentic_ui_artifacts::artifacts::design_guide_toast::receive_design_guide_changed;
+use kangentic_ui_artifacts::artifacts::design_guide_toast::{
+    receive_design_guide_changed, show_design_guide_toast,
+};
 use kangentic_ui_artifacts::artifacts::publish_toasts::{
     PublishEndedToastOptions, publish_ended_toast, show_publish_button, toast_publish_ended,
 };
@@ -768,6 +770,23 @@ fn a_changed_design_guide_is_read_again_and_said() {
     let toasts = fake.app.toasts.get();
     toasts.toasts[0].on_open.as_ref().unwrap().run();
     assert!(fake.app.configs.get().settings_open);
+}
+
+/// A task in a window of its own. It has no settings, and it reads what they say by itself.
+#[test]
+fn a_changed_design_guide_is_said_in_a_window_of_its_own() {
+    let queue = Queue::default();
+    let fake = queue.app();
+    fake.pop_out.0.set(true);
+    let event = json!({ "summary": "Boards run top to bottom", "taskId": "t1" });
+    show_design_guide_toast(&fake.app, serde_json::from_value(event).unwrap());
+    assert_eq!(fake.asked(), Vec::<serde_json::Value>::new());
+    let toasts = fake.app.toasts.get();
+    assert_eq!(toasts.toasts[0].message, "Boards run top to bottom");
+    toasts.toasts[0].on_open.as_ref().unwrap().run();
+    queue.run();
+    assert_eq!(fake.asked(), [json!(["localArtifacts.openSettings", []])]);
+    assert!(!fake.app.configs.get().settings_open);
 }
 
 #[test]

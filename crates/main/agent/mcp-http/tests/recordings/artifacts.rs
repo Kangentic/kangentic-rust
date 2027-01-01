@@ -126,7 +126,7 @@ fn give(agent: &Agent, world: World, tools: ArtifactTools) {
 #[tokio::test]
 async fn lists_the_artifact_tools_for_each_caller() {
     let agent = Agent::start().await;
-    for case in cases("artifact-lists") {
+    for case in cases("newer/artifact-lists") {
         let world = World::new(json!({}));
         let tools = listed_artifact_tools(&world, case.argument(0), case.argument(1));
         give(&agent, world, tools);
@@ -149,7 +149,7 @@ fn picked(log: &[Value]) -> Vec<String> {
 #[tokio::test]
 async fn handles_artifacts_as_the_original_does() {
     let agent = Agent::start().await;
-    for case in cases("artifact-calls") {
+    for case in cases("newer/artifact-calls") {
         let (scene, tool): (Value, String) = (case.argument(0), case.argument(1));
         let world = World::new(scene.get("world").cloned().unwrap_or_else(|| json!({})));
         let (log, files) = (

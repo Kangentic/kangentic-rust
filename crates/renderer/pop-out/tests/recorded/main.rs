@@ -406,6 +406,8 @@ fn logged(entry: Value) -> Value {
     entry.into_iter().map(plain).collect()
 }
 
+const DESIGN_GUIDE_CHANGED: &str = "localArtifacts.onDesignGuideChanged";
+
 fn play(case: &Case, is_mac: bool) {
     let scenario: Value = case.argument(0);
     let mut playing = Playing::new(&scenario, is_mac);
@@ -432,6 +434,8 @@ fn play(case: &Case, is_mac: bool) {
         put("log", !log.is_empty(), json!(log));
         for (name, pushes) in [("hears", &page().hears), ("stops", &page().stops)] {
             let mut pushes = pushes.take();
+            // A task's window hears it since 0.74.0: `a_tasks_window_says_what_its_agent_changed_in_the_guide`.
+            pushes.retain(|push| push != DESIGN_GUIDE_CHANGED);
             pushes.sort_unstable();
             put(name, !pushes.is_empty(), json!(pushes));
         }
@@ -486,6 +490,37 @@ fn play_all(recording: &str, is_mac: bool) {
 #[test]
 fn every_window_does_what_the_original_does() {
     play_all("pop-out-scenarios", false);
+}
+
+/// The owner has the canvas in a window of its own, and would not see the notice of the main one.
+#[test]
+fn a_tasks_window_says_what_its_agent_changed_in_the_guide() {
+    let params = json!({ "taskId": "t1", "projectId": "project-1", "taskDisplayId": 7, "taskTitle": "Fix the parser" });
+    let descriptor = json!({ "kind": "task-detail", "params": params });
+    let mut playing = Playing::new(&json!({}), false);
+    playing.dom.rebuild_in_place();
+    playing.step(&json!({ "mount": "surface", "with": { "descriptor": descriptor } }));
+    playing.settle();
+    assert!(
+        page()
+            .hears
+            .borrow()
+            .iter()
+            .any(|push| push == DESIGN_GUIDE_CHANGED)
+    );
+    playing.window.log.take();
+    let changed =
+        |task_id: &str| json!({ "summary": "Recommended option first", "taskId": task_id });
+    for event in [
+        changed("t2"),
+        json!({ "summary": "From a terminal" }),
+        changed("t1"),
+    ] {
+        playing.step(&json!({ "push": DESIGN_GUIDE_CHANGED, "with": [event] }));
+        playing.settle();
+    }
+    let shown = json!(["call", "artifacts.showDesignGuideToast", changed("t1")]);
+    assert_eq!(playing.window.log.take(), [shown]);
 }
 
 #[test]
