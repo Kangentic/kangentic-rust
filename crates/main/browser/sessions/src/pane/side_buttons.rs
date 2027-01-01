@@ -4,6 +4,11 @@
 //!
 //! The script lives in a world of its own. The page sees neither it nor the function it tells with, and only a real press
 //! counts, so no page can start dictation. A frame of another site has a process of its own, and is not heard.
+//!
+//! The browser takes the function into a new document only while `Runtime` is on, and it is on only while an agent has the
+//! page. So each new document is given it here.
+
+use std::sync::Arc;
 
 use kangentic_browser_pane::Pane;
 use serde_json::{Value, json};
@@ -110,25 +115,39 @@ impl Held {
     }
 }
 
+/// Gives the function that the script tells with to the documents that are there now.
+fn give_function(pane: &dyn Pane) {
+    let binding = json!({ "name": TELL, "executionContextName": WORLD });
+    // A browser that refuses it leaves the buttons without effect, and nothing else.
+    drop(pane.send(None, "Runtime.addBinding", binding));
+}
+
 /// Tells `run` each of them, until the pane is gone or `run` answers false. Call it before the pane loads its first page: the
 /// script is in every page that comes after this.
 pub fn hear_page_input(
-    pane: &dyn Pane,
+    pane: &Arc<dyn Pane>,
     mut run: impl FnMut(PageInput) -> bool + Send + 'static,
 ) -> impl Future<Output = ()> + Send + 'static {
     let events = pane.events(&["Runtime.bindingCalled", "Page.frameNavigated"]);
     let script = json!({ "source": SCRIPT, "worldName": WORLD });
-    let binding = json!({ "name": TELL, "executionContextName": WORLD });
     // A browser that refuses one of them leaves the buttons without effect, and nothing else. A script is only run while
     // `Page` is on.
     drop(pane.send(None, "Page.enable", json!({})));
-    drop(pane.send(None, "Runtime.addBinding", binding));
+    give_function(&**pane);
     drop(pane.send(None, "Page.addScriptToEvaluateOnNewDocument", script));
+    // Whoever waits for the page's events must not keep it open.
+    let pane = Arc::downgrade(pane);
     async move {
         // A pane that is gone has none.
         let Ok(mut events) = events.await else { return };
         let mut held = Held::default();
         while let Some(event) = events.recv().await {
+            // A frame has its own document too.
+            if &*event.method == "Page.frameNavigated"
+                && let Some(pane) = pane.upgrade()
+            {
+                give_function(&*pane);
+            }
             for input in held.hear(&event.method, &event.params) {
                 if !run(input) {
                     return;

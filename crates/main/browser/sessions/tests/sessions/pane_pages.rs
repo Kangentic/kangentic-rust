@@ -1289,7 +1289,7 @@ async fn side_buttons_are_told_until_the_listener_has_enough() {
     let (page, pane) = open(&world).await;
     let heard = Arc::new(Mutex::new(Vec::new()));
     let hears = Arc::clone(&heard);
-    let told = hear_page_input(&**page.pane(), move |input| {
+    let told = hear_page_input(page.pane(), move |input| {
         hears.lock().unwrap().push(input);
         false
     });
@@ -1307,4 +1307,22 @@ async fn side_buttons_are_told_until_the_listener_has_enough() {
         is_down: true,
     });
     assert_eq!(*heard.lock().unwrap(), [pressed]);
+}
+
+/// The browser gives the function of the script to no new document by itself.
+#[tokio::test(start_paused = true)]
+async fn every_new_document_can_tell_that_somebody_pressed_in_it() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let telling = tokio::spawn(hear_page_input(page.pane(), |_| true));
+    settle().await;
+    let first = pane.sent("Runtime.addBinding");
+    assert_eq!(first.len(), 1);
+    for frame in [json!({ "id": "1" }), json!({ "id": "2", "parentId": "1" })] {
+        pane.emit("Page.frameNavigated", &json!({ "frame": frame }));
+    }
+    settle().await;
+    let given = pane.sent("Runtime.addBinding");
+    assert_eq!(given, vec![first[0].clone(); 3]);
+    assert!(!telling.is_finished());
 }

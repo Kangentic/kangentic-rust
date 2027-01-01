@@ -102,6 +102,7 @@ fn answer(mut stream: TcpStream) -> io::Result<()> {
         ),
         "/cookies" => ("200 OK", "", header("cookie")),
         "/agent" => ("200 OK", "", header("user-agent")),
+        "/worker.js" => ("200 OK", "", worker(&header("user-agent"))),
         "/file" => (
             "200 OK",
             "Content-Disposition: attachment; filename=\"report.txt\"\r\n",
@@ -133,9 +134,14 @@ fn answer(mut stream: TcpStream) -> io::Result<()> {
         ),
         _ => ("404 Not Found", "", page("missing", "#c00000")),
     };
+    let kind = if path.ends_with(".js") {
+        "text/javascript"
+    } else {
+        "text/html"
+    };
     write!(
         stream,
-        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\n{more}Connection: close\r\n\r\n",
         body.len()
     )?;
@@ -175,6 +181,16 @@ fn form() -> String {
      <input id='password' name='password' type='password' autocomplete='current-password'>\
      <button>Sign in</button></form>"
         .to_owned()
+}
+
+/// A worker of any kind. It tells the user agent its script was asked for with, its own, and the one it asks with.
+fn worker(asked_with: &str) -> String {
+    format!(
+        "const tell = async port => port.postMessage([{asked_with:?}, navigator.userAgent, \
+         await (await fetch('/agent')).text()]);\
+         self.onconnect = event => tell(event.ports[0]);\
+         self.onmessage = event => tell(event.ports[0]);"
+    )
 }
 
 /// The page lets its frame ask for a place. Else the browser refuses by itself, and nobody is asked.

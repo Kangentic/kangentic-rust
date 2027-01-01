@@ -738,7 +738,7 @@ impl ShownPanes {
             hear_frames(&page, &shown.app, &self.runtime);
         }
         let hears = Arc::downgrade(&shown.app);
-        let heard = hear_page_input(&**page.pane(), move |input| {
+        let heard = hear_page_input(page.pane(), move |input| {
             let Some(app) = hears.upgrade() else {
                 return false;
             };

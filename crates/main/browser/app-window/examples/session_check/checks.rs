@@ -624,7 +624,7 @@ async fn side_buttons(rig: &Rig) -> Outcome {
     let told = Arc::new(Mutex::new(Vec::new()));
     let inputs = Arc::new(AtomicUsize::new(0));
     let (tells, counts) = (Arc::clone(&told), Arc::clone(&inputs));
-    let hears = hear_page_input(&**page.pane(), move |input| {
+    let hears = hear_page_input(page.pane(), move |input| {
         let PageInput::Side(press) = input else {
             counts.fetch_add(1, Ordering::SeqCst);
             return true;
