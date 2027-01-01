@@ -16,6 +16,7 @@ use kangentic_artifacts::pictures::picture_size::PictureCrop;
 use kangentic_artifacts::pictures::talk::PictureTarget;
 use kangentic_artifacts::pictures::{
     DrawError, DrawnPicture, LabeledFrame, PicturePurpose, ShownPicture, ShownPictureType,
+    capture_cause,
 };
 use kangentic_artifacts::store::{
     ArtifactFileInput, Content, FileContent, LocalArtifactStore, check_version_files,
@@ -318,13 +319,11 @@ async fn pictured(
         Ok(drawn) => drawn,
         Err(DrawError::Step(miss)) => return decline(format!("{miss} {selector_hint}")),
         Err(DrawError::Selector(miss)) => return decline(format!("{miss} {selector_hint}")),
-        Err(error @ DrawError::Capture(_)) => {
-            let reports = &context.app.reports;
-            reports.report_artifacts(
-                &CommandError::App(Box::new(error)),
-                "picture_capture",
-                false,
-            );
+        Err(DrawError::Capture(cause)) => {
+            // The agent gets a sentence it can act on, so the failure is reported here or nowhere.
+            let word = capture_cause(&cause);
+            let error = CommandError::App(Box::new(DrawError::Capture(cause)));
+            context.app.reports.report_picture(&error, word);
             return decline(
                 "The picture could not be drawn this time. Call kangentic_artifact_picture again for this board.",
             );
@@ -362,8 +361,13 @@ async fn pictured(
         let count = saved.len();
         let what = if count == 1 { "picture" } else { "pictures" };
         data.insert("frames".to_owned(), Value::Array(saved));
+        let late = if frames.iter().any(|frame| frame.late_ms > 0) {
+            " Chromium failed the first try at a picture marked late, so it and every picture after it show a later moment than the steps say. Run the check again if the timing matters."
+        } else {
+            ""
+        };
         let message = format!(
-            "Ran the steps on {label},{place} and saved {count} {what} of {part}: {listed}. {look} {note}"
+            "Ran the steps on {label},{place} and saved {count} {what} of {part}: {listed}.{late} {look} {note}"
         );
         (message, shown)
     } else {
@@ -414,13 +418,23 @@ async fn save_frames(
     frames: &[LabeledFrame],
 ) -> Result<(String, Vec<Value>)> {
     let (mut listed, mut saved) = (Vec::new(), Vec::new());
-    for LabeledFrame { label, image } in frames {
+    for frame in frames {
+        let LabeledFrame {
+            label,
+            image,
+            late_ms,
+        } = frame;
         let pictures = &context.app.artifacts.pictures;
         let png = pictures.png(image, PicturePurpose::MotionStep).await?;
         let delivered = ask.folder.save(png).await?;
         let (width, height) = (image.width, image.height);
+        let late = if *late_ms > 0 {
+            format!(", taken {late_ms} ms late")
+        } else {
+            String::new()
+        };
         listed.push(format!(
-            "\"{label}\" {} ({width}x{height})",
+            "\"{label}\" {} ({width}x{height}{late})",
             delivered.file_path
         ));
         let mut frame = Map::new();
@@ -432,6 +446,9 @@ async fn save_frames(
         }
         frame.insert("width".to_owned(), json!(width));
         frame.insert("height".to_owned(), json!(height));
+        if *late_ms > 0 {
+            frame.insert("lateMs".to_owned(), json!(late_ms));
+        }
         saved.push(Value::Object(frame));
     }
     Ok((listed.join("; "), saved))

@@ -225,7 +225,42 @@ const links = [
   'https://app.diagrams.net/',
   'https://design.penpot.app/',
   'https://.figma.site/x',
+
+  // Recognized after 0.74.0, and their near misses.
+  'https://docs.google.com/document/u/1/d/1xR4abc/edit',
+  'https://docs.google.com/presentation/u/0/d/1xR4abc/edit',
+  'https://docs.google.com/spreadsheets/u/12/d/1xR4abc/edit#gid=0',
+  'https://docs.google.com/drawings/d/1xR4abc/edit',
+  'https://docs.google.com/drawings/u/1/d/1xR4abc/edit',
+  'https://docs.google.com/forms/u/1/d/1xR4abc/edit',
+  'https://docs.google.com/document/u/0/',
+  'https://drive.google.com/drive/folders/1xR4_ab-c',
+  'https://drive.google.com/drive/folders/1xR4abc?usp=sharing',
+  'https://drive.google.com/drive/u/0/folders/1xR4abc',
+  'https://drive.google.com/drive/folders/',
+  'https://drive.google.com/drive/u/0/my-drive',
+  'https://drive.google.com/',
+  'https://drive.google.com/open?id=1xR4abc',
+  'https://drive.google.com/open?usp=drive_fs&id=1xR4abc',
+  'https://drive.google.com/open?id=&id=second',
+  'https://drive.google.com/open?x?id=1xR4abc',
+  'https://drive.google.com/open?id=a%0Ab',
+  'https://drive.google.com/open?usp=sharing',
+  'https://drive.google.com/open?id=',
+  'https://drive.google.com/open?userid=1xR4abc',
+  'https://drive.google.com/openfolder?id=1xR4abc',
+  'https://developers.google.com/workspace/drive/api/guides/folder',
+  'https://console.cloud.google.com/storage/browser?project=acme-web',
+  'https://support.google.com/drive/answer/2494822?id=2',
+  'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s',
+  'https://www.youtube.com/playlist?list=PLFgquLnL59a',
+  'https://www.youtube.com/watch?list=PLFgquLnL59a&v=dQw4w9WgXcQ',
 ];
+
+// A Drive folder's id ends its link, so an underscore can be the last character of the id.
+const PLAIN = 'https://drive.google.com/drive/folders/1xR4abc';
+const FOLDER = `${PLAIN}_`;
+const DRAWING = 'https://docs.google.com/drawings/d/1xR4abc/edit';
 
 const generic = ['here', 'Click here.', 'this link', FIGMA, 'figma.com/design/AbC123xyz', 'a'.repeat(120), 'a'.repeat(121), '  ', 'IT?!', '**here**'];
 const platformNames = ['Figma', 'the Figma file', 'Figma design', 'figma files', 'Figma canvas', 'Figma canvases', 'our  Figma', 'Figma checkout flow', 'Figmas', 'Figmas boards', 'Figma sites', 'Figma\u00a0page', 'theFigma', 'a figmatic'];
@@ -326,6 +361,37 @@ const texts = [
     .map((name) => `See [${name}](${FIGMA})`),
   'see https://... https://[ https://a.example:99999/x',
   `[see https://example.org/a](${FIGMA}) [the docs at example.com](${FIGMA}2)`,
+
+  `${PLAIN} ${DRAWING}`,
+  `See the [Google Drive folder](${PLAIN}) and [Google Drive folders](${PLAIN}2)`,
+  FOLDER,
+  `Assets are in ${FOLDER}.`,
+  `[Assets](${FOLDER})`,
+  `*${FOLDER}*`,
+  `Set my_var from ${FOLDER}`,
+  `Copy src/_shared to ${FOLDER}`,
+  `The _word_ then ${FOLDER}`,
+  `_see [Assets](${FOLDER}) today_`,
+  `_see [Assets](<${FOLDER}>) today_`,
+  ...[' ', '\t', '  ', ' <', '\t <', '   '].map((space) => `_see [Assets](${space}${FOLDER}) today_`),
+  `_see (${FOLDER}) today_`,
+  `_see (<${FOLDER}>) today_`,
+  `[Assets][1]\n\n[1]: ${FOLDER}`,
+  `_[Assets][1]\n[1]: ${FOLDER}\n[1]: ${PLAIN}2_`,
+  `_${PLAIN}_`,
+  `__${PLAIN}__`,
+  `_${PLAIN}__`,
+  `__${PLAIN}_`,
+  `_see ${PLAIN}_`,
+  `_${FOLDER}_`,
+  `_see ${FOLDER}._`,
+  `_see ${FOLDER}._._`,
+  `_see ${PLAIN}/_ and ${PLAIN}/__`,
+  ...['\n\n', '\n \t\n', '\n\t \r\n', '\r\n\r\n', '\r\n', '\n', '\n \r\r\n', '\n\n\n', '\n a\n'].map((gap) => `_see this${gap}${FOLDER}`),
+  // What stands beside the underscores says whether they open, close or belong to a word.
+  ...['\u00e9', '\u{1d504}', '\u{1f600}', '\u0661', '\u0903', '\u24d0', '-', '/', '(', '"', '\u00a0', '='].flatMap((beside) => [`${beside}_see ${FOLDER}`, `_see this_${beside} ${FOLDER}`]),
+  `\u{1f600}\u{1f600} _see [Assets \u{1f600}](${MIRO}) and ${FOLDER} \u{1f600} [Named](${FOLDER})`,
+  `_see \`a_\` [Assets](${FOLDER}) and ${FOLDER}`,
 ];
 
 const hosts = [
@@ -337,6 +403,10 @@ const hosts = [
 ];
 
 export const artifactLinks = {
+  'is-private-host': { call: isPrivateHost, inputs: each(hosts) },
+};
+/** Recorded below `newer/`, because more links are known than in 0.74.0. */
+export const newerArtifactLinks = {
   'artifact-platforms': constant(
     ARTIFACT_PLATFORMS.map((platform) => ({
       id: platform.id,
@@ -345,7 +415,8 @@ export const artifactLinks = {
       detection: platform.detection,
       readsName: platform.nameFromUrl !== undefined,
       fragmentIsAnchor: platform.fragmentIsAnchor === true,
-      patterns: platform.patterns.map(({ host, path, hash }) => [host, path?.source ?? null, hash?.source ?? null]),
+      identityParameters: platform.identityParameters ?? [],
+      patterns: platform.patterns.map(({ host, path, search, hash }) => [host, path?.source ?? null, search?.source ?? null, hash?.source ?? null]),
     })),
   ),
   'artifact-link': {
@@ -366,7 +437,6 @@ export const artifactLinks = {
     }),
     inputs: each(texts),
   },
-  'is-private-host': { call: isPrivateHost, inputs: each(hosts) },
 };
 
 function inputInOrder({ url, name, nameFrom }: ReturnType<typeof findNamedArtifactLinks>[number]) {

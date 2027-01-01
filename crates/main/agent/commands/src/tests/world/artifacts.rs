@@ -387,6 +387,7 @@ impl World {
             let frames = frames.iter().map(|frame| LabeledFrame {
                 label: text(&frame["label"]),
                 image: image(frame),
+                late_ms: frame["lateMs"].as_u64().unwrap_or_default(),
             });
             frames.collect()
         });

@@ -673,9 +673,16 @@ all their card pictures went from 38.7 s to about 11 s, and a plain board from a
 
 **One at a time.** Every picture, a card's and the Timeline's included, is drawn in one queue
 (`CaptureOrder`, `pictures/order.rs`), each in a hidden page of its own. In 0.74.0, ten drawn at once made Chromium fail one
-with a bare compositor error. A capture the browser fails is asked for a second time, and a second
-failure is answered with "The picture could not be drawn this time. Call
-kangentic_artifact_picture again for this board."
+with a bare compositor error. A picture that never ends holds the queue for 60 s from when it
+started (`CAPTURE_QUEUE_RELEASE`), so a long line still draws one at a time. A capture the browser
+fails is tried up to four more times, after 100, 200, 400 and 800 ms. The first retry always
+happens, and after it no new try starts later than 2 s after the first ask (`CAPTURE_RETRY_WAITS`,
+`CAPTURE_RETRY_BOUND`, `pictures/talk.rs`). Two asks in a row could both land in one short stall. The
+next picture waits behind the tries. A motion check's picture taken on a later try is late, so the
+answer says by how many ms (`lateMs` in `data.frames`) and that the pictures after it are late too.
+When every try fails the answer is "The picture could not be drawn this time. Call
+kangentic_artifact_picture again for this board.", and the report (`picture_capture`) names the
+browser's reason as a fixed word (`capture_cause`).
 
 The board is a sandboxed frame no page can read, so the core asks the frame itself for the element's
 box and places it where the frame is drawn. The file goes to the caller's captures folder inside its

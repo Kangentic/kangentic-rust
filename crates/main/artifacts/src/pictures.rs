@@ -41,7 +41,7 @@ pub use images::{
 };
 pub use order::{CAPTURE_QUEUE_RELEASE, CaptureOrder};
 use report::PictureReports;
-pub use report::{NotDrawn, PictureFailureReason, PictureFor};
+pub use report::{NotDrawn, PictureFailureReason, PictureFor, capture_cause};
 use talk::{
     Part, PictureTarget, SelectorMiss, board_drawn, captured_page, is_empty, picture_part,
     run_steps, show_whole_board,
@@ -84,6 +84,8 @@ pub enum Taken<T> {
 pub struct LabeledFrame {
     pub label: String,
     pub image: Arc<RgbaPicture>,
+    /// How long after its step it was taken, when the browser failed the first tries at it. 0 when none failed.
+    pub late_ms: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -478,7 +480,7 @@ async fn capture_page(
         Part::Whole => None,
         Part::Crop(crop) => Some(crop),
     };
-    let image = captured_page(page, part).await?;
+    let (image, _) = captured_page(page, part).await?;
     if is_empty(&image) {
         return Ok(Taken::Not(NotDrawn::Empty));
     }
