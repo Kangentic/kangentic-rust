@@ -6,7 +6,10 @@ use kangentic_i18n::t;
 use kangentic_shared_content::artifacts::design_agent_choice::design_agent_choice;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ConfigPatch, Number, Session, default_permissions, permission_label};
+use kangentic_ui_board::activity::use_activity_reason_tip::use_activity_reason_tip;
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::badges::icon_slot::IconSlot;
+use kangentic_ui_common::marks::activity_mark::ActivityMark;
 use kangentic_ui_common::overlays::portal::Portal;
 use kangentic_ui_common::page::{self, Timeout, WebEvent, use_element_ref};
 use kangentic_ui_hooks::agents::use_known_models::use_model_display_names;
@@ -28,7 +31,8 @@ use web_sys::HtmlElement;
 
 use crate::app::{AgentTerminal, use_artifacts_app, use_life};
 use crate::artifacts::artifact_agent_state::{
-    is_design_session, select_artifact_agent_session, use_artifact_agent_session,
+    DesignerState, designer_mark, designer_state_of, is_design_session,
+    select_artifact_agent_session, use_artifact_agent_session,
 };
 
 /// Until the person drags its top edge.
@@ -180,6 +184,46 @@ fn TurnTime(started_at: Option<String>, last_turn_ms: Option<Number>) -> Element
     }
 }
 
+/// What the Designer does. No word stands beside the mark, so its name and its tip say it.
+#[component]
+fn DesignerBarMark(state: DesignerState, session_id: String) -> Element {
+    let app = use_artifacts_app();
+    let (activity, reason) = use_store(app.sessions.store(), move |sessions| {
+        (
+            sessions.session_activity.get(&session_id).copied(),
+            sessions.session_activity_reason.get(&session_id).cloned(),
+        )
+    });
+    let shown = designer_mark(state, activity, reason.as_deref());
+    let is_working = state == DesignerState::Working;
+    let tip = use_activity_reason_tip(shown.reason, !is_working, is_working);
+    let (label, name) = if shown.reason.is_some() {
+        (tip.tip_text, tip.accessible_name)
+    } else {
+        let state_name = match state {
+            DesignerState::Working => t!("Working"),
+            DesignerState::Asking => t!("Needs you"),
+            DesignerState::Waiting => t!("Idle"),
+        };
+        (state_name.clone(), state_name)
+    };
+    let (mark, tone_class) = (shown.mark, shown.tone_class);
+    rsx! {
+        Tooltip {
+            label,
+            describe: false,
+            draw: move |mut tip: Vec<Attribute>| {
+                tip.push(Attribute::new("data-testid", "artifact-agent-drawer-mark", None, false));
+                rsx! {
+                    IconSlot { size: 14.0, class: "flex-shrink-0", attributes: tip,
+                        ActivityMark { mark, size: 14.0, class: tone_class, "aria-label": name.clone() }
+                    }
+                }
+            },
+        }
+    }
+}
+
 /// The terminal of the agent that takes the messages, under the canvas. It opens from a bar that says what the
 /// agent runs on.
 #[component]
@@ -193,6 +237,7 @@ pub fn ArtifactAgentDrawer(
     let screens = use_hook(Screens::here);
     let life = use_life();
     let agent = use_artifact_agent_session(Some(&project_id), &task_id, design_agent.as_deref());
+    let designer_state = designer_state_of(&agent);
     let session = agent.session.clone();
     let is_design = session.as_deref().is_some_and(is_design_session);
     let agent_name = if is_design {
@@ -391,6 +436,9 @@ pub fn ArtifactAgentDrawer(
                     "aria-expanded": open.to_string(),
                     class: "flex h-8 flex-shrink-0 items-center gap-2 px-3 text-xs text-fg-secondary transition-colors hover:bg-surface-hover/50 hover:text-fg-tertiary",
                     "data-testid": "artifact-agent-drawer-handle",
+                    if let Some(state) = designer_state {
+                        DesignerBarMark { state, session_id: session.id.clone() }
+                    }
                     span { class: "whitespace-nowrap text-fg-muted",
                         if is_design { {t!("Designer")} } else { {t!("Task's agent")} }
                     }

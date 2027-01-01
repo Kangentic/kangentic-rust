@@ -8,7 +8,9 @@ use kangentic_shared_domain::activity_engine::{is_active, requires_user_interact
 use kangentic_shared_domain::sessions::{
     SessionToggleOffer, is_live_session_status, session_toggle_offer,
 };
-use kangentic_shared_types::{Session, SessionDisplayState, SessionStatus, SwimlaneRole, Task};
+use kangentic_shared_types::{
+    ActivityState, Session, SessionDisplayState, SessionStatus, SwimlaneRole, Task,
+};
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::SessionState;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
@@ -49,8 +51,12 @@ pub struct TaskSessionState {
     pub is_session_active: bool,
     pub is_queued: bool,
     pub is_suspended: bool,
+    /// The task's own agent works. The button pauses that one, so it never shows the Designer's work as its own.
     pub is_thinking: bool,
+    /// The task's own agent waits for the person.
     pub is_idle: bool,
+    /// It waits because its turn ended, and not because it asks something.
+    pub turn_ended: bool,
     pub has_session_context: bool,
     pub is_in_done: bool,
     pub can_show_changes: bool,
@@ -75,10 +81,11 @@ pub fn task_session_state(state: &SessionState, input: &TaskSessionInput) -> Tas
         spawn_progress_label: state.spawn_progress.get(&input.task.id).map(String::as_str),
     });
     let kind = SessionDisplayKind::from(&display_state);
-    let activity = match &display_state {
-        SessionDisplayState::Running { activity, .. } => Some(*activity),
-        _ => None,
-    };
+    // `display_state` can show the Designer's activity, as the card does. An agent that has told nothing yet is idle.
+    let activity = matches!(display_state, SessionDisplayState::Running { .. }).then(|| {
+        let own = session_id.and_then(|id| state.session_activity.get(id).copied());
+        own.unwrap_or(ActivityState::Idle)
+    });
     let is_in_done = role == Some(SwimlaneRole::Done);
     TaskSessionState {
         session: session.cloned(),
@@ -89,6 +96,7 @@ pub fn task_session_state(state: &SessionState, input: &TaskSessionInput) -> Tas
         is_suspended: kind == SessionDisplayKind::Suspended,
         is_thinking: is_active(activity),
         is_idle: requires_user_interaction(activity),
+        turn_ended: activity == Some(ActivityState::Idle),
         has_session_context: !input.is_archived && has_session_lifecycle(kind),
         is_in_done,
         can_show_changes: !input.is_archived && !input.is_in_todo && !is_in_done,

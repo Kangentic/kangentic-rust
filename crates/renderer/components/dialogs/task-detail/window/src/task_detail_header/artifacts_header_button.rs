@@ -9,7 +9,8 @@ use kangentic_ui_kit::icon::WALLPAPER;
 use crate::app::use_task_detail_app;
 use crate::elsewhere::DesignerState;
 
-/// Its badge says what the task's Designer does. The tooltip does not explain it, so the button's name does.
+/// While the view is closed, its badge says what the task's Designer does. The open view shows that itself. The tooltip
+/// does not explain it, so the button's name does, open or closed.
 #[component]
 pub fn ArtifactsHeaderButton(
     open: bool,
@@ -21,7 +22,7 @@ pub fn ArtifactsHeaderButton(
             Some(IconBadgeKind::Running),
             t!("Toggle artifacts, Designer working"),
         ),
-        Some(DesignerState::Waiting) => (
+        Some(DesignerState::Asking | DesignerState::Waiting) => (
             Some(IconBadgeKind::Attention),
             t!("Toggle artifacts, Designer waiting"),
         ),
@@ -38,7 +39,7 @@ pub fn ArtifactsHeaderButton(
                 aria_label: name,
                 test_id: "artifacts-view-toggle",
             }
-            if let Some(kind) = badge {
+            if let Some(kind) = badge.filter(|_| !open) {
                 IconBadge { kind, test_id: "artifacts-designer-state" }
             }
         }

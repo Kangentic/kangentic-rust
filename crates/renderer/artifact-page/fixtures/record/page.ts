@@ -8,6 +8,7 @@ export const TOKEN = 'ab12'.repeat(12);
 const ORIGIN = 'http://127.0.0.1:7000/';
 const FRAME_MS = 16;
 const HEADER_HEIGHT = 36;
+const TIME_ORIGIN = 1_798_000_001_234.5;
 
 type Listener = (event: FakeEvent) => void;
 type Listening = { type: string; listener: Listener; capture: boolean; once: boolean };
@@ -80,6 +81,22 @@ class FakeElement extends Listens {
   getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
   setAttribute(name: string, value: string): void { this.attributes.set(name, String(value)); }
   removeAttribute(name: string): void { this.attributes.delete(name); }
+  hasAttribute(name: string): boolean { return this.attributes.has(name); }
+  toggleAttribute(name: string, on: boolean): void {
+    if (on) this.setAttribute(name, '');
+    else this.removeAttribute(name);
+  }
+  /** Only the dots have any: the fade always, and the breath while they breathe. What the breath starts at is logged. */
+  getAnimations({ subtree }: { subtree: boolean }): object[] {
+    const { log } = this.page;
+    if (!subtree || !this.hasAttribute('data-breathes')) {
+      log.push(['breath', null]);
+      return [{}];
+    }
+    const breath = new FakeCssAnimation();
+    Object.defineProperty(breath, 'startTime', { set: (start: number) => log.push(['breath', start]) });
+    return [{ set startTime(_: number) { throw new Error('the fade keeps its own start'); } }, breath];
+  }
   get className(): string { return this.getAttribute('class') ?? ''; }
   set className(value: string) { this.setAttribute('class', value); }
   get title(): string { return this.getAttribute('title') ?? ''; }
@@ -177,6 +194,7 @@ class FakeElement extends Listens {
   }
 }
 
+class FakeCssAnimation {}
 class FakeButton { static [Symbol.hasInstance](value: unknown): boolean { return value instanceof FakeElement && value.tag === 'button'; } }
 class FakeKeyboardEvent { static [Symbol.hasInstance](value: unknown): boolean { return value instanceof FakeEvent && value.type.startsWith('key'); } }
 class FakeWheelEvent { static readonly DOM_DELTA_PIXEL = 0; }
@@ -187,6 +205,7 @@ class FakePage {
   readonly body = new FakeElement(this, 'body');
   readonly canvas = new FakeElement(this, 'div');
   readonly layer = new FakeElement(this, 'div');
+  readonly designerDots = new FakeElement(this, 'div');
   readonly pdf = new FakeElement(this, 'iframe');
   readonly window = new Listens();
   width = 1000;
@@ -204,9 +223,10 @@ class FakePage {
   constructor() {
     this.root.append(this.body);
     this.body.append(this.canvas, this.pdf);
-    this.canvas.append(this.layer);
+    this.canvas.append(this.designerDots, this.layer);
     this.canvas.setAttribute('id', 'canvas');
     this.layer.setAttribute('id', 'layer');
+    this.designerDots.setAttribute('id', 'designer-dots');
     this.pdf.setAttribute('id', 'document');
     this.pdf.hidden = true;
   }
@@ -292,10 +312,11 @@ class FakePage {
         createTextNode: (text: string) => new FakeText(text),
       },
       location: { search: scenario.query, href: `${ORIGIN}viewer/index.html${scenario.query}` },
-      performance: { now: () => this.now },
+      performance: { now: () => this.now, timeOrigin: TIME_ORIGIN },
       ResizeObserver: class { constructor(resized: () => void) { page.resized = resized; } observe(): void { /* The first size is a step. */ } },
       CSS: { supports: (_: string, color: string) => color.startsWith('#') || color.startsWith('rgb(') || color === 'white' },
       Image: class { constructor() { return new FakeElement(page, 'img'); } },
+      CSSAnimation: FakeCssAnimation,
       Element: FakeElement,
       HTMLElement: FakeElement,
       HTMLButtonElement: FakeButton,

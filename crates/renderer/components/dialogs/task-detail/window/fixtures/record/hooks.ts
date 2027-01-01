@@ -112,12 +112,12 @@ const RECONCILE = 'sessions.reconcile';
 export const putSessions = (sessions: Session[], known: { activity?: object; progress?: object; usage?: object } = {}) => useSessionStore.setState({
   sessions, _sessionByTaskId: buildSessionByTaskId(sessions), sessionActivity: known.activity ?? {}, spawnProgress: known.progress ?? {}, sessionUsage: known.usage ?? {},
 } as never);
-const showSession = playHook({
+export const showSession = playHook({
   hook: (shows: Shows) => useTaskSessionState(shows as Parameters<typeof useTaskSessionState>[0]),
   view: ({ session: shown, ...state }) => ({ session: shown?.id ?? null, ...state, claimed: useSessionStore.getState().dialogSessionIds }),
   steps: () => ({ sessions: putSessions }),
 });
-const shows = (change: Partial<Shows> = {}): Shows => ({ task: task(), isEditing: false, isArchived: false, isInTodo: false, currentSwimlaneRole: null, ...change });
+export const shows = (change: Partial<Shows> = {}): Shows => ({ task: task(), isEditing: false, isArchived: false, isInTodo: false, currentSwimlaneRole: null, ...change });
 const everywhere: Step[] = [
   ['draw', shows()], ['read'], ['draw', shows({ currentSwimlaneRole: 'todo', isInTodo: true })], ['read'], ['draw', shows({ currentSwimlaneRole: 'done' })], ['read'],
   ['draw', shows({ isArchived: true, currentSwimlaneRole: 'done' })], ['read'],
@@ -131,11 +131,14 @@ const usage = {
     contextWindow: { usedPercentage: 42, usedTokens: 84_000, cacheTokens: 80_000, totalInputTokens: 90_000, totalOutputTokens: 1200, contextWindowSize: 200_000 }, cost: { totalCostUsd: 1.25, totalDurationMs: 60_000 }, model: { id: 'large', displayName: 'Large' },
   },
 };
-const sessionScenes: Step[][] = [
-  // What it used, and its Design agent, which works while it waits.
-  [['sessions', [running], { ...working, usage }], ...everywhere], [['sessions', [session('live', 'queued')], { usage }], ['draw', shows()], ['read']],
+/** With its Design agent, which works while it waits. The desktop app tells the two apart since 0.74.0: `../newer` records these. */
+export const designerScenes: Step[][] = [
   ...[['idle', 'thinking'], ['permission', 'thinking'], ['thinking', 'idle'], ['idle', 'permission'], ['idle', 'idle']].map(([live, its]): Step[] => [['sessions', [running, designer], { activity: { live, designer: its } }], ['draw', shows()], ['read']]),
   [['sessions', [running, designer], { activity: { designer: 'thinking' } }], ['draw', shows()], ['read']], [['sessions', [designer], { activity: { designer: 'thinking' } }], ['draw', shows()], ['read']],
+];
+const sessionScenes: Step[][] = [
+  // What it used.
+  [['sessions', [running], { ...working, usage }], ...everywhere], [['sessions', [session('live', 'queued')], { usage }], ['draw', shows()], ['read']],
   everywhere,
   [['sessions', [running]], ...everywhere],
   ...['thinking', 'idle', 'permission'].map((activity): Step[] => [['sessions', [running], { activity: { live: activity } }], ['draw', shows()], ['read']]),

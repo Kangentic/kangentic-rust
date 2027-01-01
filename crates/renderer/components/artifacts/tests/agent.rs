@@ -3,10 +3,11 @@
 use std::cell::RefCell;
 
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::{ActivityState, Session, SessionStatus};
+use kangentic_shared_types::{ActivityReason, ActivityState, Session, SessionStatus};
 use kangentic_ui_artifacts::app::Storage;
 use kangentic_ui_artifacts::artifacts::artifact_agent_state::{
-    ArtifactAgentSession, DesignerState, designer_state_of, select_artifact_agent_session,
+    ArtifactAgentSession, DesignerState, designer_mark, designer_state_of,
+    select_artifact_agent_session,
 };
 use kangentic_ui_artifacts::artifacts::view::agent::artifact_agent::{
     ArtifactAgentInput, resolve_artifact_agent,
@@ -76,7 +77,7 @@ struct AgentSession {
 
 #[test]
 fn the_designer_is_in_the_same_state() {
-    for case in load(CRATE, "designer-state") {
+    for case in load(CRATE, "newer/designer-state") {
         let input: AgentSession = case.argument(0);
         let state = designer_state_of(&ArtifactAgentSession {
             session: input.session.map(Shared::from),
@@ -86,8 +87,31 @@ fn the_designer_is_in_the_same_state() {
         });
         case.assert_returns(&state.map(|state| match state {
             DesignerState::Working => "working",
+            DesignerState::Asking => "asking",
             DesignerState::Waiting => "waiting",
         }));
+    }
+}
+
+#[test]
+fn the_bar_of_the_designer_has_the_same_mark() {
+    for case in load(CRATE, "newer/designer-mark") {
+        let state = match case.argument::<String>(0).as_str() {
+            "working" => DesignerState::Working,
+            "asking" => DesignerState::Asking,
+            "waiting" => DesignerState::Waiting,
+            other => unreachable!("{other}"),
+        };
+        let reason: Option<ActivityReason> = case.argument(2);
+        let drawn = designer_mark(state, case.argument(1), reason.as_ref());
+        let mut answer = json!({
+            "mark": drawn.mark.as_str(),
+            "toneClass": drawn.tone_class,
+        });
+        if let Some(reason) = drawn.reason {
+            answer["reason"] = json!(reason);
+        }
+        case.assert_returns(&answer);
     }
 }
 

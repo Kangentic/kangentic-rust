@@ -16,6 +16,12 @@ const lists: Session[][] = [
 const statuses: (SessionStatus | null)[] = [null, 'running', 'queued', 'suspended', 'exited'];
 const both = [true, false];
 
+/** What `asking` is now was `waiting` in 0.74.0: `../newer` records these. */
+export const designerStates = {
+  call: designerStateOf,
+  inputs: [null, session('own'), design('drawer'), design('drawer', { status: 'suspended' })].flatMap((of) => ([undefined, 'thinking', 'idle', 'permission'] as const).flatMap((activity) => both.flatMap((messageOnItsWay) => both.map((waitsOnPerson): Parameters<typeof designerStateOf> => [{ session: of, activity, messageOnItsWay, waitsOnPerson }])))),
+};
+
 export const agent = {
   'agent-session': {
     call: (sessions: Session[], projectId: string, taskId: string, designAgent: string | null) => selectArtifactAgentSession(sessions, projectId, taskId, designAgent)?.id ?? null,
@@ -24,10 +30,6 @@ export const agent = {
   'agent-resolved': {
     call: resolveArtifactAgent,
     inputs: [null, 'codex'].flatMap((designAgent) => statuses.flatMap((sessionStatus) => both.flatMap((spawning) => both.map((hydrated): Parameters<typeof resolveArtifactAgent> => [{ designAgent, taskAgent: 'claude', sessionStatus, spawning, hydrated }])))),
-  },
-  'designer-state': {
-    call: designerStateOf,
-    inputs: [null, session('own'), design('drawer'), design('drawer', { status: 'suspended' })].flatMap((of) => ([undefined, 'thinking', 'idle', 'permission'] as const).flatMap((activity) => both.flatMap((messageOnItsWay) => both.map((waitsOnPerson): Parameters<typeof designerStateOf> => [{ session: of, activity, messageOnItsWay, waitsOnPerson }])))),
   },
   'tool-read': {
     call: (stored: string | null) => {

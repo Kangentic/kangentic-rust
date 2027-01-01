@@ -13,6 +13,7 @@ use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_utils_board::browser::browser_navigation_registry::BrowserNavigationTarget;
 
 use crate::app::{ArtifactsApp, use_artifacts_app};
+use crate::artifacts::view::designer_sign::DesignerEdge;
 use crate::guest::{Guest, GuestEvent, GuestPage};
 use crate::messages::{EnsureJar, MarkLiveLinkGuest};
 use crate::page_state::escape_owned_elsewhere;
@@ -147,6 +148,8 @@ pub fn LiveLinkPage(
     /// Told whether the person moved the page from where it opened.
     onleave: EventHandler<bool>,
     onclosed: OnLivePageClosed,
+    /// Whether the Designer works. This page covers the canvas and the edge on it, so it draws one of its own.
+    designer_sign: Option<bool>,
 ) -> Element {
     let app = use_artifacts_app();
     let container = use_element_ref();
@@ -321,6 +324,9 @@ pub fn LiveLinkPage(
                 {drawn}
                 if !loaded() {
                     CenteredSpinner { test_id: "artifact-live-link-loading", class: "absolute inset-0 bg-surface" }
+                }
+                if let Some(working) = designer_sign {
+                    DesignerEdge { working }
                 }
             }
         }

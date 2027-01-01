@@ -224,6 +224,7 @@ impl<P: Page> Viewer<P> {
             ("--viewer-dot", "dot"),
             ("--viewer-muted", "muted"),
             ("--viewer-border", "border"),
+            ("--viewer-working", "accent"),
         ] {
             if let Some(color) = self.color(colors.get(key)) {
                 self.page.set_style(&self.root, property, color);

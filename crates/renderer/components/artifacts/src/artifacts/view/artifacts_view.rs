@@ -22,12 +22,14 @@ use super::agent::artifact_agent::use_artifact_agent;
 use super::agent::artifact_agent_drawer::ArtifactAgentDrawer;
 use super::artifact_detail::ArtifactDetail;
 use super::artifacts_view_model::{Building, link_name};
+use super::designer_sign::DesignerEdge;
 use super::floating_pill::FloatingRow;
 use super::links::link_opening_view::{LinkCopy, LinkOpeningView};
 use super::overview::artifacts_intro_card::ArtifactsIntroCard;
 use super::overview::artifacts_overview::ArtifactsOverview;
 use super::overview::canvas_dots::CANVAS_DOTS;
 use crate::app::use_artifacts_app;
+use crate::artifacts::artifact_agent_state::{DesignerState, use_designer_state};
 use crate::messages::WarmAgent;
 
 /// The view slides over the terminal, or away from it.
@@ -288,6 +290,10 @@ pub fn ArtifactsView(
     let agent_button = rsx! {
         AgentBackButton { task_id: task.id.clone(), onshowagent }
     };
+    let designer_working =
+        use_designer_state(Some(&project_id), &task.id) == Some(DesignerState::Working);
+    // Only a view on the screen draws it. So one that is shown again has it at once, and a hidden one moves nothing.
+    let designer_sign = showing.then_some(designer_working);
     let motion_class = motion.map_or("", ArtifactsViewMotion::class);
     let task_id = task.id.clone();
     let shown = if let Some((url, copy)) = opening_link {
@@ -307,6 +313,7 @@ pub fn ArtifactsView(
                     copy: copy.clone(),
                     onback,
                     agent_button: agent_button.clone(),
+                    designer_sign,
                 }
             }
         }
@@ -350,21 +357,28 @@ pub fn ArtifactsView(
                     agent: artifact_agent.clone(),
                     agent_button: agent_button.clone(),
                     onshowagent,
+                    designer_working,
                 }
             }
         }
     } else {
         rsx! {
-            ArtifactsOverview {
-                task,
-                project_id: project_id.clone(),
-                showing,
-                owns_keys,
-                artifacts,
-                failed: entry.is_some_and(|entry| entry.failed),
-                onopen: move |artifact_id: String| select.call(Some(artifact_id)),
+            div { class: "relative flex min-h-0 flex-1 flex-col",
+                ArtifactsOverview {
+                    task,
+                    project_id: project_id.clone(),
+                    showing,
+                    owns_keys,
+                    artifacts,
+                    failed: entry.is_some_and(|entry| entry.failed),
+                    onopen: move |artifact_id: String| select.call(Some(artifact_id)),
+                    designer_sign,
+                }
+                if let Some(working) = designer_sign {
+                    DesignerEdge { working }
+                }
+                FloatingRow { left: rsx! {}, right: agent_button }
             }
-            FloatingRow { left: rsx! {}, right: agent_button }
         }
     };
     let mounted = root.clone();

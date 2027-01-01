@@ -47,6 +47,7 @@ use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+mod board;
 pub mod drawn;
 
 /// Runs work that nobody waits for.
@@ -823,6 +824,7 @@ impl FakeApp {
     /// Gives the app to what is drawn in the component that calls it.
     pub fn provide(&self) {
         use_artifacts_app_provider(|| self.app.clone());
+        board::provide(self);
         dioxus::prelude::use_context_provider(|| Shortcuts {
             config: self.app.configs.store().clone(),
             rebind: Rc::default(),

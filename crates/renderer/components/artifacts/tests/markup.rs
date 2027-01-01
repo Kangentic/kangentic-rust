@@ -58,8 +58,18 @@ fn without_mascot_address(piece: String) -> String {
 
 #[test]
 fn a_component_draws_what_the_original_draws() {
+    check("markup");
+}
+
+/// With the sign of a Designer that works, and without one.
+#[test]
+fn a_view_draws_what_the_original_draws() {
+    check("newer/view-markup");
+}
+
+fn check(recording: &str) {
     let mut different = 0;
-    for case in load(env!("CARGO_MANIFEST_DIR"), "markup") {
+    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         let drawing = case.argument(0);
         let mut page = VirtualDom::new_with_props(Shows, ShowsProps { drawing });
         page.rebuild_in_place();

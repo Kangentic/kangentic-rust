@@ -57,7 +57,9 @@ fn Small(with: Value) -> Element {
         "button" => {
             let designer_state = with["designerState"].as_str().map(|state| match state {
                 "working" => DesignerState::Working,
-                _ => DesignerState::Waiting,
+                "asking" => DesignerState::Asking,
+                "waiting" => DesignerState::Waiting,
+                other => unreachable!("{other}"),
             });
             rsx! {
                 ArtifactsHeaderButton { open, designer_state, ontoggle: toggled }
@@ -268,6 +270,11 @@ pub const BODY: Shown = Shown {
 #[test]
 fn the_small_parts_are_those_of_the_original() {
     super::play::check_drawn("body-parts", PARTS);
+}
+
+#[test]
+fn the_button_tells_of_the_designer_while_the_view_is_closed() {
+    super::play::check_drawn("newer/artifacts-button", PARTS);
 }
 
 #[test]

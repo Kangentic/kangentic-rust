@@ -18,6 +18,7 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::page::{self, Frame};
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::CIRCLE_ALERT;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
@@ -102,6 +103,7 @@ fn theme_colors() -> ViewerThemeColors {
         dot: edge.clone(),
         muted: Some(color("--color-fg-muted")),
         border: Some(edge),
+        accent: Some(color("--color-accent")),
     }
 }
 
@@ -731,6 +733,8 @@ pub fn ArtifactViewerFrame(
     theme_name: String,
     /// Draws the Original beside the version.
     beside_original: bool,
+    /// The dots of the canvas say so.
+    designer_working: bool,
     insets: ViewerInsets,
     /// Where the canvas opens.
     initial_view: Option<ViewerViewState>,
@@ -811,6 +815,7 @@ pub fn ArtifactViewerFrame(
                         set_parameter(&mut url, "dot", &colors.dot);
                         set_parameter(&mut url, "muted", &colors.muted.unwrap_or_default());
                         set_parameter(&mut url, "border", &colors.border.unwrap_or_default());
+                        set_parameter(&mut url, "accent", &colors.accent.unwrap_or_default());
                         viewer_url.set(Some(url.into()));
                         return;
                     }
@@ -900,6 +905,21 @@ pub fn ArtifactViewerFrame(
     use_told(&viewer, load, "setTool", script_value(&tool));
     use_told(&viewer, load, "setToolKeys", script_value(&tool_keys));
     use_told(&viewer, load, "setViewOnly", script_value(&view_only));
+    // Also when Animations is turned on or off, which the page cannot see for itself.
+    let animations_enabled =
+        use_store(app.configs.store(), |state| state.config.animations_enabled);
+    use_effect_on((load, designer_working, animations_enabled), {
+        let viewer = Rc::clone(&viewer);
+        move |(load, designer_working, _)| {
+            if *load != 0 {
+                let given = [
+                    script_value(designer_working),
+                    script_value(&motion_reduced()),
+                ];
+                viewer.tell("setDesignerWorking", &given);
+            }
+        }
+    });
     let pictured_version = use_hook(|| Rc::new(RefCell::new(None::<ViewerVersionRef>)));
     use_effect_on((load, picture, version.clone()), {
         let viewer = Rc::clone(&viewer);
@@ -1000,6 +1020,7 @@ pub fn ArtifactViewerFrame(
                     leave_tip: t!("Back to the saved copy"),
                     onleave,
                     onclosed: onlivelinkclosed,
+                    designer_sign: Some(designer_working),
                 }
             }
             if let Some(failure) = failure() {

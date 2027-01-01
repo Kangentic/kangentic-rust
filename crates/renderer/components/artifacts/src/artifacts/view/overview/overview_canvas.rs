@@ -27,6 +27,7 @@ use super::overview_layout::{
 use super::zoom_control::ZoomControl;
 use crate::app::use_artifacts_app;
 use crate::artifacts::view::agent::artifact_tool_choice::artifact_zoom_key;
+use crate::artifacts::view::designer_sign::DesignerDots;
 use crate::page_state::{is_key_taken, motion_reduced};
 
 #[wasm_bindgen]
@@ -422,6 +423,8 @@ fn hear<Kind: JsCast>(
 pub fn OverviewCanvas(
     /// The zoom keys are for this one.
     owns_keys: bool,
+    /// Whether the Designer works. `None` while the view is hidden, where no sign is drawn.
+    designer_sign: Option<bool>,
     children: Element,
 ) -> Element {
     let app = use_artifacts_app();
@@ -560,7 +563,7 @@ pub fn OverviewCanvas(
         div { onmounted: move |event| frame.keep(&event), class: "relative min-h-0 flex-1",
             div {
                 onmounted: move |event| surface.keep(&event),
-                class: "absolute inset-0 select-none overflow-clip bg-surface data-[panning]:cursor-grabbing",
+                class: "absolute inset-0 isolate select-none overflow-clip bg-surface data-[panning]:cursor-grabbing",
                 style: CANVAS_DOTS,
                 "data-testid": "artifacts-overview-canvas",
                 "data-fitted": fitted.to_string(),
@@ -569,6 +572,9 @@ pub fn OverviewCanvas(
                     onmounted: move |event| layer.keep(&event),
                     class: "absolute left-0 top-0 grid origin-top-left auto-rows-fr gap-3",
                     {children}
+                }
+                if let Some(working) = designer_sign {
+                    DesignerDots { working }
                 }
             }
             div { class: "pointer-events-none absolute bottom-3 right-3 z-20",

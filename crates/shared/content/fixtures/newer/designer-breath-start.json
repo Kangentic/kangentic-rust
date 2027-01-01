@@ -1,0 +1,11 @@
+{
+  "commit": "62d359c8251e471f0461117af797f0c1d86ee4a0",
+  "sources": ["src/shared/artifacts/designer-sign.ts"],
+  "cases": [
+    {"input":[1],"output":-1},
+    {"input":[4999.9],"output":-4999.9},
+    {"input":[5001],"output":-1},
+    {"input":[1798000001234.5],"output":-1234.5},
+    {"input":[1798000003734.5],"output":-3734.5}
+  ]
+}

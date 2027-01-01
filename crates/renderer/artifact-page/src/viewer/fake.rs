@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use kangentic_port_fixtures::load;
+use kangentic_shared_content::artifacts::designer_sign::designer_breath_start;
 use kangentic_shared_content::artifacts::view_zoom::WheelTurn;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use serde_json::{Value, json};
@@ -23,6 +24,9 @@ const BODY: Node = 1;
 const CANVAS: Node = 2;
 const PDF: Node = 3;
 const LAYER: Node = 4;
+const DESIGNER_DOTS: Node = 5;
+/// `performance.timeOrigin`.
+const TIME_ORIGIN: f64 = 1_798_000_001_234.5;
 
 #[derive(Default)]
 struct Element {
@@ -300,6 +304,7 @@ impl FakePage {
             ("div", Some(BODY), Some("canvas")),
             ("iframe", Some(BODY), Some("document")),
             ("div", Some(CANVAS), Some("layer")),
+            ("div", Some(CANVAS), Some("designer-dots")),
         ] {
             let node = page.create(tag);
             if let Some(parent) = parent {
@@ -310,6 +315,7 @@ impl FakePage {
             }
         }
         page.set_attribute(&PDF, "hidden", "");
+        page.move_before(&CANVAS, &DESIGNER_DOTS, Some(&LAYER));
         page
     }
 
@@ -332,6 +338,7 @@ impl Page for FakePage {
             Part::Body => BODY,
             Part::Canvas => CANVAS,
             Part::Layer => LAYER,
+            Part::DesignerDots => DESIGNER_DOTS,
             Part::Document => PDF,
         }
     }
@@ -556,6 +563,12 @@ impl Page for FakePage {
 
     fn prefers_reduced_motion(&self) -> bool {
         self.browser().reduced_motion
+    }
+
+    fn anchor_breath(&self, node: &Node) {
+        let breathes = self.attribute(node, "data-breathes").is_some();
+        let start = breathes.then(|| designer_breath_start(TIME_ORIGIN));
+        self.write(json!(["breath", start]));
     }
 
     fn supports_color(&self, text: &str) -> bool {

@@ -11,6 +11,7 @@
 mod boards;
 #[cfg(target_arch = "wasm32")]
 mod browser;
+mod designer;
 #[cfg(test)]
 mod fake;
 mod input;
@@ -109,6 +110,7 @@ pub struct Viewer<P: Page> {
     body: P::Node,
     canvas: P::Node,
     layer: P::Node,
+    designer_dots: P::Node,
     document: P::Node,
 
     base_url: Option<String>,
@@ -120,6 +122,8 @@ pub struct Viewer<P: Page> {
     still_board: Option<Rc<MountedBoard<P::Node>>>,
     /// A PDF is on screen, in place of the canvas.
     page_showing: bool,
+    /// The app has said since this page loaded whether the Designer works.
+    heard_designer: bool,
 
     // Where the canvas stands.
     view: ViewerViewState,
@@ -208,13 +212,14 @@ impl<P: Page> Viewer<P> {
             .map(|token| page.resolve(&format!("../a/{token}/")));
         let color = |name: &str| Loose::from(page.query(name));
         let theme = color("theme");
-        let colors =
-            ["background", "dot", "muted", "border"].map(|name| (name.to_owned(), color(name)));
+        let colors = ["background", "dot", "muted", "border", "accent"]
+            .map(|name| (name.to_owned(), color(name)));
         let mut viewer = Self {
             root: page.part(Part::Root),
             body: page.part(Part::Body),
             canvas: page.part(Part::Canvas),
             layer: page.part(Part::Layer),
+            designer_dots: page.part(Part::DesignerDots),
             document: page.part(Part::Document),
             base_url,
             token,
@@ -223,6 +228,7 @@ impl<P: Page> Viewer<P> {
             still: Still::default(),
             still_board: None,
             page_showing: false,
+            heard_designer: false,
             view: view_at(0.0, 0.0, 1.0),
             glide: None,
             reduce_motion: page.prefers_reduced_motion(),
@@ -334,6 +340,7 @@ impl<P: Page> Viewer<P> {
                 self.view_only = first.is_true();
                 self.update_marking();
             }
+            Command::SetDesignerWorking => self.set_designer_working(first, second),
             Command::ShowPicture => self.show_picture(first),
             Command::SetMarks => {
                 self.marks = requests::take_marks(first);
@@ -372,6 +379,7 @@ impl<P: Page> Viewer<P> {
             Timer::Digests(generation) => self.finish_show(generation),
             Timer::StillHeight => self.report_still(true),
             Timer::SilentBoards => self.ask_once_more(),
+            Timer::DesignerFade => self.designer_faded_out(),
         }
     }
 }

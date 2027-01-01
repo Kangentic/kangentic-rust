@@ -8,6 +8,7 @@
 
 mod actions;
 mod agent;
+mod designer_sign;
 mod first_steps;
 mod logic;
 mod markup;

@@ -24,7 +24,7 @@ const DEFAULTS = {
   isMaximized: false,
 };
 const says = (...line: unknown[]) => () => write(...line);
-const header = playDrawn({
+export const header = playDrawn({
   view: ({ task: of, host = {}, describes, hasWorkflow, isTiled, canPopOut, ...given }: Shows) => (
     <TaskDetailHostProvider value={{ ...HOST, ...host } as unknown as TaskDetailHostValue}>
       <TaskDetailHeader
@@ -214,7 +214,11 @@ const menuScenes: Step[][] = [
 
 /** The bar is gone at the end, and so is its find bar. */
 const inputs = (scenes: Step[][]) => scenes.map((played): [Step[]] => [[...played, ['noFind']]]);
+/** Since 0.74.0 the button of an open view has no badge of the Designer: `../newer` records these. */
+const hasOpenView = (played: Step[]) => played.some(([name, props]) => name === 'show' && (props as Shows).artifactsOpen === true && (props as Shows).artifactsProjectId === 'p1');
+const hasNone = (played: Step[]) => !hasOpenView(played);
+export const openViews = inputs([...barScenes, ...menuScenes].filter(hasOpenView));
 export default {
-  'task-detail-header': { call: header, inputs: inputs(barScenes) },
-  'task-detail-menu': { call: header, inputs: inputs(menuScenes) },
+  'task-detail-header': { call: header, inputs: inputs(barScenes.filter(hasNone)) },
+  'task-detail-menu': { call: header, inputs: inputs(menuScenes.filter(hasNone)) },
 };

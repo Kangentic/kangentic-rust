@@ -109,6 +109,8 @@ pub struct ChangesSplit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DesignerState {
     Working,
+    /// It stopped at something only a person can answer.
+    Asking,
     Waiting,
 }
 

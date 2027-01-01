@@ -7,6 +7,7 @@ pub mod artifact_toolbar;
 pub mod artifact_viewer_frame;
 pub mod artifacts_view;
 pub mod artifacts_view_model;
+pub mod designer_sign;
 pub mod floating_pill;
 pub mod floating_pill_classes;
 pub mod links;

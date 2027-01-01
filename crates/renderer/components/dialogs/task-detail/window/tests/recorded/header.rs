@@ -81,6 +81,7 @@ fn Header(with: Value) -> Element {
                 is_queued: is("isQueued"),
                 is_thinking: is("isThinking"),
                 is_idle: is("isIdle"),
+                turn_ended: is("turnEnded"),
                 is_archived: is("isArchived"),
                 is_isolated: is("isIsolated"),
                 toggling: is("toggling"),
@@ -171,4 +172,14 @@ fn the_bar_of_a_window_is_the_one_of_the_original() {
 #[test]
 fn the_menu_of_a_window_does_what_the_one_of_the_original_does() {
     super::play::check_drawn("task-detail-menu", HEADER);
+}
+
+#[test]
+fn an_open_view_takes_the_designers_badge_from_its_button() {
+    super::play::check_drawn("newer/open-artifacts", HEADER);
+}
+
+#[test]
+fn the_pause_mark_is_gray_while_only_the_designer_is_busy() {
+    super::play::check_drawn("newer/pause-mark", HEADER);
 }

@@ -39,6 +39,7 @@ use super::use_artifact_stills::{ArtifactStillRequest, use_artifact_stills};
 use crate::app::{ArtifactsApp, use_artifacts_app, use_life};
 use crate::artifacts::use_artifact_account_names::use_artifact_account_names;
 use crate::artifacts::view::artifacts_view_model::pair_links_with_local_copies;
+use crate::artifacts::view::designer_sign::DesignerDots;
 use crate::artifacts::view::links::open_artifact_link::open_artifact_link;
 use crate::artifacts::view::links::open_in_default_browser::open_in_default_browser;
 use crate::artifacts::view::notes::file_to_base64::file_to_base64;
@@ -309,6 +310,8 @@ pub fn ArtifactsOverview(
     artifacts: Option<Vec<LocalArtifact>>,
     failed: bool,
     onopen: EventHandler<String>,
+    /// Whether the Designer works. `None` while the view is hidden, where no sign is drawn.
+    designer_sign: Option<bool>,
 ) -> Element {
     let app = use_artifacts_app();
     let is_mac = use_outside().is_mac();
@@ -484,6 +487,10 @@ pub fn ArtifactsOverview(
             "flex w-full flex-col items-center gap-3 rounded-lg border border-dashed px-5 py-6 transition-colors border-edge-input"
         };
         return rsx! {
+            // Over the dots of the whole view, and beside what scrolls, so they stay with them.
+            if let Some(working) = designer_sign {
+                DesignerDots { working }
+            }
             div {
                 onmounted: move |event| root.keep(&event),
                 class: "flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-6",
@@ -710,7 +717,7 @@ pub fn ArtifactsOverview(
             div { class: "px-3 pt-3 empty:hidden",
                 ImportProgress { project_id: project_id.clone(), task_id: task_id.clone(), class: "max-w-md" }
             }
-            OverviewCanvas { owns_keys: showing && owns_keys,
+            OverviewCanvas { owns_keys: showing && owns_keys, designer_sign,
                 button {
                     r#type: "button",
                     onclick: on_new_canvas,

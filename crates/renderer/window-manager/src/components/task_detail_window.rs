@@ -760,6 +760,7 @@ pub fn TaskDetailWindow(
                 is_queued: session_state.is_queued,
                 is_thinking: session_state.is_thinking,
                 is_idle: session_state.is_idle,
+                turn_ended: session_state.turn_ended,
                 is_archived,
                 is_isolated,
                 toggling: actions.toggling(),
