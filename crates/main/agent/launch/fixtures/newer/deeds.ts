@@ -22,6 +22,8 @@ export const move: ApprovalDeed = {
   question: 'This moves task #12 "Login fails" from the project "kangentic" to the project "mobile".\nDo you want to move it?',
 };
 const group: ApprovalDeed = { verb: 'delete', subject: 'g', key: 'g', names: [{ kind: 'group', name: 'Work' }], question: 'This deletes the group "Work".\nDo you want to delete it?' };
+/** No tool asks about a folder alone. The judge takes one all the same. */
+const folder: ApprovalDeed = { verb: 'delete', subject: 'f', key: 'f', names: [{ kind: 'folder', path: '/home/dev/old' }], question: 'This deletes the folder /home/dev/old.\nDo you want to delete it?' };
 const odd = board('A+B (new). *x* `y`  \u201Cz\u201D\u00C4 50%?');
 const folders = ['C:\\Users\\dev\\app', '/home/dev/app.v2', 'C:\\Dev\\My  App'];
 
@@ -67,6 +69,9 @@ const judged: Judged[] = [
   [[picks('Yes', 'Push the branch too?', bug.question)], bug],
   [[picks('Yes', project.question)], bug],
   [[picks('Yes', bug.question)], project],
+  ...[folder.question, 'Delete /home/dev/old?', 'I delete /home/dev/old now. Delete the folder?', 'I delete /home/dev/old now. Delete the board?'].flatMap((shown) => yesTo(shown, folder)),
+  [[picks('yes, delete the folder', 'Delete /home/dev/old?')], folder],
+  [[picks('yes, delete the board', 'Delete /home/dev/old?')], folder],
 ];
 
 export default {

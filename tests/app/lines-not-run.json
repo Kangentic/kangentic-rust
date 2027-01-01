@@ -591,7 +591,7 @@
     "file": "crates/main/agent/no-agents/src/no_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
-    "most": 389,
+    "most": 396,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
@@ -605,7 +605,7 @@
     "file": "crates/main/agent/no-agents/src/no_workflow_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
-    "most": 303,
+    "most": 309,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
@@ -6650,6 +6650,27 @@
     "reason": "The arm for a drag of the view that began on a board with Select on. The original has it too. With Select on, a press on a board that is not live starts a box, and a press on a live one's own page starts no drag."
   },
   {
+    "file": "crates/main/agent/core/src/project_context/services.rs",
+    "function": "AppTaskServices::running_work",
+    "kind": "container",
+    "most": 12,
+    "reason": "Only a core with agents has it. a_started_task_goes_to_another_project_after_the_owners_yes_and_leaves_no_agent in crates/port-tools/running-agent reads in the question that a live agent and an uncommitted file would be lost."
+  },
+  {
+    "file": "crates/main/agent/core/src/project_context/services.rs",
+    "function": "AppTaskServices::is_live_or_starting",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only a core with agents has it. a_started_task_goes_to_another_project_after_the_owners_yes_and_leaves_no_agent in crates/port-tools/running-agent is asked because an agent runs."
+  },
+  {
+    "file": "crates/main/agent/core/src/project_context/landed.rs",
+    "function": "AppApprovals::resolve_deed",
+    "kind": "container",
+    "most": 8,
+    "reason": "Only a core with agents has it. a_started_task_goes_to_another_project_after_the_owners_yes_and_leaves_no_agent in crates/port-tools/running-agent is refused before the yes and goes through after it."
+  },
+  {
     "file": "crates/main/core/src/agent/no_task_agents.rs",
     "function": "GuideForTools::save",
     "kind": "cannot-happen",
@@ -7236,6 +7257,13 @@
     "kind": "container",
     "most": 22,
     "reason": "It looks at the queue again after a board's file was applied. Only an agent that waits shows it, and agents start in the container: the end to end file column_agent_limit.rs takes a limit out of the file."
+  },
+  {
+    "file": "crates/main/core/src/ipc/session_messages.rs",
+    "function": "session_parts",
+    "kind": "container",
+    "most": 104,
+    "reason": "Only a core with agents makes these parts. a_terminal_that_gets_another_size_tells_every_window_and_its_agent_draws_again in crates/port-tools/running-agent sends their messages."
   },
   {
     "file": "crates/main/core/src/ipc/session_messages.rs",
