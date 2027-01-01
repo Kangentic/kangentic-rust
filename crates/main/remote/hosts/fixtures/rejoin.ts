@@ -87,6 +87,9 @@ const adoptions = (project: string, cwd: string): Array<[string, SessionRecord, 
     [project, of(), { removed: true }],
     [project, of({ cwd: `${project}-copy` }), {}],
     [project, of(), { fails: 'the link dropped' }],
+    [project, of({ command: 'claude -- "see a1b2c3d4"', prompt: 'Look at e5f6a7b8 too.' }), {}],
+    [project, of({ command: '', prompt: 'Look at e5f6a7b8.' }), {}],
+    [project, of({ command: '', prompt: '' }), {}],
   ];
 };
 
@@ -103,6 +106,10 @@ export const rejoin = {
       [[], {}, {}],
     ],
   },
+};
+
+/** Recorded in `newer/`, because 0.74.0 does not tell what an agent was opened with. */
+export const adopters = {
   'record-adopter-linux': { call: runAdopt, inputs: adoptions('/data/shell', '/data/shell/.kangentic/worktrees/1'), platform: 'linux' },
   'record-adopter-win32': { call: runAdopt, inputs: adoptions('C:\\data\\shell', 'C:\\data\\shell\\.kangentic\\worktrees\\1'), platform: 'win32' },
 };

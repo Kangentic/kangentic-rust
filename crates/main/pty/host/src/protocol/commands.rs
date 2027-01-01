@@ -68,12 +68,18 @@ pub enum HostCommand {
     Write {
         pty_id: u64,
         data: String,
+        /// The ids in `data` that are not the agent's own. Its terminal prints them too.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        quoted_session_ids: Vec<String>,
     },
     /// Written in pieces, after what already waits.
     EnqueueWrite {
         pty_id: u64,
         data: String,
         origin: WriteOrigin,
+        /// The ids in `data` that are not the agent's own. Its terminal prints them too.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        quoted_session_ids: Vec<String>,
     },
     /// What somebody types from here on is dropped.
     SealUserInput {

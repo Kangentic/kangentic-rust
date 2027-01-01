@@ -268,6 +268,8 @@ impl SessionManager {
         if !self.telemetry.has_agent_session_id(session_id) {
             let options = RawScrollbackOptions {
                 timeout: Some(SUSPEND_SCROLLBACK_SCAN_TIMEOUT),
+                // The output before it holds the id of the task's earlier agent.
+                own_output_only: true,
                 ..RawScrollbackOptions::default()
             };
             let output = self.parts.host.raw_output(session_id, options).await;
@@ -275,8 +277,13 @@ impl SessionManager {
                 .agent
                 .as_deref()
                 .map(|agent| agent as &dyn AgentParser);
-            self.session_ids
-                .scan_scrollback(session_id, agent, &output.unwrap_or_default());
+            let quoted_session_ids = session.quoted_session_ids.borrow().clone();
+            self.session_ids.scan_scrollback(
+                session_id,
+                agent,
+                &output.unwrap_or_default(),
+                &quoted_session_ids,
+            );
         }
         self.session_changed(&session);
         self.queue.remove(session_id);

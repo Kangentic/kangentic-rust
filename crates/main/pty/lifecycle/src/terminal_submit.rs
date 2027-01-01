@@ -223,6 +223,7 @@ pub trait PasteEngine {
         &'a self,
         session_id: &'a str,
         text: &'a str,
+        origin: TypedOrigin,
         options: Self::SubmitOptions,
     ) -> LocalBoxFuture<'a, Result<(), Self::Error>>;
 
@@ -263,7 +264,7 @@ impl<Engine: PasteEngine> TerminalSubmit<Engine> {
         self.note_typed(session_id, &[text], origin);
         let pasted = self
             .paste_engine
-            .paste_and_submit(session_id, text, options)
+            .paste_and_submit(session_id, text, origin, options)
             .await;
         if pasted.is_err() {
             self.note_not_delivered(session_id, &[text], origin);

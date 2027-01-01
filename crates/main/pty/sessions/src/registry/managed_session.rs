@@ -156,6 +156,11 @@ pub struct ManagedSession {
     pub design_agent_turn_started_at: RefCell<Option<String>>,
     pub design_agent_last_turn_ms: Cell<Option<Number>>,
     pub agent_session_id: RefCell<Option<String>>,
+    /// What of the texts Kangentic sent could be read as a session id: its command's, then each message's while its id is
+    /// unknown. None of it is taken from its output, which shows those texts again.
+    pub quoted_session_ids: RefCell<Vec<String>>,
+    /// Those of them the host has not been told of. The next write has them with it.
+    pub unposted_quoted_session_ids: RefCell<Vec<String>>,
     /// The account the session runs as, which a sign-in in its home can change.
     pub account_id: RefCell<Option<String>>,
     /// The size its terminal last had, a phone's aside.
@@ -304,6 +309,8 @@ impl ManagedSession {
             design_agent_turn_started_at: RefCell::default(),
             design_agent_last_turn_ms: Cell::default(),
             agent_session_id: RefCell::default(),
+            quoted_session_ids: RefCell::default(),
+            unposted_quoted_session_ids: RefCell::default(),
             account_id: RefCell::default(),
             last_pty_grid: Cell::default(),
             launch_failure_noted: Cell::default(),
@@ -474,6 +481,7 @@ impl From<NewSession> for ManagedSession {
             has_user_input: Cell::new(running.has_user_input),
             design_agent_last_turn_ms: Cell::new(running.design_agent_last_turn_ms),
             agent_session_id: RefCell::new(running.agent_session_id),
+            quoted_session_ids: RefCell::new(running.quoted_session_ids),
             account_id: RefCell::new(running.account_id),
             last_pty_grid: Cell::new(Some(running.last_pty_grid)),
             ..row

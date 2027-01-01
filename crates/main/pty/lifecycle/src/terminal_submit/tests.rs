@@ -85,6 +85,8 @@ struct Session {
     script: Script,
     signal: CancellationToken,
     written: RefCell<Vec<String>>,
+    /// Whose texts the paste engine was asked to send.
+    pasted_for: RefCell<Vec<TypedOrigin>>,
     is_blocked: Cell<bool>,
     /// By the order they came in.
     listeners: Rc<RefCell<BTreeMap<usize, EventListener>>>,
@@ -280,8 +282,10 @@ impl PasteEngine for Engine {
         &'a self,
         session_id: &'a str,
         text: &'a str,
+        origin: TypedOrigin,
         options: Value,
     ) -> LocalBoxFuture<'a, Result<(), Caught>> {
+        self.0.pasted_for.borrow_mut().push(origin);
         self.0.log(format_args!(
             "paste and submit {session_id} {text} {options}"
         ));
@@ -320,6 +324,7 @@ where
         script,
         signal: CancellationToken::new(),
         written: RefCell::default(),
+        pasted_for: RefCell::default(),
         is_blocked: Cell::default(),
         listeners: Rc::default(),
         listeners_so_far: Cell::default(),
@@ -452,17 +457,23 @@ fn a_message_is_pasted_as_in_the_original() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "submit-content") {
         let text: String = case.argument(0);
         let origin = case.argument::<Option<TypedOrigin>>(1).unwrap_or_default();
-        let story = played(case.argument(2), |submit, _| async move {
-            let options = json!({ "bracketed": true, "source": "test" });
-            submit
-                .submit_content(SESSION, &text, origin, options)
-                .await?;
-            let packets = ["one".to_owned(), text];
-            submit
-                .paste_content(SESSION, &packets, json!({ "source": "test" }))
-                .await?;
-            Ok(Value::Null)
+        let mut played_session = None;
+        let story = played(case.argument(2), |submit, session| {
+            played_session = Some(session);
+            async move {
+                let options = json!({ "bracketed": true, "source": "test" });
+                submit
+                    .submit_content(SESSION, &text, origin, options)
+                    .await?;
+                let packets = ["one".to_owned(), text];
+                submit
+                    .paste_content(SESSION, &packets, json!({ "source": "test" }))
+                    .await?;
+                Ok(Value::Null)
+            }
         });
         case.assert_returns(&story);
+        // The engine has to know whose text it is: an id in a person's command can become the agent's own.
+        assert_eq!(played_session.unwrap().pasted_for.take(), [origin]);
     }
 }

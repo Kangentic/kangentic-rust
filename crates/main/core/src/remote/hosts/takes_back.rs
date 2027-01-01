@@ -75,6 +75,7 @@ impl RecordAdopterHost for TakesBack {
                     reported_by_agent: None,
                 }),
                 occupancy_so_far: adoption.occupancy_so_far.map(|percent| percent.get()),
+                opening_text: Some(adoption.opening_text),
             });
             tokio::task::spawn_local(async move {
                 let taken = taking.await;
@@ -136,6 +137,7 @@ mod tests {
             },
             model_so_far: None,
             occupancy_so_far: None,
+            opening_text: String::new(),
         };
         let taken = without_sessions().adopt_remote_session(adoption).await;
         assert_eq!(taken.unwrap_err().message(), "The app is closing.");

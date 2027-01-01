@@ -218,10 +218,10 @@ fn adoptions_are_the_originals(fixture: &str, platform: Platform) {
 
 #[test]
 fn a_record_is_taken_back_as_before_on_linux() {
-    adoptions_are_the_originals("record-adopter-linux", Platform::Linux);
+    adoptions_are_the_originals("newer/record-adopter-linux", Platform::Linux);
 }
 
 #[test]
 fn a_record_is_taken_back_as_before_on_windows() {
-    adoptions_are_the_originals("record-adopter-win32", Platform::Windows);
+    adoptions_are_the_originals("newer/record-adopter-win32", Platform::Windows);
 }

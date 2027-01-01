@@ -84,6 +84,44 @@ fn a_session_that_gets_a_ready_shell_is_told_all_that_the_host_said_of_it() {
     });
 }
 
+/// The host opened the shell before it could know of the command. Without the ids it takes one that the prompt names for
+/// the agent's own, as soon as the line is typed.
+#[test]
+fn the_host_hears_of_the_ids_in_the_command_before_the_line_is_typed() {
+    const QUOTED: &str = "019d60ac-b67c-7a22-bcbb-af55c8295c38";
+    on_first_story(async |player, story| {
+        let manager = &player.manager;
+        let naming = |command: &str| {
+            let mut start = player.start_input(story.steps[0].get(1));
+            start.input.command = command.to_owned();
+            start
+        };
+        manager.open_ready_shell(naming("claude")).await.unwrap();
+        rest().await;
+        entries(player);
+
+        manager
+            .spawn(naming(&format!("claude 'see {QUOTED}'")))
+            .await
+            .unwrap();
+        player.take(&story.steps[2]).await;
+        let after = entries(player);
+        assert_eq!(asked_for_shells(&after), 0, "the shell was there");
+        let writes: Vec<&Value> = after
+            .iter()
+            .filter(|entry| entry[0] == "post")
+            .map(|entry| &entry[1])
+            .filter(|command| command["type"] == "write" || command["type"] == "enqueueWrite")
+            .collect();
+        let told = json!({
+            "type": "enqueueWrite", "ptyId": 1, "data": "", "origin": "system", "quotedSessionIds": [QUOTED],
+        });
+        assert_eq!(writes.len(), 2, "{writes:?}");
+        assert_eq!(*writes[0], told);
+        assert_eq!(writes[1]["type"], "write");
+    });
+}
+
 #[test]
 fn the_end_of_the_app_takes_a_ready_shell_with_it() {
     the_app_ends_with_a_shell(false);

@@ -14,7 +14,7 @@ use kangentic_pty_host::protocol::HostCommand;
 use kangentic_pty_host::request_errors::HostRequestError;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::launch_reports::FailureReports;
-use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::{SpawnError, SpawnFlow};
+use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::{RejoinSpawn, SpawnError, SpawnFlow};
 use kangentic_pty_lifecycle::pty_handle::PtyHandle;
 use kangentic_pty_lifecycle::remote_sessions::RemoteSessions;
 use kangentic_pty_lifecycle::session_host::{PtyExit, SpawnSessions};
@@ -98,6 +98,8 @@ pub struct RemoteAdoption {
     pub run_so_far: Option<RunSoFar>,
     pub model_so_far: Option<SessionUsageModel>,
     pub occupancy_so_far: Option<f64>,
+    /// The command and prompt the agent was started with. An id in them is not its own.
+    pub opening_text: Option<String>,
 }
 
 /// Why there is no session.
@@ -743,7 +745,11 @@ impl SessionManager {
         start.input.resuming = Some(true);
         start.input.seed_idle = Some(true);
         let agent = start.agent.clone();
-        let session = match self.do_spawn(start, Some(pty.clone())).await {
+        let rejoin = RejoinSpawn {
+            pty: pty.clone(),
+            opening_text: adoption.opening_text,
+        };
+        let session = match self.do_spawn(start, Some(rejoin)).await {
             Ok(session) => session,
             Err(error) => {
                 self.parts.host.forget_remote_pty(PtyHandle::pty_id(&*pty));
@@ -794,7 +800,7 @@ impl SessionManager {
     async fn do_spawn(
         self: &Rc<Self>,
         mut start: StartInput,
-        rejoin: Option<Rc<dyn PtyHandle>>,
+        rejoin: Option<RejoinSpawn>,
     ) -> Result<Session, StartError> {
         let id = start.input.id.clone();
         let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -812,9 +818,10 @@ impl SessionManager {
             .borrow_mut()
             .insert(id.clone(), spawn.clone());
 
-        let started = self.perform_tracked_spawn(&start, rejoin.clone()).await;
+        let is_rejoin = rejoin.is_some();
+        let started = self.perform_tracked_spawn(&start, rejoin).await;
         match &started {
-            Ok(session) => self.follow_up_start(session, &start, rejoin.is_some()),
+            Ok(session) => self.follow_up_start(session, &start, is_rejoin),
             Err(_) => {
                 let row = self.registry.get(&id);
                 if row.is_none_or(|row| row.pty.borrow().is_none()) {
@@ -895,7 +902,7 @@ impl SessionManager {
     async fn perform_tracked_spawn(
         self: &Rc<Self>,
         start: &StartInput,
-        rejoin: Option<Rc<dyn PtyHandle>>,
+        rejoin: Option<RejoinSpawn>,
     ) -> Result<Session, StartError> {
         if let Some(agent) = &start.agent {
             self.registry.note_agent(agent);

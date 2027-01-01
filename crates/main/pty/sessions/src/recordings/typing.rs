@@ -15,7 +15,7 @@ use kangentic_port_fixtures::Case;
 use kangentic_pty_host::core::PromptDrafts;
 use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_lifecycle::main_thread::MainThread;
-use kangentic_pty_lifecycle::terminal_submit::PasteEngine as _;
+use kangentic_pty_lifecycle::terminal_submit::{PasteEngine as _, TypedOrigin};
 use kangentic_shared_types::{
     ActivityState, ActivityStatsSnapshot, Number, SessionEvent, SessionStatus,
 };
@@ -80,6 +80,8 @@ struct Session {
     signal: CancellationToken,
     events: Events,
     written: RefCell<Vec<String>>,
+    /// Each text the app said it sends, with how much had been written by then. 0.74.0 says nothing of it.
+    announced: RefCell<Vec<(usize, String)>>,
     taps: Rc<Cell<usize>>,
     blocker: RefCell<Option<String>>,
     screen: Rc<RefCell<Option<String>>>,
@@ -237,6 +239,12 @@ impl TypingSessions for Session {
         self.wrote(data);
     }
 
+    fn note_sent_text(&self, session_id: &str, text: &str) {
+        assert_eq!(session_id, SESSION);
+        let written = self.written.borrow().len();
+        self.announced.borrow_mut().push((written, text.to_owned()));
+    }
+
     fn drain(&self, _: &str) -> LocalBoxFuture<'static, ()> {
         self.log.note(json!(["drain"]));
         let (delay, main) = (self.script.drain_ms, self.main.clone());
@@ -271,6 +279,7 @@ fn played(script: Script, body: Body) -> Value {
         signal: CancellationToken::new(),
         events: Events::default(),
         written: RefCell::default(),
+        announced: RefCell::default(),
         taps: Rc::default(),
         blocker: RefCell::default(),
         screen: Rc::default(),
@@ -368,10 +377,11 @@ fn a_message_is_pasted_and_sent() {
                 clearance_timeout: options.clearance_timeout_ms.map(Duration::from_millis),
                 leading_packets: options.leading_packets,
                 on_entered: Some(Box::new(move || log.note(json!(["entered"])))),
+                person_command: false,
             };
             Box::pin(async move {
                 let submitted = engine(&session)
-                    .paste_and_submit(SESSION, &text, options)
+                    .paste_and_submit(SESSION, &text, TypedOrigin::default(), options)
                     .await;
                 submitted.map(|()| Value::Null).map_err(paste_failure)
             })
@@ -413,6 +423,94 @@ fn packets_are_pasted_with_no_enter() {
             })
         });
         case.assert_returns(&played(case.argument(2), body));
+    }
+}
+
+/// What is announced while this is sent, or only pasted, and what was written of it.
+fn announced(play: impl FnOnce(PasteEngine) -> LocalBoxFuture<'static, ()> + 'static) -> Announced {
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let kept = seen.clone();
+    let body: Body = Box::new(move |session| {
+        let playing = play(engine(&session));
+        async move {
+            playing.await;
+            let written = session.written.take().concat();
+            kept.borrow_mut().push((session.announced.take(), written));
+            Ok(Value::Null)
+        }
+        .boxed_local()
+    });
+    played(Script::default(), body);
+    seen.take().remove(0)
+}
+
+/// Each text with how much was written before it, and all that was written.
+type Announced = (Vec<(usize, String)>, String);
+
+/// The terminal shows a paste again, and a piece of it can end inside an id. Whoever reads the output has to know the whole
+/// id by then, or takes it for the agent's own.
+#[test]
+fn a_whole_text_is_announced_before_its_first_piece_is_written() {
+    const ID: &str = "ses_4f1c2b7a9d30QuotedAbCdEf12";
+    let text = format!("{} {ID}", "x".repeat(1010));
+    let leading = "\"session-0123456789.md\" ";
+
+    let pasted = text.clone();
+    let (told, written) = announced(move |engine| {
+        async move {
+            let options = PasteOnlyOptions {
+                bracketed: false,
+                signal: None,
+                source: None,
+                timeout: None,
+            };
+            engine.paste(SESSION, &[pasted], options).await.unwrap();
+        }
+        .boxed_local()
+    });
+    assert_eq!(told, [(0, text.clone())]);
+    assert_eq!(written, text);
+
+    let sent = text.clone();
+    let (told, written) = announced(move |engine| {
+        async move {
+            let options = PasteOptions {
+                bracketed: false,
+                leading_packets: vec![leading.to_owned()],
+                ..PasteOptions::default()
+            };
+            let sending = engine.paste_and_submit(SESSION, &sent, TypedOrigin::Kangentic, options);
+            // Nothing shows here that the agent took it.
+            assert!(sending.await.is_err());
+        }
+        .boxed_local()
+    });
+    assert_eq!(told, [(0, format!("{leading}{text}"))]);
+    assert!(written.starts_with(&format!("{leading}{text}")));
+}
+
+/// `/resume <id>` of a person names the conversation that the agent goes to, so that id has to be found.
+#[test]
+fn only_a_command_of_a_person_is_not_announced() {
+    let command = "/resume 019d60ac-b67c-7a22-bcbb-af55c8295c38";
+    for (text, origin, is_announced) in [
+        (command, TypedOrigin::Person, false),
+        ("resume the work", TypedOrigin::Person, true),
+        (command, TypedOrigin::Kangentic, true),
+    ] {
+        let (told, written) = announced(move |engine| {
+            async move {
+                let options = PasteOptions {
+                    bracketed: false,
+                    ..PasteOptions::default()
+                };
+                let sending = engine.paste_and_submit(SESSION, text, origin, options);
+                assert!(sending.await.is_err());
+            }
+            .boxed_local()
+        });
+        assert_eq!(!told.is_empty(), is_announced, "{text} of {origin:?}");
+        assert!(written.starts_with(text));
     }
 }
 
@@ -579,6 +677,7 @@ fn a_failure_reaches_a_report_with_its_facts() {
         signal: CancellationToken::new(),
         events: Events::default(),
         written: RefCell::default(),
+        announced: RefCell::default(),
         taps: Rc::default(),
         blocker: RefCell::default(),
         screen: Rc::default(),
@@ -757,6 +856,7 @@ fn quiet_session(fake: &FakeMain) -> Rc<Session> {
         signal: CancellationToken::new(),
         events: Events::default(),
         written: RefCell::default(),
+        announced: RefCell::default(),
         taps: Rc::default(),
         blocker: RefCell::default(),
         screen: Rc::default(),

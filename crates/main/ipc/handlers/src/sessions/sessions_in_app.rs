@@ -286,6 +286,8 @@ impl TerminalSessions for AppSessionManager {
             run_so_far: None,
             model_so_far: None,
             occupancy_so_far: None,
+            // This one is a shell. It has no agent and no command.
+            opening_text: None,
         });
         Box::pin(async move { Ok(adopting.await?) })
     }

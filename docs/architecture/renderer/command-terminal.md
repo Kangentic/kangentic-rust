@@ -1148,6 +1148,8 @@ the New conversation target shows in an empty panel. The core then opens the she
   console, measured on Windows at 54 to 79 MB for Windows PowerShell and 24 to 39 for PowerShell 7, so none is kept all the time.
 - **A start takes it only when it would have opened the same one:** folder, commit, shell, program and every variable.
   Otherwise the shell ends and the start opens its own. The branch is still checked out before anything is typed.
+- **The terminal host hears of the ids in the prompt before the line is typed.** The shell was opened without them, and they
+  make it no other shell.
 - **Some starts never get one:** a project on an SSH host, a folder without a commit, a CLI in WSL, and an agent that
   makes its conversation before it starts.
 - **It ends with its project,** when that is closed or deleted and before its folder moves, because Windows moves no folder a

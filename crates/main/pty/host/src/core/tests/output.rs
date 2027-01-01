@@ -54,7 +54,7 @@ impl TerminalAgent for Agent {
     }
 
     fn session_id_from_output(&self, text: &str) -> Option<String> {
-        let id = Regex::new(r"id=(\S+)").unwrap();
+        let id = Regex::new(r"id=([A-Za-z0-9_-]+)").unwrap();
         Some(id.captures(text)?[1].to_owned())
     }
 
@@ -368,6 +368,60 @@ async fn the_agents_own_session_id_is_looked_for_until_it_is_known() {
             .await;
         known.feed(&other, "id=second-id\n").await;
         assert_eq!(known.of("agentSessionId"), [Value::Null; 0]);
+    })
+    .await;
+}
+
+/// Else a later resume opens the conversation that the prompt only told about.
+#[tokio::test(start_paused = true)]
+async fn an_id_that_was_sent_to_the_agent_is_not_taken_for_its_own() {
+    on_local_set(async {
+        let rig = || {
+            let agent = Agent {
+                prints_id: true,
+                ..Agent::default()
+            };
+            rig_of(agent, 0)
+        };
+        let found = |id: &str| json!({ "type": "agentSessionId", "sessionId": "session-1", "capturedId": id });
+        let none = [Value::Null; 0];
+
+        // In the command that starts it.
+        let started = rig();
+        let sent = json!({ "agentName": "fake", "quotedSessionIds": ["earlier-run-0001"] });
+        let terminal = started.spawn(sent).await;
+        started.feed(&terminal, "$ agent 'see id=earlier-").await;
+        started.feed(&terminal, "run-0001 '\r\n").await;
+        assert_eq!(started.of("agentSessionId"), none);
+        // And in what is written later, beside the first ones.
+        let write = json!({ "type": "write", "ptyId": 1, "data": "x", "quotedSessionIds": ["earlier-run-0002"] });
+        started.command(write).await;
+        started
+            .feed(&terminal, "id=earlier-run-0002 id=earlier-run-0001 \r\n")
+            .await;
+        assert_eq!(started.of("agentSessionId"), none);
+        started.feed(&terminal, "id=own-run-00000003\r\n").await;
+        assert_eq!(started.of("agentSessionId"), [found("own-run-00000003")]);
+
+        // A message that waits behind others, also when the user's input is shut by then.
+        for is_sealed in [false, true] {
+            let messaged = rig();
+            let terminal = messaged.spawn(json!({ "agentName": "fake" })).await;
+            if is_sealed {
+                messaged
+                    .command(json!({ "type": "sealUserInput", "ptyId": 1 }))
+                    .await;
+            }
+            let message = json!({
+                "type": "enqueueWrite", "ptyId": 1, "data": "see id=earlier-run-0001", "origin": "system",
+                "quotedSessionIds": ["earlier-run-0001"],
+            });
+            messaged.command(message).await;
+            messaged
+                .feed(&terminal, "see id=earlier-run-0001 \r\n")
+                .await;
+            assert_eq!(messaged.of("agentSessionId"), none, "sealed: {is_sealed}");
+        }
     })
     .await;
 }

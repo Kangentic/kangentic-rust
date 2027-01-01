@@ -96,6 +96,9 @@ pub struct RunningSession {
     pub home_account_id: Option<String>,
     pub account_kind: Option<OrUnknown<AgentAccountKind>>,
     pub agent_session_id: Option<String>,
+    /// What of the command could be read as a session id. None of it is taken for the agent's own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub quoted_session_ids: Vec<String>,
     pub cli_target: Option<StoredCliTarget>,
     pub last_pty_grid: Grid,
     pub typed_line_bytes: Option<usize>,

@@ -45,6 +45,8 @@ pub(super) struct Session {
     pub program_status_sent: RefCell<Option<ProgramStatusFacts>>,
     pub is_agent_session_id_known: Cell<bool>,
     pub scanner: RefCell<Option<SessionIdScanner>>,
+    /// The ids in the texts the app sent, which are not the agent's own.
+    pub quoted_session_ids: RefCell<Vec<String>>,
     pub activity: Cell<Option<ActivityState>>,
     /// The terminal it has now.
     pub pty: RefCell<Option<Rc<SessionPty>>>,
@@ -68,6 +70,13 @@ impl Session {
     pub(super) fn know_agent_session_id(&self) {
         self.is_agent_session_id_known.set(true);
         *self.scanner.borrow_mut() = None;
+    }
+
+    /// Takes note of the ids in a text, before the agent can print it.
+    pub(super) fn note_quoted_session_ids(&self, session_ids: Vec<String>) {
+        if !self.is_agent_session_id_known.get() {
+            self.quoted_session_ids.borrow_mut().extend(session_ids);
+        }
     }
 }
 
@@ -325,6 +334,7 @@ impl<G: Grid + 'static> Core<G> {
             program_status_sent: RefCell::default(),
             is_agent_session_id_known: Cell::new(params.agent_session_id_known),
             scanner: RefCell::default(),
+            quoted_session_ids: RefCell::new(params.quoted_session_ids),
             activity: Cell::default(),
             pty: RefCell::new(Some(Rc::clone(&pty))),
             last_user_input_report_at: Cell::default(),

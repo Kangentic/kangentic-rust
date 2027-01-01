@@ -333,14 +333,27 @@ impl<G: Grid + 'static> Core<G> {
         )
     }
 
+    fn note_quoted_session_ids(&self, session_id: &str, session_ids: Vec<String>) {
+        if !session_ids.is_empty()
+            && let Some(session) = self.session(session_id)
+        {
+            session.note_quoted_session_ids(session_ids);
+        }
+    }
+
     /// `handleCommand(command)`
     pub(crate) fn handle_command(self: &Rc<Self>, command: HostCommand) {
         match command {
-            HostCommand::Write { pty_id, data } => {
+            HostCommand::Write {
+                pty_id,
+                data,
+                quoted_session_ids,
+            } => {
                 if let Some(raw) = self.raw_ptys.borrow().get(&pty_id) {
                     // It fails once the program has ended, and its exit is told on its own.
                     let _ = raw.root.terminal.write(&data);
                 } else if let Some(pty) = self.running_pty(pty_id) {
+                    self.note_quoted_session_ids(&pty.session_id, quoted_session_ids);
                     self.stamp_input(&pty.session_id, &data);
                     // It fails once the program has ended, and its exit is told on its own.
                     let _ = pty.root.terminal.write(&data);
@@ -350,11 +363,13 @@ impl<G: Grid + 'static> Core<G> {
                 pty_id,
                 data,
                 origin,
+                quoted_session_ids,
             } => {
-                if let Some(pty) = self.running_pty(pty_id)
-                    && !pty.typing.is_sealed.get()
-                {
-                    self.enqueue_write(&pty, &data, origin);
+                if let Some(pty) = self.running_pty(pty_id) {
+                    self.note_quoted_session_ids(&pty.session_id, quoted_session_ids);
+                    if !pty.typing.is_sealed.get() {
+                        self.enqueue_write(&pty, &data, origin);
+                    }
                 }
             }
             HostCommand::SealUserInput { pty_id } => {

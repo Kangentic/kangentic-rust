@@ -62,11 +62,12 @@ impl Shell {
     }
 
     /// Whether a start would open the same shell. Its size is not a difference, because a terminal can be resized.
+    /// Neither are the ids in the command, which is typed later: whoever gets the shell tells the host of them.
     fn is_same(&self, params: &SpawnParams) -> bool {
-        let grid = self.params.grid;
         self.params
             == SpawnParams {
-                grid,
+                grid: self.params.grid,
+                quoted_session_ids: self.params.quoted_session_ids.clone(),
                 ..params.clone()
             }
     }

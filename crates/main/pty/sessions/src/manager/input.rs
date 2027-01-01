@@ -11,6 +11,8 @@ use kangentic_activity_tracking::local_time::{iso_text, parse_date};
 use kangentic_activity_tracking::{ActivitySource, OpenWork};
 use kangentic_agent_common::agent::cli::cli_target::{host_path_for_target, place_from_stored};
 use kangentic_pty_host::protocol::{HostCommand, WriteOrigin};
+use kangentic_pty_lifecycle::lifecycle::quoted_session_ids::quoted_id_tokens;
+use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdStrategy;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
@@ -75,23 +77,83 @@ impl SessionManager {
         };
         let pty_id = session.pty.borrow().as_ref().map(|pty| pty.pty_id());
         if let Some(pty_id) = pty_id.filter(|_| !data.is_empty()) {
+            if origin == WriteOrigin::System {
+                self.note_sent_text(session_id, data);
+            }
             self.post(HostCommand::EnqueueWrite {
                 pty_id: pty_id.0,
                 data: data.to_owned(),
                 origin,
+                quoted_session_ids: session.unposted_quoted_session_ids.take(),
+            });
+        }
+    }
+
+    /// `noteSentText(sessionId, text)`: text Kangentic is about to type into an agent whose id is not known yet. The
+    /// terminal shows it again, so an id in it must not be read back as the agent's own.
+    ///
+    /// [`Self::write`] calls this for the app's own text. Whoever types through [`Self::write_raw`] calls it with the
+    /// whole text first, because a piece can end inside an id. What a person types is left out, and the commands they
+    /// send too: `/resume <id>` names the conversation the agent goes to.
+    pub fn note_sent_text(&self, session_id: &str, text: &str) {
+        let Some(session) = self.registry.get(session_id) else {
+            return;
+        };
+        let agent = session.agent.as_deref();
+        let reads_output = agent
+            .and_then(|agent| agent.session_id())
+            .is_some_and(SessionIdStrategy::reads_output);
+        if !reads_output || self.telemetry.has_agent_session_id(session_id) {
+            return;
+        }
+        let tokens = quoted_id_tokens(text, session.agent_session_id.borrow().as_deref());
+        let mut known = session.quoted_session_ids.borrow_mut();
+        for token in tokens {
+            if !known.contains(&token) {
+                let mut unposted = session.unposted_quoted_session_ids.borrow_mut();
+                unposted.push(token.clone());
+                known.push(token);
+            }
+        }
+    }
+
+    /// Tells the host of the ids in the command of a session that got a shell which was open before the command was
+    /// known. An empty write types nothing.
+    pub(super) fn post_quoted_session_ids(&self, session_id: &str) {
+        let Some(session) = self.registry.get(session_id) else {
+            return;
+        };
+        let quoted_session_ids = session.quoted_session_ids.borrow().clone();
+        let pty_id = session.pty.borrow().as_ref().map(|pty| pty.pty_id());
+        if let Some(pty_id) = pty_id.filter(|_| !quoted_session_ids.is_empty()) {
+            self.post(HostCommand::EnqueueWrite {
+                pty_id: pty_id.0,
+                data: String::new(),
+                origin: WriteOrigin::System,
+                quoted_session_ids,
             });
         }
     }
 
     /// `writeRaw(sessionId, data)`: at once, in one piece.
     pub fn write_raw(&self, session_id: &str, data: &str) {
-        let pty = self
-            .registry
-            .get(session_id)
-            .and_then(|session| session.pty.borrow().clone());
-        if let Some(pty) = pty.filter(|_| !data.is_empty()) {
+        let Some(session) = self.registry.get(session_id) else {
+            return;
+        };
+        let pty = session.pty.borrow().clone();
+        let Some(pty) = pty.filter(|_| !data.is_empty()) else {
+            return;
+        };
+        let quoted_session_ids = session.unposted_quoted_session_ids.take();
+        if quoted_session_ids.is_empty() {
             pty.write(data);
+            return;
         }
+        self.post(HostCommand::Write {
+            pty_id: pty.pty_id().0,
+            data: data.to_owned(),
+            quoted_session_ids,
+        });
     }
 
     /// `drain(sessionId)`: done once everything written has reached the terminal, or it is gone.
@@ -498,6 +560,10 @@ impl TypingSessions for SessionManager {
 
     fn write_raw(&self, session_id: &str, data: &str) {
         self.write_raw(session_id, data);
+    }
+
+    fn note_sent_text(&self, session_id: &str, text: &str) {
+        self.note_sent_text(session_id, text);
     }
 
     fn drain(&self, session_id: &str) -> LocalBoxFuture<'static, ()> {

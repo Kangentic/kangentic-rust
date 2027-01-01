@@ -136,7 +136,7 @@ fn says_in_the_log_why_a_task_is_not_as_it_was() {
     for fixture in [
         "startup-auto-spawn",
         "startup-resume",
-        "startup-hosts",
+        "newer/startup-hosts",
         "startup-prepare",
         "startup-mixed",
     ] {
@@ -327,7 +327,7 @@ fn resumes_the_sessions_of_a_project_as_the_original() {
 
 #[test]
 fn starts_sessions_on_a_host_as_the_original() {
-    each_case("startup-hosts", compare);
+    each_case("newer/startup-hosts", compare);
 }
 
 #[test]

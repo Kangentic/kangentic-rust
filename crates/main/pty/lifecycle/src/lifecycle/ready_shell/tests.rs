@@ -34,6 +34,7 @@ fn params(session_id: &str, cwd: &str, grid: Grid) -> SpawnParams {
         exit_sequence: Vec::new(),
         task_id: "tag".to_owned(),
         host_id: None,
+        quoted_session_ids: Vec::new(),
     }
 }
 
@@ -114,6 +115,19 @@ fn a_start_gets_the_shell_that_was_opened_for_it() {
         Vec::<String>::new(),
         "a taken shell is not ended"
     );
+}
+
+/// The command is typed into the shell, so what it holds says nothing of the shell.
+#[test]
+fn a_shell_is_kept_when_only_the_ids_in_the_command_are_others() {
+    let story = Story::with_shell();
+    let naming_a_session = SpawnParams {
+        quoted_session_ids: vec!["019d60ac-b67c-7a22-bcbb-af55c8295c38".to_owned()],
+        ..params("session", "/repo", GRID)
+    };
+    let started = story.start(naming_a_session);
+    assert_eq!(*started.borrow(), Some(1));
+    assert_eq!(story.calls(), Vec::<String>::new());
 }
 
 #[test]

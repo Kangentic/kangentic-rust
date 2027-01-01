@@ -105,10 +105,19 @@ struct Story {
     #[serde(default)]
     pull_request: bool,
     rejoin: Option<u64>,
+    opening_text: Option<String>,
     #[serde(default)]
     paused_at_end: bool,
     #[serde(default)]
     steps: Vec<Vec<Value>>,
+}
+
+/// A terminal that a host kept running, with nothing known of how its agent was started.
+fn taken_back(number: u64, fakes: &FlowStory) -> RejoinSpawn {
+    RejoinSpawn {
+        pty: FakePty::logged(number, &fakes.log),
+        opening_text: None,
+    }
 }
 
 fn input_of(given: &Value) -> SpawnSessionInput {
@@ -225,6 +234,36 @@ fn rows_of(fakes: &FlowStory, mut all: Vec<Rc<FakeRow>>) -> Vec<Value> {
     described.collect()
 }
 
+/// The ids in the command, or in what an agent on a host was opened with. Without them in the row, a pause takes one of
+/// them for the agent's own.
+#[test]
+fn the_ids_in_what_an_agent_is_started_with_go_to_the_host_and_stay_with_the_session() {
+    for case in
+        kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "newer/spawn-flow-sent-ids")
+    {
+        let story: Story = case.argument(0);
+        let fakes = fakes();
+        let agent = story
+            .agent
+            .map(|_| Rc::new(PlainAgent) as Rc<dyn AgentParser>);
+        let request = SpawnRequest {
+            input: input_of(&story.input),
+            agent,
+        };
+        let rejoin = story.rejoin.map(|number| RejoinSpawn {
+            opening_text: story.opening_text,
+            ..taken_back(number, &fakes)
+        });
+        assert!(fakes.start(request, rejoin).is_ok());
+        let calls = fakes.recorded_calls();
+        let ids_in = |name: &str, at: usize| {
+            let call = calls.iter().find(|call| call[0] == name);
+            call.map_or(Value::Null, |call| call[at]["quotedSessionIds"].clone())
+        };
+        case.assert_returns(&json!({ "host": ids_in("host.spawn", 1), "row": ids_in("add", 2) }));
+    }
+}
+
 fn replays(fixture: &str, platform: Platform) {
     for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {
         let story: Story = case.argument(0);
@@ -283,9 +322,10 @@ fn replays(fixture: &str, platform: Platform) {
             input: input_of(&story.input),
             agent,
         };
-        let rejoin = story
-            .rejoin
-            .map(|number| FakePty::logged(number, &fakes.log) as Rc<dyn PtyHandle>);
+        let rejoin = story.rejoin.map(|number| RejoinSpawn {
+            opening_text: story.opening_text,
+            ..taken_back(number, &fakes)
+        });
 
         let answer = fakes.log.with_warnings(|| {
             let outcome = fakes.start(request, rejoin);
@@ -462,8 +502,8 @@ fn a_gate_that_lets_a_start_through_is_told_which_sessions_have_a_terminal() {
 fn a_terminal_that_is_taken_back_passes_no_gate() {
     let gate = Rc::new(ShutGate::default());
     let fakes = fakes().with_gate(gate.clone());
-    let pty = FakePty::logged(7, &fakes.log);
-    assert!(fakes.start(request(&json!({})), Some(pty)).is_ok());
+    let rejoin = Some(taken_back(7, &fakes));
+    assert!(fakes.start(request(&json!({})), rejoin).is_ok());
     assert!(gate.0.take().is_empty());
 }
 
@@ -472,8 +512,7 @@ fn a_terminal_that_is_taken_back_passes_no_gate() {
 fn a_quit_leaves_a_terminal_that_is_taken_back() {
     let fakes = fakes();
     *fakes.remote.during_register.borrow_mut() = Some(quit(&fakes));
-    let pty = FakePty::logged(7, &fakes.log);
-    let outcome = fakes.start(request(&on_host()), Some(pty));
+    let outcome = fakes.start(request(&on_host()), Some(taken_back(7, &fakes)));
     assert!(matches!(outcome, Err(SpawnError::ShuttingDown)));
     assert_eq!(fakes.calls_of(&ENDS), [json!(["relay.release", ID])]);
 }
