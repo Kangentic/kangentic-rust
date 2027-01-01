@@ -8,7 +8,7 @@ use tokio::sync::mpsc::unbounded_channel;
 use super::program_asked::Core;
 use super::*;
 use crate::startup::app_program::app_here;
-use crate::window_messages::{
+use kangentic_window_link::{
     Happened, SecondStart, Standing, SystemEvent, SystemTold, WindowAnswer, WindowAsks, WindowCall,
     WindowHappened, WindowStands,
 };

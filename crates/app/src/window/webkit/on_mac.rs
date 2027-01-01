@@ -19,7 +19,7 @@ use tokio::sync::oneshot;
 
 use super::JPEG_QUALITY;
 use crate::window::shell::WebviewWindow;
-use crate::window_messages::Place;
+use kangentic_window_link::Place;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 

@@ -15,7 +15,7 @@ use objc2_foundation::{NSDistributedNotificationCenter, ns_string};
 use crate::window::pages::{MAIN, Pages};
 use crate::window::shell::menu::{Menu, MenuBuilder, Submenu, SubmenuBuilder};
 use crate::window::shell::{AppHandle, Manager as _, RunEvent, Wry};
-use crate::window_messages::{SystemEvent, SystemTold};
+use kangentic_window_link::{SystemEvent, SystemTold};
 
 /// Without it Tauri gives the app a menu of its own, whose Cmd+W closes the window. In the original that key is the app's.
 ///

@@ -10,8 +10,8 @@ use kangentic_shared_types::Number;
 use serde_json::json;
 
 use crate::desk::Desk;
-use crate::window_messages::{Happened, Standing};
 use kangentic_window::desktop::Desktop;
+use kangentic_window_link::{Happened, Standing};
 
 /// How long a window has to stand still before its place is saved.
 const SAVE_DELAY: Duration = Duration::from_millis(500);
@@ -62,7 +62,7 @@ pub fn keep_the_place(desk: &Desk, desktop: &Desktop) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::window_messages::Place;
+    use kangentic_window_link::Place;
 
     #[test]
     fn a_maximized_window_keeps_the_place_it_goes_back_to() {

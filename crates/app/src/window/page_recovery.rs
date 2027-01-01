@@ -20,8 +20,7 @@ use kangentic_window_api::messages::own::CrashReport;
 use crate::window::calls::show_message;
 use crate::window::pages::Pages;
 use crate::window::shell::{Manager as _, State, WebviewWindow};
-use crate::window_arguments::locale_argument;
-use crate::window_messages::ShownMessage;
+use kangentic_window_link::{ShownMessage, locale_argument};
 
 const MINUTES: i64 = 1;
 const ONCE_IN: Duration = Duration::from_secs(60);

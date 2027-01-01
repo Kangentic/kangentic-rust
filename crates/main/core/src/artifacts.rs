@@ -649,8 +649,8 @@ mod tests {
     use super::*;
     use crate::artifacts::design_app::gone::{Gone, gone};
     use crate::tests::pushes_heard::heard;
-    use crate::window_messages::{Happened, Standing, WindowAsks, WindowHappened, WindowStands};
     use kangentic_window::link::News;
+    use kangentic_window_link::{Happened, Standing, WindowAsks, WindowHappened, WindowStands};
 
     /// The end of a publish is told in a notice when no window on the screen shows its button.
     // runs-here: the window's program is a connection of this test

@@ -1,7 +1,7 @@
 //! What each system does in its own way: a notice, a picture of a page, and a window that is shown without the keyboard.
 
 use super::Error;
-use crate::window_messages::{NoticeEnd, ShownNotice};
+use kangentic_window_link::{NoticeEnd, ShownNotice};
 
 #[cfg(windows)]
 pub use on_windows::show_notice;

@@ -11,7 +11,7 @@ use crate::window::first_look::Border;
 use crate::window::shell::{
     AppHandle, Manager as _, PhysicalPosition, PhysicalSize, WebviewWindow,
 };
-use crate::window_messages::{Desks, DisplayPlace, Place};
+use kangentic_window_link::{Desks, DisplayPlace, Place};
 
 /// A place on the glass.
 #[derive(Debug, Clone, Copy, PartialEq)]

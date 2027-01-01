@@ -144,7 +144,7 @@ fn show(page: &WebviewWindow, click: MenuClick) -> Result<(), Error> {
     Ok(page.popup_menu(&menu)?)
 }
 
-/// A tool's right click opens a menu too, and the tool asks which. See [`SystemMenuTold`](crate::window_messages::SystemMenuTold).
+/// A tool's right click opens a menu too, and the tool asks which. See [`SystemMenuTold`](kangentic_window_link::SystemMenuTold).
 #[cfg(feature = "devtools")]
 mod for_tools {
     use std::sync::{Arc, Mutex, PoisonError};
@@ -155,7 +155,7 @@ mod for_tools {
 
     use super::Error;
     use crate::window::pages::Pages;
-    use crate::window_messages::SystemMenuTold;
+    use kangentic_window_link::SystemMenuTold;
 
     /// The window with an open menu, as the system has it.
     static OPEN: Mutex<Option<isize>> = Mutex::new(None);

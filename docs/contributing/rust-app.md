@@ -52,7 +52,8 @@ Four crates hold the program together. They are apart because the compiler keeps
 | `crates/app` | What starts the program and holds its window, the page's root, and the commands for developers such as `preview` and `package` |
 | `crates/main/core` | The core process: it opens the databases, hands each part what it needs and answers the page. Its folders have the names of `crates/main` |
 | `crates/main/program` | What every process of the program knows of itself: where its data lies, whether it is a shipped build, the names of its helper programs, and how a failure is written down |
-| `crates/shared/app-link` | What the page, the window and the core say to each other, and the list of what may run before the board can be used |
+| `crates/main/window-link` | What the core and the window's program say to each other |
+| `crates/shared/app-link` | What the page and the core say to each other beside the messages of 0.74.0, and the list of what may run before the board can be used |
 
 Code of one subject goes into the crate of that subject, not into these. `node scripts/port-crate-size.mjs` fails when one of the first two
 grows past its limit, and `--count` shows the lines of every crate. It also fails when one of them gets a test program beside its unit tests,

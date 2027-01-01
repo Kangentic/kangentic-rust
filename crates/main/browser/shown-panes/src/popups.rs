@@ -37,10 +37,10 @@ use tokio::sync::oneshot;
 use tokio::time::timeout;
 
 use super::shown::{ShownPanes, is_for_a_person};
-use kangentic_app_link::window_messages::{
+use kangentic_window::desktop::Desktop;
+use kangentic_window_link::{
     Happened, OpenedWindow, Place, PopupOver, ShownMessage, Standing, WindowAct, WindowCall,
 };
-use kangentic_window::desktop::Desktop;
 
 /// A browser that hangs does not keep a window open.
 const MOVES_WITHIN: Duration = Duration::from_millis(500);

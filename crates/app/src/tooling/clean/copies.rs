@@ -276,7 +276,7 @@ mod tests {
         for script in folders
             .iter()
             .flat_map(|folder| entries(folder))
-            .chain(entries(app))
+            .chain(entries(&app.join("drive")))
         {
             if script.extension().is_none_or(|ending| ending != "mjs") {
                 continue;

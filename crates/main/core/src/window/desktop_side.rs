@@ -39,8 +39,8 @@ use crate::desk::Desk;
 use crate::pty::live::LiveAgents;
 use crate::remote::phones::PhonesLater;
 use crate::shared::{AppProjects, AppSettings, OnTheDesk, Shared};
-use crate::window_messages::WindowCall;
 use kangentic_window::desktop::Desktop;
+use kangentic_window_link::WindowCall;
 
 /// The badge, for the settings that are made before it.
 #[derive(Clone, Default)]

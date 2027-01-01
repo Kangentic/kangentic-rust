@@ -1,7 +1,7 @@
 //! A place on a display, as the window says it and as the crates that hold the original's logic take it.
 
-use kangentic_app_link::window_messages::{Desks, Place};
 use kangentic_pop_out::{Display, Rect};
+use kangentic_window_link::{Desks, Place};
 
 pub fn rect(place: Place) -> Rect {
     Rect {

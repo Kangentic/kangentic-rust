@@ -15,7 +15,7 @@ use serde_json::json;
 use crate::dev::IS_DEV;
 use crate::startup::app_program::AppProgram;
 use crate::thread::Registry;
-use crate::window_messages::OpenNamed;
+use kangentic_window_link::OpenNamed;
 
 fn now<Answer: 'static>(answer: Answer) -> Answering<Answer> {
     Box::pin(std::future::ready(Ok(answer)))

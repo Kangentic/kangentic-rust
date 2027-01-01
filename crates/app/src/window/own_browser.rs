@@ -22,7 +22,7 @@ use crate::shipped::BROWSER_COMMAND;
 #[cfg(not(target_os = "macos"))]
 use crate::shipped::chromium_program;
 use crate::window::shell::{Webview, WebviewWindow};
-use crate::window_messages::Place;
+use kangentic_window_link::Place;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 

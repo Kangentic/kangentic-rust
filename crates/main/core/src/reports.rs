@@ -66,8 +66,8 @@ use super::startup::app_program::{CLIENT_ID_FILE, RUN_UPTIME_FILE, facts};
 use super::startup::from_app::from_app;
 use crate::failures;
 use crate::messages::PageFailed;
-use crate::window_messages::Standing;
 use kangentic_window::link::WindowLink;
+use kangentic_window_link::Standing;
 
 /// The name of the app in a report, which the release starts with.
 const APP_NAME: &str = "Kangentic";

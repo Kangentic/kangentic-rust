@@ -72,7 +72,7 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 | `crates/main/` (the rest) | One crate for each subsystem: `boards`, `pr`, `automations`, `workflows`, `mobile-bridge`, `config`, `accounts`, `artifacts`, `transcription`, `startup` and more |
 | `crates/renderer` | The screens: `kit` (the look, icons, the way to the core), `components/` (one crate for each part of the app), `stores/`, `hooks`, `utils/`, `window-manager`, `pop-out`, `artifact-page` (the page that shows a saved artifact) |
 | `crates/libraries` | What stands in for a JavaScript library: the terminal's view, dragging, the diff editor, charts, Markdown, the flow canvas, the MCP server. None knows anything of the app |
-| `crates/shared` | What the core and the page both use: `window-api` (the table of all messages), `types` (settings, rows, names of the messages), `domain` (rules with no input or output), `content`, `core-link` (the way between the two), `app-link` (what the page, the window and the core of the app say to each other), `i18n` |
+| `crates/shared` | What the core and the page both use: `window-api` (the table of all messages), `types` (settings, rows, names of the messages), `domain` (rules with no input or output), `content`, `core-link` (the way between the two), `app-link` (what the page and the core say to each other beside that table), `i18n` |
 | `crates/protocol` | What the phone and the desktop say to each other |
 | `crates/devtools` | The inspection server and its tools, in development builds only |
 | `crates/port-tools` | What compares, measures and checks. None of it ships |

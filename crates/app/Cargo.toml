@@ -30,6 +30,7 @@ devtools = [
     "kangentic-app-link/devtools",
     "kangentic-core/devtools",
     "kangentic-ui-settings-panel/devtools",
+    "kangentic-window-link/devtools",
     # A preview then takes the libraries and crates that the tests have compiled.
     "kangentic-library-features/tests",
     "tauri/test",
@@ -124,6 +125,7 @@ kangentic-pty-screen-grid.workspace = true
 kangentic-pty-sessions.workspace = true
 kangentic-run-guard.workspace = true
 kangentic-startup.workspace = true
+kangentic-window-link.workspace = true
 notify.workspace = true
 # Reads which libraries a program of Windows asks for, before a package goes out without one of them.
 object = { version = "0.41", default-features = false, features = ["pe", "read_core", "std"] }

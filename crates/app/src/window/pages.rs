@@ -30,9 +30,9 @@ use crate::window::panes::{WindowHandles, WindowPanes};
 use crate::window::shell::{
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
-use crate::window_arguments::{script_with, with_computer};
-use crate::window_messages::{
-    ClaimPage, Happened, OpenedWindow, Place, WindowAct, WindowHappened, WindowStands,
+use kangentic_window_link::{
+    ClaimPage, Happened, OpenedWindow, Place, WindowAct, WindowHappened, WindowStands, script_with,
+    with_computer,
 };
 
 pub const MAIN: &str = "main";

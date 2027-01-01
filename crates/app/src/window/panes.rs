@@ -24,7 +24,7 @@ use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use crate::pane_messages::{PagePanePlace, PagePaneTint, PixelRect};
 use crate::window::pages::{Opening, Pages, page_of};
 use crate::window::shell::{AppHandle, State, WebviewWindow};
-use crate::window_messages::PanesSaid;
+use kangentic_window_link::PanesSaid;
 
 /// The panes of a window. They are in the browser that draws the app: the ready-made Chromium, a program that lies with the
 /// app's other files. On macOS it is in this program, and without a bundle WebKit draws the app.

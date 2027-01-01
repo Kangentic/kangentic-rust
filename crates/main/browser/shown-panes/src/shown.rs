@@ -64,10 +64,10 @@ use super::seat::Seat;
 use super::windows::WindowsOfBrowser;
 use kangentic_app_link::messages::MAIN_PAGE;
 use kangentic_app_link::pane_messages::{OnPane, OpenPane, OpenedPane, PaneOwner, PaneTells};
-use kangentic_app_link::window_messages::{WindowAct, WindowCall};
 use kangentic_window::desktop::PageNumbers;
 use kangentic_window::link::WindowLink;
 use kangentic_window::pushes::{Pushes, gone_word};
+use kangentic_window_link::{WindowAct, WindowCall};
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     // Nothing under these locks can be left half written.

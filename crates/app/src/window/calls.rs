@@ -1,4 +1,4 @@
-//! Does what the core asks of the window's program (`window_messages.rs`): dialogs, the clipboard, notices, other
+//! Does what the core asks of the window's program (`window-link`): dialogs, the clipboard, notices, other
 //! programs, and the windows themselves.
 
 #[cfg(target_os = "linux")]
@@ -39,10 +39,9 @@ use crate::window::pages::{Pages, color};
 use crate::window::shell::{
     AppHandle, Manager, State, Theme, UserAttentionType, Webview, WebviewWindow,
 };
-use crate::window_messages::KeepOneReady;
-use crate::window_messages::{
-    OpenAsks, PickPath, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsk, WindowAsks,
-    WindowCall,
+use kangentic_window_link::{
+    KeepOneReady, OpenAsks, PickPath, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsk,
+    WindowAsks, WindowCall,
 };
 
 type Error = Box<dyn std::error::Error + Send + Sync>;

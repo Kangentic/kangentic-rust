@@ -26,9 +26,8 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::time::{Instant, timeout};
 
-use kangentic_app_link::window_arguments::locale_argument;
-use kangentic_app_link::window_messages::{KeepOneReady, OpenKind, OpenWaiting};
 use kangentic_program::place::DATA_DIR;
+use kangentic_window_link::{KeepOneReady, OpenKind, OpenWaiting, locale_argument};
 
 /// The word that lets it show itself, and its answer once it does.
 pub const OPEN: &str = "open";

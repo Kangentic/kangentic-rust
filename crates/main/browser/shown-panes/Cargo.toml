@@ -41,6 +41,7 @@ kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-startup.workspace = true
+kangentic-window-link.workspace = true
 kangentic-window.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

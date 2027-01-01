@@ -45,11 +45,11 @@ use crate::startup::app_program::{GPU_HEALTH_FILE, app_here, end_here_for_the_up
 use crate::testing::hears;
 use crate::window::desktop_side::badge_display;
 use crate::window::pop_outs::{self, WindowsOfProgram};
-use crate::window_messages::{
+use kangentic_window::desktop::{Desktop as DesktopOfCore, PageNumbers};
+use kangentic_window_link::{
     BrowserProcess, ClaimPage, DisplayPlace, Happened, Overlay, Place, ProcessGone, ShownMessage,
     Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
-use kangentic_window::desktop::{Desktop as DesktopOfCore, PageNumbers};
 
 /// The next question of a form, and what the test takes from it.
 macro_rules! asked {

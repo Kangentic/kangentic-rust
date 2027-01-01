@@ -24,12 +24,10 @@ use serde_json::json;
 
 use super::shown::ShownPanes;
 use kangentic_app_link::pane_messages::PaneOwner;
-use kangentic_app_link::window_messages::{
-    Desks, Happened, Place, Standing, WindowAct, WindowCall,
-};
 use kangentic_window::desktop::Desktop;
 use kangentic_window::link::WindowLink;
 use kangentic_window::pushes::Pushes;
+use kangentic_window_link::{Desks, Happened, Place, Standing, WindowAct, WindowCall};
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     // Nothing under these locks can be left half written.
@@ -469,10 +467,10 @@ mod tests {
     use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
     use super::*;
-    use kangentic_app_link::window_messages::{
+    use kangentic_window::link::News;
+    use kangentic_window_link::{
         DisplayPlace, OpenedWindow, WindowAnswer, WindowAsks, WindowStands,
     };
-    use kangentic_window::link::News;
 
     /// The second display, which begins where the first ends.
     const fn place_of_second(height: f64) -> Place {
