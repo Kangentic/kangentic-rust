@@ -336,6 +336,12 @@ msgstr "編集"
 msgid "Edit artifacts"
 msgstr "アーティファクトを編集"
 
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgctxt "button that zooms to one board"
+msgid "Fit"
+msgstr "合わせる"
+
 #: src/renderer/components/artifacts/view/ZoomControl.tsx
 #, fuzzy
 msgid "Fit view"
@@ -401,6 +407,11 @@ msgstr "前回のターン"
 #, fuzzy
 msgid "Leave the live page"
 msgstr "ライブページを離れる"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Leave this board"
+msgstr "このボードを離れる"
 
 #: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
 #, fuzzy
@@ -844,3 +855,8 @@ msgstr "画像は、エージェントが実行されるまでメッセージ欄
 #, fuzzy
 msgid "Zoom and pan"
 msgstr "ズームとパン"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Zoom to this board"
+msgstr "このボードにズーム"

@@ -336,6 +336,12 @@ msgstr "Düzenle"
 msgid "Edit artifacts"
 msgstr "Yapıtları düzenle"
 
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgctxt "button that zooms to one board"
+msgid "Fit"
+msgstr "Sığdır"
+
 #: src/renderer/components/artifacts/view/ZoomControl.tsx
 #, fuzzy
 msgid "Fit view"
@@ -401,6 +407,11 @@ msgstr "Son tur"
 #, fuzzy
 msgid "Leave the live page"
 msgstr "Canlı sayfadan ayrıl"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Leave this board"
+msgstr "Bu panodan ayrıl"
 
 #: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
 #, fuzzy
@@ -844,3 +855,8 @@ msgstr "Görüntüleriniz bir ajan çalışana kadar mesaj kutusunda bekler."
 #, fuzzy
 msgid "Zoom and pan"
 msgstr "Yakınlaştırma ve kaydırma"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Zoom to this board"
+msgstr "Bu panoya yakınlaştır"

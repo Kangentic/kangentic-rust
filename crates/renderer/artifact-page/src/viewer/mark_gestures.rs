@@ -19,6 +19,7 @@ use crate::mark_math::{
 pub(super) struct MarkGesture<Node> {
     pointer: i32,
     board: usize,
+    pressed_on_board: bool,
     start_x: f64,
     start_y: f64,
     /// On its board.
@@ -41,12 +42,14 @@ pub(super) struct BoxGesture<Node> {
     element: Option<Node>,
 }
 
-/// A press that turned out to be a click on a board.
+/// A press that turned out to be a click on a board, until the browser counts the click.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ClickPick {
+pub(super) struct BoardClick {
     pub board: usize,
     pub x: f64,
     pub y: f64,
+    /// Whether it picks what is there. A click in Draw does not, and is for a live board alone.
+    pub picks: bool,
 }
 
 /// The box between two corners.
@@ -67,6 +70,15 @@ impl<P: Page> Viewer<P> {
         (self.marking && !self.view_only).then_some(self.tool)
     }
 
+    /// Whether Escape puts the live board back to a still. The Timeline and a lit tool take the press first.
+    pub(super) fn escape_leaves_live(&self) -> bool {
+        let marks = matches!(
+            self.active_tool(),
+            Some(ViewerTool::Draw | ViewerTool::Select)
+        );
+        self.live_board.is_some() && !self.view_only && !marks
+    }
+
     pub(super) fn update_marking(&mut self) {
         if let Some(tool) = self.active_tool() {
             self.page.remove_attribute(&self.canvas, "data-marking");
@@ -77,6 +89,9 @@ impl<P: Page> Viewer<P> {
             self.page.remove_attribute(&self.canvas, "data-tool");
         }
         self.cancel_view_click();
+        self.drop_live_misses();
+        // The tool changes what Esc does, and so what a tip says.
+        self.refresh_tip();
     }
 
     pub(super) fn cancel_view_click(&self) {
@@ -107,7 +122,12 @@ impl<P: Page> Viewer<P> {
         self.mounted.iter().position(holds)
     }
 
-    pub(super) fn start_mark_gesture(&mut self, event: &PointerEvent<P::Node>, board: usize) {
+    pub(super) fn start_mark_gesture(
+        &mut self,
+        event: &PointerEvent<P::Node>,
+        board: usize,
+        pressed_on_board: bool,
+    ) {
         self.cancel_view_click();
         let Some(entry) = self.mounted.get(board) else {
             return;
@@ -115,6 +135,7 @@ impl<P: Page> Viewer<P> {
         self.mark_gesture = Some(MarkGesture {
             pointer: event.pointer,
             board,
+            pressed_on_board,
             start_x: event.x,
             start_y: event.y,
             points: vec![self.board_point(entry, event.x, event.y)],
@@ -220,11 +241,28 @@ impl<P: Page> Viewer<P> {
         }
     }
 
+    /// Drops the stroke or the box under way, and says whether there was one. Its release then marks nothing.
+    pub(super) fn drop_gesture(&mut self) -> bool {
+        if let Some(gesture) = self.mark_gesture.take() {
+            if let Some((_, path)) = &gesture.ink {
+                self.page.remove(path);
+            }
+            return true;
+        }
+        let Some(gesture) = self.box_gesture.take() else {
+            return false;
+        };
+        if let Some(element) = &gesture.element {
+            self.page.remove(element);
+        }
+        true
+    }
+
     /// Ends the stroke or the box of this pointer, and says whether there was one.
     pub(super) fn end_gesture(&mut self, event: &PointerEvent<P::Node>, cancelled: bool) -> bool {
         let is_stroke = |gesture: &mut MarkGesture<P::Node>| gesture.pointer == event.pointer;
         if let Some(gesture) = self.mark_gesture.take_if(is_stroke) {
-            self.end_mark_gesture(&gesture, cancelled);
+            self.end_mark_gesture(&gesture, event, cancelled);
             return true;
         }
         let is_box = |gesture: &mut BoxGesture<P::Node>| gesture.pointer == event.pointer;
@@ -249,10 +287,11 @@ impl<P: Page> Viewer<P> {
         };
         if gesture.element.is_none() {
             if gesture.pressed_on_board {
-                self.click_pick = Some(ClickPick {
+                self.board_click = Some(BoardClick {
                     board: gesture.board,
                     x: event.x,
                     y: event.y,
+                    picks: true,
                 });
             } else {
                 self.cancel_view_click();
@@ -298,13 +337,28 @@ impl<P: Page> Viewer<P> {
         points.iter().map(shift).collect()
     }
 
-    fn end_mark_gesture(&mut self, gesture: &MarkGesture<P::Node>, cancelled: bool) {
-        // Without ink the pointer never moved far enough to draw.
-        let Some((ink, path)) = &gesture.ink else {
+    fn end_mark_gesture(
+        &mut self,
+        gesture: &MarkGesture<P::Node>,
+        event: &PointerEvent<P::Node>,
+        cancelled: bool,
+    ) {
+        let Some(entry) = self.mounted.get(gesture.board).filter(|_| !cancelled) else {
+            if let Some((_, path)) = &gesture.ink {
+                self.page.remove(path);
+            }
             return;
         };
-        let Some(entry) = self.mounted.get(gesture.board).filter(|_| !cancelled) else {
-            self.page.remove(path);
+        // Without ink the pointer never moved far enough to draw.
+        let Some((ink, path)) = &gesture.ink else {
+            if gesture.pressed_on_board {
+                self.board_click = Some(BoardClick {
+                    board: gesture.board,
+                    x: event.x,
+                    y: event.y,
+                    picks: false,
+                });
+            }
             return;
         };
         let touched = stroke_board(&gesture.screen_points, &self.board_rects());
@@ -336,14 +390,15 @@ impl<P: Page> Viewer<P> {
             .unwrap_or_default()
     }
 
-    pub(super) fn send_pick(&mut self, pick: ClickPick) {
-        let Some(entry) = self.mounted.get(pick.board) else {
+    /// Picks what is at a point of a board's page. The point was read at the click, because a live board answers later
+    /// and the view may have moved by then.
+    pub(super) fn send_pick(&mut self, board: usize, point: &ViewerPoint) {
+        let Some(entry) = self.mounted.get(board) else {
             return;
         };
-        let point = self.board_point(entry, pick.x, pick.y);
         let event = ViewerEvent::Pick {
             pick_id: (self.pick_sequence + 1).into(),
-            board: number_of_index(pick.board),
+            board: number_of_index(board),
             board_title: entry.board.title.clone(),
             x: point.x,
             y: point.y,

@@ -1,7 +1,7 @@
 //! Where the canvas stands: its fits, how far it moves, and where a board's title and tab are held.
 
 use kangentic_shared_content::artifacts::view_zoom::{
-    MIN_FIT_VIEW_ZOOM, MIN_ZOOM, clamp_zoom, zoom_at,
+    MAX_ZOOM, MIN_FIT_VIEW_ZOOM, MIN_ZOOM, clamp_zoom, zoom_at,
 };
 use kangentic_shared_content::artifacts::viewer_protocol::{ViewerInsets, ViewerViewState};
 use kangentic_shared_types::ViewerFit;
@@ -25,6 +25,8 @@ pub const HEADER_TOP_ROOM: f64 = 24.0;
 pub const HEADER_LEFT_ROOM: f64 = 24.0;
 pub const HEADER_RIGHT_ROOM: f64 = 12.0;
 pub const HEADER_TITLE_ROOM: f64 = 96.0;
+/// The space between two parts of a board's title row, as `viewer.css` draws it.
+pub const HEADER_PART_GAP: f64 = 8.0;
 const HEADER_CLIP_SLOP: f64 = 0.5;
 pub const SIDE_TAB_TOP_ROOM: f64 = 4.0;
 const SIDE_TAB_FIT_SLOP: f64 = 0.5;
@@ -107,7 +109,17 @@ fn clamp_axis(
     js::min(0.0, js::max(viewport_size - content_size, offset))
 }
 
-/// The view, stopped where the boards end. `rest_top` holds boards that fit whole where a fit put them.
+/// `held`, let out toward `offset` as far as `place`, when that is the way the limit pulled it back.
+fn reach_to(offset: f64, held: f64, place: f64) -> f64 {
+    if offset > held {
+        js::max(held, js::min(offset, place))
+    } else {
+        js::min(held, js::max(offset, place))
+    }
+}
+
+/// The view, stopped where the boards end. `rest_top` holds boards that fit whole where a fit put them. `rest` is
+/// where a fit put one board, which can be past the edge that the others set. The limit reaches out to it.
 #[must_use]
 pub fn clamp_pan(
     view: &ViewerViewState,
@@ -115,6 +127,7 @@ pub fn clamp_pan(
     viewport: Size,
     insets: &ViewerInsets,
     rest_top: Option<f64>,
+    rest: Option<&ViewerViewState>,
 ) -> ViewerViewState {
     if content.is_empty() || viewport.is_empty() {
         return *view;
@@ -136,7 +149,26 @@ pub fn clamp_pan(
     let y = rest_top
         .filter(|_| boards_fit)
         .unwrap_or_else(|| top + clamp_axis(view.y.get() - top, scaled_height, room, padding, 0.0));
-    view_at(x, y, zoom)
+    let Some(rest) = rest else {
+        return view_at(x, y, zoom);
+    };
+    // Zoomed since, the place moves with the middle of the view, as a zoom there would move it.
+    let place = if rest.zoom == view.zoom {
+        *rest
+    } else {
+        zoom_at(
+            rest,
+            zoom,
+            viewport.width / 2.0,
+            viewport.height / 2.0,
+            zoom,
+        )
+    };
+    view_at(
+        reach_to(view.x.get(), x, place.x.get()),
+        reach_to(view.y.get(), y, place.y.get()),
+        zoom,
+    )
 }
 
 /// How much larger than the canvas a board's title is drawn, so it stays readable zoomed out.
@@ -187,19 +219,23 @@ pub struct HeldHeader {
     pub header_width: Option<f64>,
 }
 
+/// `beside_title_width` is what the row keeps beside its title, in its own pixels: [`least_beside_title`].
 #[must_use]
 pub fn held_header(
     view: &ViewerViewState,
     viewport_width: f64,
     origin: Origin,
     board_width: f64,
-    tab_width: f64,
+    beside_title_width: f64,
 ) -> HeldHeader {
     let zoom = view.zoom.get();
     let scale = header_scale(zoom);
     let visible_left = (HEADER_LEFT_ROOM - view.x.get()) / zoom;
     let visible_right = (viewport_width - HEADER_RIGHT_ROOM - view.x.get()) / zoom;
-    let least_width = js::min(board_width, (tab_width + HEADER_TITLE_ROOM) * scale);
+    let least_width = js::min(
+        board_width,
+        (beside_title_width + HEADER_TITLE_ROOM) * scale,
+    );
     let shift_x = clamp_to_range(visible_left - origin.left, 0.0, board_width - least_width);
     let held_width = clamp_to_range(
         visible_right - (origin.left + shift_x),
@@ -376,6 +412,7 @@ pub fn fit_width(
         viewport,
         &fit_insets,
         Some(rest_top),
+        None,
     ))
 }
 
@@ -388,6 +425,92 @@ pub fn open_fit(content: Size, viewport: Size, insets: &ViewerInsets) -> ViewerF
     } else {
         ViewerFit::Width
     }
+}
+
+/// A board's page on the canvas, under its title.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(serde::Deserialize))]
+pub struct BoardPlace {
+    #[cfg_attr(test, serde(flatten))]
+    pub origin: Origin,
+    #[cfg_attr(test, serde(flatten))]
+    pub size: Size,
+}
+
+/// The zoom that fits a board and the tab beside it across the view. The tab keeps its size on screen as the
+/// title does, so its room is worked out in the three steps of [`fit_zooms`].
+fn side_tab_width_zoom(board_width: f64, viewport_width: f64, tab_width: f64) -> f64 {
+    let room = viewport_width - FIT_SIDE_ROOM;
+    let enlarged = room / (board_width + tab_width);
+    if enlarged > 1.0 {
+        return enlarged;
+    }
+    let kept = (room - tab_width) / board_width;
+    if kept * MAX_HEADER_SCALE >= 1.0 {
+        kept
+    } else {
+        room / (board_width + tab_width * MAX_HEADER_SCALE)
+    }
+}
+
+/// Fits one board with its title between the controls. A tall board that would come out too small to read is as wide
+/// as the view from its top, and never past 100%. `tab_width` is the tab beside a tall board, in its own pixels.
+#[must_use]
+pub fn fit_board(
+    board: &BoardPlace,
+    viewport: Size,
+    insets: &ViewerInsets,
+    tab_width: f64,
+) -> Option<ViewerViewState> {
+    let Size { width, height } = board.size;
+    if board.size.is_empty() || viewport.is_empty() {
+        return None;
+    }
+    // The board as a canvas of its own, which the fits of a canvas know how to fit.
+    let content = Size::new(
+        width + CANVAS_PADDING * 2.0,
+        height + CANVAS_PADDING * 2.0 + BOARD_HEADER_HEIGHT,
+    );
+    let zooms = fit_zooms(content, viewport, insets);
+    let on_side = board_tab_side(width, height) == BoardTabSide::Side;
+    let width_zoom = if on_side {
+        side_tab_width_zoom(width, viewport.width, tab_width)
+    } else {
+        zooms.width
+    };
+    let from_top = on_side && zooms.height < width_zoom && zooms.height < MIN_FIT_ZOOM;
+    let wanted = if from_top {
+        js::min(1.0, width_zoom)
+    } else {
+        js::min(js::min(width_zoom, zooms.height), MAX_ZOOM)
+    };
+    let zoom = clamp_zoom(wanted, MIN_FIT_VIEW_ZOOM);
+    let centered_left = (viewport.width - width * zoom) / 2.0;
+    let tab_room = if on_side {
+        tab_width * header_scale(zoom) * zoom
+    } else {
+        0.0
+    };
+    let left = js::min(centered_left, viewport.width - tab_room - width * zoom);
+    let x = left - board.origin.left * zoom;
+    let header_top = board.origin.top - BOARD_HEADER_HEIGHT;
+    let y = if from_top {
+        top_under_controls(header_top, zoom, insets)
+    } else {
+        centered_top(content.height, viewport.height, zoom, insets)
+            - (header_top - CANVAS_PADDING) * zoom
+    };
+    // Rounded down beside a tab, so half a pixel never hides the tab.
+    let x = if on_side { x.floor() } else { js::round(x) };
+    Some(view_at(x, js::round(y), zoom))
+}
+
+/// The view's `y` that puts a board's title right under the controls. `top` is the board's own, as [`board_tops`]
+/// has it.
+#[must_use]
+pub fn top_under_controls(top: f64, zoom: f64, insets: &ViewerInsets) -> f64 {
+    let header_top = (top + HEADER_ROW_HEIGHT - HEADER_ROW_HEIGHT * header_scale(zoom)) * zoom;
+    js::round(insets.top.get() + HEADER_TOP_ROOM - header_top)
 }
 
 /// The furthest out this canvas zooms.
@@ -438,6 +561,199 @@ pub fn board_at_view_top(
     };
     let found = tops.iter().enumerate().position(ends_below);
     found.or_else(|| tops.len().checked_sub(1))
+}
+
+/// The board a kept place holds on: the one that fills most of the view between the controls. With none in it, the
+/// one [`board_at_view_top`] names.
+#[must_use]
+pub fn held_board(
+    view: &ViewerViewState,
+    boards: &[BoardPlace],
+    viewport: Size,
+    insets: &ViewerInsets,
+) -> Option<usize> {
+    let (x, y, zoom) = (view.x.get(), view.y.get(), view.zoom.get());
+    let mut held = None;
+    let mut most = 0.0;
+    for (index, BoardPlace { origin, size }) in boards.iter().enumerate() {
+        let left = js::max(0.0, x + origin.left * zoom);
+        let right = js::min(viewport.width, x + (origin.left + size.width) * zoom);
+        let top = js::max(insets.top.get(), y + origin.top * zoom);
+        let bottom = js::min(
+            viewport.height - insets.bottom.get(),
+            y + (origin.top + size.height) * zoom,
+        );
+        let area = js::max(0.0, right - left) * js::max(0.0, bottom - top);
+        if area > most {
+            most = area;
+            held = Some(index);
+        }
+    }
+    held.or_else(|| {
+        let tops = boards
+            .iter()
+            .map(|board| board.origin.top - BOARD_HEADER_HEIGHT);
+        let heights = boards.iter().map(|board| board.size.height);
+        board_at_view_top(
+            view,
+            &tops.collect::<Vec<_>>(),
+            &heights.collect::<Vec<_>>(),
+        )
+    })
+}
+
+/// The board to hold on to in the next version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub struct BoardToHold {
+    /// Its place in the next version.
+    pub index: usize,
+    /// Whether it is the board that was held. Else it takes that board's spot.
+    pub same: bool,
+}
+
+/// For each value, how many values the longest rising run through it has.
+fn ordered_runs(values: &[usize]) -> Vec<usize> {
+    let longest = |runs: &[usize], joins: &dyn Fn(usize) -> bool| {
+        let joined = runs.iter().enumerate().filter(|(place, _)| joins(*place));
+        1 + joined.map(|(_, run)| *run).max().unwrap_or(0)
+    };
+    let mut up_to = Vec::with_capacity(values.len());
+    for value in values {
+        let run = longest(&up_to, &|place| {
+            values.get(place).is_some_and(|earlier| earlier < value)
+        });
+        up_to.push(run);
+    }
+    let mut from = vec![0; values.len()];
+    for (place, value) in values.iter().enumerate().rev() {
+        let run = longest(&from, &|later| {
+            later > place && values.get(later).is_some_and(|next| next > value)
+        });
+        if let Some(slot) = from.get_mut(place) {
+            *slot = run;
+        }
+    }
+    up_to
+        .iter()
+        .zip(&from)
+        .map(|(up_to, from)| up_to + from - 1)
+        .collect()
+}
+
+/// The board of the next version that the view holds on to, once `file` was held in the one before. Both list the
+/// boards' files in order. `settled` names the boards picked since.
+///
+/// It is the same board, unless that is gone or has moved: a settled board goes to the end, past the open ones that
+/// followed it. Then the next board that kept its place takes the spot, or else the nearest one before. A board that
+/// comes forward past another looks the same from between the two. Of those, the one that moved is the one in order
+/// with fewer of the others.
+#[must_use]
+pub fn board_to_hold(
+    before: &[String],
+    after: &[String],
+    file: &str,
+    settled: &[String],
+) -> Option<BoardToHold> {
+    let held_before = before.iter().position(|name| name == file)?;
+    let shared: Vec<usize> = after
+        .iter()
+        .filter_map(|name| before.iter().position(|other| other == name))
+        .collect();
+    let is_settled = |index: usize| before.get(index).is_some_and(|name| settled.contains(name));
+    let passed = |index: usize| {
+        let mut ahead = shared.iter().take_while(|other| **other != index);
+        ahead.any(|earlier| *earlier > index)
+    };
+    let kept: Vec<usize> = shared
+        .iter()
+        .copied()
+        .filter(|index| !(is_settled(*index) && passed(*index)))
+        .collect();
+    let runs = ordered_runs(&kept);
+    let stayed = |index: usize| {
+        let Some(place) = kept.iter().position(|other| *other == index) else {
+            return false;
+        };
+        let run = runs.get(place).copied().unwrap_or(0);
+        let mut ahead = kept.iter().zip(&runs).take(place);
+        !ahead.any(|(earlier, earlier_run)| *earlier > index && *earlier_run >= run)
+    };
+    let as_held = |index: usize| {
+        let name = before.get(index)?;
+        Some(BoardToHold {
+            index: after.iter().position(|other| other == name)?,
+            same: index == held_before,
+        })
+    };
+    let mut nearest = (held_before..before.len()).chain((0..held_before).rev());
+    as_held(nearest.find(|index| stayed(*index))?)
+}
+
+/// What a board's title row holds, each part's width in the row's own pixels. A part that is not there is 0.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(
+    test,
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase", default)
+)]
+pub struct HeaderParts {
+    pub title: f64,
+    /// The chip for Open or Resolved with its word.
+    pub chip: f64,
+    /// The same chip with its mark alone.
+    pub chip_mark: f64,
+    /// The chip for a wireframe, which keeps its word.
+    pub fidelity: f64,
+    /// The tab with its words. 0 while the tab is beside the board.
+    pub tab_words: f64,
+    pub tab_icons: f64,
+}
+
+/// What gave way in a title row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(test, derive(serde::Serialize), serde(rename_all = "camelCase"))]
+pub struct HeaderStep {
+    /// The tab shows its icons alone.
+    pub icons: bool,
+    /// The chip shows its mark alone.
+    pub chip_mark: bool,
+}
+
+/// The width of the parts in a row, with the gaps between them.
+fn parts_width(widths: &[f64]) -> f64 {
+    let mut total = 0.0;
+    let mut shown = 0_u32;
+    for width in widths.iter().filter(|width| **width > 0.0) {
+        total += width;
+        shown += 1;
+    }
+    total + HEADER_PART_GAP * f64::from(shown.saturating_sub(1))
+}
+
+/// What gives way in a title row of this width. The words of the tab go first and all together, then the title
+/// shortens to [`HEADER_TITLE_ROOM`], and then the chip keeps its mark alone.
+#[must_use]
+pub fn header_step(width: f64, parts: &HeaderParts) -> HeaderStep {
+    if parts_width(&[parts.title, parts.chip, parts.fidelity, parts.tab_words]) <= width {
+        return HeaderStep::default();
+    }
+    let title = js::min(parts.title, HEADER_TITLE_ROOM);
+    HeaderStep {
+        icons: parts.tab_words > 0.0,
+        chip_mark: parts_width(&[title, parts.chip, parts.fidelity, parts.tab_icons]) > width,
+    }
+}
+
+/// The width a title row never gives up beside its title: the chips at their least, and the tab's icons.
+#[must_use]
+pub fn least_beside_title(parts: &HeaderParts) -> f64 {
+    let beside = parts_width(&[parts.chip_mark, parts.fidelity, parts.tab_icons]);
+    if beside == 0.0 {
+        0.0
+    } else {
+        beside + HEADER_PART_GAP
+    }
 }
 
 /// The view's `y` after the board it was kept on moved from `kept_top` to `top`.
@@ -562,6 +878,7 @@ mod tests {
             "HEADER_LEFT_ROOM": HEADER_LEFT_ROOM,
             "HEADER_RIGHT_ROOM": HEADER_RIGHT_ROOM,
             "HEADER_TITLE_ROOM": HEADER_TITLE_ROOM,
+            "HEADER_PART_GAP": HEADER_PART_GAP,
             "SIDE_TAB_TOP_ROOM": SIDE_TAB_TOP_ROOM,
             "MIN_FIT_ZOOM": MIN_FIT_ZOOM,
             "NO_INSETS": no_insets(),
@@ -585,6 +902,7 @@ mod tests {
                 viewport,
                 &insets,
                 case.argument(6),
+                case.argument::<Option<ViewerViewState>>(7).as_ref(),
             ));
         }
     }
@@ -602,6 +920,67 @@ mod tests {
         for case in cases("zoom-floor") {
             let (content, viewport, insets) = sizes(&case, 0);
             case.assert_returns(&zoom_floor(content, viewport, &insets));
+        }
+    }
+
+    #[test]
+    fn fits_one_board() {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Fitted {
+            frame: BoardPlace,
+            viewport_width: f64,
+            viewport_height: f64,
+            insets: ViewerInsets,
+            tab_width: f64,
+        }
+        for case in cases("fit-board") {
+            let fitted: Fitted = case.argument(0);
+            case.assert_returns(&fit_board(
+                &fitted.frame,
+                Size::new(fitted.viewport_width, fitted.viewport_height),
+                &fitted.insets,
+                fitted.tab_width,
+            ));
+        }
+        for case in cases("top-under-controls") {
+            case.assert_returns(&top_under_controls(
+                case.argument(0),
+                case.argument(1),
+                &case.argument(2),
+            ));
+        }
+    }
+
+    #[test]
+    fn holds_on_to_a_board() {
+        for case in cases("held-board") {
+            let held = held_board(
+                &case.argument(0),
+                &case.argument::<Vec<BoardPlace>>(1),
+                Size::new(case.argument(2), case.argument(3)),
+                &case.argument(4),
+            );
+            // The original answers -1 for no board.
+            case.assert_returns(&held.map_or(-1, |index| i64::try_from(index).unwrap()));
+        }
+        for case in cases("board-to-hold") {
+            case.assert_returns(&board_to_hold(
+                &case.argument::<Vec<String>>(0),
+                &case.argument::<Vec<String>>(1),
+                &case.argument::<String>(2),
+                &case.argument::<Vec<String>>(3),
+            ));
+        }
+    }
+
+    #[test]
+    fn shortens_a_title_row() {
+        for case in cases("header-step") {
+            case.assert_returns(&header_step(case.argument(0), &case.argument(1)));
+        }
+        for case in cases("least-beside-title") {
+            case.assert_returns(&least_beside_title(&case.argument(0)));
         }
     }
 
@@ -653,6 +1032,9 @@ mod tests {
             viewport_width: f64,
             origin: Origin,
             board_width: f64,
+            #[serde(default)]
+            beside_title_width: f64,
+            #[serde(default)]
             tab_width: f64,
             #[serde(default)]
             band_top: f64,
@@ -668,7 +1050,7 @@ mod tests {
                 held.viewport_width,
                 held.origin,
                 held.board_width,
-                held.tab_width,
+                held.beside_title_width,
             ));
         }
         for case in cases("held-side-tab") {

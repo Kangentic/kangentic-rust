@@ -378,6 +378,12 @@ pub struct ArtifactsPlace {
     /// This fit was on, so the canvas reopens in it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fit: Option<OrUnknown<ViewerFit>>,
+    /// The file of the board whose own Fit was on, so the canvas reopens on that board.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fit_board: Option<String>,
+    /// The file of the board last fitted, once that Fit is off, so a place past the canvas's edge reopens there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rest_board: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -78,6 +78,7 @@ pub fn ArtifactsIntroCard(ondismiss: EventHandler<()>) -> Element {
         div {
             class: "@container absolute inset-0 z-30 flex items-center justify-center bg-black/50 p-4",
             "data-testid": "artifacts-intro",
+            "data-dismissable-layer": "true",
             div {
                 onmounted: move |event| card.keep(&event),
                 role: "dialog",

@@ -329,6 +329,12 @@ msgstr "編輯"
 msgid "Edit artifacts"
 msgstr "編輯產物"
 
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgctxt "button that zooms to one board"
+msgid "Fit"
+msgstr "符合"
+
 #: src/renderer/components/artifacts/view/ZoomControl.tsx
 msgid "Fit view"
 msgstr "適合畫面"
@@ -392,6 +398,11 @@ msgstr "上一回合"
 #, fuzzy
 msgid "Leave the live page"
 msgstr "離開即時頁面"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Leave this board"
+msgstr "離開此看板"
 
 #: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
 #, fuzzy
@@ -825,3 +836,8 @@ msgstr "影像會留在訊息框中，直到有代理執行。"
 #, fuzzy
 msgid "Zoom and pan"
 msgstr "縮放與平移"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Zoom to this board"
+msgstr "縮放至此看板"

@@ -10,7 +10,7 @@ const NEXT_POLL_MS: f64 = 20_000.0;
 const VIEW_REST_MS: f64 = 250.0;
 
 fn is_view(event: &ViewerEvent) -> bool {
-    matches!(event, ViewerEvent::View { .. })
+    matches!(event, ViewerEvent::View(_))
 }
 
 impl<P: Page> Viewer<P> {

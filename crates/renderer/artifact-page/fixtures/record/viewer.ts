@@ -74,6 +74,30 @@ const LOADS: (() => Promise<unknown>)[] = [
   () => import('../../../../../src/artifact-viewer/viewer.ts?67'),
   () => import('../../../../../src/artifact-viewer/viewer.ts?68'),
   () => import('../../../../../src/artifact-viewer/viewer.ts?69'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?70'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?71'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?72'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?73'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?74'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?75'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?76'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?77'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?78'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?79'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?80'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?81'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?82'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?83'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?84'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?85'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?86'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?87'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?88'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?89'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?90'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?91'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?92'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?93'),
 ];
 
 const QUERY = `?a=${TOKEN}&keep=1&theme=light&background=%23102030&dot=nocolor`;
@@ -82,6 +106,16 @@ const canvasFile = (...boards: object[]): string => JSON.stringify({ boards });
 const TWO = canvasFile(board('a.html', 800), board('in/b c.html', 1200, { options: [{ label: 'One' }, { label: 'Two' }] }));
 const THREE = canvasFile(board('in/b c.html', 1200, { options: [{ label: 'One', picked: true }] }), board('a.html', 800), board('w.html', 400, { fidelity: 'wireframe' }));
 const TALL = canvasFile(board('a.html', 300));
+const FIT = 'board-action board-fit';
+const COPY = 'board-action board-copy';
+const PLAY = 'board-action board-play';
+/** Three decisions. Each next version settles one more, which then goes to the end. */
+const decision = (file: string, picked = false): object => board(file, 800, { options: [{ label: 'One', ...(picked ? { picked: true } : {}) }, { label: 'Two' }] });
+const OPEN = canvasFile(decision('a.html'), decision('b.html'), decision('c.html'));
+const SETTLED = canvasFile(decision('b.html'), decision('c.html'), decision('a.html', true));
+const ALL_SETTLED = canvasFile(decision('a.html', true), decision('b.html', true), decision('c.html', true));
+/** Rows that do not fit: a long title, both chips, and a board that is beside its tab. */
+const LONG = canvasFile(board('a.html', 700, { title: 'A title that goes on for so long that it never fits in a row', options: [{ label: 'One', picked: true }], fidelity: 'wireframe' }), board('b.html', 360, { title: 'Short', options: [{ label: 'One' }] }), board('c.html', 300, { title: 'Another title that is far too long for its row' }));
 const digest = (files: Record<string, string | null>): string => JSON.stringify({ files });
 const SAME = digest({ 'a.html': '1', 'in/b c.html': '2' });
 const CHANGED = digest({ 'a.html': '1', 'in/b c.html': '3', 'w.html': '4' });
@@ -129,7 +163,7 @@ const written: Scenario[] = [
   { query: QUERY, steps: [pump, show({ version: 2, kind: 'canvas', revision: 'r9' }), answer('canvas.json', 404), show({ version: 2 }), answer('canvas.json', 500), show({ version: 2 }), answer('canvas.json', 'cut'), show({ version: 2 }), answer('canvas.json', 200, '{'), show({ version: 2 }), answer('canvas.json', 200, canvasFile()), show({ version: 3, revision: 'NO' }), show({ version: 4 }), answer('/v3/canvas.json', 200, TWO), answer('/v4/canvas.json', 404), advance(2000), page] },
   // One version after another, with boards kept, a digest that is late and one that never comes.
   { query: QUERY, steps: [...opened, show({ version: 2, kind: 'canvas' }), answer('/v2/canvas.json', 200, THREE), advance(100), answer('/d/', 200, CHANGED), page, load(3), load(2), painted(2), painted(3), height(1, 640), advance(400), page, show({ version: 3 }), answer('/v3/canvas.json', 200, TWO), advance(499), advance(1), page, advance(1600), page, load(0), height(0, 300), load(1), height(1, 310), advance(400), page] },
-  { query: QUERY, steps: [...opened, call('setView', { x: -200, y: -700, zoom: 0.9 }), advance(300), show({ version: 2, kind: 'canvas', labels: { play: 'Spielen', live: ' ', copy: 'Kopie', playTip: 'x'.repeat(61) } }), answer('/v2/canvas.json', 200, THREE), show({ version: 3, kind: 'canvas' }), answer('/v3/canvas.json', 200, TWO), answer('/d/', 500), answer('/d/', 200, '{'), page, load(2), load(3), height(2, 800), height(3, 700), advance(200), advance(400), page] },
+  { query: QUERY, steps: [...opened, call('setView', { x: -200, y: -700, zoom: 0.9 }), advance(300), show({ version: 2, kind: 'canvas', labels: { play: 'Spielen', fit: 'Einpassen', copy: 'Kopie', leaveTip: ' ', fitTip: 'x'.repeat(60), playTip: 'x'.repeat(61) } }), answer('/v2/canvas.json', 200, THREE), show({ version: 3, kind: 'canvas' }), answer('/v3/canvas.json', 200, TWO), answer('/d/', 500), answer('/d/', 200, '{'), page, load(2), load(3), height(2, 800), height(3, 700), advance(200), advance(400), page] },
   // Beside the Original, and a page.
   { query: QUERY, steps: [pump, show({ version: 1, kind: 'page', beside: 'original', view: { x: 5, y: 6, zoom: 0.5, fit: 'width' } }), page, load(0), load(1), height(1, 2000), painted(0), height(0, 640), advance(600), call('reset'), advance(500), post(1, { kngBoardColor: '#fff' }), show({ version: 1, kind: 'page' }), page, load(0), advance(2000), post(0, { kngBoardColor: 'rgb(1, 2, 3)' }), post(0, { kngBoardColor: 'no color' }), post('stranger', { kngBoardColor: null }), page, { do: 'resize', width: 200, height: 0 }, show({ version: 'original' }), answer('original/canvas.json', 404), page] },
   { query: QUERY, steps: [...opened, show({ version: 2, pdf: 'a b.pdf', insets: { top: 900, bottom: -3 } }), answer('canvas.json', 404), page, call('setInsets', { top: 40, bottom: 20.5 }), call('getView'), call('fitView'), call('reset'), call('setView', { x: 1, y: 1, zoom: 1 }), call('zoomBy', 2), call('markPlaces'), call('showMarks'), call('glideTo', 1), press('0', { ctrlKey: true }), press('Enter'), page, show({ version: 1, kind: 'canvas' }), answer('/v1/canvas.json', 200, TALL), page, advance(1600), page] },
@@ -147,13 +181,13 @@ const written: Scenario[] = [
   { query: QUERY, steps: [...opened, call('setTool', 'select'), call('setTool', 'nonsense'), ...click('board-shield', 300, 200), ...click('board-shield', 300, 200, 2), pointer('dblclick', 'board-shield', 300, 200), page, press('Escape'), ...click('canvas', 4, 4), ...drag('board-shield', [[300, 200], [420, 260], [440, 640]]), page, ...drag('board-shield', [[300, 200], [300, 260]]), ...drag('board-shield', [[300, 200], [360, 260]], { button: 1 }), advance(300)] },
   { query: QUERY, steps: [...opened, call('setMarking', false), ...drag('canvas', [[300, 200], [302, 201], [400, 300]]), call('setMarking', undefined), press(' '), ...drag('board-shield', [[300, 200], [360, 160]]), press(' ', {}, 'keyup'), press(' '), { do: 'blurWindow' }, call('fitView'), advance(32), pointer('pointerdown', 'canvas', 10, 10, { button: 1 }), pointer('pointermove', 'canvas', 60, 40, { button: 1 }), pointer('pointermove', 'canvas', 90, 60, { button: 1 }), pointer('pointercancel', 'canvas', 90, 60, { button: 1 }), advance(300)] },
   // View only, and the keys.
-  { query: QUERY, steps: [...opened, call('setToolKeys', KEYS), press('d'), press('d', { repeat: true }), press('1', { shiftKey: true, code: 'Digit1' }), press('!', { shiftKey: true, code: 'Digit1' }), press('=', { ctrlKey: true, code: 'Equal' }), press('-', { ctrlKey: true, code: 'Minus' }), press('0', { ctrlKey: true, code: 'Digit0' }), press('e', { ctrlKey: true }), press('Enter'), press('Enter', { shiftKey: true }), press('Enter', { on: 'board-action' }), press('x'), press('x', { ctrlKey: true }), call('setViewOnly', true), press('ArrowLeft'), press('ArrowRight', { repeat: true }), press('Enter'), press('Enter', { on: 'board-action' }), press('Escape', { repeat: true }), press('ArrowLeft', { altKey: true }), press('d'), ...click('board-shield', 300, 200), advance(400), ...click('board-shield', 300, 200), ...click('board-shield', 300, 200, 2), pointer('dblclick', 'canvas', 300, 200), advance(400), call('setToolKeys', null), call('setToolKeys', { combos: [] }), pointer('mouseup', 'canvas', 1, 1, { button: 3 }), pointer('mouseup', 'canvas', 1, 1), page] },
+  { query: QUERY, steps: [...opened, call('setToolKeys', KEYS), press('d'), press('d', { repeat: true }), press('1', { shiftKey: true, code: 'Digit1' }), press('!', { shiftKey: true, code: 'Digit1' }), press('=', { ctrlKey: true, code: 'Equal' }), press('-', { ctrlKey: true, code: 'Minus' }), press('0', { ctrlKey: true, code: 'Digit0' }), press('e', { ctrlKey: true }), press('Enter'), press('Enter', { shiftKey: true }), press('Enter', { on: PLAY }), press('x'), press('x', { ctrlKey: true }), call('setViewOnly', true), press('ArrowLeft'), press('ArrowRight', { repeat: true }), press('Enter'), press('Enter', { on: PLAY }), press('Escape', { repeat: true }), press('ArrowLeft', { altKey: true }), press('d'), ...click('board-shield', 300, 200), advance(400), ...click('board-shield', 300, 200), ...click('board-shield', 300, 200, 2), pointer('dblclick', 'canvas', 300, 200), advance(400), call('setToolKeys', null), call('setToolKeys', { combos: [] }), pointer('mouseup', 'canvas', 1, 1, { button: 3 }), pointer('mouseup', 'canvas', 1, 1), page] },
   // A live board, and what its page sends.
-  { query: QUERY, steps: [...opened, ...click('board-action', 500, 80), page, post(0, { kngGesture: { kind: 'pan', dx: 10, dy: -20 } }), post(1, { kngGesture: { kind: 'pan', dx: 10, dy: -20 } }), post(0, { kngGesture: { kind: 'pan', dx: NaN, dy: 1 } }), post(0, { kngGesture: { kind: 'zoom', deltaY: -100, x: 40, y: 50 } }), post(0, { kngGesture: { kind: 'back' } }), post(0, { kngGesture: { kind: 'escape' } }), call('setLive', 1), call('setLive', 1), pointer('pointerdown', 'board-frame', 300, 200, { nth: 1 }), pointer('pointerdown', 'canvas', 300, 200), call('setLive', 0), call('setLive', 7), call('setLive', 0), call('setLive', 0.5), ...click('board-action board-copy', 400, 80, 1, 1), page] },
+  { query: QUERY, steps: [...opened, ...click(PLAY, 500, 80), page, post(0, { kngGesture: { kind: 'pan', dx: 10, dy: -20 } }), post(1, { kngGesture: { kind: 'pan', dx: 10, dy: -20 } }), post(0, { kngGesture: { kind: 'pan', dx: NaN, dy: 1 } }), post(0, { kngGesture: { kind: 'zoom', deltaY: -100, x: 40, y: 50 } }), post(0, { kngGesture: { kind: 'back' } }), post(0, { kngGesture: { kind: 'escape' } }), call('setLive', 1), call('setLive', 1), pointer('pointerdown', 'board-frame', 300, 200, { nth: 1 }), pointer('pointerdown', 'canvas', 300, 200), call('setLive', 0), call('setLive', 7), call('setLive', 0), call('setLive', 0.5), ...click(COPY, 400, 80, 1, 1), page] },
   // Play's tip.
-  { query: QUERY, steps: [...opened, pointer('pointerenter', 'board-action', 500, 80), advance(399), advance(1), page, pointer('pointerleave', 'board-action', 500, 80), pointer('pointerenter', 'board-action', 500, 80), pointer('pointerdown', 'board-action', 500, 80), advance(500), { do: 'focus', on: 'board-action', nth: 1, visible: true }, page, { do: 'event', type: 'keydown', on: 'active', key: 'Escape' }, { do: 'focus', on: 'board-action board-copy', visible: true }, { do: 'focus', on: 'board-action', visible: true }, wheel(0, 30), { do: 'focus', on: 'board-action board-copy' }, { do: 'focus', on: 'board-action' }, page, pointer('pointerenter', 'board-action', 500, 80), advance(400), ...click('board-action', 500, 80), page] },
+  { query: QUERY, steps: [...opened, pointer('pointerenter', PLAY, 500, 80), advance(399), advance(1), page, pointer('pointerleave', PLAY, 500, 80), pointer('pointerenter', PLAY, 500, 80), pointer('pointerdown', PLAY, 500, 80), advance(500), { do: 'focus', on: PLAY, nth: 1, visible: true }, page, { do: 'event', type: 'keydown', on: 'active', key: 'Escape' }, { do: 'focus', on: COPY, visible: true }, { do: 'focus', on: PLAY, visible: true }, wheel(0, 30), { do: 'focus', on: COPY }, { do: 'focus', on: PLAY }, page, pointer('pointerenter', PLAY, 500, 80), advance(400), ...click(PLAY, 500, 80), page] },
   // A board that turns tall, with the focus in its tab.
-  { query: QUERY, steps: [...opened, { do: 'focus', on: 'board-action', visible: true }, height(0, 1800, true), page, call('zoomBy', 3), wheel(0, 900), page, call('zoomBy', -1), call('zoomBy', 0.1), height(0, 200, true), height(0, '7'), height(0, 1e9), height(0, NaN), page] },
+  { query: QUERY, steps: [...opened, { do: 'focus', on: PLAY, visible: true }, height(0, 1800, true), page, call('zoomBy', 3), wheel(0, 900), page, call('zoomBy', -1), call('zoomBy', 0.1), height(0, 200, true), height(0, '7'), height(0, 1e9), height(0, NaN), page] },
   // A saved picture over the first board.
   { query: QUERY, steps: [...opened, call('showPicture', PICTURE), { do: 'picture', ok: true }, page, call('showPicture', PICTURE), call('showPicture', PICTURE), { do: 'picture', ok: true }, { do: 'picture', ok: false }, show({ version: 2 }), answer('/v2/canvas.json', 200, TALL), advance(500), call('showPicture', PICTURE), { do: 'picture', ok: true }, page, advance(2000), page, call('showPicture', PICTURE), { do: 'picture', ok: true }, show({ version: 3 }), answer('/v3/canvas.json', 500), page] },
   { query: QUERY, steps: [call('next'), call('next'), advance(20_000), call('next'), call('setLive', 0), advance(20_001), ...opened.slice(1), call('next'), wheel(0, 50), call('next'), advance(250), call('next'), wheel(10, 0, { ctrlKey: true }), wheel(0, -1, { deltaMode: 1, metaKey: true }), wheel(3, 1, { deltaMode: 1, shiftKey: true }), wheel(0, 1, { deltaMode: 2 }), call('next')] },
@@ -197,13 +231,13 @@ const written: Scenario[] = [
   ] },
   // Keys and buttons that do nothing here, and a second pointer while the first one drags.
   { query: QUERY, steps: [
-    ...opened, press(' ', { on: 'board-action' }), ...drag('board-shield', [[300, 200], [360, 160]]), press(' ', {}, 'keyup'), press('Enter', { altKey: true }), ...drag('board-shield', [[300, 200], [360, 260]], { button: 2 }), page,
+    ...opened, press(' ', { on: PLAY }), ...drag('board-shield', [[300, 200], [360, 160]]), press(' ', {}, 'keyup'), press('Enter', { altKey: true }), ...drag('board-shield', [[300, 200], [360, 260]], { button: 2 }), page,
     ...['draw', 'select'].flatMap((tool) => [call('setTool', tool), pointer('pointerdown', 'board-shield', 300, 200), pointer('pointermove', 'canvas', 340, 230), pointer('pointerdown', 'board-shield', 500, 300, { pointerId: 2 }), pointer('pointerup', 'canvas', 500, 300, { pointerId: 2 }), pointer('pointercancel', 'canvas', 500, 300, { pointerId: 2 }), pointer('pointermove', 'canvas', 390, 260), page, pointer('pointerup', 'canvas', 390, 260)]),
     pointer('pointerdown', 'canvas', 10, 10, { button: 1 }), pointer('pointermove', 'canvas', 60, 40, { button: 1 }), pointer('pointerdown', 'canvas', 90, 60, { button: 1, pointerId: 2 }), pointer('pointerup', 'canvas', 90, 60, { button: 1, pointerId: 2 }), pointer('pointermove', 'canvas', 70, 50, { button: 1 }), pointer('pointerup', 'canvas', 70, 50, { button: 1 }), page,
   ] },
   // A picture of the first of two boards, which never says its height, and what a picture leaves out.
   { query: `${QUERY}&v=1&still=1&b=12345`, steps: [
-    { do: 'resize', width: 600, height: 400 }, answer('canvas.json', 200, TWO), load(1), height(1, 700), post(1, { kngBoardColor: '#222' }), page, pointer('pointerenter', 'board-action', 500, 80), advance(400), { do: 'focus', on: 'board-action', visible: true }, pointer('contextmenu', 'canvas', 5, 5),
+    { do: 'resize', width: 600, height: 400 }, answer('canvas.json', 200, TWO), load(1), height(1, 700), post(1, { kngBoardColor: '#222' }), page, pointer('pointerenter', PLAY, 500, 80), advance(400), { do: 'focus', on: PLAY, visible: true }, pointer('contextmenu', 'canvas', 5, 5),
     call('setMarks', MARKS), call('showMarks'), call('returnFromMarks'), call('markPlaces'), load(0), page, advance(699), advance(1), page,
   ] },
   // A picture that failed stays so, whatever is shown after it.
@@ -212,6 +246,62 @@ const written: Scenario[] = [
   { query: `?a=${TOKEN.toUpperCase()}`, steps: [pump, show({ version: 1 }), page] },
   // A browser that cannot move a frame without loading it again.
   { query: QUERY, cannotMove: true, steps: [...opened, show({ version: 2, kind: 'canvas' }), answer('/v2/canvas.json', 200, THREE), answer('/v2', 200, SAME), load(2), painted(2), advance(2000), page] },
+];
+
+/** Shows a canvas of boards that are all drawn, each this high. */
+const drawn = (manifest: string, heights: number[], width = 1000): Step[] => [
+  pump, { do: 'resize', width, height: 700 }, show({ version: 1, kind: 'canvas', insets: { top: 50, bottom: 60 } }), answer('/v1/canvas.json', 200, manifest), answer('/d/', 404),
+  ...heights.flatMap((_, index) => [load(index), height(index, heights[index]), painted(index)]), advance(500),
+];
+/** The next version of it, which loads every board again. */
+const next = (version: number, manifest: string, heights: number[], leaving = heights.length): Step[] => [
+  show({ version, kind: 'canvas', insets: { top: 50, bottom: 60 } }), answer(`/v${version}/canvas.json`, 200, manifest), answer('/d/', 404), page,
+  ...heights.flatMap((_, index) => [load(leaving + index), height(leaving + index, heights[index]), painted(leaving + index)]), advance(500),
+];
+const pressed = (from: number | 'stranger', value: unknown): Step => post(from, { kngPressed: value });
+const view: Step = call('getView');
+
+/** What the canvas got after the list above, which keeps its numbers. */
+const later: Scenario[] = [
+  // A board's own Fit: a second press, a press during a glide, a scroll at the edge, and every way out of it.
+  { query: QUERY, steps: [...opened, ...click(FIT, 700, 80), page, advance(300), page, view, ...click(FIT, 700, 80), advance(40), ...click(FIT, 700, 80, 1, 1), advance(300), view, wheel(0, 0), view, ...click(FIT, 700, 80, 1, 1), advance(300), view, ...click(FIT, 700, 80, 1, 1), advance(300), wheel(0, 90), view, wheel(0, 9000), view, call('zoomBy', 1.5), view, call('fitView', true), view, ...click(FIT, 700, 80), advance(300), call('reset', true), view, page] },
+  { query: QUERY, reducedMotion: true, steps: [...opened, ...click(FIT, 700, 80, 1, 1), view, { do: 'resize', width: 700, height: 500 }, view, height(1, 1300), view, call('setInsets', { top: 90, bottom: 20 }), view, height(1, 2600), page, view, height(0, 1500), view, ...click(FIT, 700, 80, 1, 1), view, call('fitWidth'), ...click(FIT, 700, 80), view, ...click(FIT, 700, 80), view, call('fitView'), ...click(FIT, 700, 80), ...click(FIT, 700, 80, 1, 1), ...click(FIT, 700, 80, 1, 1), view, page] },
+  // A board's Fit where the canvas opened fitted to it, or reaches to a board that was.
+  { query: QUERY, reducedMotion: true, steps: [...opened, call('setView', { x: 1, y: 2, zoom: 1, fitBoard: 'a.html' }), view, ...click(FIT, 700, 80), view, call('setView', { x: 300, y: 260, zoom: 0.8, restBoard: 'a.html' }), view, call('setView', { x: 300, y: 260, zoom: 0.8, restBoard: 'gone.html' }), view, call('setView', { x: 300, y: 260, zoom: 0.8, fit: 'width', fitBoard: 'in/b c.html', restBoard: 'a.html' }), view, call('setView', { x: 300, y: -260, zoom: 0.8, fitBoard: 4, restBoard: null }), view, page] },
+  // That across versions: kept, settled, gone, and pressed while the next one loads.
+  { query: QUERY, steps: [...drawn(OPEN, [500, 600, 700]), ...click(FIT, 700, 80, 1, 1), advance(300), view, ...next(2, SETTLED, [900, 400, 300]), view, page, ...click(FIT, 700, 80, 1, 0), advance(300), view, ...click(FIT, 700, 80, 1, 0), advance(300), ...next(3, ALL_SETTLED, [300, 320, 340]), view, page, ...click(FIT, 700, 80, 1, 2), advance(300), ...next(4, TALL, [400], 3), view, page] },
+  { query: QUERY, steps: [...drawn(OPEN, [500, 600, 700]), ...click(FIT, 700, 80), advance(300), ...next(2, SETTLED, [500, 600, 700]), view, show({ version: 3, kind: 'canvas' }), answer('/v3/canvas.json', 200, OPEN), answer('/d/', 404), ...click(FIT, 700, 80, 1, 1), advance(300), view, page, ...click(FIT, 700, 80, 1, 1), advance(300), view, ...click(FIT, 700, 80, 1, 2), load(3), height(3, 800), painted(3), load(4), load(5), height(4, 820), height(5, 840), painted(4), painted(5), advance(500), view, page] },
+  { query: QUERY, steps: [...opened, ...click(FIT, 700, 80), advance(300), show({ version: 2, kind: 'canvas' }), answer('/v2/canvas.json', 200, THREE), answer('/d/', 200, CHANGED), page, view, load(2), load(3), height(2, 640), height(3, 300), painted(2), painted(3), advance(400), page, view, show({ version: 3, view: { x: 0, y: 0, zoom: 1, fitBoard: 'w.html' } }), answer('/v3/canvas.json', 200, THREE), answer('/d/', 404), advance(2000), view, page] },
+  // The board being read holds still. It is settled, moves, grows, or goes.
+  { query: QUERY, steps: [...drawn(OPEN, [500, 600, 700]), call('setView', { x: 20, y: -700, zoom: 1 }), ...next(2, SETTLED, [800, 200, 300]), view, call('setView', { x: 20, y: -1500, zoom: 1 }), ...next(3, ALL_SETTLED, [300, 320, 340]), view, page, ...next(4, OPEN, [900, 900, 900]), view, page] },
+  { query: QUERY, steps: [...drawn(OPEN, [500, 600, 700]), call('setView', { x: 20, y: -60, zoom: 0.9 }), ...next(2, SETTLED, [800, 200, 300]), view, wheel(0, -20), ...next(3, TALL, [3000], 3), view, ...next(4, OPEN, [500, 600, 700], 1), view, page] },
+  // The view that showed the marks goes back to a board's Fit.
+  { query: QUERY, steps: [...opened, call('setMarks', MARKS), ...click(FIT, 700, 80), advance(300), call('showMarks'), advance(40), page, view, call('returnFromMarks'), page, call('glideTo', 1), advance(300), view, ...click(FIT, 700, 80, 1, 1), advance(300), call('showMarks'), advance(40), ...next(2, OPEN, [500, 600, 700], 2), view, call('returnFromMarks'), page] },
+  // Title rows with no room for all of it, and tabs beside their boards.
+  { query: QUERY, steps: [...drawn(LONG, [500, 300, 900]), page, { do: 'resize', width: 420, height: 700 }, page, call('setView', { x: -100, y: 0, zoom: 1 }), page, { do: 'resize', width: 240, height: 700 }, page, call('zoomBy', 3), page, call('zoomBy', 0.1), page, ...click(FIT, 100, 80, 1, 2), advance(300), view, page, height(0, 1500), height(2, 200), page, { do: 'focus', on: COPY, nth: 1, visible: true }, page] },
+  { query: QUERY, steps: [pump, { do: 'resize', width: 0, height: 700 }, show({ version: 1, kind: 'canvas' }), answer('canvas.json', 200, LONG), load(0), height(0, 400), page, { do: 'resize', width: 500, height: 700 }, page] },
+  // The tips of a tab, and what Esc does while one shows.
+  { query: QUERY, steps: [...drawn(LONG, [500, 300, 900]), pointer('pointerenter', FIT, 500, 80), advance(400), page, pointer('pointerenter', COPY, 500, 80, { nth: 2 }), advance(400), page, pointer('pointerenter', COPY, 500, 80), advance(400), page, pointer('pointerleave', COPY, 500, 80), call('setTool', 'none'), call('setLive', 0), pointer('pointerenter', PLAY, 500, 80), advance(400), page, call('setTool', 'draw'), page, call('setTool', 'none'), page, { do: 'focus', on: PLAY, nth: 1, visible: true }, page, { do: 'event', type: 'keydown', on: 'active', key: 'Escape', repeat: false }, page, { do: 'focus', on: PLAY, visible: true }, { do: 'event', type: 'keydown', on: 'active', key: 'Escape', repeat: false }, page, call('setLive', 0), { do: 'focus', on: FIT, visible: true }, { do: 'event', type: 'keydown', on: 'active', key: 'Escape', repeat: false }, call('getView'), call('setLive', 0), { do: 'focus', on: PLAY, visible: true }, call('setViewOnly', true), page, { do: 'event', type: 'keydown', on: 'active', key: 'Escape', repeat: false }, { do: 'event', type: 'keydown', on: 'active', key: 'Escape', repeat: false }, page] },
+  // A double click that began on a tab is none of the board's.
+  { query: QUERY, steps: [...opened, call('setTool', 'none'), ...click(FIT, 700, 80), ...click('board-shield', 700, 80, 2), pointer('dblclick', 'board-shield', 700, 200), page, ...click('board-actions', 700, 80), ...click('board-shield', 700, 200), pointer('dblclick', 'board-shield', 700, 200), ...click('board-shield', 700, 200), pointer('dblclick', 'board-shield', 700, 200), page, pointer('pointerdown', 'board-actions', 5, 5, { button: 1 }), pointer('pointerup', 'board-actions', 5, 5, { button: 1 })] },
+  // Clicks on a live page while a tool is on: found, a field, nothing there, no answer, and answers nobody asked for.
+  { query: QUERY, steps: [
+    ...opened, call('setTool', 'select'), call('setLive', 0), ...click('board-shield', 300, 200), pressed(1, { id: 1, found: true }), pressed('stranger', { id: 1, found: true }), pressed(0, { id: 'x' }), pressed(0, { id: 9, found: false }), pressed(0, { id: 1, found: true }), advance(1300),
+    ...click('board-shield', 310, 210), pressed(0, { id: 2, found: true, field: true }), advance(1000), pressed(0, { id: 2, found: true, field: true }), advance(1300), ...click('board-shield', 320, 220), pressed(0, { id: 3, found: false }), advance(1300),
+    ...click('board-shield', 330, 230), advance(1249), advance(1), ...click('board-shield', 340, 240, 2), advance(1250), page,
+  ] },
+  { query: QUERY, steps: [
+    ...opened, call('setLive', 0), ...click('board-shield', 300, 200), pressed(0, { id: 1, found: false }), ...drag('board-shield', [[300, 200], [380, 280]]), ...click('canvas', 4, 4), call('setLive', 1), call('setTool', 'select'), ...click('board-shield', 300, 600, 1, 1), press('Escape'), pressed(1, { id: 2, found: false }), ...click('board-shield', 300, 600, 1, 1), ...click('board-shield', 300, 600, 2, 1), pointer('dblclick', 'board-shield', 300, 600, { nth: 1 }), pressed(1, { id: 3, found: false }), pressed(1, { id: 4 }),
+    ...click('board-shield', 300, 600, 1, 1), call('setTool', 'draw'), advance(1300), call('setTool', 'select'), ...click('board-shield', 300, 600, 1, 1), call('setLive', null), advance(1300), call('setLive', 1), ...click('board-shield', 300, 600, 1, 1), show({ version: 2, pdf: 'x.pdf' }), answer('canvas.json', 404), advance(1300), page,
+  ] },
+  // The keyboard that a live page took comes back with a press beside it.
+  { query: QUERY, steps: [...opened, call('setTool', 'none'), call('setLive', 0), { do: 'focus', on: 'iframe' }, pointer('pointerdown', 'board-frame', 300, 200), { do: 'focus', on: 'iframe', nth: 1 }, pointer('pointerdown', 'board-shield', 300, 600, { nth: 1 }), { do: 'focus', on: 'iframe' }, pointer('pointerdown', FIT, 300, 20), page] },
+  // Escape, one thing at a time.
+  { query: QUERY, steps: [
+    ...opened, press('Escape'), pointer('pointerdown', 'board-shield', 300, 200), pointer('pointermove', 'canvas', 380, 260), page, press('Escape'), page, pointer('pointerup', 'canvas', 380, 260), press('Escape', { repeat: true }), call('setTool', 'select'), pointer('pointerdown', 'board-shield', 300, 200), pointer('pointermove', 'canvas', 380, 260), press('Escape'), page, pointer('pointerup', 'canvas', 380, 260),
+    pointer('pointerdown', 'board-shield', 300, 200), press('Escape'), pointer('pointerup', 'canvas', 300, 200), pointer('click', 'canvas', 300, 200, { detail: 1 }), call('setLive', 0), press('Escape'), post(0, { kngGesture: { kind: 'escape' } }), post(1, { kngGesture: { kind: 'escape' } }), call('setViewOnly', true), press('Escape'), post(0, { kngGesture: { kind: 'escape' } }), call('setViewOnly', false), call('setTool', 'none'), post(0, { kngGesture: { kind: 'escape' } }), press('Escape'), press('Escape', { ctrlKey: true }), call('setLive', 0), call('setMarking', false), press('Escape'), page,
+    show({ version: 2, pdf: 'x.pdf' }), answer('canvas.json', 404), press('Escape'),
+  ] },
 ];
 
 /** The dots while the Designer works. Kept apart, so that the mixed ones after the list above stay the same. */
@@ -233,21 +323,21 @@ function mixed(seed: number): Scenario {
   };
   const whole = (below: number): number => Math.floor(random() * below);
   const pick = <Item>(items: readonly Item[]): Item => items[whole(items.length)];
-  const on = (): string => pick(['canvas', 'board-shield', 'board-shield', 'board-action', 'board-action board-copy', 'mark-badge', 'board-title', 'board', 'board-beside-shield']);
+  const on = (): string => pick(['canvas', 'board-shield', 'board-shield', PLAY, COPY, 'mark-badge', 'board-title', 'board', 'board-beside-shield', 'board-actions', FIT]);
   const spot = (): [number, number] => [whole(1000), whole(700)];
   let version = 1;
   const kinds: (() => Step[])[] = [
     () => { version += 1; return [show({ version: pick([version, version, 'original']), ...pick([{ kind: 'canvas' }, { kind: 'canvas' }, {}, { kind: 'page' }, { pdf: 'x.pdf' }]), ...(random() < 0.2 ? { beside: 'original' } : {}), ...(random() < 0.2 ? { view: { x: whole(400) - 300, y: -whole(900), zoom: random() * 2, ...(random() < 0.4 ? { fit: pick(['view', 'width']) } : {}) } } : {}), ...(random() < 0.3 ? { insets: { top: whole(80), bottom: whole(80) } } : {}) })]; },
-    () => [answer('canvas.json', pick([200, 200, 200, 200, 404, 500]), pick([TWO, THREE, TALL]))],
+    () => [answer('canvas.json', pick([200, 200, 200, 200, 404, 500]), pick([TWO, THREE, TALL, OPEN, SETTLED, LONG]))],
     () => [answer('/d/', pick([200, 200, 200, 404]), pick([SAME, CHANGED]))],
-    () => [answer('canvas.json', 200, pick([TWO, THREE])), answer('/d/', 200, SAME), load(0), load(1), load(2)],
+    () => [answer('canvas.json', 200, pick([TWO, THREE, OPEN, SETTLED, ALL_SETTLED])), answer('/d/', 200, SAME), load(0), load(1), load(2)],
     () => [load(whole(4)), load(whole(4))],
     () => [painted(whole(4)), painted(whole(4))],
     () => [height(whole(4), whole(1800) + 60, random() < 0.4), height(whole(4), whole(700) + 60)],
     () => [advance(pick([16, 40, 130, 260, 700, 1600]))],
     () => [call(pick(['fitView', 'fitWidth', 'reset', 'getView', 'markPlaces', 'returnFromMarks', 'showMarks']))],
     () => [call(pick(['fitView', 'fitWidth', 'reset']), pick([true, false]))],
-    () => [call('setView', { x: whole(900) - 600, y: whole(900) - 800, zoom: random() * 3, ...(random() < 0.3 ? { fit: pick(['view', 'width', 'no']) } : {}) })],
+    () => [call('setView', { x: whole(900) - 600, y: whole(900) - 800, zoom: random() * 3, ...(random() < 0.3 ? { fit: pick(['view', 'width', 'no']) } : {}), ...(random() < 0.3 ? { [pick(['fitBoard', 'restBoard'])]: pick(['a.html', 'b.html', 'in/b c.html']) } : {}) })],
     () => [call('setTool', pick(['draw', 'select', 'none'])), call('setMarking', random() < 0.8)],
     () => [call('setViewOnly', random() < 0.4)],
     () => [call('setMarks', MARKS.slice(whole(3)))],
@@ -262,8 +352,13 @@ function mixed(seed: number): Scenario {
     () => click(on(), ...spot(), 1, whole(3)),
     () => [pointer('dblclick', on(), ...spot(), { nth: whole(3) })],
     () => [pointer('contextmenu', on(), ...spot(), { nth: whole(3) })],
-    () => [pointer(pick(['pointerenter', 'pointerleave']), 'board-action', 1, 1, { nth: whole(3) }), advance(pick([100, 400]))],
-    () => [{ do: 'focus', on: pick(['board-action', 'board-action board-copy']), nth: whole(3), visible: random() < 0.6 }],
+    () => click(FIT, ...spot(), 1, whole(3)),
+    () => [...click(FIT, ...spot(), 1, whole(3)), advance(pick([16, 300])), ...click(FIT, ...spot(), 1, whole(3))],
+    () => [call('setLive', pick([0, 1])), ...click('board-shield', ...spot(), 1 + whole(2), whole(3))],
+    () => [pressed(whole(4), { id: 1 + whole(6), found: random() < 0.5, field: random() < 0.3 })],
+    () => [pointer('pointerdown', 'board-shield', ...spot(), { nth: whole(3) }), pointer('pointermove', 'canvas', ...spot()), press('Escape'), pointer('pointerup', 'canvas', ...spot())],
+    () => [pointer(pick(['pointerenter', 'pointerleave']), pick([PLAY, FIT, COPY]), 1, 1, { nth: whole(3) }), advance(pick([100, 400]))],
+    () => [{ do: 'focus', on: pick([PLAY, COPY, FIT, 'iframe']), nth: whole(3), visible: random() < 0.6 }],
     () => [press(pick([' ', 'Escape', 'Enter', '0', '=', '-', 'ArrowLeft']), { ctrlKey: random() < 0.4 }), press(' ', {}, 'keyup')],
     () => [call('showPicture', pick([PICTURE, null])), { do: 'picture', ok: random() < 0.8 }],
     () => [post(whole(4), { kngGesture: { kind: pick(['pan', 'zoom', 'escape']), dx: whole(80) - 40, dy: whole(80) - 40, deltaY: whole(200) - 100, x: whole(300), y: whole(300) } })],
@@ -273,7 +368,7 @@ function mixed(seed: number): Scenario {
   return { query: QUERY, steps: [...steps.slice(0, 70), page, ...steps.slice(70), page] };
 }
 
-const scenarios = [...written, ...Array.from({ length: LOADS.length - written.length - designer.length }, (_, seed) => mixed(seed)), ...designer];
+const scenarios = [...written, ...later, ...Array.from({ length: LOADS.length - written.length - later.length - designer.length }, (_, seed) => mixed(seed)), ...designer];
 
 export const viewerRecordings = {
   viewer: {

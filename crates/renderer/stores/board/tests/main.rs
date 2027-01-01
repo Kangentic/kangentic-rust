@@ -5,6 +5,7 @@
     reason = "a test fails by panicking"
 )]
 
+mod artifacts_place;
 #[path = "recorded/main.rs"]
 mod recorded;
 mod screen;

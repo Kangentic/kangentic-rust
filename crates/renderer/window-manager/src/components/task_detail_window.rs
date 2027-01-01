@@ -612,8 +612,8 @@ pub fn TaskDetailWindow(
         },
         &title_bar,
     );
-    // Escape never closes the Artifacts view, nor the window under it: there it calls off what the person draws. The
-    // frame of a window of the system has an Escape of its own.
+    // Escape never closes the Artifacts view, nor the window under it: there it takes back one thing, such as a mark, the
+    // lit tool or a live board. The frame of a window of the system has an Escape of its own.
     let close_by_escape = use_callback(move |()| {
         if !artifacts_shown {
             close.call(());
@@ -833,6 +833,7 @@ pub fn TaskDetailWindow(
             showing: !dormant,
             owns_keys,
             on_show_agent: toggle_artifacts,
+            on_close_window: owns_os_window.then_some(close),
             motion: own.artifacts_motion,
             on_motion_end: finish_artifacts_motion,
         })

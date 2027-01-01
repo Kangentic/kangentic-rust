@@ -10,12 +10,16 @@ use kangentic_shared_content::artifacts::viewer_protocol::ViewerEvent;
 use kangentic_shared_domain::js::encode_uri_component;
 
 use super::requests::Labels;
-use super::{ButtonEvent, Message, NextPicture, Page, Timer, Verdict, Viewer, px, written};
+use super::tip::TipText;
+use super::{
+    ButtonEvent, Message, NextPicture, PRESSED_KEY, Page, Timer, Verdict, Viewer, px, written,
+};
 use crate::js;
 use crate::loose::Loose;
 use crate::view_math::{
-    BOARD_GAP, BOARD_HEADER_HEIGHT, BoardSizing, BoardTabSide, CANVAS_PADDING, HEADER_TOP_ROOM,
-    Origin, Size, accept_board_height, board_tab_side, column_width, held_header, held_side_tab,
+    BOARD_GAP, BOARD_HEADER_HEIGHT, BoardSizing, BoardTabSide, CANVAS_PADDING, HEADER_PART_GAP,
+    HEADER_TOP_ROOM, HeaderParts, HeaderStep, Origin, Size, accept_board_height, board_tab_side,
+    column_width, header_scale, header_step, held_header, held_side_tab, least_beside_title,
     starting_board_height,
 };
 
@@ -43,10 +47,6 @@ pub(super) struct BoardFrame<Node> {
     pub heard: Cell<bool>,
     /// Its page has said that it painted.
     pub painted: Cell<bool>,
-    /// Its frame is a pixel too high, so that its page measures itself.
-    pub nudged: Cell<bool>,
-    /// It was asked for its height, because it had said none.
-    pub asked: Cell<bool>,
 }
 
 /// What a title row's own style holds, so it is written only when it changes.
@@ -54,6 +54,24 @@ pub(super) struct BoardFrame<Node> {
 struct HeaderStyle {
     translate: String,
     width: String,
+    padding_right: String,
+}
+
+/// What a header's parts measure, each with its words and without. `None` until they were laid out.
+#[derive(Debug, Clone, Copy, Default)]
+struct ChromeSizes {
+    /// The title and its chips. It says nothing of the tab.
+    row: Option<HeaderParts>,
+    /// The tab's width in the header.
+    top: Option<TabWidths>,
+    /// The tab beside the board.
+    side: Option<Size>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct TabWidths {
+    words: f64,
+    icons: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,8 +85,18 @@ pub(super) struct MountedBoard<Node> {
     pub board: CanvasBoard,
     pub page: BoardFrame<Node>,
     pub marks: Node,
-    pub action: Node,
+    /// The buttons of its tab.
+    pub fit: Node,
     copy: Node,
+    play: Node,
+    title: Option<Node>,
+    /// The chip for Open or Resolved.
+    status: Option<Node>,
+    /// The chip for a wireframe.
+    fidelity: Option<Node>,
+    sizes: Cell<ChromeSizes>,
+    /// What gave way in the header, as last written on it.
+    step: Cell<HeaderStep>,
     header: Node,
     header_style: RefCell<HeaderStyle>,
     actions: Node,
@@ -76,6 +104,8 @@ pub(super) struct MountedBoard<Node> {
     tab_side: Cell<BoardTabSide>,
     side_tab_style: RefCell<SideTabStyle>,
     pub origin: Cell<Origin>,
+    /// Where its element was last put. A board kept from the version before stays there until the new one is drawn.
+    pub drawn_at: Cell<Origin>,
     /// Someone played it, so a new version loads it again.
     pub played: Cell<bool>,
 }
@@ -93,6 +123,11 @@ impl<Node> MountedBoard<Node> {
     /// Its page on the canvas, as wide and high as it is drawn.
     pub fn size(&self) -> Size {
         Size::new(self.page.width, self.page.sizing.get().height)
+    }
+
+    /// The width of the tab beside it, or 0 before that was measured.
+    pub fn side_tab_width(&self) -> f64 {
+        self.sizes.get().side.map_or(0.0, |side| side.width)
     }
 
     pub fn is_ready(&self) -> bool {
@@ -156,19 +191,23 @@ impl<P: Page> Viewer<P> {
         node
     }
 
-    fn icon(&self, size: &str, path: &str) -> P::Node {
+    fn icon(&self, size: &str, paths: &[&str]) -> P::Node {
         let svg = self.svg("svg", &[("viewBox", size), ("aria-hidden", "true")]);
-        self.page.append(&svg, &self.svg("path", &[("d", path)]));
+        for path in paths {
+            self.page.append(&svg, &self.svg("path", &[("d", path)]));
+        }
+        svg
+    }
+
+    fn stroke_icon(&self, paths: &[&str]) -> P::Node {
+        let svg = self.icon("0 0 24 24", paths);
+        self.page
+            .set_attribute(&svg, "class", "board-action-stroke");
         svg
     }
 
     fn copy_icon(&self) -> P::Node {
-        let svg = self.icon(
-            "0 0 24 24",
-            "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
-        );
-        self.page
-            .set_attribute(&svg, "class", "board-action-stroke");
+        let svg = self.stroke_icon(&["M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"]);
         let front = [
             ("x", "8"),
             ("y", "8"),
@@ -189,34 +228,52 @@ impl<P: Page> Viewer<P> {
         let status = self.element("span", "board-status");
         let (state, label) = if board.picked_option().is_some() {
             self.page
-                .append(&status, &self.icon("0 0 24 24", "M20 6 9 17l-5-5"));
+                .append(&status, &self.icon("0 0 24 24", &["M20 6 9 17l-5-5"]));
             ("resolved", &self.labels.resolved)
         } else {
             ("open", &self.labels.open)
         };
         self.page.set_attribute(&status, "data-state", state);
-        self.page.append_text(&status, label);
+        self.page.append(&status, &self.word(label));
         Some(status)
     }
 
-    fn render_action(&mut self, action: &P::Node, live: bool) {
-        self.page.clear(action);
-        if live {
-            self.page.append_text(action, &self.labels.live);
-            let key = self.page.create("kbd");
-            self.page.append_text(&key, "Esc");
-            self.page.append(action, &key);
-            self.page.remove_attribute(action, "aria-description");
-            if self.tip_for.as_ref() == Some(action) {
-                self.hide_play_tip();
-            }
+    /// A word that a narrow header hides. A screen reader still reads it.
+    fn word(&self, text: &str) -> P::Node {
+        let word = self.element("span", "board-word");
+        self.page.append_text(&word, text);
+        word
+    }
+
+    /// One button of a board's tab: its icon and its word.
+    fn tab_button(&self, class: &str, icon: &P::Node, label: &str) -> P::Node {
+        let button = self.element("button", class);
+        self.page.set_attribute(&button, "type", "button");
+        self.page.watch_button(&button);
+        let word = self.word(label);
+        // Drawn bold and unseen under the word, so a lit button is as wide as one that is not.
+        self.page.set_attribute(&word, "data-word", label);
+        self.append_all(&button, &[icon, &word]);
+        button
+    }
+
+    /// Play is lit on the live board.
+    fn render_play(&self, play: &P::Node, live: bool) {
+        let tip = if live {
+            &self.labels.leave_tip
         } else {
-            self.page
-                .append(action, &self.icon("0 0 12 12", "M3 1.5v9l7.5-4.5z"));
-            self.page.append_text(action, &self.labels.play);
-            self.page
-                .set_attribute(action, "aria-description", &self.labels.play_tip);
-        }
+            &self.labels.play_tip
+        };
+        self.page
+            .set_attribute(play, "aria-pressed", &live.to_string());
+        self.page.set_attribute(play, "aria-description", tip);
+    }
+
+    /// Fit is lit while the view is fitted to its board.
+    pub(super) fn render_fit(&self, fit: &P::Node, file: &str) {
+        let is_lit = self.lit_fit.as_deref() == Some(file);
+        self.page
+            .set_attribute(fit, "aria-pressed", &is_lit.to_string());
     }
 
     /// The page of an artifact that is no canvas, as the one board of one.
@@ -275,8 +332,6 @@ impl<P: Page> Viewer<P> {
             loaded: Cell::new(false),
             heard: Cell::new(false),
             painted: Cell::new(false),
-            nudged: Cell::new(false),
-            asked: Cell::new(false),
         }
     }
 
@@ -301,36 +356,36 @@ impl<P: Page> Viewer<P> {
     }
 
     pub(super) fn mount_board(
-        &mut self,
+        &self,
         board: CanvasBoard,
         folder_url: &str,
         on_canvas: bool,
     ) -> Rc<MountedBoard<P::Node>> {
         let element = self.element("section", "board");
         let header = self.element("div", "board-header");
-        if on_canvas {
-            self.page.append(&header, &self.title(&board.title));
-            if let Some(status) = self.board_status(&board) {
-                self.page.append(&header, &status);
-            }
-            if board.fidelity == Some(CanvasBoardFidelity::Wireframe) {
-                let fidelity = self.element("span", "board-fidelity");
-                self.page.append_text(&fidelity, &self.labels.wireframe);
-                self.page.append(&header, &fidelity);
-            }
+        // A page is no decision, so it has no title.
+        let title = on_canvas.then(|| self.title(&board.title));
+        let status = self.board_status(&board).filter(|_| on_canvas);
+        let is_wireframe = on_canvas && board.fidelity == Some(CanvasBoardFidelity::Wireframe);
+        let fidelity = is_wireframe.then(|| {
+            let fidelity = self.element("span", "board-fidelity");
+            self.page.append_text(&fidelity, &self.labels.wireframe);
+            fidelity
+        });
+        for part in [&title, &status, &fidelity].into_iter().flatten() {
+            self.page.append(&header, part);
         }
-        let button = |class: &str| {
-            let button = self.element("button", class);
-            self.page.set_attribute(&button, "type", "button");
-            self.page.watch_button(&button);
-            button
-        };
-        let action = button("board-action");
-        let copy = button("board-action board-copy");
-        self.page.append(&copy, &self.copy_icon());
-        self.page.append_text(&copy, &self.labels.copy);
+        let labels = &self.labels;
+        // Lucide's Maximize2.
+        let fit_icon = self.stroke_icon(&["M15 3h6v6", "m21 3-7 7", "m3 21 7-7", "M9 21H3v-6"]);
+        let fit = self.tab_button("board-action board-fit", &fit_icon, &labels.fit);
+        self.page
+            .set_attribute(&fit, "aria-description", &labels.fit_tip);
+        let copy = self.tab_button("board-action board-copy", &self.copy_icon(), &labels.copy);
+        let play_icon = self.icon("0 0 12 12", &["M3 1.5v9l7.5-4.5z"]);
+        let play = self.tab_button("board-action board-play", &play_icon, &labels.play);
         let actions = self.element("div", "board-actions");
-        self.append_all(&actions, &[&copy, &action]);
+        self.append_all(&actions, &[&fit, &copy, &play]);
         self.page.append(&header, &actions);
         let parts: Vec<String> = board.file.split('/').map(encode_uri_component).collect();
         let url = format!("{folder_url}{}", parts.join("/"));
@@ -351,13 +406,20 @@ impl<P: Page> Viewer<P> {
             &[&header, &page.frame_box, &side_tab, &marks],
         );
         self.page.append(&self.layer, &page.element);
-        self.render_action(&action, false);
+        self.render_play(&play, false);
+        self.render_fit(&fit, &board.file);
         Rc::new(MountedBoard {
             board,
             page,
             marks,
-            action,
+            fit,
             copy,
+            play,
+            title,
+            status,
+            fidelity,
+            sizes: Cell::default(),
+            step: Cell::default(),
             header,
             header_style: RefCell::default(),
             actions,
@@ -368,6 +430,7 @@ impl<P: Page> Viewer<P> {
                 hidden: true,
             }),
             origin: Cell::default(),
+            drawn_at: Cell::default(),
             played: Cell::new(false),
         })
     }
@@ -377,18 +440,18 @@ impl<P: Page> Viewer<P> {
         self.leaving.contains(&entry.page.element)
     }
 
-    /// Puts each tab on its side, and holds titles and tabs inside the view.
-    pub(super) fn hold_headers_in_view(&mut self) {
-        let mut moved_focus = None;
+    /// Puts each tab on its side and measures what was not yet. Anything that reads a tab's size, or makes room for
+    /// one, comes after it. A button that loses the focus to the move gets it back in [`Viewer::hold_headers_in_view`].
+    fn place_tabs(&mut self) {
         for entry in &self.mounted {
             let side = board_tab_side(entry.page.width, entry.page.sizing.get().height);
             if side == entry.tab_side.replace(side) {
                 continue;
             }
             let focused = self.page.focused();
-            moved_focus = focused
-                .filter(|node| self.page.contains(&entry.actions, node))
-                .or(moved_focus);
+            if let Some(node) = focused.filter(|node| self.page.contains(&entry.actions, node)) {
+                self.moved_focus = Some(node);
+            }
             let place = match side {
                 BoardTabSide::Side => &entry.side_tab,
                 BoardTabSide::Top => &entry.header,
@@ -397,19 +460,122 @@ impl<P: Page> Viewer<P> {
             self.page
                 .set_attribute(&entry.page.element, "data-tab", side.as_str());
         }
-        let viewport = self.viewport();
-        // Every size is read before anything is written, so the browser lays the page out once.
-        let tabs: Vec<Size> = self
-            .mounted
+        self.measure_chrome();
+    }
+
+    /// Measures the headers and tabs that were not yet, all in two layouts: with their words, and without.
+    fn measure_chrome(&self) {
+        let is_due = |entry: &&Rc<MountedBoard<P::Node>>| {
+            let sizes = entry.sizes.get();
+            let has_tab = match entry.tab_side.get() {
+                BoardTabSide::Side => sizes.side.is_some(),
+                BoardTabSide::Top => sizes.top.is_some(),
+            };
+            (sizes.row.is_none() || !has_tab) && !self.shows_version_before(entry)
+        };
+        let due: Vec<_> = self.mounted.iter().filter(is_due).collect();
+        if due.is_empty() {
+            return;
+        }
+        let width_of = |part: &Option<P::Node>| {
+            let size = part.as_ref().map(|part| self.page.offset_size(part));
+            size.map_or(0.0, |size| size.width)
+        };
+        for entry in &due {
+            self.page
+                .set_attribute(&entry.page.element, "data-measure", "");
+            self.apply_step(entry, HeaderStep::default());
+        }
+        let with_words: Vec<(HeaderParts, Size)> = due
             .iter()
-            .map(|entry| self.page.offset_size(&entry.actions))
+            .map(|entry| {
+                let title = width_of(&entry.title);
+                let parts = HeaderParts {
+                    // One more than it says, because a width comes back rounded and a title cut by less than a
+                    // pixel ends in dots.
+                    title: if entry.title.is_some() {
+                        title + 1.0
+                    } else {
+                        title
+                    },
+                    chip: width_of(&entry.status),
+                    fidelity: width_of(&entry.fidelity),
+                    ..HeaderParts::default()
+                };
+                (parts, self.page.offset_size(&entry.actions))
+            })
             .collect();
-        for (entry, tab) in self.mounted.iter().zip(tabs) {
+        let without_words = HeaderStep {
+            icons: true,
+            chip_mark: true,
+        };
+        for entry in &due {
+            self.apply_step(entry, without_words);
+        }
+        let marks_alone: Vec<(f64, f64)> = due
+            .iter()
+            .map(|entry| {
+                let tab = self.page.offset_size(&entry.actions);
+                (width_of(&entry.status), tab.width)
+            })
+            .collect();
+        for ((entry, (parts, tab)), (chip_mark, icons)) in
+            due.into_iter().zip(with_words).zip(marks_alone)
+        {
+            self.page
+                .remove_attribute(&entry.page.element, "data-measure");
+            self.apply_step(entry, HeaderStep::default());
+            // A page that is not laid out has no sizes. The next layout measures again.
+            if tab.width == 0.0 {
+                continue;
+            }
+            let mut sizes = entry.sizes.get();
+            sizes.row = Some(HeaderParts { chip_mark, ..parts });
+            match entry.tab_side.get() {
+                BoardTabSide::Side => sizes.side = Some(tab),
+                BoardTabSide::Top => {
+                    sizes.top = Some(TabWidths {
+                        words: tab.width,
+                        icons,
+                    });
+                }
+            }
+            entry.sizes.set(sizes);
+        }
+    }
+
+    /// Writes what gives way in a header.
+    fn apply_step(&self, entry: &MountedBoard<P::Node>, step: HeaderStep) {
+        let was = entry.step.replace(step);
+        let toggle = |node: &P::Node, name: &str, on: bool| {
+            if on {
+                self.page.set_attribute(node, name, "");
+            } else {
+                self.page.remove_attribute(node, name);
+            }
+        };
+        if was.icons != step.icons {
+            toggle(&entry.actions, "data-icons", step.icons);
+        }
+        if let Some(status) = entry
+            .status
+            .as_ref()
+            .filter(|_| was.chip_mark != step.chip_mark)
+        {
+            toggle(status, "data-icon-only", step.chip_mark);
+        }
+    }
+
+    /// Puts each tab on its side, and holds titles and tabs inside the view.
+    pub(super) fn hold_headers_in_view(&mut self) {
+        self.place_tabs();
+        let viewport = self.viewport();
+        for entry in &self.mounted {
             if !self.shows_version_before(entry) {
-                self.hold_header(entry, tab, viewport.width);
+                self.hold_header(entry, viewport.width);
             }
         }
-        if let Some(node) = moved_focus {
+        if let Some(node) = self.moved_focus.take() {
             self.page.focus(&node);
             if self.page.focused().as_ref() != Some(&node) {
                 self.page.focus(&self.canvas);
@@ -417,17 +583,31 @@ impl<P: Page> Viewer<P> {
         }
     }
 
-    fn hold_header(&self, entry: &MountedBoard<P::Node>, tab: Size, viewport_width: f64) {
+    fn hold_header(&self, entry: &MountedBoard<P::Node>, viewport_width: f64) {
         let on_side = entry.tab_side.get() == BoardTabSide::Side;
         let origin = entry.page_origin();
-        let tab_width = if on_side { 0.0 } else { tab.width };
+        let sizes = entry.sizes.get();
+        let tab = sizes.top.filter(|_| !on_side);
+        let parts = HeaderParts {
+            tab_words: tab.map_or(0.0, |tab| tab.words),
+            tab_icons: tab.map_or(0.0, |tab| tab.icons),
+            ..sizes.row.unwrap_or_default()
+        };
         let held = held_header(
             &self.view,
             viewport_width,
             origin,
             entry.page.width,
-            tab_width,
+            least_beside_title(&parts),
         );
+        let whole_width = || entry.page.width / header_scale(self.view.zoom.get());
+        let step = header_step(held.header_width.unwrap_or_else(whole_width), &parts);
+        self.apply_step(entry, step);
+        let tab_width = if step.icons {
+            parts.tab_icons
+        } else {
+            parts.tab_words
+        };
         let header = HeaderStyle {
             translate: if held.shift_x > 0.0 {
                 format!("{} 0px", px(held.shift_x))
@@ -435,6 +615,12 @@ impl<P: Page> Viewer<P> {
                 String::new()
             },
             width: held.header_width.map(px).unwrap_or_default(),
+            // The tab hangs over the header's right end, so the title stops short of it.
+            padding_right: if tab_width > 0.0 {
+                px(tab_width + HEADER_PART_GAP)
+            } else {
+                String::new()
+            },
         };
         let was = entry.header_style.replace(header.clone());
         if was.translate != header.translate {
@@ -444,9 +630,13 @@ impl<P: Page> Viewer<P> {
         if was.width != header.width {
             self.page.set_style(&entry.header, "width", &header.width);
         }
+        if was.padding_right != header.padding_right {
+            self.page
+                .set_style(&entry.header, "padding-right", &header.padding_right);
+        }
 
         let band_top = self.insets.top.get() + HEADER_TOP_ROOM;
-        let held = on_side.then(|| {
+        let held = sizes.side.filter(|_| on_side).map(|tab| {
             held_side_tab(
                 &self.view,
                 viewport_width,
@@ -486,18 +676,20 @@ impl<P: Page> Viewer<P> {
         let width = column_width(&widths);
         let mut content = Size::new(width + CANVAS_PADDING * 2.0, 0.0);
         for (entry, top) in self.mounted.iter().zip(tops) {
-            entry.origin.set(Origin {
+            let origin = Origin {
                 left: CANVAS_PADDING,
                 top,
-            });
+            };
+            entry.origin.set(origin);
             if !self.shows_version_before(entry) {
+                entry.drawn_at.set(origin);
                 self.page.set_style(&entry.page.element, "top", &px(top));
                 self.page
                     .set_style(&entry.page.element, "left", &px(CANVAS_PADDING));
             }
             let height = entry.page.sizing.get().height;
             self.page
-                .set_style(&entry.page.frame, "height", &px(entry.page.frame_height()));
+                .set_style(&entry.page.frame, "height", &px(height));
             content.height = top + BOARD_HEADER_HEIGHT + height;
         }
         if let Some(beside) = &self.beside {
@@ -506,8 +698,7 @@ impl<P: Page> Viewer<P> {
                 .set_style(&beside.element, "top", &px(CANVAS_PADDING));
             let left = CANVAS_PADDING + width + BOARD_GAP;
             self.page.set_style(&beside.element, "left", &px(left));
-            self.page
-                .set_style(&beside.frame, "height", &px(beside.frame_height()));
+            self.page.set_style(&beside.frame, "height", &px(height));
             content.width += BOARD_GAP + beside.width;
             content.height = js::max(
                 content.height,
@@ -523,6 +714,8 @@ impl<P: Page> Viewer<P> {
             .set_style(&self.layer, "width", &px(content.width));
         self.page
             .set_style(&self.layer, "height", &px(content.height));
+        // Before the view is held, because a fit leaves room for a tab beside its board.
+        self.place_tabs();
         if self.leaving.is_empty() {
             self.reclamp_view();
         }
@@ -537,16 +730,18 @@ impl<P: Page> Viewer<P> {
             return;
         }
         self.live_board = board;
-        for (index, entry) in self.mounted.clone().iter().enumerate() {
+        self.forget_live_presses();
+        // Play's tip says what a press does, and that just changed.
+        self.hide_tip();
+        for (index, entry) in self.mounted.iter().enumerate() {
             let live = board == Some(index);
             if live {
                 entry.played.set(true);
             }
             self.page
                 .set_attribute(&entry.page.element, "data-live", &live.to_string());
-            self.render_action(&entry.action, live);
+            self.render_play(&entry.play, live);
         }
-        self.hold_headers_in_view();
         if board.is_none() {
             self.page.focus(&self.canvas);
         }
@@ -557,15 +752,19 @@ impl<P: Page> Viewer<P> {
 
     pub fn on_button(&mut self, button: &P::Node, event: ButtonEvent) -> Verdict {
         if event != ButtonEvent::Click {
-            return self.on_action_tip(button, event);
+            return self.on_tip_event(button, event);
         }
-        for (index, entry) in self.mounted.clone().iter().enumerate() {
-            if entry.action == *button {
+        let holds = |entry: &Rc<MountedBoard<P::Node>>| self.page.contains(&entry.actions, button);
+        if let Some(index) = self.mounted.iter().position(holds) {
+            let entry = Rc::clone(&self.mounted[index]);
+            if entry.play == *button {
                 self.set_live((self.live_board != Some(index)).then_some(index));
             } else if entry.copy == *button {
                 self.emit(ViewerEvent::CopyBoard {
                     board: number_of_index(index),
                 });
+            } else {
+                self.toggle_board_fit(&entry.board.file);
             }
         }
         Verdict {
@@ -574,10 +773,34 @@ impl<P: Page> Viewer<P> {
         }
     }
 
-    pub(super) fn is_play_button(&self, button: &P::Node) -> bool {
-        self.page
-            .attribute(button, "class")
-            .is_some_and(|class| class == "board-action")
+    /// What the tip of a tab's button says, or `None` for none now.
+    pub(super) fn tip_of(&self, button: &P::Node) -> Option<TipText> {
+        let leaving = self.leaving_version.iter();
+        let mut boards = self
+            .mounted
+            .iter()
+            .chain(leaving.flat_map(|version| &version.boards));
+        let entry = boards.find(|entry| self.page.contains(&entry.actions, button))?;
+        let says = |text: &String| TipText {
+            text: text.clone(),
+            key: None,
+        };
+        if entry.fit == *button {
+            return Some(says(&self.labels.fit_tip));
+        }
+        if entry.copy == *button {
+            // Its word says it all, so it has a tip only once the word is gone.
+            let has_no_word = entry.step.get().icons;
+            return has_no_word.then(|| says(&self.labels.copy));
+        }
+        let live = self.live_board.and_then(|index| self.mounted.get(index));
+        if !live.is_some_and(|live| Rc::ptr_eq(live, entry)) {
+            return Some(says(&self.labels.play_tip));
+        }
+        Some(TipText {
+            key: self.escape_leaves_live().then_some("Esc"),
+            ..says(&self.labels.leave_tip)
+        })
     }
 
     // One version after another.
@@ -635,7 +858,6 @@ impl<P: Page> Viewer<P> {
     pub(super) fn keep_shown_boards(&mut self) {
         self.mount_generation += 1;
         self.page.stop_timer(Timer::Leaving);
-        self.stop_asking();
         if !self.leaving.is_empty() {
             return;
         }
@@ -729,7 +951,6 @@ impl<P: Page> Viewer<P> {
         if self.drawing.loading.is_empty() {
             self.frames_loaded = true;
             self.mark_laid_out();
-            self.ask_silent_boards();
         } else {
             self.set_state("timed-out");
         }
@@ -826,7 +1047,8 @@ impl<P: Page> Viewer<P> {
     /// Takes down what is shown, but for the boards that leave later.
     pub(super) fn clear_artifact(&mut self) {
         self.stop_glide();
-        self.hide_play_tip();
+        self.hide_tip();
+        self.forget_live_presses();
         for child in self.page.children(&self.layer) {
             if self.picture.as_ref() != Some(&child) && !self.leaving.contains(&child) {
                 self.page.remove(&child);
@@ -932,6 +1154,11 @@ impl<P: Page> Viewer<P> {
             }
             return;
         }
+        let pressed = data.get(PRESSED_KEY);
+        if pressed.is_record() {
+            self.hear_live_press(&entry, pressed);
+            return;
+        }
         if self.hear_height(&entry.page, data) {
             self.lay_out_boards();
             self.announce_view();
@@ -945,15 +1172,13 @@ impl<P: Page> Viewer<P> {
     /// Whether the board takes another height.
     fn hear_height(&self, page: &BoardFrame<P::Node>, data: &Loose) -> bool {
         let height = data.get("kngBoardHeight").as_number();
-        let said = page.said_height(height);
         let own_change = data.get("kngOwnChange").is_true();
-        let sizing = accept_board_height(&page.sizing.get(), said, own_change);
+        let sizing = accept_board_height(&page.sizing.get(), height, own_change);
         if let Some(sizing) = sizing {
             page.sizing.set(sizing);
         }
         if height.is_some() {
             page.heard.set(true);
-            self.stop_nudge(page);
         }
         sizing.is_some()
     }

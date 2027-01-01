@@ -336,6 +336,12 @@ msgstr "편집"
 msgid "Edit artifacts"
 msgstr "아티팩트 편집"
 
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgctxt "button that zooms to one board"
+msgid "Fit"
+msgstr "맞추기"
+
 #: src/renderer/components/artifacts/view/ZoomControl.tsx
 #, fuzzy
 msgid "Fit view"
@@ -401,6 +407,11 @@ msgstr "지난 턴"
 #, fuzzy
 msgid "Leave the live page"
 msgstr "라이브 페이지 나가기"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Leave this board"
+msgstr "이 보드 나가기"
 
 #: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
 #, fuzzy
@@ -844,3 +855,8 @@ msgstr "이미지는 에이전트가 실행될 때까지 메시지 상자에서 
 #, fuzzy
 msgid "Zoom and pan"
 msgstr "확대/축소 및 이동"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Zoom to this board"
+msgstr "이 보드로 확대"

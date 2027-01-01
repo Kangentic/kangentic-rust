@@ -34,14 +34,40 @@ pub struct ViewerViewState {
     pub fit: Option<ViewerFit>,
 }
 
+/// A place on the canvas, with the board it belongs to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewerPlace {
+    #[serde(flatten)]
+    pub view: ViewerViewState,
+    /// The file of the board whose own Fit is on, which is fitted again the same way. Never beside a `fit`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fit_board: Option<String>,
+    /// The file of the board last fitted, once that Fit is off: the canvas still reaches as far as the Fit had put
+    /// it. Never beside `fit_board`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rest_board: Option<String>,
+}
+
+impl From<ViewerViewState> for ViewerPlace {
+    fn from(view: ViewerViewState) -> Self {
+        Self {
+            view,
+            fit_board: None,
+            rest_board: None,
+        }
+    }
+}
+
 /// Text the viewer draws, in the reader's language. One that is missing keeps the page's own.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewerLabels {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub play: Option<String>,
+    /// The button on a board's tab that zooms to that board.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub live: Option<String>,
+    pub fit: Option<String>,
     /// The title over the Original while v1 draws itself beside it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub original: Option<String>,
@@ -60,6 +86,12 @@ pub struct ViewerLabels {
     /// Play's tip, which says that the board then takes clicks and keys.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub play_tip: Option<String>,
+    /// Its tip on the live board. The Esc chip follows only while Escape would leave the board.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leave_tip: Option<String>,
+    /// Fit's tip.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fit_tip: Option<String>,
 }
 
 /// Room the view's own floating controls take, so a board opens and stops clear of them.
@@ -94,7 +126,7 @@ pub struct ViewerShowRequest {
     pub kind: Option<LocalArtifactKind>,
     /// Where to put the canvas, when the view remembers a place.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub view: Option<ViewerViewState>,
+    pub view: Option<ViewerPlace>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<ViewerLabels>,
     /// The PDF the version is, by its file in the version's folder.
@@ -223,19 +255,17 @@ pub enum ViewerEvent {
         reason: ViewerShowFailure,
         detail: Option<String>,
     },
-    View {
-        x: Number,
-        y: Number,
-        zoom: Number,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        fit: Option<ViewerFit>,
-    },
+    View(ViewerPlace),
     /// A pan, a zoom or a glide began. A `View` follows once it rests.
     Moving,
     /// A note's mark was clicked.
-    Mark { number: Number },
+    Mark {
+        number: Number,
+    },
     /// A board was made live, so its page takes the pointer, or none is any more.
-    Live { board: Option<Number> },
+    Live {
+        board: Option<Number>,
+    },
     /// A drag drew this stroke, in the pixels of the board it belongs to. It can reach past that board's
     /// edges, and the board's size says where they are.
     Stroke {
@@ -257,7 +287,9 @@ pub enum ViewerEvent {
         frame_url: String,
     },
     /// The click that sent this pick became a double click, which makes the board live: undo the pick.
-    PickWithdrawn { pick_id: Number },
+    PickWithdrawn {
+        pick_id: Number,
+    },
     /// A box drawn on a still board, to pick the outermost elements it holds whole.
     Box {
         board: Number,
@@ -266,19 +298,34 @@ pub enum ViewerEvent {
         frame_url: String,
     },
     /// A tool's shortcut was pressed with the canvas focused.
-    Tool { tool: ViewerPressedTool },
+    Tool {
+        tool: ViewerPressedTool,
+    },
+    /// Escape was pressed on the canvas or in a live board, with a tool lit or nothing on the canvas to undo, so
+    /// the view decides what it does.
+    Escape {
+        /// A live board sent it, which its page can forge.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        from_board: Option<Is<true>>,
+    },
     /// A zoom shortcut was pressed with the canvas focused.
-    ZoomKey { zoom: ViewerZoomKey },
+    ZoomKey {
+        zoom: ViewerZoomKey,
+    },
     /// The shortcut that shows and hides the view was pressed with the canvas focused.
     ToggleView,
     /// Copy, beside Play on a board's tab, was pressed.
-    CopyBoard { board: Number },
+    CopyBoard {
+        board: Number,
+    },
     /// In Select: a click on the canvas off every board, or on the Original beside one.
     PickMissed,
     /// While view only: a click that dragged nothing.
     ViewClick,
     /// While view only: a key the Timeline answers to, pressed with the canvas focused.
-    ViewKey { key: ViewerViewKey },
+    ViewKey {
+        key: ViewerViewKey,
+    },
     /// A note's mark on a board was right-clicked at this point of the page, for its menu.
     BoardMenu {
         board: Number,
@@ -358,15 +405,15 @@ pub trait ViewerCommands {
     fn show(&self, request: ViewerShowRequest) -> impl Future<Output = ViewerShowResult>;
     /// The events since the last call, or none after about 20 seconds.
     fn next(&self) -> impl Future<Output = Vec<ViewerEvent>>;
-    fn get_view(&self) -> ViewerViewState;
-    fn set_view(&self, view: ViewerViewState) -> bool;
+    fn get_view(&self) -> ViewerPlace;
+    fn set_view(&self, view: ViewerPlace) -> bool;
     /// Glides back to 100%, the column centered. Answers with the view it ends at.
-    fn reset(&self, reduce_motion: bool) -> ViewerViewState;
+    fn reset(&self, reduce_motion: bool) -> ViewerPlace;
     /// Glides to every board at once, and fits again whenever they or the view change size, until a drag or
     /// a zoom.
-    fn fit_view(&self, reduce_motion: bool) -> ViewerViewState;
+    fn fit_view(&self, reduce_motion: bool) -> ViewerPlace;
     /// The same with the boards as wide as the view, at the same place down the canvas.
-    fn fit_width(&self, reduce_motion: bool) -> ViewerViewState;
+    fn fit_width(&self, reduce_motion: bool) -> ViewerPlace;
     fn set_insets(&self, insets: ViewerInsets);
     fn zoom_by(&self, factor: f64);
     fn set_live(&self, board: Option<usize>);
@@ -394,7 +441,7 @@ pub trait ViewerCommands {
     fn show_marks(&self) -> impl Future<Output = bool>;
     /// Puts the view back where it was before `show_marks` moved it. `None` when there is nothing to put
     /// back.
-    fn return_from_marks(&self) -> Option<ViewerViewState>;
+    fn return_from_marks(&self) -> Option<ViewerPlace>;
 }
 
 /// The viewer's own partition, in memory only, and never a task's browser jar.
@@ -433,7 +480,8 @@ mod tests {
     #[test]
     fn reads_and_writes_every_message() {
         assert_round_trips::<ViewerEvent>("viewer-events");
-        assert_round_trips::<ViewerShowRequest>("viewer-show-requests");
+        assert_round_trips::<ViewerEvent>("newer/viewer-events");
+        assert_round_trips::<ViewerShowRequest>("newer/viewer-show-requests");
         assert_round_trips::<ViewerShowResult>("viewer-show-results");
         assert_round_trips::<ViewerToolKeys>("viewer-tool-keys");
         assert_round_trips::<ViewerMarkPlaces>("viewer-mark-places");

@@ -1,17 +1,21 @@
 //! Where the canvas stands, and what moves it.
 
 use kangentic_shared_content::artifacts::view_zoom::{GLIDE_MS, clamp_zoom, zoom_at};
-use kangentic_shared_content::artifacts::viewer_protocol::{ViewerEvent, ViewerViewState};
+use kangentic_shared_content::artifacts::viewer_protocol::{
+    ViewerEvent, ViewerPlace, ViewerViewState,
+};
 use kangentic_shared_types::ViewerFit;
 
+use super::boards::MountedBoard;
 use super::{Page, Viewer, px, requests, written};
 use crate::js;
 use crate::loose::Loose;
 use crate::mark_math::ease_out_cubic;
 use crate::view_math::{
-    FitHold, Size, board_at_view_top, board_tops, centered_top, clamp_pan, fit_view, fit_width,
-    header_scale, initial_view, insets_at_zoom, open_fit, sanitize_view, view_at, view_between,
-    y_held_on_board, zoom_floor,
+    BOARD_HEADER_HEIGHT, BoardPlace, BoardToHold, CANVAS_PADDING, FitHold, Origin, Size,
+    board_to_hold, board_tops, centered_top, clamp_pan, fit_board, fit_view, fit_width,
+    header_scale, held_board, initial_view, insets_at_zoom, open_fit, sanitize_view,
+    top_under_controls, view_at, view_between, y_held_on_board, zoom_floor,
 };
 
 /// The board a kept place was on, so the place follows it when boards above it change height.
@@ -20,6 +24,26 @@ pub(super) struct BoardAnchor {
     file: String,
     top: f64,
     y: f64,
+    /// Every board's file then, in order, and those of the settled boards. They tell which one moved since.
+    files: Vec<String>,
+    settled: Vec<String>,
+}
+
+/// Where the view was when a board's Fit was pressed. A second press goes back there.
+#[derive(Debug, Clone)]
+pub(super) struct PlaceBeforeFit {
+    view: ViewerViewState,
+    centered: bool,
+    rest_board: Option<String>,
+    anchor: Option<BoardAnchor>,
+}
+
+/// The board that its own Fit is on for.
+#[derive(Debug, Clone)]
+pub(super) struct BoardFit {
+    pub file: String,
+    /// `None` for a canvas that opened fitted.
+    before: Option<PlaceBeforeFit>,
 }
 
 /// A place that a new version, or the end of its marks, goes back to.
@@ -27,6 +51,7 @@ pub(super) struct BoardAnchor {
 pub(super) struct KeptPlace {
     pub view: ViewerViewState,
     pub fit: Option<ViewerFit>,
+    pub board_fit: Option<BoardFit>,
     pub centered: bool,
     pub anchor: Option<BoardAnchor>,
 }
@@ -83,46 +108,141 @@ impl<P: Page> Viewer<P> {
     fn leave_kept_place(&mut self) {
         self.opens = false;
         self.fit = None;
+        self.set_board_fit(None);
         self.before_marks = None;
         self.end_restore();
     }
 
+    /// Turns a board's own Fit on or off, and draws the buttons so. Every pan calls it, so it writes only a change.
+    pub(super) fn set_board_fit(&mut self, next: Option<BoardFit>) {
+        self.board_fit = next;
+        let file = self.board_fit.as_ref().map(|fit| &fit.file);
+        if file == self.lit_fit.as_ref() {
+            return;
+        }
+        self.lit_fit = file.cloned();
+        for entry in &self.mounted {
+            self.render_fit(&entry.fit, &entry.board.file);
+        }
+    }
+
     fn heights(&self) -> Vec<f64> {
-        let height =
-            |entry: &std::rc::Rc<super::MountedBoard<P::Node>>| entry.page.sizing.get().height;
-        self.mounted.iter().map(height).collect()
+        let heights = self.mounted.iter();
+        heights
+            .map(|entry| entry.page.sizing.get().height)
+            .collect()
     }
 
     pub(super) fn tops(&self) -> Vec<f64> {
         board_tops(&self.heights())
     }
 
-    pub(super) fn anchor_at(&self, place: &ViewerViewState) -> Option<BoardAnchor> {
-        let heights = self.heights();
-        let tops = board_tops(&heights);
-        let index = board_at_view_top(place, &tops, &heights)?;
+    /// The place of a board in the shown version, by its file.
+    pub(super) fn position_of(&self, file: &str) -> Option<usize> {
+        self.mounted
+            .iter()
+            .position(|entry| entry.board.file == file)
+    }
+
+    fn files(&self) -> Vec<String> {
+        let files = self.mounted.iter().map(|entry| &entry.board.file);
+        files.cloned().collect()
+    }
+
+    fn settled_files(&self) -> Vec<String> {
+        let settled = self
+            .mounted
+            .iter()
+            .filter(|entry| entry.board.picked_option().is_some());
+        settled.map(|entry| entry.board.file.clone()).collect()
+    }
+
+    /// A board as the anchor of a view whose `y` this is.
+    pub(super) fn anchor_on(&self, index: usize, y: f64) -> Option<BoardAnchor> {
         Some(BoardAnchor {
             file: self.mounted.get(index)?.board.file.clone(),
-            top: *tops.get(index)?,
-            y: place.y.get(),
+            top: *self.tops().get(index)?,
+            y,
+            files: self.files(),
+            settled: self.settled_files(),
         })
     }
 
-    fn anchored_target(&self, target: &ViewerViewState) -> ViewerViewState {
+    /// The board that fills most of the view, as its anchor.
+    pub(super) fn anchor_at(&self, place: &ViewerViewState) -> Option<BoardAnchor> {
+        let under_title = |(entry, top): (&std::rc::Rc<MountedBoard<P::Node>>, f64)| BoardPlace {
+            origin: Origin {
+                left: CANVAS_PADDING,
+                top: top + BOARD_HEADER_HEIGHT,
+            },
+            size: entry.size(),
+        };
+        let boards: Vec<BoardPlace> = self
+            .mounted
+            .iter()
+            .zip(self.tops())
+            .map(under_title)
+            .collect();
+        let index = held_board(place, &boards, self.viewport(), &self.insets)?;
+        self.anchor_on(index, place.y.get())
+    }
+
+    /// The board an anchor holds on now: its own, or the one that took its spot.
+    pub(super) fn board_held_by(&self, anchor: &BoardAnchor) -> Option<BoardToHold> {
+        let mut settled = self.settled_files();
+        settled.retain(|file| !anchor.settled.contains(file));
+        board_to_hold(&anchor.files, &self.files(), &anchor.file, &settled)
+    }
+
+    /// The target with its `y` moved, so that the anchor's board stays where it was on screen. A board that took the
+    /// spot of another starts where that one did, or right under the controls when that was scrolled past.
+    fn held_on_anchor(
+        &self,
+        target: &ViewerViewState,
+        anchor: Option<&BoardAnchor>,
+    ) -> ViewerViewState {
         let anchored = || {
-            let anchor = self
-                .restore_anchor
-                .as_ref()
-                .filter(|_| self.leaving.is_empty())?;
-            let on =
-                |entry: &std::rc::Rc<super::MountedBoard<P::Node>>| entry.board.file == anchor.file;
-            let index = self.mounted.iter().position(on)?;
-            let top = *self.tops().get(index)?;
+            let anchor = anchor.filter(|_| self.leaving.is_empty())?;
+            let held = self.board_held_by(anchor)?;
+            let top = *self.tops().get(held.index)?;
             let zoom = target.zoom.get();
             let y = y_held_on_board(anchor.y, zoom, anchor.top, top);
+            let y = if held.same {
+                y
+            } else {
+                js::max(y, top_under_controls(top, zoom, &self.insets))
+            };
             Some(view_at(target.x.get(), y, zoom))
         };
         anchored().unwrap_or(*target)
+    }
+
+    fn anchored_target(&self, target: &ViewerViewState) -> ViewerViewState {
+        self.held_on_anchor(target, self.restore_anchor.as_ref())
+    }
+
+    /// Where a board's own Fit puts the view. Until the new boards are drawn, the version before is the one on screen.
+    fn board_fit_view(&self, file: &str) -> Option<ViewerViewState> {
+        let boards = if self.leaving.is_empty() {
+            &self.mounted
+        } else {
+            &self.leaving_version.as_ref()?.boards
+        };
+        let entry = boards.iter().find(|entry| entry.board.file == file)?;
+        let Origin { left, top } = entry.drawn_at.get();
+        let place = BoardPlace {
+            origin: Origin {
+                left,
+                top: top + BOARD_HEADER_HEIGHT,
+            },
+            size: entry.size(),
+        };
+        fit_board(
+            &place,
+            self.viewport(),
+            &self.insets,
+            entry.side_tab_width(),
+        )
     }
 
     pub(super) fn least_zoom(&self) -> f64 {
@@ -138,13 +258,29 @@ impl<P: Page> Viewer<P> {
             .then(|| centered_top(self.content.height, viewport.height, zoom, &self.insets));
         let asked = view_at(next.x.get(), next.y.get(), zoom);
         let insets = insets_at_zoom(&self.insets, zoom);
-        clamp_pan(&asked, self.content, viewport, &insets, rest_top)
+        let rest = self.rest_board.as_ref();
+        let rest = rest.and_then(|file| self.board_fit_view(file));
+        clamp_pan(
+            &asked,
+            self.content,
+            viewport,
+            &insets,
+            rest_top,
+            rest.as_ref(),
+        )
     }
 
-    pub(super) fn shown_view(&self) -> ViewerViewState {
-        ViewerViewState {
-            fit: self.fit,
-            ..self.view
+    /// The view as the app keeps it.
+    pub(super) fn shown_view(&self) -> ViewerPlace {
+        let fit_board = self.board_fit.as_ref().map(|fit| fit.file.clone());
+        let rest_board = self.rest_board.clone().filter(|_| fit_board.is_none());
+        ViewerPlace {
+            view: ViewerViewState {
+                fit: self.fit,
+                ..self.view
+            },
+            fit_board,
+            rest_board,
         }
     }
 
@@ -152,8 +288,7 @@ impl<P: Page> Viewer<P> {
         if self.waiting {
             return;
         }
-        let ViewerViewState { x, y, zoom, fit } = self.shown_view();
-        self.emit(ViewerEvent::View { x, y, zoom, fit });
+        self.emit(ViewerEvent::View(self.shown_view()));
     }
 
     pub(super) fn apply_view(&mut self, next: &ViewerViewState, by: MovedBy) {
@@ -165,6 +300,7 @@ impl<P: Page> Viewer<P> {
         if by != MovedBy::Viewer {
             self.opens = false;
             self.fit = None;
+            self.set_board_fit(None);
             self.before_marks = None;
             if by == MovedBy::Restore {
                 self.restore_target = Some(bare(next));
@@ -183,7 +319,7 @@ impl<P: Page> Viewer<P> {
             self.held_view(next)
         };
         if !same_view(&before, &self.view) {
-            self.hide_play_tip();
+            self.hide_tip();
         }
         let (x, y, zoom) = (self.view.x.get(), self.view.y.get(), self.view.zoom.get());
         if self.waiting {
@@ -266,10 +402,13 @@ impl<P: Page> Viewer<P> {
     }
 
     fn refit(&mut self) {
-        let from = self.restore_target.unwrap_or(self.view);
-        let next = self
-            .fit
-            .and_then(|fit| self.view_for(fit, &from, FitHold::Top));
+        let next = if let Some(fit) = &self.board_fit {
+            self.board_fit_view(&fit.file)
+        } else {
+            let from = self.restore_target.unwrap_or(self.view);
+            self.fit
+                .and_then(|fit| self.view_for(fit, &from, FitHold::Top))
+        };
         if let Some(next) = next.filter(|next| !same_view(next, &self.view)) {
             self.apply_view(&next, MovedBy::Viewer);
         }
@@ -282,15 +421,29 @@ impl<P: Page> Viewer<P> {
         if self.still.on || self.page_showing {
             return;
         }
-        if let Some(fit) = kept.fit {
-            self.turn_fit_on(fit);
-        }
+        // A board that was settled or is gone takes its own Fit with it. The zoom stays.
+        let stays = |fitted: &&BoardFit| match &kept.anchor {
+            Some(anchor) if anchor.file == fitted.file => {
+                self.board_held_by(anchor).is_some_and(|held| held.same)
+            }
+            _ => self.position_of(&fitted.file).is_some(),
+        };
+        let board_fit = kept.board_fit.as_ref().filter(stays).cloned();
+        self.turn_kept_fit_on(kept.fit, board_fit);
     }
 
-    fn turn_fit_on(&mut self, fit: ViewerFit) {
-        self.fit = Some(fit);
+    /// Turns on the fit a kept place had, if it had one, and fits the boards as they are now.
+    fn turn_kept_fit_on(&mut self, fit: Option<ViewerFit>, board_fit: Option<BoardFit>) {
+        if fit.is_none() && board_fit.is_none() {
+            return;
+        }
+        self.fit = fit.filter(|_| board_fit.is_none());
+        if let Some(board_fit) = &board_fit {
+            self.rest_board = Some(board_fit.file.clone());
+        }
+        self.set_board_fit(board_fit);
         self.refit();
-        if self.fit == Some(ViewerFit::View) {
+        if self.fit != Some(ViewerFit::Width) {
             self.end_restore();
         }
         self.emit_view();
@@ -304,12 +457,14 @@ impl<P: Page> Viewer<P> {
             None => self.view_for(fit, &home, FitHold::Middle),
         };
         self.fit = opened.map(|_| fit);
+        self.set_board_fit(None);
+        self.rest_board = None;
         self.centered = opened.is_some();
         let next = opened.unwrap_or_else(|| self.held_view(&home));
         self.apply_view(&next, MovedBy::Viewer);
     }
 
-    pub(super) fn glide_to_fit(&mut self, fit: ViewerFit) -> ViewerViewState {
+    pub(super) fn glide_to_fit(&mut self, fit: ViewerFit) -> ViewerPlace {
         if self.still.on || self.page_showing {
             return self.shown_view();
         }
@@ -335,28 +490,108 @@ impl<P: Page> Viewer<P> {
             self.restore_anchor = None;
         }
         self.fit = Some(fit);
+        self.set_board_fit(None);
+        self.rest_board = None;
         self.centered = true;
         self.glide_view(&target, None);
-        ViewerViewState {
+        let fitted = ViewerViewState {
             fit: self.fit,
             ..target
-        }
+        };
+        fitted.into()
     }
 
-    pub(super) fn reset_view(&mut self) -> ViewerViewState {
+    /// A press on a board's Fit. It glides to that board, and fits it again whenever it or the view changes size. A
+    /// second press goes back to where the view was, or to 100% on a canvas that opened fitted.
+    pub(super) fn toggle_board_fit(&mut self, file: &str) {
+        if self.still.on || self.page_showing {
+            return;
+        }
+        let is_lit = self.board_fit.as_ref().is_some_and(|fit| fit.file == file);
+        let target = if is_lit {
+            None
+        } else {
+            self.board_fit_view(file)
+        };
+        if !is_lit && target.is_none() {
+            return;
+        }
+        let already_held = self.restore_anchor.take();
+        self.opens = false;
+        self.fit = None;
+        self.before_marks = None;
+        self.end_restore();
+        if let Some(target) = target {
+            // Pressed during a glide, the place before is where that was going.
+            let place = self.glide.as_ref().map_or(self.view, |glide| glide.target);
+            // While the version before is on screen, the next one's boards say nothing about this place.
+            let anchor = if self.leaving.is_empty() {
+                self.anchor_at(&place)
+            } else {
+                already_held.map(|anchor| BoardAnchor {
+                    y: place.y.get(),
+                    ..anchor
+                })
+            };
+            let before = PlaceBeforeFit {
+                view: place,
+                centered: self.centered,
+                rest_board: self.rest_board.take(),
+                anchor,
+            };
+            self.centered = false;
+            self.rest_board = Some(file.to_owned());
+            self.set_board_fit(Some(BoardFit {
+                file: file.to_owned(),
+                before: Some(before),
+            }));
+            self.start_fit_glide(&target);
+            return;
+        }
+        let before = self.board_fit.take().and_then(|fit| fit.before);
+        self.set_board_fit(None);
+        let back = if let Some(before) = before {
+            self.centered = before.centered;
+            self.rest_board = before.rest_board;
+            self.held_on_anchor(&before.view, before.anchor.as_ref())
+        } else {
+            let viewport = self.viewport();
+            let (x, y) = (viewport.width / 2.0, viewport.height / 2.0);
+            zoom_at(&self.view, 1.0, x, y, self.least_zoom())
+        };
+        self.start_fit_glide(&self.held_view(&back));
+    }
+
+    /// Glides there, and says so at once, so the app's zoom changes with the press and not after the glide.
+    fn start_fit_glide(&mut self, target: &ViewerViewState) {
+        if !self.waiting {
+            let shown = self.shown_view();
+            let view = ViewerViewState {
+                fit: shown.view.fit,
+                ..*target
+            };
+            self.emit(ViewerEvent::View(ViewerPlace { view, ..shown }));
+            self.send_rested_view();
+        }
+        self.glide_view(target, None);
+    }
+
+    pub(super) fn reset_view(&mut self) -> ViewerPlace {
         if self.still.on || self.page_showing {
             return self.shown_view();
         }
         self.centered = false;
+        self.rest_board = None;
         self.leave_kept_place();
         let target = self.held_view(&self.home_view());
         self.glide_view(&target, None);
-        target
+        target.into()
     }
 
     /// A wheel turn. One that would leave the view where it is keeps the fit on.
     pub(super) fn scroll_view(&mut self, next: &ViewerViewState) {
-        if self.fit.is_some() && same_view(&self.held_view(next), &self.view) {
+        let is_fitted = self.fit.is_some() || self.board_fit.is_some();
+        if is_fitted && same_view(&self.held_view(next), &self.view) {
             return;
         }
         self.apply_view(next, MovedBy::User);
@@ -369,10 +604,16 @@ impl<P: Page> Viewer<P> {
         let fit = requests::known(value.get("fit"));
         self.centered = fit.is_some();
         self.restore_anchor = None;
+        let mounted_file = |key: &str| {
+            let file = value.get(key).as_text()?;
+            self.position_of(file).map(|_| file.to_owned())
+        };
+        let fitted = mounted_file("fitBoard");
+        // Before the view is held to the edge of the canvas, which reaches out to this board.
+        self.rest_board = fitted.clone().or_else(|| mounted_file("restBoard"));
         self.apply_view(&next, MovedBy::Restore);
-        if let Some(fit) = fit {
-            self.turn_fit_on(fit);
-        }
+        let board_fit = fitted.map(|file| BoardFit { file, before: None });
+        self.turn_kept_fit_on(fit, board_fit);
         true
     }
 
@@ -392,7 +633,7 @@ impl<P: Page> Viewer<P> {
             return;
         }
         self.restore_target = self.restore_target.map(|kept| self.anchored_target(&kept));
-        if self.fit.is_some() {
+        if self.fit.is_some() || self.board_fit.is_some() {
             self.refit();
             return;
         }

@@ -3,6 +3,8 @@
 use std::fmt::Debug;
 
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
+use kangentic_shared_types::Number;
+use serde::Serialize;
 
 use crate::loose::Loose;
 use crate::view_math::Size;
@@ -52,17 +54,18 @@ pub enum Timer {
     ViewRest,
     /// `next()` answers with no events.
     NextPoll,
-    PlayTip,
+    /// The pointer has rested on a button of a board's tab.
+    Tip,
     /// A click was no double click.
     ViewClick,
+    /// A live board has had its time to answer a click. It holds the click's number.
+    LivePress(u32),
     /// The boards before the shown version go.
     Leaving,
     /// A show has waited long enough for its digests. It holds the show's number.
     Digests(u32),
     /// A picture's board has had its time to say its height.
     StillHeight,
-    /// The boards that said no height are asked once more.
-    SilentBoards,
     /// The sign that the Designer works has faded out.
     DesignerFade,
 }
@@ -133,6 +136,9 @@ pub trait Page: 'static {
     /// Tells the viewer when a frame has loaded, the first time.
     fn watch_frame(&self, frame: &Self::Node);
     fn is_window_of(&self, window: &Self::Window, frame: &Self::Node) -> bool;
+    /// Hands a click to the page in a frame, as [`PRESS_KEY`].
+    fn post_press(&self, frame: &Self::Node, press: &BoardPress);
+    fn is_frame(&self, node: &Self::Node) -> bool;
 
     fn start_timer(&self, timer: Timer, milliseconds: f64);
     fn stop_timer(&self, timer: Timer);
@@ -143,6 +149,8 @@ pub trait Page: 'static {
     fn after_paint(&self, then: Box<dyn FnOnce()>);
     /// `performance.now()`.
     fn now(&self) -> f64;
+    /// `Date.now()`, the only clock that a page in a frame shares with this one.
+    fn wall_clock(&self) -> f64;
 
     /// Fetches past the cache when `fresh`, else asks whether the cached one still holds. The viewer hears
     /// through `on_fetched`.
@@ -186,7 +194,7 @@ impl Verdict {
     };
 }
 
-/// What happened to a board's Play or Copy button.
+/// What happened to a button of a board's tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonEvent {
     Click,
@@ -325,12 +333,13 @@ pub type Reply = Option<serde_json::Value>;
 pub type Answer = Box<dyn FnOnce(serde_json::Value)>;
 
 /// The keys the viewer reads in a message a board's page posted.
-pub const MESSAGE_KEYS: [&str; 5] = [
+pub const MESSAGE_KEYS: [&str; 6] = [
     "kngBoardPainted",
     "kngBoardColor",
     "kngBoardHeight",
     "kngOwnChange",
     GESTURE_KEY,
+    PRESSED_KEY,
 ];
 
 /// The key whose value holds others.
@@ -338,6 +347,38 @@ pub const GESTURE_KEY: &str = "kngGesture";
 
 /// The keys the viewer reads in a gesture.
 pub const GESTURE_KEYS: [&str; 6] = ["kind", "dx", "dy", "deltaY", "x", "y"];
+
+/// The key under which a live board answers a click it was handed. Its value holds others too.
+pub const PRESSED_KEY: &str = "kngPressed";
+
+/// The keys the viewer reads in such an answer.
+pub const PRESSED_KEYS: [&str; 3] = ["id", "found", "field"];
+
+/// The key under which a click is handed to a live board.
+pub const PRESS_KEY: &str = "kngPress";
+
+/// A click for a live board's page, which presses what is there itself.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct BoardPress {
+    pub id: u32,
+    /// On the board's page.
+    pub x: Number,
+    pub y: Number,
+    /// Which click of a row it is.
+    pub count: i32,
+    /// The board leaves a click alone that it reads after this, on [`Page::wall_clock`].
+    pub until: Number,
+    /// Its frame has the keyboard, so a field can take it.
+    pub focused: bool,
+}
+
+impl BoardPress {
+    /// What the board's page is sent.
+    #[must_use]
+    pub fn message(&self) -> serde_json::Value {
+        serde_json::json!({ PRESS_KEY: self })
+    }
+}
 
 /// What a page posted, and the window that did.
 #[derive(Debug)]

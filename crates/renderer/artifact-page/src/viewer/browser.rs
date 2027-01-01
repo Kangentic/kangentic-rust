@@ -21,8 +21,9 @@ use web_sys::{
 };
 
 use super::{
-    Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent,
-    MESSAGE_KEYS, Message, Page, Part, PointerEvent, Timer, Verdict, Viewer, WheelEvent,
+    BoardPress, Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent,
+    MESSAGE_KEYS, Message, PRESSED_KEY, PRESSED_KEYS, Page, Part, PointerEvent, Timer, Verdict,
+    Viewer, WheelEvent,
 };
 use crate::loose::Loose;
 use crate::view_math::Size;
@@ -147,21 +148,26 @@ fn is_record(value: &JsValue) -> bool {
 }
 
 /// What a page posted. An agent wrote that page, and what it posts can be huge or hold itself. So only the
-/// keys the viewer knows are read, and nothing inside them but a gesture's own.
+/// keys the viewer knows are read, and nothing inside them but a gesture's own and an answer's.
 fn posted(value: &JsValue) -> Loose {
     if !is_record(value) {
         return Loose::Missing;
     }
     let read = |key: &str| {
         let own = reads(value, key);
-        let read = if key == GESTURE_KEY && is_record(&own) {
+        let inner: &[&str] = match key {
+            GESTURE_KEY => &GESTURE_KEYS,
+            PRESSED_KEY => &PRESSED_KEYS,
+            _ => &[],
+        };
+        let read = if !inner.is_empty() && is_record(&own) {
             let read = |key: &str| {
                 (
                     key.to_owned(),
                     single(&reads(&own, key)).unwrap_or_default(),
                 )
             };
-            Loose::Record(GESTURE_KEYS.map(read).into())
+            Loose::Record(inner.iter().copied().map(read).collect())
         } else {
             let is_there = || Reflect::has(value, &key.into()).unwrap_or(false);
             match single(&own).unwrap_or_default() {
@@ -475,6 +481,18 @@ impl Page for Browser {
         own.map_or(JsValue::NULL, Into::into) == *window
     }
 
+    fn post_press(&self, frame: &Element, press: &BoardPress) {
+        let Some(window) = frame.unchecked_ref::<HtmlIFrameElement>().content_window() else {
+            return;
+        };
+        // A sandboxed page has no origin to name, and the message holds nothing but a place on that page.
+        let _ = window.post_message(&to_js(&press.message()), "*");
+    }
+
+    fn is_frame(&self, node: &Element) -> bool {
+        node.is_instance_of::<HtmlIFrameElement>()
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "every wait is a constant of a few seconds"
@@ -524,6 +542,10 @@ impl Page for Browser {
 
     fn now(&self) -> f64 {
         self.window.performance().map_or(0.0, |clock| clock.now())
+    }
+
+    fn wall_clock(&self) -> f64 {
+        js_sys::Date::now()
     }
 
     fn fetch(&self, url: &str, fresh: bool, fetch: Fetch) {

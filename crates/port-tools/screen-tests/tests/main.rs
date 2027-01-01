@@ -12,11 +12,11 @@ mod app;
 mod artifacts;
 mod board;
 mod browser_pane;
+mod canvas_page;
 mod dictation;
 mod diff_editor;
 mod expect;
 mod gestures;
-#[expect(dead_code, reason = "the tests of the web demo need more of it")]
 mod locator;
 mod monitor_writes;
 #[expect(

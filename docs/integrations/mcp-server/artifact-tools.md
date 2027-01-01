@@ -58,7 +58,7 @@ sources:
   - resource: crates/main/artifacts/src/service.rs
   - resource: crates/shared/content/src/artifacts/canvas_manifest.rs
   - resource: crates/renderer/artifact-page/src/viewer.rs
-  - resource: crates/renderer/artifact-page/src/viewer/silent.rs
+  - resource: crates/renderer/artifact-page/src/viewer/live_press.rs
   - resource: crates/main/artifacts/src/board_script.rs
   - resource: crates/renderer/artifact-page/src/board_reuse.rs
   - resource: crates/renderer/artifact-page/src/view_math.rs
@@ -207,11 +207,10 @@ than the frame. An element counts only as far down as the boxes around it let it
 screenshot cropped by an `overflow: hidden` box adds no empty space under the board. Content sized in
 viewport units changes with its frame, so a growth that repeats the last one, a shrink after a
 shrink, or the eighth change stops the sizing: a board with a `100vh` section keeps the height it
-reached, and scrolls once it is made live. Chromium stops drawing a board far below the view, and one
-it never laid out before that measures nothing and stays silent. So once all boards have loaded, the viewer
-makes the frame of each silent one a pixel higher and takes it back, which that board hears as a resize. It does so
-three times at most (`viewer/silent.rs`). The hidden page that Publish reads the boards from does it too, and a picture
-of one board does not.
+reached, and scrolls once it is made live. Chromium stops drawing a board far below the view. One that
+loaded before it got a size measures nothing, and no event tells its page when the size comes. So the
+script looks again by itself until it has a height, after 50 ms and then less and less often, up to
+once a second.
 
 The same script posts the color that fills the page, and the viewer gives it to the box behind the
 board. Chromium draws a board in a process of its own and paints little more than the part in view,
@@ -223,7 +222,16 @@ together. It is read when the script measures the height, so a live board that c
 without changing size keeps the first one. A card's picture and Copy always draw on white.
 
 A board is a still the pointer pans across until Play or a double click makes it live; Esc, a click
-outside it, or its Live button puts it back. The canvas has an edge: a pan stops where the boards
+outside it, or a second press on its lit Play puts it back. With Draw or Select on, the first
+Esc turns the tool off and the board stays live. While one is on, a shield over
+the live board keeps drags for marks. The viewer hands a click to the board's own script
+(`crates/main/artifacts/src/scripts/board-gestures.js`), which presses the button, link or field there and answers what it found.
+It answers before it presses, so a slow handler never turns a taken click into a pick. For a field the
+viewer focuses the board first, so text from an IME or the emoji panel reaches it. With nothing to
+press, or no answer in 1.25 seconds, Select picks and Draw does nothing. A script's press opens no
+native dropdown list and starts no sound, since Chromium does not count it as the user's.
+
+The canvas has an edge: a pan stops where the boards
 and their padding end (`clamp_pan` in `view_math.rs`), so no empty space opens past them. Along an
 axis where the boards fit, the view does not move at all: centered across, at the top, and centered
 when only the padding is cut off, so no pan shows padding alone. Every board starts at the canvas's
@@ -233,13 +241,21 @@ then the lowest the canvas goes. A view the page restores is taken again as the 
 it lands where the user left it once the boards are tall enough, unless the user moves the view
 first.
 
+Fit on a board's tab zooms to that board alone (`fit_board` in `view_math.rs`), up to 400%. A board
+taller than it is wide that would come out under 50% fits the view's width from its top instead, up to
+100%. The fit is saved with the view by the board's file. It can place a board past the edge, so the
+pan limit reaches out to where the last fitted board was put. A pan or a zoom ends the fit, and the
+view keeps naming the board (`restBoard`), so a reopened canvas is not pulled back to the edge. Pressing
+the lit Fit again goes back to the place and the `restBoard` from before it.
+
 A canvas opens in a fit once, for its first version. After that only the user moves it. Every later
 show (a new version, a revision, the end of v1's build beside the Original) keeps x, y and zoom, and
 the page sends a view only with the first show and after a reload of the page. The viewer keeps
 the place the same way it keeps a restored one, so it waits for the new boards to grow into it. It
-holds on the board at the top of the view, by its file, so a board added, removed or resized above
-it does not move what the user was reading, and it keeps x and y when that board is gone. A fit that
-is on fits the new version again from the kept place, holding its top: Fit width keeps its spot,
+holds on the board that fills most of the view, by its file, so a board added, removed or resized above
+it does not move what the user was reading. When that board was settled and went to the end, or is gone,
+the next board takes its spot (`board_to_hold`), and x and y are kept when none of the boards is left. A
+board's own Fit ends when its board moved that way. A fit that is on fits the new version again from the kept place, holding its top: Fit width keeps its spot,
 and Fit view still shows every board. Before a send's picture, `showMarks` moves the view so every
 mark shows whole, and `returnFromMarks` puts it back once the picture is taken, unless the user
 moved it in between. A version that shows while the picture is taken keeps the place from before

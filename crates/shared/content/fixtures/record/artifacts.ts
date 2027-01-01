@@ -16,7 +16,6 @@ import type {
   ViewerEvent,
   ViewerMark,
   ViewerMarkPlaces,
-  ViewerShowRequest,
   ViewerShowResult,
   ViewerTheme,
   ViewerThemeColors,
@@ -80,22 +79,6 @@ const events: ViewerEvent[] = [
   { type: 'tool', tool: 'select' },
   ...(['width', 'view'] as const).map((fit): ViewerEvent => ({ type: 'zoomKey', zoom: fit })),
   ...(['left', 'right', 'enter'] as const).map((key): ViewerEvent => ({ type: 'viewKey', key })),
-];
-
-const requests: ViewerShowRequest[] = [
-  { version: 'original' },
-  {
-    version: 3,
-    kind: 'canvas',
-    view: { x: 1, y: -2.5, zoom: 0.5, fit: 'view' },
-    labels: { play: 'Play', live: 'Live', original: 'Original', copy: 'Copy', wireframe: 'Wireframe', open: 'Open', resolved: 'Resolved', playTip: 'Tip' },
-    pdf: 'a.pdf',
-    revision: 'lx1',
-    beside: 'original',
-    insets: { top: 40, bottom: 60 },
-    reduceMotion: true,
-  },
-  { version: 1, labels: { play: 'Play' } },
 ];
 
 const board = (overrides: Record<string, unknown> = {}) => ({ file: 'a.html', title: 'A', width: 800, ...overrides });
@@ -249,7 +232,6 @@ export const artifacts = {
     { number: 2, board: 1, rects: [box(1, 2.5, 3, 4)], strokes: [[at(1, 2)], []], pending: true },
   ]),
   'viewer-themes': samples<ViewerTheme>(['dark', 'light']),
-  'viewer-show-requests': samples<ViewerShowRequest>(requests),
   'viewer-show-results': samples<ViewerShowResult>([
     { ok: true, kind: 'canvas', boards: 3 },
     ...VIEWER_SHOW_FAILURES.map((reason): ViewerShowResult => ({ ok: false, reason, detail: null })),

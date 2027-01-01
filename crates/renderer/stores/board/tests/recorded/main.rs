@@ -6,9 +6,9 @@
 )]
 
 mod board;
-mod fake_window;
+pub mod fake_window;
 mod play;
-mod rows;
+pub mod rows;
 mod sessions;
 
 use kangentic_port_fixtures::load;

@@ -31,6 +31,9 @@ use super::stage::Scene;
 pub struct Views {
     /// Whether the drawer of the artifacts can have the terminal of the agent.
     pub has_drawer: Cell<bool>,
+    /// The way to close its window that the Artifacts view was given, once it is drawn.
+    #[allow(dead_code, reason = "a test reads it, and the example pages do not")]
+    pub close_window: Cell<Option<Option<Callback<()>>>>,
 }
 
 impl WindowViews for Views {
@@ -60,6 +63,7 @@ impl WindowViews for Views {
         }
     }
     fn artifacts_view(&self, of: ArtifactsViewInput) -> Element {
+        self.close_window.set(Some(of.on_close_window));
         let mut given = json!({
             "ownsKeys": of.owns_keys,
             "projectId": of.project_id,

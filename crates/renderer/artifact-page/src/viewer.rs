@@ -6,7 +6,7 @@
 //!
 //! The browser can call back in the middle of a change, because focusing a button tells the one that lost
 //! focus at once. The type that owns a viewer keeps such an event until the change is done. In 0.74.0 the
-//! handler ran inside the change, and all it does is hide or show Play's tip.
+//! handler ran inside the change, and all it does is hide or show the tip of a button.
 
 mod boards;
 #[cfg(target_arch = "wasm32")]
@@ -15,6 +15,7 @@ mod designer;
 #[cfg(test)]
 mod fake;
 mod input;
+mod live_press;
 mod mark_gestures;
 mod marks;
 mod page;
@@ -22,7 +23,6 @@ mod place;
 mod queue;
 mod requests;
 mod show;
-mod silent;
 mod still;
 mod tip;
 
@@ -39,12 +39,14 @@ use serde::Serialize;
 use boards::{BoardFrame, Drawing, MountedBoard, ShownVersion};
 #[cfg(target_arch = "wasm32")]
 pub use browser::start;
-use mark_gestures::{BoxGesture, ClickPick, MarkGesture};
+use live_press::LivePresses;
+use mark_gestures::{BoardClick, BoxGesture, MarkGesture};
 pub use page::{
-    Answer, Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent,
-    MESSAGE_KEYS, Message, Page, Part, PointerEvent, Reply, Timer, Verdict, WheelEvent,
+    Answer, BoardPress, Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS,
+    KeyEvent, MESSAGE_KEYS, Message, PRESSED_KEY, PRESSED_KEYS, Page, Part, PointerEvent, Reply,
+    Timer, Verdict, WheelEvent,
 };
-use place::{BeforeMarks, BoardAnchor, Glide};
+use place::{BeforeMarks, BoardAnchor, BoardFit, Glide};
 use requests::{Labels, ToolKeys};
 use show::PendingShow;
 
@@ -133,6 +135,13 @@ pub struct Viewer<P: Page> {
     glide: Option<Glide<P::Node>>,
     reduce_motion: bool,
     fit: Option<ViewerFit>,
+    /// The board that its own Fit is on for. Never on together with `fit`.
+    board_fit: Option<BoardFit>,
+    /// The board whose Fit button is drawn lit, by its file.
+    lit_fit: Option<String>,
+    /// The board fitted last, by its file. A fit can put it past the edge of the canvas, and the view may stay there
+    /// once the fit has ended.
+    rest_board: Option<String>,
     /// Boards that fit rest where a fit centered them.
     centered: bool,
     /// The view opens at its home, because nobody has moved it yet.
@@ -157,14 +166,14 @@ pub struct Viewer<P: Page> {
     mount_generation: u32,
     drawing: Drawing<P::Node>,
     frames_loaded: bool,
-    /// How often the boards that said no height are still asked.
-    ask_turns: u32,
     /// The boards are hidden until they are drawn.
     waiting: bool,
     picture: Option<P::Node>,
     next_picture: Option<NextPicture<P::Node>>,
     picture_request: u32,
     picture_generation: u32,
+    /// A button that lost the focus because its tab moved. It gets it back once the tabs are in place.
+    moved_focus: Option<P::Node>,
 
     // Shows.
     show_generation: u32,
@@ -188,10 +197,13 @@ pub struct Viewer<P: Page> {
     tool_keys: ToolKeys,
     mark_gesture: Option<MarkGesture<P::Node>>,
     box_gesture: Option<BoxGesture<P::Node>>,
-    click_pick: Option<ClickPick>,
+    board_click: Option<BoardClick>,
+    live_presses: LivePresses<P::Node>,
     pick_sequence: u32,
     last_pick: Option<u32>,
     pan: Option<Pan>,
+    /// Whether each of the last two presses was on a board's tab, for the double click they may make.
+    tab_presses: [bool; 2],
     space_held: bool,
     board_menu_open: bool,
     tip: Option<P::Node>,
@@ -238,6 +250,9 @@ impl<P: Page> Viewer<P> {
             glide: None,
             reduce_motion: page.prefers_reduced_motion(),
             fit: None,
+            board_fit: None,
+            lit_fit: None,
+            rest_board: None,
             centered: false,
             opens: true,
             opening: false,
@@ -256,12 +271,12 @@ impl<P: Page> Viewer<P> {
             mount_generation: 0,
             drawing: Drawing::default(),
             frames_loaded: false,
-            ask_turns: 0,
             waiting: false,
             picture: None,
             next_picture: None,
             picture_request: 0,
             picture_generation: 0,
+            moved_focus: None,
             show_generation: 0,
             shows: BTreeMap::new(),
             digests: HashMap::new(),
@@ -277,10 +292,12 @@ impl<P: Page> Viewer<P> {
             tool_keys: ToolKeys::default(),
             mark_gesture: None,
             box_gesture: None,
-            click_pick: None,
+            board_click: None,
+            live_presses: LivePresses::default(),
             pick_sequence: 0,
             last_pick: None,
             pan: None,
+            tab_presses: [false; 2],
             space_held: false,
             board_menu_open: false,
             tip: None,
@@ -381,12 +398,12 @@ impl<P: Page> Viewer<P> {
         match timer {
             Timer::ViewRest => self.send_rested_view(),
             Timer::NextPoll => self.settle_waiter(Vec::new()),
-            Timer::PlayTip => self.show_waiting_tip(),
+            Timer::Tip => self.show_waiting_tip(),
             Timer::ViewClick => self.emit(ViewerEvent::ViewClick),
+            Timer::LivePress(id) => self.live_press_unanswered(id),
             Timer::Leaving => self.boards_drawn(),
             Timer::Digests(generation) => self.finish_show(generation),
             Timer::StillHeight => self.report_still(true),
-            Timer::SilentBoards => self.ask_once_more(),
             Timer::DesignerFade => self.designer_faded_out(),
         }
     }

@@ -21,11 +21,14 @@ mod app;
 mod app_rail;
 mod archived_context_menu;
 mod archived_lazy_load;
+mod artifact_viewer_board_tab_rust_only;
+mod artifact_viewer_live_board_rust_only;
 mod artifact_viewer_page_rust_only;
 mod artifacts_designer_rust_only;
 mod artifacts_image_message_outcomes;
 mod artifacts_pop_out_saved_view;
 mod artifacts_view;
+mod artifacts_view_escape_rust_only;
 mod asana_auth;
 mod attachment_add_failure;
 mod attachment_open_failure;
@@ -430,6 +433,14 @@ pub const FILES: &[(&str, &File)] = &[
         &artifacts_image_message_outcomes::FILE,
     ),
     (
+        "artifact_viewer_board_tab_rust_only",
+        &artifact_viewer_board_tab_rust_only::FILE,
+    ),
+    (
+        "artifact_viewer_live_board_rust_only",
+        &artifact_viewer_live_board_rust_only::FILE,
+    ),
+    (
         "artifact_viewer_page_rust_only",
         &artifact_viewer_page_rust_only::FILE,
     ),
@@ -442,6 +453,10 @@ pub const FILES: &[(&str, &File)] = &[
         &artifacts_pop_out_saved_view::FILE,
     ),
     ("artifacts_view", &artifacts_view::FILE),
+    (
+        "artifacts_view_escape_rust_only",
+        &artifacts_view_escape_rust_only::FILE,
+    ),
     ("asana_auth", &asana_auth::FILE),
     ("attachment_add_failure", &attachment_add_failure::FILE),
     ("attachment_open_failure", &attachment_open_failure::FILE),

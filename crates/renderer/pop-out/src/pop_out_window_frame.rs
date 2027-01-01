@@ -53,7 +53,10 @@ pub fn PopOutWindowFrame(
             let screens = Screens::here();
             app.page.on_key_down(Box::new(move |press| {
                 let _screens = screens.enter();
+                // Held down it is one press. What its first one took back is all it does, and it never goes on to close
+                // the window.
                 if press.key() != "Escape"
+                    || press.is_repeat()
                     || press.is_escape_owned_elsewhere()
                     || window.page.has_window_in_a_layer()
                 {

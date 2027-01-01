@@ -8,7 +8,11 @@ sources:
   - resource: crates/main/artifacts/src/server/site.rs
   - resource: crates/main/artifacts/src/server/request.rs
   - resource: crates/shared/content/src/artifacts/viewer_protocol.rs
+  - resource: crates/main/artifacts/src/board_script.rs
+  - resource: crates/main/artifacts/src/scripts/board-height-reporter.js
+  - resource: crates/main/artifacts/src/scripts/board-gestures.js
   - resource: crates/renderer/artifact-page/src/viewer.rs
+  - resource: crates/renderer/artifact-page/src/viewer/live_press.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/view/artifact_viewer_frame.rs
   - resource: crates/main/startup/src/windows/guest.rs
 ---
@@ -88,12 +92,27 @@ app drives that.
 The viewer lays each board out as an `<iframe sandbox="allow-scripts">` with no `allow-same-origin`,
 inside one transformed layer. Because the board's origin is opaque, the viewer cannot read its
 height. The server adds a short script to every HTML file it serves (`board_height_reporter`) that
-posts the document's height, the color that fills it, and the canvas gestures a live board takes over
+posts the document's height (flagged when it changed while the frame's height stayed), the color that
+fills it, that its load has drawn (`kngBoardPainted`), and the canvas gestures a live board takes over
 (middle-drag pan, Ctrl+wheel zoom, Escape, the mouse back button), to the server's origin only. The
 viewer matches each message to the frame that sent it and takes a gesture only from the board that is
-live, so a board that forges one moves only the view. A color must be one `CSS.supports` accepts, at
-most 80 characters, and is set as the background color of that board's own box and nothing else.
-Opened on its own, with no parent, the script does nothing.
+live. A board that forges a pan, a zoom or a back moves only the view. One that forges Escape can do
+what Escape does there: drop a drag, close the Timeline or an open menu or dialog, clear a note typed
+at a waiting mark, turn the lit tool off, and leave the board. An Escape the viewer passes on from a
+board is marked `fromBoard`. The view ignores that one while a field in the app has the keyboard, and
+it never closes a window. A color must be one `CSS.supports` accepts, at most 80 characters, and is
+set as the background color of that board's own box and nothing else. Opened on its own, with no
+parent, the script does nothing.
+
+The viewer sends a live board one kind of message. While Draw or Select is on, a click on the live
+board goes to its script as a point, a click count, a deadline and an id (`kngPress`), with `focused`
+set when it asks again after the viewer focused the frame for a field. The script takes it only from
+the page around it and only before the deadline. It answers whether a control is there and whether it
+is a field (`kngPressed`), then presses that control. A field in a board without the focus is answered
+but not pressed until the second ask. The viewer takes an answer only from the board it asked, and
+only for a click still waiting. A board that lies about one can keep a click on itself from being
+picked, or get the keyboard focus that click would have given a field. A published page has none of
+this.
 
 Marking a board runs in the core, because the viewer page cannot reach into a sandboxed board
 either. `pick_board_element` (`crates/main/artifacts/src/canvas/board_pick.rs`) finds the board's frame

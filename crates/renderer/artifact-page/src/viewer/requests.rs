@@ -25,26 +25,30 @@ const MAX_COLOR_LENGTH: usize = 80;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Labels {
     pub play: String,
-    pub live: String,
+    pub fit: String,
     pub original: String,
     pub copy: String,
     pub wireframe: String,
     pub open: String,
     pub resolved: String,
     pub play_tip: String,
+    pub leave_tip: String,
+    pub fit_tip: String,
 }
 
 impl Default for Labels {
     fn default() -> Self {
         Self {
             play: "Play".into(),
-            live: "Live".into(),
+            fit: "Fit".into(),
             original: "Original".into(),
             copy: "Copy".into(),
             wireframe: "Wireframe".into(),
             open: "Open".into(),
             resolved: "Resolved".into(),
             play_tip: "Click and type in this board".into(),
+            leave_tip: "Leave this board".into(),
+            fit_tip: "Zoom to this board".into(),
         }
     }
 }
@@ -53,13 +57,15 @@ impl Labels {
     pub fn take(&mut self, value: &Loose) {
         let slots = [
             ("play", &mut self.play),
-            ("live", &mut self.live),
+            ("fit", &mut self.fit),
             ("original", &mut self.original),
             ("copy", &mut self.copy),
             ("wireframe", &mut self.wireframe),
             ("open", &mut self.open),
             ("resolved", &mut self.resolved),
             ("playTip", &mut self.play_tip),
+            ("leaveTip", &mut self.leave_tip),
+            ("fitTip", &mut self.fit_tip),
         ];
         for (key, slot) in slots {
             let is_label =

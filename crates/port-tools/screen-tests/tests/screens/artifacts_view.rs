@@ -261,16 +261,16 @@ pub(super) const BACK: &str = "artifacts-view-back";
 const NAME: &str = "artifacts-view-name";
 const AGENT: &str = "artifacts-view-agent";
 /// The version on screen, whose click opens the menu of versions.
-const CHIP: &str = "artifact-version-chip";
+pub(super) const CHIP: &str = "artifact-version-chip";
 const VERSIONS: &str = "artifact-version-menu";
-const VERSION: &str = "artifact-version-row";
+pub(super) const VERSION: &str = "artifact-version-row";
 const VERSION_DELETE: &str = "artifact-version-delete";
 const CONFIRM: &str = "artifact-delete-confirm";
 const CONFIRM_YES: &str = "artifact-delete-confirm-confirm";
 const CONFIRM_NO: &str = "artifact-delete-confirm-cancel";
 pub(super) const VIEWER: &str = "artifact-viewer-webview";
-const DRAW: &str = "artifact-tool-draw";
-const SELECT: &str = "artifact-tool-select";
+pub(super) const DRAW: &str = "artifact-tool-draw";
+pub(super) const SELECT: &str = "artifact-tool-select";
 const ZOOM: &str = "artifact-zoom-value";
 const FIT_VIEW: &str = "artifact-fit-view";
 pub(super) const FIT_WIDTH: &str = "artifact-fit-width";
@@ -1185,7 +1185,7 @@ fn link_copy_fails() {
 
 /// How often the page asked to close its window.
 #[track_caller]
-fn window_closes(page: &Page) -> Value {
+pub(super) fn window_closes(page: &Page) -> Value {
     page.evaluate("() => window.__windowCloses")
 }
 
@@ -2858,7 +2858,11 @@ fn whole_task_in_own_window() {
 
     saves_as_it_closes(&page);
 
-    // With nothing left to close, Escape closes the window.
+    // With nothing left to close, Escape closes the window. The lit tool would take the press first in the port.
+    click(&page, DRAW);
+    expect_pressed(&page, DRAW, false);
+    page.mouse_move(5.0, 5.0);
+    expect(&page.get_by_role(&Role::of("tooltip"))).to_have_count(0);
     let_go_of_keyboard(&page);
     page.press("Escape");
     poll(|| window_closes(&page)).to_be(1);

@@ -1,0 +1,9 @@
+{
+  "commit": "62d359c8251e471f0461117af797f0c1d86ee4a0",
+  "sources": ["src/shared/artifacts/designer-sign.ts","src/shared/board/board-profile-references.ts"],
+  "cases": [
+    {"input":[{"version":"original"}],"output":{"version":"original"}},
+    {"input":[{"version":3,"kind":"canvas","view":{"x":1,"y":-2.5,"zoom":0.5,"fitBoard":"a.html"},"labels":{"play":"Play","fit":"Fit","original":"Original","copy":"Copy","wireframe":"Wireframe","open":"Open","resolved":"Resolved","playTip":"Tip","leaveTip":"Leave","fitTip":"Zoom"},"pdf":"a.pdf","revision":"lx1","beside":"original","insets":{"top":40,"bottom":60},"reduceMotion":true}],"output":{"version":3,"kind":"canvas","view":{"x":1,"y":-2.5,"zoom":0.5,"fitBoard":"a.html"},"labels":{"play":"Play","fit":"Fit","original":"Original","copy":"Copy","wireframe":"Wireframe","open":"Open","resolved":"Resolved","playTip":"Tip","leaveTip":"Leave","fitTip":"Zoom"},"pdf":"a.pdf","revision":"lx1","beside":"original","insets":{"top":40,"bottom":60},"reduceMotion":true}},
+    {"input":[{"version":1,"view":{"x":1,"y":-2.5,"zoom":0.5,"fit":"view"},"labels":{"play":"Play"}}],"output":{"version":1,"view":{"x":1,"y":-2.5,"zoom":0.5,"fit":"view"},"labels":{"play":"Play"}}}
+  ]
+}

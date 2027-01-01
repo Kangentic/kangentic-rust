@@ -336,6 +336,12 @@ msgstr "Edytuj"
 msgid "Edit artifacts"
 msgstr "Edytuj artefakty"
 
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgctxt "button that zooms to one board"
+msgid "Fit"
+msgstr "Dopasuj"
+
 #: src/renderer/components/artifacts/view/ZoomControl.tsx
 #, fuzzy
 msgid "Fit view"
@@ -401,6 +407,11 @@ msgstr "Ostatnia tura"
 #, fuzzy
 msgid "Leave the live page"
 msgstr "Opuść stronę na żywo"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Leave this board"
+msgstr "Opuść tę tablicę"
 
 #: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
 #, fuzzy
@@ -844,3 +855,8 @@ msgstr "Twoje obrazy czekają w polu wiadomości, aż uruchomi się agent."
 #, fuzzy
 msgid "Zoom and pan"
 msgstr "Powiększanie i przesuwanie"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Zoom to this board"
+msgstr "Powiększ do tej tablicy"

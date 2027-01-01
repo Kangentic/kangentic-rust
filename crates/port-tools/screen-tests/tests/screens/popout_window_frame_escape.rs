@@ -43,7 +43,7 @@ pub const FILE: File = File::free(&[
 ]);
 
 #[track_caller]
-fn open_statistics_window() -> Page {
+pub(super) fn open_statistics_window() -> Page {
     let how = Open {
         size: Some((1280, 800)),
         ..Open::default()
@@ -63,7 +63,7 @@ fn open_statistics_window() -> Page {
 }
 
 #[track_caller]
-fn window_calls(page: &Page) -> Vec<String> {
+pub(super) fn window_calls(page: &Page) -> Vec<String> {
     page.read("() => window.__mockWindowControls.getCalls()", Value::Null)
 }
 
