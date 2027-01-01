@@ -246,7 +246,7 @@ async fn run(steps: Vec<Step>) -> Vec<Value> {
 fn takes_only_the_owners_yes() {
     let times = [APPROVAL_READ_WAIT, APPROVAL_READ_INTERVAL].map(|time| time.as_millis() as u64);
     assert_constant("approval-read-times", &times);
-    each_case("resolve-owner-approval", |case| {
+    each_case("newer/resolve-owner-approval", |case| {
         case.assert_returns(&finish_at_once(run(case.argument(0))));
     });
 }

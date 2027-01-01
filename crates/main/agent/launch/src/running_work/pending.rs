@@ -21,8 +21,6 @@ pub struct PendingAsk {
     pub agent_session_id: String,
     /// The tasks still waiting for their answer, by id.
     pub tasks: IndexMap<String, ApprovalTask>,
-    /// The number of every task the question named, answered ones too.
-    pub asked_ids: Vec<Number>,
     pub answered: bool,
     pub last_added_at: i64,
 }
@@ -62,18 +60,16 @@ impl PendingAsks {
         agent_session_id: &str,
         tasks: &[ApprovalTask],
     ) -> Option<&PendingAsk> {
+        // Every question names all of no tasks, so none may answer for them.
+        if tasks.is_empty() {
+            return None;
+        }
         self.0.get(session_id)?.iter().find(|ask| {
             ask.agent_session_id == agent_session_id
                 && tasks
                     .iter()
                     .all(|task| ask.tasks.contains_key(&task.task_id))
         })
-    }
-
-    /// The question with this marker, whatever it still names.
-    #[must_use]
-    pub fn with_marker(&self, marker: &str) -> Option<&PendingAsk> {
-        self.0.values().flatten().find(|ask| ask.marker == marker)
     }
 
     /// Asks about these tasks, in the newest question when it still takes one, else in a new one with
@@ -97,15 +93,11 @@ impl PendingAsks {
                 marker: new_marker(),
                 agent_session_id: agent_session_id.to_owned(),
                 tasks: IndexMap::new(),
-                asked_ids: Vec::new(),
                 answered: false,
                 last_added_at: now_ms,
             });
         for task in tasks {
             ask.tasks.insert(task.task_id.clone(), task.clone());
-            if !ask.asked_ids.contains(&task.display_id) {
-                ask.asked_ids.push(task.display_id);
-            }
         }
         ask.last_added_at = now_ms;
         asks.retain(|held| !held.tasks.is_empty());

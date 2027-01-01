@@ -238,7 +238,7 @@ impl OwnerApprovals {
             Err(asked) => return reply(&asked, ASK_FIRST),
         };
         let verdict = self
-            .read_verdict(host, caller_session_id, &facts, &found, tasks)
+            .read_verdict(host, caller_session_id, &facts, &found.marker, tasks)
             .await;
         let (ask, opening) = {
             // Held from the look at the question to the use of its answer, so one yes approves one call.
@@ -273,22 +273,14 @@ impl OwnerApprovals {
         host: &Host,
         session_id: &str,
         facts: &ConversationFacts<Host::CliTarget>,
-        ask: &PendingAsk,
+        marker: &str,
         tasks: &[ApprovalTask],
     ) -> Option<ReplyVerdict> {
         let display_ids: Vec<Number> = tasks.iter().map(|task| task.display_id).collect();
-        let mut asked_ids = ask.asked_ids.clone();
         let deadline = Instant::now() + APPROVAL_READ_WAIT;
         loop {
-            let replies = read_replies(host, session_id, facts, &ask.marker).await;
-            // Another call may have put its tasks in the question since.
-            if let Some(ask) = self.asks().with_marker(&ask.marker) {
-                asked_ids.clone_from(&ask.asked_ids);
-            }
-            let verdict = match replies {
-                Ok(replies) => {
-                    replies.map(|replies| judge_owner_replies(&replies, &display_ids, &asked_ids))
-                }
+            let verdict = match read_replies(host, session_id, facts, marker).await {
+                Ok(replies) => replies.map(|replies| judge_owner_replies(&replies, &display_ids)),
                 Err(failure) => {
                     host.report(failure);
                     None

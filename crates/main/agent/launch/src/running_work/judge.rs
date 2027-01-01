@@ -1,5 +1,6 @@
 use kangentic_agent_common::agent::prompt::agent_reply::OwnerReply;
 use kangentic_shared_types::Number;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::js;
@@ -21,13 +22,6 @@ fn names_task(shown: &str, display_id: Number) -> bool {
     shown.match_indices(&name).any(|(index, _)| {
         !shown[index + name.len()..].starts_with(|next: char| next.is_ascii_digit())
     })
-}
-
-/// `/(?<!\d)12(?!\d)/`
-fn mentions_task(said: &str, display_id: Number) -> bool {
-    let number = display_id.to_string();
-    said.split(|character: char| !character.is_ascii_digit())
-        .any(|run| run == number)
 }
 
 const fn is_word_byte(byte: u8) -> bool {
@@ -52,14 +46,46 @@ fn starts_with_word(said: &str, word: &str) -> bool {
             .is_some_and(|next| is_word_byte(*next))
 }
 
-/// Judges the newest reply that is about this question. `display_ids` are the tasks of this call, and
-/// `asked_ids` every task the question named.
+/// A text without what a client adds to it: bold, code marks and curly quotes.
+fn plain_shown(shown: &str) -> String {
+    let mut plain = String::with_capacity(shown.len());
+    let mut is_after_space = false;
+    for character in shown.chars() {
+        let is_space = js::is_space(character);
+        match character {
+            '*' | '`' => continue,
+            '\u{201c}' | '\u{201d}' => plain.push('"'),
+            _ if !is_space => plain.push(character),
+            _ if !is_after_space => plain.push(' '),
+            _ => {}
+        }
+        is_after_space = is_space;
+    }
+    plain
+}
+
+/// What may follow a yes, beside the deed itself.
+const WORDS_OF_A_YES: &str = "please|sure|ok|okay|go ahead|do (?:it|that|this|so)|proceed|confirm(?:ed)?|recommended|thanks|thank you";
+
+/// Resetting tasks in the owner's own words. Never with a number: "yes, reset #214" may mean only that one.
+const RESET_IN_WORDS: &str =
+    "reset (?:it|this|that|them|these|those|both|(?:the|both|all) tasks?|all(?: of them)?)";
+
+/// Whether a reply is a yes and nothing else. Only listed words may follow it, because no list holds every way to add a
+/// condition, a question or a change of mind. `deed_pattern` is what was asked about in the owner's own words, in lower
+/// case. One that is no pattern approves nothing.
+fn is_plain_yes(said: &str, deed_pattern: &str) -> bool {
+    let words = format!("{WORDS_OF_A_YES}|{deed_pattern}");
+    Regex::new(&format!(r"^yes(?:[ .,!()]+(?:{words}))*[ .,!()]*$"))
+        .is_ok_and(|plain_yes| plain_yes.is_match(&plain_shown(said).to_lowercase()))
+}
+
+/// Judges the newest reply that is about this question. `display_ids` are the tasks of this call.
+///
+/// Anything but a plain yes or a no is unclear, and the agent asks again: nothing here can carry out
+/// "yes, but leave #214 running".
 #[must_use]
-pub fn judge_owner_replies(
-    replies: &[OwnerReply],
-    display_ids: &[Number],
-    asked_ids: &[Number],
-) -> ReplyVerdict {
+pub fn judge_owner_replies(replies: &[OwnerReply], display_ids: &[Number]) -> ReplyVerdict {
     for reply in replies.iter().rev() {
         let (text, asked, is_box) = match reply {
             OwnerReply::Interrupt { .. } => return ReplyVerdict::Unclear,
@@ -83,17 +109,10 @@ pub fn judge_owner_replies(
         if starts_with_word(said, "no") {
             return ReplyVerdict::Declined;
         }
-        if !starts_with_word(said, "yes") {
-            return ReplyVerdict::Unclear;
-        }
-        // "yes, but leave #215 running"
-        return if asked_ids
-            .iter()
-            .any(|asked_id| mentions_task(said, *asked_id))
-        {
-            ReplyVerdict::Unclear
-        } else {
+        return if is_plain_yes(said, RESET_IN_WORDS) {
             ReplyVerdict::Approved
+        } else {
+            ReplyVerdict::Unclear
         };
     }
     ReplyVerdict::None
