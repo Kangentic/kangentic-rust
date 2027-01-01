@@ -183,6 +183,9 @@ The steps are in `windows.mjs`. When they stand still, `watched.mjs` says which 
 three apps with one certificate. Nothing there reads the window for it. It reads the steps of the start, in which the page says that its board can be used, and keeps pictures of the
 screen at the run. A sign-in and a phone are left out, because their keys lie in the keychain, which asks a person before a second program may read them.
 
+`node scripts/port-moves/home-start.mjs` starts a copy of the Linux app from the home folder, on GitHub's computer itself, because a container has no AppArmor of its
+own. Ubuntu holds programs back that want to shut their pages in, so the script tries each way that could help the copy and reads what the kernel says of its pages.
+
 All three also install this version and let it update itself to the next one. No package of the port says where its updates
 are, so the script writes that file into the installed app, with an address of the computer itself.
 
