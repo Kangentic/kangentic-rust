@@ -265,4 +265,17 @@ describe('rules index parity: always-on rules and path-scoped rules agree with t
       + 'and CLAUDE.md. A rule belongs under exactly one.',
     ).toEqual([]);
   });
+
+  // A folder that moved leaves the entry behind, and the rule then never loads for it.
+  it('every entry of paths: below crates/ matches a file', () => {
+    const files = fs.readdirSync(path.join(REPO_ROOT, 'crates'), { recursive: true, encoding: 'utf8' })
+      .map((file) => 'crates/' + file.replaceAll(path.sep, '/'));
+    const entries = [...ruleFilePathByBasename].flatMap(([basename, file]) => {
+      const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(file, 'utf8'))?.[1] ?? '';
+      return [...head.matchAll(/^\s*- "(crates\/.*)"\r?$/gm)].map((match) => ({ basename, glob: match[1] }));
+    });
+    expect(entries.length).toBeGreaterThan(50);
+    const matchesNothing = entries.filter(({ glob }) => !files.some((file) => path.posix.matchesGlob(file, glob)));
+    expect(matchesNothing.map(({ basename, glob }) => `${basename}: ${glob}`)).toEqual([]);
+  });
 });

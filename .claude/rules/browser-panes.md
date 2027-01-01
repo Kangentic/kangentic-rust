@@ -1,7 +1,8 @@
 ---
 paths:
-  - "crates/app/src/*.rs"
-  - "crates/main/agent/mcp-http/src/browser_tools*"
+  - "crates/app/src/window.rs"
+  - "crates/app/src/window/**"
+  - "crates/main/agent/mcp-http/src/tools/browser_tools*"
   - "crates/main/agent/mcp-http/src/tools/browser_tools/**"
   - "crates/main/browser/**"
   - "crates/main/core/src/browser*"

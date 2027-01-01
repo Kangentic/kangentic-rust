@@ -10,6 +10,7 @@ paths:
   - "crates/app/src/tooling/preview.rs"
   - "crates/app/src/tooling/preview/**"
   - "crates/app/src/screen/developer.rs"
+  - "crates/port-tools/preview/**"
   - "crates/devtools/main/**"
   - "crates/devtools/screens/**"
 ---
