@@ -2479,10 +2479,17 @@
   },
   {
     "file": "crates/devtools/main/src/seed/knowledge_graph_demo.rs",
+    "function": "PlacedLanes::read",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "A new project's board always has To Do and Done, and a planned one without them is refused before."
+  },
+  {
+    "file": "crates/devtools/main/src/seed/knowledge_graph_demo.rs",
     "function": "write",
     "kind": "cannot-happen",
-    "most": 8,
-    "reason": "A new board always has To Do and Done. The data set is checked to number its tasks from 1 in order, as a new project does, and to name no task it does not have."
+    "most": 5,
+    "reason": "The data set is checked to number its tasks from 1 in order, as a new project does, and to name no task it does not have."
   },
   {
     "file": "crates/devtools/main/src/seed/knowledge_graph.rs",

@@ -682,6 +682,24 @@ fn plan(projects: &[Value]) -> DevSeedKnowledgeGraphDemoPlan {
     options(json!({ "projects": projects }))
 }
 
+/// A second board whose To Do and Done have the home board's names, with one column of its own.
+fn bugfixes() -> Value {
+    let column = |name: &str, role: Option<&str>| {
+        json!({
+            "name": name, "role": role, "color": "#6b7280", "icon": "layers", "description": null,
+            "permissionMode": null, "autoSpawn": false, "agent": null,
+        })
+    };
+    let diagnose = json!({
+        "name": "Diagnose", "role": null, "color": "#a16207", "icon": "stethoscope",
+        "description": "Find the root cause.", "permissionMode": "plan", "autoSpawn": true, "agent": "claude",
+    });
+    json!({
+        "name": "Bugfixes",
+        "columns": [column("To Do", Some("todo")), diagnose, column("Done", Some("done"))],
+    })
+}
+
 #[test]
 fn refuses_a_demo_plan_before_it_writes_anything() {
     let rig = Rig::new();
@@ -766,6 +784,70 @@ fn refuses_a_demo_plan_before_it_writes_anything() {
         &|bad| bad["columnAgents"] = json!({ "QA": "claude", "7": "claude" }),
         "Sample bad: the plan names a column \"7\" the new board does not have",
     );
+    type Change<'plan> = &'plan dyn Fn(&mut Value);
+    let boards: [(Change<'_>, &str); 10] = [
+        (
+            &|bad| bad["homeBoardName"] = Value::Null,
+            "the plan carries 2 boards and names no home board",
+        ),
+        (
+            &|bad| bad["homeBoardName"] = json!(""),
+            "the plan carries 2 boards and names no home board",
+        ),
+        (
+            &|bad| bad["homeBoardName"] = json!("Bugfixes"),
+            "the plan carries board \"Bugfixes\" twice",
+        ),
+        (
+            &|bad| {
+                let columns = bad["otherBoards"][0]["columns"].as_array_mut().unwrap();
+                columns.pop();
+            },
+            "board \"Bugfixes\" has no done column",
+        ),
+        (
+            &|bad| {
+                let columns = bad["otherBoards"][0]["columns"].as_array_mut().unwrap();
+                columns.remove(0);
+            },
+            "board \"Bugfixes\" has no todo column",
+        ),
+        (
+            &|bad| {
+                let columns = bad["otherBoards"][0]["columns"].as_array_mut().unwrap();
+                columns.push(columns[1].clone());
+            },
+            "board \"Bugfixes\" carries column \"Diagnose\" twice",
+        ),
+        (
+            &|bad| bad["otherBoards"][0]["columns"][1]["agent"] = json!("no-such-agent"),
+            "the plan names agent \"no-such-agent\" on Diagnose, and no adapter is registered for it",
+        ),
+        (
+            &|bad| bad["tasks"][0]["board"] = json!("Chores"),
+            "the plan puts a task on board \"Chores\", which it does not carry",
+        ),
+        // Only the other board has this column, and only the home board the next one.
+        (
+            &|bad| bad["tasks"][0]["lane"] = json!("Diagnose"),
+            "the plan names a column \"Diagnose\" the new board does not have",
+        ),
+        (
+            &|bad| {
+                bad["tasks"][0]["board"] = json!("Bugfixes");
+                bad["tasks"][0]["lane"] = json!("Code Review");
+            },
+            "the plan names a column \"Code Review\" the new board does not have",
+        ),
+    ];
+    for (change, expected) in boards {
+        let change = |bad: &mut Value| {
+            bad["homeBoardName"] = json!("Features");
+            bad["otherBoards"] = json!([bugfixes()]);
+            change(bad);
+        };
+        refuse(&change, &format!("Sample bad: {expected}"));
+    }
     let two_faults = |bad: &mut Value| {
         bad["columnAgents"] = json!({ "QA": "claude" });
         bad["tasks"][2]["lane"] = json!("Staging");
@@ -781,6 +863,82 @@ fn refuses_a_demo_plan_before_it_writes_anything() {
     let refusal = guard.unwrap_err().to_string();
     assert!(!refusal.is_empty());
     refuse(&|bad| bad["path"] = json!(text(&outside)), &refusal);
+}
+
+/// Both boards have a To Do and a Done, so a search by the name alone puts a bug on Features.
+#[test]
+fn a_demo_plan_fills_the_other_boards_of_a_project() {
+    let rig = Rig::new();
+    let mut boards = planned(&rig, "boards");
+    boards["homeBoardName"] = json!("Features");
+    boards["otherBoards"] = json!([bugfixes()]);
+    boards["sessions"] = json!([]);
+    let task = |number: u32, title: &str, board: Option<&str>, lane: Option<&str>, done: bool| {
+        let mut task = json!({
+            "key": title, "title": title, "description": "", "labels": [], "displayId": number, "done": done,
+            "archived": done,
+        });
+        for (field, value) in [("board", board), ("lane", lane)] {
+            if let Some(value) = value {
+                task[field] = json!(value);
+            }
+        }
+        task
+    };
+    let bugs = Some("Bugfixes");
+    boards["tasks"] = json!([
+        task(1, "On Features", None, Some("To Do"), false),
+        task(2, "On Bugfixes", bugs, Some("To Do"), false),
+        task(3, "Being diagnosed", bugs, Some("Diagnose"), false),
+        task(4, "Fixed", bugs, Some("Done"), true),
+        task(5, "No column named", bugs, None, false),
+    ]);
+    let plan = plan(&[boards.clone()]);
+    // The message keeps every field of a board.
+    assert_eq!(
+        serde_json::to_value(&plan).unwrap(),
+        json!({ "projects": [boards] })
+    );
+    let seeded = rig.seeds.knowledge_graph_demo(&plan).unwrap();
+    let id = &seeded.projects[0].project_id;
+
+    let names = "SELECT name, is_home FROM boards ORDER BY position";
+    assert_eq!(
+        rig.rows(id, names),
+        json!([["Features", 1], ["Bugfixes", 0]])
+    );
+    let columns =
+        "SELECT w.name, w.role, w.is_archived, w.color, w.icon, w.description, w.permission_mode,
+                          w.auto_spawn, w.agent_override
+                   FROM swimlanes w JOIN boards b ON b.id = w.board_id
+                   WHERE b.name = 'Bugfixes' ORDER BY w.position";
+    let expected = json!([
+        ["To Do", "todo", 0, "#6b7280", "layers", null, null, 0, null],
+        [
+            "Diagnose",
+            null,
+            0,
+            "#a16207",
+            "stethoscope",
+            "Find the root cause.",
+            "plan",
+            1,
+            "claude"
+        ],
+        ["Done", "done", 1, "#6b7280", "layers", null, null, 0, null],
+    ]);
+    assert_eq!(rig.rows(id, columns), expected);
+    let places =
+        "SELECT t.title, b.name, w.name FROM tasks t JOIN swimlanes w ON w.id = t.swimlane_id
+                  JOIN boards b ON b.id = w.board_id ORDER BY t.display_id";
+    let expected = json!([
+        ["On Features", "Features", "To Do"],
+        ["On Bugfixes", "Bugfixes", "To Do"],
+        ["Being diagnosed", "Bugfixes", "Diagnose"],
+        ["Fixed", "Bugfixes", "Done"],
+        ["No column named", "Bugfixes", "To Do"],
+    ]);
+    assert_eq!(rig.rows(id, places), expected);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! What a failed component shows and tells the core: `ErrorBoundary.tsx` and `PanelErrorBoundary.tsx`.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::core::{Mutation, Mutations, NoOpMutations};
@@ -19,11 +20,19 @@ use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_kit::use_core;
 use serde_json::json;
 
-struct Development;
+#[derive(Default)]
+struct Development {
+    /// How often the window was told that no terminal of it has the focus.
+    let_go: Rc<Cell<u32>>,
+}
 
 impl Outside for Development {
     fn can_restart_app(&self) -> bool {
         true
+    }
+
+    fn no_terminal_is_focused(&self) {
+        self.let_go.set(self.let_go.get() + 1);
     }
 }
 
@@ -39,7 +48,7 @@ fn Fails(text: String) -> Element {
 
 /// Draws the page, and lets everything it started run.
 fn shown(page: fn() -> Element) -> (String, Vec<(&'static str, serde_json::Value)>) {
-    shown_in(|| Rc::new(Development), page)
+    shown_in(|| Rc::new(Development::default()), page)
 }
 
 fn shown_in(
@@ -208,7 +217,7 @@ fn a_panel_reports_each_try_once_and_shows_its_content_once_it_works() {
         move |()| {
             let core = given.clone();
             use_core_provider(move || Core::new(core));
-            use_outside_provider(|| Rc::new(Development));
+            use_outside_provider(|| Rc::new(Development::default()));
             rsx! {
                 PanelErrorBoundary { panel: "Terminal", Terminal {} }
             }
@@ -248,16 +257,18 @@ fn a_panel_reports_each_try_once_and_shows_its_content_once_it_works() {
 }
 
 /// The case of `tests/ui/root-boundary-releases-focus.spec.ts`. It breaks the window with a value that the port's
-/// types have not.
+/// types have not. The window itself also has to forget which terminals had the focus, or none of them is painted again
+/// after a try.
 #[test]
 fn try_again_mounts_the_window_anew_and_its_terminals_tell_the_core() {
     let core = FakeCore::default();
-    let given = core.clone();
+    let (given, let_go) = (core.clone(), Rc::<Cell<u32>>::default());
+    let told = Rc::clone(&let_go);
     let mut dom = VirtualDom::new_with_props(
         move |()| {
-            let core = given.clone();
+            let (core, let_go) = (given.clone(), Rc::clone(&told));
             use_core_provider(move || Core::new(core));
-            use_outside_provider(|| Rc::new(Development));
+            use_outside_provider(move || Rc::new(Development { let_go }));
             rsx! {
                 ErrorBoundary { Terminal {} }
             }
@@ -274,11 +285,13 @@ fn try_again_mounts_the_window_anew_and_its_terminals_tell_the_core() {
             .collect::<Vec<_>>()
     };
     assert_eq!(focused(), [json!(["s1"])]);
+    assert_eq!(let_go.get(), 0);
 
     dom.in_scope(ScopeId::ROOT, || *IS_BROKEN.write() = true);
     let buttons = settle(&mut dom);
     assert!(dioxus_ssr::render(&dom).contains("Something went wrong"));
     assert_eq!(focused(), [json!(["s1"]), json!([])]);
+    assert_eq!(let_go.get(), 1);
 
     dom.in_scope(ScopeId::ROOT, || *IS_BROKEN.write() = false);
     let [_reload, try_again, _restart] = buttons[..] else {
@@ -303,7 +316,7 @@ fn restart_on_the_error_screen_restarts_and_says_why_it_failed() {
         move |()| {
             let core = given.clone();
             use_core_provider(move || Core::new(core));
-            use_outside_provider(|| Rc::new(Development));
+            use_outside_provider(|| Rc::new(Development::default()));
             rsx! {
                 ErrorBoundary { Fails { text: "no such column" } }
             }

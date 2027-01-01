@@ -42,6 +42,8 @@
     const originalList = sessions.list;
     sessions.list = async function (...given) {
       await new Promise((resolve) => setTimeout(resolve, listTakes));
+      // A page that got no frame in that time has not written down its first height yet.
+      while (window.__heights.length === 0) await new Promise((resolve) => setTimeout(resolve, 50));
       return originalList.apply(this, given);
     };
   }

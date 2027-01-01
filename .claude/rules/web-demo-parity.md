@@ -504,9 +504,10 @@ protect holds as it did. Read them with this in mind:
   board, and a frame whose row script fails to load shows the error card naming the row. The `Web Demo`
   job of `.github/workflows/rust-nightly.yml` builds the page and plays the tier each night. A case has a
   server of its own, which holds an answer back or leaves a file out where the case asks for it.
-- **Test (behavior):** two specs are left in TypeScript beside the budget below. `tests/demo/minified-scripts.spec.ts` asks esbuild
+- **Test (behavior):** three specs are in TypeScript beside the budget below. `tests/demo/minified-scripts.spec.ts` asks esbuild
   whether the scripts ahead of the program are minified. `tests/demo/page-clock.spec.ts` moves the page's clock on, and goes to
-  Rust when `browser-page` has one.
+  Rust when `browser-page` has one. `tests/demo/frame-measure-clip.spec.ts` measures a sandboxed board with the poster gate's own
+  `measureFrame`, which is TypeScript.
 - **Test (behavior, CI):** `site_embed.rs` boots every scene with a choreography
   in a frame shaped like kangentic.com's (its `sandbox`, `credentialless`, `referrerpolicy` and
   `allow="focus-without-user-activation"`, on a host on another site, held at opacity 0.01 until

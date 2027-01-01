@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::json::{present, required};
-use crate::{Number, Secret};
+use crate::{Number, PermissionMode, Secret, SwimlaneRole};
 
 /// Summary of a dev test-harness git-change seed (see DEV_SEED_GIT_CHANGES).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -76,6 +76,9 @@ pub struct DevSeedKnowledgeGraphDemoPlanProjectTask {
     pub display_id: Number,
     pub done: bool,
     pub archived: bool,
+    /// The one of `other_boards` the task is on, by name. `None` is the home board.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board: Option<String>,
     /// The column the task sits in, by name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lane: Option<String>,
@@ -124,15 +127,45 @@ pub struct DevSeedKnowledgeGraphDemoPlanProjectSession {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DevSeedKnowledgeGraphDemoPlanProjectBoardColumn {
+    pub name: String,
+    #[serde(deserialize_with = "required")]
+    pub role: Option<SwimlaneRole>,
+    pub color: String,
+    pub icon: String,
+    #[serde(deserialize_with = "required")]
+    pub description: Option<String>,
+    #[serde(deserialize_with = "required")]
+    pub permission_mode: Option<PermissionMode>,
+    pub auto_spawn: bool,
+    #[serde(deserialize_with = "required")]
+    pub agent: Option<String>,
+}
+
+/// A board beside the home board, with its columns in order, To Do first and Done last.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DevSeedKnowledgeGraphDemoPlanProjectBoard {
+    pub name: String,
+    pub columns: Vec<DevSeedKnowledgeGraphDemoPlanProjectBoardColumn>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DevSeedKnowledgeGraphDemoPlanProject {
     pub key: String,
     pub name: String,
     /// A repository whose history is the one the demo's History pane shows.
     pub path: String,
     pub default_agent: String,
-    /// Column name to the agent the column names, as the board's own Column Manager sets it.
+    /// Home board column name to the agent the column names, as the board's own Column Manager sets it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub column_agents: Option<IndexMap<String, String>>,
+    /// What the home board is called, which a project with a second board gives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_board_name: Option<String>,
+    /// The boards after the home board.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_boards: Option<Vec<DevSeedKnowledgeGraphDemoPlanProjectBoard>>,
     pub tasks: Vec<DevSeedKnowledgeGraphDemoPlanProjectTask>,
     /// Backlog items, which the task-record corpus indexes beside the tasks.
     pub backlog: Vec<DevSeedKnowledgeGraphDemoPlanProjectBacklogItem>,
