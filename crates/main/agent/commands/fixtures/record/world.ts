@@ -55,6 +55,8 @@ export interface World {
   states?: Record<string, 'running' | 'starting' | 'queued' | 'suspended' | 'none' | 'unreadable'>;
   groups?: Record<string, RunGroup>;
   work?: Record<string, TaskRunningWork>;
+  /** The tasks with an agent, or with one that starts. */
+  live?: string[];
   approval?: OwnerApproval;
   knowledge?: { indexOn: false } | { indexOn: true; summariesOn: boolean; byTask: Record<string, unknown> };
   /** The folder of project a. `/a` unless given. */
@@ -409,7 +411,7 @@ export type Extend = (world: World, log: (...entry: unknown[]) => void) => Parti
 
 const promptFiles = (world: World): BoardPromptFiles => ({ team: normalizeBoardPromptEntries(world.prompts?.team), local: normalizeBoardPromptEntries(world.prompts?.local) });
 
-function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Extend[], projectId: 'a' | 'b'): CommandContext {
+export function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Extend[], projectId: 'a' | 'b'): CommandContext {
   const failsWithout = <Value>(value: Value | undefined, what: string): Value => {
     if (value === undefined) throw new Error(`No ${what}.`);
     return value;

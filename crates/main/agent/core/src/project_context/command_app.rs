@@ -95,6 +95,10 @@ impl RunningWork for ProjectContext {
         Box::pin(async move { Ok(self.task_running_work(task, project_id).await?) })
     }
 
+    fn is_live_or_starting(&self, task_id: &str) -> bool {
+        self.app.task_services.is_live_or_starting(task_id)
+    }
+
     fn approval<'a>(
         &'a self,
         caller_session_id: &'a str,

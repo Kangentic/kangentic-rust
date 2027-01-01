@@ -11,7 +11,7 @@ use kangentic_agent_launch::board_prompts::{
     PromptFilesHost, RawPromptEntries, apply_project_board_prompt_change, read_project_prompt_files,
 };
 use kangentic_agent_launch::running_work::{
-    ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals,
+    ApprovalDeed, ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals,
 };
 use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
@@ -310,5 +310,14 @@ impl<Host: ApprovalHost> Approvals for AppApprovals<Host> {
             self.approvals
                 .resolve(&*self.host, caller_session_id, tasks),
         )
+    }
+
+    fn resolve_deed<'a>(
+        &'a self,
+        caller_session_id: &'a str,
+        deed: &'a ApprovalDeed,
+    ) -> LocalBoxFuture<'a, OwnerApproval> {
+        let approvals = &self.approvals;
+        Box::pin(approvals.resolve_deed(&*self.host, caller_session_id, deed))
     }
 }

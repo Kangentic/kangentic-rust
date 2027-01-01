@@ -27,9 +27,12 @@ use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
 use kangentic_agent_core::server::{AgentServerParts, CapturePlaces, McpServerAddress};
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
+use kangentic_agent_launch::running_work::ApprovalDeed;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::reports::ToolReports;
-use kangentic_agent_mcp_http::request::context::{CallFacts, CommandResponse};
+use kangentic_agent_mcp_http::request::context::{
+    CallFacts, CommandResponse, ProjectMove, ProjectMoveAsker,
+};
 use kangentic_agent_mcp_http::request::register_project::Registrations;
 use kangentic_agent_mcp_http::tools::diagnostics_tools::Diagnostics;
 use kangentic_analytics::analytics::handled_report::{
@@ -548,25 +551,26 @@ impl ToolCommands for AfterBoardFiles {
         self.then(self.commands.run(project, command, params, facts))
     }
 
-    fn local_artifacts_move_refusal(
+    fn describe_project_move(
         &self,
-        project: ProjectContext,
-        task: String,
-    ) -> LocalBoxFuture<'static, Answered<Option<String>>> {
-        self.then(self.commands.local_artifacts_move_refusal(project, task))
+        source: ProjectContext,
+        target: ProjectContext,
+        asked: ProjectMove,
+        asker: ProjectMoveAsker,
+    ) -> LocalBoxFuture<'static, Answered<Option<ApprovalDeed>>> {
+        let commands = &self.commands;
+        self.then(commands.describe_project_move(source, target, asked, asker))
     }
 
     fn move_task_to_project(
         &self,
         source: ProjectContext,
         target: ProjectContext,
-        task: String,
-        column: Option<String>,
+        asked: ProjectMove,
+        may_end_work: bool,
     ) -> LocalBoxFuture<'static, Answered<CommandResponse>> {
-        self.then(
-            self.commands
-                .move_task_to_project(source, target, task, column),
-        )
+        let commands = &self.commands;
+        self.then(commands.move_task_to_project(source, target, asked, may_end_work))
     }
 }
 

@@ -209,7 +209,27 @@ fn mcp_tools() {
             ])
         })
         .collect();
-    only("mcp-tools").assert_returns(&json!([MCP_SERVER_DOCS_URL, categories, tools]));
+    // The newer original says more of these tools.
+    let newer = load("newer/mcp-tool");
+    for case in &newer {
+        let name: String = case.argument(0);
+        let tool = tools.iter().find(|tool| tool[0] == json!(name));
+        case.assert_returns(tool.expect("a tool of the list"));
+    }
+    let is_newer = |tool: &Value| {
+        let mut newer = newer.iter();
+        newer.any(|case| json!(case.argument::<String>(0)) == tool[0])
+    };
+    let original = only("mcp-tools").returned().expect("an answer");
+    let original = original.as_array().expect("a list");
+    assert_eq!(original[0], json!(MCP_SERVER_DOCS_URL));
+    assert_eq!(original[1], json!(categories));
+    let recorded = original[2].as_array().expect("the tools");
+    assert_eq!(recorded.len(), tools.len());
+    for (recorded, tool) in recorded.iter().zip(&tools) {
+        assert_eq!(recorded[0], tool[0], "the order");
+        assert!(is_newer(tool) || recorded == tool, "{tool}");
+    }
 }
 
 /// The recording has only what the function reads.

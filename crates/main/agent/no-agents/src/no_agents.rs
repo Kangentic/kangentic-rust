@@ -59,7 +59,7 @@ use kangentic_agent_commands::{MOVE_MESSAGE_MAX_CHARS, agent_can_run};
 use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
-use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_agent_launch::running_work::{ApprovalDeed, ApprovalTask, OwnerApproval};
 use kangentic_app_traits::PartError;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{
@@ -892,6 +892,14 @@ impl Approvals for NoAgents {
         &'a self,
         _caller_session_id: &'a str,
         _tasks: &'a [ApprovalTask],
+    ) -> LocalBoxFuture<'a, OwnerApproval> {
+        Box::pin(async { OwnerApproval::Refused })
+    }
+
+    fn resolve_deed<'a>(
+        &'a self,
+        _caller_session_id: &'a str,
+        _deed: &'a ApprovalDeed,
     ) -> LocalBoxFuture<'a, OwnerApproval> {
         Box::pin(async { OwnerApproval::Refused })
     }

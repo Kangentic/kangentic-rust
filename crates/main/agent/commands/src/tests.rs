@@ -157,7 +157,8 @@ fn tasks_and_attachments_are_deleted() {
 
 #[test]
 fn a_task_moves_to_another_project() {
-    world::replay("tasks-to-project");
+    world::replay("newer/describe-project-move");
+    world::replay("newer/tasks-to-project");
 }
 
 #[test]

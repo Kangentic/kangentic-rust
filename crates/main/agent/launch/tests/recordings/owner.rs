@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use crate::approval::Said;
+use crate::approval::{Deed, Said};
 use crate::terminal_namer::terminal;
 use crate::{assert_constant, each_case};
 
@@ -24,8 +24,15 @@ enum Read {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum Call {
+    Reset(Vec<ApprovalTask>),
+    Deed(Deed),
+}
+
+#[derive(Deserialize)]
 struct Step {
-    calls: Vec<Vec<ApprovalTask>>,
+    calls: Vec<Call>,
     #[serde(default)]
     reads: Vec<Read>,
     /// Kept as a value, because `null` ends the conversation and nothing leaves it as it is.
@@ -202,6 +209,13 @@ fn finish_at_once<Work: Future>(work: Work) -> Work::Output {
         .block_on(work)
 }
 
+async fn resolve(approvals: &OwnerApprovals, host: &Host, call: Call) -> OwnerApproval {
+    match call {
+        Call::Reset(tasks) => approvals.resolve(host, "s1", &tasks).await,
+        Call::Deed(deed) => approvals.resolve_deed(host, "s1", &deed.into()).await,
+    }
+}
+
 async fn run(steps: Vec<Step>) -> Vec<Value> {
     let host = Host::new(json!({}));
     let approvals = OwnerApprovals::new();
@@ -221,16 +235,17 @@ async fn run(steps: Vec<Step>) -> Vec<Value> {
         *host.reads.lock().unwrap() = step.reads;
         host.read_count.store(0, Ordering::Relaxed);
         let start = Instant::now();
-        let answers = match step.calls.as_slice() {
-            [tasks] => vec![approvals.resolve(&host, "s1", tasks).await],
-            [left, right] => {
+        let mut calls = step.calls.into_iter();
+        let answers = match (calls.next(), calls.next()) {
+            (Some(left), Some(right)) => {
                 let (left, right) = tokio::join!(
                     biased;
-                    approvals.resolve(&host, "s1", left),
-                    approvals.resolve(&host, "s1", right)
+                    resolve(&approvals, &host, left),
+                    resolve(&approvals, &host, right)
                 );
                 vec![left, right]
             }
+            (Some(call), None) => vec![resolve(&approvals, &host, call).await],
             _ => Vec::new(),
         };
         results.push(json!({

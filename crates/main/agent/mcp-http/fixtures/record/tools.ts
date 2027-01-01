@@ -146,7 +146,8 @@ async function marked(sessionId: string | undefined, outcomes: Marks, shellIds: 
 
 const ESC = '\u001b';
 export default {
-  'tool-lists': { call: (set: string) => listTools((server) => LISTED[set](server, nothing(), NOBODY)), inputs: Object.keys(LISTED).map((set) => [set]) },
+  // Without the one that changed since 0.74.0. `newer/record.ts` has it.
+  'tool-lists': { call: async (set: string) => (await listTools((server) => LISTED[set](server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => name !== 'kangentic_move_task_to_project'), inputs: Object.keys(LISTED).map((set) => [set]) },
   'tool-calls': { call: called, inputs: [...CALLS, ...MORE] },
   'shell-owners': {
     call: (caller: McpCaller) => shellOwnerOfCaller(caller),

@@ -8,6 +8,7 @@ pub(super) mod label_and_priority;
 mod links;
 mod moves;
 mod other_project;
+mod project_move;
 pub(super) mod running_work_guard;
 pub(super) mod task_edit_note;
 pub(super) mod task_knowledge_lines;
@@ -31,6 +32,7 @@ pub(crate) use delete::{delete_task, remove_attachment};
 pub(crate) use links::{link_issue, link_pr};
 pub(crate) use moves::{move_task, reorder_tasks};
 pub use other_project::move_task_to_project;
+pub use project_move::{ProjectInMove, describe_project_move};
 pub(crate) use update::update_task;
 
 /// A task with a title, a description and a column, and nothing else chosen.

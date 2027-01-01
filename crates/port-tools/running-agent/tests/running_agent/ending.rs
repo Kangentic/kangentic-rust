@@ -1,7 +1,7 @@
 //! How the core ends while an agent works: when the system tells it to, by force in the middle of a
 //! move, and right after a move that starts one. And a second core on the same folder, which ends at once.
 
-use super::agents::{also_in_the_agent, hosts_of, runs};
+use super::agents::{agents_that_run, also_in_the_agent, hosts_of, runs};
 use super::*;
 
 /// A start of the agent for a task. The app also starts it to ask for its version.
@@ -15,14 +15,6 @@ fn signal_process(process: &str, signal: &str) {
 fn starts(core: &AgentRun, text: &str) -> usize {
     let starts = fs::read_to_string(core.folder.path().join(STARTS));
     starts.unwrap_or_default().matches(text).count()
-}
-
-/// How many of all the agents that were ever started still run.
-fn agents_that_run(core: &AgentRun) -> usize {
-    let started = fs::read_to_string(core.folder.path().join(PROCESSES));
-    let started = started.unwrap_or_default();
-    let started = started.lines().map(|line| line.parse().unwrap());
-    started.filter(|process| runs(*process)).count()
 }
 
 async fn has_ended(core: &mut AgentRun) {

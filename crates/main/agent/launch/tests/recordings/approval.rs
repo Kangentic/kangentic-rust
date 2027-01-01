@@ -55,8 +55,41 @@ fn judges_what_the_owner_said() {
     });
 }
 
+/// A deed of a recording, whose first name is what it is done to.
 #[derive(Deserialize)]
-#[serde(tag = "do", rename_all = "lowercase")]
+pub struct Deed {
+    verb: DeedVerb,
+    subject: String,
+    key: String,
+    names: Vec<NamedInQuestion>,
+    question: String,
+}
+
+impl From<Deed> for ApprovalDeed {
+    fn from(mut deed: Deed) -> Self {
+        Self {
+            verb: deed.verb,
+            subject: deed.subject,
+            key: deed.key,
+            done_to: deed.names.remove(0),
+            also_named: deed.names,
+            question: deed.question,
+        }
+    }
+}
+
+#[test]
+fn judges_what_the_owner_said_to_one_deed() {
+    each_case("newer/judge-deed-replies", |case| {
+        let replies: Vec<Said> = case.argument(0);
+        let replies: Vec<OwnerReply> = replies.into_iter().map(OwnerReply::from).collect();
+        let deed: Deed = case.argument(1);
+        case.assert_returns(&judge_deed_replies(&replies, &deed.into()));
+    });
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
 enum Step {
     Add {
         session: String,
@@ -76,6 +109,20 @@ enum Step {
     Retain {
         sessions: Vec<String>,
     },
+    AddDeed {
+        session: String,
+        conversation: String,
+        deed: Deed,
+        at: i64,
+    },
+    FindDeed {
+        session: String,
+        conversation: String,
+        deed: Deed,
+    },
+    UseDeed {
+        ask: usize,
+    },
 }
 
 fn view(ask: &PendingAsk) -> Value {
@@ -85,6 +132,7 @@ fn view(ask: &PendingAsk) -> Value {
         "tasks": ask.tasks.values().collect::<Vec<_>>(),
         "answered": ask.answered,
         "lastAddedAt": ask.last_added_at,
+        "deed": ask.deed.as_ref().map(|deed| &deed.key),
     })
 }
 
@@ -120,6 +168,29 @@ fn keeps_the_questions_that_wait() {
             }
             Step::Retain { sessions } => {
                 asks.retain(|session| sessions.iter().any(|live| live == session));
+                Value::Null
+            }
+            Step::AddDeed {
+                session,
+                conversation,
+                deed,
+                at,
+            } => {
+                let ask = asks.add_deed(&session, &conversation, &deed.into(), at, || {
+                    given += 1;
+                    (given - 1).to_string()
+                });
+                view(&ask)
+            }
+            Step::FindDeed {
+                session,
+                conversation,
+                deed,
+            } => asks
+                .find_deed(&session, &conversation, &deed.into())
+                .map_or(Value::Null, view),
+            Step::UseDeed { ask } => {
+                asks.use_deed_answer(&ask.to_string());
                 Value::Null
             }
         };

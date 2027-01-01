@@ -11,9 +11,12 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::{
     AppThreadWork, ContextApp, ProjectContext, ToolCommands, ToolContexts, app_thread,
 };
+use kangentic_agent_launch::running_work::{
+    ApprovalDeed, DeedVerb, NamedInQuestion, OwnerApproval, ProjectInQuestion,
+};
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::request::context::{
-    Answering, CallFacts, CommandContext, CommandResponse,
+    Answering, CallFacts, CommandContext, CommandResponse, ProjectMove, ProjectMoveAsker,
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_app_traits::{PartError, Projects};
@@ -22,7 +25,7 @@ use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
-use kangentic_shared_types::Project;
+use kangentic_shared_types::{Number, Project};
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::task::LocalSet;
@@ -80,27 +83,60 @@ impl ToolCommands for Echo {
         ]))
     }
 
-    fn local_artifacts_move_refusal(
+    fn describe_project_move(
         &self,
-        project: ProjectContext,
-        task: String,
-    ) -> LocalBoxFuture<'static, Result<Option<String>, ToolError>> {
-        Box::pin(async move { Ok(Some(format!("{} {task}", project.project_path()))) })
+        source: ProjectContext,
+        target: ProjectContext,
+        asked: ProjectMove,
+        asker: ProjectMoveAsker,
+    ) -> LocalBoxFuture<'static, Result<Option<ApprovalDeed>, ToolError>> {
+        let question = format!(
+            "{} as {} to {} as {}: {} for {}",
+            source.project_path(),
+            asker.source.in_words(),
+            target.project_path(),
+            asker.target.in_words(),
+            asked.task,
+            asker.task_id.unwrap_or_default()
+        );
+        Box::pin(async move { Ok(Some(deed_that_asks(&question))) })
     }
 
     fn move_task_to_project(
         &self,
         source: ProjectContext,
         target: ProjectContext,
-        task: String,
-        column: Option<String>,
+        asked: ProjectMove,
+        may_end_work: bool,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
         told(json!([
             source.project_path(),
             target.project_path(),
-            task,
-            column
+            asked.task,
+            asked.column,
+            may_end_work
         ]))
+    }
+}
+
+fn deed_that_asks(question: &str) -> ApprovalDeed {
+    ApprovalDeed {
+        verb: DeedVerb::Move,
+        subject: String::new(),
+        key: String::new(),
+        done_to: NamedInQuestion::Task {
+            display_id: Number::new(4.0),
+        },
+        also_named: Vec::new(),
+        question: question.to_owned(),
+    }
+}
+
+fn move_to(target_project_id: &str, column: Option<&str>) -> ProjectMove {
+    ProjectMove {
+        task: "#4".to_owned(),
+        column: column.map(str::to_owned),
+        target_project_id: target_project_id.to_owned(),
     }
 }
 
@@ -213,15 +249,36 @@ async fn a_command_runs_on_the_thread_of_the_app() {
         ran.data,
         json!(["/work/p1", "create_task", { "title": "One" }, "t1"])
     );
-    let moved = in_time(context.move_task_to_project("#4", Some("Review"), "p2")).await;
+    let moved = context.move_task_to_project(&move_to("p2", Some("Review")), true);
     assert_eq!(
-        moved.unwrap().data,
-        json!(["/work/p1", "/work/p2", "#4", "Review"])
+        in_time(moved).await.unwrap().data,
+        json!(["/work/p1", "/work/p2", "#4", "Review", true])
     );
-    let refusal = in_time(context.local_artifacts_move_refusal("#4")).await;
-    assert_eq!(refusal.unwrap().unwrap(), "/work/p1 #4");
-    let gone = in_time(context.move_task_to_project("#4", None, "p9")).await;
+    let gone = in_time(context.move_task_to_project(&move_to("p9", None), false)).await;
     assert!(gone.unwrap_err().to_string().contains("p9"));
+
+    let project = |name: &str, folder: Option<&str>| ProjectInQuestion {
+        name: name.to_owned(),
+        folder_if_name_shared: folder.map(str::to_owned),
+    };
+    let asker = ProjectMoveAsker {
+        source: project("One", None),
+        target: project("Two", Some("/work/p2")),
+        task_id: Some("t1".to_owned()),
+    };
+    let described = context.describe_project_move(&move_to("p2", None), asker.clone());
+    let described = in_time(described).await.unwrap().unwrap();
+    assert_eq!(
+        described.question,
+        "/work/p1 as the project \"One\" to /work/p2 as the project \"Two\" at /work/p2: #4 for t1"
+    );
+    let gone = in_time(context.describe_project_move(&move_to("p9", None), asker)).await;
+    assert!(gone.unwrap_err().to_string().contains("p9"));
+    let approval = context.deed_approval("s1", &deed_that_asks("May it go?"));
+    let asked = OwnerApproval::Unapproved {
+        reply: "s1: May it go?".to_owned(),
+    };
+    assert_eq!(in_time(approval).await.unwrap(), asked);
 
     stop.send(()).unwrap();
     assert_eq!(ran.message.unwrap(), format!("{:?}", app.join().unwrap()));
@@ -418,7 +475,7 @@ async fn a_task_is_not_moved_when_the_other_project_cannot_be_read() {
     let (contexts, _work, _root) = contexts_of(Arc::new(projects));
     let context = contexts.of("p1").unwrap().unwrap();
 
-    let moved = in_time(context.move_task_to_project("#4", None, "p2")).await;
+    let moved = in_time(context.move_task_to_project(&move_to("p2", None), false)).await;
 
     let error = moved.unwrap_err().to_string();
     assert!(error.contains("The projects cannot be read."), "{error}");

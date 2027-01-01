@@ -3,6 +3,7 @@
 //! What has to answer at once reads the database on the caller's own thread. Only what answers later goes to the
 //! app's thread, so no thread ever stands still for it.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
@@ -10,8 +11,11 @@ use kangentic_agent_commands::{
     COMMANDS, ColumnChoice, CommandError, column_with_agent_state, resolve_column, resolve_task,
 };
 use kangentic_agent_common::Platform;
+use kangentic_agent_launch::running_work::{ApprovalDeed, OwnerApproval};
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_agent_mcp_http::request::context::{Answering, CallFacts, CommandContext};
+use kangentic_agent_mcp_http::request::context::{
+    Answering, CallFacts, CommandContext, ProjectMove, ProjectMoveAsker,
+};
 use kangentic_app_traits::Projects;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::databases::Databases;
@@ -68,6 +72,15 @@ impl ToolContext {
         let database = self.contexts.databases.project(&self.project.id);
         let database = database.map_err(RepositoryError::from)?;
         read(&database)
+    }
+
+    /// The project a task is to go to.
+    fn target_of(&self, asked: &ProjectMove) -> Result<Project, ToolError> {
+        let id = &asked.target_project_id;
+        self.contexts
+            .projects
+            .get(id)?
+            .ok_or_else(|| ToolError::refused(format!("The project {id} is not there any more.")))
     }
 }
 
@@ -131,38 +144,47 @@ impl CommandContext for ToolContext {
         column_with_agent_state(column, agent_state.and_then(agent_state_of))
     }
 
-    fn local_artifacts_move_refusal(
+    fn describe_project_move(
         &self,
-        task: &str,
-    ) -> BoxFuture<'static, Result<Option<String>, ToolError>> {
-        let (project, task) = (self.project.clone(), task.to_owned());
-        self.contexts.thread.ask(move |app| {
-            let project = ProjectContext::of_project(app.clone(), project);
-            app.commands.local_artifacts_move_refusal(project, task)
-        })
-    }
-
-    fn move_task_to_project(
-        &self,
-        task: &str,
-        column: Option<&str>,
-        target_project_id: &str,
-    ) -> Answering {
-        let target = match self.contexts.projects.get(target_project_id) {
-            Ok(Some(target)) => target,
-            Ok(None) => {
-                let gone = format!("The project {target_project_id} is not there any more.");
-                return Box::pin(async { Err(ToolError::refused(gone)) });
-            }
-            Err(error) => return Box::pin(async { Err(error.into()) }),
+        asked: &ProjectMove,
+        asker: ProjectMoveAsker,
+    ) -> BoxFuture<'static, Result<Option<ApprovalDeed>, ToolError>> {
+        let target = match self.target_of(asked) {
+            Ok(target) => target,
+            Err(error) => return Box::pin(async { Err(error) }),
         };
-        let source = self.project.clone();
-        let (task, column) = (task.to_owned(), column.map(str::to_owned));
+        let (source, asked) = (self.project.clone(), asked.clone());
         self.contexts.thread.ask(move |app| {
             let source = ProjectContext::of_project(app.clone(), source);
             let target = ProjectContext::of_project(app.clone(), target);
             app.commands
-                .move_task_to_project(source, target, task, column)
+                .describe_project_move(source, target, asked, asker)
+        })
+    }
+
+    fn move_task_to_project(&self, asked: &ProjectMove, may_end_work: bool) -> Answering {
+        let target = match self.target_of(asked) {
+            Ok(target) => target,
+            Err(error) => return Box::pin(async { Err(error) }),
+        };
+        let (source, asked) = (self.project.clone(), asked.clone());
+        self.contexts.thread.ask(move |app| {
+            let source = ProjectContext::of_project(app.clone(), source);
+            let target = ProjectContext::of_project(app.clone(), target);
+            app.commands
+                .move_task_to_project(source, target, asked, may_end_work)
+        })
+    }
+
+    fn deed_approval(
+        &self,
+        caller_session_id: &str,
+        deed: &ApprovalDeed,
+    ) -> BoxFuture<'static, Result<OwnerApproval, ToolError>> {
+        let (session_id, deed) = (caller_session_id.to_owned(), deed.clone());
+        self.contexts.thread.ask(move |app| {
+            let approvals = Rc::clone(&app.approvals);
+            Box::pin(async move { Ok(approvals.resolve_deed(&session_id, &deed).await) })
         })
     }
 

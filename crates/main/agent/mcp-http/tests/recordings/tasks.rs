@@ -61,7 +61,7 @@ async fn called(agent: &Agent, case: &Case) -> Value {
 #[tokio::test]
 async fn answers_about_tasks_as_the_original_does() {
     let agent = Agent::start().await;
-    for fixture in ["task-calls", "task-relocations"] {
+    for fixture in ["task-calls", "newer/task-relocations"] {
         for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
             case.assert_returns(&called(&agent, &case).await);
         }
@@ -153,6 +153,105 @@ fn refuses_two_tools_of_one_name() {
     task_tools::register(&mut tools, &world.resolver, &app);
     task_tools::register(&mut tools, &world.resolver, &app);
     assert!(tools.finish().is_err());
+}
+
+/// One call about a started task from session `s1` of task `t9`: what the agent reads, and what was asked on the way.
+async fn moves_started(world: Value) -> (Value, Vec<Value>) {
+    let agent = Agent::start().await;
+    let world = World::new(world);
+    let asked = world.app.move_log.clone();
+    agent.give(move || {
+        let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+        let app = task_tools_of(&world, Some("t9"), Some("s1"));
+        task_tools::register(&mut tools, &world.resolver, &app);
+        tools.finish().unwrap()
+    });
+    let arguments = json!({ "taskId": "4", "targetProject": "website", "column": "Merge" });
+    let result = agent
+        .call("kangentic_move_task_to_project", &arguments)
+        .await;
+    (result, asked.take())
+}
+
+fn look() -> Value {
+    json!({
+        "describe": "4", "from": ["Kangentic", null], "to": ["Website", null], "caller": "t9",
+    })
+}
+
+#[tokio::test]
+async fn a_started_task_moves_only_after_the_owner_said_yes_to_what_it_loses() {
+    let (answer, asked) = moves_started(json!({
+        "described": [{ "deed": "one" }], "approvals": ["Ask them."],
+    }))
+    .await;
+    assert_eq!(answer["content"][0]["text"], "Ask them.");
+    assert_eq!(answer["isError"], true);
+    let ask = |key: &str| json!({ "ask": key, "session": "s1" });
+    assert_eq!(asked, [look(), look(), ask("one")]);
+
+    let (answer, asked) = moves_started(json!({
+        "described": [{ "deed": "one" }], "approvals": ["yes"], "moved": { "message": "Moved." },
+    }))
+    .await;
+    assert_eq!(answer["content"][0]["text"], "Moved.");
+    let moved = json!({ "move": "4", "column": "Merge", "mayEndWork": true });
+    assert_eq!(asked, [look(), look(), ask("one"), look(), moved]);
+}
+
+/// Reading the answer takes seconds, and the agent works on meanwhile.
+#[tokio::test]
+async fn the_owner_is_asked_again_when_more_would_be_lost_by_then() {
+    let (answer, asked) = moves_started(json!({
+        "described": [{ "deed": "3 commits" }, { "deed": "3 commits" }, { "deed": "4 commits" }],
+        "approvals": ["yes", "Ask about 4 commits."],
+    }))
+    .await;
+    assert_eq!(answer["content"][0]["text"], "Ask about 4 commits.");
+    let ask = |key: &str| json!({ "ask": key, "session": "s1" });
+    let expected = [look(), look(), ask("3 commits"), look(), ask("4 commits")];
+    assert_eq!(asked, expected);
+}
+
+/// Somebody took its session away after the first look, so the question would say what is not so.
+#[tokio::test]
+async fn a_task_that_changed_while_the_owner_was_asked_stays() {
+    for described in [
+        json!([{ "deed": "one" }, null]),
+        json!([{ "deed": "one" }, { "deed": "one" }, null]),
+    ] {
+        let world = json!({ "described": described, "approvals": ["yes"] });
+        let (answer, asked) = moves_started(world).await;
+        let words = "The task changed, so it was not moved. Make the same call again.";
+        assert_eq!(answer["content"][0]["text"], words);
+        assert_eq!(answer["isError"], true);
+        assert!(asked.iter().all(|entry| entry.get("move").is_none()));
+    }
+}
+
+/// A question about "Website" has to say which of the two.
+#[tokio::test]
+async fn a_question_names_the_folder_of_a_project_whose_name_another_one_has() {
+    let other = "bbbbbbbb-0000-4000-8000-000000000002";
+    let third = "cccccccc-0000-4000-8000-000000000003";
+    let host = json!({ "hostId": "h1", "path": "/srv/site" });
+    let world = World::new(json!({ "projects": [
+        { "id": crate::world::OWN, "name": "Kangentic", "path": "/repos/kangentic" },
+        { "id": other, "name": "website", "path": "/shell/site", "remote": host },
+        { "id": third, "name": "WEBSITE", "path": "/repos/second" },
+    ] }));
+    let shown = |id: &str| {
+        let Ok(project) = world.resolver.resolve_project(Some(id)) else {
+            panic!("{id} is there");
+        };
+        let shown = world.resolver.in_question(&project).unwrap();
+        (shown.name, shown.folder_if_name_shared)
+    };
+    let text = str::to_owned;
+    assert_eq!(shown(crate::world::OWN), (text("Kangentic"), None));
+    // The folder is the one on the computer where the project's agents work.
+    assert_eq!(shown(other), (text("website"), Some(text("/srv/site"))));
+    assert_eq!(shown(third), (text("WEBSITE"), Some(text("/repos/second"))));
 }
 
 /// The command says why it failed or what it did. The words for one that does not are those of `task-tools.ts`.

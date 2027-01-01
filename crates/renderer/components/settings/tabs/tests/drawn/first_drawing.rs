@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_port_fixtures::Case;
 use kangentic_ui_hooks::format::datetime::{LocalTime, Moment};
+use kangentic_ui_settings_panel::settings::mcp_tool_manifest::MCP_TOOL_MANIFEST;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -198,6 +199,18 @@ fn in_this_zone(original: String, state: &Value) -> String {
     })
 }
 
+/// The newer original says something else of one tool. The recordings of the settings panel hold what it says.
+fn with_newer_tool_text(tab: &str, original: String) -> String {
+    if tab != "mcpServer" || !original.contains("Move Task to Project") {
+        return original;
+    }
+    let old = "relocate a To Do task to another project&#x27;s board";
+    assert!(original.contains(old), "the old text of the tool is there");
+    let mut tools = MCP_TOOL_MANIFEST.iter();
+    let tool = tools.find(|tool| tool.name == "kangentic_move_task_to_project");
+    original.replace(old, tool.expect("the tool").blurb)
+}
+
 fn assert_drawn_alike(recording: &str) {
     let mut wrong = Vec::new();
     for (case, original) in load(recording) {
@@ -208,6 +221,7 @@ fn assert_drawn_alike(recording: &str) {
             "Install new versions on their own while no agent is working.",
             "Install new versions when you close or open Kangentic.",
         );
+        let original = with_newer_tool_text(&tab, original);
         let difference = difference(&draw(tab, state), &original);
         wrong.extend(difference.map(|difference| format!("{name}, {difference}")));
     }

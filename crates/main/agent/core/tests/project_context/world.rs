@@ -13,9 +13,11 @@ use kangentic_agent_core::project_context::{
     ContextError, ProjectContext, PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles,
     TaskWork, ToolCommands,
 };
-use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_agent_launch::running_work::{ApprovalDeed, ApprovalTask, OwnerApproval};
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_agent_mcp_http::request::context::{CallFacts, CommandResponse};
+use kangentic_agent_mcp_http::request::context::{
+    CallFacts, CommandResponse, ProjectMove, ProjectMoveAsker,
+};
 use kangentic_app_traits::{Announcements, PartError, Projects, Settings};
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;
@@ -439,11 +441,13 @@ impl ToolCommands for NoCommands {
         panic!("{command} is not run here")
     }
 
-    fn local_artifacts_move_refusal(
+    fn describe_project_move(
         &self,
-        _project: ProjectContext,
-        _task: String,
-    ) -> LocalBoxFuture<'static, Result<Option<String>, ToolError>> {
+        _source: ProjectContext,
+        _target: ProjectContext,
+        _asked: ProjectMove,
+        _asker: ProjectMoveAsker,
+    ) -> LocalBoxFuture<'static, Result<Option<ApprovalDeed>, ToolError>> {
         panic!("no task moves here")
     }
 
@@ -451,8 +455,8 @@ impl ToolCommands for NoCommands {
         &self,
         _source: ProjectContext,
         _target: ProjectContext,
-        _task: String,
-        _column: Option<String>,
+        _asked: ProjectMove,
+        _may_end_work: bool,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
         panic!("no task moves here")
     }
@@ -471,6 +475,16 @@ impl Approvals for World {
             let reply = approval["reply"].as_str().unwrap().to_owned();
             OwnerApproval::Unapproved { reply }
         })
+    }
+
+    /// No recording gets here. It says what it was asked.
+    fn resolve_deed<'a>(
+        &'a self,
+        caller_session_id: &'a str,
+        deed: &'a ApprovalDeed,
+    ) -> LocalBoxFuture<'a, OwnerApproval> {
+        let reply = format!("{caller_session_id}: {}", deed.question);
+        Box::pin(async { OwnerApproval::Unapproved { reply } })
     }
 }
 

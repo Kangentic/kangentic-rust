@@ -6,9 +6,9 @@ import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/tas
 import { createToolArgumentNotices, logMcpToolArguments } from '../../../../../../src/main/agent/mcp-http/tool-call-logging';
 import { callTool, collect, open, OTHER, OWN, type AgentFacts, type World } from './world';
 
-interface Request { taskId?: string; sessionId?: string; limit?: number; raw?: boolean }
+export interface Request { taskId?: string; sessionId?: string; limit?: number; raw?: boolean }
 
-async function called(name: string, args: Record<string, unknown>, world: World, request: Request): Promise<unknown> {
+export async function called(name: string, args: Record<string, unknown>, world: World, request: Request): Promise<unknown> {
   const { resolver, log } = open(world);
   const notices = request.raw ? createToolArgumentNotices() : undefined;
   if (notices) {
@@ -21,17 +21,17 @@ async function called(name: string, args: Record<string, unknown>, world: World,
 }
 
 const lane = (name: string): string => `(SELECT id FROM swimlanes WHERE name = '${name}')`;
-const task = (id: string, number: number, column = 'To Do', agent: string | null = null): string =>
+export const task = (id: string, number: number, column = 'To Do', agent: string | null = null): string =>
   `INSERT INTO tasks (id, display_id, title, description, swimlane_id, position, agent_override, created_at, updated_at) VALUES ('${id}', ${number}, 'Task ${number}', '', ${lane(column)}, 0, ${agent ? `'${agent}'` : 'NULL'}, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`;
 const board = (...statements: string[]): World => ({ sql: { [OWN]: statements } });
 const REVIEWER = `UPDATE swimlanes SET agent_override = 'codex' WHERE name = 'Code Review'`;
-const BROKEN = board('DROP TABLE tasks', 'DROP TABLE swimlanes');
+export const BROKEN = board('DROP TABLE tasks', 'DROP TABLE swimlanes');
 const NAMED = (...names: string[]): World => ({ projects: [{ id: OWN, name: 'orbit]"app"' }, ...names.map((name, index) => ({ id: `${OTHER.slice(0, -1)}${index + 3}`, name }))] });
 const ORBIT = NAMED('orbit-api', 'Website', 'design-kit-2');
 const LONG = 'd'.repeat(1000);
 const answers = (command: string, answer: NonNullable<World['answers']>[string], world: World = {}): World => ({ ...world, answers: { [command]: answer } });
 
-type Input = [string, Record<string, unknown>, World, Request];
+export type Input = [string, Record<string, unknown>, World, Request];
 const create = (args: Record<string, unknown>, world: World = {}, request: Request = {}): Input => ['kangentic_create_task', { title: 'T', ...args }, world, request];
 const update = (args: Record<string, unknown>, world: World = {}, request: Request = {}): Input => ['kangentic_update_task', { taskId: '1', ...args }, world, request];
 const FULL = {
@@ -94,26 +94,6 @@ const READS: Input[] = [
   ['kangentic_get_current_task', {}, {}, { taskId: 'task-1', sessionId: 'session-1' }], ['kangentic_get_current_task', { cwd: '/x', branch: 'b' }, answers('get_current_task', { success: false }), {}],
 ];
 
-const moving = (args: Record<string, unknown>, world: World = {}): Input => ['kangentic_move_task_to_project', { taskId: '1', targetProject: 'website', ...args }, world, {}];
-// The other project has a database of its own here, because a move writes to it.
-const HERE: World = { sql: { [OWN]: [task('t1', 1), task('t2', 2, 'Merge')], [OTHER]: [] } };
-const MOVES: Input[] = [
-  moving({ targetProject: 'nope', project: 'gone' }), moving({ project: 'nope' }), moving({ targetProject: ' ' }), moving({ project: 'Website' }), moving({}, { projectsFail: 'disk I/O error' }), moving({}, { gone: [OTHER] }),
-  moving({}, { ...HERE, moved: { success: false, error: 'Column "nope" not found. Available columns: To Do, Planning, Executing, Code Review, Testing, Merge, Done. (Backlog is not a board column - pass column: "Backlog" to create_task to create a backlog item.)' } }),
-].map((input): Input => (input[2].moved ? [input[0], { ...input[1], column: 'nope' }, input[2], input[3]] : input));
-MOVES.push(
-  moving({ taskId: '9' }, { ...HERE, moved: { success: false, error: 'Task "9" not found' } }), moving({ taskId: '#2' }, { ...HERE, moved: { success: false, error: 'Only tasks in a To Do column can be moved to another project. Task #2 is in "Merge". Move it to To Do first.' } }),
-  moving({ column: 'merge' }, { ...HERE, moved: { message: 'Moved "Task 1" (was #1) to the Merge column (now #1, id: ID).' } }), moving({ taskId: 't1' }, { ...HERE, moved: { message: 'Moved "Task 1" (was #1) to the To Do column (now #1, id: ID).' } }),
-  moving({}, { ...HERE, artifacts: 1, kept: 'Task #1 has local artifacts, which cannot move to another project. Keep the task here, or ask the owner to delete its artifacts first.' }), moving({}, { ...HERE, artifacts: { refused: 'The host is away.' }, kept: "Task #1's local artifacts could not be checked, so it was not moved: The host is away." }),
-  moving({}, { ...HERE, artifacts: { throws: 'EIO: i/o error' }, kept: { throws: 'EIO: i/o error' } }), moving({}, { ...BROKEN, kept: { throws: 'no such table: tasks' } }),
-);
-
-/** A new task's id is another one each time. */
-async function moved(...input: Input): Promise<unknown> {
-  const text = JSON.stringify(await called(...input));
-  return JSON.parse(text.replace(/(now #\d+, id: )[0-9a-f-]{36}/, '$1ID'));
-}
-
 type Given = Omit<SpawnOverrideValidationInput, 'cliPathOverrides'>;
 /** Whether the call may start a task, and how long it waited when nobody answered. */
 async function validated(given: Given, agents: AgentFacts[], discoveredModelsByAgent: Record<string, string[]>, listing: 'answers' | 'fails' | 'hangs'): Promise<unknown> {
@@ -137,7 +117,6 @@ const ODD_KEYS: Input[] = [
 
 export default {
   'task-calls': { call: called, inputs: [...CREATES, ...UPDATES, ...READS, ...ODD_KEYS] },
-  'task-relocations': { call: moved, inputs: MOVES },
   'agent-state-columns': { call: (state?: TaskAgentState) => columnWithAgentState('Column', state), inputs: [['running'], ['starting'], ['queued'], ['suspended'], ['none']] },
   'spawn-overrides': {
     call: validated,

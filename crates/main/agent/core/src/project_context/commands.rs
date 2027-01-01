@@ -7,13 +7,14 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::{App, CommandReports, DeliveredPicture, PictureFolder};
 use kangentic_agent_commands::{
-    Caller, CapturedKit, CommandContext, CommandError, PictureType, local_artifacts_move_refusal,
-    move_task_to_project, run,
+    Caller, CapturedKit, CommandContext, CommandError, PictureType, ProjectInMove,
+    describe_project_move, move_task_to_project, run,
 };
+use kangentic_agent_launch::running_work::ApprovalDeed;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::reports::ToolReports;
 use kangentic_agent_mcp_http::request::context::{
-    CallFacts, CommandResponse, Picture, SavePicture,
+    CallFacts, CommandResponse, Picture, ProjectMove, ProjectMoveAsker, SavePicture,
 };
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
@@ -35,20 +36,22 @@ pub trait ToolCommands {
         facts: CallFacts,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>>;
 
-    /// `localArtifactsMoveRefusal`
-    fn local_artifacts_move_refusal(
+    /// `describeProjectMove`
+    fn describe_project_move(
         &self,
-        project: ProjectContext,
-        task: String,
-    ) -> LocalBoxFuture<'static, Result<Option<String>, ToolError>>;
+        source: ProjectContext,
+        target: ProjectContext,
+        asked: ProjectMove,
+        asker: ProjectMoveAsker,
+    ) -> LocalBoxFuture<'static, Result<Option<ApprovalDeed>, ToolError>>;
 
     /// `handleMoveTaskToProject`
     fn move_task_to_project(
         &self,
         source: ProjectContext,
         target: ProjectContext,
-        task: String,
-        column: Option<String>,
+        asked: ProjectMove,
+        may_end_work: bool,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>>;
 }
 
@@ -86,15 +89,31 @@ impl ToolCommands for AppCommands {
         })
     }
 
-    fn local_artifacts_move_refusal(
+    fn describe_project_move(
         &self,
-        project: ProjectContext,
-        task: String,
-    ) -> LocalBoxFuture<'static, Result<Option<String>, ToolError>> {
-        let context = self.context(project, Caller::default());
+        source: ProjectContext,
+        target: ProjectContext,
+        asked: ProjectMove,
+        asker: ProjectMoveAsker,
+    ) -> LocalBoxFuture<'static, Result<Option<ApprovalDeed>, ToolError>> {
+        let caller = Caller {
+            task_id: asker.task_id,
+            ..Caller::default()
+        };
+        let source = self.context(source, caller);
+        let target = self.context(target, Caller::default());
         Box::pin(async move {
-            let refusal = local_artifacts_move_refusal(&task, &context).await;
-            refusal.map_err(|error| tool_error(&error))
+            let source = ProjectInMove {
+                context: &source,
+                shown: &asker.source,
+            };
+            let target = ProjectInMove {
+                context: &target,
+                shown: &asker.target,
+            };
+            let column = asked.column.as_deref();
+            let described = describe_project_move(&asked.task, column, source, target).await;
+            described.map_err(|error| tool_error(&error))
         })
     }
 
@@ -102,15 +121,16 @@ impl ToolCommands for AppCommands {
         &self,
         source: ProjectContext,
         target: ProjectContext,
-        task: String,
-        column: Option<String>,
+        asked: ProjectMove,
+        may_end_work: bool,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
         let source = self.context(source, Caller::default());
         let target = self.context(target, Caller::default());
         Box::pin(async move {
             answered(move_task_to_project(
-                &task,
-                column.as_deref(),
+                &asked.task,
+                asked.column.as_deref(),
+                may_end_work,
                 &source,
                 &target,
             ))
