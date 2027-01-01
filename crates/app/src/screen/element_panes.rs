@@ -305,7 +305,13 @@ impl Webview for ElementPane {
             .replace(EVENTS.into_iter().map(listen).collect());
     }
 
-    fn place(&self, _: &PanePlace) {}
+    /// The element is placed by its styles. Only a test gives it this, to see what is cut out where the page is a window.
+    fn place(&self, place: &PanePlace) {
+        let cuts = place.cuts.iter();
+        let cuts = cuts.map(|cut| json!([cut.left, cut.top, cut.width, cut.height]));
+        let given = json!({ "isShown": place.is_shown, "cuts": cuts.collect::<Vec<_>>() });
+        self.tell("placed", &[as_json(&given.to_string().into())]);
+    }
 
     fn close(&self) {
         self.hears.take();

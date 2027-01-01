@@ -615,9 +615,9 @@ fn copies_again_on_open() {
 
 /// The number of the page of the live link.
 const GUEST: u32 = 4242;
-const LIVE: &str = "artifact-live-link";
+pub const LIVE: &str = "artifact-live-link";
 const LIVE_CHIP: &str = "artifact-live-link-chip";
-const LIVE_PAGE: &str = "artifact-live-link-webview";
+pub const LIVE_PAGE: &str = "artifact-live-link-webview";
 /// The cookies of the task. Those of the viewer are others.
 const JAR: &str = "persist:kng-projartifactsview-taskart";
 
@@ -795,11 +795,11 @@ fn back_and_forward_while_live(page: &Page) {
     expect_shown(page, WINDOW);
 }
 
-const LINKS: &str = include_str!("seeds/artifacts_view_links.js");
-const FIRST: &str = "https://example.com/first";
-const SECOND: &str = "https://example.com/second";
+pub const LINKS: &str = include_str!("seeds/artifacts_view_links.js");
+pub const FIRST: &str = "https://example.com/first";
+pub const SECOND: &str = "https://example.com/second";
 /// The place of a link while its copy is made.
-const OPENING: &str = "artifact-link-opening";
+pub const OPENING: &str = "artifact-link-opening";
 const OPENING_NAME: &str = "artifact-link-opening-name";
 const SPINNER: &str = "artifact-link-spinner";
 const LINK_BUSY: &str = "artifacts-view-link-card-busy";
@@ -817,7 +817,7 @@ fn open_links(artifacts: &Value) -> Page {
     page
 }
 
-fn link_card(page: &Page, url: &str) -> Locator {
+pub fn link_card(page: &Page, url: &str) -> Locator {
     page.locator(&format!(
         r#"[data-testid="artifacts-view-link-card"][data-artifact-url="{url}"]"#
     ))
@@ -825,7 +825,7 @@ fn link_card(page: &Page, url: &str) -> Locator {
 
 /// Holds back the copy of a link until `release`.
 #[track_caller]
-fn hold(page: &Page, url: &str) {
+pub fn hold(page: &Page, url: &str) {
     page.evaluate_with(
         "(link) => {
           window.__openLinkGates = window.__openLinkGates ?? {};
@@ -838,7 +838,7 @@ fn hold(page: &Page, url: &str) {
 
 /// Says how the next copy of a link ends: `{}`, `{ failure }` or `{ unopened }`.
 #[track_caller]
-fn plan(page: &Page, url: &str, ending: &Value) {
+pub fn plan(page: &Page, url: &str, ending: &Value) {
     page.evaluate_with(
         "([link, ending]) => {
           window.__mockLinkCopies = { ...window.__mockLinkCopies, [link]: ending };
@@ -879,7 +879,7 @@ fn listed(page: &Page) -> usize {
 
 /// Events of the live page, each with its `name` and what else it says.
 #[track_caller]
-fn live_page_says(page: &Page, events: &Value) {
+pub fn live_page_says(page: &Page, events: &Value) {
     page.get_by_test_id(LIVE_PAGE).evaluate_with(
         "(element, events) => {
           for (const { name, ...details } of events) {
