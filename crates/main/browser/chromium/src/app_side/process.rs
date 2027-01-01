@@ -1,7 +1,8 @@
 //! Starts the helper program and carries the messages to it and from it.
 
+use std::ffi::OsStr;
 use std::io::{BufReader, BufWriter};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -17,6 +18,15 @@ use crate::link::{self, ToApp, ToHelper};
 pub(super) struct Program {
     pub(super) path: PathBuf,
     pub(super) without_graphics_card: bool,
+}
+
+/// Names the program that shuts the pages in on Linux, in place of the one beside Chromium.
+const SANDBOX_HELPER: &str = "CHROME_DEVEL_SANDBOX";
+
+/// The Electron app sets it for a version in the home folder, and that one hands it down when it opens this app in its place.
+/// The program it names went with the Electron app's package, and without it Chromium starts nothing.
+fn names_what_is_gone(helper: Option<&OsStr>) -> bool {
+    helper.is_some_and(|helper| !Path::new(helper).is_file())
 }
 
 type Messages = Sender<(ToHelper, Vec<u8>)>;
@@ -51,6 +61,9 @@ impl Launcher for Program {
         if self.without_graphics_card {
             // Chromium reads the command line of its program.
             command.args(WITHOUT_GRAPHICS_CARD.map(|switch| format!("--{switch}")));
+        }
+        if names_what_is_gone(std::env::var_os(SANDBOX_HELPER).as_deref()) {
+            command.env_remove(SANDBOX_HELPER);
         }
         command
             .stdin(Stdio::piped())
@@ -101,4 +114,19 @@ fn exit_code(child: &mut Child) -> Option<i32> {
         return Some(128 + signal);
     }
     status.code()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_helper_that_went_with_the_old_app_is_not_asked_for() {
+        let folder = tempfile::tempdir().unwrap();
+        let helper = folder.path().join("chrome-sandbox");
+        assert!(names_what_is_gone(Some(helper.as_os_str())));
+        std::fs::write(&helper, "").unwrap();
+        assert!(!names_what_is_gone(Some(helper.as_os_str())));
+        assert!(!names_what_is_gone(None));
+    }
 }

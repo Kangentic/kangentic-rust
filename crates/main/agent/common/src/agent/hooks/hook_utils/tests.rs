@@ -202,6 +202,19 @@ fn recognizes_a_hook_of_0_74_0_as_the_original() {
     }
 }
 
+/// From 0.77.0 on it can lie in the home folder on Linux, and its hooks lead through a link there.
+#[test]
+fn knows_the_hooks_of_a_desktop_app_in_the_home_folder() {
+    let hook = AgentHook::new("/usr/lib/Kangentic/agent-hook", Platform::Linux);
+    let scripts = "/home/dev/.local/share/kangentic/versions/current/resources/app.asar.unpacked";
+    for script in ["event-bridge.js", "plan-approval-bridge.js"] {
+        let command = format!("node \"{scripts}/{script}\" \"/work/events.jsonl\" idle");
+        assert!(hook.is_kangentic_hook_command(&command), "{command}");
+    }
+    let of_user = "node \"/home/dev/hooks/guard.js\"";
+    assert!(!hook.is_kangentic_hook_command(of_user));
+}
+
 #[test]
 fn recognizes_the_hooks_it_writes_itself() {
     let hook = AgentHook::new(

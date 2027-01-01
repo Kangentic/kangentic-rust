@@ -22,6 +22,7 @@ sources:
   - resource: crates/app/tauri.macos.conf.json
   - resource: crates/app/installer/
   - resource: crates/main/startup/src/updater.rs
+  - resource: crates/main/updates/src/home/old_app.rs
 ---
 # Packaging and security
 
@@ -104,9 +105,9 @@ after three days. On macOS it also fails on a program without the hardened runti
 Windows lists the Electron app, and the Apple team. Every build in this repo has the set `port`: the product `KangenticPort` and the command `kangentic-port`. The set `released` is that of 0.74.0.
 An installer with it takes the place of the app that people have, so `crates/main/program/build.rs` refuses it everywhere but in the release workflow of the desktop repo.
 
-### In the place of 0.74.0 on Windows
+### In the place of the Electron app on Windows
 
-The app installs to `%LOCALAPPDATA%\Programs\<command>`, where 0.74.0 is. When 0.74.0 is there, the installer (`crates/app/installer/one-click.nsh`) takes its place:
+The app installs to `%LOCALAPPDATA%\Programs\<command>`, where the Electron app is. When that one is there, the installer (`crates/app/installer/one-click.nsh`) takes its place:
 
 1. It stops when another installer of the app is open, and shows that one. The installer of 0.74.0 counts too, because both take the same lock.
 2. It waits up to half a minute until the app that started it has ended, and then ends every program that still runs from the folder.
@@ -121,13 +122,30 @@ The app installs to `%LOCALAPPDATA%\Programs\<command>`, where 0.74.0 is. When 0
 `chromium` or `conpty` there (`crates/app/installer/end-programs.nsh`). That takes the place of Tauri's own check. Tauri's asks the Restart Manager of Windows, which
 ends whatever has a file of the app open, such as a scanner or a backup.
 
-An update starts it with `--updated /S`, and with `--force-run` when the app has to open again. Those are the words of 0.74.0.
+An update starts it with `--updated /S`, and with `--force-run` when the app has to open again. Those are the words of the Electron app. From 0.77.0 on, that app also installs while
+somebody opens it, without `/S`. Then the window of the installer says "Updating Kangentic..." in the language of Windows, for each language the app has.
+
+Somebody may open the app while the installer of a quit still runs. The Electron app then writes the empty file `reopen-after-update` beside the installer and ends. The installer
+deletes that file at its end and opens the new app. With `--force-run` it opens the app once, whether the file is there or not.
 
 **The way back is not another install on top.** The installer of 0.74.0 does not know this app and would leave it listed in Windows. So remove this app first and
 install 0.74.0 then. The data stays through both.
 
 The uninstaller has a box "Delete the application data", which comes with Tauri. The app keeps no data in the folders it deletes, so the data stays either way.
 `node scripts/port-moves/watched.mjs` plays all of this on a computer of GitHub ([The installers](../contributing/github-checks.md#the-installers)).
+
+### In the place of the Electron app on Linux
+
+The package replaces that of the Electron app, and its links in `/usr/bin` and `/opt/<product>` lead to this program.
+
+- **Nothing but the link lies in `/opt/<product>` of the deb.** From 0.77.0 on the Electron app looks in a downloaded deb for `opt/<product>/resources/linux-base.json`. With that file it would
+  unpack this app into the home folder and keep its own package. Without it, it asks for the password and has the package manager install the deb.
+- **The deb is packed with xz.** Every `dpkg` reads that. 0.77.0 also opens the deb on a system without `dpkg`, and there it looks for `data.tar.xz` alone.
+- **Copies in the home folder go.** 0.77.0 unpacks its updates to `~/.local/share/<command>/versions`, or below `XDG_DATA_HOME`. A minute after the board is there, an installed app removes them
+  (`crates/main/updates/src/home/old_app.rs`). It removes nothing at all when one file there is not known to be the Electron app's, and a version that still runs stays until the next start. It waits that
+  minute because a hook of an agent can lead through that folder until the agent has started again. A project that is not opened keeps such a hook until its next agent starts.
+- **A sandbox helper that is gone is not asked for.** 0.77.0 names its helper in `CHROME_DEVEL_SANDBOX`, and the app it opens after an update inherits that. When the file is missing, Chromium
+  is started without the variable and takes the `chrome-sandbox` beside it.
 
 ## Linux System Dependencies
 

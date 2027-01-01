@@ -7,6 +7,7 @@
 //! - [`feed`] and `choice` read what a release says, and `look` asks for it over the `net`.
 //! - `download` keeps one package on the disk, and gives it out only when its SHA-512 is the one of the feed.
 //! - [`install`] checks who signed it, where the system has signatures, and hands it over.
+//! - [`home`] knows the versions in the home folder of a Linux user.
 //! - [`Engine`] is what the updater of the app drives, and [`News`] connects the two.
 
 mod choice;
@@ -14,6 +15,7 @@ mod download;
 mod engine;
 mod fault;
 pub mod feed;
+pub mod home;
 pub mod install;
 mod look;
 mod net;
