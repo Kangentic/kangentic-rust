@@ -31,8 +31,7 @@ use crate::agent_parser::AgentParser;
 use crate::lifecycle::adapter_lifecycle::{CommandHolds, SessionContext};
 use crate::lifecycle::session_id_manager::SessionIdStart;
 use crate::lifecycle::session_parts::SessionParts;
-use crate::lifecycle::session_spawn_flow::{SpawnError, SpawnFlow};
-use crate::pty_handle::PtyHandle;
+use crate::lifecycle::session_spawn_flow::{RejoinSpawn, SpawnError, SpawnFlow};
 use crate::readers::session_history_reader::{
     HistoryLookup, HistoryParser, SessionHistoryAttach, SessionHistoryHook,
 };
@@ -556,7 +555,7 @@ impl FlowStory {
     }
 
     /// Starts a session, and lets it go as far as it can while no time passes.
-    pub fn start(&self, request: SpawnRequest, rejoin: Option<Rc<dyn PtyHandle>>) -> Outcome {
+    pub fn start(&self, request: SpawnRequest, rejoin: Option<RejoinSpawn>) -> Outcome {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_time()
             .build()

@@ -94,6 +94,7 @@ impl SessionManager {
             for event in events.into_iter().flatten() {
                 self.handle_host_event(event);
             }
+            self.post_quoted_session_ids(session_id);
         }
     }
 }

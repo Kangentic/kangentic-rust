@@ -149,6 +149,10 @@ pub struct RemoteSessionAdoption {
     /// How full the context was, in percent, shown until the agent reports it again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub occupancy_so_far: Option<Number>,
+    /// The command and prompt the agent was started with. They can still be on its screen, and an id in them is not its
+    /// own. The command has what the prompt's column leaves out, such as a follow-up, and the prompt has an opening that
+    /// was too long for the command.
+    pub opening_text: String,
 }
 
 /// `sessionOutputPaths(sessionDirectory)`
@@ -214,7 +218,15 @@ impl RecordAdopter {
             .filter(|name| !name.is_empty());
         let model_id = record.model_id.clone().filter(|id| !id.is_empty());
         let place = launch.target.place();
+        let opening: Vec<&str> = [
+            record.command.as_str(),
+            record.prompt.as_deref().unwrap_or_default(),
+        ]
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .collect();
         let adoption = RemoteSessionAdoption {
+            opening_text: opening.join("\n"),
             run_so_far: RunSoFar {
                 tool_breakdown: parse_tool_breakdown(record.tool_breakdown.as_deref()),
                 compaction_count: record.compaction_count,

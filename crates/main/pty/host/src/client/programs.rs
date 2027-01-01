@@ -394,6 +394,7 @@ impl PtyHandle for RemoteRawPty {
         self.post(HostCommand::Write {
             pty_id: self.pty_id,
             data: data.to_owned(),
+            quoted_session_ids: Vec::new(),
         });
     }
 

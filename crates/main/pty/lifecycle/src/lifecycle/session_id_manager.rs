@@ -24,6 +24,7 @@ use serde::Serialize;
 
 use super::agent_output_tracker::AGENT_START_CEILING_MS;
 use super::deferred_kill::KILL_GRACE_MS;
+use super::quoted_session_ids::match_unquoted_session_id;
 use crate::Platform;
 use crate::agent_parser::AgentParser;
 use crate::readers::short;
@@ -66,11 +67,14 @@ impl SessionIdScanner {
         }
     }
 
-    /// Reads the next chunk. `from_output` is the agent's own search.
+    /// Reads the next chunk. `from_output` is the agent's own search. `quoted_session_ids` are the ids Kangentic
+    /// sent, which are passed over. They stay in the buffer, so one that is only half in is judged again with the
+    /// next chunk.
     pub fn scan_chunk(
         &mut self,
         data: &str,
         from_output: impl Fn(&str) -> Option<String>,
+        quoted_session_ids: &[String],
     ) -> Option<String> {
         self.buffer.push_str(data);
         if js::length(&self.buffer) > self.buffer_max {
@@ -83,7 +87,8 @@ impl SessionIdScanner {
                 kept.to_owned()
             };
         }
-        from_output(&strip_ansi_escapes(&self.buffer))
+        let text = strip_ansi_escapes(&self.buffer);
+        match_unquoted_session_id(&text, from_output, quoted_session_ids)
     }
 
     pub fn reset(&mut self) {
@@ -91,12 +96,14 @@ impl SessionIdScanner {
     }
 }
 
-/// Reads a whole scrollback once.
+/// Reads a whole scrollback once, and passes over the ids Kangentic sent.
 pub fn scan_scrollback(
     scrollback: &str,
     from_output: impl Fn(&str) -> Option<String>,
+    quoted_session_ids: &[String],
 ) -> Option<String> {
-    from_output(&strip_ansi_escapes(scrollback))
+    let text = strip_ansi_escapes(scrollback);
+    match_unquoted_session_id(&text, from_output, quoted_session_ids)
 }
 
 /// The ways an agent gives its session id (`runtime.sessionId` of its adapter).
@@ -639,7 +646,7 @@ impl SessionIdManager {
             let mut scanners = self.scanners.borrow_mut();
             let scanner = scanners.entry(session_id.to_owned()).or_default();
             let captured_id = scanner
-                .scan_chunk(data, |text| strategy.find_in_output(text))
+                .scan_chunk(data, |text| strategy.find_in_output(text), &[])
                 .filter(|captured_id| !captured_id.is_empty());
             if captured_id.is_some() {
                 scanner.reset();
@@ -655,17 +662,20 @@ impl SessionIdManager {
         }
     }
 
-    /// Looks for the id in the whole scrollback, when the session is paused.
+    /// Looks for the id in all that the terminal itself printed, when the session is paused. `quoted_session_ids` are
+    /// the ids Kangentic sent to the session.
     pub fn scan_scrollback(
         &self,
         session_id: &str,
         agent_parser: Option<&dyn AgentParser>,
         raw_scrollback: &str,
+        quoted_session_ids: &[String],
     ) {
         let captured_id = self
             .output_strategy(session_id, agent_parser)
             .and_then(|strategy| {
-                scan_scrollback(raw_scrollback, |text| strategy.find_in_output(text))
+                let from_output = |text: &str| strategy.find_in_output(text);
+                scan_scrollback(raw_scrollback, from_output, quoted_session_ids)
             })
             .filter(|captured_id| !captured_id.is_empty());
         if let Some(captured_id) = captured_id {

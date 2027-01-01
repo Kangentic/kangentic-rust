@@ -41,8 +41,8 @@ fn the_scanner_matches_the_original() {
                 from_output(text)
             };
             let found = match step {
-                ScannerStep::Chunk(data) => scanner.scan_chunk(&expand(&data), spy),
-                ScannerStep::Scrollback(data) => scan_scrollback(&expand(&data), spy),
+                ScannerStep::Chunk(data) => scanner.scan_chunk(&expand(&data), spy, &[]),
+                ScannerStep::Scrollback(data) => scan_scrollback(&expand(&data), spy, &[]),
                 ScannerStep::Reset => {
                     scanner.reset();
                     None
@@ -332,7 +332,7 @@ fn play(world: &Rc<World>, manager: &SessionIdManager, clock: &ManualClock, step
             manager.on_data(&session_id, &data, Some(&parser(Some(parts))))
         }
         Step::Scrollback(session_id, data, parts) => {
-            manager.scan_scrollback(&session_id, Some(&parser(Some(parts))), &data);
+            manager.scan_scrollback(&session_id, Some(&parser(Some(parts))), &data, &[]);
         }
         Step::Advance(milliseconds) => clock.advance(&world.timers, milliseconds),
     }

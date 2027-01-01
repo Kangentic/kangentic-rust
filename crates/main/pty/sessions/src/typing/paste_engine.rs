@@ -13,7 +13,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::caught::{Caught, Facts, PasteFacts};
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_pty_lifecycle::main_thread::MainThread;
-use kangentic_pty_lifecycle::terminal_submit;
+use kangentic_pty_lifecycle::terminal_submit::{self, TypedOrigin};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ActivityState, SubmissionContext};
 use regex::Regex;
@@ -79,6 +79,9 @@ pub struct PasteOptions {
     pub leading_packets: Vec<String>,
     /// Called once, when the first Enter has reached the terminal.
     pub on_entered: Option<Box<dyn FnOnce()>>,
+    /// The text is a slash command of a person. An id in it can become the agent's own, as in `/resume <id>`, so it is
+    /// not passed over when the output is read.
+    pub person_command: bool,
 }
 
 impl Default for PasteOptions {
@@ -95,6 +98,7 @@ impl Default for PasteOptions {
             clearance_timeout: None,
             leading_packets: Vec::new(),
             on_entered: None,
+            person_command: false,
         }
     }
 }
@@ -498,8 +502,10 @@ impl terminal_submit::PasteEngine for PasteEngine {
         &'a self,
         session_id: &'a str,
         text: &'a str,
-        options: PasteOptions,
+        origin: TypedOrigin,
+        mut options: PasteOptions,
     ) -> LocalBoxFuture<'a, Result<(), PasteError>> {
+        options.person_command = origin == TypedOrigin::Person && is_slash_command(text);
         Box::pin(self.submit(session_id, text, options))
     }
 
@@ -708,6 +714,9 @@ impl PasteEngine {
             .into());
         }
         let write_start = now();
+        if !options.person_command {
+            sessions.note_sent_text(session_id, &packets.concat());
+        }
         self.write_packets(session_id, packets, signal).await?;
         let write_ms = now() - write_start;
 
@@ -846,6 +855,7 @@ impl PasteEngine {
             if time.signal.is_cancelled() {
                 return Err(PasteSubmitError::aborted("aborted before write"));
             }
+            self.sessions.note_sent_text(session_id, &packets.concat());
             self.write_packets(session_id, &packets, &time.signal)
                 .await?;
             self.settle(session_id, units, &time.signal, None).await

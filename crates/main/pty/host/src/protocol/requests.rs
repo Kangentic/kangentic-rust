@@ -45,6 +45,9 @@ pub struct SpawnParams {
     /// The SSH host it runs on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_id: Option<String>,
+    /// The ids in the command that are not the agent's own. Its terminal prints them too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quoted_session_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

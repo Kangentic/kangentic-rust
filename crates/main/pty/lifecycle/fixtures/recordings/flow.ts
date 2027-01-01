@@ -25,7 +25,7 @@ type Step =
   | ['usage']
   | ['drop', string];
 
-interface Story {
+export interface Story {
   input: Record<string, unknown>;
   agent?: 'plain' | 'full';
   rows?: Seed[];
@@ -45,6 +45,8 @@ interface Story {
   branch?: string;
   pullRequest?: boolean;
   rejoin?: number;
+  /** What the agent of `rejoin` was started with. 0.74.0 does not ask. */
+  openingText?: string;
   /** The row is paused by whoever hears first that its terminal ended. */
   pausedAtEnd?: boolean;
   steps?: Step[];
@@ -70,7 +72,7 @@ const agentOf = (kind: Story['agent'], calls: unknown[], contexts: SessionContex
   } as unknown as AgentParser;
 };
 
-const story = async (told: Story, _shellLabel: string): Promise<unknown> => {
+export const story = async (told: Story, _shellLabel: string): Promise<unknown> => {
   const calls: unknown[] = [];
   const contexts: SessionContext[] = [];
   const time = new VirtualTime();
@@ -176,7 +178,7 @@ const story = async (told: Story, _shellLabel: string): Promise<unknown> => {
   let answer: unknown;
   try {
     try {
-      const session = await performSpawn(input, context, told.rejoin === undefined ? undefined : { pty: ptyOf(told.rejoin) as never });
+      const session = await performSpawn(input, context, told.rejoin === undefined ? undefined : { pty: ptyOf(told.rejoin) as never, openingText: told.openingText } as never);
       answer = session.id;
     } catch (error) {
       const { name, message, agentName } = error as Error & { agentName?: string };
@@ -225,7 +227,7 @@ const LONG = 'claude <x*2000>';
 const failure = (message: string, more: Partial<Failure> & { previousScrollback?: string } = {}): Failure & { previousScrollback?: string } => ({ name: 'Error', message, ...more });
 
 const ssh = { kind: 'ssh', hostId: 'host-a', home: '/home/dev', shellName: 'zsh', localHome: '/mirror', roots: [{ local: '/project', host: '/srv/api' }], linuxCliPath: 'claude' };
-const remote = { ...outputs, cliTarget: ssh, remote: { hostId: 'host-a', cwd: '/srv/api', shellName: 'zsh' }, env: { AGENT_HOME: '/accounts/2' }, agentName: 'claude' };
+export const remote = { ...outputs, cliTarget: ssh, remote: { hostId: 'host-a', cwd: '/srv/api', shellName: 'zsh' }, env: { AGENT_HOME: '/accounts/2' }, agentName: 'claude' };
 const refusedLive = failure('refused: a live PTY', { code: 'SPAWN_REFUSED_LIVE', previousScrollback: 'kept' });
 const farRow: Seed = { ...older, id: 'session-000c' };
 const deepRoots = [{ local: '/project', host: `/srv/${'x'.repeat(1_000)}` }];

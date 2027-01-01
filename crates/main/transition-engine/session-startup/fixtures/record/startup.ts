@@ -826,10 +826,12 @@ const recorded = { call: runStartup, files, now: NOW, platform: 'linux' as const
 
 const shutdownBoard = board(lane('doing'), ...['a', 'b', 'c', 'd'].map((id, position) => task(id, 'doing', { position })), record('old-a', 'a', ended), record('old-d', 'd'));
 
+/** Recorded in `newer/`, because 0.74.0 does not tell what an agent was opened with that is taken back from a host. */
+export const hosts = { 'startup-hosts': { ...recorded, inputs: hostCases } };
+
 export default {
   'startup-auto-spawn': { ...recorded, inputs: autoCases },
   'startup-resume': { ...recorded, inputs: resumeCases },
-  'startup-hosts': { ...recorded, inputs: hostCases },
   'startup-prepare': { ...recorded, inputs: prepareCases },
   'startup-mixed': { ...recorded, inputs: scripts(120, madeUp) },
   /** The app closes once in a process, so this is the only case of its platform. */

@@ -36,6 +36,9 @@ pub trait TypingSessions {
     /// Writes at once, in one piece.
     fn write_raw(&self, session_id: &str, data: &str);
 
+    /// Tells of a whole text before its pieces are written, so that no id in it is taken for the agent's own.
+    fn note_sent_text(&self, session_id: &str, text: &str);
+
     /// Done once everything written has reached the terminal, or it is gone.
     fn drain(&self, session_id: &str) -> LocalBoxFuture<'static, ()>;
 

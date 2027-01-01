@@ -70,6 +70,7 @@ async fn a_session_starts_types_and_ends_through_the_transport() {
             exit_sequence: Vec::new(),
             task_id: "task-1".to_owned(),
             host_id: None,
+            quoted_session_ids: Vec::new(),
         });
         let pty = started.await.ok().unwrap();
         assert_eq!((pty.pid(), pty.columns()), (Some(ROOT_PID), 100));

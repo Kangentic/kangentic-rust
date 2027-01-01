@@ -75,6 +75,7 @@ pub struct FakeAgent {
     history: Option<String>,
     history_is_part: bool,
     gives_id: Option<String>,
+    id_pattern: Option<String>,
     id_at_first_prompt: bool,
     store: Option<SessionIdStoreEvidence>,
     login: Option<SessionIdLoginEvidence>,
@@ -210,7 +211,9 @@ impl SessionIdStrategy for FakeAgent {
     }
 
     fn find_in_output(&self, text: &str) -> Option<String> {
-        let found = Regex::new(r"session id: (\S+)").unwrap().captures(text)?;
+        let id = self.id_pattern.as_deref().unwrap_or(r"\S+");
+        let pattern = Regex::new(&format!("session id: ({id})")).unwrap();
+        let found = pattern.captures(text)?;
         Some(found[1].to_owned())
     }
 

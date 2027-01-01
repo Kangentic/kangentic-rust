@@ -53,6 +53,8 @@ export interface Agent extends OutputAgent {
   historyIsPart?: boolean;
   /** What tells its session id. */
   givesId?: 'hook' | 'output';
+  /** How its session id looks in its output. Without it, any text. */
+  idPattern?: string;
   idAtFirstPrompt?: boolean;
   store?: string;
   login?: string;
@@ -162,7 +164,7 @@ function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undef
       ...(isSet('rejected') ? { permissionPrompts: { reportRejectedPromptTools: asked('rejected', agent.rejected) } } : {}),
       sessionId: {
         ...(agent.givesId === 'hook' ? { fromHook: (hookContext: string) => JSON.parse(hookContext).agentSessionId ?? null } : {}),
-        ...(agent.givesId === 'output' ? { fromOutput: (text: string) => /session id: (\S+)/.exec(text)?.[1] ?? null } : {}),
+        ...(agent.givesId === 'output' ? { fromOutput: (text: string) => new RegExp(`session id: (${agent.idPattern ?? '\\S+'})`).exec(text)?.[1] ?? null } : {}),
         ...(agent.idAtFirstPrompt ? { conversationStartsAtFirstPrompt: true } : {}),
         ...(isSet('store') ? { storeEvidence: async (values: { spawnedAt?: Date; claimedSessionIds: ReadonlySet<string> }) => { log('agent', 'store', { ...inMilliseconds(values), claimedSessionIds: [...values.claimedSessionIds].sort() }); return agent.store; } } : {}),
         ...(isSet('login') ? { loginEvidence: async (values: unknown) => { log('agent', 'login', values); return agent.login; } } : {}),
@@ -441,24 +443,45 @@ const told = (stories: Story[]) => ({
   inputs: stories.map(({ files: more, ...story }): [Story, Record<string, string>] => [story, { ...files, ...more }]),
 });
 
+const randomLists = Array.from({ length: 40 }, (_, seed) => listOf(seed + 1, 60));
+
+/**
+ * The stories in which a session is paused whose id nobody knows, by their place in their list. The look for that id asks
+ * for what this run printed alone, and 0.74.0 asked for what the run before it printed too. They are recorded in `newer/`.
+ */
+const PAUSED_WITHOUT_ID = new Map<Story[], number[]>([
+  [STORIES.hostEvents, [5]], [STORIES.launches, [6, 12, 29]], [STORIES.grids, [3, 8, 11]], [STORIES.anchors, [0]], [STORIES.queue, [6]], [STORIES.endings, [4, 9, 10, 21]],
+  [STORIES.programs, [0, 4, 22, 26]], [STORIES.files, [9, 12]], [STORIES.remote, [24]], [STORIES.starts, [3, 7, 11]], [STORIES.windows, [13, 17, 21]], [randomLists, [6, 16, 23]],
+]);
+
+const unchanged = (stories: Story[]) => told(stories.filter((_, index) => !PAUSED_WITHOUT_ID.get(stories)?.includes(index)));
+const paused = (...lists: Story[][]) => told(lists.flatMap((stories) => (PAUSED_WITHOUT_ID.get(stories) ?? []).map((index) => stories[index])));
+const ON_WINDOWS = { platform: 'win32' as const };
+
+export const pausedWithoutId = {
+  'manager-pauses': paused(...[...PAUSED_WITHOUT_ID.keys()].filter((stories) => stories !== STORIES.windows && stories !== randomLists)),
+  'manager-pauses-windows': { ...paused(STORIES.windows), ...ON_WINDOWS },
+  'manager-lists-pauses': paused(randomLists),
+};
+
 export const recordings = {
-  'manager-first': told(first),
-  'manager-host-events': told(STORIES.hostEvents),
-  'manager-readiness': told(STORIES.readiness),
-  'manager-launches': told(STORIES.launches),
-  'manager-grids': told(STORIES.grids),
-  'manager-anchors': told(STORIES.anchors),
-  'manager-queue': told(STORIES.queue),
-  'manager-typed': told(STORIES.typed),
-  'manager-endings': told(STORIES.endings),
-  'manager-programs': told(STORIES.programs),
-  'manager-late': told(STORIES.late),
-  'manager-files': told(STORIES.files),
-  'manager-late-ids': told(STORIES.lateIds),
-  'manager-remote': told(STORIES.remote),
-  'manager-slow-starts': told(STORIES.slowStarts),
-  'manager-limits': told(STORIES.limits),
-  'manager-starts': told(STORIES.starts),
-  'manager-windows': { ...told(STORIES.windows), platform: 'win32' as const },
-  'manager-lists': told(Array.from({ length: 40 }, (_, seed) => listOf(seed + 1, 60))),
+  'manager-first': unchanged(first),
+  'manager-host-events': unchanged(STORIES.hostEvents),
+  'manager-readiness': unchanged(STORIES.readiness),
+  'manager-launches': unchanged(STORIES.launches),
+  'manager-grids': unchanged(STORIES.grids),
+  'manager-anchors': unchanged(STORIES.anchors),
+  'manager-queue': unchanged(STORIES.queue),
+  'manager-typed': unchanged(STORIES.typed),
+  'manager-endings': unchanged(STORIES.endings),
+  'manager-programs': unchanged(STORIES.programs),
+  'manager-late': unchanged(STORIES.late),
+  'manager-files': unchanged(STORIES.files),
+  'manager-late-ids': unchanged(STORIES.lateIds),
+  'manager-remote': unchanged(STORIES.remote),
+  'manager-slow-starts': unchanged(STORIES.slowStarts),
+  'manager-limits': unchanged(STORIES.limits),
+  'manager-starts': unchanged(STORIES.starts),
+  'manager-windows': { ...unchanged(STORIES.windows), ...ON_WINDOWS },
+  'manager-lists': unchanged(randomLists),
 };

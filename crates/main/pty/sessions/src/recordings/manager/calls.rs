@@ -239,6 +239,7 @@ pub fn call(
             nothing(manager.write(text(1), text(2), origin))
         }
         "writeRaw" => nothing(manager.write_raw(text(1), text(2))),
+        "noteSentText" => nothing(manager.note_sent_text(text(1), text(2))),
         "drain" => later(manager.drain(text(1))),
         "markUserInput" if flag(2, "messageSent") => nothing(manager.mark_user_message(text(1))),
         "markUserInput" => nothing(manager.mark_user_input(text(1))),

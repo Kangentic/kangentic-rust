@@ -568,6 +568,7 @@ mod replay {
             let write = HostCommand::Write {
                 pty_id: 1,
                 data: "F".to_owned(),
+                quoted_session_ids: Vec::new(),
             };
             host.post(ToHost::Command(write)).unwrap();
             let mut read = 0;

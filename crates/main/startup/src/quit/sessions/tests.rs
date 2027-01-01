@@ -283,6 +283,7 @@ impl Row {
                 home_account_id: None,
                 account_kind: None,
                 agent_session_id: None,
+                quoted_session_ids: Vec::new(),
                 cli_target: None,
                 last_pty_grid: Grid { cols: 80, rows: 24 },
                 typed_line_bytes: None,

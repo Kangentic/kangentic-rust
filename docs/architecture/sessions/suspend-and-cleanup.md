@@ -222,7 +222,10 @@ warning so the log keeps it with Persist Console Logs off (Sentry DESKTOP-62).
    force-kill and wait up to 1500ms more for kill propagation. A session whose console close is
    its graceful exit (Claude on Windows and Linux) skips the keys and the first wait: the close is
    the ask, and the suspend then waits for the agent itself (`await_agent_exit`, bounded)
-10. Last-resort scrollback scan for an agent session id not yet captured
+10. Last-resort scan for an agent session id not yet captured. It reads what this session's own terminal
+    printed, without what the run before it left on the screen, and passes over the ids Kangentic sent to
+    the session (see `session_id_from_output` in
+    [adapter types](../../integrations/agents/adapter-types.md#adapterruntimestrategy))
 11. **Emit `session-changed` again**, now carrying the post-shutdown session
 12. Notify the queue (slot freed)
 

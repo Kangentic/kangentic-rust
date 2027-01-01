@@ -6,6 +6,7 @@ use kangentic_activity_tracking::{SessionIdCaptureSource, mark_rate_limits};
 use kangentic_pty_host::client::transport::RequestOptions;
 use kangentic_pty_host::protocol::{HostCommand, HostEvent, HostRequest, RemoteLinkState};
 use kangentic_pty_host::request_errors::HostRequestError;
+use kangentic_pty_lifecycle::lifecycle::quoted_session_ids::is_quoted_session_id;
 use kangentic_remote_link::protocol::messages::RemoteHostRequest;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::sessions::is_shell_pane_session;
@@ -217,9 +218,15 @@ impl SessionManager {
                 session_id,
                 captured_id,
             } => {
-                if self.registry.has(&session_id)
-                    && !self.telemetry.has_agent_session_id(&session_id)
-                {
+                let Some(session) = self.registry.get(&session_id) else {
+                    return;
+                };
+                // A program on a host from before `quotedSessionIds` still reads one of these back. It then looks for
+                // no other, so the agent's own id is left to the scan at a pause.
+                if is_quoted_session_id(&captured_id, &session.quoted_session_ids.borrow()) {
+                    return;
+                }
+                if !self.telemetry.has_agent_session_id(&session_id) {
                     self.telemetry.notify_agent_session_id(
                         &session_id,
                         &captured_id,

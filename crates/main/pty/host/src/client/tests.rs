@@ -219,6 +219,7 @@ fn params(session_id: &str, host_id: Option<&str>) -> SpawnParams {
         exit_sequence: Vec::new(),
         task_id: "task-1".to_owned(),
         host_id: host_id.map(str::to_owned),
+        quoted_session_ids: Vec::new(),
     }
 }
 
@@ -603,10 +604,15 @@ async fn a_question_about_a_session_far_away_outlasts_the_link() {
 
         let own = RawScrollbackOptions {
             timeout: Some(Duration::from_millis(500)),
-            tail_chars: None,
+            own_output_only: true,
+            ..RawScrollbackOptions::default()
         };
         drop(rig.client.raw_output("remote-1", own));
-        assert_eq!(rig.last_asked().2, Some(Duration::from_millis(500)));
+        let (method, params, timeout) = rig.last_asked();
+        assert_eq!(method, "getRawScrollback");
+        let of_its_own = json!({ "sessionId": "remote-1", "ownOutputOnly": true });
+        assert_eq!(params, of_its_own);
+        assert_eq!(timeout, Some(Duration::from_millis(500)));
     })
     .await;
 }
@@ -947,6 +953,7 @@ async fn the_raw_output_is_asked_for_with_what_was_set_and_nothing_else() {
             let options = RawScrollbackOptions {
                 timeout: timeout_ms.map(Duration::from_millis),
                 tail_chars: tail.map(Number::new),
+                own_output_only: false,
             };
             assert_eq!(rig.client.raw_output("s", options).await.unwrap(), "ring");
             let (method, params, timeout) = rig.last_asked();

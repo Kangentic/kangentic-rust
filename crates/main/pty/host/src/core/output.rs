@@ -415,7 +415,8 @@ impl<G: Grid + 'static> Core<G> {
             let mut scanner = session.scanner.borrow_mut();
             let scanner =
                 scanner.get_or_insert_with(|| SessionIdScanner::new(SESSION_ID_SCAN_WINDOW));
-            scanner.scan_chunk(data, |text| agent.session_id_from_output(text))
+            let from_output = |text: &str| agent.session_id_from_output(text);
+            scanner.scan_chunk(data, from_output, &session.quoted_session_ids.borrow())
         };
         // An empty id is none, as in the original.
         if let Some(captured_id) = captured_id.filter(|id| !id.is_empty()) {

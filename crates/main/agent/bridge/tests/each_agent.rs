@@ -32,8 +32,8 @@ use crate::folder_scan::{Sessions, start};
 const ID: &str = "00000000-0000-4000-8000-000000000001";
 const HOUR_MS: f64 = 3_600_000.0;
 
-struct Bench {
-    computer: Computer,
+pub struct Bench {
+    pub computer: Computer,
     known: KnownAdapters,
     agents: BridgedAgents,
     project: String,
@@ -66,11 +66,11 @@ impl Bench {
         }
     }
 
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self::on(Computer::new())
     }
 
-    fn session(&self, name: &str) -> Rc<SessionSide> {
+    pub fn session(&self, name: &str) -> Rc<SessionSide> {
         Rc::clone(self.agents.find(name).unwrap().session_side())
     }
 

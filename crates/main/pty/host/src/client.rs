@@ -94,6 +94,8 @@ type ExitListeners = Rc<RefCell<HashMap<u64, (u64, ExitListener)>>>;
 pub struct RawScrollbackOptions {
     pub timeout: Option<Duration>,
     pub tail_chars: Option<Number>,
+    /// Without what the session before it had printed.
+    pub own_output_only: bool,
 }
 
 /// The size of a session an SSH host kept running.
@@ -535,7 +537,7 @@ impl PtyHostClient {
     ) -> Later<Result<String, HostRequestError>> {
         let request = HostRequest::GetRawScrollback {
             session_id: session_id.to_owned(),
-            own_output_only: None,
+            own_output_only: options.own_output_only.then_some(true),
             tail_chars: options.tail_chars,
         };
         let wait = match options.timeout {
@@ -548,12 +550,11 @@ impl PtyHostClient {
     /// `getOwnRawOutput(sessionId)`: without what the session before it had printed.
     #[must_use]
     pub fn own_raw_output(&self, session_id: &str) -> Later<Result<String, HostRequestError>> {
-        let request = HostRequest::GetRawScrollback {
-            session_id: session_id.to_owned(),
-            own_output_only: Some(true),
-            tail_chars: None,
+        let options = RawScrollbackOptions {
+            own_output_only: true,
+            ..RawScrollbackOptions::default()
         };
-        self.transport.ask(request, self.session_wait(session_id))
+        self.raw_output(session_id, options)
     }
 
     /// `getOutputPeek(sessionId)`
@@ -827,5 +828,6 @@ fn host_params(pty_id: u64, sent_at_ms: i64, params: SpawnParams) -> protocol::S
         task_id: Some(params.task_id),
         sent_at_ms: Some(sent_at_ms),
         host_id: params.host_id,
+        quoted_session_ids: params.quoted_session_ids,
     }
 }

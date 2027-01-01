@@ -32,6 +32,7 @@ use super::adapter_lifecycle::{
     CommandHolds, SessionContext, attach_adapter, dispose_adapter_attachment,
 };
 use super::pty_kill::safe_kill_pty;
+use super::quoted_session_ids::quoted_id_tokens;
 use super::session_id_manager::SessionIdStart;
 use super::session_parts::SessionParts;
 use crate::Platform;
@@ -138,6 +139,14 @@ struct Remote {
     session_directory: Option<String>,
 }
 
+/// `RejoinSpawn`: a terminal a host kept running.
+#[derive(Clone)]
+pub struct RejoinSpawn {
+    pub pty: Rc<dyn PtyHandle>,
+    /// The command and prompt its agent was started with, for the ids in them. Neither is typed again.
+    pub opening_text: Option<String>,
+}
+
 /// What is known of a start once its session has an id.
 struct Start {
     id: String,
@@ -154,6 +163,9 @@ struct Start {
     project_id: String,
     is_wsl_shell: bool,
     node_on_path: HookNodeState,
+    /// What of the command could be read as a session id. The terminal shows the command, and the agent's id is read
+    /// from what it shows. A start that has its id needs them too, for the scan at a pause.
+    quoted_session_ids: Vec<String>,
     /// Set for a start that registers with an SSH host.
     hold: Option<Rc<RemoteHold>>,
 }
@@ -236,13 +248,13 @@ impl SpawnFlow {
     pub async fn perform_spawn(
         self: &Rc<Self>,
         request: SpawnRequest,
-        rejoin: Option<Rc<dyn PtyHandle>>,
+        rejoin: Option<RejoinSpawn>,
     ) -> Result<Rc<dyn SessionRow>, SpawnError> {
         if self.sessions.is_shutting_down() {
             return Err(SpawnError::ShuttingDown);
         }
         let input = &request.input;
-        let mut start = self.prepare(&request, rejoin.is_some()).await?;
+        let mut start = self.prepare(&request, rejoin.as_ref()).await?;
 
         if rejoin.is_none() && (status_path(input).is_some() || events_path(input).is_some()) {
             reset_status_files(&self.main, status_path(input), events_path(input)).await;
@@ -263,7 +275,7 @@ impl SpawnFlow {
         });
         let is_rejoin = rejoin.is_some();
         let (started, refusal) = match (rejoin, registration) {
-            (Some(pty), _) => (Ok(pty), None),
+            (Some(rejoin), _) => (Ok(rejoin.pty), None),
             (None, Err(error)) => {
                 let previous_scrollback = String::new();
                 (
@@ -324,12 +336,17 @@ impl SpawnFlow {
     /// # Errors
     /// The same as [`Self::perform_spawn`] before its terminal opens.
     pub async fn params_ahead(&self, request: &SpawnRequest) -> Result<SpawnParams, SpawnError> {
-        let start = self.prepare(request, false).await?;
+        let start = self.prepare(request, None).await?;
         Ok(self.spawn_params(request, &start))
     }
 
     /// Everything up to the first thing a start changes on the disk or on a host.
-    async fn prepare(&self, request: &SpawnRequest, is_rejoin: bool) -> Result<Start, SpawnError> {
+    async fn prepare(
+        &self,
+        request: &SpawnRequest,
+        rejoin: Option<&RejoinSpawn>,
+    ) -> Result<Start, SpawnError> {
+        let is_rejoin = rejoin.is_some();
         let SpawnRequest { input, agent } = request;
         let agent = agent.as_deref();
         let own_env = own_environment(input);
@@ -457,7 +474,12 @@ impl SpawnFlow {
                 is_released: Cell::new(false),
             })
         });
+        let sent_text = match rejoin {
+            Some(rejoin) => rejoin.opening_text.as_deref().unwrap_or_default(),
+            None => &input.command,
+        };
         Ok(Start {
+            quoted_session_ids: quoted_id_tokens(sent_text, agent_session_id(input)),
             project_id: source_project
                 .filter(|project_id| !project_id.is_empty())
                 .unwrap_or_else(|| input.project_id.clone()),
@@ -827,6 +849,7 @@ impl SpawnFlow {
                 .remote
                 .as_ref()
                 .map(|remote| remote.plan.host_id.clone()),
+            quoted_session_ids: start.quoted_session_ids.clone(),
         }
     }
 
@@ -970,6 +993,7 @@ impl SpawnFlow {
             minted_agent_session_id: input.minted_agent_session_id == Some(true)
                 && agent_session_id.is_some(),
             agent_session_id,
+            quoted_session_ids: start.quoted_session_ids.clone(),
             agent_cli_version: input.agent_cli_version.clone().flatten(),
             agent_cli_path: input.agent_cli_path.clone().flatten(),
             adapter_env: input.env.clone(),

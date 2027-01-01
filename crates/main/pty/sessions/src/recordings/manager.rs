@@ -492,11 +492,13 @@ impl Player {
         });
         let model = given.shift_remove("modelSoFar");
         let occupancy = given.shift_remove("occupancySoFar");
+        let opening_text = given.shift_remove("openingText");
         let adopted = self.manager.adopt_remote_session(RemoteAdoption {
             start: self.start_input(given),
             run_so_far: run,
             model_so_far: model.map(|model| serde_json::from_value(model).unwrap()),
             occupancy_so_far: occupancy.and_then(|occupancy| occupancy.as_f64()),
+            opening_text: opening_text.map(|text| serde_json::from_value(text).unwrap()),
         });
         let answer = adopted.map(|adopted| match adopted {
             Ok(session) => Ok(serde_json::to_value(session).unwrap()),
@@ -830,7 +832,7 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         .into_iter()
         .filter(|entry| !is_of_engine(entry))
         .collect();
-    let are_lists = label.starts_with("manager-lists");
+    let are_lists = label.contains("manager-lists");
     let mut expected = with_reports_last(expected, are_lists);
     let local = LocalSet::new();
     let mut played = local.block_on(&runtime, async {
@@ -941,6 +943,21 @@ fn assert_all_play(name: &str, platform: Platform) {
 #[test]
 fn a_session_starts_works_and_ends_as_in_the_original() {
     assert_all_play("manager-first", Platform::Linux);
+}
+
+/// A prompt or a message that names another session is printed again by the agent. That id, or one of an earlier run
+/// that is still on the screen, would let a later resume open somebody else's conversation.
+#[test]
+fn an_id_that_the_app_sent_is_never_taken_for_the_agents_own() {
+    assert_all_play("newer/manager-sent-ids", Platform::Linux);
+}
+
+/// Else the id that the task's earlier agent printed is taken for the one that is paused.
+#[test]
+fn a_pause_looks_for_an_id_in_what_its_own_run_printed() {
+    assert_all_play("newer/manager-pauses", Platform::Linux);
+    assert_all_play("newer/manager-lists-pauses", Platform::Linux);
+    assert_all_play("newer/manager-pauses-windows", Platform::Windows);
 }
 
 #[test]
