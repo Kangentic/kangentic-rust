@@ -53,6 +53,12 @@ export const BOX_BROWSER = ['--no-sandbox', '--enable-unsafe-swiftshader'];
 export const DRIVEN_PORT = 'KANGENTIC_DRIVEN_PORT';
 /** With `1` a page draws on where other windows cover it, as those of the person at the computer do. A minimized one rests all the same. */
 export const DRAWS_COVERED = 'KANGENTIC_DRAWS_COVERED';
+
+/** The same program as users have it: without the switches that keep a covered window drawing. */
+export const asUsersHaveIt = (program) => (program.kind === 'port'
+  ? { ...program, environmentFor: (home, port) => ({ ...program.environmentFor(home, port), [DRAWS_COVERED]: '0' }) }
+  : { ...program, argumentsFor: (home, port) => program.argumentsFor(home, port).filter((word) => !KEEP_DRAWING.includes(word)) });
+
 /** What such a browser is started with besides, one switch in a line and without its two dashes. */
 export const DRIVEN_SWITCHES = 'KANGENTIC_DRIVEN_SWITCHES';
 

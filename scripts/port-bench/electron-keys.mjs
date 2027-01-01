@@ -1,5 +1,5 @@
 // How Electron 0.74.0 types and drags beside many busy agents, on this computer: the row to put beside `played.mjs`, which has
-// the port's. The agents are the mock of port-bench.mjs, started by Electron itself.
+// the port's. Without --played the agents are the mock of port-bench.mjs, started by Electron itself.
 //
 //   npm run build
 //   node scripts/port-bench/electron-keys.mjs --template <folder>
@@ -13,7 +13,8 @@
 //
 // Without --played the two are not the same in one thing: the port's terminals are in its real terminal host with agents that are no
 // programs, and here each is a Node program in a console. So Electron's processor row leaves the agents out, as port-bench.mjs does.
-// With it Electron's own core reads the events and the status lines of the agents, and the port's page is told of them by a script.
+// With it compare with `played.mjs --host`. Two things stay that only Electron does: its own core reads the events and the status lines of
+// the agents, where a script tells the port's page of them, and its terminal host stores what each terminal prints, which `host_replay` does not.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,7 +23,7 @@ import { sleep } from './cdp.mjs';
 import { gesturesOn } from './gestures.mjs';
 import { droppedShare, median } from './numbers.mjs';
 import { BLOCK_COLORS, installProbes, waitForBoard } from './page-probes.mjs';
-import { allowAgents, withPlayedTerminals } from './played-electron.mjs';
+import { allowAgents, FIRST_AGENT_MS, withPlayedTerminals } from './played-electron.mjs';
 import { describeProgram, homeFolders, liveDataFolders, refuseLiveFolder, startProgram } from './programs.mjs';
 import { copyHome, DRAG_LANES, seedHome } from './seed.mjs';
 import { displayRefreshRate, startWindow } from './system.mjs';
@@ -30,8 +31,6 @@ import { displayRefreshRate, startWindow } from './system.mjs';
 /** Two fifths of them are in To Do, where the agents start. The same board as in played.mjs. */
 const CARDS = 240;
 const SETTLE_MS = 5000;
-/** The first agent of a start has the app look for every kind of agent, and for some 20 s it answers late. */
-const FIRST_AGENT_MS = 20_000;
 const LOAD_MS = 5000;
 /** As many keys at each step as in played.mjs. */
 const KEY_ROUNDS = 3;

@@ -1,5 +1,6 @@
 // How fast a program's real window takes what agents print, how a key does meanwhile, and how long a running task takes
-// to open and to change to. On this computer, with no agent: the real terminal host plays them (`played-host.mjs`).
+// to open and to change to. On this computer, with no agent: the port's real terminal host plays them (`played-host.mjs`), and Electron's
+// own host has played terminals under it (`played-electron.mjs`). Only Electron's also stores what a terminal prints.
 //
 //   node scripts/port-bench/played-output.mjs --program port:<exe> --host <exe> --template <folder>
 //

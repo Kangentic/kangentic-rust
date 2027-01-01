@@ -113,7 +113,7 @@ function climb(opened, steps) {
 
 /** The middle of the climbs, and how far apart they were. */
 function tableOf(climbs) {
-  const lines = ['| Program | Agents | Key, ms | 9 of 10 keys, ms | Drag drops, % | Longest frame, ms | Cores |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |'];
+  const lines = ['| Program | Agents | Key, ms | 9 of 10 keys, ms | Drag drops, % | Longest frame, ms | Cores | Memory, MB |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
   for (const { label, rounds } of climbs) {
     for (const agents of new Set(rounds.flat().map((row) => row.agents))) {
       const rows = rounds.flat().filter((row) => row.agents === agents);
@@ -121,7 +121,7 @@ function tableOf(climbs) {
         const values = rows.map((row) => row[name]);
         return `${median(values).toFixed(digits)} (${Math.min(...values).toFixed(digits)} to ${Math.max(...values).toFixed(digits)})`;
       };
-      lines.push(`| ${[label, agents, cell('key', 1), cell('key90', 1), cell('dropped', 1), cell('longestFrame', 1), cell('cores', 2)].join(' | ')} |`);
+      lines.push(`| ${[label, agents, cell('key', 1), cell('key90', 1), cell('dropped', 1), cell('longestFrame', 1), cell('cores', 2), cell('megabytes', 0)].join(' | ')} |`);
     }
   }
   return lines.join('\n');
