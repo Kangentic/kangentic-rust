@@ -10,7 +10,6 @@ Everything the app is made of, one Rust crate for each subject.
 | [`shared`](shared/README.md) | What the screens and the code behind them both use |
 | [`libraries`](libraries/README.md) | Parts that know nothing of the app, such as the terminal's view or the charts |
 | [`protocol`](protocol) | What a paired phone and the desktop say to each other |
-| [`artifact-viewer`](artifact-viewer) | The page that shows a saved artifact, and the table of all messages between a screen and the core |
 | [`devtools`](devtools/README.md) | The server that lets an agent look into a running app, in development builds only |
 | [`port-tools`](port-tools/README.md) | What tests, measures and checks. Nobody installs any of it |
 

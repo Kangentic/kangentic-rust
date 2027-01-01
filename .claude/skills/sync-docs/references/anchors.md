@@ -117,4 +117,4 @@ A change of one of these can make a sentence wrong that no count finds. Read the
 | `crates/main/agent/mcp-http/src/`, `crates/main/agent/commands/src/` | integrations/mcp-server/how-it-works.md and the concept of each tool |
 | `crates/main/agent/common/src/` | settings/app-config.md, integrations/agents/, platforms/shells-and-paths.md |
 | `crates/main/analytics/src/analytics/`, `crates/main/error-sender/src/` | telemetry/error-reporting.md, telemetry/rust-error-reports.md |
-| `crates/app/tauri*.conf.json`, `crates/app/src/package/` | platforms/packaging-and-security.md, contributing/rust-app.md |
+| `crates/app/tauri*.conf.json`, `crates/app/src/tooling/package/` | platforms/packaging-and-security.md, contributing/rust-app.md |

@@ -46,7 +46,7 @@ something that has one place, and no test sees a second way.
 
 **Windows of their own.**
 
-- **Each one is made in `crates/app/src/pages.rs`** and is a kind of `crates/main/pop-out`. That gives it its saved place, the changes it follows and its end.
+- **Each one is made in `crates/app/src/window/pages.rs`** and is a kind of `crates/main/pop-out`. That gives it its saved place, the changes it follows and its end.
 - What ends a task or a project closes its windows too, and the end of the app closes all.
 
 **A click outside closes a task's window** (`crates/renderer/window-manager/src/bridge/use_click_outside_to_close.rs`).
