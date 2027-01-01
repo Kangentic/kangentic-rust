@@ -21,6 +21,8 @@ mod app;
 mod app_rail;
 mod archived_context_menu;
 mod archived_lazy_load;
+mod artifact_viewer_page_rust_only;
+mod artifacts_designer_rust_only;
 mod artifacts_image_message_outcomes;
 mod artifacts_pop_out_saved_view;
 mod artifacts_view;
@@ -426,6 +428,14 @@ pub const FILES: &[(&str, &File)] = &[
     (
         "artifacts_image_message_outcomes",
         &artifacts_image_message_outcomes::FILE,
+    ),
+    (
+        "artifact_viewer_page_rust_only",
+        &artifact_viewer_page_rust_only::FILE,
+    ),
+    (
+        "artifacts_designer_rust_only",
+        &artifacts_designer_rust_only::FILE,
     ),
     (
         "artifacts_pop_out_saved_view",

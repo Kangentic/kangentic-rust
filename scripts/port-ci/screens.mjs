@@ -11,9 +11,6 @@ import { countDeclaredTests, planShards, weighSpecs } from '../ui-shard-plan.mjs
 
 const SECONDS = path.join('scripts', 'port-ci', 'seconds.json');
 
-/** Plays the page for canvases, which is another page than that of all other files. */
-export const CANVAS_FILE = 'ui/artifact-viewer-page.spec.ts';
-
 /** Every screen file with a case to play, as port-spec.mjs names it. */
 export function screenSpecs(root) {
   const leftOut = readLeftOut(root);

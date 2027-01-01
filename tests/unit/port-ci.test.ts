@@ -15,7 +15,7 @@ import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { installPackages, keepPackages } from '../../scripts/port-ci/packages.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
-import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, proofShards, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
+import { isLeftOutCaseByCase, programShards, programSpecs, proofShards, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, callsBrowser, chooseFiles, holdsInContainer, isInContainer, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
@@ -24,7 +24,7 @@ import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFi
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, programArguments, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
-import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
+import { CANVAS_SPECS, allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { ARTIFACT, LIST } from '../../scripts/port-spec/proof.mjs';
 import { readWorkflow } from './helpers/read-workflow';
 
@@ -1265,7 +1265,7 @@ describe('the parts of the screen tests', () => {
     const files = screenShards(ROOT, total).flatMap((shard: { files: string[] }) => shard.files);
     expect(files.length).toBeGreaterThan(10);
     expect([...files].sort()).toEqual([...screenSpecs(ROOT)].sort());
-    expect(files).toContain(CANVAS_FILE);
+    expect(files).toEqual(expect.arrayContaining(CANVAS_SPECS));
   });
 
   it('find the page for canvases and the tests in Rust where their own jobs build them', () => {

@@ -302,7 +302,8 @@ could end your own agents and servers. The one exception is
 
 Both are played in a browser. The screen tests show the page with a stand-in core, `mock-electron-api.js`, so nothing
 starts. They are Rust, in `crates/port-tools/screen-tests/`. One is still TypeScript, `artifact-viewer-page.spec.ts` in
-`tests/app/screens/`, because it opens the page of the canvas and not that of the app.
+`tests/app/screens/`, because it opens the page of the canvas and not that of the app. What only the Rust app's canvas does is in
+`artifact_viewer_page_rust_only.rs`, which opens that page too. `CANVAS_SPECS` in `scripts/port-spec/files.mjs` names the files it is built for.
 
 The end to end tests have the real core with its terminals, worktrees and restarts, and mock agents. They are Rust too, in `tests/end_to_end/` of the same
 crate. What is left in `tests/app/end-to-end/` plays on 0.74.0 alone. No new file goes there.
@@ -460,7 +461,8 @@ command to extract or check them. `crates/shared/i18n/src/lib.rs` has every form
 
 The texts of 0.74.0 stay as they are. A reworded one is a new one: add it and leave the old entry, which then nobody asks for. A new one goes into the same file of every language, with `#, fuzzy` above a translation that
 nobody has reviewed. Then play `node crates/shared/i18n/fixtures/record-electron.mjs --newer`. It writes down what Lingui answers for
-the new texts, and the tests of `kangentic-i18n` fail without it.
+the new texts, and the tests of `kangentic-i18n` fail without it. The same goes for a text that 0.74.0 left untranslated and that gets
+its translation here.
 
 ## Disk
 

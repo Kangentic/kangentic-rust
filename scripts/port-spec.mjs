@@ -34,7 +34,7 @@ import { takeLibraries } from './port-libraries.mjs';
 import { buildOriginalPage, buildPortPage } from './port-spec/build-page.mjs';
 import { CAUSES, causeOf, drawnIds, withSetupErrors } from './port-spec/causes.mjs';
 import { mayRunHere, mayStartAgents } from './port-spec/end-to-end.mjs';
-import { allSpecs, changedSpecs, fileOf, isRustOnly, leftOutEntry, readGroups, readLeftOut, rustCases, specsNamed } from './port-spec/files.mjs';
+import { CANVAS_SPECS, allSpecs, changedSpecs, fileOf, isRustOnly, leftOutEntry, readGroups, readLeftOut, rustCases, specsNamed } from './port-spec/files.mjs';
 import { buildKey, listCases, openResults, runKey, takeTurn } from './port-spec/results.mjs';
 import { isRust, playRust, rustProgram } from './port-spec/rust-screens.mjs';
 import { startServer } from './port-spec/serve.mjs';
@@ -249,12 +249,9 @@ export function pageFor(isOriginal, withTools = false) {
   return isOriginal ? buildOriginalPage(ROOT) : buildPortPage(ROOT, cargoMetadata().target_directory);
 }
 
-/** This file plays the page that shows an agent's canvases, which is a program of its own and no part of the app's page. */
-export const VIEWER_SPEC = 'ui/artifact-viewer-page.spec.ts';
-
-/** Builds the port's page for canvases, and gives back what tells the spec where it lies. */
+/** Builds the port's page for canvases, and gives back what tells its files where it lies. */
 function viewerFor(files, isOriginal) {
-  if (isOriginal || !files.includes(VIEWER_SPEC)) return {};
+  if (isOriginal || !files.some((file) => CANVAS_SPECS.includes(file))) return {};
   // Another computer can have built it.
   if (process.env.PORT_SPEC_VIEWER) return { PORT_SPEC_VIEWER: process.env.PORT_SPEC_VIEWER };
   const folder = path.join(ROOT, 'dist', 'port-spec', 'viewer');
@@ -270,10 +267,10 @@ export function resultsFolder({ original, webkit }) {
   return `${original ? 'original' : 'port'}${webkit ? '-webkit' : ''}`;
 }
 
-/** The files of the screens that this build has not played. The key does not know the page for canvases, so its file always plays. */
+/** The files of the screens that this build has not played. The key does not know the page for canvases, so its files always play. */
 export function screensLeft(screens, { wishes, isPlayed }) {
   if (wishes.again || wishes.whole) return screens;
-  return screens.filter((spec) => !isPlayed(spec) || (spec === VIEWER_SPEC && !wishes.original));
+  return screens.filter((spec) => !isPlayed(spec) || (CANVAS_SPECS.includes(spec) && !wishes.original));
 }
 
 /** Builds what the files need and plays the ones this build has not played. */
