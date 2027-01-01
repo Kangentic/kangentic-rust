@@ -6,8 +6,8 @@ use std::sync::Arc;
 use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_kimi::KimiAdapter;
 use kangentic_pty_host::core::agent::TerminalAgent;
-use kangentic_pty_sessions::agent::StoreQuery;
-use kangentic_shared_types::SessionIdStoreEvidence;
+use kangentic_pty_sessions::agent::{LoginQuery, StoreQuery};
+use kangentic_shared_types::{SessionIdLoginEvidence, SessionIdStoreEvidence};
 
 use super::{reading_of_session, session_id_search};
 use crate::folder_scan::scan_with;
@@ -17,6 +17,7 @@ use crate::terminal::Reader;
 pub(crate) fn runtime(adapter: &Arc<KimiAdapter>) -> Runtime {
     let (scans, parses) = (Arc::clone(adapter), Arc::clone(adapter));
     let (stores, locates) = (Arc::clone(adapter.home()), Arc::clone(adapter.home()));
+    let logins = Arc::clone(adapter.home());
     Runtime {
         session_id: Some(SessionId {
             from_output: Some(KimiAdapter::session_id_from_output),
@@ -30,6 +31,12 @@ pub(crate) fn runtime(adapter: &Arc<KimiAdapter>) -> Runtime {
                 move |query: StoreQuery| {
                     let (target, since) = (query.cli_target.as_ref(), whole_ms(query.spawned_at));
                     stores.store_evidence(&query.cwd, target, since, &query.claimed_session_ids)
+                },
+            )),
+            login_evidence: Some(look(
+                SessionIdLoginEvidence::Unknown,
+                move |query: LoginQuery| {
+                    logins.login_evidence(query.cli_path.as_deref(), query.cli_target.as_ref())
                 },
             )),
             ..SessionId::default()

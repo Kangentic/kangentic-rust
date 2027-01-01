@@ -6,6 +6,7 @@ mod capability_discovery;
 mod command_builder;
 mod config_toml;
 mod home;
+mod login_evidence;
 mod mcp_config;
 mod session_history;
 mod session_index;
