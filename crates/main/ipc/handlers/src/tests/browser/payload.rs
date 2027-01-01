@@ -3,12 +3,12 @@
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 
-use super::cases;
 use crate::browser::browser_payload::{
     AnnotationsPayloadPaths, build_annotations_payload, build_prompt_payload, describe_drawing,
     format_ancestors, format_styles, is_cross_drive_path, is_meaningful_style, is_trivial_wrapper,
     is_valid_session_id, png_width, read_capture_input, valid_annotation_inputs,
 };
+use crate::tests::cases;
 
 #[test]
 fn a_page_with_annotations_reads_the_same() {

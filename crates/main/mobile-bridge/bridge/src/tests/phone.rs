@@ -1,5 +1,7 @@
 //! What a phone asks for and gets, through the steps of `fixtures/record/phone.ts`.
 
+pub(super) mod sessions;
+
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;

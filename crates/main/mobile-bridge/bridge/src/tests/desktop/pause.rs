@@ -16,7 +16,7 @@ use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesIn
 use kangentic_quiet_sessions::{QuietSessions, play};
 use kangentic_shared_types::{Session, StoredCliTarget, SuspendedBy, Task};
 
-use super::desktop_boards::desk;
+use super::boards::desk;
 use crate::app::PhoneBoards as _;
 use crate::desktop_actions::pause_for_phone;
 use crate::phone_tasks::PauseOutcome;

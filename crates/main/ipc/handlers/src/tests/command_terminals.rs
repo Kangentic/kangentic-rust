@@ -1,6 +1,7 @@
 //! `fixtures/record/command-terminals.ts`
 
 mod ready;
+pub(super) mod terminal_world;
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
@@ -41,11 +42,11 @@ use super::ask::{One, Said, ask, named};
 use super::bench::{Answer, Bench, Values, replay};
 use super::board::quiet_when_nothing;
 use super::cases;
-use super::fake_disk::FakeDisk;
-use super::terminal_world::{
+use super::command_terminals::terminal_world::{
     DiskWork, Events, FakeAgents, FakeGit, FakeHosts, FakeSessions, FakeSettings, HistoryApp,
     NoPrograms, NoReports, asks_disk, is_slash_command, with,
 };
+use super::fake_disk::FakeDisk;
 use super::world::{FakeApp, World};
 use crate::accounts::AgentMove;
 use crate::app::{Background as _, Failure, Sessions};

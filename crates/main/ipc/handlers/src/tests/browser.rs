@@ -1,5 +1,7 @@
 //! `fixtures/record/browser.ts`
 
+pub(super) mod payload;
+
 use std::error::Error;
 use std::io;
 use std::path::Path;

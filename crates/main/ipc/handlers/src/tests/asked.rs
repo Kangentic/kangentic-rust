@@ -1,6 +1,13 @@
 //! Sends a message through what `register_all` connected to it, and waits for what it answers. The fakes behind the
 //! message write what they were asked into the bench, so that one list holds what happened, in order.
 
+pub(super) mod boards;
+pub(super) mod failures;
+pub(super) mod git;
+pub(super) mod phones;
+pub(super) mod system;
+pub(super) mod windows;
+
 use std::rc::Rc;
 
 use serde_json::{Value, json};

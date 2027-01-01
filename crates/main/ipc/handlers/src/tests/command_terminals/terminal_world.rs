@@ -69,8 +69,6 @@ use serde_json::{Map, Value, json};
 use tokio::runtime::Runtime;
 use tokio_util::sync::CancellationToken;
 
-use super::bench::Bench;
-use super::world::FakeApp;
 use crate::app::{Background, Failure, SessionPathContext, Sessions};
 use crate::command_terminals::{
     CliSearch, CommandTerminalSessions, CommandTerminals, LinkListener, LostTerminalReaps,
@@ -78,6 +76,8 @@ use crate::command_terminals::{
     TerminalClis,
 };
 use crate::register_all::messages::caught;
+use crate::tests::bench::Bench;
+use crate::tests::world::FakeApp;
 
 type Later<Done> = LocalBoxFuture<'static, Result<Done, Failure>>;
 
@@ -119,23 +119,23 @@ type Opened = dyn Fn(AgentSessionReport<'_>);
 
 /// What the sessions tell the app.
 #[derive(Default)]
-pub(super) struct Events {
+pub(in crate::tests) struct Events {
     removed: Rc<Listeners<Removed>>,
     conversations: Rc<Listeners<Opened>>,
     links: Rc<Listeners<LinkListener>>,
 }
 
 impl Events {
-    pub(super) fn link(&self, host_id: &str, state: RemoteLinkState) {
+    pub(in crate::tests) fn link(&self, host_id: &str, state: RemoteLinkState) {
         self.links.each(|listener| listener(host_id, state));
     }
 
-    pub(super) fn removed(&self, session: &Session) {
+    pub(in crate::tests) fn removed(&self, session: &Session) {
         self.removed
             .each(|listener| listener(&session.id, Some(session)));
     }
 
-    pub(super) fn conversation(&self, report: AgentSessionReport<'_>) {
+    pub(in crate::tests) fn conversation(&self, report: AgentSessionReport<'_>) {
         self.conversations.each(|listener| listener(report));
     }
 }
@@ -187,7 +187,7 @@ struct FakeAgent {
     fake: Rc<FakeApp>,
 }
 
-pub(super) fn place_name(place: Option<&CliPlace>) -> Value {
+pub(in crate::tests) fn place_name(place: Option<&CliPlace>) -> Value {
     match place {
         None => Value::Null,
         Some(CliPlace::Wsl(place)) => json!(["wsl", place.distro]),
@@ -497,7 +497,7 @@ impl TerminalAgent for FakeAgent {
 }
 
 /// The app's agents. An agent asks the app itself, so it holds it.
-pub(super) struct FakeAgents(pub(super) Rc<FakeApp>);
+pub(in crate::tests) struct FakeAgents(pub(in crate::tests) Rc<FakeApp>);
 
 impl FakeAgents {
     fn agent(&self, name: &str) -> Option<Rc<FakeAgent>> {
@@ -526,17 +526,17 @@ impl Agents for FakeAgents {
 }
 
 /// The sessions of the app. Their list is an answer of the app, which a start and an end change.
-pub(super) struct FakeSessions {
-    pub(super) fake: Rc<FakeApp>,
-    pub(super) events: Rc<Events>,
+pub(in crate::tests) struct FakeSessions {
+    pub(in crate::tests) fake: Rc<FakeApp>,
+    pub(in crate::tests) events: Rc<Events>,
     /// The shell that waits.
-    pub(super) ready_shell: Rc<RefCell<Option<SpawnRequest>>>,
+    pub(in crate::tests) ready_shell: Rc<RefCell<Option<SpawnRequest>>>,
     /// The sessions of the starts that are on their way to a shell.
-    pub(super) claimed_shells: Rc<RefCell<Vec<String>>>,
+    pub(in crate::tests) claimed_shells: Rc<RefCell<Vec<String>>>,
 }
 
 impl FakeSessions {
-    pub(super) fn drop_session(&self, session_id: &str) {
+    pub(in crate::tests) fn drop_session(&self, session_id: &str) {
         let left = Sessions::list(&*self.fake).into_iter();
         let left: Vec<_> = left.filter(|session| session.id != session_id).collect();
         self.fake.now_answers("sessions", json!(left));
@@ -787,7 +787,7 @@ impl CommandTerminalSessions for FakeSessions {
     }
 }
 
-pub(super) fn with(session: &Session, changes: Value) -> Session {
+pub(in crate::tests) fn with(session: &Session, changes: Value) -> Session {
     let mut session = json!(session);
     let Value::Object(changes) = changes else {
         unreachable!()
@@ -896,9 +896,9 @@ impl LostTerminalReaps for FakeApp {
 }
 
 /// The history asks the terminals themselves to claim what a restart brings back.
-pub(super) struct HistoryApp {
-    pub(super) fake: Rc<FakeApp>,
-    pub(super) terminals: OnceCell<Weak<CommandTerminals>>,
+pub(in crate::tests) struct HistoryApp {
+    pub(in crate::tests) fake: Rc<FakeApp>,
+    pub(in crate::tests) terminals: OnceCell<Weak<CommandTerminals>>,
 }
 
 impl TerminalHistoryApp for HistoryApp {
@@ -1067,7 +1067,7 @@ impl PulledFiles for FakePulled {
     }
 }
 
-pub(super) struct FakeHosts(pub(super) Rc<FakeApp>);
+pub(in crate::tests) struct FakeHosts(pub(in crate::tests) Rc<FakeApp>);
 
 impl StartHosts for FakeHosts {
     fn find_cli<'a>(
@@ -1184,7 +1184,7 @@ struct Login {
     env: Environment,
 }
 
-pub(super) struct FakeSettings(pub(super) Rc<FakeApp>);
+pub(in crate::tests) struct FakeSettings(pub(in crate::tests) Rc<FakeApp>);
 
 impl FakeSettings {
     /// The app's own settings with the recording's changes, section by section.
@@ -1280,7 +1280,7 @@ impl StartCheckout for FakeCheckout {
     }
 }
 
-pub(super) struct FakeGit(pub(super) Rc<FakeApp>);
+pub(in crate::tests) struct FakeGit(pub(in crate::tests) Rc<FakeApp>);
 
 impl StartGit for FakeGit {
     fn at(&self, directory: &str) -> Later<Rc<dyn StartCheckout>> {
@@ -1350,7 +1350,7 @@ impl LaunchReports for FakeApp {
     }
 }
 
-pub(super) struct NoReports;
+pub(in crate::tests) struct NoReports;
 
 impl ErrorReports for NoReports {
     fn report_handled_error(&self, error: &Caught, _: ReportDetails) -> bool {
@@ -1362,7 +1362,7 @@ impl ErrorReports for NoReports {
     }
 }
 
-pub(super) struct NoPrograms;
+pub(in crate::tests) struct NoPrograms;
 
 impl Processes for NoPrograms {
     fn spawn(&self, command: &str, _: &[String], _: &SpawnOptions) -> Child {
@@ -1374,7 +1374,7 @@ impl Processes for NoPrograms {
     }
 }
 
-pub(super) fn is_slash_command(message: &str) -> bool {
+pub(in crate::tests) fn is_slash_command(message: &str) -> bool {
     let name = message.trim_start().strip_prefix('/').unwrap_or_default();
     let is_in_name = |letter: char| letter.is_ascii_alphanumeric() || "_:.-".contains(letter);
     let after = name.trim_start_matches(is_in_name);
@@ -1383,7 +1383,7 @@ pub(super) fn is_slash_command(message: &str) -> bool {
 }
 
 /// Work that asks the disk in the middle, which has to be done by the end of a step.
-pub(super) fn asks_disk<Done: 'static>(
+pub(in crate::tests) fn asks_disk<Done: 'static>(
     runtime: &Rc<Runtime>,
     mut work: LocalBoxFuture<'static, Done>,
 ) -> LocalBoxFuture<'static, Done> {
@@ -1404,9 +1404,9 @@ pub(super) fn asks_disk<Done: 'static>(
     }))
 }
 
-pub(super) struct DiskWork {
-    pub(super) bench: Rc<Bench>,
-    pub(super) runtime: Rc<Runtime>,
+pub(in crate::tests) struct DiskWork {
+    pub(in crate::tests) bench: Rc<Bench>,
+    pub(in crate::tests) runtime: Rc<Runtime>,
 }
 
 impl Background for DiskWork {

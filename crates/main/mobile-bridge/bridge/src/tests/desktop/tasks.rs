@@ -18,7 +18,7 @@ use kangentic_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{GitPendingChangesResult, Number, PRChecks, PrChecksSendResult};
 
-use super::desktop_boards::desk;
+use super::boards::desk;
 use crate::app::{ChecksFailure, PhoneBoards as _};
 use crate::desktop::{TaskChecks, list_checks_for_phone, phone_move_check, send_checks_for_phone};
 use crate::desktop_actions::{

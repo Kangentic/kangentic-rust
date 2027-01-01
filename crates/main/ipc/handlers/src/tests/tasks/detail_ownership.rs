@@ -8,8 +8,8 @@ use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::bench::{Answer, Bench, Values, replay};
 use crate::tasks::task_detail_ownership::{DetailPages, PageEvent, TaskDetails};
+use crate::tests::bench::{Answer, Bench, Values, replay};
 
 #[derive(Clone, Deserialize)]
 struct Page {

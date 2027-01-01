@@ -11,10 +11,10 @@ use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_helpers::files::open_path::{PathOpener, SystemShell};
 use serde_json::{Value, json};
 
-use super::bench::Bench;
-use super::fake_disk::FakeDisk;
-use super::world::{FakeApp, World};
 use crate::attachment_open::{AttachmentPlace, OpenableAttachment, open_attachment_file};
+use crate::tests::bench::Bench;
+use crate::tests::fake_disk::FakeDisk;
+use crate::tests::world::{FakeApp, World};
 
 impl SystemShell for FakeApp {
     fn open_path(&self, path: &str) -> LocalBoxFuture<'static, Result<String, Failure>> {

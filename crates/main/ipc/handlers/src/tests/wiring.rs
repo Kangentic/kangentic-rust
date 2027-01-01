@@ -43,7 +43,7 @@ use tokio::sync::oneshot;
 
 use super::ask::{One, ask};
 use super::bench::{Answer, Bench, Values, replay};
-use super::terminal_world::{FakeAgents, FakeSettings, place_name};
+use super::command_terminals::terminal_world::{FakeAgents, FakeSettings, place_name};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, OpenProject, Windows};
 use crate::notifications::desktop_notifier::NoticeApp;

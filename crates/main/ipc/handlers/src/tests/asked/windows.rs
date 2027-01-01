@@ -8,10 +8,10 @@ use kangentic_pop_out::Rect;
 use kangentic_shared_types::{PopOutAdoption, PopOutDescriptor, PopOutKind, Session};
 use serde_json::{Value, json};
 
-use super::asked::{PAGE, app, told};
-use super::bench::Bench;
+use super::{PAGE, app, told};
 use crate::app::Failure;
 use crate::register_all::messages;
+use crate::tests::bench::Bench;
 
 /// Writes down what it is asked. No window is open.
 struct Windows(Rc<Bench>);
@@ -139,7 +139,7 @@ async fn each_message_about_a_window_of_its_own_reaches_the_windows_with_what_th
             open: fake.clone(),
             sessions: fake,
         });
-        let register = |to: &mut super::ask::One| messages::pop_outs(to, &part);
+        let register = |to: &mut crate::tests::ask::One| messages::pop_outs(to, &part);
         assert_eq!(told(register, name, params).await, Ok(answers), "{name}");
         assert_eq!(Value::Array(bench.events()), done, "{name}");
     }

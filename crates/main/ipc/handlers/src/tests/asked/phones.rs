@@ -14,10 +14,10 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
-use super::asked::{app, told};
-use super::bench::Bench;
+use super::{app, told};
 use crate::app::Failure;
 use crate::register_all::messages;
+use crate::tests::bench::Bench;
 
 /// Writes down what it is asked. What answers with something fails with its own name.
 struct Service(Rc<Bench>);
@@ -179,7 +179,7 @@ async fn a_relay_is_tried_at_the_address_that_was_typed() {
     let bench = Bench::new();
     let part = phones(&bench);
     let params = json!({ "relayUrl": "wss://relay.example.com" });
-    let register = |to: &mut super::ask::One| messages::phone_settings(to, &part);
+    let register = |to: &mut crate::tests::ask::One| messages::phone_settings(to, &part);
     let answer = told(register, "mobile:testRelay", params).await.unwrap();
     assert_eq!(answer["reachable"], false);
     let asked = json!(["get", "https://relay.example.com/healthz"]);

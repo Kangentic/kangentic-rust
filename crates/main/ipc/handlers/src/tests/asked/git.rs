@@ -13,9 +13,9 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
-use super::asked::{app, told};
-use super::bench::Bench;
+use super::{app, told};
 use crate::register_all::messages;
+use crate::tests::bench::Bench;
 
 /// Writes down what it is asked. Each action fails with its own name, which shows whose answer came back.
 struct Actions(Rc<Bench>);

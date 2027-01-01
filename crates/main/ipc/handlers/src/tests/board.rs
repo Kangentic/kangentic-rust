@@ -1,5 +1,8 @@
 //! `fixtures/record/board.ts`
 
+pub(super) mod backlog;
+pub(super) mod files;
+
 use std::future::ready;
 use std::rc::Rc;
 use std::sync::Arc;
