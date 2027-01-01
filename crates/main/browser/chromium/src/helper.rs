@@ -331,6 +331,9 @@ fn settings(data_dir: &Path, is_sandboxed: bool) -> Settings {
         remote_debugging_port: debugging_port().unwrap_or_default(),
         no_sandbox: i32::from(!is_sandboxed),
         root_cache_path: path_text(data_dir),
+        // The first profile, which the app's own page has. Without this it would keep nothing. Chromium names its folder itself.
+        cache_path: path_text(data_dir),
+        cookieable_schemes_exclude_defaults: 1,
         log_severity: LogSeverity::DISABLE,
         // White, as every browser draws a page that sets no color.
         background_color: 0xFFFF_FFFF,

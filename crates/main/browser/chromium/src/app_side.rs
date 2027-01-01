@@ -1,5 +1,7 @@
 //! The app's side of the panes. Nothing in here links Chromium.
 
+#[cfg(windows)]
+mod ahead;
 mod deleted;
 mod desk;
 mod devtools;

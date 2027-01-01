@@ -4,10 +4,10 @@
 use std::time::Duration;
 
 use kangentic_browser_pane::Rect;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BITMAP, COLORONCOLOR, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject,
-    GetDC, GetObjectW, GetPixel, HBITMAP, HDC, HGDIOBJ, ReleaseDC, SRCCOPY, SelectObject,
+    GetDC, GetObjectW, GetPixel, HBITMAP, HDC, HGDIOBJ, ReleaseDC, SRCCOPY, SelectObject, SetPixel,
     SetStretchBltMode, StretchBlt, UpdateWindow,
 };
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
@@ -45,6 +45,35 @@ pub(super) fn keep(host: HWND) {
     if let Some(bitmap) = taken(host, area) {
         lay(host, area, bitmap);
     }
+}
+
+/// Puts one color in front of a page that has not drawn yet. It is a picture of one pixel, which fills the page.
+pub(super) fn cover(host: HWND, [red, green, blue]: [u8; 3]) {
+    let_go(host, Duration::ZERO);
+    let mut area = RECT::default();
+    // SAFETY: the call only reads, `host` is a window of this thread, and `area` outlives the call.
+    if unsafe { GetClientRect(host, &raw mut area) }.is_err() {
+        return;
+    }
+    // SAFETY: every handle is made here and given back here, but for the bitmap, which goes with the window that shows it.
+    let bitmap = unsafe {
+        let screen = GetDC(None);
+        let context = CreateCompatibleDC(Some(screen));
+        let bitmap = CreateCompatibleBitmap(screen, 1, 1);
+        let before = SelectObject(context, bitmap.into());
+        SetPixel(
+            context,
+            0,
+            0,
+            COLORREF(u32::from_le_bytes([red, green, blue, 0])),
+        );
+        SelectObject(context, before);
+        // The answer says only that the handle was good.
+        let _ = DeleteDC(context);
+        ReleaseDC(None, screen);
+        bitmap
+    };
+    lay(host, area, bitmap);
 }
 
 /// What the window shows, also behind others.
@@ -206,8 +235,6 @@ fn show(window: HWND, to: HDC, bitmap: HGDIOBJ) {
 
 #[cfg(test)]
 mod tests {
-    use windows::Win32::Foundation::COLORREF;
-    use windows::Win32::Graphics::Gdi::SetPixel;
     use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, GWL_STYLE, GetMessageW, MSG, SendMessageW, WS_MINIMIZE,
@@ -305,6 +332,33 @@ mod tests {
             let bytes = GetObjectW(given.into(), size, Some((&raw mut left).cast()));
             assert_eq!(bytes, 0, "the bitmap is still there");
         }
+    }
+
+    // runs-here: its windows are never on the screen, and go with the test
+    #[test]
+    fn a_page_that_has_not_drawn_is_covered_whole_with_its_color() {
+        let host = Win32Windows.create(None, Rect::new(0, 0, 40, 30), Box::new(|| {}));
+        let host = host.unwrap();
+        Win32Windows.cover(host, [24, 60, 200]);
+        let window = of(handle(host)).unwrap();
+        // SAFETY: every handle is made here and given back here.
+        unsafe {
+            let screen = GetDC(None);
+            let context = CreateCompatibleDC(Some(screen));
+            let shown = CreateCompatibleBitmap(screen, 40, 30);
+            let empty = SelectObject(context, shown.into());
+            let to = Some(WPARAM(context.0 as usize));
+            SendMessageW(window, WM_ERASEBKGND, to, None);
+            let corners = [(0, 0), (39, 29)].map(|(x, y)| GetPixel(context, x, y));
+            assert_eq!(corners, [COLORREF(0x00C8_3C18); 2]);
+            SelectObject(context, empty);
+            DeleteObject(shown.into()).unwrap();
+            DeleteDC(context).unwrap();
+            ReleaseDC(None, screen);
+        }
+        Win32Windows.let_picture_go(host, Duration::ZERO);
+        assert!(of(handle(host)).is_none());
+        Win32Windows.destroy(host);
     }
 
     // runs-here: its windows are never on the screen, and go with the test

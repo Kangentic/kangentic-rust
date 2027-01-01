@@ -117,6 +117,7 @@ async function aStartThatNamesAProjectOpensItsOwn() {
   const first = app.pid;
   const core = readProcesses().find((entry) => entry.parentPid === first && / core [\da-f]+-/.test(commandLineOf(entry.pid)));
   assert.ok(core, 'the window has a core');
+  await app.page.evaluate(() => localStorage.setItem('drive-starts', 'kept'));
   await app.close();
   app = null;
   const waiting = await until('a window that waits', () => findWaitingWindow({ kind: 'port', executable: program }, core), 30_000);
@@ -127,6 +128,8 @@ async function aStartThatNamesAProjectOpensItsOwn() {
   app = await openWindow({ program, env, args: [LIKE_A_PERSON, `--cwd=${path.join(home, 'no project')}`] });
   assert.notEqual(app.pid, waiting.root.pid);
   await until('the window that waited to end', () => identify(waiting.root.pid)?.startedAt !== waiting.root.startedAt);
+  assert.equal(await app.page.evaluate(() => localStorage.getItem('drive-starts')), 'kept');
+  say('another browser has what the page kept by itself');
   await app.close();
   app = null;
   say('a start that names a project opened its own window, and the one that waited ended');

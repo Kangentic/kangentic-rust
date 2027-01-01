@@ -46,6 +46,7 @@ enum Window {
     TakesInput(Host, bool),
     Tinted(Host, [u8; 3]),
     KeepsPicture(Host),
+    Covered(Host, [u8; 3]),
     LetsPictureGo(Host, Duration),
 }
 
@@ -106,6 +107,9 @@ impl HostWindows for FakeWindows {
     }
     fn keep_picture(&self, host: Host) {
         self.note(Window::KeepsPicture(host));
+    }
+    fn cover(&self, host: Host, color: [u8; 3]) {
+        self.note(Window::Covered(host, color));
     }
     fn let_picture_go(&self, host: Host, after: Duration) {
         self.note(Window::LetsPictureGo(host, after));
@@ -1251,6 +1255,54 @@ impl OwnPageClient for Own {
 }
 
 #[tokio::test]
+async fn a_page_of_the_app_is_behind_its_color_until_it_has_drawn_itself() {
+    let rig = rig();
+    let own = OwnPage {
+        background: Some([24, 24, 27]),
+        ..Own::that_hears_nothing(None)
+    };
+    let (_shown, helper, page) = own_opened(&rig, own).await;
+    let host = Host(page.window);
+    // It is there before the window shows.
+    assert_eq!(next(&rig.windows), Window::Covered(host, [24, 24, 27]));
+    let late = Window::LetsPictureGo(host, LONGEST_COVER);
+    assert_eq!(
+        next(&rig.windows),
+        late,
+        "one that never speaks is seen too"
+    );
+    assert_eq!(next(&rig.windows), Window::Shown(host, true));
+
+    let calls = || {
+        let called = ToApp::Called { pane: page.pane };
+        (helper.said)(Said::Message(called, b"begins".to_vec()));
+    };
+    let answers = |what: &str| {
+        let answer = format!(r#"{{"id":{FIRST_FRAME},{what}}}"#);
+        let message = ToApp::DevTools { pane: page.pane };
+        (helper.said)(Said::Message(message, answer.into_bytes()));
+    };
+    calls();
+    let (message, body) = next(&helper.heard);
+    assert_eq!(message, ToHelper::DevTools { pane: page.pane });
+    let command: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(command["id"], FIRST_FRAME);
+    assert_eq!(command["params"], second_frame());
+    assert!(matches!(helper.hear(), ToHelper::Say { .. }));
+    rig.is_quiet().await;
+    assert!(rig.windows.try_recv().is_err(), "it has not drawn yet");
+    answers(r#""result":{}"#);
+    let at_once = Window::LetsPictureGo(host, Duration::ZERO);
+    assert_eq!(next(&rig.windows), at_once);
+
+    // Only the first word asks.
+    calls();
+    assert!(matches!(helper.hear(), ToHelper::Say { .. }));
+    rig.is_quiet().await;
+    assert!(helper.heard.try_recv().is_err());
+}
+
+#[tokio::test]
 async fn a_page_of_the_app_is_closed_once_chromium_is_out_of_its_window() {
     // By a word of Chromium, or by its end.
     for has_ended in [false, true] {
@@ -1501,6 +1553,8 @@ async fn the_app_s_own_page_gets_files_and_answers_and_no_pane_does() {
         word,
         is_text: true,
     };
+    // Its first word also asks when it has drawn.
+    assert_eq!(helper.hear(), ToHelper::DevTools { pane: page.pane });
     assert_eq!(next(&helper.heard), (said, b"heard one".to_vec()));
     assert_eq!(next(&drags), [PathBuf::from("/a/b.txt")]);
     rig.is_quiet().await;

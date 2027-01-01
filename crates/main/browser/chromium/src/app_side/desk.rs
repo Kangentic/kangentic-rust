@@ -109,6 +109,13 @@ enum Client {
 /// How long the last picture of a page that rested stays, when the page does not say that it has drawn.
 const LONGEST_FIRST_FRAME: Duration = Duration::from_millis(500);
 
+/// How long a page that has not drawn yet stays behind its color, when it never says that it has. One that cannot be loaded says
+/// nothing, and a slow computer needs seconds for its first start.
+const LONGEST_COVER: Duration = Duration::from_secs(5);
+
+/// The number of the command that is answered once the app's own page has drawn for the first time. A pane counts its own from 1.
+const FIRST_FRAME: u64 = i32::MAX as u64;
+
 /// Answers when the page has drawn once and begins its next frame.
 fn second_frame() -> Value {
     json!({
@@ -134,6 +141,8 @@ struct LivePane {
     downloads: Vec<PathBuf>,
     /// The number of the command that is answered once the page has drawn after a rest.
     has_drawn: Option<u64>,
+    /// What covers the app's own page until it has drawn. None once the page has spoken.
+    cover: Option<[u8; 3]>,
     /// Who hears that the pane is there, and whether it is shown then.
     opening: Option<(ReplyTo<Arc<dyn Pane>>, bool)>,
     /// The pane whose page opened this one, while the app has not taken it.
@@ -637,10 +646,12 @@ impl Desk {
             Err(error) => return making.to.send(Err(error)),
         };
         let place = making.setup.place;
+        let mut cover = None;
         let (url, own, client) = match making.first {
             First::Nothing => (None, None, None),
             First::Link(url) => (Some(url), None, None),
             First::Own(page) => {
+                cover = page.background;
                 let own = NewOwnPage {
                     bridge: page.bridge,
                     background: page.background,
@@ -663,6 +674,7 @@ impl Desk {
         let live = LivePane {
             opening: Some((making.to, place.is_shown)),
             own: client,
+            cover,
             ..LivePane::new(
                 making.profile,
                 Client::App(making.setup.client),
@@ -713,9 +725,13 @@ impl Desk {
         let (Some((to, is_shown)), Some(line)) = (live.opening.take(), line) else {
             return;
         };
-        let (host, state) = (live.host, Arc::clone(&live.state));
+        let (host, state, cover) = (live.host, Arc::clone(&live.state), live.cover);
         self.on_window(move |windows| {
             let raised = windows.raise(host);
+            if let Some(color) = cover {
+                windows.cover(host, color);
+                windows.let_picture_go(host, LONGEST_COVER);
+            }
             windows.show(host, is_shown);
             let handle: Arc<dyn Pane> = Arc::new(ChromiumPane::new(pane, line, state));
             to.send(raised.map(|()| handle));
@@ -1118,9 +1134,21 @@ impl Desk {
         if !self.is_running(generation) {
             return;
         }
-        let own = self.panes.get(&pane).and_then(|live| live.own.clone());
+        let Some(live) = self.panes.get_mut(&pane) else {
+            return;
+        };
+        let own = live.own.clone();
+        // Its first word says that the page itself is there, and no longer the empty one before it.
+        let is_first = live.cover.take().is_some();
+        if is_first {
+            live.has_drawn = Some(FIRST_FRAME);
+        }
         if let (Some(own), Ok(text)) = (own, std::str::from_utf8(body)) {
             own.called(text, &self.speaker(pane));
+        }
+        if is_first {
+            let command = devtools::command(FIRST_FRAME, None, "Runtime.evaluate", &second_frame());
+            self.tell_helper_with(&ToHelper::DevTools { pane }, &command);
         }
     }
 
@@ -1701,6 +1729,7 @@ impl LivePane {
             subscriptions: HashMap::new(),
             downloads: Vec::new(),
             has_drawn: None,
+            cover: None,
             opening: None,
             held_by: None,
             own: None,
