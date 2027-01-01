@@ -1,8 +1,8 @@
 //! Brings Chromium's library into memory while its program starts, on Windows.
 //!
 //! The library has 280 MB, and a start after the computer was turned on finds none of it in memory. Windows then reads it in
-//! small pieces, each at the moment somebody needs it. Read as a whole it is there much sooner. What is in memory already costs
-//! next to nothing.
+//! small pieces, each at the moment somebody needs it. Read as a whole it is there much sooner. A library that was
+//! loaded before costs nothing. Right after an install the start gets longer by it, because its files are still in memory.
 
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom};
