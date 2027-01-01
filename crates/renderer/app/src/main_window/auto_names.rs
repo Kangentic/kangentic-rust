@@ -4,8 +4,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::main_window::auto_name_scheduler::{AutoNameStores, AutoNames};
 use kangentic_shared_types::Session;
-use kangentic_ui_hooks::auto_name_scheduler::{AutoNameStores, AutoNames};
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 
 use crate::app_window::AppStores;

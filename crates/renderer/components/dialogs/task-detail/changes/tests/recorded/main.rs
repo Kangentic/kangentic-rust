@@ -1,6 +1,7 @@
 //! What the crate answers, against recordings of the original.
 
 mod comment_field;
+mod diff_clipboard;
 #[expect(
     clippy::unwrap_used,
     reason = "an element that is not there fails its test"

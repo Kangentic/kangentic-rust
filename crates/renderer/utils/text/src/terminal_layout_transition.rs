@@ -290,7 +290,8 @@ impl Settling {
 }
 
 /// A number of milliseconds as the trace writes it.
-pub(crate) fn whole(ms: f64) -> Value {
+#[must_use]
+pub fn whole(ms: f64) -> Value {
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a time in one run of the app"

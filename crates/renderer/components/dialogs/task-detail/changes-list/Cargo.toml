@@ -27,6 +27,7 @@ sources = [
     "src/renderer/components/dictation/DictationSurface.tsx",
     "src/renderer/components/dictation/LiveDictationChip.tsx",
     "src/renderer/components/dictation/WindowDictation.tsx",
+    "src/renderer/lib/commit-graph-layout.ts",
 ]
 
 [lints]

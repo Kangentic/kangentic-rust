@@ -29,6 +29,7 @@ mod in_app;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../transcription/tests/app/outside.rs"]
 mod outside;
+mod picker_start;
 mod resume_parts;
 mod sessions;
 mod sessions_in_app;

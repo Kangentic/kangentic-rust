@@ -11,7 +11,7 @@ sources:
     title: ExternalSource, FileAttachmentRef
   - resource: crates/renderer/components/backlog/src/import_providers.rs
   - resource: crates/main/boards/adapters/
-  - resource: crates/renderer/utils/board/src/external_issue_link.rs
+  - resource: crates/renderer/components/backlog/src/issue_links/external_issue_link.rs
   - resource: scripts/check-integrations.mjs
   - resource: .github/workflows/integrations.yml
 ---
@@ -624,7 +624,7 @@ vault, and the vault is read on this computer even for a remote project.
   when it is a local file (no network host) that resolves inside a vault, sits under no dot folder,
   is a regular file, and is within `MAX_ATTACHMENT_SIZE`. Web images take `download_images`.
 - **Link.** `externalUrl` is the note's `file:` URL. The backlog's link icon opens it through
-  `open_external_issue_link` (`crates/renderer/utils/board/src/external_issue_link.rs`), which sends a local `.md`
+  `open_external_issue_link` (`crates/renderer/components/backlog/src/issue_links/external_issue_link.rs`), which sends a local `.md`
   file to the system's program for it, and any other link to the browser. A `file:` URL that
   does not decode is not a local file, so the icon opens nothing.
 

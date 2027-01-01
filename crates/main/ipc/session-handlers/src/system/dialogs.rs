@@ -5,10 +5,10 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::system::picker_start_folder::resolve_picker_start_folder;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
-use kangentic_ipc_helpers::picker_start_folder::resolve_picker_start_folder;
 use kangentic_shared_types::{SelectFileOptions, SelectFolderOptions};
 
 use crate::app::Failure;

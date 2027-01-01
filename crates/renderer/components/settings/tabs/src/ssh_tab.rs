@@ -9,7 +9,7 @@ use kangentic_shared_types::{
     SshDetectClientOptions, SshHostAddInput, SshHostConnectionState, SshHostKeyProbe,
     SshHostProgram, SshHostStatus, SshHostUpdateInput, SshSignIn,
 };
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::host_address_input::HostAddressInput;

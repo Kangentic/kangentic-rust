@@ -10,6 +10,7 @@ mod asked_git;
 mod asked_phones;
 mod asked_system;
 mod asked_windows;
+mod attachment_open;
 mod backlog;
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;

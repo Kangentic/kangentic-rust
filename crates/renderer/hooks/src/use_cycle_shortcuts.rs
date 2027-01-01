@@ -6,6 +6,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::cycle_targets::{
+    CycleDirection, CycleStepInput, CycleTarget, TerminalCycleListInput, build_terminal_cycle_list,
+    cycle_index, cycle_step, project_cycle_order,
+};
 use dioxus::core::use_hook;
 use dioxus::prelude::use_context;
 use futures_util::future::LocalBoxFuture;
@@ -18,10 +22,6 @@ use kangentic_ui_stores::projects::{OpenProjectOutcome, ProjectsState};
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores::{Store, Subscription};
 use kangentic_ui_stores_board::sessions::find_session_for_task;
-use kangentic_ui_utils_board::cycle_targets::{
-    CycleDirection, CycleStepInput, CycleTarget, TerminalCycleListInput, build_terminal_cycle_list,
-    cycle_index, cycle_step, project_cycle_order,
-};
 use kangentic_ui_utils_board::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::page::{Frames, Timers};

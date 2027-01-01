@@ -18,7 +18,6 @@ use kangentic_ui_board::card_message_trail::{
     CardMessageTrail, ExcerptLines, TRAIL_WELL_CLASS, excerpt_lines_for, trail_mode_for,
 };
 use kangentic_ui_board::card_strip::{CardDensity, CardStrip, card_strip_bleed_class};
-use kangentic_ui_board::context_menu_placement::Pointer;
 use kangentic_ui_board::context_usage_footer::ContextUsageFooter;
 use kangentic_ui_board::task_card_view::{
     BrowserAliveGlobe, BrowserHost, NoModelFooter, PendingFooter, PendingFooterState, TicketNumber,
@@ -28,6 +27,7 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::backlog::priority_badge::{PriorityBadge, PriorityBadgeVariant};
 use kangentic_ui_common::backlog::task_pills::TaskPills;
+use kangentic_ui_common::context_menu_placement::Pointer;
 use kangentic_ui_common::icon_slot::IconSlot;
 use kangentic_ui_common::marks::ActivityMarkName;
 use kangentic_ui_common::page::{WebEvent, is_within, stop, use_element_ref};

@@ -11,7 +11,7 @@ use kangentic_ui_kit::icon::{
 };
 use kangentic_ui_kit::link::use_core;
 
-use crate::asking::ask_or_report;
+use kangentic_ui_common::asking::ask_or_report;
 
 /// One way to connect.
 #[derive(Clone, PartialEq)]

@@ -3,6 +3,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use crate::main_window::event_sound_player::{OpenSound, SoundSource};
+use crate::main_window::focus_top_board_terminal::{BoardCover, top_board_terminal};
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, ready};
 use js_sys::{Array, Promise, Uint8Array};
@@ -11,8 +13,6 @@ use kangentic_shared_types::NotificationSound;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_hooks::panel_drag::PanelCursor;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_utils_board::event_sound_player::{OpenSound, SoundSource};
-use kangentic_ui_utils_board::focus_top_board_terminal::{BoardCover, top_board_terminal};
 use kangentic_ui_utils_board::page::Element as _;
 use kangentic_ui_utils_text::page::Frames as _;
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;

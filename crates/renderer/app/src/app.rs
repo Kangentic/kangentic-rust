@@ -3,21 +3,29 @@
 //!
 //! What it hears stands in one module for each subject. A handler there takes the [`MainWindow`] and the message.
 
+pub mod account_toasts;
+pub mod auto_focus;
 mod automations;
+pub mod conversation_expired;
+pub mod conversation_expired_toast;
+pub mod crash_notice;
+pub mod gpu_notice;
+pub mod idle_toast;
 mod launch;
 mod notices;
 mod notifier;
 mod projects;
 mod sessions;
 mod spawn_stall;
+pub mod stop_script_toast;
 mod tasks;
 mod toasts;
 mod workflows;
 
 use std::rc::Rc;
 
+use crate::hooks::use_agent_driven_invalidation::follow_agent_pushes;
 use dioxus::prelude::*;
-use kangentic_ui_hooks::use_agent_driven_invalidation::follow_agent_pushes;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::board::BoardField;
 use kangentic_ui_stores_board::screen::use_effect_after_children;

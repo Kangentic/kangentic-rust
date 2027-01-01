@@ -13,5 +13,7 @@ import linear from './record/linear';
 import opening from './record/opening';
 import small from './record/small';
 import timeline from './record/timeline';
+// Its inputs come from a row of random numbers that other recordings there share.
+import { readableTextEntry } from '../../../../../utils/text/fixtures/record/screen-text';
 
-export default { ...actions, ...body, ...branchConfig, ...completed, ...form, ...git, ...header, ...hooks, ...linear, ...opening, ...small, ...timeline };
+export default { ...actions, ...body, ...branchConfig, ...completed, ...form, ...git, ...header, ...hooks, ...linear, ...opening, ...small, ...timeline, ...readableTextEntry };

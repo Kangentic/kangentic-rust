@@ -603,7 +603,7 @@ once, and each terminal it resized holds its last frame until its agent's new fr
 draws that frame once. The repaint rule's fallback is the one first written for
 this panel: no sooner than 190 ms after the PTY resize, then once the output has been quiet for
 40 ms, and by 500 ms whatever the output does, which against the four runs lifts between 212 and
-253 ms (`crates/renderer/utils/text/src/terminal_repaint_wait.rs`). The first finished frame of the agent ends it sooner, see the decisions below. The core's repaint
+253 ms (`crates/renderer/app/src/hooks/use_terminal/terminal_repaint_wait.rs`). The first finished frame of the agent ends it sooner, see the decisions below. The core's repaint
 settle was tried first as the signal and is wrong here: it settles on the first screen clear after
 the resize, which on Windows is ConPTY's redraw of the old screen, so a cover came down at about
 25 ms and the jump showed anyway. An earlier build rejected holding the old picture until the new

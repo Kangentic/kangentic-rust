@@ -54,6 +54,7 @@ sources = [
     "src/renderer/components/dialogs/task-detail/useTaskSessionState.ts",
     "src/renderer/components/linear/LinearSetupDialog.tsx",
     "src/renderer/components/linear/LinearTeamPicker.tsx",
+    "src/renderer/utils/readable-text.ts",
 ]
 
 [lints]

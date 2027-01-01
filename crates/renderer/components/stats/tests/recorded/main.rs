@@ -1,6 +1,9 @@
 //! The port beside what `fixtures/record.ts` recorded of the original.
 
 mod charts;
+#[path = "../../../../hooks/tests/recorded/drawing.rs"]
+mod drawing;
+mod live_usage;
 mod stats;
 
 use kangentic_port_fixtures::Case;

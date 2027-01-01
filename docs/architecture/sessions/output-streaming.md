@@ -37,10 +37,10 @@ sources:
   - resource: crates/renderer/app/src/hooks/use_terminal_refit.rs
   - resource: crates/renderer/utils/text/src/fit_addon.rs
   - resource: crates/renderer/utils/text/src/terminal_layout_transition.rs
-  - resource: crates/renderer/utils/text/src/terminal_repaint_wait.rs
-  - resource: crates/renderer/utils/text/src/incoming_write_queue.rs
+  - resource: crates/renderer/app/src/hooks/use_terminal/terminal_repaint_wait.rs
+  - resource: crates/renderer/app/src/hooks/use_terminal/incoming_write_queue.rs
   - resource: crates/renderer/utils/text/src/terminal_init_queue.rs
-  - resource: crates/renderer/utils/text/src/write_batcher.rs
+  - resource: crates/renderer/app/src/hooks/use_terminal/write_batcher.rs
   - resource: crates/renderer/utils/board/src/focused_terminals.rs
   - resource: crates/renderer/window-manager/src/terminal/manager_resize_gate.rs
   - resource: crates/renderer/components/common/src/error_boundary.rs

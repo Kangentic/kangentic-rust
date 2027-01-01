@@ -11,10 +11,10 @@ use kangentic_shared_domain::workflows::{
     awaits_first_agent, workflow_agent_choice, workflow_agent_setup_gap,
 };
 use kangentic_shared_types::{ConfigPatch, Number, SessionStatus};
-use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_board::agent_wait::agent_activity_mark;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::ActivityMark;
+use kangentic_ui_common::asking::use_life;
 use kangentic_ui_common::page::{ElementRef, use_element_ref};
 use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, press_point, start_panel_drag};
 use kangentic_ui_hooks::reactive::{use_followed, use_store};

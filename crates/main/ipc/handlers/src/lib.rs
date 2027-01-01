@@ -10,6 +10,7 @@
 
 pub mod accounts;
 pub mod app;
+pub mod attachment_open;
 pub mod attachments;
 pub mod auto_spawn_reconcile;
 pub mod backlog;

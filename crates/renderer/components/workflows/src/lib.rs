@@ -5,6 +5,7 @@
 //! that which other crates own.
 
 pub mod app;
+pub mod baked_release_notes;
 pub mod canvas_arrange;
 pub mod canvas_card_heights;
 pub mod earlier_releases;

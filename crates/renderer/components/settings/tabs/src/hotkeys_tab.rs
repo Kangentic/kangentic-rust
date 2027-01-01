@@ -10,7 +10,7 @@ use kangentic_shared_content::keybindings::registry::{
     KeybindingDefinition, detect_conflicts, effective_combo,
 };
 use kangentic_shared_types::{AppConfig, KeybindingsProbeGlobalResultValue};
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::pieces::use_in_pieces;

@@ -1,5 +1,6 @@
 //! What the tabs of a finished task are made of: `report-parts.tsx`.
 
+use crate::completed::readable_text::{prefers_dark_text, readable_text_on};
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::{Message, msg, t};
@@ -7,15 +8,14 @@ use kangentic_shared_domain::js::{first_units, parse_date};
 use kangentic_shared_types::{
     Number, OrUnknown, PerToolStat, SwimlaneRole, TaskReport, TaskReportColumn,
 };
-use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::asking::use_life;
 use kangentic_ui_common::isolated_badge::IsolatedIcon;
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, WRENCH};
-use kangentic_ui_utils_text::readable_text::{prefers_dark_text, readable_text_on};
 
 use crate::app::use_task_detail_app;
 use crate::elsewhere::ToolBreakdown;

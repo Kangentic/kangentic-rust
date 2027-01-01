@@ -3,10 +3,13 @@
 import { screens } from './record/markup';
 import { columnWidths } from './record/column-widths';
 import { keyedInputs, keyedRows } from './record/keyed-rows';
+import { rowDrag } from './record/row-drag';
 import { draftAddIssueLink, draftRemoveIssueLink, hasIssueLinkChanges, previewIssueLinks } from '../../../../../src/renderer/components/issue-links/issue-link-draft';
 import { labelFromSourceText } from '../../../../../src/renderer/components/backlog/import-source-label';
 import { groupBoardsByWorkspace } from '../../../../../src/renderer/components/trello/group-boards';
 import type { TaskIssueLink, TaskIssueLinkChanges, TrelloBoardSummary } from '../../../../../src/shared/types';
+import { externalIssueLinks } from './record/external-issue-link';
+import { afterSignInSaved } from './record/after-sign-in-saved';
 
 const link = (number: number, title: string | null = null): TaskIssueLink => ({
   url: `https://github.com/acme/web/issues/${number}`, tracker: 'github', issue_id: String(number), display_id: `#${number}`, repository: 'acme/web', title,
@@ -69,4 +72,8 @@ export default {
   },
   'label-from-source-text': { call: labelFromSourceText, inputs: texts.map((value) => [value]) },
   'keyed-rows': { call: keyedRows, inputs: keyedInputs },
+  // Last, because its page takes the document away when a case is over.
+  ...rowDrag,
+  ...externalIssueLinks,
+  ...afterSignInSaved,
 };

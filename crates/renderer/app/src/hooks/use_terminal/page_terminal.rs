@@ -2,13 +2,13 @@
 
 use std::rc::Rc;
 
+use crate::hooks::use_terminal::incoming_write_queue::OutputTerminal;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{TerminalColorOverrides, TerminalCursorStyle};
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::page::Rect;
 use kangentic_ui_utils_board::terminal_grid_registry::ScrollRegion;
 use kangentic_ui_utils_text::fit_addon::FitMeasurements;
-use kangentic_ui_utils_text::incoming_write_queue::OutputTerminal;
 use kangentic_ui_utils_text::terminal_clipboard::ClipboardTerminal;
 use kangentic_ui_utils_text::terminal_find::TerminalSearch;
 use kangentic_ui_utils_text::terminal_webgl::WebglAddon;

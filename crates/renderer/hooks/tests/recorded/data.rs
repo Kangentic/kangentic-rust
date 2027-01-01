@@ -4,7 +4,7 @@ use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentDetectionInfo, GitWorkState, GitWorkStateInput, LeftoverStopOutcome, Number,
@@ -26,7 +26,6 @@ use kangentic_ui_hooks::use_label_usage::{LabelledItems, use_label_usage};
 use kangentic_ui_hooks::use_leftover_recheck::{
     LeftoverRecheckPage, recheck_leftovers, use_leftover_recheck,
 };
-use kangentic_ui_hooks::use_live_usage_aggregate::{LiveUsageAggregate, use_live_usage_aggregate};
 use kangentic_ui_hooks::window::Answer;
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::config::ConfigState;
@@ -43,8 +42,8 @@ use kangentic_ui_utils_board::page::Spawn as _;
 use serde_json::{Value, json};
 
 use super::check;
+use super::drawing::draw_twice;
 use super::play::{FakeWindow, maybe_text, play, read};
-use super::reactive::draw_twice;
 use super::samples::{backlog_task, task};
 
 #[test]
@@ -122,14 +121,6 @@ fn an_agent_offers_what_it_did() {
             "supportsModelOverride": offered.supports_model_override,
             "canPickAgent": offered.can_pick_agent,
         })
-    });
-}
-
-#[test]
-fn usage_adds_up_as_it_did() {
-    check("live-usage", |case| {
-        let ids: IndexSet<String> = case.argument(1);
-        LiveUsageAggregate::add_up(&case.argument::<IndexMap<_, _>>(0), &ids)
     });
 }
 
@@ -476,7 +467,6 @@ fn the_hooks_of_data_are_drawn() {
                     .info
                     .is_none()
             );
-            let _ = use_live_usage_aggregate(&sessions, IndexSet::new());
         },
     );
 }

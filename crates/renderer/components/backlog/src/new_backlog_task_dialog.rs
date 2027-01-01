@@ -40,12 +40,12 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlFormElement;
 
 use self::attachments::{Attachments, DisplayAttachment, use_attachments};
-use crate::asking::{Show, go_on};
 use crate::core_shell::CoreShell;
+use crate::issue_links::external_issue_link::open_external_issue_link;
 use crate::manage_labels::parts::skip_delete_confirm_patch;
 use crate::stores::{BacklogStores, use_backlog_stores};
 use crate::view::use_backlog_columns::{SourceMark, open_in_source_label};
-use kangentic_ui_utils_board::external_issue_link::open_external_issue_link;
+use kangentic_ui_common::asking::{Show, go_on};
 
 /// The maximized dialogs are kept by a task's id, and this one has no task.
 const ENTITY_ID: &str = "new-backlog-task-dialog";
@@ -258,7 +258,7 @@ impl Dialog {
     }
 }
 
-/// The dialog. `onclose`, `oncreate`, `onupdate` and `ondelete` have to come from [`use_lasting_callback`](crate::asking::use_lasting_callback),
+/// The dialog. `onclose`, `oncreate`, `onupdate` and `ondelete` have to come from [`use_lasting_callback`](kangentic_ui_common::asking::use_lasting_callback),
 /// because a save calls them after the dialog is gone.
 #[component]
 pub fn NewBacklogTaskDialog(

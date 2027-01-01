@@ -2,12 +2,13 @@
 import { draw } from './record/draw';
 import type { Scenario } from './record/draw';
 import { ages, clocks, panels, reasonPairs, snapshotPairs, snapshots, triggers } from './record/debug';
+import { boardDrag } from './record/board-drag';
 import { boards, cardParts, cards, lanes, menus, toolbars } from './record/scenarios';
+import { taskFilter } from './record/task-filter';
 import { activityLine, activityLineMarkClass, activityLineSortValue, activityLineTextClass, isLiveLine } from '../../../../../src/renderer/components/board/activity-line';
 import type { ActivityLineInput } from '../../../../../src/renderer/components/board/activity-line';
 import { formatActivityReasonText } from '../../../../../src/renderer/components/board/activity-reason-text';
 import { agentActivityMark, agentWaitKind, cardTitleMark, isStallFlagged, isStoppedReason, titleRowMark, waitMarkForReason } from '../../../../../src/renderer/components/board/agent-wait';
-import { placeContextMenu } from '../../../../../src/renderer/components/board/context-menu-placement';
 import { laneFlexStyle, laneShape, laneShapesKey, laneWidthRange } from '../../../../../src/renderer/components/board/lane-widths';
 import type { LaneShape, LaneShapeInput } from '../../../../../src/renderer/components/board/lane-widths';
 import { RESTING_TRANSFORM } from '../../../../../src/renderer/components/board/resting-transform';
@@ -19,6 +20,8 @@ import {
 } from '../../../../../src/renderer/components/debug/ActivityDebugOverlay';
 import { pickWatchdog } from '../../../../../src/renderer/components/debug/ActivityTimeline';
 import type { ActivityReason, ActivityState, ColumnWidth, SessionDisplayState } from '../../../../../src/shared/types';
+// Its inputs come from a row of random numbers that other recordings there share.
+import { runOrderSlideEntry } from '../../../utils/text/fixtures/record/screen-text';
 
 const NOW = Date.UTC(2026, 0, 2, 12, 0, 0);
 const ago = (milliseconds: number) => NOW - milliseconds;
@@ -119,11 +122,6 @@ export default {
     },
     inputs: displayStates.flatMap((state) => [null, reasons[1], reasons[2], reasons[6]].flatMap((reason) => flags.map((isOn) => [state, reason, isOn]))),
   },
-  'context-menu-placement': {
-    call: placeContextMenu,
-    inputs: [[100, 100, 200, 300], [1190, 100, 200, 300], [100, 790, 200, 300], [100, 400, 200, 900], [-20, -20, 200, 300], [500, 500, 2000, 784], [500, 500, 200, 785]]
-      .map(([x, y, width, height]) => [{ x, y }, { width, height }, { width: 1200, height: 800 }]).concat([[{ x: 5, y: 5 }, { width: 300, height: 300 }, { width: 100, height: 100 }]]),
-  },
   'lane-shape': {
     call: laneShape,
     inputs: flags.flatMap((collapsed) => flags.flatMap((occupied) => flags.flatMap((isDone) => flags.map((shrinkEmpty) => [{ collapsed, occupied, isDone, shrinkEmpty } satisfies LaneShapeInput])))),
@@ -167,4 +165,8 @@ export default {
   'draw-toolbars': drawing(toolbars),
   'draw-menus': drawing(menus),
   'draw-debug': drawing(panels),
+  ...taskFilter,
+  ...runOrderSlideEntry,
+  // Last, because its page takes the document away when a case is over.
+  ...boardDrag,
 };

@@ -11,6 +11,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::attachment_open::OpenableAttachment;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use indexmap::IndexMap;
@@ -25,7 +26,6 @@ use kangentic_db_repositories::{
 };
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::app::TaskLocks;
-use kangentic_ipc_helpers::attachment_open::OpenableAttachment;
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
 use kangentic_ipc_helpers::task_write_announce::{TaskBoardChange, TaskWriteAnnouncer};
 use kangentic_protocol::events::event::BoardChange;

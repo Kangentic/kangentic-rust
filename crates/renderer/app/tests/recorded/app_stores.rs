@@ -21,6 +21,8 @@ use kangentic_shared_types::{
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, StorePage};
 use kangentic_ui_app::frame::FramePage;
 use kangentic_ui_app::hooks::use_project_switch_effect::ShownProject;
+use kangentic_ui_app::main_window::event_sound_player::{OpenSound, SoundSource};
+use kangentic_ui_app::main_window::focus_top_board_terminal::BoardCover;
 use kangentic_ui_app::main_window::{MainPage, MainWindowOutside};
 use kangentic_ui_app::{Frame, MainWindow, MainWindowParts};
 use kangentic_ui_hooks::panel_drag::PanelCursor;
@@ -31,8 +33,6 @@ use kangentic_ui_pop_out::page::{HearKey, PopOutPage};
 use kangentic_ui_stores::toasts::Toast;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::{Shared, Subscription};
-use kangentic_ui_utils_board::event_sound_player::{OpenSound, SoundSource};
-use kangentic_ui_utils_board::focus_top_board_terminal::BoardCover;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocus;
 use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;

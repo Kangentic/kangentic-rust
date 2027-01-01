@@ -9,11 +9,11 @@ use kangentic_shared_types::{
     BacklogDemoteInput, ConfigPatch, MonitorSessionRow, Swimlane, SwimlaneRole, Task, TaskMoveInput,
 };
 use kangentic_ui_board::board_page::{IPC_ERROR_TEXTS, lane_role};
-use kangentic_ui_board::context_menu_placement::Pointer;
 use kangentic_ui_board::delete_task_dialog::DeleteTaskDialog;
 use kangentic_ui_board::send_to_backlog_dialog::SendToBacklogDialog;
 use kangentic_ui_board::task_context_menu::{MenuSessionToggle, TaskContextMenu};
 use kangentic_ui_common::Portal;
+use kangentic_ui_common::context_menu_placement::Pointer;
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_error_was_reported};
 use kangentic_ui_kit::Icon;

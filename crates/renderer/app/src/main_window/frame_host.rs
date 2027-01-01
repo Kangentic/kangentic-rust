@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::main_window::focus_top_board_terminal::{BoardCover, BoardWindow};
 use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
@@ -12,7 +13,6 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::Running;
 use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::window::Window as _;
-use kangentic_ui_utils_board::focus_top_board_terminal::{BoardCover, BoardWindow};
 use kangentic_ui_utils_board::page::Spawn as _;
 use kangentic_ui_utils_text::page::Frames;
 

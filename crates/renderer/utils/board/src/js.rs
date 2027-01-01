@@ -2,9 +2,7 @@
 
 use kangentic_shared_types::Number;
 
-pub(crate) use kangentic_shared_domain::js::{
-    capitalize, decode_uri_component, is_space, length, max, min, round, trim,
-};
+pub(crate) use kangentic_shared_domain::js::{capitalize, is_space, length, max, min, round, trim};
 
 /// `value.toFixed(1)`. From 10^21 up it is the number as JavaScript writes it, `Infinity` included.
 pub(crate) fn to_fixed_1(value: f64) -> String {

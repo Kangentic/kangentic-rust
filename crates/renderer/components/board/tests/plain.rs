@@ -21,7 +21,6 @@ use kangentic_ui_board::agent_wait::{
     AgentWaitKind, CardTitleMark, agent_activity_mark, agent_wait_kind, card_title_mark,
     is_stall_flagged, is_stopped_reason, title_row_mark, wait_mark_for_reason,
 };
-use kangentic_ui_board::context_menu_placement::place_context_menu;
 use kangentic_ui_board::lane_widths::{
     LaneShape, lane_flex_style, lane_shape, lane_shapes_key, lane_width_range,
 };
@@ -191,14 +190,6 @@ fn a_title_has_its_mark() {
 fn a_pull_request_has_the_mark_of_its_own_host() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "pr-host-mark") {
         case.assert_returns(&pr_host_mark_id(&case.argument::<String>(0)));
-    }
-}
-
-#[test]
-fn a_menu_stays_in_the_window() {
-    for case in cases("context-menu-placement") {
-        let placement = place_context_menu(case.argument(0), case.argument(1), case.argument(2));
-        case.assert_returns(&placement);
     }
 }
 

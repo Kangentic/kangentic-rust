@@ -1,13 +1,13 @@
 //! What the main process tells about the computer, artifacts, agents and accounts, and a click on a notice of the
 //! desktop.
 
-use kangentic_i18n::t;
-use kangentic_shared_domain::notifications::COMMAND_TERMINAL_NOTIFICATION_TASK_ID;
-use kangentic_shared_types::{AgentAccountContinuationReason, AgentAccountsAllFull};
-use kangentic_ui_hooks::account_toasts::{
+use crate::app::account_toasts::{
     describe_account_refused_waiting, describe_account_switched, describe_accounts_all_full,
     describe_accounts_following,
 };
+use kangentic_i18n::t;
+use kangentic_shared_domain::notifications::COMMAND_TERMINAL_NOTIFICATION_TASK_ID;
+use kangentic_shared_types::{AgentAccountContinuationReason, AgentAccountsAllFull};
 use kangentic_ui_hooks::leftover_processes::describe_leftover_report;
 use kangentic_ui_hooks::window::HooksWindow as _;
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastActionIcon, ToastStay};

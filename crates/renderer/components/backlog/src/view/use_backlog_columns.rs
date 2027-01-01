@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::issue_links::external_issue_link::{is_local_note_link, open_external_issue_link};
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::{language, t};
@@ -17,7 +18,6 @@ use kangentic_ui_kit::icon::EXTERNAL_LINK;
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::Ids;
-use kangentic_ui_utils_board::external_issue_link::{is_local_note_link, open_external_issue_link};
 use kangentic_ui_utils_text::strip_markdown::strip_markdown;
 use kangentic_ui_utils_text::text_measure::body_font_family;
 

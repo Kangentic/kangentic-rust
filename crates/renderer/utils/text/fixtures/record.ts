@@ -1,6 +1,5 @@
 import './record/page';
 import icons from './record/icons';
-import markdownEditing from './record/markdown-editing';
 import markdownRepoLink from './record/markdown-repo-link';
 import screenState from './record/screen-state';
 import screenText from './record/screen-text';
@@ -11,7 +10,6 @@ import tooltip from './record/tooltip';
 
 export default {
   ...icons,
-  ...markdownEditing,
   ...markdownRepoLink,
   ...screenState,
   ...screenText,

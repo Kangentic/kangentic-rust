@@ -7,9 +7,12 @@
 
 mod at_once;
 mod branches;
+mod cycle_targets;
 mod data;
 mod dictation;
+mod dictation_hold;
 mod drag;
+mod drawing;
 #[expect(dead_code, reason = "another crate's, whose tests use all of it")]
 #[path = "../../../utils/board/tests/recorded/fake_page.rs"]
 mod fake_page;
@@ -23,8 +26,10 @@ mod samples;
 mod sessions;
 mod sync;
 mod terminal;
+mod terminal_visibility;
 mod texts;
 mod times;
+mod updates;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;

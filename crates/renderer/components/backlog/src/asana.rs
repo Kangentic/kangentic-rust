@@ -12,10 +12,10 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{EXTERNAL_LINK, EYE, EYE_OFF, LOADER_CIRCLE, SQUARE_KANBAN};
 use kangentic_ui_kit::link::use_core;
 
-use crate::asking::{Host, Show, ask, go_on, use_life};
 use crate::import_providers::ProviderSetupDialogProps;
 use crate::messages::SetAsanaPat;
 use crate::rich::with_bright_words;
+use kangentic_ui_common::asking::{Host, Show, ask, go_on, use_life};
 
 const ASANA_APPS_URL: &str = "https://app.asana.com/0/my-apps";
 

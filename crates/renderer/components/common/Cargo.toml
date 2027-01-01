@@ -65,6 +65,7 @@ sources = [
     "src/renderer/components/backlog/PriorityMeter.tsx",
     "src/renderer/components/backlog/TaskPills.tsx",
     "src/renderer/components/backlog/priority-labels.ts",
+    "src/renderer/components/board/context-menu-placement.ts",
     "src/renderer/components/dialogs/AttachmentChipStrip.tsx",
     "src/renderer/components/dialogs/BaseDialog.tsx",
     "src/renderer/components/dialogs/ConfirmDialog.tsx",
@@ -84,7 +85,10 @@ sources = [
     "src/renderer/i18n/catalog-cache.ts",
     "src/renderer/i18n/host-status-copy.ts",
     "src/renderer/i18n/translate.ts",
+    "src/renderer/utils/chunk-load-error.ts",
+    "src/renderer/utils/markdown-editing.ts",
     "src/renderer/utils/swimlane-icons.tsx",
+    "src/renderer/utils/tab-focus.ts",
 ]
 
 [lints]
@@ -117,10 +121,12 @@ kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-kit.workspace = true
+kangentic-ui-stores-board.workspace = true
 kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
 kangentic-virtual-list.workspace = true
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
+regex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

@@ -13,7 +13,7 @@ pub const TEXT_TARGET_DENY_ATTRIBUTE: &str = "data-no-text-target";
 const DENIED: &str = "[data-no-text-target]";
 
 /// The hidden field a terminal reads keys from.
-pub(crate) const XTERM_HELPER_CLASS: &str = "xterm-helper-textarea";
+pub const XTERM_HELPER_CLASS: &str = "xterm-helper-textarea";
 
 const ACCEPTED_INPUT_TYPES: [&str; 7] = ["", "text", "search", "url", "email", "tel", "textarea"];
 

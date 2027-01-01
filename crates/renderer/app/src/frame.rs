@@ -1,9 +1,12 @@
 //! What the hooks of this crate need of the rest of the app.
 
+pub mod spinner_wait;
+
 use std::cell::{Cell, RefCell};
 use std::ops::Deref;
 use std::rc::Rc;
 
+use crate::frame::spinner_wait::SpinnerWaits;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::Request;
@@ -23,7 +26,6 @@ use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::{BoardState, Running, SessionState, Store, Subscription};
 use kangentic_ui_utils_text::page::{Frames, Timers};
-use kangentic_ui_utils_text::spinner_wait::SpinnerWaits;
 use kangentic_window_api::messages::Push;
 use serde_json::Value;
 

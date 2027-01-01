@@ -41,7 +41,6 @@ use self::issues::{
     sort_by_created_desc,
 };
 use self::rows_in_view::use_rows_in_view;
-use crate::asking::{Host, Show, ask, go_on, use_life};
 use crate::import_providers::{
     ProviderAuth, ProviderSetupDialogProps, SourceTypeOption, get_provider_for_source,
     get_provider_label, get_source_icon, get_source_type_option,
@@ -51,6 +50,7 @@ use crate::messages::{
     ImportSourcesRemove, SelectFolder,
 };
 use crate::stores::{BacklogStores, use_backlog_stores};
+use kangentic_ui_common::asking::{Host, Show, ask, go_on, use_life};
 
 /// The labels a row has room for.
 const SHOWN_LABELS: usize = 4;

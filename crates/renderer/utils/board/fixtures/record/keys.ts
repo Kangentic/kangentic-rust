@@ -1,5 +1,5 @@
 /** Shortcuts, and the pointer events that end a push-to-talk hold. */
-import { decidePress, holdEndFromPointer } from '../../../../../../src/renderer/utils/dictation-hold';
+import { holdEndFromPointer } from '../../../../../../src/renderer/utils/dictation-hold';
 import * as keybindings from '../../../../../../src/renderer/utils/keybindings';
 import { constant, each, pairs, seeded } from './helpers';
 
@@ -43,7 +43,7 @@ const recordings = (platform: 'win32' | 'darwin') => ({
   [`combo-from-event-${platform}`]: { call: keybindings.comboFromEvent, inputs: each(presses) as never, platform },
 });
 
-export default {
+const all = {
   'modifier-key-names': constant([...keybindings.MODIFIER_KEY_NAMES]),
   ...recordings('win32'),
   ...recordings('darwin'),
@@ -58,5 +58,8 @@ export default {
     inputs: onMouseCombos as never,
   },
   'combo-from-pointer': { call: (event: PointerEvent) => [keybindings.comboFromPointerEvent(event), keybindings.heldMouseTokens(event.buttons)], inputs: each(pointers) as never },
-  'decide-press': { call: decidePress, inputs: flags.flatMap((active) => flags.flatMap((finalizing) => flags.map((repeat) => [{ active, finalizing, repeat }]))) as never },
 };
+
+// The hooks record it too, for how a hold ends. The rest of each answer is tested here.
+export const pointerCombosEntry = { 'pointer-combos': all['pointer-combos'] };
+export default all;

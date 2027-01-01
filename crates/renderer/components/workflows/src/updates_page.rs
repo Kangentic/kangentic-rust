@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::baked_release_notes::baked_release_notes;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{ConfigPatch, UpdateBlockedInfo, UpdatePhase, UpdateStatus};
@@ -9,7 +10,6 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::app_chrome::{BESIDE_RAIL_CLASS, PAGE_HEADER_CLASS};
 use kangentic_ui_common::icon_slot::IconSlot;
 use kangentic_ui_common::page::{self, Listener};
-use kangentic_ui_hooks::baked_release_notes::baked_release_notes;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_hooks::update_notices::new_since_version;
 use kangentic_ui_kit::Icon;

@@ -6,6 +6,12 @@
     reason = "a test fails by panicking"
 )]
 
+#[expect(dead_code, reason = "another crate's, whose tests use all of it")]
+#[path = "../../../utils/board/tests/recorded/fake_page.rs"]
+mod fake_page;
+#[path = "../../../hooks/tests/recorded/fakes.rs"]
+mod fakes;
+mod focus_guard;
 mod logic;
 mod markup;
 mod plays;

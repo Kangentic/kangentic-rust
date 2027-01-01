@@ -1,5 +1,7 @@
 //! The bottom panel: a tab for each agent that runs in no window, and one for what all of them do.
 
+use crate::shell_display_name::shell_display_name;
+use crate::slugify::slugify;
 use dioxus::prelude::*;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_i18n::t;
@@ -21,8 +23,6 @@ use kangentic_ui_stores_board::{Rows, Shared};
 use kangentic_ui_utils_board::focused_sessions::{PanelSessionInput, derive_panel_session_id};
 use kangentic_ui_utils_board::task_progress::{TaskProgressInputs, get_task_progress};
 use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};
-use kangentic_ui_utils_text::shell_display_name::shell_display_name;
-use kangentic_ui_utils_text::slugify::slugify;
 use kangentic_ui_utils_text::terminal_force_collapse::PanelSessionCounts;
 
 use crate::activity_log::ActivityLog;

@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use crate::next_project::next_project_to_open;
 use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
@@ -13,7 +14,6 @@ use kangentic_shared_types::{
     ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
     ProjectPathProbe, ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
 };
-use kangentic_ui_utils_text::next_project::next_project_to_open;
 use serde::Serialize;
 use serde_json::json;
 

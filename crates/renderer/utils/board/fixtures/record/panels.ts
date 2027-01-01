@@ -2,7 +2,6 @@ import type { CommandTerminalPanelGeometry, CommandTerminalPanelPlaces, CommandT
 import * as panel from '../../../../../../src/renderer/utils/command-terminal-panel';
 import * as scroll from '../../../../../../src/renderer/utils/diff-scroll-memory';
 import { resolveFoldingEdgeDrag } from '../../../../../../src/renderer/utils/folding-edge-drag';
-import { resolveGpuNotice } from '../../../../../../src/renderer/utils/gpu-notice';
 import { DND_ACCESSIBILITY, SORTABLE_ATTRIBUTES } from '../../../../../../src/renderer/utils/dnd-accessibility';
 import { POINTER_SENSOR_OPTIONS } from '../../../../../../src/renderer/utils/dnd-sensor-options';
 import { constant, each, pairs, seeded } from './helpers';
@@ -88,11 +87,6 @@ export default {
       [230, 200, 400], [301.6, 200, 400], [301.5, 200, 400], [900, 200, 400], [199, 200, 400], [150, 200, 400], [100, 200, 400], [99.99, 200, 400], [99, 200, 400], [36, 200, 400], [-50, 200, 400],
       [380, 200, 248], [380, 200, 200], [380, 200, 150], [200.5, 200.5, 400],
     ]),
-  },
-
-  'resolve-gpu-notice': {
-    call: resolveGpuNotice,
-    inputs: each([null, undefined, ...pairs([true, false], [true, false]).map(([softwareRendering, noticePending]) => ({ softwareRendering, webglAvailable: true, webglFeatureStatus: 'enabled', noticePending }))]),
   },
 
   'drag-announcements': {

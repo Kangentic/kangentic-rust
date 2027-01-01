@@ -1,3 +1,4 @@
+use crate::pill_provenance::{PillSources, resolve_effort_display, resolve_model_display};
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{DEFAULT_AGENT, Task};
@@ -9,9 +10,6 @@ use kangentic_ui_stores_board::screen::{BOARD, use_shown};
 use kangentic_ui_task_detail::use_task_detail_host;
 use kangentic_ui_utils_board::agent_display_name::agent_display_name;
 use kangentic_ui_utils_board::format_tokens::model_row_label;
-use kangentic_ui_utils_text::pill_provenance::{
-    PillSources, resolve_effort_display, resolve_model_display,
-};
 
 use crate::context_bar_pill::{PILL, PLAIN_CONTEXT_BAR_CLASS};
 use crate::terminals_page::use_terminals_page;

@@ -1,5 +1,6 @@
 //! The Browser pane of a task: `src/renderer/components/browser/` in the original.
 
+pub mod agent_input_focus_guard;
 pub mod annotations;
 pub mod app;
 pub mod browser_badge_kind;

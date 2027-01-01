@@ -27,9 +27,9 @@ use super::parts::{
     backlog_patch, skip_delete_confirm_patch, use_renaming, use_ways_out,
 };
 use super::popover_shell::PopoverShell;
-use crate::asking::{Show, ask, go_on};
 use crate::messages::RemapPriorities;
 use crate::stores::{BacklogStores, use_backlog_stores};
+use kangentic_ui_common::asking::{Show, ask, go_on};
 
 /// What the button's icon shows, which says nothing of a priority.
 const BUTTON_ICON_LEVEL: i64 = 2;

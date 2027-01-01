@@ -9,8 +9,8 @@ use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores_board::{Rows, Shared};
 
 use crate::board_page::{lane_role, use_board_page};
-use crate::context_menu_placement::Pointer;
 use crate::task_context_menu::{COPY_ID_CLASS, DELETE_ROW_CLASS, MENU_ROW_CLASS, copy_task_id};
+use kangentic_ui_common::context_menu_placement::Pointer;
 
 #[component]
 fn Row(icon: IconData, onclick: EventHandler<()>, test_id: &'static str, label: String) -> Element {

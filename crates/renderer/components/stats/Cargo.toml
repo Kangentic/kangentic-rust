@@ -10,11 +10,6 @@ autotests = false
 
 [package.metadata.port]
 sources = [
-    "src/renderer/components/stats/charts/ChartTooltip.tsx",
-    "src/renderer/components/stats/charts/KngBarChart.tsx",
-    "src/renderer/components/stats/charts/KngDonut.tsx",
-    "src/renderer/components/stats/charts/KngLineAreaChart.tsx",
-    "src/renderer/components/stats/charts/KngSparkline.tsx",
     "src/renderer/components/stats/BackgroundCard.tsx",
     "src/renderer/components/stats/BackgroundHistoryCard.tsx",
     "src/renderer/components/stats/BreakdownCard.tsx",
@@ -31,8 +26,14 @@ sources = [
     "src/renderer/components/stats/StatsPage.tsx",
     "src/renderer/components/stats/StatsScopePicker.tsx",
     "src/renderer/components/stats/background-display.ts",
+    "src/renderer/components/stats/charts/ChartTooltip.tsx",
+    "src/renderer/components/stats/charts/KngBarChart.tsx",
+    "src/renderer/components/stats/charts/KngDonut.tsx",
+    "src/renderer/components/stats/charts/KngLineAreaChart.tsx",
+    "src/renderer/components/stats/charts/KngSparkline.tsx",
     "src/renderer/components/stats/period-options.ts",
     "src/renderer/components/stats/useStatsData.ts",
+    "src/renderer/hooks/useLiveUsageAggregate.ts",
 ]
 
 [lints]

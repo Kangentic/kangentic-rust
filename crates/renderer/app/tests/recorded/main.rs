@@ -6,15 +6,31 @@
     reason = "a recording that does not read as expected fails its test"
 )]
 
+mod agent_pushes;
 mod app;
 mod app_stores;
+mod auto_focus;
+mod auto_names;
+#[path = "../../../utils/board/tests/recorded/fakes.rs"]
+mod board_fakes;
+#[path = "../../../hooks/tests/recorded/drawing.rs"]
+mod drawing;
 mod errors;
+mod event_sounds;
+#[expect(dead_code, reason = "another crate's, whose tests use all of it")]
+#[path = "../../../utils/board/tests/recorded/fake_page.rs"]
+mod fake_page;
 mod fakes;
 mod forwards;
 mod hooks;
+mod idle_toast;
 #[path = "../shared/messages.rs"]
 mod messages;
+mod notices;
 mod onboarding;
+#[expect(dead_code, reason = "another crate's, whose tests use all of it")]
+#[path = "../../../utils/text/tests/recorded/page.rs"]
+mod page;
 #[path = "../../../components/common/tests/pieces/mod.rs"]
 mod pieces;
 #[expect(dead_code, reason = "another crate's, whose tests use all of it")]
@@ -22,8 +38,15 @@ mod pieces;
 mod play;
 mod popover;
 mod project_switch;
+mod spinner_wait;
+mod start_notices;
 mod terminal;
+mod terminal_link_handler;
+mod terminal_output;
 mod terminal_pane;
+mod top_board_terminal;
+#[path = "../../../hooks/tests/recorded/updates.rs"]
+mod updates;
 #[path = "../shared/window.rs"]
 mod window;
 
@@ -48,6 +71,11 @@ fn with_unhandled(mut lines: Vec<Vec<Value>>) -> Vec<Vec<Value>> {
         lines.push(unhandled);
     }
     lines
+}
+
+/// Every case of a recording in this crate.
+fn cases(name: &str) -> Vec<Case> {
+    kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), name)
 }
 
 /// Every case of one recording gives what `port` gives.

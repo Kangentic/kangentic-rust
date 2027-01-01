@@ -10,7 +10,6 @@ description = "What the app's messages share: starting an agent, a project's fol
 [package.metadata.port]
 sources = [
     "src/main/ipc/helpers/agent-spawn.ts",
-    "src/main/ipc/helpers/attachment-open.ts",
     "src/main/ipc/helpers/auto-command-outcome.ts",
     "src/main/ipc/helpers/automation-agent-deps.ts",
     "src/main/ipc/helpers/automation-failures.ts",
@@ -33,12 +32,10 @@ sources = [
     "src/main/ipc/helpers/leftover-process-reports.ts",
     "src/main/ipc/helpers/live-session-fate.ts",
     "src/main/ipc/helpers/mcp-connection-watch.ts",
-    "src/main/ipc/helpers/move-ends-agent.ts",
     "src/main/ipc/helpers/open-path.ts",
     "src/main/ipc/helpers/owed-message-delivery.ts",
     "src/main/ipc/helpers/paste-error-message.ts",
     "src/main/ipc/helpers/pending-conversation-expired.ts",
-    "src/main/ipc/helpers/picker-start-folder.ts",
     "src/main/ipc/helpers/plan-exit-target.ts",
     "src/main/ipc/helpers/program-update-sessions.ts",
     "src/main/ipc/helpers/project-create.ts",

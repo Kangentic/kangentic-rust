@@ -9,6 +9,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, TerminalCursorStyle};
+use kangentic_ui_app::hooks::use_terminal::incoming_write_queue::OutputTerminal;
 use kangentic_ui_app::hooks::use_terminal::page_terminal::{
     BufferPlace, PageTerminal, TerminalLook,
 };
@@ -32,7 +33,6 @@ use kangentic_ui_utils_board::terminal_grid_registry::{
     ScrollRegion, TerminalGrids, TerminalTrace,
 };
 use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
-use kangentic_ui_utils_text::incoming_write_queue::OutputTerminal;
 use kangentic_ui_utils_text::page::{Frames, Timers};
 use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
 use kangentic_ui_utils_text::scroll_latency_probe::ScrollLatencyProbe;

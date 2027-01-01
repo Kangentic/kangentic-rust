@@ -1,12 +1,12 @@
 //! Opening what an imported item came from, through the core.
 
+use crate::issue_links::external_issue_link::Shell;
 use kangentic_core_link::Request;
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_kit::link::Core;
-use kangentic_ui_utils_board::external_issue_link::Shell;
 
-use crate::asking::{ask, go_on};
 use crate::messages::OpenPath;
+use kangentic_ui_common::asking::{ask, go_on};
 
 pub struct CoreShell<'a>(pub &'a Core);
 

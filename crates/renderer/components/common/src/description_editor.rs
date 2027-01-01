@@ -3,6 +3,10 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use crate::markdown_editing::{
+    MarkdownEdit, TextArea, apply_textarea_edit, continue_list_on_enter, indent_list_selection,
+    link_from_pasted_url, link_selection, should_convert_pasted_html, toggle_wrap,
+};
 use dioxus::prelude::*;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
@@ -11,10 +15,6 @@ use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_ui_kit::icon::{EYE, PAPERCLIP, PEN_LINE};
 use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_utils_board::keybindings::{ComboEvent, matches_combo};
-use kangentic_ui_utils_text::markdown_editing::{
-    MarkdownEdit, TextArea, apply_textarea_edit, continue_list_on_enter, indent_list_selection,
-    link_from_pasted_url, link_selection, should_convert_pasted_html, toggle_wrap,
-};
 use kangentic_ui_utils_text::markdown_paste_html::convert_html_to_markdown;
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlDocument, HtmlTextAreaElement};

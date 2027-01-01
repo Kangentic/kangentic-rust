@@ -6,6 +6,9 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use crate::hooks::use_terminal::incoming_write_queue::{
+    DEFAULT_INCOMING_CHUNK, OutputTerminal, write_chunked_to_terminal,
+};
 use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
@@ -13,9 +16,6 @@ use kangentic_shared_types::SessionResizeResult;
 use kangentic_ui_stores_board::{Running, Subscription};
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_board::terminal_grid_registry::ScrollRegion;
-use kangentic_ui_utils_text::incoming_write_queue::{
-    DEFAULT_INCOMING_CHUNK, OutputTerminal, write_chunked_to_terminal,
-};
 use kangentic_ui_utils_text::terminal_clipboard::strip_osc52_sequences;
 use serde_json::{Value, json};
 

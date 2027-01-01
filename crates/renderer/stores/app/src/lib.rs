@@ -29,6 +29,7 @@ pub mod local_artifacts;
 pub mod mobile;
 pub mod monitor;
 pub mod monitor_rows;
+pub mod next_project;
 pub mod open;
 pub mod pop_out;
 pub mod pr_sign_in;

@@ -26,6 +26,7 @@ sources = [
     "src/renderer/components/dialogs/task-detail/changes/pixel-diff-client.ts",
     "src/renderer/components/dialogs/task-detail/changes/pixel-diff.worker.ts",
     "src/renderer/components/dialogs/task-detail/changes/useLineComments.tsx",
+    "src/renderer/utils/diff-clipboard.ts",
 ]
 
 [lints]

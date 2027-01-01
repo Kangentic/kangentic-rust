@@ -1,13 +1,10 @@
-/** Errors, sizes, titles and what toasts say. The cases of the originals' tests, and the branches they leave out. */
+/** Errors, sizes, pull requests and new versions. The cases of the originals' tests, and the branches they leave out. */
 import { asSentence, capitalizeFirstWord, describeIpcError, ipcErrorClassName, ipcErrorWasReported, ipcFailureToastFields } from '../../../../../src/renderer/lib/ipc-error';
 import { REPORTED_FAILURE_MARKER } from '../../../../../src/shared/error-reporting/reported-failure-marker';
 import { formatBytes } from '../../../../../src/renderer/lib/format-bytes';
-import { isPlaceholderTitle } from '../../../../../src/renderer/lib/placeholder-title';
 import { choosePrPillForm } from '../../../../../src/renderer/lib/pr-pill-fit';
 import { prCardPresentation, prMergeReadinessTooltip, prPillPresentation, prStatePresentation } from '../../../../../src/renderer/lib/pr-state';
 import { landsOnUpdates, newSinceVersion, newUpdateToastDecision } from '../../../../../src/renderer/lib/update-notices';
-import { stopScriptFailureBody } from '../../../../../src/renderer/lib/stop-script-toast';
-import { layoutCommitGraph } from '../../../../../src/renderer/lib/commit-graph-layout';
 import type { PRMergeReadiness, PRState } from '../../../../../src/shared/types';
 
 /** An error as the port has it: a class, or null for a thrown value that is no error. */
@@ -56,17 +53,6 @@ const iconName = (icon: unknown): string | null => (icon as Glyph)?.displayName 
 const fit = { availableWidth: 200, wordFormWidth: 120, iconFormWidth: 78, hasStateIcon: true, hasWord: true };
 const noIcon = { ...fit, hasStateIcon: false, wordFormWidth: 100, iconFormWidth: 60 };
 const update = { configLoading: false, phase: 'ready' as const, pendingVersion: '0.66.0', lastSeenReleaseNotesVersion: '0.65.0', pageOpen: false, landing: false };
-const failures = [
-  { kind: 'exit-code', exitCode: 2, detail: 'compose: no such service' },
-  { kind: 'exit-code', exitCode: 1, detail: 'Could not reach the daemon.' },
-  { kind: 'exit-code', exitCode: 127, detail: '' },
-  { kind: 'exit-code', exitCode: 3221225786, detail: '  ' },
-  ...[30_000, 1_000, 60_000, 120_000, 59_499, 59_500, 89_000, 90_000, 0, 2_500, 90_000_000].map((timeoutMs) => ({ kind: 'timeout', timeoutMs })),
-  { kind: 'error', detail: 'spawn failed' },
-  { kind: 'error', detail: '' },
-] as Parameters<typeof stopScriptFailureBody>[0]['failure'][];
-
-const commit = (hash: string, ...parents: string[]) => ({ hash, parents });
 
 export default {
   'describe-ipc-error': {
@@ -87,13 +73,6 @@ export default {
       0, 1, 1023, 1023.5, 1024, 1535, 1536, 2560, 3584, 10_752, 1024 * 1023.5, 1024 * 1024 - 1, 1024 * 1024, 1.25 * 1024 * 1024, 1.35 * 1024 * 1024, 9.95 * 1024 * 1024,
       9.99 * 1024 * 1024, 10 * 1024 * 1024, 10.5 * 1024 * 1024, 11.5 * 1024 * 1024, 1023.6 * 1024 * 1024, 1024 ** 3, 1.125 * 1024 ** 3, 1.375 * 1024 ** 3, 5e12, -5,
     ].map((bytes) => [bytes]),
-  },
-  'is-placeholder-title': {
-    call: isPlaceholderTitle,
-    inputs: [
-      '', '   ', null, 'fix', 'Fix Bug', 'FIX IT', 'fixes', 'wip', 'WIP', 'TBD', 'todo', 'Untitled', 'test', 'temp', 'Temporary', 'task', 'new task', 'task-1', ' task-1\n', 'TASK-1',
-      'Wire up auto-rename toast', 'Fix login bug on Safari', 'Fixing race condition', 'todo: refactor adapters', '  fix bug  ', '  real task  ', 'fix  bug', 'te\u017Ft', 'tas\u212A', '\uFEFFwip\uFEFF', '\u0085wip',
-    ].map((title) => [title, 'task-1']),
   },
   'choose-pr-pill-form': {
     call: choosePrPillForm,
@@ -135,23 +114,5 @@ export default {
       { phase: 'checking' as const, pendingVersion: undefined }, { phase: 'blocked' as const }, { configLoading: true }, { phase: 'waiting' as const }, { pendingVersion: '' }, { pendingVersion: undefined },
     ].map((change) => [{ ...update, ...change }]),
   },
-  'stop-script-failure-body': {
-    call: (taskTitle: string, failure: (typeof failures)[number]) => stopScriptFailureBody({ taskTitle, failure }),
-    inputs: [...failures.map((failure) => ['Fix login', failure] as const), ['Añadir 😀 {x}', failures[0]] as const],
-  },
-  'layout-commit-graph': {
-    call: layoutCommitGraph,
-    inputs: [
-      [],
-      [commit('c3', 'c2'), commit('c2', 'c1'), commit('c1')],
-      [commit('m', 'a', 'b'), commit('a', 'c'), commit('b', 'c'), commit('c')],
-      [commit('o', 'x', 'y', 'z'), commit('x'), commit('y'), commit('z')],
-      [commit('c2', 'c1'), commit('c1', 'c0-below-floor')],
-      [commit('m1', 'a1', 'shared'), commit('m2', 'a2', 'shared'), commit('x', 'y'), commit('y'), commit('a1'), commit('a2'), commit('shared')],
-      [commit('a', 'b'), commit('b'), commit('c', 'd'), commit('d')],
-      [commit('a', 'b'), commit('c', 'b'), commit('d', 'b'), commit('b'), commit('e', 'f', 'g')],
-      [commit('a', 'b', 'b'), commit('b', 'a'), commit('a')],
-      [commit('a', 'b', 'a')],
-    ].map((commits) => [commits]),
-  },
+
 };

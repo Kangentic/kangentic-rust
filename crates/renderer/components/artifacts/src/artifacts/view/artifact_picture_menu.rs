@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_board::context_menu_placement::{MenuSize, Pointer, place_context_menu};
+use kangentic_ui_common::context_menu_placement::{MenuSize, Pointer, place_context_menu};
 use kangentic_ui_common::page::{self, Listener, use_element_ref};
 use kangentic_ui_common::portal::Portal;
 use kangentic_ui_kit::Icon;

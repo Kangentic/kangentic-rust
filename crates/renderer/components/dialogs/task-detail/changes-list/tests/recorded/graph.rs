@@ -6,12 +6,12 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_core_link::Failure;
 use kangentic_shared_types::{GitCommitGraphCommit, GitCommitGraphResult, Task};
+use kangentic_ui_changes_list::commit_graph_layout::{CommitGraphInputCommit, layout_commit_graph};
 use kangentic_ui_changes_list::commit_graph_panel::{Commits, LoadedCommits, StaticCommitHistory};
 use kangentic_ui_changes_list::commit_graph_svg::lane_color;
 use kangentic_ui_changes_list::outside::{Outside, use_outside_provider};
 use kangentic_ui_changes_list::{CommitGraphPanel, CommitGraphSvg};
 use kangentic_ui_common::outside as common;
-use kangentic_ui_hooks::commit_graph_layout::{CommitGraphInputCommit, layout_commit_graph};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_window_api::messages::git::CommitGraph;
@@ -73,6 +73,13 @@ fn draws_the_lanes_and_the_rows() {
                 }
             }
         }));
+    }
+}
+
+#[test]
+fn lays_out_the_history() {
+    for case in cases("layout-commit-graph") {
+        case.assert_returns(&layout_commit_graph(&case.argument::<Vec<_>>(0)));
     }
 }
 

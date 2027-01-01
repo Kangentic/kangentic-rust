@@ -6,8 +6,8 @@ use kangentic_shared_types::{
     AgentDetectionInfo, AgentDetectionInfoHostStatus, AppConfig, DEFAULT_AGENT, Project,
     StoredCliTarget, agent_default_permission, default_permissions,
 };
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::page::{self, Timeout};
 use kangentic_ui_dialogs::combobox::{Combobox, ComboboxOption};
 use kangentic_ui_dialogs::model_combobox::{ModelCombobox, PlaceholderVariant};

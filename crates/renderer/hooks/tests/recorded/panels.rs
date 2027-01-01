@@ -46,9 +46,9 @@ use kangentic_ui_utils_text::page::Microtasks as _;
 use serde_json::{Value, json};
 
 use crate::check;
+use crate::drawing::draw_twice;
 use crate::keys::{set_global_config, shortcuts};
 use crate::play::{FakeWindow, maybe_text, play, read};
-use crate::reactive::draw_twice;
 
 fn command_terminals_of(project_id: &str) -> PopOutDescriptor {
     PopOutDescriptor::CommandTerminal(PopOutProjectParams {

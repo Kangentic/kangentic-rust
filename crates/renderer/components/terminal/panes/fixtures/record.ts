@@ -3,7 +3,9 @@ import { asPieces, draw } from './record/draw';
 import type { Scenario } from './record/draw';
 import monitor from './record/monitor';
 import { cards, monitors } from './record/monitor-screens';
+import pillProvenance from './record/pill-provenance';
 import { NOW, PRICED, TOOLS, bars, parts, pickers, popovers, tables } from './record/scenarios';
+import shellNames from './record/shell-names';
 import { EVENTS, logs, panels, shells, tabs } from './record/terminals';
 import { compareRows, formatToolDuration } from '../../../../../../src/renderer/components/shared/ByToolTable';
 import { EVENT_RENDERERS, isRenderableEventType } from '../../../../../../src/renderer/components/terminal/ActivityLog';
@@ -79,4 +81,6 @@ export default {
   'draw-popovers': drawing(popovers),
   'draw-pickers': drawing(pickers),
   'draw-parts': drawing(parts),
+  ...pillProvenance,
+  ...shellNames,
 };

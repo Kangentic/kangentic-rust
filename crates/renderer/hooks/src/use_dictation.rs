@@ -8,6 +8,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
+use crate::dictation_hold::{Press, PressState, decide_press, hold_end_from_pointer};
 use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use futures_util::future::LocalBoxFuture;
@@ -30,9 +31,6 @@ use kangentic_ui_stores::dictation::{
 use kangentic_ui_stores::{Shared, Store, Subscription};
 use kangentic_ui_utils_board::browser_navigation_registry::{
     BrowserNavigationTarget, BrowserNavigationTargets,
-};
-use kangentic_ui_utils_board::dictation_hold::{
-    Press, PressState, decide_press, hold_end_from_pointer,
 };
 use kangentic_ui_utils_board::dictation_sink::{
     DictationSink, DictationTerminal, GuestAnchor as GuestText, SinkParts, create_dictation_sink,

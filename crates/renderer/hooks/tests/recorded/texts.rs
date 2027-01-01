@@ -1,21 +1,18 @@
-//! Errors, sizes, titles and what toasts say.
+//! Errors, sizes, pull requests and new versions.
 
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Message;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{SeenByCore, UpdatePhase};
-use kangentic_ui_hooks::commit_graph_layout::layout_commit_graph;
 use kangentic_ui_hooks::format_bytes::format_bytes;
 use kangentic_ui_hooks::ipc_error::{
     as_sentence_or, capitalize_first_word, describe_ipc_error, ipc_error_class_name,
     ipc_error_was_reported, ipc_failure_toast_fields_or,
 };
-use kangentic_ui_hooks::placeholder_title::is_placeholder_title;
 use kangentic_ui_hooks::pr_pill_fit::choose_pr_pill_form;
 use kangentic_ui_hooks::pr_state::{
     pr_card_presentation, pr_merge_readiness_tooltip, pr_pill_presentation, pr_state_presentation,
 };
-use kangentic_ui_hooks::stop_script_toast::stop_script_failure_body;
 use kangentic_ui_hooks::update_notices::{
     NewUpdateToastState, lands_on_updates, new_since_version, new_update_toast_decision,
 };
@@ -79,16 +76,6 @@ fn writes_a_reason_as_a_sentence() {
 #[test]
 fn writes_sizes() {
     check("format-bytes", |case| format_bytes(case.argument(0)));
-}
-
-#[test]
-fn knows_a_placeholder_title() {
-    check("is-placeholder-title", |case| {
-        is_placeholder_title(
-            &text(case, 0).unwrap_or_default(),
-            &case.argument::<String>(1),
-        )
-    });
 }
 
 #[test]
@@ -161,19 +148,5 @@ fn tells_of_a_new_version() {
             page_open: flag("pageOpen"),
             landing: flag("landing"),
         })
-    });
-}
-
-#[test]
-fn says_why_a_stop_script_failed() {
-    check("stop-script-failure-body", |case| {
-        stop_script_failure_body(&case.argument::<String>(0), &case.argument(1))
-    });
-}
-
-#[test]
-fn lays_out_the_history() {
-    check("layout-commit-graph", |case| {
-        layout_commit_graph(&case.argument::<Vec<_>>(0))
     });
 }

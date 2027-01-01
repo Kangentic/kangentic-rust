@@ -8,11 +8,11 @@ use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores_board::screen::Life;
 
-use crate::asking::{Host, use_lasting_callback};
 use crate::import_dialog::ImportDialog;
 use crate::manage_labels::parts::skip_delete_confirm_patch;
 use crate::new_backlog_task_dialog::{NewBacklogTaskDialog, deletes_one_message};
 use crate::stores::use_backlog_stores;
+use kangentic_ui_common::asking::{Host, use_lasting_callback};
 
 #[component]
 pub fn BacklogDialogs() -> Element {

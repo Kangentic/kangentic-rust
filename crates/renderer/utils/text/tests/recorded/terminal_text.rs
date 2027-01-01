@@ -11,7 +11,6 @@ use kangentic_shared_types::PastedImageCapability;
 use kangentic_ui_utils_board::keybindings::ClickModifiers;
 use kangentic_ui_utils_board::open::FailureFields;
 use kangentic_ui_utils_board::page::Spawn;
-use kangentic_ui_utils_text::incoming_write_queue::DEFAULT_INCOMING_CHUNK;
 use kangentic_ui_utils_text::page::{Frames, Timers};
 use kangentic_ui_utils_text::scroll_latency_probe::{NotedStage, ScrollLatencyProbe};
 use kangentic_ui_utils_text::terminal_clipboard::{
@@ -34,20 +33,11 @@ use kangentic_ui_utils_text::terminal_force_collapse::{
     ForceCollapseInput, resolve_terminal_force_collapse,
 };
 use kangentic_ui_utils_text::terminal_query_replies::{TERMINAL_VT_EXTENSIONS, is_xtversion_query};
-use kangentic_ui_utils_text::terminal_repaint_wait::{
-    is_agent_finished_frame, ms_until_repaint_settles,
-};
-use kangentic_ui_utils_text::terminal_visibility::{
-    TerminalLayer, TerminalVisibilityInput, TerminalVisibilityWindow, compute_occluded_window_ids,
-    plan_terminal_visibility,
-};
 use kangentic_ui_utils_text::terminal_webgl::DEFAULT_RETRY_DELAYS_MS;
 use kangentic_ui_utils_text::text_measure::{
     TextMeasurer, body_font_family, measure_text_width, mono_font_family,
 };
-use kangentic_ui_utils_text::{
-    terminal_init_queue, terminal_layout_transition, terminal_repaint_wait, terminal_webgl,
-};
+use kangentic_ui_utils_text::{terminal_init_queue, terminal_layout_transition, terminal_webgl};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -339,76 +329,17 @@ fn answers_no_question_about_the_terminal() {
     assert!(!is_xtversion_query(Some('>'), "", 'c'));
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RecordedWindow {
-    window_id: String,
-    session_id: Option<String>,
-    has_terminal: bool,
-    state: String,
-    z_index: i32,
-    order_index: i32,
-    layer: TerminalLayer,
-}
-
-#[test]
-fn plans_which_terminals_are_drawn_and_how() {
-    for case in cases("terminal-visibility") {
-        let input: Value = case.argument(0);
-        let windows: Vec<RecordedWindow> =
-            serde_json::from_value(input["windows"].clone()).unwrap();
-        let window = |window: RecordedWindow| TerminalVisibilityWindow {
-            window_id: window.window_id,
-            session_id: window.session_id,
-            has_terminal: window.has_terminal,
-            is_maximized: window.state == "maximized",
-            z_index: window.z_index,
-            order_index: window.order_index,
-            layer: window.layer,
-        };
-        let input = TerminalVisibilityInput {
-            board_layer_parked: input["boardLayerParked"] == true,
-            windows: windows.into_iter().map(window).collect(),
-            panel_session_id: input["panelSessionId"].as_str().map(str::to_owned),
-            webgl_budget: serde_json::from_value(input["webglBudget"].clone()).unwrap(),
-        };
-        let occluded = compute_occluded_window_ids(&input.windows);
-        case.assert_returns(
-            &json!({ "occluded": occluded, "plan": plan_terminal_visibility(&input) }),
-        );
-    }
-}
-
-#[test]
-fn times_the_agents_frame() {
-    for case in cases("repaint-settles") {
-        let settles = ms_until_repaint_settles(
-            case.argument(0),
-            case.argument(1),
-            case.argument(2),
-            case.argument(3),
-        );
-        case.assert_returns(&shown(settles));
-    }
-    for case in cases("agent-finished-frame") {
-        case.assert_returns(&is_agent_finished_frame(
-            &case.argument::<String>(0),
-            case.argument(1),
-        ));
-    }
-}
-
 #[test]
 fn keeps_the_originals_numbers() {
     for case in cases("terminal-constants") {
         #[expect(clippy::cast_precision_loss, reason = "small numbers")]
-        let chunk = DEFAULT_INCOMING_CHUNK as f64;
-        #[expect(clippy::cast_precision_loss, reason = "small numbers")]
         let budget = terminal_webgl::WEBGL_ATTACH_BUDGET as f64;
+        // The crate `app` has the numbers of the agent's frame and of a chunk, and a test for them.
+        let recorded = case.returned().unwrap();
         case.assert_returns(&json!({
-            "AGENT_FRAME_EARLIEST_MS": shown(terminal_repaint_wait::AGENT_FRAME_EARLIEST_MS),
-            "AGENT_FRAME_SETTLE_MS": shown(terminal_repaint_wait::AGENT_FRAME_SETTLE_MS),
-            "DEFAULT_INCOMING_CHUNK": shown(chunk),
+            "AGENT_FRAME_EARLIEST_MS": recorded["AGENT_FRAME_EARLIEST_MS"],
+            "AGENT_FRAME_SETTLE_MS": recorded["AGENT_FRAME_SETTLE_MS"],
+            "DEFAULT_INCOMING_CHUNK": recorded["DEFAULT_INCOMING_CHUNK"],
             "ECHO_SETTLE_MS": shown(terminal_init_queue::ECHO_SETTLE_MS),
             "LAYOUT_LANDING_CAP_MS": shown(terminal_layout_transition::LAYOUT_LANDING_CAP_MS),
             "LAYOUT_LANDING_IDLE_MS": shown(terminal_layout_transition::LAYOUT_LANDING_IDLE_MS),
@@ -416,10 +347,10 @@ fn keeps_the_originals_numbers() {
             "LAYOUT_LANDING_MIN_MS": shown(terminal_layout_transition::LAYOUT_LANDING_MIN_MS),
             "LAYOUT_LANDING_STARVED_CAP_MS": shown(terminal_layout_transition::LAYOUT_LANDING_STARVED_CAP_MS),
             "LAYOUT_SCOPE_ATTRIBUTE": terminal_layout_transition::LAYOUT_SCOPE_ATTRIBUTE,
-            "REPAINT_WAIT_MAX_MS": shown(terminal_repaint_wait::REPAINT_WAIT_MAX_MS),
-            "REPAINT_WAIT_MIN_MS": shown(terminal_repaint_wait::REPAINT_WAIT_MIN_MS),
-            "REPAINT_WAIT_QUIET_MS": shown(terminal_repaint_wait::REPAINT_WAIT_QUIET_MS),
-            "REPAINT_WAIT_UNSENT_MS": shown(terminal_repaint_wait::REPAINT_WAIT_UNSENT_MS),
+            "REPAINT_WAIT_MAX_MS": recorded["REPAINT_WAIT_MAX_MS"],
+            "REPAINT_WAIT_MIN_MS": recorded["REPAINT_WAIT_MIN_MS"],
+            "REPAINT_WAIT_QUIET_MS": recorded["REPAINT_WAIT_QUIET_MS"],
+            "REPAINT_WAIT_UNSENT_MS": recorded["REPAINT_WAIT_UNSENT_MS"],
             "TERMINAL_FIND_HIGHLIGHT_LIMIT": TERMINAL_FIND_HIGHLIGHT_LIMIT,
             "TERMINAL_FONT_SIZE_MAX": shown(TERMINAL_FONT_SIZE_MAX),
             "TERMINAL_FONT_SIZE_MIN": shown(TERMINAL_FONT_SIZE_MIN),

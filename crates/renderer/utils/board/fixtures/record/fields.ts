@@ -1,19 +1,13 @@
 /** The originals that read and write the page's fields. */
-import type { CrashNotice } from '../../../../../../src/shared/types';
-import { formatClockTime } from '../../../../../../src/renderer/lib/datetime';
 import { useSessionStore } from '../../../../../../src/renderer/stores/session-store';
-import { useToastStore } from '../../../../../../src/renderer/stores/toast-store';
 import { applyAgentPaneOpen } from '../../../../../../src/renderer/utils/agent-pane-open';
-import { crashNoticeToast, showWaitingCrashNotice } from '../../../../../../src/renderer/utils/crash-notice';
 import * as anchor from '../../../../../../src/renderer/utils/dictation-anchor';
-import * as diff from '../../../../../../src/renderer/utils/diff-clipboard';
 import { escapeOwnedElsewhere } from '../../../../../../src/renderer/utils/escape-ownership';
 import * as guest from '../../../../../../src/renderer/utils/guest-text-target';
 import { registerTerminalAnchor } from '../../../../../../src/renderer/utils/terminal-anchor-registry';
 import * as text from '../../../../../../src/renderer/utils/text-target';
 import { onPage, type FakeNode, type FakePage } from './fake-page';
 import { each, pairs, seeded } from './helpers';
-import { withMain } from './page';
 
 const next = seeded(41);
 const idOf = (element: unknown) => (element as { node?: FakeNode } | null)?.node?.id ?? null;
@@ -88,30 +82,6 @@ const escapePage = (active: string | null, layer: boolean): FakePage => ({
   ],
 });
 
-// ---- Diff ----
-
-type Side = { focus: boolean; text: string | null };
-const editor = ({ focus, text: selected }: Side) => ({
-  hasTextFocus: () => focus,
-  getSelection: () => (selected === null ? null : { isEmpty: () => selected === '' }),
-  getModel: () => ({ getValueInRange: () => selected }),
-}) as never;
-const sides: Side[] = [{ focus: false, text: null }, { focus: false, text: '' }, { focus: false, text: 'x' }, { focus: true, text: '' }, { focus: true, text: 'y' }];
-
-// ---- Crash ----
-
-const crashes: [CrashNotice, string][] = [
-  [{ kind: 'window', crashedAt: '2026-11-23T15:42:00.000Z' }, '2026-11-23T16:00:00.000Z'], [{ kind: 'app', crashedAt: null }, '2026-11-23T16:00:00.000Z'],
-  ...['2026-11-23T15:42:00.000Z', '2026-11-22T18:20:00.000Z', '2026-11-23T04:59:59.999Z', '2026-11-23T05:00:00.000Z', '2026-11-22T15:00:00.000Z', '2026-11-22T14:59:59.000Z', '2025-11-23T15:42:00.000Z', 'not a time', '']
-    .map((crashedAt): [CrashNotice, string] => [{ kind: 'app', crashedAt }, '2026-11-23T14:00:00.000Z']),
-];
-/** The clock text is another task's, so it stands here as `CLOCK`. */
-function crashToast(notice: CrashNotice, now: string) {
-  const toast = crashNoticeToast(notice, new Date(now));
-  const clock = notice.crashedAt ? formatClockTime(notice.crashedAt, new Date(now)) : '';
-  return { ...toast, message: clock ? toast.message?.replace(clock, 'CLOCK') : toast.message };
-}
-
 export default {
   'text-targets': {
     call: (page: FakePage, id: string | null) => onPage(page, (open) => {
@@ -172,34 +142,6 @@ export default {
       ...['terminal', 'in-terminal', 'svg-in-terminal', 'button', null].map((target): [FakePage, boolean, string | null] => [escapePage('body', false), false, target]),
       [escapePage('body', true), false, 'body'], [escapePage('body', false), true, 'body'],
     ],
-  },
-
-  'diff-selection': {
-    call: async (modified: Side, original: Side, preferred: Side | null) => {
-      const copied: string[] = [];
-      const source = { getModifiedEditor: () => editor(modified), getOriginalEditor: () => editor(original) };
-      await withMain({ clipboard: { writeText: async (value: string) => void copied.push(value) } }, () => diff.copyDiffSelection(source, preferred ? editor(preferred) : undefined));
-      return [diff.getDiffSelectionText(source, preferred ? editor(preferred) : undefined), copied];
-    },
-    inputs: pairs(sides, sides).flatMap(([modified, original]) => [null, ...sides].map((preferred): [Side, Side, Side | null] => [modified, original, preferred])),
-  },
-
-  'crash-notice-toast': { call: crashToast, inputs: crashes, timeZone: 'America/New_York' },
-  'crash-notice-toast-tokyo': { call: crashToast, inputs: crashes, timeZone: 'Asia/Tokyo' },
-  'show-waiting-crash-notice': {
-    call: async (answer: CrashNotice | null | string) => {
-      const shown: unknown[] = [];
-      const store = useToastStore.getState();
-      const { addToast } = store;
-      const { warn } = console;
-      console.warn = () => {};
-      Object.assign(store, { addToast: (toast: { title: string }) => { shown.push(toast.title); return 'toast'; } });
-      await withMain({ crashNotice: { take: async () => { if (typeof answer === 'string') throw new Error(answer); return answer; } } }, showWaitingCrashNotice);
-      Object.assign(store, { addToast });
-      console.warn = warn;
-      return shown;
-    },
-    inputs: each([null, { kind: 'window', crashedAt: null } as CrashNotice, 'channel gone']),
   },
 
   'agent-pane-open': {

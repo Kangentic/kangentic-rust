@@ -1,9 +1,8 @@
 use kangentic_port_fixtures::Case;
-use kangentic_ui_utils_board::dictation_hold::{PressState, decide_press, hold_end_from_pointer};
 use kangentic_ui_utils_board::keybindings::*;
 use serde_json::{Value, json};
 
-use crate::check;
+use crate::{cases, check};
 
 fn pointer(case: &Case) -> PointerInput {
     let event: Value = case.argument(0);
@@ -40,24 +39,23 @@ fn shortcuts() {
 
 #[test]
 fn mouse_shortcuts_and_holds() {
-    check("pointer-combos", |case| {
-        let (event, combo): (_, String) = (pointer(case), case.argument(1));
-        json!({
+    for case in cases("pointer-combos") {
+        let (event, combo): (_, String) = (pointer(&case), case.argument(1));
+        // `dictation_hold` of `ui-hooks` says how a hold ends, and is tested there.
+        let hold_end = case.returned().unwrap()["holdEnd"].clone();
+        case.assert_returns(&json!({
             "press": matches_combo(ComboEvent::Pointer(&event), &combo, false),
             "release": matches_mouse_release(&event, &combo),
             "chord": matches_mouse_chord_press(&event, &combo, false),
             "ofCombo": is_mouse_combo_button(event.button, &combo),
-            "holdEnd": hold_end_from_pointer(&event, &combo),
-        })
-    });
+            "holdEnd": hold_end,
+        }));
+    }
     check("combo-from-pointer", |case| {
         let event = pointer(case);
         (
             combo_from_pointer_event(&event),
             held_mouse_tokens(event.buttons).collect::<Vec<_>>(),
         )
-    });
-    check("decide-press", |case| {
-        decide_press(case.argument::<PressState>(0))
     });
 }

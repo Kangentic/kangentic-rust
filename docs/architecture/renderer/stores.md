@@ -19,7 +19,7 @@ sources:
   - resource: crates/renderer/stores/board/src/board/lane_pins.rs
   - resource: crates/renderer/stores/board/src/board/move_confirm.rs
   - resource: crates/renderer/stores/board/src/board/task_completion.rs
-  - resource: crates/renderer/hooks/src/use_agent_driven_invalidation.rs
+  - resource: crates/renderer/app/src/hooks/use_agent_driven_invalidation.rs
   - resource: crates/renderer/stores/board/src/sessions/state.rs
     title: SessionState
   - resource: crates/renderer/stores/app/src/sessions.rs

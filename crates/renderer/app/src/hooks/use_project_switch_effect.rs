@@ -3,13 +3,13 @@
 
 use std::cell::RefCell;
 
+use crate::app::conversation_expired_toast::show_conversation_expired_notices;
 use futures_util::FutureExt as _;
 use futures_util::future::try_join3;
 use indexmap::IndexMap;
 use kangentic_shared_types::{
     Number, OrUnknown, Project, SerializedWorkspaceWindowKind, SessionStatus,
 };
-use kangentic_ui_hooks::conversation_expired_toast::show_conversation_expired_notices;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores::project_cache::{BoardSnapshot, ProjectSnapshot};
 use kangentic_ui_stores::sessions::DetailOptions;

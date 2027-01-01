@@ -21,6 +21,9 @@ export function standsFor(place, folders) {
 /** Folders of the original that hold one folder for each part of the app. */
 const HOLDS_ALL = new Set(['src/main', 'src/renderer', 'src/renderer/components', 'src/main/agent/adapters', 'src/main/boards/adapters']);
 
+/** Folders of the original that are named for no subject. What one crate uses of them lies in that crate, so its place says nothing. */
+const NAMED_FOR_NOTHING = ['src/renderer/hooks/', 'src/renderer/lib/', 'src/renderer/utils/'];
+
 /** Every folder that holds an original, at any depth. */
 export function foldersOf(originals) {
   const folders = new Set();
@@ -46,6 +49,7 @@ export function misplaced(crates, originals, { exceptions, wide }) {
     }
     for (const source of sources) {
       if (folder !== undefined && source.startsWith(`${folder}/`)) continue;
+      if (NAMED_FOR_NOTHING.some((one) => source.startsWith(one))) continue;
       let allowed = source;
       while (allowed !== '.' && !Object.hasOwn(exceptions, `${name} ${allowed}`)) allowed = path.posix.dirname(allowed);
       if (allowed === '.') problems.push(`${name}: ${source} is not below ${folder ?? 'a folder of src/'}, which ${place} stands for. Move it, or name it in ELSEWHERE of scripts/port-coverage.mjs`);

@@ -1,5 +1,6 @@
 // What the originals draw first. tests/drawn/ asks the port the same.
 import { drawn } from '../../../../../../scripts/port-record-page';
+import { accountCards } from './record/account-cards';
 import { plainTabs } from './record/plain-tabs';
 import { agentTab } from './record/agent-tab';
 import { configTabs } from './record/config-tabs';
@@ -37,4 +38,5 @@ export default {
   'ssh-tab': tabs(sshTab),
   'index-sources': indexSources,
   'permission-labels': permissionLabels,
+  ...accountCards,
 };

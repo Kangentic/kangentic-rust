@@ -23,8 +23,8 @@ use kangentic_ui_utils_text::project_probe::{ProjectPaths, ProjectProbes};
 use serde_json::{Value, json};
 
 use super::check;
+use super::drawing::draw_twice;
 use super::play::{FakeWindow, maybe_text, play, read};
-use super::reactive::draw_twice;
 
 impl BaseRefWindow for FakeWindow {
     fn resolve_ref(

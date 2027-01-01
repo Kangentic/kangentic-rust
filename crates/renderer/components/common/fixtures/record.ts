@@ -26,9 +26,14 @@ import { StackChevron } from '../../../../../src/renderer/components/StackChevro
 import { Tabs } from '../../../../../src/renderer/components/Tabs';
 import { ToggleCard, ToggleIndicator } from '../../../../../src/renderer/components/ToggleCard';
 import { AgentLogo, ArtifactPlatformLogo } from '../../../../../src/renderer/components/VendorMark';
+import { chunkLoadError } from './record/chunk-load-error';
+import markdownEditing from './record/markdown-editing';
+import { contextMenuPlacement } from './record/context-menu-placement';
 import { markdownInputs, markdownMarkup, markdownNodes, markupInputs, urlInputs, urlTransform } from './record/markdown';
 import { qrInputs, qrPixels } from './record/qr';
 import { virtualInputs, virtualRows } from './record/virtual-rows';
+// Its inputs come from a row of random numbers that other recordings there share. Last, because it makes a page.
+import { tabFocusEntry } from '../../../utils/text/fixtures/record/screen-state';
 
 const ENTITIES: Record<string, string> = { '&quot;': '"', '&#x27;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
 const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
@@ -116,6 +121,8 @@ const hosts = [
 ];
 
 export default {
+  ...contextMenuPlacement,
+  ...chunkLoadError,
   markup: {
     call: (name: string) => pieces(renderToStaticMarkup(markup[name]() as ReactNode)),
     inputs: Object.keys(markup).map((name): [string] => [name]),
@@ -141,4 +148,6 @@ export default {
   'url-transform': { call: urlTransform, inputs: urlInputs },
   'qr-pixels': { call: qrPixels, inputs: qrInputs },
   'virtual-rows': { call: virtualRows, inputs: virtualInputs },
+  ...markdownEditing,
+  ...tabFocusEntry,
 };

@@ -35,6 +35,8 @@ use kangentic_window_api::messages::{
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+// The fake page of the board looks for it here.
+pub use crate::board_fakes::failure;
 use crate::play::{FakeWindow, read};
 
 /// What each message is called in the original, and its parameters in their order.

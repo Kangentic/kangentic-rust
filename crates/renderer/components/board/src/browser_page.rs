@@ -4,8 +4,8 @@
 
 use std::rc::Rc;
 
+use crate::use_board_drag_drop::ClassedElement;
 use kangentic_ui_common::page::{self, Listener};
-use kangentic_ui_hooks::use_board_drag_drop::ClassedElement;
 use kangentic_ui_hooks::window::WindowFocus;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::Screens;

@@ -7,7 +7,7 @@ sources:
   - resource: crates/shared/content/src/keybindings/registry.rs
     title: KEYBINDINGS
   - resource: crates/renderer/hooks/src/use_cycle_shortcuts.rs
-  - resource: crates/renderer/utils/board/src/cycle_targets.rs
+  - resource: crates/renderer/hooks/src/cycle_targets.rs
 ---
 # Keyboard shortcuts
 

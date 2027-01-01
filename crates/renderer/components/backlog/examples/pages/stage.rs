@@ -20,7 +20,6 @@ use kangentic_shared_types::{
     BoardConnectPrefill, ImportSource, LinkClickTarget, Swimlane, Task, TaskIssueLink,
     TaskIssueLinkChanges,
 };
-use kangentic_ui_backlog::asking::{Host, go_on, use_life};
 use kangentic_ui_backlog::backlog_context_menu::BacklogContextMenu;
 use kangentic_ui_backlog::backlog_dialogs::BacklogDialogs;
 use kangentic_ui_backlog::backlog_view::BacklogView;
@@ -40,6 +39,7 @@ use kangentic_ui_backlog::stores::{BacklogStores, use_backlog_stores};
 use kangentic_ui_backlog::view::use_backlog_columns::{
     ColumnsInput, backlog_min_table_width, use_backlog_columns,
 };
+use kangentic_ui_common::asking::{Host, go_on, use_life};
 use kangentic_ui_common::data_table::{SortDirection, SortValue, column_cell_props};
 use kangentic_ui_common::issue_links::issue_links_focus::request_issue_links_focus;
 use kangentic_ui_common::kebab_menu::KebabMenu;

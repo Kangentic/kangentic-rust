@@ -12,6 +12,7 @@ import { samePage, sessionFromDraft, sessionToDraft, strokeJoinsDrawing } from '
 import { draftInputs, line } from './record/model';
 import * as scripts from './record/scripts';
 import { hoverAtPointScript, pickAtPointScript } from '../../../../../src/renderer/components/browser/inspectScript';
+import { focusGuard } from './record/focus-guard';
 
 const task = 'http://task.example.com/';
 const project = 'http://project.example.com/';
@@ -68,4 +69,5 @@ export default {
       'http://exa\tmple.com/', 'http://a.b.c.:8080', 'http://example.com/%zz', '\u4f8b\u3048.jp', 'http://-a.com', 'http://a_b.com', 'http://a..b', 'https://example.com:443/?a=\'"<>`',
     ].map((typed): [string] => [typed]),
   },
+  ...focusGuard,
 };

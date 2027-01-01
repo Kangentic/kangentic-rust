@@ -45,7 +45,6 @@ use crate::paste_error_message::{PasteFailure, translate_paste_submit_error};
 use crate::pending_conversation_expired::{
     PendingConversationExpired, keep_notices_for_live_tasks,
 };
-use crate::picker_start_folder::resolve_picker_start_folder;
 use crate::project_list_changed::notify_project_list_changed;
 use crate::project_repos::ProjectRepos;
 use crate::reap_verdict::{is_left_in_worktree, reap_verdict_of};
@@ -589,21 +588,6 @@ fn names_the_captures_of_a_session() {
         for case in cases(&format!("path-for-agent-{system}")) {
             let (folder, path): (String, String) = (case.argument(0), case.argument(1));
             case.assert_returns(&path_for_agent(&RecordedRules, platform, &folder, &path));
-        }
-    }
-}
-
-#[test]
-fn opens_the_picker_in_a_folder_that_exists() {
-    for (system, platform) in [("windows", Platform::Windows), ("linux", Platform::Linux)] {
-        for case in cases(&format!("picker-start-{system}")) {
-            let requested = case.raw_argument(0).and_then(Value::as_str);
-            let there: Vec<String> = case.argument(2);
-            let exists = |path: &str| there.iter().any(|known| known == path);
-            let home: String = case.argument(1);
-            case.assert_returns(&resolve_picker_start_folder(
-                platform, requested, &home, exists,
-            ));
         }
     }
 }

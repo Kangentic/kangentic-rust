@@ -22,7 +22,6 @@ use kangentic_ui_kit::link::{Core, use_core};
 use kangentic_ui_stores_board::Running;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
-use crate::asking::{Show, ask, go_on, use_life};
 use crate::connect::connect_parts::{
     ConnectChoice, ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote,
     ConnectOpenLink, ConnectStep, ConnectStepText, ConnectSteps, ConnectWaiting,
@@ -34,6 +33,7 @@ use crate::connect::use_browser_sign_in::{
 use crate::import_providers::ProviderSetupDialogProps;
 use crate::messages::{AskJiraAuthStatus, ConnectJira, DetectJiraSite, SignInToJira};
 use crate::rich::with_bright_words;
+use kangentic_ui_common::asking::{Show, ask, go_on, use_life};
 
 const ATLASSIAN_API_TOKENS_URL: &str =
     "https://id.atlassian.com/manage-profile/security/api-tokens";

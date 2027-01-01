@@ -304,7 +304,7 @@ const gateScript = () => Array.from({ length: 20 }, (): [NotificationEventKey, n
   return [pick(events) as NotificationEventKey, gateTime, next(4) === 0];
 });
 
-export default {
+const all = {
   'renderer-failure': {
     call: async (error: Thrown) => {
       const { result, reports } = await reporting(() => failures.reportRendererFailure('board', 'load', thrown(error), { board: { stage: 'read' } }));
@@ -389,3 +389,10 @@ export default {
     inputs: each([chosen, { ...chosen, muted: true }]),
   },
 };
+
+// They share the seed and the helpers above, so they stay here. Their tests are in the crates that gather them: the
+// backlog and the app.
+const { 'after-sign-in-saved': afterSignIn, 'sound-gate': soundGate, 'event-sounds': eventSounds, 'notification-config-now': notificationConfigNow, ...own } = all;
+export const afterSignInEntry = { 'after-sign-in-saved': afterSignIn };
+export const soundEntries = { 'sound-gate': soundGate, 'event-sounds': eventSounds, 'notification-config-now': notificationConfigNow };
+export default own;

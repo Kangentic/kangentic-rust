@@ -13,6 +13,7 @@ mod hooks;
 mod linear;
 mod opening;
 mod play;
+mod readable_text;
 mod small;
 mod stage;
 mod timeline;

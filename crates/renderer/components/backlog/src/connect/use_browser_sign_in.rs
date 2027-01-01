@@ -12,11 +12,11 @@ use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_kit::link::{Core, use_core};
 use kangentic_ui_stores_board::Running;
 
-use crate::asking::{ask_or_report, go_on};
 use crate::messages::{
     CancelJiraSignIn, CancelLinearSignIn, CancelTrelloSignIn, ReopenJiraSignIn, ReopenLinearSignIn,
     ReopenTrelloSignIn,
 };
+use kangentic_ui_common::asking::{ask_or_report, go_on};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowserSignInProvider {

@@ -21,7 +21,9 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
 use crate::board_page::{BoardPage, use_board_page};
-use crate::context_menu_placement::{MenuPlacement, MenuSize, Pointer, place_context_menu};
+use kangentic_ui_common::context_menu_placement::{
+    MenuPlacement, MenuSize, Pointer, place_context_menu,
+};
 
 const LIVE_ROW_CLASS: &str = "w-full px-3 py-1.5 text-sm text-left flex items-center gap-2 text-fg-secondary hover:bg-surface-hover/40";
 const DISABLED_ROW_CLASS: &str = "w-full px-3 py-1.5 text-sm text-left flex items-center gap-2 text-fg-secondary opacity-40 cursor-not-allowed";

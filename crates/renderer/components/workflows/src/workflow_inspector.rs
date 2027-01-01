@@ -15,12 +15,12 @@ use kangentic_shared_types::{
     WorkflowJoinCandidate, WorkflowJoinCandidatePlace, WorkflowRouteStep, WorkflowRouteStepState,
     WorkflowState, WorkflowStepWaitValue, WorkflowTaskPlace, WorkflowViewTask,
 };
-use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_board::activity_reason_text::format_activity_reason_text;
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_board::task_card_view::use_task_card_view_model;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::ActivityMark;
+use kangentic_ui_common::asking::use_life;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::field::FIELD_CONTROL_CLASS;
 use kangentic_ui_common::list_keys::unique_keys;

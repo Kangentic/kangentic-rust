@@ -27,7 +27,6 @@
 //!   those of a list of teams or boards [`import_providers::SourcePickerProps`].
 
 pub mod asana;
-pub mod asking;
 pub mod backlog_bulk_toolbar;
 pub mod backlog_context_menu;
 pub mod backlog_dialogs;
@@ -55,4 +54,5 @@ pub mod promote_popover;
 pub mod rich;
 pub mod stores;
 pub mod trello;
+pub mod use_backlog_drag_drop;
 pub mod view;

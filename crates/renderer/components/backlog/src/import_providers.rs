@@ -13,7 +13,6 @@ use kangentic_ui_kit::icon::{CIRCLE_DOT, CLOUD, SQUARE_KANBAN, TERMINAL};
 use kangentic_ui_kit::link::Core;
 
 use crate::asana::AsanaSetupDialog;
-use crate::asking::ask;
 use crate::bitbucket::BitbucketConnectDialog;
 use crate::github_icon::GitHubIcon;
 use crate::gitlab::GitLabConnectDialog;
@@ -25,6 +24,7 @@ use crate::messages::{
 };
 use crate::trello::trello_board_picker::TrelloBoardPicker;
 use crate::trello::trello_setup_dialog::TrelloSetupDialog;
+use kangentic_ui_common::asking::ask;
 
 /// What a dialog that connects a tracker is given.
 #[derive(Props, Clone, PartialEq)]

@@ -60,6 +60,7 @@ sources = [
     "src/renderer/components/workflows/workflow-run-span.ts",
     "src/renderer/components/workflows/workflow-text.ts",
     "src/renderer/components/workflows/workflow-track.ts",
+    "src/renderer/lib/baked-release-notes.ts",
 ]
 
 [lints]
@@ -79,7 +80,6 @@ kangentic-flow-canvas.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-kangentic-ui-backlog.workspace = true
 kangentic-ui-board.workspace = true
 kangentic-ui-common.workspace = true
 kangentic-ui-dialogs.workspace = true

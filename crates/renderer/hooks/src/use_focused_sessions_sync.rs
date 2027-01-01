@@ -6,6 +6,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::terminal_visibility::{
+    TerminalLayer, TerminalVisibilityInput, TerminalVisibilityPlan, TerminalVisibilityWindow,
+    plan_terminal_visibility,
+};
 use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use indexmap::IndexSet;
@@ -30,10 +34,6 @@ use kangentic_ui_utils_board::focused_sessions::{
 };
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
-use kangentic_ui_utils_text::terminal_visibility::{
-    TerminalLayer, TerminalVisibilityInput, TerminalVisibilityPlan, TerminalVisibilityWindow,
-    plan_terminal_visibility,
-};
 use kangentic_ui_utils_text::terminal_webgl::{WEBGL_ATTACH_BUDGET, WebglAttachments};
 
 use crate::reactive::{Effect, use_followed};
