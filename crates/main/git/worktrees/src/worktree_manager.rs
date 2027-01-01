@@ -1583,5 +1583,4 @@ async fn exclude_commands(git: &GitClient, version: Option<&str>) -> Result<(), 
 }
 
 #[cfg(test)]
-#[path = "worktree_manager_tests.rs"]
 mod tests;

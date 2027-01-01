@@ -953,7 +953,7 @@ await check('the page hears the microphone', async () => {
   await step('addModule', (script) => {
     const address = URL.createObjectURL(new Blob([script], { type: 'application/javascript' }));
     return window.hearing.context.audioWorklet.addModule(address);
-  }, fs.readFileSync('crates/renderer/hooks/src/pcm-worklet.js', 'utf8'));
+  }, fs.readFileSync('crates/renderer/hooks/src/dictation/pcm-worklet.js', 'utf8'));
   await step('connect', () => {
     const { context, stream, frames } = window.hearing;
     const listens = new AudioWorkletNode(context, 'pcm-downsampler');

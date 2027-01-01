@@ -1064,5 +1064,4 @@ fn iso_text(time_ms: f64) -> String {
 }
 
 #[cfg(test)]
-#[path = "app_updater_tests.rs"]
 mod tests;

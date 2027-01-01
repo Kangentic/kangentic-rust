@@ -73,7 +73,7 @@ also fails when a program names the home folder of its builder, so a new compile
 - **Test:** `crates/app/tests/rules.rs` fails on a program that hears none of its panics, and on a command of the window that its
   page may not call. The page says with one that it panicked, and a refused command is silent.
 - **Test:** `error-sender/tests/sending.rs` reads what arrives at a stand-in server for each kind of report, and searches it for a marker.
-  `crash-reports/src/dump_tests.rs` does so with a dump that has the user's texts in every place.
+  `crash-reports/src/dump/tests.rs` does so with a dump that has the user's texts in every place.
 - **Test (container):** `crates/port-tools/running-agent/tests/running_agent/failures.rs` crashes the core and the terminals of a running app, and plays a
   day of failures in which every title, path, branch and host holds a marker that may not arrive.
   `node scripts/port-box.mjs ignored running-agent --devtools` plays it. GitHub plays only the crashes, because its build has no tools for

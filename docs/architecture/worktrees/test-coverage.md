@@ -4,16 +4,16 @@ title: Worktree test coverage
 description: Which Rust tests cover worktree creation, setup, spare worktrees, removal and the deferred delete, the git queue, base branch resolution, the fetch scheduler, folder trust, hooks, the session queue and process reaping.
 tags: [worktrees, tests, unit]
 sources:
-  - resource: crates/main/git/worktrees/src/worktree_manager_tests.rs
-  - resource: crates/main/git/worktrees/src/spare_worktree_tests.rs
-  - resource: crates/main/git/worktrees/src/worktree_removal_tests.rs
+  - resource: crates/main/git/worktrees/src/worktree_manager/tests.rs
+  - resource: crates/main/git/worktrees/src/create/spare_worktree/tests.rs
+  - resource: crates/main/git/worktrees/src/removal/worktree_removal/tests.rs
   - resource: crates/main/git/worktrees/src/removal/removed_worktrees.rs
   - resource: crates/main/git/worktrees/src/git/git_queue.rs
   - resource: crates/main/git/worktrees/src/git/git_fetch_scheduler.rs
   - resource: crates/main/git/core/src/history/base_branch.rs
   - resource: crates/main/git/core/src/process/fetch_throttle.rs
   - resource: crates/main/git/core/src/process/spawn_with_abort.rs
-  - resource: crates/main/git/core/src/zombie_reaper_tests.rs
+  - resource: crates/main/git/core/src/process/zombie_reaper/tests.rs
   - resource: crates/main/agent/adapters/claude/sessions/tests/recordings/claude_files.rs
   - resource: crates/main/agent/adapters/claude/adapter/tests/recordings/hooks.rs
   - resource: crates/main/pty/sessions/src/recordings/rows.rs
@@ -40,7 +40,7 @@ In `crates/main/agent/adapters/claude/sessions/tests/recordings/`:
 
 ## Worktree creation
 
-In `crates/main/git/worktrees/src/worktree_manager_tests.rs`.
+In `crates/main/git/worktrees/src/worktree_manager/tests.rs`.
 
 **Base and fetch:**
 
@@ -90,7 +90,7 @@ In `crates/main/git/worktrees/src/worktree_manager_tests.rs`.
 `crates/main/ipc/helpers/src/tests/task_git.rs` plays how a task gets its worktree and branch
 (`replays_how_a_task_gets_its_worktree_and_branch`).
 
-## Spare worktrees (`spare_worktree_tests.rs`)
+## Spare worktrees (`spare_worktree/tests.rs`)
 
 - `a_task_takes_the_spare_where_it_is`, `without_a_script_the_spare_moves_to_the_folder_of_the_task`,
   `a_spare_that_git_does_not_move_stays_and_is_the_tasks`
@@ -109,7 +109,7 @@ In `crates/main/git/worktrees/src/worktree_manager_tests.rs`.
 
 ## Removal
 
-In `crates/main/git/worktrees/src/worktree_removal_tests.rs`:
+In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
 
 - `only_a_folder_right_below_the_worktrees_is_ever_removed`, `neither_way_to_remove_touches_anything_but_a_worktree`
 - `git_removes_a_worktree_and_what_its_links_name_stays`, `what_git_refuses_is_removed_by_hand_and_pruned`
@@ -167,7 +167,7 @@ In `crates/main/pty/sessions/src/recordings/rows.rs`: `starts_wait_in_line_as_in
 
 ## Process reaping
 
-- `crates/main/git/core/src/zombie_reaper_tests.rs`, the scan before a removal:
+- `crates/main/git/core/src/process/zombie_reaper/tests.rs`, the scan before a removal:
   `picks_the_processes_the_original_picks`, `sweeps_nothing_without_a_whole_picture`,
   `spares_itself_and_its_parents_in_a_worktree`, `keeps_a_scan_for_five_seconds_and_never_an_empty_one`
 - `crates/main/pty/output/tests/recordings/process_tag.rs`, the plan of a task's reap:

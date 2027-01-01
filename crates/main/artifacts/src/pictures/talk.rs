@@ -27,17 +27,17 @@ const VIDEOS_LOADED_MAX: Duration = Duration::from_secs(3);
 
 // The pages of agents run these, so they stay JavaScript.
 /// Puts every animation that ends at its end.
-pub const END_ENTRANCES_SCRIPT: &str = include_str!("../scripts/end-entrances.js").trim_ascii_end();
+pub const END_ENTRANCES_SCRIPT: &str = include_str!("scripts/end-entrances.js").trim_ascii_end();
 /// Stops every animation that does not end, at its start.
-pub const HOLD_LOOPS_SCRIPT: &str = include_str!("../scripts/hold-loops.js").trim_ascii_end();
+pub const HOLD_LOOPS_SCRIPT: &str = include_str!("scripts/hold-loops.js").trim_ascii_end();
 /// `true` once the board is drawn, or `false` when it could still change.
-pub const BOARD_DRAWN_SCRIPT: &str = include_str!("../scripts/board-drawn.js").trim_ascii_end();
+pub const BOARD_DRAWN_SCRIPT: &str = include_str!("scripts/board-drawn.js").trim_ascii_end();
 /// Takes the controls off each video, and waits for its first frame.
-pub const VIDEOS_LOADED_SCRIPT: &str = include_str!("../scripts/videos-loaded.js").trim_ascii_end();
+pub const VIDEOS_LOADED_SCRIPT: &str = include_str!("scripts/videos-loaded.js").trim_ascii_end();
 /// Where the frames of the viewer's page are, and how much of each shows.
-const FRAMES_ON_PAGE_SCRIPT: &str = include_str!("../scripts/frames-on-page.js").trim_ascii_end();
+const FRAMES_ON_PAGE_SCRIPT: &str = include_str!("scripts/frames-on-page.js").trim_ascii_end();
 /// Where the element is that a selector finds on the board.
-const SELECTOR_BOX_SCRIPT: &str = include_str!("../scripts/selector-box.js").trim_ascii_end();
+const SELECTOR_BOX_SCRIPT: &str = include_str!("scripts/selector-box.js").trim_ascii_end();
 const BOARD_ADDRESS_SCRIPT: &str =
     "document.querySelector('[data-still-board] iframe')?.src ?? null";
 const PAGE_SIZE_SCRIPT: &str = "[window.innerWidth, window.innerHeight]";
@@ -45,7 +45,7 @@ const PAGE_SIZE_SCRIPT: &str = "[window.innerWidth, window.innerHeight]";
 /// Waits until the page drew twice, or for `longest_ms`.
 #[must_use]
 pub fn settled_script(longest_ms: u32) -> String {
-    include_str!("../scripts/frame-settled.js")
+    include_str!("scripts/frame-settled.js")
         .trim_ascii_end()
         .replacen("LONGEST", &longest_ms.to_string(), 1)
 }

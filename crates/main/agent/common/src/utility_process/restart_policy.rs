@@ -641,5 +641,4 @@ fn describe_crash_record(record: &CrashRecord) -> String {
 }
 
 #[cfg(test)]
-#[path = "restart_policy_tests.rs"]
 mod tests;

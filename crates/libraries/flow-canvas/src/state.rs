@@ -4,7 +4,6 @@
 //! lines and nothing else. Where the canvas is goes straight to the page, because a pan changes no component.
 
 #[cfg(test)]
-#[path = "state_tests.rs"]
 mod tests;
 
 use std::cell::{Cell, RefCell};

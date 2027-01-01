@@ -8,8 +8,8 @@ use serde_json::Value;
 
 use crate::page::GuestView;
 
-const PROBE_SCRIPT: &str = include_str!("../guest_probe.js");
-const WRITE_SCRIPT: &str = include_str!("../guest_write.js");
+const PROBE_SCRIPT: &str = include_str!("guest_probe.js");
+const WRITE_SCRIPT: &str = include_str!("guest_write.js");
 
 /// Where a field is, in the guest page's own pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

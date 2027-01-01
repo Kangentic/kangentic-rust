@@ -310,5 +310,4 @@ fn suspend_in_project(
 }
 
 #[cfg(test)]
-#[path = "clean_up_tests.rs"]
 mod tests;

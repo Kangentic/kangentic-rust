@@ -45,7 +45,7 @@ pub const FIGMA_PICTURE_FILE: &str = "figma.png";
 
 // The page runs these, so they stay JavaScript.
 /// Where a page landed, how it answered, and whether it asks for a password.
-pub const PAGE_ANSWER_SCRIPT: &str = include_str!("../scripts/page-answer.js").trim_ascii_end();
+pub const PAGE_ANSWER_SCRIPT: &str = include_str!("scripts/page-answer.js").trim_ascii_end();
 pub const FRAME_ADDRESSES_SCRIPT: &str =
     "[...document.querySelectorAll('iframe')].map((frame) => frame.src)";
 

@@ -13,7 +13,6 @@ use kangentic_workflows::agent::agent_app::Background;
 use tokio::sync::watch;
 
 #[cfg(test)]
-#[path = "snapshot_writer_tests.rs"]
 mod tests;
 
 /// The folder of the snapshots. Each call may block.

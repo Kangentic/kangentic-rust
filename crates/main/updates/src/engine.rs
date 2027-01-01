@@ -430,5 +430,4 @@ fn read_own(here: &Here) -> Result<Own, Fault> {
 }
 
 #[cfg(test)]
-#[path = "engine_tests.rs"]
 mod tests;

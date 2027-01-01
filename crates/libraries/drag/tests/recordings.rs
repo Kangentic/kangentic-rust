@@ -222,7 +222,7 @@ fn how_a_transform_is_written() {
     }
 }
 
-/// Which kinds of items rest with a transform or a transition. How each is written is in `src/engine_tests.rs`.
+/// Which kinds of items rest with a transform or a transition. How each is written is in `src/engine/tests.rs`.
 #[test]
 fn what_an_item_has_at_rest() {
     let of = |style: MoveStyle| {

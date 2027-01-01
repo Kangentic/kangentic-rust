@@ -10,7 +10,7 @@ pub const FILE: File = File::free(&[(
     box_on_a_board,
 )]);
 
-const SCRIPT: &str = include_str!("../../../../main/artifacts/src/scripts/pick-on-board.js");
+const SCRIPT: &str = include_str!("../../../../main/artifacts/src/canvas/scripts/pick-on-board.js");
 
 const BOARD: &str = r#"
 <style>

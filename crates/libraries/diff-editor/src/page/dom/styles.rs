@@ -14,7 +14,7 @@ use crate::view::draw::overlays::RulerColor;
 const SHARED: &str = "kangentic-diff-editor-styles";
 const THEMED: &str = "kangentic-diff-editor-theme";
 const SWATCHES: &str = "kangentic-diff-editor-swatches";
-const SIGNS: &[u8] = include_bytes!("../codicon.ttf");
+const SIGNS: &[u8] = include_bytes!("codicon.ttf");
 
 #[derive(Deserialize)]
 struct Recorded<Output> {

@@ -1415,7 +1415,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
 Codicons
-    crates/libraries/diff-editor/src/page/codicon.ttf
+    crates/libraries/diff-editor/src/page/dom/codicon.ttf
 --------------------------------------------------------------------------------
 codicon.ttf
 

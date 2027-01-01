@@ -1065,5 +1065,4 @@ fn serve_line_of(build: &ServedBuild) -> String {
 }
 
 #[cfg(test)]
-#[path = "design_serve_tests.rs"]
 mod tests;

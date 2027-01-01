@@ -727,5 +727,4 @@ impl SearchParts {
 }
 
 #[cfg(test)]
-#[path = "../search_core_tests.rs"]
 mod tests;

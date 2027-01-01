@@ -55,7 +55,7 @@ pub const WSL_MCP_NO_ANSWER_MESSAGE: &str = concat!(
 );
 
 /// `WSL_HOOK_SCRIPT`. The original builds the text from the constants above. The file is that text.
-pub const WSL_HOOK_SCRIPT: &str = include_str!("../wsl-hook.sh");
+pub const WSL_HOOK_SCRIPT: &str = include_str!("wsl-hook.sh");
 
 /// `WslHookPaths`: the folder a session's hooks publish in, and what is in it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

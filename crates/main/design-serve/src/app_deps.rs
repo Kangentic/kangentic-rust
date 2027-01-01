@@ -325,5 +325,4 @@ impl DesignServeDeps for AppDeps {
 }
 
 #[cfg(test)]
-#[path = "app_deps_tests.rs"]
 mod tests;

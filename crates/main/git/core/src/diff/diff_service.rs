@@ -912,5 +912,4 @@ fn infer_language(platform: Platform, path: &str) -> &'static str {
 }
 
 #[cfg(test)]
-#[path = "../diff_service_tests.rs"]
 mod tests;

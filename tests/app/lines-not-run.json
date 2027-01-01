@@ -6640,14 +6640,14 @@
     "function": "CoreParts::open_project_id",
     "kind": "cannot-happen",
     "most": 3,
-    "reason": "The clean-up asks it only in a preview that ends for good, and the tests start none. Which project it takes along has a test in crates/main/startup/src/quit/clean_up_tests.rs."
+    "reason": "The clean-up asks it only in a preview that ends for good, and the tests start none. Which project it takes along has a test in crates/main/startup/src/quit/clean_up/tests.rs."
   },
   {
     "file": "crates/main/core/src/startup/quit.rs",
     "function": "CoreParts::delete_project_from_index",
     "kind": "cannot-happen",
     "most": 3,
-    "reason": "The clean-up asks it only in a preview that ends for good, and the tests start none. Which project it takes along has a test in crates/main/startup/src/quit/clean_up_tests.rs."
+    "reason": "The clean-up asks it only in a preview that ends for good, and the tests start none. Which project it takes along has a test in crates/main/startup/src/quit/clean_up/tests.rs."
   },
   {
     "file": "crates/main/core/src/startup/system_events.rs",
@@ -7291,7 +7291,7 @@
     "function": "processor",
     "kind": "other-system",
     "most": 1,
-    "reason": "Only a Mac with an Apple chip that runs the app for Intel gets here. Which package such a computer gets has a test in engine_tests.rs."
+    "reason": "Only a Mac with an Apple chip that runs the app for Intel gets here. Which package such a computer gets has a test in engine/tests.rs."
   },
   {
     "file": "crates/main/updates/src/system.rs",

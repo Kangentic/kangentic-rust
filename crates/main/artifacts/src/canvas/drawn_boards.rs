@@ -25,7 +25,7 @@ const FRAME_ANSWER: Duration = Duration::from_secs(15);
 
 const VIEWER_STATE_SCRIPT: &str = "document.documentElement.dataset.viewerState ?? \"\"";
 /// The viewer's page runs it: where each board's frame is loaded from, and how high it is.
-pub const READ_FRAMES_SCRIPT: &str = include_str!("../scripts/read-frames.js").trim_ascii_end();
+pub const READ_FRAMES_SCRIPT: &str = include_str!("scripts/read-frames.js").trim_ascii_end();
 
 /// A stylesheet of the board, in the page's order: one written on the page, or one it links.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -96,7 +96,7 @@ pub(crate) fn board_token_pattern(nonce: &str) -> JsRegex {
 /// letters and digits.
 #[must_use]
 pub fn read_board_script(nonce: &str) -> String {
-    include_str!("../scripts/read-board.js")
+    include_str!("scripts/read-board.js")
         .trim_ascii_end()
         .replacen("NONCE", nonce, 1)
 }

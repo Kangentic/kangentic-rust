@@ -535,5 +535,4 @@ impl Program {
 }
 
 #[cfg(test)]
-#[path = "program/tests.rs"]
 pub(crate) mod tests;
