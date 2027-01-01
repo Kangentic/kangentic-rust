@@ -4,7 +4,6 @@
 //! one, so the app reads the shim and starts its program itself. A shim it cannot read for certain is given
 //! up on, with a reason.
 
-use std::collections::HashMap;
 use std::io;
 use std::sync::LazyLock;
 
@@ -17,6 +16,7 @@ use crate::shared::child_env::{Environment, child_process_env};
 use kangentic_shared_types::text_enum;
 
 mod batch_text;
+mod interpreter;
 mod launch;
 mod program_line;
 mod variables;
@@ -411,7 +411,7 @@ impl<'files> NpmShims<'files> {
             shim_path,
             &mut |path| self.read_shim(path),
             environment,
-            &Chain::start(),
+            Chain::start(),
         )
     }
 
@@ -444,51 +444,6 @@ impl<'files> NpmShims<'files> {
         environment: &Environment,
     ) -> Option<BatchShimGiveUpDetail> {
         self.batch_shim_launch_outcome(shim_path, environment).err()
-    }
-
-    /// `batchShimProgramsOf(shimPath, { environment })`: every file the shim leads to, there or not.
-    #[must_use]
-    pub fn batch_shim_programs_of(
-        &self,
-        shim_path: &str,
-        environment: &Environment,
-    ) -> Vec<String> {
-        let mut contents: HashMap<String, String> = HashMap::new();
-        let mut read = |path: &str| {
-            if let Some(content) = contents.get(path) {
-                return Some(content.clone());
-            }
-            let content = self.read_shim(path)?;
-            contents.insert(path.to_owned(), content.clone());
-            Some(content)
-        };
-        let mut programs: Vec<String> = Vec::new();
-        let mut current = shim_path.to_owned();
-        for _ in 0..MAX_SHIM_HOPS {
-            let Some(content) = read(&current) else { break };
-            let target = match parse_npm_shim_target(&content) {
-                Some(relative_target) => self.under_shim_folder(&current, relative_target),
-                None => program_line::program_line_of(&content)
-                    .1
-                    .map(|absolute| absolute.target),
-            };
-            let Some(target) = target else { break };
-            if target.contains('%') || programs.contains(&target) {
-                break;
-            }
-            programs.push(target.clone());
-            if !is_windows_batch_shim(&target) {
-                break;
-            }
-            current = target;
-        }
-        let outcome = self.shim_chain_outcome(shim_path, &mut read, environment, &Chain::start());
-        if let Ok(launch) = outcome
-            && !programs.contains(&launch.program)
-        {
-            programs.push(launch.program);
-        }
-        programs
     }
 }
 

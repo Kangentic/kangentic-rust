@@ -28,6 +28,17 @@ fn reads_every_kind_of_shim_as_the_original() {
 }
 
 #[test]
+fn starts_a_script_with_no_extension_through_node_only_when_the_shim_does() {
+    reads_as_recorded("newer/npm-shims-without-extension", Platform::Windows);
+}
+
+#[test]
+fn finds_what_a_shim_names_through_a_variable_as_cmd_does() {
+    reads_as_recorded("newer/npm-shims-variables", Platform::Windows);
+    reads_as_recorded("newer/npm-shims-variables-mixed", Platform::Windows);
+}
+
+#[test]
 fn reads_shims_mixed_from_every_piece_as_the_original() {
     reads_as_recorded("npm-shims-mixed", Platform::Windows);
 }

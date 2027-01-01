@@ -217,17 +217,45 @@ a batch file does not read a line the way a prompt does:
   starts the PowerShell the shim hands it to, with the shim's own flags, when the shim's text names
   one such start (below).
 
+  **A target with no extension** starts node when the shim's own line hands it to node, read the same
+  way (`interpreter_start_of`), with any plain flags the shim passes node, which the generator copies
+  from the script's first line. The file's name decides nothing: npm, pnpm and Yarn all take the
+  program from that line, and the sh script cmd-shim hands to `sh` keeps `target_extensionless`. The
+  DESKTOP-3Y recurrence on 0.75.0 was Kilo, whose npm bin is `bin/kilo`, a node script. Read from the
+  published packages, Droid (`bin/droid`), Grok (`bin/grok`) and OpenCode up to 1.15.0
+  (`bin/opencode`, an `.exe` from 1.15.1) have the same shape and were refused the same way. The
+  limits of a `.js` target hold, so a pnpm shim that sets `NODE_PATH` still gives up.
+
   **A wrapper that quotes its target in full** (`absolute_path`: scoop's, or a hand-written
   `"C:\tools\claude\claude.exe" %*`) has no target under its own folder, so it is read from its
-  program line instead (`absolute_wrapper_outcome`). The DESKTOP-3Y recurrence on 0.65.0 was a
-  Claude wrapper of this shape, refused on every long prompt. The launch starts:
+  program line instead (`wrapper_outcome`). The DESKTOP-3Y recurrence on 0.65.0 was a
+  Claude wrapper of this shape, refused on every long prompt. One that quotes its target under a
+  variable (`env_var_path`: `"%LOCALAPPDATA%\Programs\codex\codex.exe" %*`) is read the same way once
+  the variable is expanded (below). The launch starts:
   - an `.exe` that is the line's program, with nothing else on the line;
   - a `.js`, `.mjs` or `.cjs` behind a bare `node`, or behind a `node.exe` the wrapper quotes in
-    full or beside the shim, which has to be on disk;
-  - a `.ps1` through the PowerShell the wrapper hands it to, by the rules below.
+    full, under a variable or beside the shim, which has to be on disk, and a script with no extension
+    on such a line;
+  - a `.ps1` through the PowerShell the wrapper hands it to, by the rules below;
+  - what a `.cmd` or `.bat` quoted under a variable starts, when it is the only word before `%*`. It
+    is read in turn as the next shim of the chain. One that is called, given a flag or written out in
+    full keeps `calls_batch`, and one handed to `cmd /c` gives up `target_batch`.
 
   It is read past only where the wrapper says exactly what it starts. A runner or a flag in front of
-  the program, anything after `%*`, two different starts and a `%NAME%` in the target each give up.
+  the program, a flag between node and its script, anything after `%*`, two different starts and a
+  `%NAME%` that cannot be expanded each give up.
+
+  **A `%NAME%` in the target** is replaced as cmd would replace it (`expanded_wrapper_path`). The
+  DESKTOP-3Y recurrence on 0.77.0 was a Codex launcher of this shape, refused for a prompt holding a
+  cmd operator. A name is matched without case and reads the shim's own `SET` first, then the
+  environment the agent is spawned with. That environment is read before the shell starts, so a value
+  the shell's own startup file (a PowerShell profile, a `.bashrc`) changes is not seen. cmd expands a
+  whole line before it runs any of it, so a `SET` earlier on the start line itself does not count.
+  `crates/main/pty/lifecycle/tests/typed_launch_round_trip.rs` runs such a launcher through a real cmd and directly,
+  and both reach the same program. The path is never guessed. A name with no value, `%NAME:~0,3%`,
+  `%NAME:a=b%`, a `!` or `^` in a path that holds a `%`, a value that holds a `%` (cmd does not
+  expand a value twice) or a `"`, and a result that names no drive or share each refuse the start.
+
   A variable the wrapper sets, its own `PATHEXT` or `_prog` included, and one a shim before it sets
   other than the ones npm's and pnpm's shims set for themselves, is carried into the start when it
   can be (below), and gives up `own_setup` when it cannot. So does any other command beside its
@@ -241,12 +269,13 @@ a batch file does not read a line the way a prompt does:
   A shim it cannot read past is not run past the budget, except for an agent's line past it only in
   bytes (below). Such a shim is one it cannot
   read or parse, a target that is gone, a target that is not a program, a Node script or a `.ps1`,
+  a target with no extension that the shim's line does not plainly hand to node,
   a `.ps1` the shim does not hand to one PowerShell this can start, a chain past the bound, a
   Node script or `.ps1` whose chain sets `NODE_PATH`, or a wrapper refused above. An agent's start is refused before its PTY (`launch_refusal`, `StartRefusal::BatchShimUnresolved`) with the card reason a command too
   long for its shell gets, and the report names why the shim gave up (`batch_shim`, for one
   that did not parse `batch_shim_shape`, what its program line looked like, for one with no
   program line `batch_shim_arguments`, `batch_shim_starts` and `batch_shim_lines`, for a `.ps1`
-  target `batch_shim_ps1`, which refusal it was, for a wrapper `shim_target` and
+  target `batch_shim_ps1`, which refusal it was, for a wrapper whose target is known `shim_target` and
   `shim_target_kind`, whether its target is on disk and what kind of file it is, and for a `SET`
   it could not carry `batch_shim_variable` and `batch_shim_variable_name`). Sentry
   DESKTOP-3Q and DESKTOP-3R were such starts, which used to type the refusal below and show a
@@ -265,7 +294,7 @@ a batch file does not read a line the way a prompt does:
   never the shim's text, so which of the shapes below the install had is not known. It came back
   on 0.64.0 as `target_ps1` alone, so a refusal now also sends `batch_shim_ps1`, one fixed word per
   refusal below (`BatchShimPs1Refusal`).
-  `power_shell_launch_of` now reads the shim's own invocation line and the launch starts that: the
+  `interpreter_start_of` now reads the shim's own invocation line and the launch starts that: the
   program the shim names (`pwsh` or `powershell`), every flag the shim writes between it and the
   script, then the script and the agent's arguments. Nothing is added, so an execution policy is
   passed only where the shim passes one. The tree is cmd, PowerShell, agent, which is what the shim
@@ -280,8 +309,10 @@ a batch file does not read a line the way a prompt does:
   shape is a hand-written trampoline such as
   `powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0claude.ps1" %*`. A trampoline may
   also name its PowerShell by a full path, literal or through a variable
-  (`"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"`): each `%NAME%` is read from
-  the app's environment as cmd would read it, and the file has to be on disk. A shim this cannot
+  (`"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"`), and the file has to be on disk.
+  Each `%NAME%` is read by the same rules as one in a wrapper's target (`path_in_full`, above), the
+  chain's own `SET`s first. A program that is one variable (`"%PS%"`) is the value that variable holds
+  when the start line begins, never expanded a second time (`programs_named_by`). A shim this cannot
   repeat exactly keeps `target_ps1`:
   - one that calls the script with no program, as npm's does for a `.ps1` with no shebang (cmd
     hands that to the `.ps1` file association, which is not a PowerShell this can name),
@@ -290,7 +321,7 @@ a batch file does not read a line the way a prompt does:
   - a flag that would need quoting or that holds a `/` (Git Bash rewrites a word that starts with
     one, such as `/NoProfile`, into a path), an argument or a second command of the shim's own
     after the script, a script inside a longer quoted string (`-Command "& ... %*"`), or a program
-    path that is relative, names no drive, is not on disk, or holds a name that is not set,
+    path that is relative, names no drive, is not on disk, or holds a name that cannot be expanded,
   - a shim that sets a variable of its own that cannot be carried (below), or one reached through a
     shim that does. Its `batch_shim_ps1` is `own_variable`.
 
@@ -361,10 +392,15 @@ a batch file does not read a line the way a prompt does:
   another `batch_shim_ps1` word is the next shape to support, not this one failing.
 
   **Known gap, by decision.** For an npm-shaped shim, a Node script or binary target behind a chain
-  that sets a variable that cannot be carried still starts without the chain's variables, as it
-  always did. Only a `.ps1` target, and a wrapper that quotes its target in full, gives up for one.
-  Refusing it too was weighed and declined: those launches start today, and a refusal would block
-  every long prompt on such an install to keep one variable it may not need.
+  that sets a variable that cannot be carried still starts without the chain's variables. Only a
+  `.ps1` target, and a wrapper that quotes its target in full or under a variable, gives up for one.
+  Refusing it too was weighed and declined: a refusal would block every long prompt on such an
+  install to keep one variable it may not need. A script with no extension follows the same rule.
+  npm's shim for a first line that sets a variable writes its `@SET` after a `GOTO`, so it cannot be
+  carried, and the shim's own `endLocal` drops it before node starts. A refusal would block that shim
+  for nothing. Any other command an npm-shaped shim runs beside its start, such as a `cd`, is skipped
+  too, for a `.ps1` target as well. The generators' own shims jump, call a label and test for a file,
+  so the check a wrapper gets would refuse them all.
 - `call` parses its line twice and doubles each caret, so it cannot find a folder holding `^`.
   That one path is typed bare, which runs the same file in the same cmd.
 
@@ -441,7 +477,7 @@ refuses an agent's command that does not fit
 ([A prompt too long for its command line](../architecture/sessions/spawn-flow.md#a-prompt-too-long-for-its-command-line)).
 It asks `launch_refusal`, which also refuses a launch past the typed budget whose `.cmd` shim cannot
 be read past, with the exception above for an agent's line past it only in bytes (`StartRefusal::BatchShimUnresolved`, with the `batch_shim` tag, `batch_shim_shape` for
-one that did not parse or a wrapper that quotes its target in full, `batch_shim_arguments`,
+one that did not parse or a wrapper that quotes its target in full or under a variable, `batch_shim_arguments`,
 `batch_shim_starts` and `batch_shim_lines` for one that never passes `%*` on, `batch_shim_ps1` for a
 `.ps1` target, `shim_target` and `shim_target_kind` for that wrapper, and `batch_shim_variable` and
 `batch_shim_variable_name` for a `SET` it could not carry), under any Windows shell.

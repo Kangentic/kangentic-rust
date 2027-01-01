@@ -176,6 +176,10 @@ mod on_windows {
     /// A shim nobody can read past.
     const ODD_SHIM: &str =
         "@echo off\r\nif defined NEVER_SET set \"MODE=ci\"\r\n\"%~dp0agent.exe\" %*\r\n";
+    /// cmd expands a whole line before it runs any of it, so the start reads the folder set above it.
+    const VARIABLE_SHIM: &str = "@echo off\r\nset \"HERE=%~dp0\"\r\nset \"HERE=C:\\not-there\" & \"%here%agent.exe\" %*\r\n";
+    /// What npm writes for a node script with no extension, short.
+    const NO_EXTENSION_SHIM: &str = "@echo off\r\n\"%~dp0node.exe\"  \"%~dp0agent\" %*\r\n";
 
     impl Rig {
         fn launch(&self, command: &str, shell: &str, platform: Platform) -> TypedLaunch {
@@ -292,6 +296,51 @@ mod on_windows {
                 };
                 assert_arguments(&arguments, &[&expected], &format!("{name} under {shell}"));
             }
+        }
+    }
+
+    // runs-here: each shell only runs a program that writes its arguments to a file
+    #[test]
+    fn a_shim_reached_through_a_variable_starts_what_cmd_starts() {
+        // The plain prompt goes through the shim, so a real cmd says which program that is.
+        for (prompt, route) in [
+            ("plain", TypedLaunchRoute::Typed),
+            ("a<b&c|d^e", TypedLaunchRoute::ShimDirect),
+        ] {
+            for (shell, mut command, _) in typing_shells() {
+                let rig = Rig::new("stayed variable");
+                let shim = rig.folder.join("agent.cmd");
+                fs::write(&shim, VARIABLE_SHIM).unwrap();
+                let words = [text(&shim), prompt];
+                let words =
+                    words.map(|word| quote_multiline_arg(word, Some(&shell), Platform::Windows));
+                let launch = rig.launch(&words.join(" "), &shell, Platform::Windows);
+                assert_eq!(launch.route, route, "{prompt} under {shell}");
+                let arguments = rig.arguments_from(&mut command, Some(&launch.typed_line));
+                assert_arguments(&arguments, &[prompt], &format!("{prompt} under {shell}"));
+            }
+        }
+    }
+
+    // runs-here: each shell only runs a program that writes its arguments to a file
+    #[test]
+    fn a_node_script_with_no_extension_gets_what_cmd_would_act_on() {
+        let prompt = "a<b&c|d^e";
+        for (shell, mut command, _) in typing_shells() {
+            let rig = Rig::new("no extension");
+            let shim = rig.folder.join("tool.cmd");
+            let script = rig.folder.join("agent");
+            fs::write(&shim, NO_EXTENSION_SHIM).unwrap();
+            fs::write(&script, "#!/usr/bin/env node\n").unwrap();
+            // Stands in for node, and is told the script as node is.
+            fs::copy(&rig.agent, rig.folder.join("node.exe")).unwrap();
+            let words = [text(&shim), prompt];
+            let words =
+                words.map(|word| quote_multiline_arg(word, Some(&shell), Platform::Windows));
+            let launch = rig.launch(&words.join(" "), &shell, Platform::Windows);
+            assert_eq!(launch.route, TypedLaunchRoute::ShimDirect);
+            let arguments = rig.arguments_from(&mut command, Some(&launch.typed_line));
+            assert_arguments(&arguments, &[text(&script), prompt], &shell);
         }
     }
 
