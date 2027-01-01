@@ -147,7 +147,8 @@ The error, unsafe and trait rules follow Microsoft's
 - **Script:** `cargo tools safety` also fails on an `assert!` or an `.assert_..()` that stands in a component, in a `use_..` function, in the
   start of a `use_hook` or in a closure given to `VirtualDom::new`. It reads text, so a claim in a helper that a component calls gets past it,
   and one in a handler that stands in a component is refused too.
-- **Script:** `cargo tools circles`, a step of it too, fails on crates that use each other in a circle, and names each link of it.
+- **Script:** `cargo tools circles`, a step of it too, fails on crates that use each other in a circle, and names each link of it. It also fails on a crate
+  that uses what lies above it, such as one in `shared/` that takes one of `main/`, and on one that lies inside of another.
 - **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
   of `port-check` without `--short` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
   Its list `ELSEWHERE` has the parts outside of `crates/libraries/`: git, the start of a terminal and the texts.
