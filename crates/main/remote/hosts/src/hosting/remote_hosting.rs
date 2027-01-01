@@ -343,7 +343,8 @@ pub struct RemoteHosting {
     pub projects: ProjectHosts,
     /// `setLiveSpawnRefusalSettler`, for [`settle_live_refusal`](crate::sessions::live_spawn_refusal::settle_live_refusal).
     pub refusals: Arc<dyn LiveRefusalHost>,
-    run_command: HostCommandRunner,
+    /// Runs a command on a host, for what asks one by itself.
+    pub run_command: HostCommandRunner,
     connections: Arc<Connections>,
 }
 

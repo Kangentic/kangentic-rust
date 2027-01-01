@@ -684,6 +684,17 @@ async fn a_server_that_fails_is_told_apart_from_a_release_without_a_feed() {
         .await;
 }
 
+/// A server in between keeps an answer by its address. With the same one it would give out an old feed.
+#[tokio::test]
+async fn two_questions_at_the_same_time_have_different_addresses() {
+    let engine = World::with_update().engine();
+    for number in ["0", "1", "2"] {
+        let mark = engine.mark();
+        let time = mark.strip_suffix(number).unwrap();
+        assert!(u64::from_str_radix(time, 16).unwrap() > 0);
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_server_that_just_starts_is_asked_again() {
     let net = Server::default();
