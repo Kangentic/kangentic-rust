@@ -7336,13 +7336,6 @@
     "reason": "It hands the notes of a tool call to the relay, which has tests in crates/main/artifacts. Only a core that may start agents has a Design agent that takes them."
   },
   {
-    "file": "crates/main/ipc/task-lifecycle/src/projects/project_create.rs",
-    "function": "ProgramsOn::has",
-    "kind": "container",
-    "most": 2,
-    "reason": "It asks a connected host for a program. Only a core that may reach other computers has one, and no test there makes the first project on a host. What is chosen from the answer has tests in crates/main/artifacts/tests/design/artifact_links.rs, and the question to the host in crates/main/remote/hosts."
-  },
-  {
     "file": "crates/renderer/artifact-page/src/main.rs",
     "function": "main",
     "kind": "page",

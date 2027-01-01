@@ -330,6 +330,10 @@ mod tests {
         assert_eq!(kept, Some(got));
         std::fs::write(cache.folder().join(ABOUT), "{").unwrap();
         assert_eq!(cache.kept(&wanted()).await, None);
+        // So is one about another package of the same name.
+        let other = r#"{"fileName":"new.exe","sha512":"another"}"#;
+        std::fs::write(cache.folder().join(ABOUT), other).unwrap();
+        assert_eq!(cache.kept(&wanted()).await, None);
 
         // It does not look for another name for ever.
         held.push(cache.folder().join("2-temp-new.exe"));

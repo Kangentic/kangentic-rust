@@ -19,7 +19,9 @@ use kangentic_config::config::{ConfigManager, Values, pick_overridable_subset};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::compare_text;
 use kangentic_remote_hosts::hosting::remote_hosting::RemoteHosting;
-use kangentic_remote_hosts::sessions::host_agent_probe::HostAgentStatus;
+use kangentic_remote_hosts::sessions::host_agent_probe::{
+    HostAgentStatus, HostCommandRunner, probe_agent_on_host,
+};
 use kangentic_remote_hosts::ssh::ssh_host_admin::SshHostAdmin;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::ipc::PROJECT_FOLDER_NOT_WRITABLE_PREFIX;
@@ -112,14 +114,14 @@ pub struct InstalledDesignAgent {
 }
 
 struct ProgramsOn<'a> {
-    hosting: &'a RemoteHosting,
+    run: &'a HostCommandRunner,
     host_id: &'a str,
 }
 
 #[async_trait]
 impl HostPrograms for ProgramsOn<'_> {
     async fn has(&self, program: &str) -> Result<bool, PartError> {
-        let probe = self.hosting.probe_agent(self.host_id, program).await;
+        let probe = probe_agent_on_host(self.run, self.host_id, program).await;
         Ok(probe.status == HostAgentStatus::Found)
     }
 }
@@ -127,11 +129,10 @@ impl HostPrograms for ProgramsOn<'_> {
 impl FirstDesignAgent for InstalledDesignAgent {
     fn choose<'a>(&'a self, host_id: Option<&'a str>) -> LocalBoxFuture<'a, Result<(), Failure>> {
         Box::pin(async move {
-            let host = self
-                .hosting
-                .as_deref()
+            let run = self.hosting.as_ref().map(|hosting| &hosting.run_command);
+            let host = run
                 .zip(host_id)
-                .map(|(hosting, host_id)| ProgramsOn { hosting, host_id });
+                .map(|(run, host_id)| ProgramsOn { run, host_id });
             let host = host.as_ref().map(|host| host as &dyn HostPrograms);
             choose_first_design_agent(&*self.projects, &*self.settings, &*self.agents, host)
                 .await?;
@@ -479,5 +480,41 @@ impl fmt::Debug for ProjectCreation {
         formatter
             .debug_struct("ProjectCreation")
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_remote_hosts::error::HostError;
+    use kangentic_remote_link::protocol::messages::HostCommandResult;
+
+    use super::*;
+
+    /// Whether the first project on a host gets an agent as its Design agent.
+    // runs-here: the host is a made-up answer, and no CLI starts.
+    #[tokio::test]
+    async fn only_an_agent_that_the_host_shows_is_installed_there() {
+        let ended = |code| {
+            Ok(HostCommandResult {
+                code: Some(code),
+                stdout: "1.2.3".to_owned(),
+                stderr: String::new(),
+                timed_out: false,
+                error: None,
+            })
+        };
+        let away = Err(HostError::new("The host cannot be reached"));
+        for (answer, is_there) in [(ended(0), true), (ended(127), false), (away, false)] {
+            let run: HostCommandRunner = Arc::new(move |host_id, request| {
+                assert_eq!((host_id, request.file.as_str()), ("box", "agent"));
+                let answer = answer.clone();
+                Box::pin(async move { answer })
+            });
+            let host = ProgramsOn {
+                run: &run,
+                host_id: "box",
+            };
+            assert_eq!(host.has("agent").await.ok(), Some(is_there));
+        }
     }
 }
