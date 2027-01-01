@@ -59,6 +59,10 @@ Code of one subject goes into the crate of that subject, not into these. `node s
 grows past its limit, and `--count` shows the lines of every crate. It also fails when one of them gets a test program beside its unit tests,
 because Cargo then compiles the whole crate twice at the same time. So the tests that start the program lie in `crates/port-tools/running-agent`.
 
+Where a new module, a test or a helper goes inside a crate is in `.claude/rules/rust-port.md`. To read a commit that moves many files, run
+`node scripts/port-moved.mjs <commit> --show`. It compares all pieces of code before and after it, wherever they lie, and prints the ones that
+are only on one side.
+
 ## From a clean checkout to a preview
 
 1. Install Rust 1.93 or newer with `rustup`, then the target of the page: `rustup target add wasm32-unknown-unknown`.
