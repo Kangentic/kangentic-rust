@@ -15,7 +15,7 @@ use crate::page::Page;
 /// What the list of the projects without a group is called.
 const UNGROUPED: &str = "ungrouped";
 
-/// GroupA has Alpha and Beta, GroupB has Gamma and Delta, and Epsilon has no group.
+/// Epsilon has no group and is listed first, GroupA has Alpha and Beta, and GroupB has Gamma and Delta.
 struct Groups {
     page: Page,
     seed: Seed,
@@ -76,6 +76,12 @@ impl Groups {
             .get_by_test_id(&format!("project-row-{}", self.seed.ids[name]))
     }
 
+    /// What is around a row, and moves with it.
+    fn block(&self, name: &str) -> Locator {
+        self.page
+            .get_by_test_id(&format!("project-block-{}", self.seed.ids[name]))
+    }
+
     /// The projects that a group shows, from the top.
     #[track_caller]
     fn expect_listed(&self, group: &str, names: &[&str]) {
@@ -129,12 +135,11 @@ impl Groups {
     /// Picks up a row at its middle, and says how far from the left the mouse is. A drag begins after 5 pixels.
     #[track_caller]
     fn pick_up(&self, name: &str) -> f64 {
-        let row = self.row(name);
-        let (x, y) = row.bounding_box().middle();
+        let (x, y) = self.row(name).bounding_box().middle();
         self.page.mouse_move(x, y);
         self.page.mouse_down();
         self.page.mouse_move_in(x, y + 10.0, 3);
-        expect(&row).to_have_css("opacity", "0.4");
+        expect(&self.block(name)).to_have_css("opacity", "0.4");
         x
     }
 
@@ -170,7 +175,7 @@ pub fn up_into_a_group() {
     let slot = groups.slot_in(group_a);
     expect(&slot).to_have_count(1);
     // Only the slot makes room. Beta would slide over the header of the next group.
-    expect(&groups.row("Beta")).to_have_css("transform", "none");
+    expect(&groups.block("Beta")).to_have_css("transform", "none");
     // The slot lies where that header was, and the drop still belongs to the group above.
     groups.drag_over(x, slot.bounding_box(), 0.5, 6);
     expect(&slot).to_have_count(1);
@@ -187,8 +192,12 @@ pub fn into_the_last_group() {
     let group_b = &groups.seed.group_b;
     groups.expect_listed(group_b, &["Gamma", "Delta"]);
 
-    groups.drag_below("Epsilon", "Delta");
-    expect(&groups.slot_in(group_b)).to_have_count(1);
+    let x = groups.drag_below("Epsilon", "Delta");
+    let slot = groups.slot_in(group_b);
+    expect(&slot).to_have_count(1);
+    // It came from above, so the slot that opened on the way lies over Delta and has pushed it down.
+    groups.drag_over(x, groups.row("Delta").bounding_box(), 0.75, 6);
+    poll(|| slot.bounding_box().y > groups.row("Delta").bounding_box().y).to_be(true);
     groups.drop();
 
     groups.expect_listed(group_b, &["Gamma", "Delta", "Epsilon"]);
@@ -242,7 +251,7 @@ pub fn escape() {
     groups.drop();
 
     expect(&groups.slot()).to_have_count(0);
-    expect(&groups.row("Gamma")).to_have_css("opacity", "1");
+    expect(&groups.block("Gamma")).to_have_css("opacity", "1");
     groups.expect_listed(group_a, &["Alpha", "Beta"]);
     groups.expect_listed(group_b, &["Gamma", "Delta"]);
     groups.expect_listed(UNGROUPED, &["Epsilon"]);
@@ -259,7 +268,7 @@ pub fn back_onto_itself() {
     groups.pick_up("Alpha");
     groups.drop();
 
-    expect(&groups.row("Alpha")).to_have_css("opacity", "1");
+    expect(&groups.block("Alpha")).to_have_css("opacity", "1");
     assert_eq!(groups.stored(), before);
     assert_eq!(groups.writes(), json!({ "reorder": 0, "setGroup": 0 }));
 }
@@ -282,7 +291,7 @@ pub fn out_of_a_group() {
     assert_eq!(group_of(&rows, "Gamma"), None);
     assert_eq!(
         names_of(&rows),
-        ["Alpha", "Beta", "Delta", "Gamma", "Epsilon"]
+        ["Gamma", "Epsilon", "Alpha", "Beta", "Delta"]
     );
     assert_eq!(groups.writes(), json!({ "reorder": 1, "setGroup": 1 }));
 }
@@ -311,7 +320,7 @@ pub fn under_a_search() {
     let rows = groups.stored();
     assert_eq!(
         names_of(&rows),
-        ["Alpha", "Beta", "Delta", "Gamma", "Epsilon"]
+        ["Epsilon", "Alpha", "Beta", "Delta", "Gamma"]
     );
     assert_eq!(group_of(&rows, "Delta"), Some(group_a.as_str()));
 }

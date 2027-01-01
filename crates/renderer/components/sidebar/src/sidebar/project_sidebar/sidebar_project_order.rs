@@ -57,7 +57,8 @@ where
     }
 }
 
-/// Every project from the top of the sidebar to its end, those of a collapsed group too.
+/// Every project from the top of the sidebar to its end, those of a collapsed group too: the ones in no
+/// group, then each group's.
 #[must_use]
 pub fn sidebar_visual_order<P: Clone, G: Deref<Target = ProjectGroup>>(
     grouping: &SidebarProjectGrouping<P, G>,
@@ -66,9 +67,62 @@ pub fn sidebar_visual_order<P: Clone, G: Deref<Target = ProjectGroup>>(
         .sorted_groups
         .iter()
         .filter_map(|group| grouping.grouped_projects.get(&group.id));
-    grouped
-        .flatten()
-        .chain(&grouping.ungrouped_projects)
+    grouping
+        .ungrouped_projects
+        .iter()
+        .chain(grouped.flatten())
         .cloned()
         .collect()
+}
+
+/// The rows a project sorts among: those of its group, or the ones in no group.
+#[must_use]
+pub fn sibling_projects<'a, P, G>(
+    grouping: &'a SidebarProjectGrouping<P, G>,
+    project_id: &str,
+) -> &'a [P]
+where
+    P: Deref<Target = Project>,
+{
+    std::iter::once(&grouping.ungrouped_projects)
+        .chain(grouping.grouped_projects.values())
+        .find(|projects| projects.iter().any(|project| project.id == project_id))
+        .map_or(&[], Vec::as_slice)
+}
+
+/// Which way a menu moves a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoveStep {
+    Up,
+    Down,
+}
+
+/// Every project in its order after one step among its siblings. `None` when it is at that end already.
+#[must_use]
+pub fn move_project_by_step<P, G>(
+    grouping: &SidebarProjectGrouping<P, G>,
+    project_id: &str,
+    step: MoveStep,
+) -> Option<Vec<String>>
+where
+    P: Deref<Target = Project> + Clone,
+    G: Deref<Target = ProjectGroup>,
+{
+    let siblings = sibling_projects(grouping, project_id);
+    let index = siblings
+        .iter()
+        .position(|project| project.id == project_id)?;
+    let neighbor = match step {
+        MoveStep::Up => index.checked_sub(1)?,
+        MoveStep::Down => index + 1,
+    };
+    let neighbor_id = siblings.get(neighbor)?.id.as_str();
+    let mut order: Vec<String> = sidebar_visual_order(grouping)
+        .iter()
+        .map(|project| project.id.clone())
+        .collect();
+    let place = |id: &str| order.iter().position(|known| known == id);
+    let (from, to) = (place(project_id)?, place(neighbor_id)?);
+    order.swap(from, to);
+    Some(order)
 }

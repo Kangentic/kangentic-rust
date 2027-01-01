@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Board basics
-description: "First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar, announcements, the status bar and the npx kangentic CLI."
+description: "First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar with its groups, announcements, the status bar and the npx kangentic CLI."
 tags: [board, sidebar, search, columns]
 sources:
   - resource: crates/main/ipc/task-lifecycle/src/projects/project_setup.rs
@@ -15,6 +15,10 @@ sources:
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_drop.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_drop_slot.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_footer_actions.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_counts.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/project_context_menu.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/group_context_menu.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_name_dialog.rs
   - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
   - resource: crates/renderer/components/conversation/src/announcements/announcements_page.rs
 ---
@@ -151,25 +155,25 @@ Monitor, Graph, Usage, Workflows, Update and News each open as a page beside the
 
 ### Multi-Project
 
-The sidebar shows all your projects. Click to switch between them. Each project has its own board, columns, and sessions. Drag projects to reorder them. A project dropped on a group's header goes to the top of that group. Dropped on a row in another group or among the ungrouped projects, it lands above or below that row, whichever half you hold it over, and a dimmed copy shows the spot before you let go. The order persists across app restarts. New projects appear at the top.
+The sidebar shows all your projects. Click to switch between them. Each project has its own board, columns, and sessions. Drag projects to reorder them. A project dropped on a group's header goes to the top of that group. Dropped on a row in another group or among the ungrouped projects, it lands above or below that row, whichever half you hold it over, and a dimmed copy shows the spot before you let go. Ungrouped projects stay above the groups, so drop a project there to take it out of its group. A group's menu has Rename, Add project (into that group), **Move up**, **Move down** and Delete. The order persists across app restarts. New projects appear at the top.
 
-**Add project** is at the foot of the sidebar, and the caret beside it opens **New group**. Right-clicking the list offers the same two. To hide the sidebar, click the panel icon at the right end of its header, click **Projects** on the app rail, or press `Mod+Shift+E`. Hidden, only the app rail shows, and Projects brings the sidebar back.
+**Add project** is at the foot of the sidebar, and the caret beside it opens **Add group** and **Add project**. Right-clicking the list offers the same two. **Add group** asks for a name first. To hide the sidebar, click the panel icon at the right end of its header, click **Projects** on the app rail, or press `Mod+Shift+E`. Hidden, only the app rail shows, and Projects brings the sidebar back.
 
-The selected project is the lit row, and its **...** button opens the same menu a right-click does. Right-click any project to open a context menu with Rename, Open in Explorer, Project Settings, and Delete. Inline rename is supported via the context menu - press Enter to save, Escape to cancel.
+The selected project is the lit row, and a row's **...** button opens the same menu a right-click does. It has Rename, Edit columns, Project settings, Open in Explorer, Move up, Move down, Move to group and Delete. Remove from group is there too while the project is in one. Rename edits the name in place: Enter saves, Escape cancels.
 
 If a project's folder is moved or renamed while Kangentic is closed, opening it shows a "Project Folder Not Found" dialog with a "Locate Folder..." button to re-point the project at its new location. To relocate proactively, Project Settings > General > **Move...** has Kangentic move the folder itself (see [Moving a project](settings.md#moving-a-project)). Because tasks and board history are keyed by project id, they are preserved across a relocation. Each agent's session data and per-project settings that live outside the project folder keyed by the old path (Claude transcripts, Codex/Gemini/Qwen trust and chats, OpenCode's session DB, Droid session dirs, Copilot workspaces) are migrated automatically, so suspended sessions still resume at the new location. See [Project relocation](../integrations/agents/project-relocation.md#project-relocation) for the per-agent details.
 
 ### Idle Badges
 
-When an agent goes idle (waiting for input or stopped) on a non-active project, the sidebar shows a badge. This helps you notice when agents need attention across projects.
+Each project row counts its idle agents (waiting for input or stopped) and its working ones, so you notice when an agent needs attention in any project. A folded group adds up the counts of all its projects, the paused count below included.
 
 ### Paused count
 
-A project row also counts its paused cards: every card whose footer reads Paused or Paused while idle, in any project. The count comes last in the row, in gray, with the paused mark. Hover it to list the cards, one line each with its number, title, column and state, up to eight. Clicking it opens the project, like the rest of the row. The count hides when the sidebar is narrower than 280px, to leave the project name its room. An Automations paused banner does not count, since that pauses the column's automations, not the agent.
+A project row also counts its paused cards: every card whose footer reads Paused or Paused while idle, in any project. The count comes last in the row, in gray, with the paused mark. Hover it to list the cards, one line each with its number, title, column and state, up to eight. Clicking it does what a click on the rest of the row does. A row shows at most three counts, so when idle, working and terminal counts all show, the paused cards are listed in the tip of the agent counts instead. The count hides when the sidebar is narrower than 280px, to leave the project name its room. An Automations paused banner does not count, since that pauses the column's automations, not the agent.
 
 ### Command Terminal Indicator
 
-Command Terminals keep running when you hide the layer and when you switch projects, so a project you are not looking at can still be holding live terminals. Each project row shows a terminal glyph and a count when it has any, alongside the agent idle/thinking counts, colored the same way as the toolbar's Command Terminal button: green while a terminal is working, amber when one is waiting on you, muted when it is just sitting there. It sits next to the agent idle/thinking counts rather than merging with them, since a Command Terminal is not a task agent. Click it to switch to that project and reopen its terminals. With the sidebar hidden, **Terminal** on the app rail still shows the open project's.
+Command Terminals keep running when you hide the layer and when you switch projects, so a project you are not looking at can still be holding live terminals. Each project row shows a terminal glyph and a count when it has any, alongside the agent idle/thinking counts, colored the same way as the toolbar's Command Terminal button: green while a terminal is working, amber when one is waiting on you, muted when it is just sitting there. It sits next to the agent idle/thinking counts rather than merging with them, since a Command Terminal is not a task agent. Click it to switch to that project and reopen its terminals. A folded group adds up its projects' terminals, and a click opens the first project with a terminal in the state the glyph shows. With the sidebar hidden, **Terminal** on the app rail still shows the open project's.
 
 ### Announcements
 

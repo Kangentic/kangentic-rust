@@ -75,6 +75,12 @@ msgstr "{thinkingCount} gondolkodik"
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 #, fuzzy
+msgid "Add group"
+msgstr "Csoport hozzáadása"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
 msgid "Add project"
 msgstr "Projekt hozzáadása"
 
@@ -82,6 +88,11 @@ msgstr "Projekt hozzáadása"
 #, fuzzy
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "Biztosan törli a következő projektet: <0>„{projectName}”</0>?"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Mégse"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
@@ -100,8 +111,18 @@ msgstr "Csatlakozás…"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
+msgid "Couldn't create group"
+msgstr "Nem sikerült létrehozni a csoportot"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
 msgid "Couldn't delete project"
 msgstr "Nem sikerült törölni a projektet"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Create"
+msgstr "Létrehozás"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -125,7 +146,13 @@ msgstr "Törli a következő csoportot: <0>„{groupName}”</0>?"
 msgid "Delete Project"
 msgstr "Projekt törlése"
 
-#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Edit columns"
+msgstr "Oszlopok szerkesztése"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "Group name"
 msgstr "Csoport neve"
@@ -157,16 +184,15 @@ msgstr "Mozgatás lefelé"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Move to"
-msgstr "Áthelyezés ide"
+msgid "Move to group"
+msgstr "Áthelyezés csoportba"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #, fuzzy
 msgid "Move up"
 msgstr "Mozgatás felfelé"
 
-#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
-#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "New group"
 msgstr "Új csoport"
@@ -215,7 +241,7 @@ msgstr "Projekt törölve"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Project Settings"
+msgid "Project settings"
 msgstr "Projektbeállítások"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx

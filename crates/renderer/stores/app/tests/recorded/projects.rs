@@ -105,10 +105,14 @@ pub fn project_rows(now: &ProjectsState, before: &ProjectsState, field: &str) ->
 
 fn act_on_hosts(Stage { ssh, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
     Some(match name {
-        "ssh.openAddProjectChooser" => nothing(ssh.set(SshState::open_add_project_chooser)),
-        "ssh.openAddRemoteProject" => {
-            nothing(ssh.set(|state| state.open_add_remote_project(given.text(0))))
+        "ssh.openAddProjectChooser" => {
+            nothing(ssh.set(|state| {
+                state.open_add_project_chooser(given.maybe_text(0).map(str::to_owned))
+            }))
         }
+        "ssh.openAddRemoteProject" => nothing(ssh.set(|state| {
+            state.open_add_remote_project(given.text(0), given.maybe_text(1).map(str::to_owned))
+        })),
         "ssh.closeAddProjectDialog" => nothing(ssh.set(SshState::close_add_project_dialog)),
         "ssh.loadHosts" => later(ssh.load_hosts()),
         "ssh.loadClient" => later(ssh.load_client(given.at(0))),

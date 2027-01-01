@@ -78,9 +78,8 @@ fn options(given: &Value) -> PopoverOptions {
     }
 }
 
-#[test]
-fn a_popover_goes_where_the_window_has_room() {
-    check("popover-position", |case| {
+fn check_places(fixture: &str) {
+    check(fixture, |case| {
         let page: Place = case.argument(1);
         let placement = place(&page, options(&case.argument(0)));
         let vertical = match placement.vertical {
@@ -96,4 +95,14 @@ fn a_popover_goes_where_the_window_has_room() {
             "placement": { "vertical": vertical, "horizontal": horizontal },
         })
     });
+}
+
+#[test]
+fn a_popover_goes_where_the_window_has_room() {
+    check_places("popover-position");
+}
+
+#[test]
+fn a_flyout_in_the_window_touches_its_trigger_and_stays_in_view() {
+    check_places("newer/fixed-flyout-position");
 }

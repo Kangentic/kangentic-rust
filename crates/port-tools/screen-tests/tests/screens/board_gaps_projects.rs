@@ -65,10 +65,10 @@ fn row(page: &Page, name: &str) -> Locator {
     page.get_by_test_id(&format!("project-row-proj-{name}"))
 }
 
-/// The menu of a project is the box that holds Project Settings.
+/// The menu of a project is the box that holds Project settings.
 fn menu(page: &Page) -> Locator {
     page.locator("[data-dismissable-layer]")
-        .having_text("Project Settings")
+        .having_text("Project settings")
 }
 
 fn add_project(page: &Page) -> Locator {
@@ -82,7 +82,9 @@ fn open_menu(page: &Page, name: &str) {
 
 #[track_caller]
 fn choose(page: &Page, name: &'static str) {
-    menu(page).get_by_role(&Role::named("button", name)).click();
+    menu(page)
+        .get_by_role(&Role::named("menuitem", name))
+        .click();
 }
 
 /// Answers the question whether to delete.
@@ -232,12 +234,8 @@ fn deleted_meanwhile() {
         }",
     );
     expect(&row(&page, "Beta")).to_have_count(0);
-    // 0.74.0 leaves the menu of the gone project open, and its Delete still asks and answers.
-    expect(&menu(&page)).to_be_visible();
-    choose(&page, "Delete");
-    confirm_delete(&page);
-    // The notice comes once this second delete has answered.
-    expect(&page.get_by_test_id("toast").having_text("Project deleted")).to_be_visible();
+    // The menu goes with its project, so none of its entries can be meant for another row.
+    expect(&menu(&page)).to_have_count(0);
     expect_stored(&page, &["Alpha", "Gamma"]);
     expect(&row(&page, "Alpha")).to_be_visible();
     expect(&row(&page, "Gamma")).to_be_visible();

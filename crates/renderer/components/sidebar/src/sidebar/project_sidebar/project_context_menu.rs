@@ -1,103 +1,100 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{Project, ProjectGroup};
-use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{FOLDER, FOLDER_OPEN, FOLDER_TREE, PENCIL, SETTINGS, TRASH_2};
+use kangentic_ui_kit::icon::{
+    ARROW_DOWN, ARROW_UP, FOLDER, FOLDER_OPEN, FOLDER_TREE, PENCIL, SETTINGS, SETTINGS_2, TRASH_2,
+};
 use kangentic_ui_stores::Shared;
 
-use super::menu::{DELETE_CLASS, ITEM_CLASS, MENU_CLASS, MenuPosition, use_menu_that_closes};
-use super::sidebar_project_order::group_of;
+use super::sidebar_menu::{
+    MenuPoint, SidebarMenu, SidebarMenuDivider, SidebarMenuFlyout, SidebarMenuItem,
+};
+use super::sidebar_project_order::{MoveStep, group_of};
 
 /// What can be done with a project.
 #[component]
 pub fn ProjectContextMenu(
-    position: MenuPosition,
+    position: MenuPoint,
     project: Shared<Project>,
     groups: Vec<Shared<ProjectGroup>>,
-    onrename: EventHandler<Shared<Project>>,
-    onopeninexplorer: EventHandler<Shared<Project>>,
-    onopensettings: EventHandler<Shared<Project>>,
-    ondelete: EventHandler<Shared<Project>>,
-    /// Gets the project's id and the group's.
-    onmovetogroup: EventHandler<(String, String)>,
-    /// Gets the project's id.
-    onremovefromgroup: EventHandler<String>,
+    is_first: bool,
+    is_last: bool,
+    onrename: EventHandler<()>,
+    oneditcolumns: EventHandler<()>,
+    onopensettings: EventHandler<()>,
+    onopeninexplorer: EventHandler<()>,
+    onmove: EventHandler<MoveStep>,
+    /// Gets the group's id. `None` takes the project out of its group.
+    onmovetogroup: EventHandler<Option<String>>,
+    ondelete: EventHandler<()>,
     onclose: EventHandler<()>,
 ) -> Element {
-    let menu = use_menu_that_closes(onclose);
-    let place = position.in_window(300.0);
-    let is_grouped = group_of(&project).is_some();
-    let available_groups: Vec<Shared<ProjectGroup>> = groups
+    let other_groups: Vec<Shared<ProjectGroup>> = groups
         .into_iter()
         .filter(|group| project.group_id.as_ref() != Some(&group.id))
         .collect();
-    let project_id = project.id.clone();
-    let choose = move |chosen: EventHandler<Shared<Project>>| {
-        let project = project.clone();
-        move |_: MouseEvent| {
-            chosen.call(project.clone());
+    let close_then = move |action: EventHandler<()>| {
+        move |()| {
             onclose.call(());
+            action.call(());
+        }
+    };
+    let close_then_move = move |step: MoveStep| {
+        move |()| {
+            onclose.call(());
+            onmove.call(step);
+        }
+    };
+    let close_then_group = move |group_id: Option<String>| {
+        move |()| {
+            onclose.call(());
+            onmovetogroup.call(group_id.clone());
         }
     };
     rsx! {
-        div {
-            onmounted: move |event| menu.keep(&event),
-            "data-dismissable-layer": "true",
-            class: MENU_CLASS,
-            left: "{place.x}px",
-            top: "{place.y}px",
-            transform_origin: "top left",
-            button { onclick: choose(onrename), class: ITEM_CLASS,
-                Icon { icon: PENCIL, size: 14.0, class: "text-fg-faint" }
-                {t!("Rename")}
+        SidebarMenu { position, onclose, test_id: "project-context-menu",
+            SidebarMenuItem { icon: PENCIL, label: t!("Rename"), onselect: close_then(onrename) }
+            SidebarMenuItem { icon: SETTINGS_2, label: t!("Edit columns"), onselect: close_then(oneditcolumns) }
+            SidebarMenuItem { icon: SETTINGS, label: t!("Project settings"), onselect: close_then(onopensettings) }
+            SidebarMenuItem { icon: FOLDER_OPEN, label: t!("Open in Explorer"), onselect: close_then(onopeninexplorer) }
+            SidebarMenuDivider {}
+            SidebarMenuItem {
+                icon: ARROW_UP,
+                label: t!("Move up"),
+                disabled: is_first,
+                onselect: close_then_move(MoveStep::Up),
             }
-            button { onclick: choose(onopeninexplorer), class: ITEM_CLASS,
-                Icon { icon: FOLDER_OPEN, size: 14.0, class: "text-fg-faint" }
-                {t!("Open in Explorer")}
+            SidebarMenuItem {
+                icon: ARROW_DOWN,
+                label: t!("Move down"),
+                disabled: is_last,
+                onselect: close_then_move(MoveStep::Down),
             }
-            button { onclick: choose(onopensettings), class: ITEM_CLASS,
-                Icon { icon: SETTINGS, size: 14.0, class: "text-fg-faint" }
-                {t!("Project Settings")}
-            }
-            div { class: "border-t border-edge my-1" }
-            button { onclick: choose(ondelete), class: DELETE_CLASS,
-                Icon { icon: TRASH_2, size: 14.0 }
-                {t!("Delete")}
-            }
-            if !available_groups.is_empty() || is_grouped {
-                div { class: "border-t border-edge my-1" }
-                if !available_groups.is_empty() {
-                    div { class: "px-3 py-1 text-xs text-fg-disabled", {t!("Move to")} }
-                    for group in available_groups.clone() {
-                        button {
+            if !other_groups.is_empty() {
+                SidebarMenuFlyout { icon: FOLDER_TREE, label: t!("Move to group"), test_id: "project-move-to-group",
+                    for group in other_groups {
+                        SidebarMenuItem {
                             key: "{group.id}",
-                            onclick: {
-                                let ids = (project_id.clone(), group.id.clone());
-                                move |_| {
-                                    onmovetogroup.call(ids.clone());
-                                    onclose.call(());
-                                }
-                            },
-                            class: ITEM_CLASS,
-                            Icon { icon: FOLDER_TREE, size: 14.0, class: "text-fg-faint" }
-                            {group.name.clone()}
+                            icon: FOLDER_TREE,
+                            label: group.name.clone(),
+                            onselect: close_then_group(Some(group.id.clone())),
                         }
                     }
                 }
-                if is_grouped {
-                    if !available_groups.is_empty() {
-                        div { class: "border-t border-edge my-1" }
-                    }
-                    button {
-                        onclick: move |_| {
-                            onremovefromgroup.call(project_id.clone());
-                            onclose.call(());
-                        },
-                        class: ITEM_CLASS,
-                        Icon { icon: FOLDER, size: 14.0, class: "text-fg-faint" }
-                        {t!("Remove from group")}
-                    }
+            }
+            if group_of(&project).is_some() {
+                SidebarMenuItem {
+                    icon: FOLDER,
+                    label: t!("Remove from group"),
+                    onselect: close_then_group(None),
                 }
+            }
+            SidebarMenuDivider {}
+            SidebarMenuItem {
+                icon: TRASH_2,
+                label: t!("Delete"),
+                danger: true,
+                onselect: close_then(ondelete),
             }
         }
     }

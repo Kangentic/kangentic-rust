@@ -65,10 +65,10 @@ const search: Walk[] = [
 
 const menus: Walk[] = [
   walk('menu of a project', grouped, [
-    { rightClick: 'project-row-alpha' }, { key: 'Escape' }, { click: 'project-menu-alpha' }, { press: 'page' }, { rightClick: 'project-row-epsilon' }, { click: 'text:GroupB' },
+    { rightClick: 'project-row-alpha' }, { key: 'Escape' }, { click: 'project-menu-alpha' }, { press: 'page' }, { rightClick: 'project-row-epsilon' }, { moveOn: 'project-move-to-group' }, { click: 'text:GroupB' },
     { rightClick: 'project-row-alpha' }, { click: 'text:Remove from group' },
   ]),
-  walk('menu without groups', flat, [{ rightClick: 'project-row-two' }, { click: 'text:Open in Explorer' }, { rightClick: 'project-row-two' }, { click: 'text:Project Settings' }]),
+  walk('menu without groups', flat, [{ rightClick: 'project-row-two' }, { click: 'text:Open in Explorer' }, { rightClick: 'project-row-two' }, { click: 'text:Project settings' }]),
   walk('renames a project', flat, [
     { rightClick: 'project-row-two' }, { click: 'text:Rename' }, { type: 'Kiosk two' }, { key: 'Enter' },
     { rightClick: 'project-row-two' }, { click: 'text:Rename' }, { type: 'Something' }, { key: 'Escape' },
@@ -104,12 +104,11 @@ const menus: Walk[] = [
   walk('deletes an empty group', { ...grouped, groups: [group('c', 'Empty', 0)] }, [{ rightClick: 'project-group-c' }, { click: 'text:Delete' }]),
   walk('menu of the empty space', grouped, [
     { rightClick: 'sidebar-project-list' }, { press: 'page' }, { rightClick: 'sidebar-project-list' }, { key: 'Escape' }, { rightClick: 'sidebar-project-list' }, { click: 'sidebar-background-new-group' },
-    { rightClick: 'css:input[placeholder="Group name"]' }, { key: 'Escape' }, { rightClick: 'sidebar-project-list' }, { click: 'sidebar-background-add-project' },
+    { rightClick: 'sidebar-name-input' }, { key: 'Escape' }, { rightClick: 'sidebar-project-list' }, { click: 'sidebar-background-add-project' },
   ]),
   walk('a new group', grouped, [
     { click: 'sidebar-footer-more-button' }, { click: 'sidebar-new-group-button' }, { type: 'Third' }, { key: 'Enter' }, { click: 'sidebar-footer-more-button' }, { click: 'sidebar-new-group-button' },
-    { key: 'Enter' }, { click: 'sidebar-footer-more-button' }, { click: 'sidebar-new-group-button' }, { type: 'Gone' }, { press: 'page' },
-    { click: 'sidebar-footer-more-button' }, { click: 'sidebar-new-group-button' }, { type: 'Kept' }, { click: 'sidebar-footer-more-button' }, { click: 'sidebar-new-group-button' },
+    { key: 'Enter' }, { type: 'Gone' }, { key: 'Escape' },
   ], { answers: { ...saved, 'projectGroups.create': ok(group('c', 'Third', 2)) } }),
   walk('a new group is refused', grouped, [{ click: 'sidebar-footer-more-button' }, { click: 'sidebar-new-group-button' }, { type: 'Third' }, { key: 'Enter' }], {
     answers: { ...saved, 'projectGroups.create': refused('projectGroup:create', 'The disk is full.') },

@@ -59,9 +59,15 @@ pub enum AddProjectDialog {
     #[default]
     Closed,
     /// The choice between this computer and a host.
-    Chooser,
+    Chooser {
+        /// The group whose menu asked, which the project joins.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        group_id: Option<String>,
+    },
     Remote {
         host_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        group_id: Option<String>,
     },
 }
 
@@ -79,13 +85,14 @@ state! {
 }
 
 impl SshState {
-    pub fn open_add_project_chooser(&mut self) {
-        self.add_project_dialog = AddProjectDialog::Chooser;
+    pub fn open_add_project_chooser(&mut self, group_id: Option<String>) {
+        self.add_project_dialog = AddProjectDialog::Chooser { group_id };
     }
 
-    pub fn open_add_remote_project(&mut self, host_id: &str) {
+    pub fn open_add_remote_project(&mut self, host_id: &str, group_id: Option<String>) {
         self.add_project_dialog = AddProjectDialog::Remote {
             host_id: host_id.to_owned(),
+            group_id,
         };
     }
 

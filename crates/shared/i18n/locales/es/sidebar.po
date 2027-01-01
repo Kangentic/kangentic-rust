@@ -75,6 +75,12 @@ msgstr "{thinkingCount} pensando"
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 #, fuzzy
+msgid "Add group"
+msgstr "Agregar grupo"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
 msgid "Add project"
 msgstr "Agregar proyecto"
 
@@ -82,6 +88,11 @@ msgstr "Agregar proyecto"
 #, fuzzy
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "¿Seguro que quieres eliminar <0>\"{projectName}\"</0>?"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Cancelar"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
@@ -100,8 +111,18 @@ msgstr "Conectando…"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
+msgid "Couldn't create group"
+msgstr "No se pudo crear el grupo"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
 msgid "Couldn't delete project"
 msgstr "No se pudo eliminar el proyecto"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Create"
+msgstr "Crear"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -125,7 +146,13 @@ msgstr "¿Eliminar el grupo <0>\"{groupName}\"</0>?"
 msgid "Delete Project"
 msgstr "Eliminar proyecto"
 
-#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Edit columns"
+msgstr "Editar columnas"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "Group name"
 msgstr "Nombre del grupo"
@@ -157,16 +184,15 @@ msgstr "Bajar"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Move to"
-msgstr "Mover a"
+msgid "Move to group"
+msgstr "Mover al grupo"
 
 #: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
 #, fuzzy
 msgid "Move up"
 msgstr "Subir"
 
-#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
-#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
 msgid "New group"
 msgstr "Nuevo grupo"
@@ -215,7 +241,7 @@ msgstr "Proyecto eliminado"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
-msgid "Project Settings"
+msgid "Project settings"
 msgstr "Configuración del proyecto"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx

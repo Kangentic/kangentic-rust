@@ -57,11 +57,11 @@ fn open(name: &str, has_session: bool, answer: &str) -> Page {
     page.wait_for_selector("text=Kangentic", 30_000);
     page.locator(r#"[data-swimlane-name="To Do"]"#)
         .wait_visible(30_000);
-    page.locator(&format!(r#".truncate.font-medium:text("{name}")"#))
+    page.locator(&format!(r#"[data-testid^="project-name-"]:text("{name}")"#))
         .first()
         .right_click();
     page.locator(".fixed.bg-surface-raised")
-        .locator("text=Project Settings")
+        .locator("text=Project settings")
         .click();
     page.locator(r#"h2:has-text("Settings")"#)
         .wait_visible(5_000);

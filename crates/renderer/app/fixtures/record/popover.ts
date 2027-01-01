@@ -3,10 +3,10 @@ import { endings, replaceGlobals } from '../../../hooks/fixtures/record/page';
 import { mount } from '../../../hooks/fixtures/record/hooks';
 import { usePopoverPosition } from '../../../../../src/renderer/hooks/usePopoverPosition';
 
-interface Place { trigger: [left: number, top: number, width: number, height: number]; popover: [width: number, height: number]; window: [width: number, height: number]; layout?: [width: number, height: number] }
-type Options = Parameters<typeof usePopoverPosition>[3];
+export interface Place { trigger: [left: number, top: number, width: number, height: number]; popover: [width: number, height: number]; window: [width: number, height: number]; layout?: [width: number, height: number] }
+export type Options = Parameters<typeof usePopoverPosition>[3];
 
-function placed(options: Options, place: Place): unknown {
+export function placed(options: Options, place: Place): unknown {
   const log: unknown[] = [];
   const [left, top, width, height] = place.trigger;
   const [layoutWidth, layoutHeight] = place.layout ?? place.window;
@@ -26,7 +26,7 @@ function placed(options: Options, place: Place): unknown {
   }
 }
 
-const places: Place[] = [
+export const places: Place[] = [
   { trigger: [100, 100, 80, 24], popover: [200, 300], window: [1280, 800] },
   { trigger: [1100, 100, 80, 24], popover: [200, 300], window: [1280, 800] },
   { trigger: [1100.5, 700.25, 80.5, 24], popover: [200, 300], window: [1280, 800], layout: [1265, 785] },
@@ -46,9 +46,11 @@ const places: Place[] = [
   { trigger: [-20, -30, 10, 10], popover: [100, 100], window: [640, 480] },
 ];
 const dropdown: Options = { mode: 'dropdown' };
+/** The flyout in the window is in `newer/record.ts`: 0.74.0 took `strategy` for a dropdown alone. */
+export const fixedFlyouts: Options[] = [{ mode: 'flyout', viewportPadding: 20, strategy: 'fixed', matchTriggerWidth: true }, { mode: 'flyout', strategy: 'fixed' }];
 const options: Options[] = [
   dropdown, { ...dropdown, strategy: 'fixed' }, { ...dropdown, preferRight: true, preferVertical: 'above' }, { ...dropdown, preferRight: false, matchTriggerWidth: true, strategy: 'fixed' },
-  { ...dropdown, preferRight: true, preferVertical: 'above', strategy: 'fixed', viewportPadding: 0 }, { mode: 'flyout' }, { mode: 'flyout', viewportPadding: 20, strategy: 'fixed', matchTriggerWidth: true },
+  { ...dropdown, preferRight: true, preferVertical: 'above', strategy: 'fixed', viewportPadding: 0 }, { mode: 'flyout' },
 ];
 
 export default { 'popover-position': { call: placed, inputs: options.flatMap((option) => places.map((place): [Options, Place] => [option, place])) } };

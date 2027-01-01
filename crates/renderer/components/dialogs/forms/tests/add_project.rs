@@ -125,7 +125,7 @@ fn the_choice_of_a_computer_draws_what_the_original_draws() {
         app.app.hosts.set(|ssh| {
             ssh.hosts = Shared::new(case.argument::<Vec<SshHostStatus>>(0));
             if case.argument(1) {
-                ssh.open_add_project_chooser();
+                ssh.open_add_project_chooser(None);
             }
         });
         None

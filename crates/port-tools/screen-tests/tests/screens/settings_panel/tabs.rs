@@ -373,7 +373,7 @@ pub fn opened_from_the_sidebar() {
         .right_click();
     let item = page
         .locator(".fixed.bg-surface-raised")
-        .locator("text=Project Settings");
+        .locator("text=Project settings");
     expect(&item).to_be_visible();
     item.click();
     header(&page).wait_visible(3_000);

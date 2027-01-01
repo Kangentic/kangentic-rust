@@ -6,18 +6,19 @@ import { DRAWS, fill, startOver, type Props } from '../../examples/original/draw
 import { walks } from '../../examples/original/walks';
 import type { State } from '../../../../../../scripts/port-walk';
 
-const markup = (draw: string, props: Props, state: State): string[] => {
+export const markup = (draw: string, props: Props, state: State): string[] => {
   startOver();
   fill(state);
   return pieces(drawn(createElement(DRAWS[draw], { props, tell: () => () => {} }))).map((piece) => piece.replace(/(DndDescribedBy-)\d+/, '$1N'));
 };
 
-// Many walks start from the same.
-const inputs = new Map(walks.map(({ draw, props = {}, state = {} }) => {
+/** What the walks start from. Many start from the same. */
+export const starts = (takes: (draw: string) => boolean): [string, Props, State][] => [...new Map(walks.filter(({ draw }) => takes(draw)).map(({ draw, props = {}, state = {} }) => {
   const given: [string, Props, State] = [draw, props, state];
   return [JSON.stringify(given), given];
-}));
+})).values()];
 
 export default {
-  markup: { call: markup, inputs: [...inputs.values()], now: '2026-11-02T09:10:00.000Z' },
+  // The sidebar looks otherwise since 0.74.0. `newer/record.ts` has it.
+  markup: { call: markup, inputs: starts((draw) => draw !== 'sidebar'), now: '2026-11-02T09:10:00.000Z' },
 };

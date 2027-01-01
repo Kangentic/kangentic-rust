@@ -82,7 +82,9 @@ fn sidebar(page: &Page) -> Locator {
 
 /// The name of a project where the sidebar has it.
 fn name(page: &Page, project: &str) -> Locator {
-    page.locator(&format!(r#".truncate.font-medium:text("{project}")"#))
+    page.locator(&format!(
+        r#"[data-testid^="project-name-"]:text("{project}")"#
+    ))
 }
 
 /// The row around that name.
@@ -116,7 +118,7 @@ fn choose(page: &Page, project: &str, action: &str) {
 #[track_caller]
 fn expect_core_actions(page: &Page) {
     expect(&menu(page)).to_be_visible();
-    for action in ["Rename", "Open in Explorer", "Project Settings", "Delete"] {
+    for action in ["Rename", "Open in Explorer", "Project settings", "Delete"] {
         expect(&menu(page).locator(&format!("text={action}"))).to_be_visible();
     }
 }
@@ -167,7 +169,7 @@ fn menu_without_groups() {
     let page = open();
     open_menu(&page, "TestProject");
     expect_core_actions(&page);
-    expect(&menu(&page).locator("text=Move to")).to_be_hidden();
+    expect(&menu(&page).locator("text=Move to group")).to_be_hidden();
 }
 
 /// The field in place of the name, which Rename in the menu opens.
@@ -186,7 +188,8 @@ fn rename_saves() {
     field.fill("RenamedProject");
     field.press("Enter");
     expect(&field).to_be_hidden();
-    let renamed = sidebar(&page).locator(r#".truncate.font-medium:text("RenamedProject")"#);
+    let renamed =
+        sidebar(&page).locator(r#"[data-testid^="project-name-"]:text("RenamedProject")"#);
     expect(&renamed).to_be_visible();
 }
 
@@ -196,7 +199,7 @@ fn rename_cancels() {
     field.fill("ShouldNotSave");
     field.press("Escape");
     expect(&field).to_be_hidden();
-    let kept = sidebar(&page).locator(r#".truncate.font-medium:text("TestProject")"#);
+    let kept = sidebar(&page).locator(r#"[data-testid^="project-name-"]:text("TestProject")"#);
     expect(&kept).to_be_visible();
 }
 
@@ -332,7 +335,7 @@ fn moves() {
     let page = open();
     // The dialog gives the folder to move into, and the project keeps the name of its own.
     set_folder(&page, "/mock/new-location");
-    choose(&page, "TestProject", "Project Settings");
+    choose(&page, "TestProject", "Project settings");
     page.locator(r#"h2:has-text("Settings")"#)
         .wait_visible(3_000);
     press(&page, "General");

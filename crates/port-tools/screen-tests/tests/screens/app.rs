@@ -531,13 +531,13 @@ fn three_projects() -> Page {
 }
 
 fn rows(page: &Page) -> Locator {
-    page.locator(r#"[role="button"]:has(.truncate.font-medium)"#)
+    page.locator(r#"[role="button"]:has([data-testid^="project-name-"])"#)
 }
 
 /// The names in the list of projects from top to bottom, right now.
 #[track_caller]
 fn names(page: &Page) -> Value {
-    texts(&rows(page).locator(".truncate.font-medium"))
+    texts(&rows(page).locator(r#"[data-testid^="project-name-"]"#))
 }
 
 #[track_caller]
@@ -567,7 +567,7 @@ fn drag_first_down(page: &Page) {
     // A drag begins after 5 pixels, and the row is then drawn as one that is held.
     page.mouse_move_in(x, y + 10.0, 3);
     page.wait_for_function(
-        "() => [...document.querySelectorAll('[role=\"button\"]:has(.truncate.font-medium)')]
+        "() => [...document.querySelectorAll('[data-testid^=\"project-block-\"]')]
           .some((row) => row.style.opacity === '0.4')",
         (),
         2_000,
@@ -598,7 +598,7 @@ fn order_after_reload() {
 fn drag_project() {
     let page = three_projects();
     turn_round(&page);
-    expect(&rows(&page).locator(".truncate.font-medium"))
+    expect(&rows(&page).locator(r#"[data-testid^="project-name-"]"#))
         .to_have_texts(&["Alpha", "Beta", "Gamma"]);
     drag_first_down(&page);
     poll(|| names(&page)[0].clone())
@@ -620,14 +620,14 @@ fn drag_is_stored() {
     drag_first_down(&page);
     page.wait_for_function(
         "(first) => {
-          const name = document.querySelector('[role=\"button\"] .truncate.font-medium');
+          const name = document.querySelector('[data-testid^=\"project-name-\"]');
           return name !== null && name.textContent !== first;
         }",
         &before[0],
         3_000,
     );
     let sidebar = page.locator(".bg-surface-raised").first();
-    let shown = texts(&sidebar.locator(r#"[role="button"] .truncate.font-medium"#));
+    let shown = texts(&sidebar.locator(r#"[data-testid^="project-name-"]"#));
     let stored = page.evaluate(
         "async () => (await window.electronAPI.projects.list()).map((project) => project.name)",
     );

@@ -4,18 +4,25 @@ pub mod command_terminal_summary_label;
 pub mod group_context_menu;
 pub mod group_header;
 pub mod host_chip;
-mod menu;
+pub mod paused_task_list;
 pub mod project_context_menu;
 pub mod project_list_item;
-mod rename_field;
 pub mod sidebar_activity_counts;
 pub mod sidebar_background_menu;
 pub mod sidebar_command_terminal_indicator;
+pub mod sidebar_counts;
 pub mod sidebar_drop;
 pub mod sidebar_drop_slot;
 pub mod sidebar_footer_actions;
+pub mod sidebar_group_block;
+pub mod sidebar_menu;
+pub mod sidebar_name_dialog;
 pub mod sidebar_paused_count;
 pub mod sidebar_project_order;
+pub mod sidebar_rename_input;
+pub mod sidebar_row;
+pub mod sidebar_row_counts;
+pub mod sidebar_row_menu_button;
 pub mod use_sidebar_drag_drop;
 
 use std::rc::Rc;
@@ -29,40 +36,42 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::layout::app_chrome::BOARD_TOOLBAR_HEIGHT_PX;
-use kangentic_ui_common::page::{focus, stop_context_menu, use_element_ref};
+use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::projects::use_add_project::use_add_project;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::sorting::array_move;
 use kangentic_ui_kit::drag::{Direction, DragArea, DragId, DragOverlay, SortableList};
-use kangentic_ui_kit::icon::{FOLDER, FOLDER_TREE, PANEL_LEFT_CLOSE, SEARCH, X};
+use kangentic_ui_kit::icon::{FOLDER, PANEL_LEFT_CLOSE, SEARCH, X};
 use kangentic_ui_kit::link::{Core, use_core};
-use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::projects::OpenProjectOutcome;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores_board::screen::{Screens, ask, use_effect_on};
+use kangentic_ui_stores::{Shared, start};
+use kangentic_ui_stores_board::screen::{Screens, ask};
 use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
 use kangentic_ui_utils_text::projects::project_folder_toast::toast_project_folder_left;
 use kangentic_window_api::messages::shell::{OpenPath, ShowItemInFolder};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
-pub use menu::MenuPosition;
-
 use self::group_context_menu::GroupContextMenu;
-use self::group_header::GroupHeader;
 use self::project_context_menu::ProjectContextMenu;
 use self::project_list_item::ProjectListItem;
 use self::sidebar_background_menu::SidebarBackgroundMenu;
 use self::sidebar_drop::{DropSide, UNGROUPED_CONTAINER};
 use self::sidebar_drop_slot::SidebarDropSlot;
 use self::sidebar_footer_actions::SidebarFooterActions;
+use self::sidebar_group_block::SidebarGroupBlock;
+use self::sidebar_menu::MenuPoint;
+use self::sidebar_name_dialog::SidebarNameDialog;
+use self::sidebar_project_order::{MoveStep, move_project_by_step, sibling_projects};
+use self::sidebar_row::SIDEBAR_ROW_LIST_CLASS;
 use self::use_sidebar_drag_drop::{SidebarGrouping, use_sidebar_drag_drop};
 use crate::rich_text::with_strong;
 use crate::toasts::WindowToasts;
-use kangentic_ui_hooks::projects::sidebar_app::use_sidebar_app;
+use kangentic_ui_hooks::projects::sidebar_app::{SidebarApp, use_sidebar_app};
 
 /// The projects whose name or folder has `term` in it, and the groups that have such a project. `term` is in
 /// lower case.
@@ -118,6 +127,26 @@ fn show_deleted(
     }
 }
 
+/// Opens the column manager of a project, which is opened first unless it is the open one. Nothing opens when that
+/// failed, which the store has told, or when another project was opened meanwhile.
+async fn edit_columns(app: SidebarApp, project_id: String) {
+    let is_open = || app.projects.get().current_id() == Some(project_id.as_str());
+    if !is_open() {
+        let outcome = app.projects.open_project(&project_id).await;
+        if outcome != OpenProjectOutcome::Opened || !is_open() {
+            return;
+        }
+    }
+    // A project opened just now may have no columns in the store yet.
+    app.board.load_board().await;
+    if is_open() {
+        app.board.set(|state| state.open_board_manager(None));
+    }
+}
+
+/// A menu at the pointer, and the id of the row it is for.
+type MenuTarget = (MenuPoint, String);
+
 #[component]
 pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
     let app = use_sidebar_app();
@@ -131,12 +160,10 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
 
     let mut project_to_delete = use_signal(|| None::<Shared<Project>>);
     let mut group_to_delete = use_signal(|| None::<Shared<ProjectGroup>>);
-    let mut creating_group = use_signal(|| false);
-    let mut new_group_name = use_signal(String::new);
-    let new_group_field = use_element_ref();
-    let mut context_menu = use_signal(|| None::<(MenuPosition, Shared<Project>)>);
-    let mut group_context_menu = use_signal(|| None::<(MenuPosition, Shared<ProjectGroup>)>);
-    let mut background_menu = use_signal(|| None::<MenuPosition>);
+    let mut is_naming_group = use_signal(|| false);
+    let mut project_menu = use_signal(|| None::<MenuTarget>);
+    let mut group_menu = use_signal(|| None::<MenuTarget>);
+    let mut background_menu = use_signal(|| None::<MenuPoint>);
     let mut renaming_project_id = use_signal(|| None::<String>);
     let mut renaming_group_id = use_signal(|| None::<String>);
     let mut search = use_signal(String::new);
@@ -167,40 +194,30 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
     let shown_count = shown.ungrouped_projects.len()
         + shown.grouped_projects.values().map(Vec::len).sum::<usize>();
 
-    use_effect_on(creating_group(), {
-        let field = new_group_field.clone();
-        move |is_creating: &bool| {
-            if let Some(field) = field.get().filter(|_| *is_creating) {
-                focus(&field);
-            }
-        }
-    });
-    let close_new_group = use_callback(move |()| {
-        creating_group.set(false);
-        new_group_name.set(String::new());
-    });
-    let new_group = use_callback(move |()| {
-        creating_group.toggle();
-        new_group_name.set(String::new());
-    });
-    let submit_new_group = {
+    // Answers false when the group could not be made, which leaves the dialog open with the typed name.
+    let create_group = {
         let app = app.clone();
-        use_callback(move |()| {
-            let name = js::trim(&new_group_name.peek()).to_owned();
-            if name.is_empty() {
-                close_new_group.call(());
-                return;
-            }
+        use_callback(move |name: String| {
             let created = app.projects.create_group(&ProjectGroupCreateInput { name });
-            spawn(async move {
-                // One that failed leaves the field open and says nothing, as in the original.
-                if created.await.is_ok() {
-                    close_new_group.call(());
-                }
-            });
+            let (toasts, screens) = (app.toasts.clone(), Screens::here());
+            start(move |rest| screens.spawn(rest), async move {
+                let Err(error) = created.await else {
+                    return true;
+                };
+                let fields = ipc_failure_toast_fields(&error);
+                let title = t!("Couldn't create group");
+                toasts.add_toast(NewToast {
+                    reported: fields.reported,
+                    ..NewToast::timed(ToastVariant::Error, title, fields.message)
+                });
+                false
+            })
         })
     };
-    let start_add_project = use_callback(move |()| add_project.start_add_project());
+    let add_group = use_callback(move |()| is_naming_group.set(true));
+    let start_add_project =
+        use_callback(move |group_id: Option<String>| add_project.start_add_project(group_id));
+    let add_to_no_group = use_callback(move |()| start_add_project.call(None));
 
     let confirm_delete = {
         let (app, core) = (app.clone(), core.clone());
@@ -231,21 +248,28 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             });
         }
     };
-    // Moves a group by one place. At the end of the list it stays where it is.
+    // At the end of its list a group or a project stays where it is.
     let move_group = {
         let (app, sorted_groups) = (app.clone(), drag.grouping.sorted_groups.clone());
-        use_callback(move |(group_id, is_up): (String, bool)| {
+        use_callback(move |(group_id, step): (String, MoveStep)| {
             let ids: Vec<String> = sorted_groups.iter().map(|group| group.id.clone()).collect();
             let Some(from) = ids.iter().position(|id| *id == group_id) else {
                 return;
             };
-            let to = if is_up {
-                from.checked_sub(1)
-            } else {
-                Some(from + 1)
+            let to = match step {
+                MoveStep::Up => from.checked_sub(1),
+                MoveStep::Down => Some(from + 1),
             };
             if let Some(to) = to.filter(|to| *to < ids.len()) {
                 drop(app.projects.reorder_groups(array_move(&ids, from, to)));
+            }
+        })
+    };
+    let move_project = {
+        let (app, grouping) = (app.clone(), drag.grouping.clone());
+        use_callback(move |(project_id, step): (String, MoveStep)| {
+            if let Some(order) = move_project_by_step(&grouping, &project_id, step) {
+                drop(app.projects.reorder_projects(order));
             }
         })
     };
@@ -274,13 +298,12 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             });
         })
     };
-    let open_menu = use_callback(move |(event, project): (MouseEvent, Shared<Project>)| {
-        context_menu.set(Some((MenuPosition::take(&event), project)));
+    let open_menu = use_callback(move |(event, project_id): (MouseEvent, String)| {
+        project_menu.set(Some((MenuPoint::take(&event), project_id)));
     });
-    let open_group_menu =
-        use_callback(move |(event, group): (MouseEvent, Shared<ProjectGroup>)| {
-            group_context_menu.set(Some((MenuPosition::take(&event), group)));
-        });
+    let open_group_menu = use_callback(move |(event, group_id): (MouseEvent, String)| {
+        group_menu.set(Some((MenuPoint::take(&event), group_id)));
+    });
     let rename_project = {
         let app = app.clone();
         use_callback(move |(id, name): (String, String)| {
@@ -335,7 +358,7 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             .collect();
         rsx! {
             SortableList { items, direction: Direction::Vertical,
-                div { "data-sidebar-group-list": container.to_owned(),
+                div { "data-sidebar-group-list": container.to_owned(), class: SIDEBAR_ROW_LIST_CLASS,
                     for project in container_projects.iter() {
                         Fragment { key: "{project.id}",
                             {slot_row(project, DropSide::Before)}
@@ -357,41 +380,96 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             }
         }
     };
-    let group_rows = shown
+    // A search shows only the groups with a match, unfolded.
+    let group_projects = |group: &ProjectGroup| {
+        shown
+            .grouped_projects
+            .get(&group.id)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let shown_groups = shown
         .sorted_groups
         .iter()
-        .enumerate()
-        .filter_map(|(index, group)| {
-            let group_projects = shown
-                .grouped_projects
-                .get(&group.id)
-                .map_or(&[][..], Vec::as_slice);
-            let is_empty = group_projects.is_empty();
-            if is_searching && is_empty {
-                return None;
+        .filter(|group| !is_searching || shown.grouped_projects.contains_key(&group.id));
+    let group_rows = shown_groups.enumerate().map(|(index, group)| {
+        let projects = group_projects(group);
+        let is_expanded = is_searching || !group.is_collapsed;
+        let rows =
+            (is_expanded && !projects.is_empty()).then(|| rows_of(&group.id, &projects, true));
+        rsx! {
+            SidebarGroupBlock {
+                key: "{group.id}",
+                group: group.clone(),
+                projects,
+                is_expanded,
+                is_first_row: index == 0 && shown.ungrouped_projects.is_empty(),
+                is_renaming: renaming_group_id.read().as_ref() == Some(&group.id),
+                ontogglecollapsed: toggle_collapsed,
+                onrename: rename_group,
+                onmenu: open_group_menu,
+                oncancelrename: cancel_group_rename,
+                onopencommandterminals: open_command_terminals,
+                {rows}
             }
-            let shows_rows = (is_searching || !group.is_collapsed) && !is_empty;
-            let is_last = index + 1 == shown.sorted_groups.len();
-            Some(rsx! {
-                Fragment { key: "{group.id}",
-                    GroupHeader {
-                        group: group.clone(),
-                        project_count: group_projects.len(),
-                        is_renaming: renaming_group_id.read().as_ref() == Some(&group.id),
-                        ontogglecollapsed: toggle_collapsed,
-                        onrename: rename_group,
-                        onmenu: open_group_menu,
-                        oncancelrename: cancel_group_rename,
-                    }
-                    if shows_rows {
-                        {rows_of(&group.id, group_projects, true)}
-                    }
-                    if is_last && !shown.ungrouped_projects.is_empty() && shows_rows {
-                        div { class: "my-1.5 mx-3 border-b border-fg-disabled/50" }
-                    }
-                }
-            })
-        });
+        }
+    });
+    // The menus look their row up as they are drawn: its place and its group can change while one is open.
+    let project_menu_shown = project_menu().and_then(|(position, id)| {
+        let project = projects.iter().find(|project| project.id == id)?.clone();
+        let siblings = sibling_projects(&drag.grouping, &id);
+        let is_first = siblings.first().is_some_and(|first| first.id == id);
+        let is_last = siblings.last().is_some_and(|last| last.id == id);
+        let (renamed, edited, moved, deleted) =
+            (id.clone(), id.clone(), id.clone(), project.clone());
+        let (settings, opened, core) = (project.clone(), project.clone(), core.clone());
+        let (edits, configs, joins) = (app.clone(), app.configs.clone(), app.projects.clone());
+        Some(rsx! {
+            ProjectContextMenu {
+                position,
+                project,
+                groups: drag.grouping.sorted_groups.clone(),
+                is_first,
+                is_last,
+                onrename: move |()| renaming_project_id.set(Some(renamed.clone())),
+                oneditcolumns: move |()| {
+                    Screens::here().spawn(edit_columns(edits.clone(), edited.clone()));
+                },
+                onopensettings: move |()| {
+                    configs.open_project_settings(&settings.path, &settings.name, None);
+                },
+                // Nobody hears of a failure, as in the original. The core has reported it.
+                onopeninexplorer: move |()| {
+                    let screens = Screens::here();
+                    let dir_path = opened.path.clone();
+                    drop(ask(&core, |rest| screens.spawn(rest), OpenPath { dir_path }));
+                },
+                onmove: move |step| move_project.call((moved.clone(), step)),
+                onmovetogroup: move |group_id: Option<String>| {
+                    drop(joins.set_project_group(&id, group_id.as_deref()));
+                },
+                ondelete: move |()| project_to_delete.set(Some(deleted.clone())),
+                onclose: move |()| project_menu.set(None),
+            }
+        })
+    });
+    let group_menu_shown = group_menu().and_then(|(position, id)| {
+        let groups = &drag.grouping.sorted_groups;
+        let group = groups.iter().find(|group| group.id == id)?.clone();
+        let (renamed, joined) = (id.clone(), id.clone());
+        Some(rsx! {
+            GroupContextMenu {
+                position,
+                is_first: groups.first().is_some_and(|first| first.id == id),
+                is_last: groups.last().is_some_and(|last| last.id == id),
+                onrename: move |()| renaming_group_id.set(Some(renamed.clone())),
+                onaddproject: move |()| start_add_project.call(Some(joined.clone())),
+                onmove: move |step| move_group.call((id.clone(), step)),
+                ondelete: move |()| group_to_delete.set(Some(group.clone())),
+                onclose: move |()| group_menu.set(None),
+            }
+        })
+    });
     let held_project = {
         let (projects, current_id) = (projects.clone(), current_id.clone());
         use_callback(move |id: DragId| {
@@ -447,7 +525,7 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                     },
                 }
             }
-            div { class: "flex-shrink-0 px-3 py-2.5",
+            div { class: "flex-shrink-0 px-3 py-2.5 border-b border-edge",
                 div { class: "relative",
                     Icon {
                         icon: SEARCH,
@@ -499,7 +577,7 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                 "data-testid": "sidebar-project-list",
                 oncontextmenu: move |event| {
                     event.prevent_default();
-                    background_menu.set(Some(MenuPosition::of(&event)));
+                    background_menu.set(Some(MenuPoint::of(&event)));
                 },
                 DragArea {
                     collision: drag.collision,
@@ -510,29 +588,10 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                     on_over: drag.on_move,
                     on_end: drag.on_end,
                     on_cancel: move |_| drag.on_cancel.call(()),
-                    {group_rows}
                     if !shown.ungrouped_projects.is_empty() {
                         {rows_of(UNGROUPED_CONTAINER, &shown.ungrouped_projects, false)}
                     }
-                    if creating_group() {
-                        div { class: "mx-2 my-1.5 flex items-center gap-2 px-3 py-2.5 rounded-md border border-accent/50 bg-surface-hover/30",
-                            Icon { icon: FOLDER_TREE, size: 16.0, class: "text-accent-fg flex-shrink-0" }
-                            input {
-                                onmounted: move |event| new_group_field.keep(&event),
-                                value: "{new_group_name}",
-                                oninput: move |event| new_group_name.set(event.value()),
-                                oncontextmenu: move |event| stop_context_menu(&event),
-                                onfocusout: move |_| close_new_group.call(()),
-                                onkeydown: move |event| match event.key() {
-                                    Key::Enter => submit_new_group.call(()),
-                                    Key::Escape => close_new_group.call(()),
-                                    _ => {}
-                                },
-                                placeholder: t!("Group name"),
-                                class: "flex-1 min-w-0 text-sm bg-transparent text-fg outline-none placeholder:text-fg-disabled",
-                            }
-                        }
-                    }
+                    {group_rows}
                     DragOverlay { content: held_project }
                 }
                 if projects.is_empty() {
@@ -552,59 +611,21 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                     }
                 }
             }
-            SidebarFooterActions { onaddproject: start_add_project, onnewgroup: new_group }
+            SidebarFooterActions { onaddproject: add_to_no_group, onaddgroup: add_group }
             if let Some(position) = background_menu() {
                 SidebarBackgroundMenu {
                     position,
-                    onaddproject: start_add_project,
-                    onnewgroup: new_group,
+                    onaddgroup: add_group,
+                    onaddproject: add_to_no_group,
                     onclose: move |()| background_menu.set(None),
                 }
             }
-            if let Some((position, project)) = context_menu() {
-                ProjectContextMenu {
-                    position,
-                    project,
-                    groups: drag.grouping.sorted_groups.clone(),
-                    onrename: move |project: Shared<Project>| renaming_project_id.set(Some(project.id.clone())),
-                    // Nobody hears of a failure, as in the original. The core has reported it.
-                    onopeninexplorer: move |project: Shared<Project>| {
-                        let screens = Screens::here();
-                        let dir_path = project.path.clone();
-                        drop(ask(&core, |rest| screens.spawn(rest), OpenPath { dir_path }));
-                    },
-                    onopensettings: {
-                        let app = app.clone();
-                        move |project: Shared<Project>| {
-                            app.configs.open_project_settings(&project.path, &project.name, None);
-                        }
-                    },
-                    ondelete: move |project| project_to_delete.set(Some(project)),
-                    onmovetogroup: {
-                        let app = app.clone();
-                        move |(id, group_id): (String, String)| {
-                            drop(app.projects.set_project_group(&id, Some(&group_id)));
-                        }
-                    },
-                    onremovefromgroup: {
-                        let app = app.clone();
-                        move |id: String| drop(app.projects.set_project_group(&id, None))
-                    },
-                    onclose: move |()| context_menu.set(None),
-                }
-            }
-            if let Some((position, group)) = group_context_menu() {
-                GroupContextMenu {
-                    position,
-                    is_first: drag.grouping.sorted_groups.first().is_some_and(|first| first.id == group.id),
-                    // As in the original, also when the group is gone and was the only one.
-                    is_last: drag.grouping.sorted_groups.last().is_none_or(|last| last.id == group.id),
-                    group,
-                    onrename: move |group: Shared<ProjectGroup>| renaming_group_id.set(Some(group.id.clone())),
-                    onmoveup: move |group: Shared<ProjectGroup>| move_group.call((group.id.clone(), true)),
-                    onmovedown: move |group: Shared<ProjectGroup>| move_group.call((group.id.clone(), false)),
-                    ondelete: move |group| group_to_delete.set(Some(group)),
-                    onclose: move |()| group_context_menu.set(None),
+            {project_menu_shown}
+            {group_menu_shown}
+            if is_naming_group() {
+                SidebarNameDialog {
+                    oncreate: create_group,
+                    onclose: move |()| is_naming_group.set(false),
                 }
             }
             if let Some(project) = project_to_delete() {

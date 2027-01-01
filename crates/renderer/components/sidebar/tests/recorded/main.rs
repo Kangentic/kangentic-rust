@@ -13,6 +13,7 @@ mod send;
 #[path = "../shared/mod.rs"]
 mod shared;
 mod sidebar_drop;
+mod sidebar_parts;
 
 use kangentic_port_fixtures::Case;
 

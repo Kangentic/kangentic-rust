@@ -367,30 +367,50 @@ impl AddProjectWindow for FakeWindow {
         self.call("projects.ensureGit", &[json!(path)])
     }
 
-    fn open_project(&self, project_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn open_project(&self, project_id: &str) -> LocalBoxFuture<'static, bool> {
         let opened = self.call::<Value>("projects.open", &[json!(project_id)]);
-        Box::pin(async move { drop(opened.await) })
+        Box::pin(async move { opened.await.is_ok_and(|outcome| outcome == "opened") })
     }
 
-    fn open_project_by_path(&self, path: &str, name: &str) -> Answer<bool> {
+    fn open_project_by_path(&self, path: &str, name: &str) -> Answer<Option<String>> {
         let project = self.call::<Value>(
             "projects.openByPath",
             &[json!(path), json!({ "name": name })],
         );
-        Box::pin(async move { project.await.map(|project| !project.is_null()) })
+        Box::pin(async move {
+            let id = |project: Value| project["id"].as_str().map(str::to_owned);
+            project.await.map(id)
+        })
+    }
+
+    fn is_group_collapsed(&self, group_id: &str) -> Option<bool> {
+        self.groups.borrow().get(group_id).copied()
+    }
+
+    fn set_project_group(&self, project_id: &str, group_id: &str) -> LocalBoxFuture<'static, ()> {
+        let given = [json!(project_id), json!(group_id)];
+        let saved = self.call::<Value>("projects.setGroup", &given);
+        Box::pin(async move { drop(saved.await) })
+    }
+
+    fn toggle_group_collapsed(&self, group_id: &str) -> LocalBoxFuture<'static, ()> {
+        let saved = self.call::<Value>("projectGroups.setCollapsed", &[json!(group_id)]);
+        Box::pin(async move { drop(saved.await) })
     }
 }
 
-#[test]
-fn a_project_is_added_as_it_was() {
-    check("add-project", |case| {
+fn play_adding(recording: &str) {
+    check(recording, |case| {
         let steps: Vec<Vec<Value>> = case.argument(0);
         let window = Rc::new(FakeWindow::default());
         let ssh = Store::<SshState>::default();
         let notes = Rc::clone(&window);
         let _following = ssh.subscribe(move |state, _| {
-            if state.add_project_dialog == AddProjectDialog::Chooser {
-                notes.note(json!(["chooser"]));
+            if let AddProjectDialog::Chooser { group_id } = &state.add_project_dialog {
+                let group_id = group_id.as_ref().map(|group_id| json!(group_id));
+                notes.note(Value::Array(
+                    [json!("chooser")].into_iter().chain(group_id).collect(),
+                ));
             }
         });
         let adding = AddProject {
@@ -398,8 +418,9 @@ fn a_project_is_added_as_it_was() {
             ssh: ssh.clone(),
         };
         play(&window, &steps, |name, values| match name {
-            "start" => adding.start_add_project(),
-            "start here" => adding.start_local_add_project(),
+            "start" => adding.start_add_project(values.first().map(read)),
+            "start here" => adding.start_local_add_project(values.first().map(read)),
+            "groups" => *window.groups.borrow_mut() = read(&values[0]),
             "hosts" => {
                 let count: usize = read(&values[0]);
                 let host = json!({
@@ -421,6 +442,17 @@ fn a_project_is_added_as_it_was() {
 }
 
 #[test]
+fn a_project_is_added_as_it_was() {
+    play_adding("add-project");
+}
+
+/// From the desktop app after 0.74.0, where the menu of a group adds one too.
+#[test]
+fn a_project_is_added_to_the_group_whose_menu_asked() {
+    play_adding("newer/add-project");
+}
+
+#[test]
 fn the_hooks_of_data_are_drawn() {
     let window = Rc::new(FakeWindow::default());
     let adding = AddProject {
@@ -429,7 +461,7 @@ fn the_hooks_of_data_are_drawn() {
     };
     draw_twice(
         |dom| dom.with_root_context(adding),
-        || use_add_project().start_local_add_project(),
+        || use_add_project().start_local_add_project(None),
     );
 
     let recheck = LeftoverRecheckPage {

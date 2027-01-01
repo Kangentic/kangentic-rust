@@ -22,8 +22,8 @@ use crate::send::send;
 use crate::shared::draws::{Draw, Help, fill};
 use crate::shared::{self, FakeApp};
 
-struct Around {
-    app: FakeApp,
+pub struct Around {
+    pub app: FakeApp,
 }
 
 impl Outside for Around {
@@ -60,7 +60,7 @@ fn Shows(given: Given) -> Element {
 }
 
 /// The original adds the two texts of a drag area only after its first drawing. The walks compare them.
-fn without_drag_texts(pieces: Vec<String>) -> Vec<String> {
+pub fn without_drag_texts(pieces: Vec<String>) -> Vec<String> {
     let mut kept = Vec::new();
     let mut is_drag_text = false;
     for piece in pieces {
@@ -86,9 +86,7 @@ fn without_drag_texts(pieces: Vec<String>) -> Vec<String> {
 /// The port's have it at once.
 fn without_still_rows(pieces: Vec<String>) -> Vec<String> {
     let without = |piece: String| {
-        let is_row = piece.contains("aria-roledescription=sortable")
-            && piece.contains("data-testid=project-row-");
-        if !is_row {
+        if !piece.contains("data-testid=project-block-") {
             return piece;
         }
         let still = ";transition:transform 0ms linear";
@@ -98,10 +96,9 @@ fn without_still_rows(pieces: Vec<String>) -> Vec<String> {
     pieces.into_iter().map(without).collect()
 }
 
-#[test]
-fn every_walk_starts_as_in_the_original() {
+fn check_starts(fixture: &str) {
     let mut different = 0;
-    let cases = load("markup");
+    let cases = load(fixture);
     for case in &cases {
         let is_same = std::panic::catch_unwind(AssertUnwindSafe(|| {
             let (name, props, state) = (
@@ -125,6 +122,11 @@ fn every_walk_starts_as_in_the_original() {
         different += usize::from(is_same.is_err());
     }
     assert_eq!(different, 0, "of {} walks", cases.len());
+}
+
+#[test]
+fn every_walk_starts_as_in_the_original() {
+    check_starts("markup");
 }
 
 /// An app that writes down when the icons outside the program's own few are asked for.

@@ -23,19 +23,15 @@ pub const FILE: File = File::free(&[
         menu_of_a_row,
     ),
     (
-        "Project Groups > right-clicking the inline group-name input does not open the background menu",
-        right_click_in_the_field,
+        "Project Groups > the group dialog creates nothing until it has a name, and Escape leaves",
+        dialog_needs_a_name,
     ),
     (
-        "Project Groups > Escape cancels group creation",
-        escape_cancels,
+        "Project Groups > the group dialog keeps its name when the core refuses, and says why",
+        refused_group,
     ),
     (
-        "Project Groups > choosing New group again cancels creation",
-        new_group_again_cancels,
-    ),
-    (
-        "Project Groups > collapse hides projects and shows count",
+        "Project Groups > collapse hides the group's projects",
         collapse,
     ),
     (
@@ -136,24 +132,35 @@ fn click_new_group(page: &Page) {
     footer_menu(page).wait_detached(5_000);
 }
 
-/// The field for the name of a new group.
-fn group_name(page: &Page) -> Locator {
-    page.locator(r#"input[placeholder="Group name"]"#)
+/// The dialog that asks for the name of a new group.
+fn name_dialog(page: &Page) -> Locator {
+    page.get_by_test_id("sidebar-name-dialog")
 }
 
-#[track_caller]
-fn name_the_group(page: &Page, name: &str) {
-    let field = group_name(page);
-    field.fill(name);
-    field.press("Enter");
-    expect(&field).to_be_hidden();
+fn group_name(page: &Page) -> Locator {
+    page.get_by_test_id("sidebar-name-input")
 }
 
 #[track_caller]
 fn create_group(page: &Page, name: &str) {
     click_new_group(page);
-    expect(&group_name(page)).to_be_visible();
-    name_the_group(page, name);
+    let field = group_name(page);
+    expect(&field).to_be_focused();
+    field.fill(name);
+    field.press("Enter");
+    expect(&name_dialog(page)).to_have_count(0);
+}
+
+/// Moves a project into a group by the list beside its menu.
+#[track_caller]
+fn move_to_group(page: &Page, name: &str, group: &str) {
+    project(page, name).right_click();
+    let menu = page.get_by_test_id("project-context-menu");
+    menu.locator("text=Move to group").hover();
+    page.get_by_test_id("project-move-to-group-list")
+        .locator(&format!("text={group}"))
+        .click();
+    expect(&menu).to_have_count(0);
 }
 
 fn footer_menu(page: &Page) -> Locator {
@@ -178,7 +185,7 @@ fn groups(page: &Page) -> Locator {
 fn project(page: &Page, name: &str) -> Locator {
     page.locator(".bg-surface-raised")
         .first()
-        .locator(&format!(r#".truncate.font-medium:text("{name}")"#))
+        .locator(&format!(r#"[data-testid^="project-name-"]:text("{name}")"#))
 }
 
 fn first_text(page: &Page, text: &str) -> Locator {
@@ -210,7 +217,7 @@ fn background_menu() {
     expect(&menu.get_by_test_id("sidebar-background-add-project")).to_be_visible();
     menu.get_by_test_id("sidebar-background-new-group").click();
     let field = group_name(&page);
-    expect(&field).to_be_visible();
+    expect(&field).to_be_focused();
     field.fill("FromBackgroundMenu");
     field.press("Enter");
     expect(&first_text(&page, "FromBackgroundMenu")).to_be_visible();
@@ -233,40 +240,50 @@ fn background_add_project() {
 
 fn menu_of_a_row() {
     let page = open();
-    page.locator(r#".truncate.font-medium:text("Alpha")"#)
+    page.locator(r#"[data-testid^="project-name-"]:text("Alpha")"#)
         .right_click();
     expect(&menu(&page).having_text("Open in Explorer")).to_be_visible();
     expect(&background_menu_of(&page)).to_have_count(0);
 }
 
-fn right_click_in_the_field() {
+fn dialog_needs_a_name() {
     let page = open();
     click_new_group(&page);
-    let field = group_name(&page);
-    expect(&field).to_be_visible();
-    // It has the menu for a text, with Copy and Paste.
-    field.right_click();
-    expect(&background_menu_of(&page)).to_have_count(0);
-    // The click did not just take the field away.
-    expect(&field).to_be_visible();
+    let confirm = page.get_by_test_id("sidebar-name-confirm");
+    expect(&confirm).to_be_disabled();
+    group_name(&page).fill("   ");
+    expect(&confirm).to_be_disabled();
+    page.press("Escape");
+    expect(&name_dialog(&page)).to_have_count(0);
+    expect(&groups(&page)).to_have_count(0);
 }
 
-fn escape_cancels() {
+fn refused_group() {
     let page = open();
+    page.evaluate(
+        "() => {
+          const { projectGroups } = window.electronAPI;
+          const { create } = projectGroups;
+          projectGroups.create = async () => {
+            projectGroups.create = create;
+            throw new Error('database is locked');
+          };
+        }",
+    );
     click_new_group(&page);
     let field = group_name(&page);
-    expect(&field).to_be_visible();
-    field.press("Escape");
-    expect(&field).to_be_hidden();
-}
-
-fn new_group_again_cancels() {
-    let page = open();
-    click_new_group(&page);
-    let field = group_name(&page);
-    expect(&field).to_be_visible();
-    click_new_group(&page);
-    expect(&field).to_be_hidden();
+    field.fill("Clients");
+    field.press("Enter");
+    let toast = page
+        .get_by_test_id("toast")
+        .having_text("Couldn't create group");
+    expect(&toast.get_by_test_id("toast-body")).to_have_text("Database is locked.");
+    expect(&field).to_have_value("Clients");
+    expect(&groups(&page)).to_have_count(0);
+    // The same name goes through once the core takes it.
+    page.get_by_test_id("sidebar-name-confirm").click();
+    expect(&name_dialog(&page)).to_have_count(0);
+    expect(&groups(&page)).to_have_text("Clients");
 }
 
 fn collapse() {
@@ -274,21 +291,19 @@ fn collapse() {
     expect(&page.get_by_test_id("sidebar-projects-count")).to_have_text("2");
     create_group(&page, "MyGroup");
     let (alpha, beta) = (project(&page, "Alpha"), project(&page, "Beta"));
-    for one in [&alpha, &beta] {
-        one.right_click();
-        menu(&page).locator("text=MyGroup").click();
+    for name in ["Alpha", "Beta"] {
+        move_to_group(&page, name, "MyGroup");
     }
     expect(&alpha).to_be_visible();
     expect(&beta).to_be_visible();
 
-    let count = groups(&page).locator(r#"[data-testid^="group-count-"]"#);
-    expect(&count).to_have_text("2");
     // The name, because the header has buttons too.
     let name = groups(&page).locator("text=MyGroup");
     name.click();
     expect(&alpha).to_be_hidden();
     expect(&beta).to_be_hidden();
-    expect(&count).to_have_text("2");
+    // A folded group counts what goes on in it, and nothing does.
+    expect(&groups(&page)).to_have_text("MyGroup");
 
     name.click();
     expect(&alpha).to_be_visible();
@@ -322,17 +337,10 @@ fn rename_by_the_button() {
     rename_to(&page, "RenamedViaOverflow");
 }
 
-/// Moves Alpha into this group by its menu, which is the last place that has the name of the group.
-#[track_caller]
-fn move_alpha_to(page: &Page, group: &str) {
-    first_text(page, "Alpha").right_click();
-    page.locator(&format!("text={group}")).last().click();
-}
-
 fn delete() {
     let page = open();
     create_group(&page, "Temp");
-    move_alpha_to(&page, "Temp");
+    move_to_group(&page, "Alpha", "Temp");
     groups(&page).right_click();
     menu(&page).locator("text=Delete").click();
     let question = page.get_by_role(&Role::named("heading", "Delete Group"));
@@ -345,7 +353,7 @@ fn delete() {
 fn remove_from_the_group() {
     let page = open();
     create_group(&page, "Team");
-    move_alpha_to(&page, "Team");
+    move_to_group(&page, "Alpha", "Team");
     first_text(&page, "Alpha").right_click();
     let menu = menu(&page);
     expect(&menu).to_be_visible();
@@ -404,8 +412,7 @@ fn expect_order(page: &Page, upper: &str, lower: &str) {
 #[track_caller]
 fn create_groups(page: &Page, names: [&str; 2]) {
     for name in names {
-        click_new_group(page);
-        name_the_group(page, name);
+        create_group(page, name);
     }
 }
 

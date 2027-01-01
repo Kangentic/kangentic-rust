@@ -146,3 +146,39 @@ svg[data-out-of-view] :is(.kng-march, .kng-spin, .kng-blink) {
     animation: none;
   }
 }
+
+/* The row of a group in the left panel, newer than original.css. Dark themes draw it in the title bar's color under one
+   faint line. In the light ones that color is too close to the panel, so there it is a gray band with a line on each side,
+   and folded groups in a row share the line between them. */
+:root, .theme-dark { --kng-surface-group: #18181b; }
+.theme-light { --kng-surface-group: #f2f2f1; }
+.theme-moon { --kng-surface-group: #1a1d2e; }
+.theme-forest { --kng-surface-group: #1a2318; }
+.theme-ocean { --kng-surface-group: #0f1923; }
+.theme-ember { --kng-surface-group: #1f1a17; }
+.theme-clay { --kng-surface-group: #f4eee3; }
+.theme-rust { --kng-surface-group: #2d2017; }
+.theme-sand { --kng-surface-group: #f3eee7; }
+.theme-mint { --kng-surface-group: #ebf3ed; }
+.theme-sky { --kng-surface-group: #e9f1f7; }
+.theme-peach { --kng-surface-group: #f6ebe7; }
+/* In this layer the row's own classes still win. */
+@layer components {
+  .sidebar-group-row {
+    background-color: var(--kng-surface-group);
+    border-top: 1px solid color-mix(in srgb, var(--kng-edge) 50%, transparent);
+  }
+  .sidebar-group-row:hover {
+    background-color: color-mix(in srgb, var(--kng-surface-hover) 20%, var(--kng-surface-group));
+  }
+  :is(.theme-light, .theme-clay, .theme-sand, .theme-mint, .theme-sky, .theme-peach) .sidebar-group-row:hover {
+    background-color: color-mix(in srgb, var(--kng-surface-hover) 50%, var(--kng-surface-group));
+  }
+  :is(.theme-light, .theme-clay, .theme-sand, .theme-mint, .theme-sky, .theme-peach) .sidebar-group-row {
+    border-top-color: var(--kng-edge);
+    border-bottom: 1px solid var(--kng-edge);
+  }
+  :is(.theme-light, .theme-clay, .theme-sand, .theme-mint, .theme-sky, .theme-peach) .sidebar-group-block:has(> .sidebar-group-row:last-child) + .sidebar-group-block > .sidebar-group-row {
+    border-top-width: 0;
+  }
+}

@@ -208,7 +208,8 @@ fn by_position(left: Number, right: Number) -> Ordering {
     left.partial_cmp(&right).unwrap_or(Ordering::Equal)
 }
 
-/// The projects as the sidebar lists them: each group's in its order, then the ones in no group.
+/// The projects as the sidebar lists them: the ones in no group, then each group's in its order. One whose group is
+/// gone comes last, because the sidebar shows it nowhere.
 #[must_use]
 pub fn projects_in_sidebar_order(
     projects: &[Shared<Project>],
@@ -219,7 +220,9 @@ pub fn projects_in_sidebar_order(
     }
     let mut groups = groups.to_vec();
     groups.sort_by(|left, right| by_position(left.position, right.position));
-    let mut ordered: Vec<Shared<Project>> = Vec::new();
+    let is_ungrouped =
+        |project: &&Shared<Project>| project.group_id.as_deref().is_none_or(str::is_empty);
+    let mut ordered: Vec<_> = projects.iter().filter(is_ungrouped).cloned().collect();
     for group in &groups {
         let is_in_it = |project: &&Shared<Project>| project.group_id.as_ref() == Some(&group.id);
         let mut in_it: Vec<_> = projects.iter().filter(is_in_it).cloned().collect();
