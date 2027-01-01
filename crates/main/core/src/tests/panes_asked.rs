@@ -78,6 +78,13 @@ impl FakePane {
         self.client.event(how);
     }
 
+    fn person_presses(&self) {
+        let press = json!({ "name": "tellSideButton", "payload": "down back" }).to_string();
+        for hears in self.hears.lock().unwrap().iter() {
+            hears.send("Runtime.bindingCalled".into(), None, press.clone());
+        }
+    }
+
     fn release_keys(&self) {
         self.holds_keys.store(false, Ordering::SeqCst);
         for to in self.held_keys.lock().unwrap().drain(..) {
@@ -500,7 +507,8 @@ impl App {
         self.browser.pane(panes)
     }
 
-    /// An agent presses a key in the task's browser. Answers what may show a box meanwhile.
+    /// An agent presses a key in the task's browser, and the person presses in it at the same time. Answers what may
+    /// show a box meanwhile.
     async fn while_agent_types(
         &self,
         agent: &Agent,
@@ -515,6 +523,7 @@ impl App {
                 !page.held_keys.lock().unwrap().is_empty()
             })
             .await;
+            page.person_presses();
             let may = [may_show_box(page), may_show_box(popup)];
             page.release_keys();
             may
@@ -928,10 +937,10 @@ async fn no_box_for_a_certificate_shows_while_an_agent_drives_the_page() {
     };
     assert!(may(PermissionKind::Autoplay) && !may(PermissionKind::Camera));
 
+    // The person presses in the page meanwhile, and it stays the agent's.
     let during = app.while_agent_types(&agent, &page, &popup).await;
     assert_eq!(during, [false, false]);
-    until("the drive is over", || may_show_box(&page)).await;
-    assert!(may_show_box(&popup));
+    assert!(!may_show_box(&page));
     app.end().await;
 }
 
@@ -965,10 +974,7 @@ async fn a_page_that_an_agent_drove_shows_the_box_once_the_person_presses_in_it(
         .unwrap();
     assert_eq!([may_show_box(&page), may_show_box(&popup)], [false, false]);
 
-    let press = json!({ "name": "tellSideButton", "payload": "down back" }).to_string();
-    for hears in page.hears.lock().unwrap().iter() {
-        hears.send("Runtime.bindingCalled".into(), None, press.clone());
-    }
+    page.person_presses();
     until("the page is the person's again", || may_show_box(&page)).await;
     assert!(may_show_box(&popup));
     app.end().await;
