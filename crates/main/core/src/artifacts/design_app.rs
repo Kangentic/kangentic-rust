@@ -18,7 +18,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_mcp_http::request::caller_url::append_caller_session;
-use kangentic_app_access::{PartError, Sessions};
+use kangentic_app_traits::{PartError, Sessions};
 use kangentic_artifacts::artifacts::outside::{
     CliQuestion, DesignAccount, DesignAgentHost, DesignerSessions, HostFiles, ResumedOnAccount,
     SessionOutputs, SpawnCli, SpawnPlaces, ToolServer, TurnWrite,
@@ -32,10 +32,10 @@ use kangentic_browser_sessions::registry::PaneUnregisterReason;
 use kangentic_git_worktrees::worktrees::Worktrees;
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_lifecycle::agents::agent_spawn::StartServices;
-use kangentic_ipc_lifecycle::app::ToolServer as _;
-use kangentic_ipc_lifecycle::files::session_file_delivery::{RemoveSessionFile, SessionFiles};
 use kangentic_ipc_session_handlers::app_thread::AppThread;
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::StartServices;
+use kangentic_ipc_task_lifecycle::app::ToolServer as _;
+use kangentic_ipc_task_lifecycle::files::session_file_delivery::{RemoveSessionFile, SessionFiles};
 use kangentic_pty_sessions::manager::{DataTapHold, SessionManager, StartInput};
 use kangentic_pty_sessions::reports::launch::{LaunchReporter, PreflightFailure};
 use kangentic_remote_hosts::hosting::remote_host_service::EndSessions;
@@ -62,8 +62,8 @@ use crate::agent::tools::StartTried;
 use crate::remote::hosts::HostsLater;
 use crate::shared::{AppProjects, AppSettings};
 use crate::workflows::workflow_agents::secret;
-use kangentic_pty_live::sessions::SessionsAfar;
-use kangentic_pty_live::typing::Later;
+use kangentic_pty_session_access::sessions::SessionsAfar;
+use kangentic_pty_session_access::typing::Later;
 
 pub type Result<T> = std::result::Result<T, PartError>;
 
@@ -706,7 +706,7 @@ pub mod gone {
     use crate::desk::Desk;
     use crate::git::GitSide;
     use crate::shared::Shared;
-    use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_agent_no_agents::no_agents::NoAgents;
     use kangentic_window::desktop::PageNumbers;
 
     /// Stands in for the search worker: what it was asked, and what it answers.

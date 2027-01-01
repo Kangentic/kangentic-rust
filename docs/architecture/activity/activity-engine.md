@@ -290,7 +290,7 @@ counts. This ledger covers fewer sessions than `usage_history` does, because it 
 averages are never over the Sessions count.
 
 The completed task view reads the same ledger for one task (`for_task`, from
-`crates/main/ipc/lifecycle/src/tasks/task_report.rs`), its own agent's rows only. `assemble_task_report` clips
+`crates/main/ipc/task-lifecycle/src/tasks/task_report.rs`), its own agent's rows only. `assemble_task_report` clips
 the closed intervals to the task's span and cuts them at each move, so every band names the column it
 ran in. Active is an `active` interval and waiting an `idle` one.
 An approval is an idle interval whose `state` is `permission`. Because a `permission` to `idle`

@@ -2,7 +2,7 @@
 //!
 //! What the original does when it registers them is [`BrowserMessages::connect`]. One part of that is not here: the
 //! browser of a Command Terminal ends with the terminal, for which the app installs `CommandTerminalBrowserCleanup` of
-//! `kangentic-ipc-lifecycle`.
+//! `kangentic-ipc-task-lifecycle`.
 //!
 //! The original also reports when a look for a live session fails (`terminal_slot_lookup`, `live_session_lookup`) and
 //! when the sign-ins of a project cannot be copied (`jar_seed`). Here none of these can fail.
@@ -31,8 +31,8 @@ use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, MembershipSubscription, PaneUnregisterReason, RegisterSurface,
 };
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
-use kangentic_ipc_lifecycle::tasks::task_write_announce::SenderPage;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::browser::{
     browser_crash_kind, browser_partition_for_owner, is_design_agent_browser_owner,

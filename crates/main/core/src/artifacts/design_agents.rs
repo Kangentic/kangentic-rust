@@ -28,8 +28,8 @@ use kangentic_design_serve::DesignServes;
 use kangentic_design_serve::app_deps::{DesignServeApp, register_design_serve};
 use kangentic_ipc_handlers::browser::browser_payload::CaptureRules;
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
-use kangentic_ipc_lifecycle::files::session_file_delivery::SessionFiles;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
+use kangentic_ipc_task_lifecycle::files::session_file_delivery::SessionFiles;
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
@@ -49,7 +49,7 @@ use crate::git::GitSide;
 use crate::outside::Log;
 use crate::pty::live::LiveAgents;
 use crate::shared::Shared;
-use kangentic_pty_live::typing::{Later, milliseconds};
+use kangentic_pty_session_access::typing::{Later, milliseconds};
 
 /// What [`DesignAgentSide::new`] is made of.
 pub struct DesignAgentsFrom<'a> {

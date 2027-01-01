@@ -11,7 +11,7 @@ use kangentic_git_core::diff::diff_service::ChurnSummary;
 use kangentic_git_core::error::{GitDirectoryMissingError, PlainError};
 use kangentic_git_core::process::git_client::GitRunError;
 use kangentic_git_core::process::git_command_error::GitCommandError;
-use kangentic_ipc_lifecycle::agents::agent_spawn::OpenBoard;
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::OpenBoard;
 use kangentic_shared_types::{AppConfig, Number};
 use kangentic_workflows::agent::agent_app::Settings;
 use serde::Deserialize;

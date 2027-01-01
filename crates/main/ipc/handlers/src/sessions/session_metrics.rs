@@ -16,7 +16,7 @@ use kangentic_db_repositories::{
     EarlierRunRecord, RecordSessionUsageInput, RepositoryError, SessionMetricsInput,
     SessionRepository, ToolCallTotals, UsageHistoryRepository, parse_tool_breakdown,
 };
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_retrieval_index::worker::calls::{
     CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
 };

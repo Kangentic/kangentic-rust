@@ -26,7 +26,7 @@ use crate::desk::Desk;
 use crate::outside::Log;
 use crate::pty::live::LiveAgents;
 use crate::shared::{Facts, Shared};
-use kangentic_pty_live::monitor::hear_for_the_monitor;
+use kangentic_pty_session_access::monitor::hear_for_the_monitor;
 
 /// See the module.
 pub struct UpkeepSide {

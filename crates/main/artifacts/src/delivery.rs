@@ -25,7 +25,7 @@ use kangentic_agent_launch::board_prompts::TaskSendTarget;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_app_access::{PartError, ProjectDatabases, Sessions, Settings};
+use kangentic_app_traits::{PartError, ProjectDatabases, Sessions, Settings};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SentSessionMessageRepository;
 use kangentic_design_serve::join_design_lines;

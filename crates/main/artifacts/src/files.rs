@@ -13,7 +13,7 @@ use regex::Regex;
 
 use crate::error::{Result, failed};
 use crate::outside::Machine;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 pub mod host;
 pub mod local;

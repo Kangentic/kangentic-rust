@@ -13,7 +13,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
 use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_artifacts::artifacts::design_roles::DesignRole;

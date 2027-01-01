@@ -1,14 +1,14 @@
-//! What this crate asks of the rest of the app. What `kangentic-ipc-lifecycle` and the crates below it already ask
+//! What this crate asks of the rest of the app. What `kangentic-ipc-task-lifecycle` and the crates below it already ask
 //! of the same parts is taken from there, so this is the one place that names it.
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 pub use kangentic_activity_tracking::Timers;
-pub use kangentic_ipc_lifecycle::app::{
+pub use kangentic_ipc_task_lifecycle::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports,
     SessionPathContext, Sessions,
 };
-use kangentic_ipc_lifecycle::projects::project_repos::{ProjectRepos, Repos};
+use kangentic_ipc_task_lifecycle::projects::project_repos::{ProjectRepos, Repos};
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::CommandSettings;
 use kangentic_shared_types::{ActivityReason, ActivityState, Session, SuspendedBy};

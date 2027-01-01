@@ -11,7 +11,7 @@ use kangentic_agent_common::agent::artifact_publishing::{
 };
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::{Announcements, PartError, ProjectDatabases, Projects};
+use kangentic_app_traits::{Announcements, PartError, ProjectDatabases, Projects};
 use kangentic_artifacts::actions::ArtifactRemoval;
 use kangentic_artifacts::canvas::board_pick::{PickInput, ViewerPages};
 use kangentic_artifacts::delivery::delivery_order::DeliveryOrder;
@@ -30,7 +30,7 @@ use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;
 use kangentic_artifacts::service::RefreshedIndex;
 use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
-use kangentic_ipc_lifecycle::files::clipboard_image::{Clipboard, ClipboardEntry, Picture};
+use kangentic_ipc_task_lifecycle::files::clipboard_image::{Clipboard, ClipboardEntry, Picture};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
     ArtifactImportProgress, ArtifactPublishing as PublishingNow, ArtifactSendResult, LocalArtifact,

@@ -178,7 +178,7 @@ above or below it applies.
 
 `crates/main/transition-engine/engine/src/spawn/column_strategy.rs` is the **single** place that fold happens
 (`resolve_column_strategy` and `apply_profile_to_lane`). `load_task_profile`
-(`crates/main/ipc/lifecycle/src/tasks/task_profile.rs`) is the one function that reads the profile of a task. Neither can
+(`crates/main/ipc/task-lifecycle/src/tasks/task_profile.rs`) is the one function that reads the profile of a task. Neither can
 fail: a profile that a teammate deleted gives the column's own settings, and a task that is on its way is not held up.
 
 One place matters. Before it, the start of an agent read the task's own `auto_command` and a move with a running agent read
@@ -335,7 +335,7 @@ What each shell needs:
 | `KILL_SNAPSHOT_CAP_MS` | 250 ms | macOS and Linux: how long an end waits for the list of the shell's processes |
 | `DEAD_ROOT_ORPHAN_EXIT_GRACE_MS` | 10 s | Windows: how long agents that a dead shell left may take to exit before they are ended (`crates/main/pty/host/src/processes/dead_root_orphans.rs`) |
 | `WORKTREE_HOLDER_STOP_TIMEOUT` | 5 s | How long the removal of a worktree waits for one process that holds it. The removal is in its project's git queue, so that queue waits too |
-| `COMMAND_TERMINAL_REAP_DELAY` | 5 s | When the clean-up after an ended Command Terminal starts (`crates/main/ipc/lifecycle/src/command_terminals/command_terminal_leftovers.rs`) |
+| `COMMAND_TERMINAL_REAP_DELAY` | 5 s | When the clean-up after an ended Command Terminal starts (`crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_leftovers.rs`) |
 | `AGENT_SPAWN_GRACE_MS` | 30 s | Before this no launch is judged to have no agent |
 | `AGENT_START_CEILING_MS` | 120 s | How long a launch with no sign of its agent waits past that, unless its output names a cause |
 | `LATE_LINE_START_GRACE_MS` | 60 s | How long an agent gets whose typed line ran late |

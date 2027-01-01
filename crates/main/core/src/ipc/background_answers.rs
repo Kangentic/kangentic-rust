@@ -27,8 +27,8 @@ use kangentic_automations::{BackgroundCallMeta, BackgroundCalls};
 use kangentic_config::outside::Later;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
-use kangentic_ipc_lifecycle::app::ToolServer as _;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
+use kangentic_ipc_task_lifecycle::app::ToolServer as _;
 use kangentic_retrieval_index::answer::answer_run::{
     self as search, AnswerSearch, FindAnswerSearch, PickRunAccount,
 };

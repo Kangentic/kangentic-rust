@@ -19,13 +19,13 @@ use kangentic_automations::{
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_ipc_handlers::board::AutomationReruns;
-use kangentic_ipc_lifecycle::agents::plan_exit_target::plan_exit_target_for;
-use kangentic_ipc_lifecycle::app::Failure;
-use kangentic_ipc_lifecycle::automations::automation_failures::report_automation_failures;
-use kangentic_ipc_lifecycle::automations::automation_run_again::AutomationsAgain;
-use kangentic_ipc_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
+use kangentic_ipc_task_lifecycle::agents::plan_exit_target::plan_exit_target_for;
+use kangentic_ipc_task_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::automations::automation_failures::report_automation_failures;
+use kangentic_ipc_task_lifecycle::automations::automation_run_again::AutomationsAgain;
+use kangentic_ipc_task_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_task_lifecycle::tasks::task_profile::BoardProfileList;
 use kangentic_pty_sessions::events::{self, EventKind, Events, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{AutomationRunAgainResult, AutomationTrigger, Task};
@@ -40,8 +40,8 @@ use crate::outside::Log;
 use crate::pty::live::LiveAgents;
 use crate::shared::{AppProjects, MainPage, OnTheDesk, Shared};
 use crate::workflows::WorkflowSide;
-use kangentic_agent_absent::no_agents::NO_SESSION;
-use kangentic_pty_live::typing::Later;
+use kangentic_agent_no_agents::no_agents::NO_SESSION;
+use kangentic_pty_session_access::typing::Later;
 
 /// Runs a row again, for the board's messages, which are made before what it needs.
 #[derive(Clone, Default)]
@@ -377,7 +377,7 @@ mod tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_agent_no_agents::no_agents::NoAgents;
     use kangentic_window::desktop::PageNumbers;
 
     /// A task whose plan is approved goes there. Without a column it stays.

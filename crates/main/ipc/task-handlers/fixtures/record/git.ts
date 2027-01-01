@@ -27,7 +27,7 @@ import { retrievalClient } from '../../../../../../src/main/retrieval/retrieval-
 import { isShuttingDown } from '../../../../../../src/main/shutdown-state';
 import { RefusalError } from '../../../../../../src/shared/error-reporting/refusal';
 import type { GitCommitGraphCommit } from '../../../../../../src/shared/types';
-import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { task } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages, type Page } from './messages';

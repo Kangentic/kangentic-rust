@@ -23,19 +23,6 @@ use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
 use kangentic_ipc_handlers::sessions::session_reconcile::{RestartRequest, SessionReconcile};
 use kangentic_ipc_handlers::sessions::sessions_in_app::AppTaskSessions;
 use kangentic_ipc_handlers::tasks::git_stats_capture::GitStatsCapture;
-use kangentic_ipc_lifecycle::agents::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_lifecycle::agents::idle_restart::SettingsRestart;
-use kangentic_ipc_lifecycle::agents::live_session_fate::LiveSessionFates;
-use kangentic_ipc_lifecycle::agents::spawn_failure::{LaunchReports, report_move_spawn_failure};
-use kangentic_ipc_lifecycle::app::Failure;
-use kangentic_ipc_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_lifecycle::messages::exit_message_carry::CarriedExitMessages;
-use kangentic_ipc_lifecycle::tasks::task_profile::load_task_profile;
-use kangentic_ipc_lifecycle::tasks::task_windows::TaskWindows;
-use kangentic_ipc_lifecycle::worktrees::task_git::outside::EarlyStart;
-use kangentic_ipc_lifecycle::worktrees::task_git::{
-    CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit,
-};
 use kangentic_ipc_task_handlers::sessions::launches::{
     AgentLaunches, ConversationStart, EntryStart, TaskProject,
 };
@@ -50,6 +37,21 @@ use kangentic_ipc_task_handlers::task_move::parts_in_app::{
 };
 use kangentic_ipc_task_handlers::task_move::task_move_controllers::MovesInFlight;
 use kangentic_ipc_task_handlers::task_move::{MoveParts, TaskMover};
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_task_lifecycle::agents::idle_restart::SettingsRestart;
+use kangentic_ipc_task_lifecycle::agents::live_session_fate::LiveSessionFates;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::{
+    LaunchReports, report_move_spawn_failure,
+};
+use kangentic_ipc_task_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_task_lifecycle::messages::exit_message_carry::CarriedExitMessages;
+use kangentic_ipc_task_lifecycle::tasks::task_profile::load_task_profile;
+use kangentic_ipc_task_lifecycle::tasks::task_windows::TaskWindows;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::{
+    CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit,
+};
 use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, Project, SessionRecord, Swimlane, Task, ipc,
 };
@@ -65,8 +67,8 @@ use crate::desk::Desk;
 use crate::git::{GitSide, NoUsage};
 use crate::shared::{MainPage, OnTheDesk, Shared};
 use crate::workflows::WorkflowSide;
-use kangentic_agent_absent::no_agents::NO_SESSION;
-use kangentic_pty_live::typing::{Later, TokenOf};
+use kangentic_agent_no_agents::no_agents::NO_SESSION;
+use kangentic_pty_session_access::typing::{Later, TokenOf};
 
 /// Makes the mover. The app has one, because it knows which moves are under way.
 pub fn mover(
@@ -542,7 +544,7 @@ mod tests {
 
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-    use kangentic_ipc_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
+    use kangentic_ipc_task_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
     use kangentic_run_guard::RunGuard;
     use kangentic_workflows::app::Databases as _;
     use tokio::runtime::Handle;

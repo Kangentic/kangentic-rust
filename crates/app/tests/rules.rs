@@ -483,7 +483,7 @@ fn every_real_processes_ends_a_tree_by_itself() {
         "main/agent/common/src/process/system.rs",
         "main/core/src/developer/here.rs",
         "main/agent/common/src/elsewhere.rs",
-        "main/agent/preview/src/programs.rs",
+        "main/agent/preview-limits/src/programs.rs",
         "main/git/worktrees/src/git/only_git.rs",
         "devtools/main/src/spawn_tracer.rs",
     ] {
@@ -833,7 +833,7 @@ const BUILT_TWICE: [&str; 5] = [
 /// browser.
 const ON_TOP_OF_THEM: [&str; 8] = [
     "app",
-    "main/browser/shown-panes",
+    "main/browser/window-panes",
     "main/core",
     "main/program",
     "main/window",

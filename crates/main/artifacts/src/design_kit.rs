@@ -25,7 +25,7 @@ use crate::files::{ArtifactDirEntry, ArtifactFs, map_in_batches};
 use crate::js::in_object_order;
 use crate::service::LocalArtifacts;
 use crate::store::{ArtifactFileInput, by_locale};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 mod answers;
 pub mod kit_folders;

@@ -24,7 +24,6 @@ use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
 use kangentic_ipc_handlers::tasks::task_detail_ownership::{
     self as details, DetailPages, TaskDetails,
 };
-use kangentic_ipc_lifecycle::app::Failure;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
 use kangentic_ipc_task_handlers::app::PageEvent;
 use kangentic_ipc_task_handlers::leftover_processes::{
@@ -33,6 +32,7 @@ use kangentic_ipc_task_handlers::leftover_processes::{
 use kangentic_ipc_task_handlers::monitor::{
     AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
 };
+use kangentic_ipc_task_lifecycle::app::Failure;
 use kangentic_monitor::{MonitorProjects, ProjectSettings, shortcuts_of};
 use kangentic_pop_out::MessageTarget as _;
 use kangentic_shared_types::{

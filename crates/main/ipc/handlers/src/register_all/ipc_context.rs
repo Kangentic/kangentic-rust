@@ -8,8 +8,8 @@ use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_ipc_lifecycle::app::ToolServer;
 use kangentic_ipc_task_handlers::projects::{OpenedProjects, ShownProject};
+use kangentic_ipc_task_lifecycle::app::ToolServer;
 use kangentic_workflows::agent::agent_app::McpConnection;
 use serde_json::Value;
 

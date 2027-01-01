@@ -58,7 +58,7 @@ use kangentic_ipc_handlers::browser::{
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_handlers::register_all::messages::browser;
 use kangentic_ipc_handlers::tasks::task_detail_ownership::TaskDetails;
-use kangentic_ipc_lifecycle::tasks::task_windows::SessionBrowsers;
+use kangentic_ipc_task_lifecycle::tasks::task_windows::SessionBrowsers;
 use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_startup::windows::{
     agent_input_sender, is_embedded_browser_permission_allowed, viewport_override_sender,
@@ -73,13 +73,13 @@ use crate::outside::Log;
 use crate::reports;
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::thread::Registry;
-use kangentic_browser_shown_panes::messages::{PaneMessages, answer};
-use kangentic_browser_shown_panes::outside::{BrowserFiles, Downloads, HiddenInMain};
-use kangentic_browser_shown_panes::popups::Popups;
-use kangentic_browser_shown_panes::shown::{
+use kangentic_browser_window_panes::messages::{PaneMessages, answer};
+use kangentic_browser_window_panes::outside::{BrowserFiles, Downloads, HiddenInMain};
+use kangentic_browser_window_panes::popups::Popups;
+use kangentic_browser_window_panes::shown::{
     NewsOfGuests, PanesAhead, PartsOfPanes, ShownPanes, ViewersInWindows,
 };
-use kangentic_browser_shown_panes::windows::{Places, WindowsOfBrowser};
+use kangentic_browser_window_panes::windows::{Places, WindowsOfBrowser};
 use kangentic_window_link::Happened;
 
 /// The one set of browser parts of the app.

@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_ipc_lifecycle::app::{SessionPathContext, Sessions};
+use kangentic_ipc_task_lifecycle::app::{SessionPathContext, Sessions};
 use kangentic_pty_sessions::events::{Events, ManagerEvent};
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, NotificationConfig, NotificationInput, Session,

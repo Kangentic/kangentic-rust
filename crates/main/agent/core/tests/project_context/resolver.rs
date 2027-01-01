@@ -10,7 +10,7 @@ use kangentic_agent_mcp_http::request::context::CommandContext;
 use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_app_access::{PartError, Projects};
+use kangentic_app_traits::{PartError, Projects};
 use kangentic_port_fixtures::load;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{AppConfig, Project};

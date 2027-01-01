@@ -1,5 +1,5 @@
 [package]
-name = "kangentic-app-access"
+name = "kangentic-app-traits"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

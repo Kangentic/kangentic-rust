@@ -17,24 +17,24 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::AgentSlotSessions;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_automations::app::{StoppedTasks, TaskStop};
 use kangentic_config::outside::Later;
 use kangentic_git_core::error::Cause;
 use kangentic_git_core::process::zombie_reaper::IdentityTreeStop;
-use kangentic_ipc_lifecycle::app::{
-    ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions,
-};
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
-    ReapCaller, ReapRequest, TaskSessions,
-};
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_leftovers::{
-    LaterReapOutcome, ReapReportHold,
-};
-use kangentic_ipc_lifecycle::worktrees::directory_occupant::find_live_session_in_directory;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_ipc_session_handlers::sessions::in_app::AppTerminals;
 use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::OwnCalls;
+use kangentic_ipc_task_lifecycle::app::{
+    ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions,
+};
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::{
+    ReapCaller, ReapRequest, TaskSessions,
+};
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_leftovers::{
+    LaterReapOutcome, ReapReportHold,
+};
+use kangentic_ipc_task_lifecycle::worktrees::directory_occupant::find_live_session_in_directory;
 use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_pty_host::protocol::{self, WriteOrigin};
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
@@ -64,7 +64,7 @@ use tokio_util::sync::CancellationToken;
 use kangentic_agent_bridge::BridgedAgents;
 use kangentic_boards_import_script::UsersShell;
 use kangentic_boards_shared::error::BoardError;
-use kangentic_ipc_lifecycle::agents::program_update_sessions::HostedSessions;
+use kangentic_ipc_task_lifecycle::agents::program_update_sessions::HostedSessions;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_sessions::registry::SuspendedPlaceholderInput;
 use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
@@ -646,7 +646,7 @@ impl GitActionSessions for SessionsAfar {
 }
 
 #[async_trait]
-impl kangentic_app_access::Sessions for SessionsAfar {
+impl kangentic_app_traits::Sessions for SessionsAfar {
     fn get(&self, session_id: &str) -> Option<Session> {
         self.of(session_id, |manager, id| manager.sessions().session(id))
     }
@@ -878,7 +878,7 @@ impl HostedSessions for LiveSessions {
 mod tests {
     use std::cell::RefCell;
 
-    use kangentic_app_access::Sessions as _;
+    use kangentic_app_traits::Sessions as _;
     use kangentic_git_core::process::zombie_reaper::StopTarget;
     use kangentic_ipc_session_handlers::app_thread::app_thread;
     use tokio::task::LocalSet;
@@ -952,7 +952,7 @@ mod tests {
         assert_eq!(gone.command_cwd("s"), None);
         assert_eq!(gone.live_session_of_task("t"), None);
         assert!(!gone.has_live_session_in("/work"));
-        assert_eq!(kangentic_app_access::Sessions::get(&gone, "s"), None);
+        assert_eq!(kangentic_app_traits::Sessions::get(&gone, "s"), None);
         let named = [
             gone.agent_name("s"),
             gone.project_id("s"),

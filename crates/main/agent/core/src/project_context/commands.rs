@@ -18,7 +18,7 @@ use kangentic_agent_mcp_http::request::context::{
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use serde_json::{Map, Value};
 
 use super::ProjectContext;

@@ -25,7 +25,7 @@ use crate::files::{ArtifactCopySource, map_in_batches};
 use crate::originals::conversions::FileConversions;
 use crate::originals::file::FileAtPath;
 use crate::store::ArtifactFileInput;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 mod list_script;
 pub use list_script::LIST_SOURCE_SCRIPT;

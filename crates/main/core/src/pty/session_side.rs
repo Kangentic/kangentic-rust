@@ -1,7 +1,7 @@
 //! The sessions: the host with the terminals, the session manager over it, and the engine that says what each agent does.
 //!
 //! All that starts an agent or ends a process hangs off [`SessionSide::new`], which takes the proof of `may_start.rs`.
-//! Without it the core has no session manager at all, and `kangentic-agent-absent` answers.
+//! Without it the core has no session manager at all, and `kangentic-agent-no-agents` answers.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -76,7 +76,7 @@ use crate::git::NoUsage;
 use crate::outside::{LogUntilQuit, SilentTelemetry};
 use crate::place::DATA_DIR;
 use crate::reports;
-use kangentic_pty_live::typing::Later;
+use kangentic_pty_session_access::typing::Later;
 
 /// What the sessions take of the rest of the core.
 pub struct SessionOutside {

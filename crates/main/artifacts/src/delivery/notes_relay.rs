@@ -11,7 +11,7 @@ use futures_util::future::BoxFuture;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_app_access::{PartError, ProjectDatabases, Projects};
+use kangentic_app_traits::{PartError, ProjectDatabases, Projects};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_types::{ArtifactNoteSender, Number, Task};

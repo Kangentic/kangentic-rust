@@ -46,9 +46,9 @@ use kangentic_diagnostics::memory::process_list::ProcessesOfTheApp;
 use kangentic_diagnostics::memory::process_metrics::node_arch;
 use kangentic_ipc_handlers::i18n::locale_argument;
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_pop_out::{MessageTarget, Rect, SavedBounds};
 use kangentic_pty_host::report::{PTY_HOST_STALL_AT_QUIT_FILE_NAME, PtyHostReports};
 use kangentic_pty_lifecycle::main_thread::Tasks;
@@ -591,7 +591,7 @@ impl CoreApp {
         work: impl FnOnce(ProjectMessages) -> Work + 'static,
     ) -> LocalBoxFuture<'static, Result<(), Caught>>
     where
-        Work: Future<Output = Result<(), kangentic_ipc_lifecycle::app::Failure>> + 'static,
+        Work: Future<Output = Result<(), kangentic_ipc_task_lifecycle::app::Failure>> + 'static,
     {
         if let Err(refused) = self.may_open_all() {
             return Box::pin(std::future::ready(Err(refused)));
@@ -1467,7 +1467,7 @@ impl AppProgram {
     pub fn open_named(
         &self,
         path: String,
-    ) -> impl Future<Output = Result<(), kangentic_ipc_lifecycle::app::Failure>> + use<> {
+    ) -> impl Future<Output = Result<(), kangentic_ipc_task_lifecycle::app::Failure>> + use<> {
         let messages = self.app.messages.clone();
         self.app.database_dialog.open_named(path, messages)
     }

@@ -12,7 +12,7 @@ use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_automations::adapters::FindSpawnHelper;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_lifecycle::files::open_path::PathOpener;
+use kangentic_ipc_task_lifecycle::files::open_path::PathOpener;
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use kangentic_shared_domain::browser::{EXTERNAL_OPEN_SCHEMES, is_allowed_external_url};

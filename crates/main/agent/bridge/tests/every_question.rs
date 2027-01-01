@@ -23,7 +23,7 @@ use kangentic_agent_launch::launch::CreateSessionRequest;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
 use kangentic_ipc_handlers::command_terminals::TerminalAgent as _;
-use kangentic_ipc_lifecycle::app::{BackgroundStop, ServiceAgent as _};
+use kangentic_ipc_task_lifecycle::app::{BackgroundStop, ServiceAgent as _};
 use kangentic_pty_lifecycle::agent_parser::AgentParser as _;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::SessionContext;
 use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileHook;

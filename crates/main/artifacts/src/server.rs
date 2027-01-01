@@ -27,7 +27,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{Result, disk_failed, failed};
 use crate::outside::Machine;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 pub mod request;
 pub mod site;

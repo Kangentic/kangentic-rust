@@ -4,7 +4,7 @@
 //! message it registers is a method whose comment gives the message's name in `IPC`. The crate of the messages
 //! connects the names to them.
 //!
-//! **One thread.** Like `kangentic-ipc-lifecycle`, nothing here is `Send`: the original relies on nothing coming
+//! **One thread.** Like `kangentic-ipc-task-lifecycle`, nothing here is `Send`: the original relies on nothing coming
 //! between two lines unless there is an `await` between them.
 //!
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
@@ -26,6 +26,6 @@ pub mod workflows;
 
 // The tests share stand-ins with this crate, which look for its modules here.
 #[cfg(test)]
-use kangentic_ipc_lifecycle::{cleanup, projects};
+use kangentic_ipc_task_lifecycle::{cleanup, projects};
 #[cfg(test)]
 mod tests;

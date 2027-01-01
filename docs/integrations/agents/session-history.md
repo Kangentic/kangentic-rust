@@ -12,7 +12,7 @@ sources:
   - resource: crates/main/agent/common/src/agent/agent_session_id.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/background/background_sessions.rs
     title: claude_background_session_of, resolve_claude_resumable_session_id, stopping a background session
-  - resource: crates/main/ipc/lifecycle/src/command_terminals/command_terminal_background_session.rs
+  - resource: crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_background_session.rs
   - resource: crates/main/agent/adapters/codex/src/codex/session_history_parser.rs
   - resource: crates/main/agent/adapters/gemini/src/gemini/session_history.rs
   - resource: crates/main/agent/adapters/claude/sessions/src/claude/session_history_parser.rs
@@ -675,7 +675,7 @@ Kangentic handles a `/bg` move with three more optional adapter members, all imp
    otherwise kill it with no exit of its own. It is not gated on "Stop leftover processes",
    because it ends the task's own agent rather than something the agent left running. Measured
    with a Done move after `/bg`: the background session's SessionEnd ran and its process was gone.
-3. **For a Command Terminal** (`crates/main/ipc/lifecycle/src/command_terminals/command_terminal_background_session.rs`), which has
+3. **For a Command Terminal** (`crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_background_session.rs`), which has
    no session record, and whose events file is deleted with its session directory.
    `background_session_of` reads the agent's own transcripts instead, with no CLI, and names the
    background session from either side of the move. Claude's names the session the

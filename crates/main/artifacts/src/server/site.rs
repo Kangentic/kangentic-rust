@@ -30,7 +30,7 @@ use crate::error::{Result, failed};
 use crate::files::{ArtifactFileHash, ArtifactReadHandle, is_inside_root};
 use crate::js::in_object_order;
 use crate::outside::Machine;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// A file above this is sent in pieces, and is not held in memory.
 pub const STREAM_THRESHOLD_BYTES: u64 = 4 * 1024 * 1024;

@@ -44,7 +44,7 @@ use crate::ipc::session_messages::{resumes, task_sessions};
 use crate::pty::live::LiveAgents;
 use crate::shared::{OnTheDesk, Shared};
 use crate::transition_engine::parts::Sides;
-use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_pty_session_access::sessions::SessionsAfar;
 
 /// How many events a wait may be behind. One that is further behind looks at the session itself.
 const CHANGES_KEPT: usize = 1024;

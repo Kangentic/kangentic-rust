@@ -10,7 +10,7 @@ use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
 use crate::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideDelivery};
 use crate::artifacts::design_roles::DesignSendRefusal;
 use crate::artifacts::outside::{BriefAbout, DesignDeliveries};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 /// Whom a message is for, and what it says.
 #[derive(Debug, Clone, PartialEq, Eq)]

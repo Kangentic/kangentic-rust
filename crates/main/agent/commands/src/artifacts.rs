@@ -10,7 +10,7 @@ mod picture;
 mod read;
 mod save;
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::design_roles::artifact_routing_line;
 use kangentic_artifacts::artifacts::view_state::save_artifacts_open;
 use kangentic_artifacts::files::source_files::{read_host_source, read_local_source};

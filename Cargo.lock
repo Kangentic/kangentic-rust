@@ -4239,44 +4239,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kangentic-agent-absent"
-version = "0.74.0"
-dependencies = [
- "async-trait",
- "futures-util",
- "indexmap",
- "kangentic-activity-tracking",
- "kangentic-agent-commands",
- "kangentic-agent-common",
- "kangentic-agent-core",
- "kangentic-agent-launch",
- "kangentic-analytics",
- "kangentic-app-access",
- "kangentic-artifacts",
- "kangentic-automations",
- "kangentic-boards-shared",
- "kangentic-config",
- "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
- "kangentic-ipc-session-handlers",
- "kangentic-ipc-task-handlers",
- "kangentic-library-features",
- "kangentic-monitor",
- "kangentic-pr",
- "kangentic-pty-lifecycle",
- "kangentic-pty-output",
- "kangentic-pty-sessions",
- "kangentic-retrieval-index",
- "kangentic-shared-types",
- "kangentic-transition-engine",
- "kangentic-transition-engine-session-startup",
- "kangentic-workflows",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
 name = "kangentic-agent-adapters-shared"
 version = "0.74.0"
 dependencies = [
@@ -4371,7 +4333,7 @@ dependencies = [
  "kangentic-boards-shared",
  "kangentic-error-reporting",
  "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-library-features",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
@@ -4478,7 +4440,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-config",
@@ -4598,7 +4560,7 @@ dependencies = [
  "kangentic-agent-qwen-code",
  "kangentic-agent-warp",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-shared",
@@ -4614,7 +4576,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
- "kangentic-ipc-lifecycle",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-mcp-server",
  "kangentic-mobile-bridge-relay",
  "kangentic-port-fixtures",
@@ -4836,7 +4798,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-browser-cdp",
@@ -4869,6 +4831,44 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "kangentic-agent-no-agents"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "kangentic-activity-tracking",
+ "kangentic-agent-commands",
+ "kangentic-agent-common",
+ "kangentic-agent-core",
+ "kangentic-agent-launch",
+ "kangentic-analytics",
+ "kangentic-app-traits",
+ "kangentic-artifacts",
+ "kangentic-automations",
+ "kangentic-boards-shared",
+ "kangentic-config",
+ "kangentic-ipc-handlers",
+ "kangentic-ipc-session-handlers",
+ "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
+ "kangentic-library-features",
+ "kangentic-monitor",
+ "kangentic-pr",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-output",
+ "kangentic-pty-sessions",
+ "kangentic-retrieval-index",
+ "kangentic-shared-types",
+ "kangentic-transition-engine",
+ "kangentic-transition-engine-session-startup",
+ "kangentic-workflows",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]
@@ -4921,7 +4921,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kangentic-agent-preview"
+name = "kangentic-agent-preview-limits"
 version = "0.74.0"
 dependencies = [
  "kangentic-agent-claude",
@@ -5116,23 +5116,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kangentic-app-access"
-version = "0.74.0"
-dependencies = [
- "async-trait",
- "kangentic-analytics",
- "kangentic-database",
- "kangentic-db-repositories",
- "kangentic-error-reporting",
- "kangentic-library-features",
- "kangentic-mobile-bridge-relay",
- "kangentic-shared-types",
- "rusqlite",
- "serde_json",
- "thiserror 2.0.24",
-]
-
-[[package]]
 name = "kangentic-app-link"
 version = "0.74.0"
 dependencies = [
@@ -5148,6 +5131,23 @@ dependencies = [
  "serde",
  "serde_json",
  "web-sys",
+]
+
+[[package]]
+name = "kangentic-app-traits"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "kangentic-analytics",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-error-reporting",
+ "kangentic-library-features",
+ "kangentic-mobile-bridge-relay",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde_json",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -5223,7 +5223,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-browser-cdp",
  "kangentic-browser-sessions",
  "kangentic-database",
@@ -5673,7 +5673,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kangentic-browser-shown-panes"
+name = "kangentic-browser-window-panes"
 version = "0.74.0"
 dependencies = [
  "base64 0.23.1",
@@ -5692,8 +5692,8 @@ dependencies = [
  "kangentic-chromium-pane",
  "kangentic-core-link",
  "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-session-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-library-features",
  "kangentic-pop-out",
  "kangentic-program",
@@ -5818,7 +5818,6 @@ dependencies = [
  "kangentic-accounts",
  "kangentic-activity-engine",
  "kangentic-activity-tracking",
- "kangentic-agent-absent",
  "kangentic-agent-aider",
  "kangentic-agent-antigravity",
  "kangentic-agent-bridge",
@@ -5833,13 +5832,14 @@ dependencies = [
  "kangentic-agent-gemini",
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
+ "kangentic-agent-no-agents",
  "kangentic-agent-ollama",
  "kangentic-agent-opencode",
- "kangentic-agent-preview",
+ "kangentic-agent-preview-limits",
  "kangentic-agent-warp",
  "kangentic-analytics",
- "kangentic-app-access",
  "kangentic-app-link",
+ "kangentic-app-traits",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-asana",
@@ -5857,7 +5857,7 @@ dependencies = [
  "kangentic-browser-pane",
  "kangentic-browser-pane-link",
  "kangentic-browser-sessions",
- "kangentic-browser-shown-panes",
+ "kangentic-browser-window-panes",
  "kangentic-config",
  "kangentic-core-link",
  "kangentic-crash-reports",
@@ -5874,9 +5874,9 @@ dependencies = [
  "kangentic-git-worktrees",
  "kangentic-i18n",
  "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-session-handlers",
  "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-library-features",
  "kangentic-mobile-bridge",
  "kangentic-mobile-bridge-relay",
@@ -5888,9 +5888,9 @@ dependencies = [
  "kangentic-protocol",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
- "kangentic-pty-live",
  "kangentic-pty-output",
  "kangentic-pty-screen-grid",
+ "kangentic-pty-session-access",
  "kangentic-pty-sessions",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
@@ -6084,7 +6084,7 @@ dependencies = [
  "kangentic-agent-claude",
  "kangentic-agent-common",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-artifacts",
  "kangentic-browser-cdp",
  "kangentic-browser-sessions",
@@ -6430,7 +6430,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-asana",
@@ -6453,9 +6453,9 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-session-handlers",
  "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
@@ -6477,61 +6477,6 @@ dependencies = [
  "kangentic-transition-engine",
  "kangentic-usage-stats",
  "kangentic-window-api",
- "kangentic-workflows",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "kangentic-ipc-lifecycle"
-version = "0.74.0"
-dependencies = [
- "async-trait",
- "futures-util",
- "indexmap",
- "jiff",
- "kangentic-accounts",
- "kangentic-activity-tracking",
- "kangentic-agent-codex",
- "kangentic-agent-commands",
- "kangentic-agent-common",
- "kangentic-agent-launch",
- "kangentic-agent-mcp-http",
- "kangentic-analytics",
- "kangentic-app-access",
- "kangentic-artifacts",
- "kangentic-automations",
- "kangentic-browser-sessions",
- "kangentic-config",
- "kangentic-database",
- "kangentic-db-repositories",
- "kangentic-diagnostics",
- "kangentic-error-reporting",
- "kangentic-git-core",
- "kangentic-git-worktrees",
- "kangentic-i18n",
- "kangentic-pop-out",
- "kangentic-port-fixtures",
- "kangentic-pr",
- "kangentic-protocol",
- "kangentic-pty-lifecycle",
- "kangentic-pty-output",
- "kangentic-remote-hosts",
- "kangentic-remote-link",
- "kangentic-retrieval-index",
- "kangentic-shared-content",
- "kangentic-shared-domain",
- "kangentic-shared-types",
- "kangentic-transition-engine",
- "kangentic-transition-engine-session-startup",
- "kangentic-usage-stats",
  "kangentic-workflows",
  "regex",
  "rusqlite",
@@ -6569,8 +6514,8 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-notifications",
  "kangentic-pop-out",
  "kangentic-port-fixtures",
@@ -6617,7 +6562,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-azure-devops",
@@ -6635,7 +6580,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
- "kangentic-ipc-lifecycle",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-mobile-bridge-relay",
  "kangentic-monitor",
  "kangentic-pop-out",
@@ -6655,6 +6600,61 @@ dependencies = [
  "kangentic-usage-stats",
  "kangentic-workflows",
  "libc",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "kangentic-ipc-task-lifecycle"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-accounts",
+ "kangentic-activity-tracking",
+ "kangentic-agent-codex",
+ "kangentic-agent-commands",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-agent-mcp-http",
+ "kangentic-analytics",
+ "kangentic-app-traits",
+ "kangentic-artifacts",
+ "kangentic-automations",
+ "kangentic-browser-sessions",
+ "kangentic-config",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-diagnostics",
+ "kangentic-error-reporting",
+ "kangentic-git-core",
+ "kangentic-git-worktrees",
+ "kangentic-i18n",
+ "kangentic-pop-out",
+ "kangentic-port-fixtures",
+ "kangentic-pr",
+ "kangentic-protocol",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-output",
+ "kangentic-remote-hosts",
+ "kangentic-remote-link",
+ "kangentic-retrieval-index",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-transition-engine",
+ "kangentic-transition-engine-session-startup",
+ "kangentic-usage-stats",
+ "kangentic-workflows",
  "regex",
  "rusqlite",
  "serde",
@@ -6853,9 +6853,9 @@ dependencies = [
  "kangentic-git-worktrees",
  "kangentic-i18n",
  "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-session-handlers",
  "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-mobile-bridge-relay",
  "kangentic-port-fixtures",
  "kangentic-pr",
@@ -7035,7 +7035,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-app-access",
+ "kangentic-app-traits",
  "kangentic-automations",
  "kangentic-boards-azure-devops",
  "kangentic-boards-bitbucket",
@@ -7216,49 +7216,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kangentic-pty-live"
-version = "0.74.0"
-dependencies = [
- "async-trait",
- "futures-util",
- "kangentic-activity-tracking",
- "kangentic-agent-bridge",
- "kangentic-agent-claude",
- "kangentic-agent-common",
- "kangentic-agent-core",
- "kangentic-agent-launch",
- "kangentic-analytics",
- "kangentic-app-access",
- "kangentic-automations",
- "kangentic-boards-import-script",
- "kangentic-boards-shared",
- "kangentic-config",
- "kangentic-database",
- "kangentic-error-reporting",
- "kangentic-git-core",
- "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
- "kangentic-ipc-session-handlers",
- "kangentic-ipc-task-handlers",
- "kangentic-library-features",
- "kangentic-monitor",
- "kangentic-pr",
- "kangentic-pty-host",
- "kangentic-pty-lifecycle",
- "kangentic-pty-output",
- "kangentic-pty-sessions",
- "kangentic-retrieval-index",
- "kangentic-shared-types",
- "kangentic-transition-engine",
- "kangentic-transition-engine-session-startup",
- "kangentic-workflows",
- "serde_json",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
 name = "kangentic-pty-output"
 version = "0.74.0"
 dependencies = [
@@ -7286,6 +7243,49 @@ dependencies = [
  "kangentic-pty-output",
  "kangentic-terminal-view",
  "serde_json",
+]
+
+[[package]]
+name = "kangentic-pty-session-access"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "kangentic-activity-tracking",
+ "kangentic-agent-bridge",
+ "kangentic-agent-claude",
+ "kangentic-agent-common",
+ "kangentic-agent-core",
+ "kangentic-agent-launch",
+ "kangentic-analytics",
+ "kangentic-app-traits",
+ "kangentic-automations",
+ "kangentic-boards-import-script",
+ "kangentic-boards-shared",
+ "kangentic-config",
+ "kangentic-database",
+ "kangentic-error-reporting",
+ "kangentic-git-core",
+ "kangentic-ipc-handlers",
+ "kangentic-ipc-session-handlers",
+ "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
+ "kangentic-library-features",
+ "kangentic-monitor",
+ "kangentic-pr",
+ "kangentic-pty-host",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-output",
+ "kangentic-pty-sessions",
+ "kangentic-retrieval-index",
+ "kangentic-shared-types",
+ "kangentic-transition-engine",
+ "kangentic-transition-engine-session-startup",
+ "kangentic-workflows",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]
@@ -7436,13 +7436,13 @@ dependencies = [
  "kangentic-artifacts",
  "kangentic-error-reporting",
  "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-session-handlers",
  "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-library-features",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
- "kangentic-pty-live",
+ "kangentic-pty-session-access",
  "kangentic-pty-sessions",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
@@ -7791,8 +7791,8 @@ dependencies = [
  "kangentic-git-worktrees",
  "kangentic-i18n",
  "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-task-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-mcp-server",
  "kangentic-pop-out",
  "kangentic-port-fixtures",
@@ -9020,8 +9020,8 @@ dependencies = [
  "kangentic-core-link",
  "kangentic-diagnostics",
  "kangentic-ipc-handlers",
- "kangentic-ipc-lifecycle",
  "kangentic-ipc-session-handlers",
+ "kangentic-ipc-task-lifecycle",
  "kangentic-library-features",
  "kangentic-pop-out",
  "kangentic-program",

@@ -8,8 +8,8 @@ import { popOutWindowManager } from '../../../../../src/main/pop-out/pop-out-win
 import { noteQuitBy, resetQuitBy } from '../../../../../src/main/quit-cause';
 import { startHardShutdownFailsafe, syncShutdownCleanup } from '../../../../../src/main/shutdown';
 import type { Session } from '../../../../../src/shared/types';
-import { session } from '../../../ipc/lifecycle/fixtures/record/small';
-import { openDatabases } from '../../../ipc/lifecycle/fixtures/record/world';
+import { session } from '../../../ipc/task-lifecycle/fixtures/record/small';
+import { openDatabases } from '../../../ipc/task-lifecycle/fixtures/record/world';
 import { id as rowId, session as sessionRow, task as taskRow } from '../../../db/repositories/fixtures/record/harness';
 import { replaceFunctions } from './electron';
 

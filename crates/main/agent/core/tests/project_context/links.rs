@@ -7,7 +7,7 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::{PullRequestLookup, PullRequests};
 use kangentic_agent_core::project_context::{ContextApp, ProjectContext, PullRequestLinks};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_pr::linking::PrLinkRequest;
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_shared_types::{PRLinkStatus, PrLinkResult, Task};

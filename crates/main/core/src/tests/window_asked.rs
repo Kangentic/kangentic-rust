@@ -12,14 +12,14 @@ use image::{DynamicImage, ImageFormat};
 use jiff::Timestamp;
 use kangentic_ipc_handlers::register_all::ipc_context::AppWindow as _;
 use kangentic_ipc_handlers::tasks::task_detail_ownership::DetailPages as _;
-use kangentic_ipc_lifecycle::files::clipboard_image::{
-    Clipboard as _, read_clipboard_image, write_clipboard_image,
-};
 use kangentic_ipc_session_handlers::system::notifications::{
     DesktopNotice, DesktopNotices as _, NoticeEvent,
 };
 use kangentic_ipc_session_handlers::system::settings::GlobalShortcuts as _;
 use kangentic_ipc_task_handlers::pop_out::Desk as _;
+use kangentic_ipc_task_lifecycle::files::clipboard_image::{
+    Clipboard as _, read_clipboard_image, write_clipboard_image,
+};
 use kangentic_pop_out::{OpenOptions, WindowSystem as _};
 use kangentic_program::displays::rect;
 use kangentic_shared_domain::i18n::{

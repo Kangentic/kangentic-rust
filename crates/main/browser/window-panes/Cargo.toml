@@ -1,5 +1,5 @@
 [package]
-name = "kangentic-browser-shown-panes"
+name = "kangentic-browser-window-panes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -32,8 +32,8 @@ kangentic-browser-pane-link.workspace = true
 kangentic-browser-sessions.workspace = true
 kangentic-chromium-pane.workspace = true
 kangentic-ipc-handlers.workspace = true
-kangentic-ipc-lifecycle.workspace = true
 kangentic-ipc-session-handlers.workspace = true
+kangentic-ipc-task-lifecycle.workspace = true
 kangentic-pop-out.workspace = true
 kangentic-program.workspace = true
 kangentic-run-guard.workspace = true

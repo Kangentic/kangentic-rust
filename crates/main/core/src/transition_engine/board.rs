@@ -30,17 +30,17 @@ use kangentic_ipc_handlers::tasks::git_stats_capture::{GitStatsCapture, GitStats
 use kangentic_ipc_handlers::tasks::strategy_propagation::StrategyPropagation;
 use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_ipc_handlers::tasks::task_runtime_override::TaskSettings;
-use kangentic_ipc_lifecycle::agents::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_lifecycle::cleanup::leftover_process_reports::{
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_task_lifecycle::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{
     AccountStops, DoneRemovalRetries, TaskCleanup,
 };
-use kangentic_ipc_lifecycle::cleanup::task_delete::TaskDeletion;
-use kangentic_ipc_lifecycle::files::open_path::PathOpener;
-use kangentic_ipc_lifecycle::tasks::task_windows::TaskWindows;
-use kangentic_ipc_lifecycle::worktrees::task_git::TaskGit;
+use kangentic_ipc_task_lifecycle::cleanup::task_delete::TaskDeletion;
+use kangentic_ipc_task_lifecycle::files::open_path::PathOpener;
+use kangentic_ipc_task_lifecycle::tasks::task_windows::TaskWindows;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::TaskGit;
 use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_transition_engine::sessions::session_disk::SessionDisk;
@@ -56,8 +56,8 @@ use crate::desk::Desk;
 use crate::git::GitSide;
 use crate::pty::spawn_helper::spawn_helper;
 use crate::shared::{OnTheDesk, Shared};
-use kangentic_browser_shown_panes::outside::DraftsOfPanes;
-use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_browser_window_panes::outside::DraftsOfPanes;
+use kangentic_pty_session_access::sessions::SessionsAfar;
 
 /// The board and what a task leaves behind, made once for the whole app.
 pub struct BoardSide {

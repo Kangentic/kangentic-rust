@@ -27,10 +27,10 @@ use kangentic_git_core::error::{GitError, PlainError};
 use kangentic_git_core::process::git_command_error::GitCommandError;
 use kangentic_git_core::process::git_detector::GitInfo;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_lifecycle::files::clipboard_image::{
+use kangentic_ipc_task_lifecycle::files::clipboard_image::{
     Clipboard, ClipboardEntry, PastedImages, Picture,
 };
-use kangentic_ipc_lifecycle::files::open_path::{PathOpener, SystemShell};
+use kangentic_ipc_task_lifecycle::files::open_path::{PathOpener, SystemShell};
 use kangentic_notifications::custom_sound::CustomSounds;
 use kangentic_pop_out::MessageTarget;
 use kangentic_shared_domain::config::deep_merge_config;

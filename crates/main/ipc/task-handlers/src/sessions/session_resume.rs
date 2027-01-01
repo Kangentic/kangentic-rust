@@ -21,9 +21,9 @@ use kangentic_automations::{
 use kangentic_db_repositories::{OwedMessage, SessionRepository, TaskMoveRepository};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::worktree::worktree_errors::worktree_failure_cause;
-use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::OwedDelivery;
-use kangentic_ipc_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::OwedDelivery;
+use kangentic_ipc_task_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::resume_block_reason_for_task;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;

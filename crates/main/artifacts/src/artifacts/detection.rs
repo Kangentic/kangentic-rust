@@ -19,7 +19,7 @@ use serde::Deserialize;
 
 use super::linking::{ArtifactLinks, LinkArtifacts};
 use super::outside::Agents;
-use kangentic_app_access::{PartError, Sessions};
+use kangentic_app_traits::{PartError, Sessions};
 
 /// The links of one publish.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

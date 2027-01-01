@@ -9,7 +9,7 @@ use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_app_access::{PartError as DesignError, PartError, ProjectDatabases, Sessions};
+use kangentic_app_traits::{PartError as DesignError, PartError, ProjectDatabases, Sessions};
 use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::outside::{AgentPaste, AgentTerminals, TaskAgents, ViewWindows};

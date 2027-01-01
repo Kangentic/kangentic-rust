@@ -11,7 +11,7 @@ use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_app_access::{
+use kangentic_app_traits::{
     Announcements, PartError, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_artifacts::artifacts::domain_report::MessageReports;

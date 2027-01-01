@@ -19,13 +19,13 @@ use kangentic_ipc_handlers::notifications::design_agent_hold::DesignAgentHold;
 use kangentic_ipc_handlers::notifications::desktop_notifier::{
     DesktopNotifier, DesktopNotifierParts, NoticeApp,
 };
-use kangentic_ipc_lifecycle::app::{Failure, OpenProject as _};
-use kangentic_ipc_lifecycle::files::clipboard_image::PastedImages;
 use kangentic_ipc_session_handlers::system::clipboard::ClipboardMessages;
 use kangentic_ipc_session_handlers::system::dialogs::DialogMessages;
 use kangentic_ipc_session_handlers::system::notifications::{AppEventSounds, NotificationMessages};
 use kangentic_ipc_session_handlers::system::settings::AppBadge as RefreshedBadge;
 use kangentic_ipc_session_handlers::system::windows::{AppWindow, WindowMessages};
+use kangentic_ipc_task_lifecycle::app::{Failure, OpenProject as _};
+use kangentic_ipc_task_lifecycle::files::clipboard_image::PastedImages;
 use kangentic_notifications::custom_sound::CustomSounds;
 use kangentic_shared_domain::notifications::effective_notification_config;
 use kangentic_shared_types::{NotificationConfig, NotificationInput, Task};

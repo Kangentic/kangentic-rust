@@ -18,7 +18,7 @@ use kangentic_transition_engine::sessions::session_paths::session_output_paths;
 use kangentic_transition_engine::transition_engine::LaunchAgent as _;
 use tokio::sync::oneshot;
 
-use kangentic_pty_live::sessions::LiveSessions;
+use kangentic_pty_session_access::sessions::LiveSessions;
 use kangentic_remote_live::updates::app_is_gone;
 
 pub struct TakesBack {

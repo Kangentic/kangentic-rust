@@ -21,12 +21,6 @@ use kangentic_ipc_handlers::register_all::answers::{ClosedProjects, RecordsInApp
 use kangentic_ipc_handlers::register_all::messages::SessionMessages;
 use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
 use kangentic_ipc_handlers::sessions::sessions_in_app::{AppRunMetrics, AppTaskSessions};
-use kangentic_ipc_lifecycle::agents::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_lifecycle::agents::resume_miss::{LaunchOutputs, ResumeMisses};
-use kangentic_ipc_lifecycle::app::Failure;
-use kangentic_ipc_lifecycle::command_terminals::command_terminal_history::CommandTerminalHistory;
-use kangentic_ipc_lifecycle::files::session_file_delivery::SessionFiles;
-use kangentic_ipc_lifecycle::tasks::task_report::TaskReports;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_ipc_session_handlers::sessions::in_app::{
     AppArtifactNews, AppLaunchAccounts, AppLinkPaths, AppQueue,
@@ -46,6 +40,12 @@ use kangentic_ipc_task_handlers::sessions::session_resume::SessionResumes;
 use kangentic_ipc_task_handlers::sessions::session_resume_on_open::ResumesOnOpen;
 use kangentic_ipc_task_handlers::sessions::session_transcript_path::TranscriptPaths;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
+use kangentic_ipc_task_lifecycle::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_task_lifecycle::agents::resume_miss::{LaunchOutputs, ResumeMisses};
+use kangentic_ipc_task_lifecycle::app::Failure;
+use kangentic_ipc_task_lifecycle::command_terminals::command_terminal_history::CommandTerminalHistory;
+use kangentic_ipc_task_lifecycle::files::session_file_delivery::SessionFiles;
+use kangentic_ipc_task_lifecycle::tasks::task_report::TaskReports;
 use kangentic_pty_lifecycle::wsl::SystemWslTags;
 use kangentic_pty_sessions::events::Subscription;
 use kangentic_pty_sessions::manager::SessionManager;

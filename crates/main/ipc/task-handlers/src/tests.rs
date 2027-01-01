@@ -45,7 +45,7 @@ mod sendable;
 mod sessions;
 mod stale_worktrees;
 #[expect(dead_code, reason = "the tests of the starts use more of it")]
-#[path = "../../lifecycle/src/tests/start_world.rs"]
+#[path = "../../task-lifecycle/src/tests/start_world.rs"]
 mod start_world;
 mod target_actions;
 mod task_move;
@@ -54,7 +54,7 @@ mod windows;
 #[path = "../../../agent/commands/src/tests/workflow_app.rs"]
 mod workflow_app;
 #[expect(dead_code, reason = "app-services uses more of it")]
-#[path = "../../lifecycle/src/tests/world.rs"]
+#[path = "../../task-lifecycle/src/tests/world.rs"]
 mod world;
 
 use kangentic_port_fixtures::Case;

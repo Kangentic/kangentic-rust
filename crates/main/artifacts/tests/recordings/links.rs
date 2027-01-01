@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::originals::brought::{

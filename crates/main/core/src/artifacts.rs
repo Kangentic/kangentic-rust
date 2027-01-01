@@ -18,7 +18,7 @@ use kangentic_agent_commands::app::{ArtifactTools, ViewerPictures};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::actions::ArtifactActions;
 use kangentic_artifacts::artifacts::design_agent::send::DesignAgentGateway;
 use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
@@ -60,13 +60,13 @@ use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMe
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::worktrees::{DirectoryMoves, Worktrees};
 use kangentic_ipc_handlers::register_all::messages::caught;
-use kangentic_ipc_lifecycle::files::clipboard_image::PastedImages;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_ipc_task_handlers::app::{PageEvent, RaisedWindow};
 use kangentic_ipc_task_handlers::local_artifacts::{
     AppArtifacts, ArtifactParts, ArtifactWindows, LocalArtifactMessages, SenderPages, TaskDesigner,
 };
 use kangentic_ipc_task_handlers::projects::directory_move::FolderRenames;
+use kangentic_ipc_task_lifecycle::files::clipboard_image::PastedImages;
 use kangentic_mobile_bridge_relay::uploads::sweep::SweepOutside;
 use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_pty_sessions::registry::is_synthetic_session_event;
@@ -83,7 +83,7 @@ use super::reports;
 use super::shared::{MainPage, OnTheDesk, Shared};
 use super::transition_engine::board::BoardSide;
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
-use kangentic_agent_absent::no_design_agent::NoDesignAgent;
+use kangentic_agent_no_agents::no_design_agent::NoDesignAgent;
 use kangentic_window::desktop::PageNumbers;
 use kangentic_window::link::WindowLink;
 use kangentic_window::pushes::Pushes;

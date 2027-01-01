@@ -6,9 +6,9 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_automations::turn_end::TurnEndPasses;
-use kangentic_ipc_lifecycle::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns};
-use kangentic_ipc_lifecycle::app::TaskLocks;
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns};
+use kangentic_ipc_task_lifecycle::app::TaskLocks;
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{OrUnknown, SessionStatus, SuspendedBy, SwimlaneRole};
 use kangentic_transition_engine::messages::terminal_submit_scheduler::TerminalSubmitScheduler;

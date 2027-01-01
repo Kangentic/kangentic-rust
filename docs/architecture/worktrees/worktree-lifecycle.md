@@ -15,16 +15,16 @@ sources:
   - resource: crates/shared/domain/src/git.rs
   - resource: crates/shared/domain/src/git/worktree_refusals.rs
   - resource: crates/main/ipc/session-handlers/src/task_branch.rs
-  - resource: crates/main/ipc/lifecycle/src/worktrees/task_git.rs
+  - resource: crates/main/ipc/task-lifecycle/src/worktrees/task_git.rs
   - resource: crates/main/transition-engine/session-startup/src/missing_worktree.rs
   - resource: crates/main/transition-engine/engine/src/cleanup/resource_cleanup.rs
   - resource: crates/main/transition-engine/engine/src/cleanup/orphan_worktree_facts.rs
   - resource: crates/main/git/worktrees/src/create/worktree_task_mark.rs
   - resource: crates/main/agent/common/src/shared/git_file_pointer.rs
-  - resource: crates/main/ipc/lifecycle/src/cleanup/session_folders.rs
+  - resource: crates/main/ipc/task-lifecycle/src/cleanup/session_folders.rs
   - resource: crates/main/git/worktrees/src/removal/removed_worktrees.rs
   - resource: crates/main/git/worktrees/src/removal/remove_folder_within_budget.rs
-  - resource: crates/main/ipc/lifecycle/src/projects/project_folder_removal.rs
+  - resource: crates/main/ipc/task-lifecycle/src/projects/project_folder_removal.rs
   - resource: crates/main/git/worktrees/src/removal/project_ownership.rs
   - resource: crates/main/git/worktrees/src/removal/project_ownership/set_aside.rs
   - resource: crates/main/mobile-bridge/relay/src/uploads/sweep.rs
@@ -227,7 +227,7 @@ A worktree created before the per-worktree write still reads the shared value.
 
 ## When a worktree is NOT created
 
-The task's worktree step (`ensure_worktree` in `crates/main/ipc/lifecycle/src/worktrees/task_git/worktree.rs`) creates nothing in these cases, leaving
+The task's worktree step (`ensure_worktree` in `crates/main/ipc/task-lifecycle/src/worktrees/task_git/worktree.rs`) creates nothing in these cases, leaving
 `task.worktree_path` null so the agent's `cwd` falls back to the project path and the task runs
 unisolated in the main checkout. Every case is named: `WorktreeManager::ensure_worktree` answers
 with a skip (`WorktreeSkip`) instead of a bare null, and the caller persists the
@@ -328,7 +328,7 @@ that error goes depends on the entry point:
   re-throw it, so the user sees a toast reading `Worktree setup failed: <message>`.
 - **Task create, unarchive, backlog promote, and MCP auto-spawn** catch it and skip worktree
   creation, keeping the task. They also emit `task:spawnBlocked`, so the failure reaches the user
-  as a toast rather than only a console line (`crates/main/ipc/lifecycle/src/agents/spawn_failure.rs`,
+  as a toast rather than only a console line (`crates/main/ipc/task-lifecycle/src/agents/spawn_failure.rs`,
   which covers the worktree and checkout steps plus the `agent` step - the spawn itself, whose
   most common failure is an agent CLI that is not installed or not on PATH).
 - **The phone's `start-session` verb** reports the same way. Its answer went back to the phone
@@ -656,13 +656,13 @@ With no valid marker (every project before this shipped, a copied folder, a move
 
 - **Hook removal** -- Removes all Kangentic hooks from `.claude/settings.local.json`. Backs up the file before modification, restores on error. Removes empty settings files and `.claude/` directories if they only contained our hooks.
 - **The project cleanup** (`projects/delete.rs` of the task handlers) -- Kills all PTYs, closes each task's pop-out windows and offscreen browser lane (`task_windows.rs`, all of the project's when the task list cannot be read), reaps their leftover processes (`reap_task_leftovers`), detaches worktrees, strips hooks, removes the DB files, removes Kangentic's block from `.git/info/exclude` (never the tracked `.gitignore`), and removes `kangentic.json` only when git does not track it. It returns the last step, removing `.kangentic/`, which the caller runs once the project's row is gone. A project that is itself a worktree has no such step.
-- **The folder removal** (`crates/main/ipc/lifecycle/src/projects/project_folder_removal.rs`) is that step. It deletes the worktrees a Done move set aside (`delete_removed_worktrees_now`, without the init-script gate), clears each worktree's links, then removes `.kangentic/` with the walker that never enters a link (`remove_folder_within_budget`). A folder another program holds is retried for 30 seconds without blocking the core (DESKTOP-86). `project:delete` answers with a folder that stayed, and the page, which took the row away at once, names it in a toast. The folder also stays when a link may still be live under it: a worktree's link would not come out, the worktree folders could not be listed, or a set-aside copy still holds a link. Adding a project at the same path, or relocating one there, ends the retries first (`settle`), or they would delete the new project's files. A quit does not wait, so a folder still held then stays with no word.
+- **The folder removal** (`crates/main/ipc/task-lifecycle/src/projects/project_folder_removal.rs`) is that step. It deletes the worktrees a Done move set aside (`delete_removed_worktrees_now`, without the init-script gate), clears each worktree's links, then removes `.kangentic/` with the walker that never enters a link (`remove_folder_within_budget`). A folder another program holds is retried for 30 seconds without blocking the core (DESKTOP-86). `project:delete` answers with a folder that stayed, and the page, which took the row away at once, names it in a toast. The folder also stays when a link may still be live under it: a worktree's link would not come out, the worktree folders could not be listed, or a set-aside copy still holds a link. Adding a project at the same path, or relocating one there, ends the retries first (`settle`), or they would delete the new project's files. A quit does not wait, so a folder still held then stays with no word.
 - **The workflow detach** runs first in the project cleanup, before any PTY is killed and whether or not the folder still exists. It takes the project's tasks out of every workflow, drops links in other homes that name them, and releases the tasks on other boards of a workflow the project was home to. A running or paused workflow homed elsewhere that is left with no task is deleted, but only when every board could be read. The cleanup ends the project's workflow agents on both paths, before the project's database closes.
 
 ### On Task Delete
 
 - **`cleanup_task_resources`** - Ends the sessions and closes the task's pop-out windows and offscreen browser lane and ends the agent's control of its Browser (`task_windows.rs`, inside `cleanup_task_session`, which also drops the passkey guard's mark) before the reap. Kills PTY, removes the session directories of every session the task ever had (`remove_session_folders`), deletes session DB records, waits for the churn capture the agent's exit fired into the worktree (`wait_for_churn_read`, at most 15 s, as the Done removal does; the MCP delete waits the same way), removes worktree (after `prepare_worktree_for_removal` waits out any creation holding the path, then serialized in the git queue), prunes stale worktree metadata, optionally deletes branch. A link that will not come out refuses this removal too, as at a Done move, and the folder stays.
-- **`remove_session_folders()`** (`crates/main/ipc/lifecycle/src/cleanup/session_folders.rs`) - Runs on every path that deletes a task's session records, with the ids read before the records go: `cleanup_task_session`, the MCP delete and a move to another project (after the exit and the reap), and the cold-open To Do pass (once that task's lock is released; inside it the pass waits for the session's exit before it removes the worktree). A live session's directory is spared. Nothing names the directories once the records are gone, and `prune_orphaned_folders()` refuses to clear many of them (Sentry DESKTOP-50).
+- **`remove_session_folders()`** (`crates/main/ipc/task-lifecycle/src/cleanup/session_folders.rs`) - Runs on every path that deletes a task's session records, with the ids read before the records go: `cleanup_task_session`, the MCP delete and a move to another project (after the exit and the reap), and the cold-open To Do pass (once that task's lock is released; inside it the pass waits for the session's exit before it removes the worktree). A live session's directory is spared. Nothing names the directories once the records are gone, and `prune_orphaned_folders()` refuses to clear many of them (Sentry DESKTOP-50).
 
 ## Safety
 

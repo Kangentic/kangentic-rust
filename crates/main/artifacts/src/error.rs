@@ -7,7 +7,7 @@ use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_remote_hosts::error::{ErrorKind, HostError};
 use kangentic_remote_link::error::RemoteError;
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 pub type Result<T, E = PartError> = std::result::Result<T, E>;
 

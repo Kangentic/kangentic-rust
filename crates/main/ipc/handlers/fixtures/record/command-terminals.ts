@@ -1,6 +1,6 @@
 // Command Terminals: how one starts, resumes, moves to another account and comes back after a restart.
 import type { Session, StoredCliTarget } from '../../../../../../src/shared/types';
-import { session } from '../../../lifecycle/fixtures/record/small';
+import { session } from '../../../task-lifecycle/fixtures/record/small';
 import { scenarios, type Call } from '../../../../automations/fixtures/record/steps';
 import { row } from '../../../../db/repositories/fixtures/record/harness';
 import { app, type AgentFacts, type TerminalWorld } from './terminal-app';

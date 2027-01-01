@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::outside::DesignAdapter;
-use kangentic_app_access::{PartError, ProjectDatabases};
+use kangentic_app_traits::{PartError, ProjectDatabases};
 
 /// The `source` of every report about a Design agent. Its files share one reporter, which sends a failure
 /// once for each stage.

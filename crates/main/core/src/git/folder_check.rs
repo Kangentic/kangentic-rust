@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_config::config::AppPaths;
-use kangentic_ipc_lifecycle::app::OpenProject as _;
+use kangentic_ipc_task_lifecycle::app::OpenProject as _;
 use kangentic_run_guard::RunRefused;
 use serde_json::Value;
 use tokio::runtime::Handle;

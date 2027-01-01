@@ -13,7 +13,7 @@ use kangentic_agent_launch::board_prompts::{
 use kangentic_agent_launch::running_work::{
     ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals,
 };
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;

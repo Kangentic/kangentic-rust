@@ -1,6 +1,6 @@
 //! `promoted-pull-request.ts`: a backlog item that is a pull request keeps its link when it becomes a task.
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_domain::js;

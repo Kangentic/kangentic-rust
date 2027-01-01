@@ -12,13 +12,13 @@ use kangentic_agent_launch::prompt::{
 };
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{OnboardingMilestone, UsageAnalytics, UsageEvents};
-use kangentic_app_access::ProjectDatabases;
+use kangentic_app_traits::ProjectDatabases;
 use kangentic_artifacts::artifacts::view_state::close_artifacts_view;
 use kangentic_artifacts::outside::ProjectArtifactIndex;
 use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_design_serve::DesignServes;
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::DesignAgentEnds;
-use kangentic_ipc_lifecycle::tasks::task_windows::TaskWindows;
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::DesignAgentEnds;
+use kangentic_ipc_task_lifecycle::tasks::task_windows::TaskWindows;
 use kangentic_pr::linking::PrLinks;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::HostError;

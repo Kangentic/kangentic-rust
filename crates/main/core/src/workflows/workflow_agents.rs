@@ -1,5 +1,5 @@
 //! What a workflow asks of the agents of its tasks, and of the one that plans it. Only with [`LiveAgents`].
-//! Elsewhere `kangentic-agent-absent` answers.
+//! Elsewhere `kangentic-agent-no-agents` answers.
 //!
 //! The rules are in `kangentic-workflows`. Here each of its questions goes to the part of the app that knows.
 
@@ -25,16 +25,18 @@ use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
 use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
 use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_ipc_lifecycle::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns, StartServices};
-use kangentic_ipc_lifecycle::agents::spawn_failure::spawn_failure_of;
-use kangentic_ipc_lifecycle::app::ToolServer as _;
-use kangentic_ipc_lifecycle::worktrees::task_git::notices::SpawnNotices;
 use kangentic_ipc_task_handlers::sessions::own_call_turn_wait::{OwnCalls, OwnTurns};
 use kangentic_ipc_task_handlers::sessions::session_pause::{
     PauseOptions, SessionPauses, StillEligible,
 };
 use kangentic_ipc_task_handlers::sessions::session_resume::{ResumeOptions, SessionResumes};
 use kangentic_ipc_task_handlers::task_move::{TaskMover, workflow_error_of};
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::{
+    AutoSpawnOptions, AutoSpawns, StartServices,
+};
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::spawn_failure_of;
+use kangentic_ipc_task_lifecycle::app::ToolServer as _;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::notices::SpawnNotices;
 use kangentic_pty_lifecycle::spawn::typed_launch_input::TypedLaunchSource;
 use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_retrieval_index::remote_targets::collect_remote_targets;
@@ -75,8 +77,8 @@ use crate::pty::live::LiveAgents;
 use crate::shared::Shared;
 use crate::transition_engine::board::BoardSide;
 use crate::transition_engine::moves::own_turns;
-use kangentic_agent_absent::no_agents::NO_SESSION;
-use kangentic_pty_live::typing::Later;
+use kangentic_agent_no_agents::no_agents::NO_SESSION;
+use kangentic_pty_session_access::typing::Later;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 
@@ -848,8 +850,8 @@ pub mod tests {
     use futures_util::FutureExt as _;
     use kangentic_agent_common::agent::cli::cli_target::{CliPlace, SshCliPlace};
     use kangentic_automations::turn_end::turn_app::InjectionVerifiers;
-    use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
-    use kangentic_ipc_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
+    use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
+    use kangentic_ipc_task_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
     use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
     use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
     use kangentic_shared_types::PermissionMode;

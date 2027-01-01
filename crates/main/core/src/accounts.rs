@@ -27,7 +27,7 @@ use kangentic_ipc_handlers::accounts::{
     SavedAccounts, ThisComputer,
 };
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
-use kangentic_ipc_lifecycle::app::{Failure, SessionPathContext, Sessions};
+use kangentic_ipc_task_lifecycle::app::{Failure, SessionPathContext, Sessions};
 use kangentic_pty_host::scheduling_gap::HostSchedulingGap;
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::AccountHome;
@@ -48,7 +48,7 @@ use super::reports;
 use super::shared::{OnTheDesk, Shared};
 use super::transition_engine::board::NoPushLog;
 use super::transition_engine::parts::Sides;
-use kangentic_agent_absent::no_agents::NO_SESSION;
+use kangentic_agent_no_agents::no_agents::NO_SESSION;
 
 /// The rights of a file that only its owner may read.
 const OWNER_ONLY: u32 = 0o600;

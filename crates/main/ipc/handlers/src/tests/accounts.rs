@@ -23,7 +23,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_pty::PtyEvent;
 use kangentic_automations::turn_end::{RecapKind, RecapTurns};
-use kangentic_ipc_lifecycle::app::TaskLocks;
+use kangentic_ipc_task_lifecycle::app::TaskLocks;
 use kangentic_port_fixtures::Case;
 use kangentic_pty_sessions::events::{Events, ManagerEvent, TurnEnded};
 use kangentic_pty_sessions::manager::AccountHome;

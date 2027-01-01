@@ -10,7 +10,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::source_files::{
     LIST_SOURCE_SCRIPT, read_host_source, read_local_source,

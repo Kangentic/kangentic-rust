@@ -16,7 +16,7 @@ use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_e
 use kangentic_shared_types::{EventType, SessionEvent};
 
 use crate::lock;
-use kangentic_app_access::{PartError, ProjectDatabases, Sessions, Settings};
+use kangentic_app_traits::{PartError, ProjectDatabases, Sessions, Settings};
 use kangentic_shared_content::artifacts::design_guide_block::guide_in_text;
 
 const MAX_REMEMBERED: usize = 200;

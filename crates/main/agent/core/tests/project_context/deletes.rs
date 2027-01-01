@@ -44,22 +44,22 @@ use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
-use kangentic_ipc_lifecycle::app::{
+use kangentic_ipc_task_lifecycle::app::{
     Agents, AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, ServiceAgent,
     SessionPathContext, Sessions, TaskLock, TaskLocks,
 };
-use kangentic_ipc_lifecycle::cleanup::leftover_process_reports::{
+use kangentic_ipc_task_lifecycle::cleanup::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::{
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::outside::{
     ChurnReads, DesignAgentEnds, DraftRemoval, ReapRequest, TaskSessions, TerminalStops,
 };
-use kangentic_ipc_lifecycle::cleanup::task_cleanup::{
+use kangentic_ipc_task_lifecycle::cleanup::task_cleanup::{
     AccountStops, DoneRemovalRetries, TaskCleanup,
 };
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
-use kangentic_ipc_lifecycle::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
-use kangentic_ipc_lifecycle::worktrees::task_git::outside::{LockRequest, TaskWorktrees};
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_task_lifecycle::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_task_lifecycle::worktrees::task_git::outside::{LockRequest, TaskWorktrees};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
@@ -631,7 +631,7 @@ impl TaskLocks for Far {
     }
 }
 
-impl kangentic_ipc_lifecycle::app::Reports for FarReports {
+impl kangentic_ipc_task_lifecycle::app::Reports for FarReports {
     fn report(
         &self,
         source: &'static str,

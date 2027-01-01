@@ -3,7 +3,7 @@
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::Request;
-use kangentic_ipc_lifecycle::tasks::task_write_announce::SenderPage;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_shared_types::ipc;
 use serde_json::{Map, Value, json};
 

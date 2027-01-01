@@ -282,9 +282,9 @@ mod tests {
 
     use futures_util::FutureExt as _;
     use kangentic_agent_common::shared::abort_utils::AbortError;
-    use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
     use kangentic_ipc_task_handlers::sessions::session_resume::ResumeWithoutStart;
     use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;
+    use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
     use kangentic_shared_types::{LaunchStartPath, Task};
 
     use super::super::parts::{NothingStarted, ResumeRequest, RunningResumes};

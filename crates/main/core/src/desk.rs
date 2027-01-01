@@ -50,7 +50,7 @@ use super::reports;
 use super::shared::{AppProjects, OpenNow};
 use super::startup::app_program::facts;
 use super::workflows::WorkflowsLater;
-use kangentic_browser_shown_panes::without_windows::panes_without_windows;
+use kangentic_browser_window_panes::without_windows::panes_without_windows;
 use kangentic_window::link::{News, WindowLink};
 use kangentic_window::pushes::Pushes;
 

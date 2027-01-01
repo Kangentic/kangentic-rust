@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_app_access::{PartError, ProjectDatabases, Sessions};
+use kangentic_app_traits::{PartError, ProjectDatabases, Sessions};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_content::artifacts::local_artifacts::publish_button_key;

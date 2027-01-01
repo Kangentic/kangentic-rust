@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::design_agent_conversation::DesignAgentConversation;
 use super::outside::Agents;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

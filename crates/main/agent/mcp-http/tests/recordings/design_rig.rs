@@ -85,7 +85,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::{BoxFuture, ready};
 use kangentic_agent_mcp_http::tools::steering_tools::{DesignAgent, DesignPaste, PasteDesign};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::artifacts::design_agent::send::{DesignAgentGateway, DesignSend};
 use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};
 use kangentic_shared_types::Project;

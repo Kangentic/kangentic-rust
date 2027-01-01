@@ -11,13 +11,13 @@ use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
-use kangentic_ipc_lifecycle::agents::program_update_sessions::{
-    self as desk, ProgramUpdateSessions, RestartEnd, SessionRestarts, SystemPause,
-};
-use kangentic_ipc_lifecycle::app::Failure;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_ipc_task_handlers::sessions::session_pause::{PauseOptions, SessionPauses};
+use kangentic_ipc_task_lifecycle::agents::program_update_sessions::{
+    self as desk, ProgramUpdateSessions, RestartEnd, SessionRestarts, SystemPause,
+};
+use kangentic_ipc_task_lifecycle::app::Failure;
 use kangentic_pty_sessions::events::{EventKind, Events};
 use kangentic_remote_hosts::error::{HostError, Result};
 use kangentic_remote_hosts::hosting::program_update::{
@@ -30,7 +30,7 @@ use kangentic_shared_types::SuspendedBy;
 use kangentic_workflows::service::service_app::PauseOutcome;
 use tokio::sync::oneshot;
 
-use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_pty_session_access::sessions::SessionsAfar;
 
 /// The desk's end.
 pub struct UpdatesOnDesk {
@@ -377,11 +377,11 @@ pub fn host_error(error: Failure) -> HostError {
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use kangentic_ipc_lifecycle::agents::program_update_sessions::{
+    use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use kangentic_ipc_task_lifecycle::agents::program_update_sessions::{
         EndedRestart, HostedSessions, PendingWork,
     };
-    use kangentic_ipc_lifecycle::app::{SessionPathContext, Sessions};
-    use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use kangentic_ipc_task_lifecycle::app::{SessionPathContext, Sessions};
     use kangentic_pty_sessions::events::{ManagerEvent, TurnEnded};
     use kangentic_remote_hosts::hosting::program_update::HeldSessionKind;
     use kangentic_shared_types::{ActivityState, Session, StoredCliTarget};

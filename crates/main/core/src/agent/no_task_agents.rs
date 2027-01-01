@@ -29,17 +29,17 @@ use kangentic_git_core::Git;
 use kangentic_ipc_handlers::board::{BoardMessages, typed_profiles};
 use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_ipc_handlers::tasks::task_runtime_override::{SettingsFieldsChanged, TaskSettings};
-use kangentic_ipc_lifecycle::agents::column_run_groups::RunGroups;
-use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_lifecycle::app::{Failure, TaskLocks as _};
-use kangentic_ipc_lifecycle::projects::project_repos::ProjectContext;
-use kangentic_ipc_lifecycle::tasks::task_profile::load_task_profile;
-use kangentic_ipc_lifecycle::tasks::task_report::{TaskReportReadOptions, TaskReports};
-use kangentic_ipc_lifecycle::tasks::task_running_work::read_task_running_work;
-use kangentic_ipc_lifecycle::worktrees::task_git::SharedTask;
 use kangentic_ipc_session_handlers::task_parts::{AppTaskStarts, TaskStarts};
 use kangentic_ipc_task_handlers::git::git_diff::GitDiffMessages;
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
+use kangentic_ipc_task_lifecycle::agents::column_run_groups::RunGroups;
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_task_lifecycle::app::{Failure, TaskLocks as _};
+use kangentic_ipc_task_lifecycle::projects::project_repos::ProjectContext;
+use kangentic_ipc_task_lifecycle::tasks::task_profile::load_task_profile;
+use kangentic_ipc_task_lifecycle::tasks::task_report::{TaskReportReadOptions, TaskReports};
+use kangentic_ipc_task_lifecycle::tasks::task_running_work::read_task_running_work;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::SharedTask;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AutomationRunAgainResult, DesignGuideChange, DevPortLease, GitTaskChangesInput,
@@ -49,7 +49,7 @@ use kangentic_shared_types::{
 use kangentic_transition_engine::spawn::column_strategy::apply_profile_to_lane;
 
 use crate::outside::Log;
-use kangentic_agent_absent::no_agents::{NO_SESSION, NoAgents};
+use kangentic_agent_no_agents::no_agents::{NO_SESSION, NoAgents};
 
 /// What agents are told waits for them.
 pub struct WaitingMessages(pub Rc<HeldMessages>);

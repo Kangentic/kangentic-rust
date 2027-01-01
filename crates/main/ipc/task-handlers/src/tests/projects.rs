@@ -30,19 +30,19 @@ use kangentic_git_core::process::git_checks::EnsureGitRepoResult;
 use kangentic_git_worktrees::git::remote_git_probe::HostGitProbe;
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_i18n::Text;
-use kangentic_ipc_lifecycle::app::{Agents, ServiceAgent};
-use kangentic_ipc_lifecycle::projects::hide_project::{ProjectWork, PullRequestRefresh};
-use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_lifecycle::projects::project_create::{
+use kangentic_ipc_task_lifecycle::app::{Agents, ServiceAgent};
+use kangentic_ipc_task_lifecycle::projects::hide_project::{ProjectWork, PullRequestRefresh};
+use kangentic_ipc_task_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_task_lifecycle::projects::project_create::{
     FirstDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, ProjectOverrides, UsageCounts,
 };
-use kangentic_ipc_lifecycle::projects::project_entry_search::{
+use kangentic_ipc_task_lifecycle::projects::project_entry_search::{
     EntrySearchParts, FolderEntries, GitAnswer, ProjectEntrySearch, WorkspaceFolders, WorkspaceGit,
 };
-use kangentic_ipc_lifecycle::projects::project_folder_removal::{
+use kangentic_ipc_task_lifecycle::projects::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, ProjectFolders, SentReports,
 };
-use kangentic_ipc_lifecycle::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
+use kangentic_ipc_task_lifecycle::tasks::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
     BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectCreateInput,

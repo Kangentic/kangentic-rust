@@ -26,7 +26,7 @@ use tokio::sync::oneshot;
 
 use std::rc::Rc;
 
-use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_pty_session_access::sessions::SessionsAfar;
 
 type Asked<T> = LocalBoxFuture<'static, Result<T, HostRequestError>>;
 

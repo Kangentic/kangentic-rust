@@ -1,4 +1,4 @@
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::pictures::DrawError;
 use kangentic_artifacts::pictures::talk::SelectorMiss;
 

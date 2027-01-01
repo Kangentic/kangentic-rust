@@ -19,9 +19,11 @@ use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::create::sparse_exclusion::WORKTREE_EXCLUDED_DIRECTORY;
 use kangentic_git_worktrees::git::git_queue::GitQueuePriority;
 use kangentic_git_worktrees::worktree_manager::write_worktree_base_branch;
-use kangentic_ipc_lifecycle::worktrees::directory_occupant::find_live_session_in_directory;
-use kangentic_ipc_lifecycle::worktrees::task_git::SharedTask;
-use kangentic_ipc_lifecycle::worktrees::task_git::outside::{Held, LockRequest, TaskWorktrees};
+use kangentic_ipc_task_lifecycle::worktrees::directory_occupant::find_live_session_in_directory;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::SharedTask;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::outside::{
+    Held, LockRequest, TaskWorktrees,
+};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::git::WorktreeRefusalReason;
 use kangentic_shared_domain::js;

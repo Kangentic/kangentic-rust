@@ -16,7 +16,7 @@ sources:
   - resource: crates/main/agent/commands/src/tasks/running_work_guard.rs
   - resource: crates/main/agent/launch/src/running_work/approval.rs
   - resource: crates/main/agent/launch/src/running_work/judge.rs
-  - resource: crates/main/ipc/lifecycle/src/tasks/task_running_work.rs
+  - resource: crates/main/ipc/task-lifecycle/src/tasks/task_running_work.rs
   - resource: crates/main/git/core/src/worktree/worktree_head.rs
   - resource: crates/main/agent/core/src/project_context.rs
   - resource: crates/main/agent/commands/src/context.rs

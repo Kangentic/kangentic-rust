@@ -27,7 +27,7 @@ use crate::error::{Result, failed};
 use crate::page::live_page::{StillPage, StillPages, on_still_page};
 use crate::pictures::picture_size::{PAGE_HEIGHT, PAGE_WIDTH, PictureSize, StillPurpose};
 use crate::{blocking, lock};
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 mod images;
 mod order;

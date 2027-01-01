@@ -1,4 +1,4 @@
-//! What starts a task's agent, as `kangentic-ipc-lifecycle` has it, behind the traits of `launches.rs`.
+//! What starts a task's agent, as `kangentic-ipc-task-lifecycle` has it, behind the traits of `launches.rs`.
 
 use std::cell::RefCell;
 use std::error::Error;
@@ -8,13 +8,13 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_automations::{AbortSignal, CheckConditions, ConditionsUnchecked};
 use kangentic_db_repositories::OwedMessage;
-use kangentic_ipc_lifecycle::agents::agent_spawn::{
+use kangentic_ipc_task_lifecycle::agents::agent_spawn::{
     AgentSpawns, AutoSpawnOptions, AutoSpawns, SpawnRequest, resolve_spawn_overrides,
 };
-use kangentic_ipc_lifecycle::agents::spawn_failure::{PreflightFailure, SpawnFailureStep};
-use kangentic_ipc_lifecycle::messages::owed_message_delivery::{OwedDelivery, OwedMessages};
-use kangentic_ipc_lifecycle::tasks::task_profile::load_task_profile;
-use kangentic_ipc_lifecycle::worktrees::task_git::{EnsureOptions, TaskGit};
+use kangentic_ipc_task_lifecycle::agents::spawn_failure::{PreflightFailure, SpawnFailureStep};
+use kangentic_ipc_task_lifecycle::messages::owed_message_delivery::{OwedDelivery, OwedMessages};
+use kangentic_ipc_task_lifecycle::tasks::task_profile::load_task_profile;
+use kangentic_ipc_task_lifecycle::worktrees::task_git::{EnsureOptions, TaskGit};
 use kangentic_shared_types::{
     AutomationTrigger, BoardProfile, LaunchStartPath, Project, Swimlane, Task,
 };

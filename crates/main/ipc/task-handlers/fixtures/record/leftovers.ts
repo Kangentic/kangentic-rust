@@ -4,7 +4,7 @@ import { registerLeftoverProcessHandlers } from '../../../../../../src/main/ipc/
 import { leftoverProcessReports } from '../../../../../../src/main/ipc/helpers/leftover-process-reports';
 import { retryDoneWorktreeRemoval } from '../../../../../../src/main/ipc/helpers/task-cleanup';
 import type { LeftoverProcessEntry } from '../../../../../../src/main/pty/process-tag/tagged-reap';
-import { contextOf, Fake, replace, type World } from '../../../lifecycle/fixtures/record/world';
+import { contextOf, Fake, replace, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { Messages } from './messages';
 

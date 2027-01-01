@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use kangentic_shared_types::{ArtifactsConfig, DesignAgentConfig};
 
 use super::outside::Agents;
-use kangentic_app_access::{PartError, Projects, Settings};
+use kangentic_app_traits::{PartError, Projects, Settings};
 
 /// The host of a first project that is not on this computer.
 #[async_trait]

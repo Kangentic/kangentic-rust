@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_remote_hosts::files::host_transfer::HOST_TRANSFER_ERROR_NAME;
 use kangentic_workflows::WorkflowError;

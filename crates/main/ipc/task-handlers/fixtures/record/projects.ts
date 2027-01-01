@@ -55,7 +55,7 @@ import { spawnOffMain } from '../../../../../../src/main/utility-process/off-mai
 import { endWorkflowAgentsOfProject } from '../../../../../../src/main/workflows/workflow-agent';
 import { detachProjectFromWorkflows } from '../../../../../../src/main/workflows/workflow-project-delete';
 import type { Project, ProjectCreateInput, Session, Task } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../lifecycle/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, textOf, type Call, type Log, type Methods } from '../../../../automations/fixtures/record/steps';
 import { EXECUTING, row, session as record, task } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages } from './messages';

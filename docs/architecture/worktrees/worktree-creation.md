@@ -21,10 +21,10 @@ sources:
   - resource: crates/main/git/core/src/process/git_version.rs
   - resource: crates/main/git/worktrees/src/removal/rm_with_retry.rs
   - resource: crates/main/git/core/src/process/git_client.rs
-  - resource: crates/main/ipc/lifecycle/src/worktrees/task_git.rs
+  - resource: crates/main/ipc/task-lifecycle/src/worktrees/task_git.rs
   - resource: crates/main/transition-engine/engine/src/spawn/early_agent.rs
   - resource: crates/main/git/worktrees/src/create/spare_worktree.rs
-  - resource: crates/main/ipc/lifecycle/src/worktrees/spare_worktrees.rs
+  - resource: crates/main/ipc/task-lifecycle/src/worktrees/spare_worktrees.rs
 ---
 # Worktree creation
 
@@ -53,7 +53,7 @@ The stale cleanup removes only what the failed attempt left. A worktree folder t
 
 ### Creation holds the queue for its git phase only
 
-A worktree creation (`ensure_worktree` of `crates/main/ipc/lifecycle/src/worktrees/task_git/worktree.rs`, the one entry point every spawn path uses) runs in two phases. The git phase (fetch, the stale-directory clear, `worktree add`, sparse-checkout, the config writes) is one `create-worktree:<id8>` job on the queue. The job ends sooner, before the sparse-checkout, when what is left only writes the new worktree's own settings: with git 2.36 or newer, once the repository has `extensions.worktreeConfig` on, which its first worktree does. The setup phase (copy files, the `node_modules` link, the Post-Worktree Script) runs after that job ends, still before the agent spawns. The script used to run inside the job, so one `pnpm install` held every other git operation in the project: another task's creation, a Done move's removal, auto-fetch. In one project's logs a second task waited 11 s for the first task's 9.8 s install, and a 21.6 s install held the queue alone. N tasks starting together ran N scripts back to back.
+A worktree creation (`ensure_worktree` of `crates/main/ipc/task-lifecycle/src/worktrees/task_git/worktree.rs`, the one entry point every spawn path uses) runs in two phases. The git phase (fetch, the stale-directory clear, `worktree add`, sparse-checkout, the config writes) is one `create-worktree:<id8>` job on the queue. The job ends sooner, before the sparse-checkout, when what is left only writes the new worktree's own settings: with git 2.36 or newer, once the repository has `extensions.worktreeConfig` on, which its first worktree does. The setup phase (copy files, the `node_modules` link, the Post-Worktree Script) runs after that job ends, still before the agent spawns. The script used to run inside the job, so one `pnpm install` held every other git operation in the project: another task's creation, a Done move's removal, auto-fetch. In one project's logs a second task waited 11 s for the first task's 9.8 s install, and a 21.6 s install held the queue alone. N tasks starting together ran N scripts back to back.
 
 Two things now do what the queue used to do for the setup phase.
 
@@ -218,7 +218,7 @@ On abort or timeout the script's whole process tree is killed, not only the shel
 
 ## The spare worktree
 
-Every project that uses worktrees keeps one spare worktree, with its Post-Worktree Script, if it has one, already run. The next eligible task adopts it instead of creating and installing its own. 0.74.0 kept a spare only for a project with a script. The cost is one more checkout on disk for each project. The pool is `crates/main/git/worktrees/src/create/spare_worktree.rs`; the project side (settings, eligibility, task rows) is `crates/main/ipc/lifecycle/src/worktrees/spare_worktrees.rs`. The first decision and its numbers are in the [spare worktree audit](../../audits/spare-worktree-audit.md): on the pnpm workspace measured, a served start ran a claim of about 5 s instead of a 25 to 30 s install. There is no setting.
+Every project that uses worktrees keeps one spare worktree, with its Post-Worktree Script, if it has one, already run. The next eligible task adopts it instead of creating and installing its own. 0.74.0 kept a spare only for a project with a script. The cost is one more checkout on disk for each project. The pool is `crates/main/git/worktrees/src/create/spare_worktree.rs`; the project side (settings, eligibility, task rows) is `crates/main/ipc/task-lifecycle/src/worktrees/spare_worktrees.rs`. The first decision and its numbers are in the [spare worktree audit](../../audits/spare-worktree-audit.md): on the pnpm workspace measured, a served start ran a claim of about 5 s instead of a 25 to 30 s install. There is no setting.
 
 **Which tasks take one.** A task that has never had a worktree (`worktree_folder` still empty, which rules out a restore out of Done, a To Do reset and a legacy task), with no custom branch and no `base_branch` of its own, worktrees on for it, a plain repo (`worktree_skip_before_base`), and an agent that is not remote. Every other task creates its worktree as before.
 

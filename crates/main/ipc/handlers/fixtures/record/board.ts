@@ -5,7 +5,7 @@ import { openAttachmentFile } from '../../../../../../src/main/ipc/helpers';
 import { runAutomationAgain } from '../../../../../../src/main/ipc/helpers/automation-run-again';
 import { refreshPlanApprovals } from '../../../../../../src/main/plan-approval/plan-approval-writer';
 import { broadcast } from '../../../../../../src/main/pop-out/window-broadcast';
-import { replace, type Fake, type World } from '../../../lifecycle/fixtures/record/world';
+import { replace, type Fake, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { CODE_REVIEW, DONE, EXECUTING, id, PLANNING, row, SHIP_IT, TESTS, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { setPaths } from './churn';

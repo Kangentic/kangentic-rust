@@ -7,7 +7,7 @@ use kangentic_shared_domain::js::{self, is_truthy};
 use kangentic_shared_types::LocalArtifactsChangedEvent;
 use serde_json::{Map, Value};
 
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 type State = Map<String, Value>;
 

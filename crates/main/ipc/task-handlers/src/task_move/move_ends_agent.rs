@@ -2,7 +2,7 @@
 
 use kangentic_shared_types::{OrUnknown, Swimlane, SwimlaneRole};
 
-use kangentic_ipc_lifecycle::agents::live_session_fate::LiveSessionFate;
+use kangentic_ipc_task_lifecycle::agents::live_session_fate::LiveSessionFate;
 
 /// `MoveEndsAgent`: the kind of column that stops the agent of a card that arrives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

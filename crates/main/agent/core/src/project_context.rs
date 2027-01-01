@@ -27,7 +27,7 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_config::config::BoardFileError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;

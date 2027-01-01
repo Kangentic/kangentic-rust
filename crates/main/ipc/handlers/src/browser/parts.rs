@@ -28,7 +28,7 @@ use kangentic_browser_sessions::registry::{
 };
 use kangentic_config::config::{ConfigManager, Values};
 use kangentic_design_serve::{DesignServes, ServeState};
-use kangentic_ipc_lifecycle::tasks::task_write_announce::SenderPage;
+use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_shared_types::{
     BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState,
 };

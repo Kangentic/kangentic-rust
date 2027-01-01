@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::host::HostArtifactFs;
 use kangentic_artifacts::files::{ArtifactCopySource, ArtifactFs, CopyStop};

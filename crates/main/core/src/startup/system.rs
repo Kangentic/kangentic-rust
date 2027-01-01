@@ -10,8 +10,6 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::child_env::process_environment;
-use kangentic_ipc_lifecycle::files::open_path::PathOpener;
-use kangentic_ipc_lifecycle::projects::project_create::ProjectMcpConfig;
 use kangentic_ipc_session_handlers::system::Broadcasts;
 use kangentic_ipc_session_handlers::system::agent_commands::AgentCommandMessages;
 use kangentic_ipc_session_handlers::system::agents::{
@@ -20,6 +18,8 @@ use kangentic_ipc_session_handlers::system::agents::{
 use kangentic_ipc_session_handlers::system::handoffs::HandoffMessages;
 use kangentic_ipc_session_handlers::system::settings::{AppSettingsFollowers, SettingsMessages};
 use kangentic_ipc_session_handlers::system::shell::ShellMessages;
+use kangentic_ipc_task_lifecycle::files::open_path::PathOpener;
+use kangentic_ipc_task_lifecycle::projects::project_create::ProjectMcpConfig;
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use kangentic_startup::files::OwnFiles;
 use tokio::sync::mpsc;

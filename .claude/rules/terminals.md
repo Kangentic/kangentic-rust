@@ -5,8 +5,7 @@ paths:
   - "crates/main/agent/adapters/claude/**"
   - "crates/main/core/src/transition_engine*"
   - "crates/main/core/src/transition_engine/**"
-  - "crates/main/ipc/lifecycle/src/task_cleanup*"
-  - "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/**"
+  - "crates/main/ipc/task-lifecycle/src/cleanup/**"
   - "crates/main/pty/**"
   - "crates/main/remote/**"
   - "crates/renderer/components/command-bar/**"
@@ -44,7 +43,7 @@ as typing that lags, a card that says "running" for ever, or a dev server that s
 
 - Each terminal of a task carries `KANGENTIC_TASK_ID`, and a new way to start one sets it.
 - What ends a task (Done, To Do, deleting it or its project) also ends the programs with that mark in the task's folders. A new such way calls the same clean-up
-  (`crates/main/ipc/lifecycle/src/cleanup/task_cleanup.rs`). It never ends a program with a window, one that is shared, or one in tmux.
+  (`crates/main/ipc/task-lifecycle/src/cleanup/task_cleanup.rs`). It never ends a program with a window, one that is shared, or one in tmux.
 - **Nothing that reads the variables or the command line of a program writes them down or returns them.** They hold keys of other programs.
 
 **A terminal on another computer.** It has no process id here. One that cannot be reached may still run, so a lost connection is a state and never an end. When the app
@@ -58,7 +57,7 @@ closes, the agents there go on.
 
 - **Test:** `crates/main/pty/host/src/host_transport/tests.rs` and `command_terminal_restart.rs` of the end to end tests hold that terminals come back after their host died, and
   `crates/main/pty/host/src/core/tests/roots.rs` how an agent without its shell is ended.
-- **Test:** `crates/main/ipc/lifecycle/src/tests/task_cleanup.rs` holds the order of the clean-up.
+- **Test:** `crates/main/ipc/task-lifecycle/src/tests/task_cleanup.rs` holds the order of the clean-up.
 - **Test:** `crates/libraries/terminal-view/tests/grid.rs` and `crates/main/pty/screen-grid/tests/answers.rs` hold what a terminal answers to a program. The emulator is built to
   stay silent where 0.74.0 does, so nobody has to switch that off.
 - **Gap:** nothing fails on blocking work in the host's thread, a key that goes through the core, a new `safe_kill_pty` past the manager, an ending without the clean-up, or a line of the log with another

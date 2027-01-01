@@ -30,7 +30,7 @@ use crate::files::{
 };
 use crate::js::encode_uri;
 use crate::outside::Machine;
-use kangentic_app_access::PartError;
+use kangentic_app_traits::PartError;
 
 mod record;
 mod turns;
