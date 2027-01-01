@@ -7,7 +7,6 @@ use super::*;
 use crate::lifecycle::session_id_manager::{SessionIdScanner, scan_scrollback};
 
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
-const QUOTED: &str = "019d60ac-b67c-7a22-bcbb-af55c8295c38";
 
 /// `SEARCHES` of the recorder: how each kind of agent looks for its id.
 fn search(name: &str, text: &str) -> Option<String> {
@@ -19,7 +18,7 @@ fn search(name: &str, text: &str) -> Option<String> {
     let pattern = Regex::new(&format!(r"(?i)session id:\s+({id})")).unwrap();
     let found = pattern.captures(text)?[1].to_owned();
     Some(match name {
-        "rewrites" => format!("session_{QUOTED}"),
+        "rewrites" => found.to_uppercase(),
         _ => found,
     })
 }

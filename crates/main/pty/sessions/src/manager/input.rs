@@ -120,17 +120,15 @@ impl SessionManager {
     /// Tells the host of the ids in the command of a session that got a shell which was open before the command was
     /// known. An empty write types nothing.
     pub(super) fn post_quoted_session_ids(&self, session_id: &str) {
-        let Some(session) = self.registry.get(session_id) else {
-            return;
-        };
-        let quoted_session_ids = session.quoted_session_ids.borrow().clone();
-        let pty_id = session.pty.borrow().as_ref().map(|pty| pty.pty_id());
-        if let Some(pty_id) = pty_id.filter(|_| !quoted_session_ids.is_empty()) {
+        if let Some(session) = self.registry.get(session_id)
+            && let Some(pty) = session.pty.borrow().as_ref()
+            && !session.quoted_session_ids.borrow().is_empty()
+        {
             self.post(HostCommand::EnqueueWrite {
-                pty_id: pty_id.0,
+                pty_id: pty.pty_id().0,
                 data: String::new(),
                 origin: WriteOrigin::System,
-                quoted_session_ids,
+                quoted_session_ids: session.quoted_session_ids.borrow().clone(),
             });
         }
     }
