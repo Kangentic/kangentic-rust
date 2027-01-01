@@ -430,6 +430,36 @@ const remote: Story[] = [
   ] },
 ];
 
+const letGoNow = call('letGoRemoteTerminals', HOST);
+const killLetGo = call('killLetGoRemoteTerminal', HOST, ONE);
+const saidGone = (exitCode: number | null) => call('settleGoneRemoteTerminal', HOST, ONE, exitCode);
+const atHost = (steps: Step[], answers: Story['answers'] = { spawn: [STARTED] }): Story => ({ agent: hooks, answers, steps: [['relay', {}], ...steps] });
+/** Terminals on a host that no session uses any more, and that did not exit. */
+const letGo: Story[] = [
+  // A young agent is removed: its kill follows its exit keys, what it still prints brings nothing back, and its exit removes it from the host.
+  atHost([
+    spawn(ONE, there), upAndRunning(ONE), letGoNow, killLetGo, call('remove', ONE), letGoNow, killLetGo, call('letGoRemoteTerminals', 'host-0002'), host(alt(ONE), { type: 'pasteMode', sessionId: ONE, bracketed: true }, { type: 'ptyData', sessionId: ONE }), look(),
+    wait(2_000), letGoNow, exit(ONE, 1, 129), letGoNow, look(),
+  ]),
+  // A pause has sent its kill and the terminal lives on. The host says later that it is gone, and tells no exit of its own.
+  ...[129, null].map((exitCode) => atHost([spawn(ONE, there), upAndRunning(ONE), wait(70_000), call('suspend', ONE, {}), letGoNow, wait(100), letGoNow, wait(10_000), letGoNow, killLetGo, letGoNow, saidGone(exitCode), wait(1_999), letGoNow, saidGone(7), wait(1), letGoNow, look(), exit(ONE, 1, 3), wait(3_000), look()])),
+  // A pause is under way and has sent no kill yet. One sent for it is the first, and the one of the pause changes no time.
+  atHost([spawn(ONE, there), upAndRunning(ONE), wait(70_000), call('suspend', ONE, {}), wait(60), killLetGo, letGoNow, wait(9_000), letGoNow, exit(ONE, 1), look()]),
+  // The terminal's own exit comes after the host said that it is gone.
+  atHost([spawn(ONE, there), upAndRunning(ONE), call('kill', ONE, { immediate: true }), letGoNow, saidGone(null), wait(500), exit(ONE, 1, 7), wait(3_000), look()]),
+  // Another session of another host, and nobody's.
+  atHost([spawn(ONE, there), upAndRunning(ONE), call('kill', ONE, { immediate: true }), call('settleGoneRemoteTerminal', 'host-0002', ONE, 1), call('settleGoneRemoteTerminal', HOST, TWO, 1), call('killLetGoRemoteTerminal', HOST, TWO), wait(3_000), letGoNow]),
+  // The session has started again, so its old terminal is not ended by its name.
+  atHost([spawn(ONE, there), upAndRunning(ONE), call('kill', ONE, { immediate: true }), letGoNow, saidGone(1), wait(100), spawn(ONE, there), letGoNow, killLetGo, saidGone(1), wait(3_000), call('liveRemotePtys', HOST), look()]),
+  // A start is called off or its session is removed, before the host has answered. Its terminal counts once it was ended.
+  ...['kill', 'remove'].map((end) => atHost([spawn(ONE, there), wait(100), letGoNow, call(end, ONE), letGoNow, wait(500), letGoNow, look(), exit(ONE, 1), wait(100), letGoNow, look()], { spawn: [{ ...STARTED, after: 400 }] })),
+  // A start that nobody called off, and a session that is being taken back.
+  atHost([spawn(ONE, there), wait(100), letGoNow, saidGone(1), killLetGo, wait(500), letGoNow, look()], { spawn: [{ ...STARTED, after: 400 }] }),
+  atHost([kept(ONE), wait(100), call('liveRemotePtys', HOST), letGoNow, killLetGo, saidGone(1), wait(500), letGoNow, wait(3_000), look()], { remote: [{ ...rejoined(ONE), after: 400 }] }),
+  // The app ends its manager while it waits for an exit.
+  atHost([spawn(ONE, there), upAndRunning(ONE), call('kill', ONE, { immediate: true }), saidGone(1), call('dispose'), wait(3_000), call('liveRemotePtys', HOST)]),
+];
+
 const typedLine = 'dev@host:~$ clear; claude --resume abc\r\n\u001b[H\u001b[2J\u001b[3J';
 const NOT_FOUND = 'sh: claude: not found\r\ndev@host:~$ ';
 /** What a start that takes long has printed so far, and what is concluded from it. */
@@ -835,4 +865,4 @@ const lateIds: Story[] = [
   { agent: { ...hooks, givesId: 'hook' }, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...noId }), host(seen(ONE), line(ONE)), host({ type: 'agentSessionId', sessionId: ONE, capturedId: '../other' }), wait(10_000), look()] },
 ];
 
-export const STORIES = { files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, slowStarts, limits, starts, windows };
+export const STORIES = { files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, starts, windows };

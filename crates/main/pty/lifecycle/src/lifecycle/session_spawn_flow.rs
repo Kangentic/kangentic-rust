@@ -805,6 +805,7 @@ impl SpawnFlow {
                     refusal = Some(LiveRefusal {
                         outcome: LiveRefusalOutcome::RetryRefused,
                         ran_for_ms: settled.ran_for_ms,
+                        old_kill: settled.old_kill,
                         // What the host was last seen with is out of date.
                         live_session_ids: None,
                     });

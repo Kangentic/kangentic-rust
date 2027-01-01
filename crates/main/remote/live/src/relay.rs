@@ -6,16 +6,19 @@ use std::sync::Arc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_pty_host::protocol;
 use kangentic_pty_lifecycle::remote_sessions::{
-    LiveRefusalInput, LiveRefusals, RemoteRegistration, RemoteSessions, SiblingHostRemoval,
+    LetGoTerminal, LiveRefusalInput, LiveRefusals, RemoteRegistration, RemoteSessions,
+    SiblingHostRemoval,
 };
 use kangentic_pty_lifecycle::spawn::start_error::{LiveRefusal, StartError};
+use kangentic_pty_session_access::sessions::SessionsAfar;
 use kangentic_pty_sessions::events::{RemoteFileChunk, RemoteHookFile};
 use kangentic_pty_sessions::manager::{HearSessionId, RemoteRelay};
 use kangentic_remote_hosts::sessions::live_spawn_refusal::{
-    LIVE_REFUSAL_POLL, LIVE_REFUSAL_WAIT, LiveRefusalHost, settle_live_refusal,
+    LIVE_REFUSAL_POLL, LIVE_REFUSAL_WAIT, LetGoTerminals, LiveRefusalHost, settle_live_refusal,
     sibling_host_removal,
 };
 use kangentic_remote_hosts::sessions::remote_session_relay::{
@@ -142,6 +145,32 @@ impl RemoteRelay for SessionRelay {
     }
 }
 
+/// Asks the session manager, from the threads of the hosts. Once the app is gone it has let go of nothing.
+pub struct LetGoAfar(pub SessionsAfar);
+
+impl LetGoTerminals for LetGoAfar {
+    fn let_go(&self, host_id: &str) -> IndexMap<String, LetGoTerminal> {
+        let host_id = host_id.to_owned();
+        let terminals = self
+            .0
+            .ask(move |manager| manager.let_go_remote_terminals(&host_id));
+        terminals.unwrap_or_default()
+    }
+
+    fn kill(&self, host_id: &str, session_id: &str) {
+        let (host_id, session_id) = (host_id.to_owned(), session_id.to_owned());
+        self.0
+            .ask(move |manager| manager.kill_let_go_remote_terminal(&host_id, &session_id));
+    }
+
+    fn settle_gone(&self, host_id: &str, session_id: &str, exit_code: Option<i64>) {
+        let (host_id, session_id) = (host_id.to_owned(), session_id.to_owned());
+        self.0.ask(move |manager| {
+            manager.settle_gone_remote_terminal(&host_id, &session_id, exit_code);
+        });
+    }
+}
+
 /// `setLiveSpawnRefusalSettler`
 pub struct SettleRefusals(pub Arc<dyn LiveRefusalHost>);
 
@@ -170,7 +199,6 @@ mod tests {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
-    use indexmap::IndexMap;
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::agent::cli::cli_target::{SshCliPlace, SshRoot};
     use kangentic_agent_common::files::SystemFiles;
@@ -455,5 +483,14 @@ mod tests {
         assert_eq!(piece(0, false, "one\n"), "one\n");
         assert_eq!(piece(4, false, "two\n"), "one\ntwo\n");
         assert_eq!(piece(0, true, "new\n"), "new\n");
+    }
+
+    /// A start that is settled while the app closes asks sessions that are gone. It has to go on, and end nothing.
+    #[test]
+    fn sessions_that_are_gone_have_let_go_of_nothing() {
+        let gone = LetGoAfar(SessionsAfar(app_thread().0));
+        assert!(gone.let_go("host-a").is_empty());
+        gone.kill("host-a", "session-1");
+        gone.settle_gone("host-a", "session-1", None);
     }
 }

@@ -1,6 +1,6 @@
-// What the desktop app at 62d359c82 does, which is newer than 0.74.0. Record it with `--original <clone>`.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../../../../activity-engine/tracking/fixtures/record/no-builtin-modules';
-import { managerStory, pausedWithoutId, type Step, type Story } from '../recordings/manager';
+import { letGoOnHost, managerStory, pausedWithoutId, type Step, type Story } from '../recordings/manager';
 import { AT_HOST, stream } from '../recordings/manager-stories';
 
 const ONE = 'session-1';
@@ -72,6 +72,7 @@ const files = { '/project/file': '', '/bin/bash': '', '/home/dev/file': '' };
 
 export default {
   ...pausedWithoutId,
+  ...letGoOnHost,
   'manager-sent-ids': {
     call: managerStory, platform: 'linux' as const, files: (_story: Story, disk: Record<string, string>) => disk,
     inputs: stories.map((story): [Story, Record<string, string>] => [story, files]),

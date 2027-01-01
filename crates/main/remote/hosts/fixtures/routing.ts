@@ -162,7 +162,12 @@ const planRuns: PlanStep[][] = [
 
 // ---- A start refused for another terminal of its task.
 
-type SeenSession = { id: string; task?: string | null; dead?: boolean };
+type SeenSession = {
+  id: string; task?: string | null; dead?: boolean; code?: number;
+  /** From this time on it has exited, or the host has no record of it. In milliseconds after the start, as all times here. */
+  deadFromMs?: number; forgottenFromMs?: number;
+};
+type LetGo = { killMs: number | null; parked?: boolean };
 interface RefusalSetting {
   /** What the host says, look after look. The last stays. `null` is a host that cannot be asked. */
   looks: Array<SeenSession[] | null>;
@@ -174,34 +179,55 @@ interface RefusalSetting {
   hangUpMs?: number;
   waitMs?: number;
   pollMs?: number;
+  /** What the app has let go of, from each time on. */
+  letGo?: Array<{ fromMs: number; terminals: Record<string, LetGo> }>;
+  /** What the host says once terminals were hung up, how many it then counts, and whether a session uses them by then. */
+  looksAfterHangUp?: Array<SeenSession[] | null>;
+  hangUpEnds?: number;
+  usedAfterHangUp?: boolean;
 }
 
 async function settleRefusal(setting: RefusalSetting): Promise<unknown> {
   let now = START_MS;
   let looked = 0;
+  let { looks, letGo } = { letGo: [], ...setting };
+  const killed = new Map<string, number>();
   const asked: unknown[] = [];
+  const lettingGo = {
+    letGo: () => {
+      const { terminals } = letGo.findLast(({ fromMs }) => now - START_MS >= fromMs) ?? { terminals: {} };
+      return new Map(Object.entries(terminals).map(([id, { killMs, parked }]) => [id, { killSentAtMs: killed.get(id) ?? (killMs === null ? null : START_MS + killMs), parked: parked === true }]));
+    },
+    kill: (hostId: string, sessionId: string) => { asked.push(['kill', hostId, sessionId]); killed.set(sessionId, now); },
+    settleGone: (hostId: string, sessionId: string, exitCode: number | null) => { asked.push(['gone', hostId, sessionId, exitCode]); },
+  };
   const settler = createLiveSpawnRefusalSettler({
+    ...lettingGo,
     snapshot: async (hostId) => {
       asked.push(['snapshot', hostId]);
       now += setting.lookMs ?? 0;
-      const seen = setting.looks[Math.min(looked++, setting.looks.length - 1)];
+      const seen = looks[Math.min(looked++, looks.length - 1)];
       if (!seen) throw new Error('the link is down');
-      return { sessions: seen.map(({ id, task, dead }) => ({ sessionId: id, taskId: task === undefined ? 'task-1' : task, projectId: 'project-1', pid: 41, alive: !dead, exitCode: null, wirePtyId: null, inAltScreen: false })) };
+      const isPast = (time?: number): boolean => time !== undefined && now - START_MS >= time;
+      const known = seen.filter(({ forgottenFromMs }) => !isPast(forgottenFromMs));
+      return { sessions: known.map(({ id, task, dead, code, deadFromMs }) => ({ sessionId: id, taskId: task === undefined ? 'task-1' : task, projectId: 'project-1', pid: 41, alive: !dead && !isPast(deadFromMs), exitCode: code ?? null, wirePtyId: null, inAltScreen: false })) };
     },
     heldHere: (hostId) => { asked.push(['held', hostId]); return new Set(setting.held ?? []); },
     runningRecordIds: (projectId) => { asked.push(['running', projectId]); if (setting.running === null) throw new Error('not open'); return new Set(setting.running ?? []); },
     hangUp: async (hostId, projectId, sessionIds, keepSessionIds, waitMs) => {
       asked.push(['hangUp', hostId, projectId, [...sessionIds].sort(), [...keepSessionIds].sort(), waitMs]);
       now += setting.hangUpMs ?? 0;
+      if (setting.looksAfterHangUp) { looks = setting.looksAfterHangUp; looked = 0; }
+      if (setting.usedAfterHangUp) letGo = [];
       if (setting.hangUpFails) throw new Error('still running');
-      return sessionIds.size;
+      return setting.hangUpEnds ?? sessionIds.size;
     },
     now: () => now,
     sleep: async (ms) => { now += ms; },
     ...(setting.waitMs === undefined ? {} : { waitMs: setting.waitMs }), ...(setting.pollMs === undefined ? {} : { pollMs: setting.pollMs }),
   });
-  const { outcome, ranForMs, liveSessionIds } = await settler.settle({ hostId: 'host-1', taskId: 'task-1', projectId: 'project-1', sessionId: 'new' });
-  return { outcome, ranForMs, ...(liveSessionIds ? { liveSessionIds } : {}), cleared: isClearedRefusal(outcome), asked };
+  const { outcome, ranForMs, liveSessionIds, oldKill } = await settler.settle({ hostId: 'host-1', taskId: 'task-1', projectId: 'project-1', sessionId: 'new' });
+  return { outcome, ranForMs, ...(oldKill ? { oldKill } : {}), ...(liveSessionIds ? { liveSessionIds } : {}), cleared: isClearedRefusal(outcome), asked };
 }
 
 const ours: SeenSession = { id: 'ours' };
@@ -213,6 +239,48 @@ const refusals: RefusalSetting[] = [
   { looks: [[ours], [ours], []], held: ['ours'] }, { looks: [[ours]], held: ['ours'] }, { looks: [[ours]], held: ['ours'], waitMs: 1000, pollMs: 100 }, { looks: [[ours], null], held: ['ours'] },
   { looks: [[ours, stray], [ours], []], held: ['ours'] }, { looks: [[ours, stray]], held: ['ours'], hangUpMs: 900, waitMs: 1000, pollMs: 100 }, { looks: [[ours, stray], null], held: ['ours'] },
 ];
+
+/** The terminal this app holds, which it has let go of: its kill was sent that long ago. */
+const old = (killMs: number | null, extra: Partial<RefusalSetting> = {}, parked = false): RefusalSetting => ({
+  looks: [[ours]], held: ['ours'], letGo: [{ fromMs: 0, terminals: { ours: { killMs, parked } } }], looksAfterHangUp: [[{ id: 'ours', dead: true, code: 129 }]], ...extra,
+});
+const MINUTE = 60_000;
+const letGoRefusals: RefusalSetting[] = [
+  // Its time is long over, so it is hung up at once. What its kill was is told in steps.
+  old(-60 * MINUTE, { running: ['elsewhere'], hangUpMs: 300 }), ...[-4_999, -5_000, -MINUTE + 1, -MINUTE, -10 * MINUTE + 1, -10 * MINUTE].map((killMs) => old(killMs)), old(1_000),
+  // It has its time to exit first, to the millisecond, and may use it.
+  old(-100), old(-100, { looks: [[{ ...ours, code: 7, deadFromMs: 1_000 }]] }), old(-1_499, { pollMs: 1 }), old(-100, { waitMs: 1_000 }),
+  // Its kill waits behind the exit keys, and is then sent with a time of its own. One that stays parked is never ended.
+  old(null, { letGo: [{ fromMs: 0, terminals: { ours: { killMs: null, parked: true } } }, { fromMs: 1_250, terminals: { ours: { killMs: 1_250 } } }] }), old(null, {}, true), old(-MINUTE, {}, true),
+  // It never got a kill, so it gets one, and is hung up when that was not enough.
+  old(null), old(null, { looks: [[{ ...ours, deadFromMs: 2_000 }]] }), old(null, { waitMs: 1_000 }),
+  // It outlives the hangup, goes just then, or the host is gone.
+  old(-MINUTE, { hangUpFails: true, looksAfterHangUp: [[ours]] }), old(-MINUTE, { hangUpFails: true }), old(-MINUTE, { hangUpFails: true, looksAfterHangUp: [null] }), old(-MINUTE, { looksAfterHangUp: [[ours]], waitMs: 1_000 }),
+  // A record says that it runs, or the records cannot be read.
+  old(-MINUTE, { running: ['ours'] }), old(null, { running: ['ours'] }), old(-MINUTE, { running: null }), old(null, { running: null }),
+  // The hangup ended none: it goes by itself, or a session uses it again.
+  old(-MINUTE, { hangUpEnds: 0, looks: [[{ ...ours, deadFromMs: 750 }]], looksAfterHangUp: undefined }), old(-MINUTE, { hangUpEnds: 0, usedAfterHangUp: true, looksAfterHangUp: undefined }),
+  // The host says at the first look that it is gone. Another task's is not told of, nor one it has no record of.
+  old(-MINUTE, {
+    looks: [[{ id: 'ours', dead: true, code: 129 }, { id: 'other', task: 'task-2', dead: true }, { id: 'nobody', task: null, dead: true }]],
+    letGo: [{ fromMs: 0, terminals: { ours: { killMs: -MINUTE }, other: { killMs: -MINUTE }, nobody: { killMs: -MINUTE }, unlisted: { killMs: -MINUTE } } }],
+  }),
+  // Its record goes between two looks.
+  old(-100, { looks: [[{ ...ours, forgottenFromMs: 500 }]] }),
+  // Two of them, one later than the other, and one beside a terminal that a session uses.
+  old(null, { held: ['a', 'b'], looks: [[{ id: 'a' }, { id: 'b' }]], looksAfterHangUp: [[{ id: 'a', dead: true }, { id: 'b', deadFromMs: 1_750 }]], letGo: [{ fromMs: 0, terminals: { a: { killMs: -MINUTE }, b: { killMs: -500 } } }] }),
+  old(-MINUTE, { held: ['ours', 'used'], looks: [[ours, { id: 'used' }]], looksAfterHangUp: [[{ id: 'used' }]] }),
+  // One nobody knows, and then the one that was let go of.
+  old(-MINUTE, { looks: [[ours, stray], [ours], []], looksAfterHangUp: undefined }),
+  // It is let go of while the host answers, so an answer from before says nothing of it.
+  old(null, { lookMs: 400, looks: [[{ ...ours, forgottenFromMs: 1_000 }, { id: 'used' }]], held: ['ours', 'used'], letGo: [{ fromMs: 300, terminals: { ours: { killMs: 300 } } }], waitMs: 1_500 }),
+  old(null, { lookMs: 400, looks: [[{ id: 'ours', dead: true }]], letGo: [{ fromMs: 300, terminals: { ours: { killMs: 300 } } }] }),
+];
+
+/** What the desktop app does since it ends the terminals it has let go of. */
+export const routingNewer = {
+  'settle-let-go': { call: settleRefusal, inputs: letGoRefusals.map((setting) => [setting]) },
+};
 
 export const routing = {
   'host-router': { call: runRouter, inputs: routerRuns },

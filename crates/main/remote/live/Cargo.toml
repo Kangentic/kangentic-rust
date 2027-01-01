@@ -18,6 +18,7 @@ doctest = false
 
 [dependencies]
 futures-util.workspace = true
+indexmap.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-error-reporting.workspace = true
@@ -37,7 +38,6 @@ tokio.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
-indexmap.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-analytics.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }

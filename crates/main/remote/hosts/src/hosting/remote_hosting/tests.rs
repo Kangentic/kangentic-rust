@@ -1,8 +1,9 @@
+use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli::cli_target::CliPlace;
 use kangentic_analytics::analytics::handled_report::RanForBucket;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_pty_lifecycle::remote_sessions::LiveRefusalInput;
-use kangentic_pty_lifecycle::spawn::start_error::LiveRefusalOutcome;
+use kangentic_pty_lifecycle::remote_sessions::{LetGoTerminal, LiveRefusalInput};
+use kangentic_pty_lifecycle::spawn::start_error::{LiveRefusalOutcome, OldKill};
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::host_installer::{
     HostArch, HostAsset, HostInstallErrorCode, HostInstallStep, InstalledHost,
@@ -167,6 +168,7 @@ struct State {
     agents_may_differ: bool,
     listener: Option<Arc<dyn Fn() + Send + Sync>>,
     records: Option<HashSet<String>>,
+    let_go: IndexMap<String, LetGoTerminal>,
 }
 
 struct World {
@@ -542,6 +544,7 @@ fn new_world(setting: &mut Setting) -> Arc<World> {
             agents_may_differ: false,
             listener: None,
             records: None,
+            let_go: IndexMap::new(),
         }),
         answers: Answers::default(),
         projects: std::mem::take(&mut setting.projects),
@@ -607,6 +610,20 @@ fn assets_of(version: Option<Option<String>>) -> ListAssets {
     })
 }
 
+impl LetGoTerminals for Fake {
+    fn let_go(&self, _host_id: &str) -> IndexMap<String, LetGoTerminal> {
+        lock(&self.0.state).let_go.clone()
+    }
+
+    fn kill(&self, host_id: &str, session_id: &str) {
+        self.0.tell(json!(["kill", host_id, session_id]));
+    }
+
+    fn settle_gone(&self, host_id: &str, session_id: &str, exit_code: Option<i64>) {
+        self.0.tell(json!(["gone", host_id, session_id, exit_code]));
+    }
+}
+
 struct Run {
     world: Arc<World>,
     hosting: Arc<RemoteHosting>,
@@ -661,6 +678,7 @@ impl Run {
             }),
             send: sender(&world),
             live_sessions: Arc::new(move |host_id| routing.sessions(host_id)),
+            let_go: fake.clone(),
             events: Arc::new(Events {
                 world: world.clone(),
                 status: status.clone(),
@@ -935,6 +953,89 @@ fn only_a_terminal_that_no_record_names_is_hung_up() {
             only_stray
         );
     });
+}
+
+/// The app holds a terminal that ended nothing when it was killed. It is ended for the task's next start when no session
+/// uses it, and left alone when one does.
+#[test]
+fn a_terminal_that_was_let_go_of_makes_room_for_the_next_start() {
+    let settle_with = |is_let_go: bool| {
+        let mut told = None;
+        run_in_order(async {
+            let run = Run::new(Setting::default(), &Default::default(), Platform::Linux);
+            let look = |is_alive: bool| {
+                let session = json!({
+                    "sessionId": TERMINAL, "taskId": "task-1", "projectId": "project-1", "pid": 4100,
+                    "alive": is_alive, "exitCode": if is_alive { None } else { Some(129) },
+                    "wirePtyId": null, "inAltScreen": false,
+                });
+                let snapshot = json!({
+                    "ownerEpoch": 1, "daemonPid": 1, "daemonStartedAt": "", "sessions": [session],
+                });
+                Answer {
+                    value: Some(snapshot),
+                    throws: None,
+                    code: None,
+                }
+            };
+            {
+                let mut state = lock(&run.world.state);
+                state.is_terminal_alive = true;
+                state.records = Some(HashSet::new());
+                if is_let_go {
+                    let terminal = LetGoTerminal {
+                        kill_sent_at_ms: Some(0),
+                        parked: false,
+                    };
+                    state.let_go.insert(TERMINAL.to_owned(), terminal);
+                }
+            }
+            // The two looks of the settler and the one before the end. The next ones come after it.
+            for _ in 0..3 {
+                run.world.answers.queue("snapshot", look(true), !is_let_go);
+            }
+            if is_let_go {
+                let done = json!({ "code": 0, "stdout": "", "stderr": "", "timedOut": false });
+                let done = Answer {
+                    value: Some(done),
+                    throws: None,
+                    code: None,
+                };
+                run.world.answers.queue("runCommand", done, false);
+                run.world.answers.queue("snapshot", look(false), true);
+            }
+            let input = LiveRefusalInput {
+                host_id: HOST.to_owned(),
+                task_id: "task-1".to_owned(),
+                project_id: "project-1".to_owned(),
+                session_id: "session-new".to_owned(),
+            };
+            let (wait, poll) = (Duration::from_secs(5), Duration::from_millis(250));
+            let settled = settle_live_refusal(&*run.hosting.refusals, &input, wait, poll).await;
+            let calls = lock(&run.world.calls).clone();
+            let ends = calls.into_iter().filter(|call| call[1] != "request");
+            let ends = ends
+                .filter(|call| ["hang up", "kill", "gone"].contains(&call[1].as_str().unwrap()));
+            let ends: Vec<Value> = ends
+                .map(|call| json!(call.as_array().unwrap()[1..]))
+                .collect();
+            told = Some((settled.outcome, settled.old_kill, ends));
+        });
+        told.unwrap()
+    };
+    let ended = vec![
+        json!(["hang up", ["4100"]]),
+        json!(["gone", HOST, TERMINAL, 129]),
+    ];
+    let long_ago = Some(OldKill::Over10Minutes);
+    assert_eq!(
+        settle_with(true),
+        (LiveRefusalOutcome::EndedLetGo, long_ago, ended)
+    );
+    assert_eq!(
+        settle_with(false),
+        (LiveRefusalOutcome::StillLive, None, Vec::new())
+    );
 }
 
 /// Sends one call, lets the host refuse it, and gives what went to the link and the words that came back.

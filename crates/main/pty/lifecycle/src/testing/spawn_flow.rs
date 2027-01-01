@@ -391,6 +391,7 @@ impl LiveRefusals for FakeRefusals {
         let unsettled = LiveRefusal {
             outcome: LiveRefusalOutcome::NotSettled,
             ran_for_ms: 0,
+            old_kill: None,
             live_session_ids: None,
         };
         Box::pin(async { settled.unwrap_or(unsettled) })

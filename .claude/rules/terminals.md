@@ -32,8 +32,9 @@ as typing that lags, a card that says "running" for ever, or a dev server that s
 
 - It notes the agent, stops the user's input and then gives a young agent its exit keys and some time. An agent whose console may simply be closed says so through its adapter,
   as Claude does on Windows and Linux. Killing the program directly makes Claude believe that it crashed, and it starts in its plain look from then on.
-- `safe_kill_pty` has three other uses: a terminal that never became a session, a young agent whose time is over (`deferred_kill.rs`), and the end of the app, which
-  ends all sessions itself (`crates/main/startup/src/quit/sessions.rs`). Add no fourth.
+- `safe_kill_pty` has four other uses: a terminal that never became a session, a young agent whose time is over (`deferred_kill.rs`), the end of the app, which
+  ends all sessions itself (`crates/main/startup/src/quit/sessions.rs`), and a terminal on an SSH host that no session uses any more and that never got its kill
+  (`let_go.rs`), only when it holds up the next start of its task. Add no fifth.
 - **What ends a session also tells the windows,** with its new state or with its removal. A removal is a message of its own: a page that asks for all sessions neither brings
   an ended one back nor drops one it has heard of since.
 - **Whoever deletes a worktree waits until the terminal and its agent are gone.** Windows deletes no folder that a program stands in.
@@ -47,7 +48,8 @@ as typing that lags, a card that says "running" for ever, or a dev server that s
 - **Nothing that reads the variables or the command line of a program writes them down or returns them.** They hold keys of other programs.
 
 **A terminal on another computer.** It has no process id here. One that cannot be reached may still run, so a lost connection is a state and never an end. When the app
-closes, the agents there go on.
+closes, the agents there go on. A session that is removed stays on its host until its terminal has exited, or the kill finds no terminal. One that the app let go of is ended by its
+process id only when it blocks its task's next start, never while a session, a start or a record uses it.
 
 **One count of cells.** What works out where text stands takes `wcwidth_v11` of `crates/shared/domain`. Two tables differ for emoji, and the text beside one moves.
 

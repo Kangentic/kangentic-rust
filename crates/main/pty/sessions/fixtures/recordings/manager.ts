@@ -210,6 +210,7 @@ const plain = (value: unknown): unknown => {
   if (value === undefined || value === null) return null;
   if (Array.isArray(value) && value.some((row) => row && typeof row === 'object' && 'pty' in row)) return value.map(toSession);
   if (value instanceof Set) return [...value];
+  if (value instanceof Map) return Object.fromEntries(value);
   if (value instanceof RegExp) return value.source;
   if (value instanceof Error) return { error: value.name, message: value.message };
   if (typeof value === 'function') return 'function';
@@ -451,11 +452,19 @@ const randomLists = Array.from({ length: 40 }, (_, seed) => listOf(seed + 1, 60)
  */
 const PAUSED_WITHOUT_ID = new Map<Story[], number[]>([
   [STORIES.hostEvents, [5]], [STORIES.launches, [6, 12, 29]], [STORIES.grids, [3, 8, 11]], [STORIES.anchors, [0]], [STORIES.queue, [6]], [STORIES.endings, [4, 9, 10, 21]],
-  [STORIES.programs, [0, 4, 22, 26]], [STORIES.files, [9, 12]], [STORIES.remote, [24]], [STORIES.starts, [3, 7, 11]], [STORIES.windows, [13, 17, 21]], [randomLists, [6, 16, 23]],
+  [STORIES.programs, [0, 4, 22, 26]], [STORIES.files, [9, 12]], [STORIES.remote, [24]], [STORIES.starts, [3, 7, 11]], [STORIES.windows, [13, 17, 21]], [randomLists, [16, 23]],
 ]);
 
-const unchanged = (stories: Story[]) => told(stories.filter((_, index) => !PAUSED_WITHOUT_ID.get(stories)?.includes(index)));
-const paused = (...lists: Story[][]) => told(lists.flatMap((stories) => (PAUSED_WITHOUT_ID.get(stories) ?? []).map((index) => stories[index])));
+/** The stories that remove a session whose terminal still lives on a host. 0.74.0 told the host so at once, and now that terminal's exit does. */
+const REMOVED_ON_HOST = new Map<Story[], number[]>([[STORIES.remote, [16, 19]], [STORIES.starts, [22]], [randomLists, [13, 38]]]);
+
+/** The stories of either kind in which a start is also slow. They wait for the newer app's way to judge a slow start. */
+const SLOW_START = new Map<Story[], number[]>([[STORIES.remote, [27]], [randomLists, [6, 32, 36]]]);
+
+const MOVED = [PAUSED_WITHOUT_ID, REMOVED_ON_HOST, SLOW_START];
+const unchanged = (stories: Story[]) => told(stories.filter((_, index) => !MOVED.some((moved) => moved.get(stories)?.includes(index))));
+const movedOf = (moved: Map<Story[], number[]>, lists: Story[][]) => lists.flatMap((stories) => (moved.get(stories) ?? []).map((index) => stories[index]));
+const paused = (...lists: Story[][]) => told(movedOf(PAUSED_WITHOUT_ID, lists));
 const ON_WINDOWS = { platform: 'win32' as const };
 
 export const pausedWithoutId = {
@@ -463,6 +472,8 @@ export const pausedWithoutId = {
   'manager-pauses-windows': { ...paused(STORIES.windows), ...ON_WINDOWS },
   'manager-lists-pauses': paused(randomLists),
 };
+
+export const letGoOnHost = { 'manager-let-go': told([...movedOf(REMOVED_ON_HOST, [...REMOVED_ON_HOST.keys()]), ...STORIES.letGo]) };
 
 export const recordings = {
   'manager-first': unchanged(first),

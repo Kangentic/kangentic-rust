@@ -58,6 +58,16 @@ pub trait RemoteSessions {
     fn release(&self, session_id: &str);
 }
 
+/// `LetGoTerminal`: a terminal on a host that no session uses and that was not heard to have exited.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LetGoTerminal {
+    /// When its first kill was sent, in milliseconds since 1970. `None` when it never got one.
+    pub kill_sent_at_ms: Option<i64>,
+    /// Its agent was told to exit, and the kill waits until it had some time for it.
+    pub parked: bool,
+}
+
 /// `LiveRefusalInput`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveRefusalInput {

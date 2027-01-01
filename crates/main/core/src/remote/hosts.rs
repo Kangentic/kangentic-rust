@@ -95,7 +95,7 @@ use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::shipped::beside_this_program;
 use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
 use kangentic_pty_session_access::sessions::SessionsAfar;
-use kangentic_remote_live::relay::{SessionRelay, SettleRefusals};
+use kangentic_remote_live::relay::{LetGoAfar, SessionRelay, SettleRefusals};
 use kangentic_remote_live::updates::{
     Restarts, UpdatesAfar, UpdatesOnDesk, app_is_gone, live_remote_ptys,
 };
@@ -568,6 +568,7 @@ impl HostSide {
                 let sessions = sessions.clone();
                 Arc::new(move |host_id| live_remote_ptys(&sessions, host_id))
             },
+            let_go: Arc::new(LetGoAfar(sessions.clone())),
             events: Arc::new(Events {
                 pushes: desk.pushes.clone(),
                 agents: from.agents.clone(),

@@ -82,7 +82,9 @@ type ServiceStep =
   | { do: 'refuse'; name?: string; message: string; unanswered?: boolean }
   | { do: 'link'; host: string; state: RemoteLinkState }
   | { do: 'call'; as: string; method: string; args: unknown[] }
-  | { do: 'end'; as: string; host: string; projects: string[]; timeoutMs?: number; pollMs?: number; keep?: string[]; only?: string[] }
+  | { do: 'end'; as: string; host: string; projects: string[]; timeoutMs?: number; pollMs?: number; keep?: string[]; only?: string[]; letGo?: boolean }
+  /** What the app has let go of from now on. */
+  | { do: 'letGo'; ids: string[] }
   | { do: 'forget' | 'look'; host: string }
   | { do: 'advance'; ms: number };
 
@@ -96,6 +98,7 @@ async function runServiceScript(setting: ServiceSetting, steps: ServiceStep[]): 
   const installs: Array<{ resolve: (installed: InstalledHost) => void; reject: (error: Error) => void }> = [];
   const requests: Array<{ resolve: (answer: unknown) => void; reject: (error: Error) => void }> = [];
   const hosts = setting.hosts ?? { a: {} };
+  let letGo: string[] = [];
   const service = new RemoteHostService({
     sshPath: 'ssh',
     hosts: {
@@ -153,8 +156,10 @@ async function runServiceScript(setting: ServiceSetting, steps: ServiceStep[]): 
           watch(step.as, service.endSessionsLeftRunning(step.host, new Set(step.projects), {
             ...(step.timeoutMs === undefined ? {} : { timeoutMs: step.timeoutMs }), ...(step.pollMs === undefined ? {} : { pollMs: step.pollMs }),
             ...(step.keep ? { keepSessionIds: new Set(step.keep) } : {}), ...(step.only ? { onlySessionIds: new Set(step.only) } : {}),
+            ...(step.letGo ? { isLetGo: (sessionId: string) => letGo.includes(sessionId) } : {}),
           }));
           break;
+        case 'letGo': letGo = step.ids; break;
         case 'forget': service.forgetProgram(step.host); break;
         case 'look': {
           const version = service.programVersion(step.host);
@@ -264,6 +269,22 @@ const serviceScripts: Array<[ServiceSetting, ServiceStep[]]> = [
   ...[0, -1, 1, 9007199254740992].map((pid): [ServiceSetting, ServiceStep[]] => [{}, [end(), snapshot(record('fine'), record('s1', { pid }))]]),
   [{}, [end(), refuse('x', 'HostUnreachableError'), end({ as: 'two' }), snapshot(record('s1')), refuse('could not run'), end({ as: 'three' }), snapshot(record('s1')), commandDone, refuse('gone')]],
 ];
+
+const letGo = (...ids: string[]): ServiceStep => ({ do: 'letGo', ids });
+const HOLDS: ServiceSetting = { sessions: { a: [{ sessionId: 'old', ptyId: 1 }, { sessionId: 'used', ptyId: 2 }] } };
+const bothHeld = snapshot(record('old', { pid: 41 }), record('used', { pid: 42 }));
+const letGoScripts: Array<[ServiceSetting, ServiceStep[]]> = [
+  // One that was let go of is ended, and one that a session uses never. Without the question both stay.
+  [HOLDS, [letGo('old'), end({ letGo: true }), bothHeld, commandDone, bothHeld, wait(250), snapshot(record('used')), end({ as: 'not asked' }), bothHeld]],
+  // A session takes it into use while the host is asked, and while its end is waited for.
+  [HOLDS, [letGo('old'), end({ letGo: true }), letGo(), bothHeld]],
+  [HOLDS, [letGo('old'), end({ letGo: true }), bothHeld, commandDone, letGo(), bothHeld]],
+  // A record still says that it runs, and another one is meant.
+  [HOLDS, [letGo('old'), end({ letGo: true, keep: ['old'] }), bothHeld, end({ as: 'other', letGo: true, only: ['used'] }), bothHeld]],
+];
+
+/** What the desktop app does since it ends the terminals it has let go of. */
+export const hostAccessNewer = { 'host-service-let-go': { call: runServiceScript, inputs: letGoScripts } };
 
 // ---- Commands on a host, against answers written out here.
 

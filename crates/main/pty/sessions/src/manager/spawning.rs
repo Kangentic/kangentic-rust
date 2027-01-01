@@ -160,7 +160,16 @@ pub(super) struct InFlightSpawn {
     cancelled: Cell<bool>,
     /// Set for a terminal that came too late and is being ended.
     abandoned: Cell<Option<LocalBoxFuture<'static, ()>>>,
+    /// Stays true once `abandoned` is waited for.
+    is_abandoned: Cell<bool>,
     settled: Answer<()>,
+}
+
+impl InFlightSpawn {
+    /// It was called off and its terminal was ended. It stays under way until that one exits.
+    pub(super) const fn is_let_go(&self) -> bool {
+        self.cancelled.get() && self.is_abandoned.get()
+    }
 }
 
 fn whole(side: Number) -> u32 {
@@ -812,6 +821,7 @@ impl SessionManager {
             column_exempt: is_column_exempt(&GatedInput::from(&start.input)),
             cancelled: Cell::default(),
             abandoned: Cell::default(),
+            is_abandoned: Cell::default(),
             settled: has_settled.map(drop).boxed_local().shared(),
         });
         self.in_flight
@@ -1110,6 +1120,7 @@ impl SpawnSessions for Link {
             .and_then(|manager| manager.in_flight_spawn(session_id));
         if let Some(spawn) = spawn {
             spawn.abandoned.set(Some(exited));
+            spawn.is_abandoned.set(true);
         }
     }
 

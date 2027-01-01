@@ -1,6 +1,7 @@
-// What the desktop app at 62d359c82 answers, which is newer than 0.74.0. Record it with `--original <clone>`.
+// What the desktop app at d1b1d8652 answers, which is newer than 0.74.0. Record it with `--original <clone>`.
 import { SessionIdScanner } from '../../../../../../src/main/pty/lifecycle/session-id-manager';
-import { remote, story, type Story } from '../recordings/flow';
+import { recordings as failureRecordings, type Failure } from '../recordings/failures';
+import { refusedLive as refusedStart, remote, story, type Story } from '../recordings/flow';
 import { isQuotedSessionId, matchUnquotedSessionId, quotedIdTokens } from '../../../../../../src/main/pty/lifecycle/quoted-session-ids';
 
 const QUOTED_UUID = '019d60ac-b67c-7a22-bcbb-af55c8295c38';
@@ -42,6 +43,23 @@ const startStory = async (told: Story, shellLabel: string) => {
   return { host: idsIn('host.spawn', 1), row: idsIn('add', 2) };
 };
 
+type Outcome = NonNullable<Failure['liveRefusal']>['outcome'];
+/** What became of a terminal that was let go of. 0.74.0 knows neither the outcomes nor what was sent to it before. */
+const letGo = (outcome: string, oldKill?: string) => ({ outcome: outcome as Outcome, ranForMs: 1_200, ...(oldKill ? { oldKill } : {}) });
+
+/** How many times the host was asked to start the session, and what it ended with. */
+const settledStory = async (told: Story, shellLabel: string) => {
+  const { answer, calls } = await story(told, shellLabel) as { answer: unknown; calls: unknown[][] };
+  return { answer, starts: calls.filter((call) => call[0] === 'host.spawn').length, built: calls.filter((call) => call[0] === 'exit') };
+};
+
+const failedStart = failureRecordings['spawn-failure'];
+/** A start the host refused beside a terminal that was let go of. */
+const refusedBeside = (oldKill: string | undefined, outcome = 'let_go_outlived') => {
+  const like = failedStart.inputs.find(([failure, attempt]) => failure.code === 'SPAWN_REFUSED_LIVE' && attempt.remoteStep === 'spawn')!;
+  return [{ ...like[0], liveRefusal: letGo(outcome, oldKill) }, like[1], like[2]] as typeof like;
+};
+
 const sent = (id: string) => `The last run said session id: ${id} before it died.`;
 const cutAt = (kept: number) => `session id: ${QUOTED_NATIVE.slice(0, kept)}Build\nsession id: ${OWN_NATIVE}\n`;
 const native = [QUOTED_NATIVE.toLowerCase()];
@@ -71,6 +89,19 @@ const starts: Story[] = [
 
 export default {
   'spawn-flow-sent-ids': { call: startStory, platform: 'linux' as const, files: { '/project/file': '', '/home/dev/file': '', '/bin/bash': '' }, inputs: starts.map((told): [Story, string] => [told, 'bash']) },
+  'spawn-flow-let-go': {
+    call: settledStory, platform: 'linux' as const, files: { '/project/file': '', '/home/dev/file': '', '/bin/bash': '' },
+    inputs: [
+      { starts: [refusedStart, 2], settled: letGo('ended_let_go', 'over_10m') }, { starts: [refusedStart, 2], settled: letGo('let_go_outlived', 'under_1m') },
+    ].map((told): [Story, string] => [{ input: remote, agent: 'full', ...told }, 'bash']),
+  },
+  'spawn-failure-let-go': {
+    ...failedStart,
+    inputs: [
+      ...['none', 'parked', 'under_5s', 'under_1m', 'under_10m', 'over_10m', undefined].map((oldKill) => refusedBeside(oldKill)),
+      refusedBeside('over_10m', 'retry_refused'), refusedBeside('none', 'hangup_failed'),
+    ],
+  },
   'quoted-id-tokens': {
     call: quotedIdTokens,
     inputs: [

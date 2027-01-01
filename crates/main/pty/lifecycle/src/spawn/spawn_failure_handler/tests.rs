@@ -49,7 +49,18 @@ fn input_of(recorded: Value) -> SpawnSessionInput {
 
 #[test]
 fn leaves_what_the_original_leaves_after_a_failed_start() {
-    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "spawn-failure") {
+    fails_as_recorded("spawn-failure");
+}
+
+/// The report says how long before the old terminal was told to end. Without that, one whose end was lost looks like one
+/// that nobody ever ended.
+#[test]
+fn a_start_refused_beside_a_terminal_that_was_let_go_of_says_what_that_one_was_sent() {
+    fails_as_recorded("newer/spawn-failure-let-go");
+}
+
+fn fails_as_recorded(recording: &str) {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), recording) {
         let answers: Answers = case.argument(2);
         let error = StartError {
             host_request: answers.host_request(),

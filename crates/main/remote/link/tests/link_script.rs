@@ -719,6 +719,12 @@ async fn a_hub_does_what_the_original_does() {
     run_scripts("hub-script").await;
 }
 
+/// An agent on a host runs on for good when its session is removed first and the kill after it reaches no host.
+#[tokio::test(start_paused = true)]
+async fn the_kill_of_a_removed_session_still_goes_to_its_host() {
+    run_scripts("newer/hub-script-removed").await;
+}
+
 fn setting(json: Value) -> Setting {
     serde_json::from_value(json).unwrap()
 }

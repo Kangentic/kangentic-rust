@@ -221,15 +221,41 @@ impl PtyHostClient {
     /// `liveRemotePtys(hostId)`
     #[must_use]
     pub fn live_remote_ptys(&self, host_id: &str) -> Vec<RemoteSessionRoute> {
-        let ptys = self.ptys.borrow();
-        let live = ptys
-            .iter()
-            .filter(|(_, pty)| pty.host_id() == Some(host_id) && !pty.has_exited());
-        live.map(|(pty_id, pty)| RemoteSessionRoute {
+        let live = self.live_remote_ptys_of(host_id).into_iter();
+        live.map(|pty| RemoteSessionRoute {
             session_id: pty.session_id().to_owned(),
-            pty_id: *pty_id,
+            pty_id: pty.pty_id().0,
         })
         .collect()
+    }
+
+    /// `liveRemoteHandles(hostId)`: the terminals themselves, which say whether and when they were asked to end.
+    #[must_use]
+    pub fn live_remote_ptys_of(&self, host_id: &str) -> Vec<Rc<RemotePty>> {
+        self.ptys_that(|pty| pty.host_id() == Some(host_id) && !pty.has_exited())
+    }
+
+    /// `hasLiveRemotePty(sessionId)`: the session's terminal is on an SSH host and was not told to have exited.
+    #[must_use]
+    pub fn has_live_remote_pty(&self, session_id: &str) -> bool {
+        self.ptys.borrow().values().any(|pty| {
+            pty.host_id().is_some() && pty.session_id() == session_id && !pty.has_exited()
+        })
+    }
+
+    /// `settleGoneRemoteHandle(handle, exitCode)`: ends a terminal that its host says is gone, as its own exit would.
+    /// A host that lost its id over a restart tells no exit, and the terminal would count as alive until the app
+    /// quits, which holds an update of the host's program. An exit that still comes finds nothing.
+    pub fn settle_gone_remote_pty(&self, pty: &Rc<RemotePty>, exit_code: Option<i64>) {
+        let Some((pty, listener)) = self.take_pty(Rc::clone(pty)) else {
+            return;
+        };
+        pty.mark_exited();
+        let exit = PtyExit {
+            exit_code: exit_code.unwrap_or_else(|| PTY_HOST_LOST_EXIT_CODE.into()),
+            signal: None,
+        };
+        self.tell_exit(Some(&pty), listener, exit);
     }
 
     /// `adoptRemoteSessions(hostId, sessions)`: takes back sessions the host kept running. A session it did not
@@ -294,7 +320,12 @@ impl PtyHostClient {
 
     fn add(&self, new: NewPty, pid: Option<u32>) -> Rc<RemotePty> {
         let pty_id = new.pty_id;
-        let pty = Rc::new(RemotePty::new(new, pid, Arc::clone(&self.transport)));
+        let pty = Rc::new(RemotePty::new(
+            new,
+            pid,
+            Arc::clone(&self.transport),
+            Arc::clone(&self.clock),
+        ));
         self.ptys.borrow_mut().insert(pty_id, Rc::clone(&pty));
         pty
     }
@@ -636,13 +667,10 @@ impl PtyHostClient {
         }
     }
 
-    /// The terminals that end with something else than an exit of their own.
-    fn ending(&self, is_ending: impl Fn(&RemotePty) -> bool) -> Vec<Rc<RemotePty>> {
+    /// The terminals of which this is true, in the order they started.
+    fn ptys_that(&self, is_one: impl Fn(&RemotePty) -> bool) -> Vec<Rc<RemotePty>> {
         let ptys = self.ptys.borrow();
-        ptys.values()
-            .filter(|pty| is_ending(pty))
-            .cloned()
-            .collect()
+        ptys.values().filter(|pty| is_one(pty)).cloned().collect()
     }
 
     /// Takes a terminal out, with who waits for it. `None` when it is out already.
@@ -678,7 +706,7 @@ impl PtyHostClient {
 
     /// `reportHostLost()`, for the sessions. A terminal on an SSH host goes on without the local host.
     fn on_host_lost(&self) {
-        let ending = self.ending(|pty| pty.pid().is_some()).into_iter();
+        let ending = self.ptys_that(|pty| pty.pid().is_some()).into_iter();
         // All are out before the first is told, as in the original.
         let taken: Vec<_> = ending.filter_map(|pty| self.take_pty(pty)).collect();
         let session_ids = self.end_lost(taken);
@@ -692,7 +720,7 @@ impl PtyHostClient {
         let lost: HashSet<&str> = lost.iter().map(String::as_str).collect();
         let is_lost = |pty: &RemotePty| pty.pid().is_none() && lost.contains(pty.session_id());
         // One after the other here, so what hears of the first can still change who waits for the next.
-        let ending = self.ending(is_lost).into_iter();
+        let ending = self.ptys_that(is_lost).into_iter();
         let session_ids = self.end_lost(ending.filter_map(|pty| self.take_pty(pty)));
         if !session_ids.is_empty()
             && let Some(handler) = self.lifecycle()

@@ -3,6 +3,7 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
+use kangentic_agent_common::clock::Clock;
 use kangentic_pty_lifecycle::pty_handle::{PtyExitedError, PtyHandle, PtyId, PtyKillError};
 
 use super::transport::HostTransport;
@@ -18,6 +19,8 @@ pub struct RemotePty {
     has_exited: Cell<bool>,
     /// Somebody has waited for its end at some time.
     pub(super) was_awaited: Cell<bool>,
+    first_kill_sent_at_ms: Cell<Option<i64>>,
+    clock: Arc<dyn Clock>,
     transport: Arc<dyn HostTransport>,
 }
 
@@ -32,7 +35,12 @@ pub(super) struct NewPty {
 
 impl RemotePty {
     /// `pid` is what the host answered, and counts only for a terminal on this computer.
-    pub(super) fn new(new: NewPty, pid: Option<u32>, transport: Arc<dyn HostTransport>) -> Self {
+    pub(super) fn new(
+        new: NewPty,
+        pid: Option<u32>,
+        transport: Arc<dyn HostTransport>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self {
             pty_id: new.pty_id,
             pid: if new.host_id.is_none() { pid } else { None },
@@ -41,6 +49,8 @@ impl RemotePty {
             host_id: new.host_id,
             has_exited: Cell::new(false),
             was_awaited: Cell::new(false),
+            first_kill_sent_at_ms: Cell::new(None),
+            clock,
             transport,
         }
     }
@@ -59,6 +69,13 @@ impl RemotePty {
     #[must_use]
     pub const fn has_exited(&self) -> bool {
         self.has_exited.get()
+    }
+
+    /// When the host was first asked to end it, or `None` when it never was. The first, since the host ignores every
+    /// kill after it.
+    #[must_use]
+    pub const fn kill_sent_at_ms(&self) -> Option<i64> {
+        self.first_kill_sent_at_ms.get()
     }
 
     pub(super) fn mark_exited(&self) {
@@ -112,6 +129,9 @@ impl PtyHandle for RemotePty {
                 code: Some("ESRCH".to_owned()),
                 message: "kill ESRCH".to_owned(),
             });
+        }
+        if self.first_kill_sent_at_ms.get().is_none() {
+            self.first_kill_sent_at_ms.set(Some(self.clock.now_ms()));
         }
         self.transport.post(HostCommand::Kill {
             pty_id: self.pty_id,

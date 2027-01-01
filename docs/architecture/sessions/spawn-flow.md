@@ -137,8 +137,8 @@ accounts](../../integrations/accounts.md).
        (`SPAWN_REFUSED_LIVE`) is settled before the host drops the scrollback of the task's earlier
        sessions (`crates/main/remote/hosts/src/sessions/live_spawn_refusal.rs`, see [SSH remote
        hosts](../../platforms/ssh-remote.md)): a wait for this app's own exiting PTY, or a hangup of
-       one that nothing here holds and no `running` record names. Only a settle that cleared the
-       refusal is followed by one more start. A refusal that still stands carries its outcome to the
+       one no `running` record names that nothing here holds, or that this app let go of and that
+       outlived its grace. Only a settle that cleared the refusal is followed by one more start. A refusal that still stands carries its outcome to the
        report and sets the card's reason to `host-terminal-live`. The drain then treats each
        sibling's host session by `sibling_host_removal`: one whose PTY this app holds is removed
        when that PTY's exit lands here (unless a later start has taken the id back), one the host
