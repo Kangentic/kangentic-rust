@@ -44,7 +44,7 @@ apt-get install -y -qq --no-install-recommends \
   libcurl4-openssl-dev libexpat1-dev zlib1g-dev
 
 fetch() {
-  curl -fsSL --retry 3 "$1" -o "$2"
+  curl -fsSL --retry 3 --retry-all-errors "$1" -o "$2"
   echo "$3  $2" | sha256sum --check --quiet
 }
 
