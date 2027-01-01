@@ -15,13 +15,13 @@ import { permissionLabels } from './record/permission-labels';
 import type { TabState } from './record/state';
 import { filledTab } from './record/tab';
 
-const tabs = (inputs: [string, TabState][]) => ({ call: (tab: string, state: TabState) => drawn(filledTab(tab, state)), inputs });
+// The age of a change is told from now, and a date of this year is drawn without its year. The tests take the same moment.
+const NOW = '2026-11-02T09:05:00.000Z';
+
+const tabs = (inputs: [string, TabState][]) => ({ call: (tab: string, state: TabState) => drawn(filledTab(tab, state)), inputs, now: NOW });
 
 // The original paints the theme on the page, and the page of the recorder has no list of classes to go through.
 Object.assign(document.documentElement.classList, { forEach: () => {} });
-
-// The age of a change is told from now. The tests take the same moment.
-Date.now = () => Date.parse('2026-11-02T09:05:00.000Z');
 
 export default {
   'plain-tabs': tabs(plainTabs),

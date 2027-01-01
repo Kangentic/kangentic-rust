@@ -9,6 +9,8 @@ import { useConfigStore } from '../../../../../../../../src/renderer/stores/conf
 import { useSessionStore } from '../../../../../../../../src/renderer/stores/session-store';
 import type { GitTaskChangesResult, Task, TaskReport } from '../../../../../../../../src/shared/types';
 
+/** The clock of the recorder. A date of this year is drawn without its year. */
+const NOW = '2026-10-17T12:00:00.000Z';
 const MINUTE = 60_000;
 const at = (time: string) => `2026-10-13T${time}:00.000Z`;
 const column = (swimlaneId: string, name: string, color: string, change: object = {}) => ({ swimlaneId, name, color, icon: null, role: null, ...change });
@@ -213,6 +215,6 @@ const tipReports: TaskReport[] = [
 ];
 
 export default {
-  'completed-task-view': { call: completedTaskView, inputs: scenes.map((steps): [Step[]] => [steps]) },
-  'timeline-tips': { call: tips, inputs: tipReports.map((shown): [TaskReport] => [shown]) },
+  'completed-task-view': { call: completedTaskView, inputs: scenes.map((steps): [Step[]] => [steps]), now: NOW },
+  'timeline-tips': { call: tips, inputs: tipReports.map((shown): [TaskReport] => [shown]), now: NOW },
 };

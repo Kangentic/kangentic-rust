@@ -14,6 +14,8 @@ import type { AgentAccount, AgentAccountLoginEnded, AgentAccountsCard, AgentAcco
 import type { RateLimitWindow } from '../../../../../../../src/shared/types';
 
 const NOW = Date.UTC(2026, 5, 9, 12);
+/** The clock of the recorder. A date of this year is drawn without its year. */
+const TODAY = new Date(NOW).toISOString();
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -135,10 +137,11 @@ const ON_THE_POINTER = ['active', 'active with a grip', 'another one', 'full wit
 const named = <Case,>(cases: Record<string, Case>) => Object.entries(cases).map(([name, shown]): [string, Case] => [name, shown]);
 
 export const accounts = (drawn: (element: ReactElement) => string) => ({
-  'account-row': { call: (_name: string, shown: RowCase) => drawn(rowInList(shown)), inputs: named(ROWS) },
+  'account-row': { call: (_name: string, shown: RowCase) => drawn(rowInList(shown)), inputs: named(ROWS), now: TODAY },
   'account-row-overlay': {
     call: (_name: string, shown: RowCase) => drawn(<AccountRowOverlay {...shown} onSwitchTo={nothing} onSignIn={nothing} onRemove={nothing} onTryAgain={nothing} />),
     inputs: named(ROWS).filter(([name]) => ON_THE_POINTER.includes(name)),
+    now: TODAY,
   },
   'account-row-skeleton': { call: () => drawn(<AccountRowSkeleton />), inputs: [[]] as [][] },
   'account-row-layout': { call: () => ({ ...layout }), inputs: [[]] as [][] },

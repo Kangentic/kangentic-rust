@@ -33,6 +33,8 @@ const inWindow = <Result>(height: number, screen: number | undefined, draw: () =
   }
 };
 const TS = Date.parse('2026-10-20T17:51:00.000Z');
+// A date of this year is drawn without its year, so the recorder's clock stands in the year of TS.
+const NOW = '2026-10-21T10:00:00.000Z';
 
 const user = (uuid: string, text: string, ts = TS): TranscriptEntry => ({ kind: 'user', uuid, ts, text });
 const agent = (uuid: string, blocks: TranscriptBlock[], more: object = {}): TranscriptEntry => ({ kind: 'assistant', uuid, ts: TS, blocks, ...more });
@@ -212,6 +214,7 @@ export default {
       { state: { ...shows, degraded: true, source: 'archive', archivedAgentName: 'Claude' }, entries: [] },
       { state: { ...shows, source: 'none' }, entries: [] },
     ] as Body[]).map((given): [Body] => [given]),
+    now: NOW,
   },
   'skeleton-heights': {
     call: (cover: number) => {
@@ -225,6 +228,7 @@ export default {
   skeleton: {
     call: (labelTs: number | null, className?: string) => inWindow(0, undefined, () => pieces(drawn(h(ConversationSkeleton, { labelTs, className })))),
     inputs: [[null], [TS, 'min-h-0 flex-1']] as Array<[number | null, string?]>,
+    now: NOW,
   },
   'search-snippet': {
     call: (text: string, start: number, end: number) => {
