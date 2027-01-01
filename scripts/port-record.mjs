@@ -7,6 +7,8 @@
 // A recording made from a clone names the commit the clone was at. From then on its recorder needs a clone: by the switch, or by
 // the variable PORT_ORIGINAL, which also reaches it through scripts/port-check.mjs. A check without one says that it compared
 // nothing, and passes. Recording without one is refused, because it would bring the older answers back.
+// All recordings of a folder come from one version. What changed in the desktop repo has a folder and a record.ts of its own,
+// fixtures/newer/, which also takes the stand-ins of fixtures/. scripts/port-check.mjs does not play that one.
 //
 // record.ts imports the original and names one recording per function:
 //
@@ -188,6 +190,7 @@ const workFolder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 
 process.on('exit', () => fs.rmSync(workFolder, { recursive: true, force: true }));
 const bundle = path.join(workFolder, 'bundle.cjs');
 
+const standInFolders = [path.dirname(recordFile), path.dirname(path.dirname(recordFile))].map((folder) => path.join(folder, 'stand-ins'));
 const replaced = new Set();
 const build = await esbuild.build({
   ...ORIGINAL_BUILD,
@@ -223,8 +226,8 @@ const build = await esbuild.build({
       builder.onLoad({ filter: /\.(ts|tsx|js|mjs|cjs)$/ }, async ({ path: file }) => {
         const name = path.relative(original, file);
         if (!isOriginal(name)) return undefined;
-        const standInFile = path.join(path.dirname(recordFile), 'stand-ins', path.relative('src', name));
-        if (name.startsWith('src') && fs.existsSync(standInFile)) {
+        const standInFile = standInFolders.map((folder) => path.join(folder, path.relative('src', name))).find((one) => fs.existsSync(one));
+        if (name.startsWith('src') && standInFile) {
           replaced.add(name.replaceAll('\\', '/'));
           return { contents: fs.readFileSync(standInFile, 'utf8'), loader: path.extname(file).slice(1), resolveDir: path.dirname(standInFile) };
         }

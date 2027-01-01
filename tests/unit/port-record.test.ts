@@ -203,6 +203,28 @@ describe('port-record', () => {
       expect(recording()).toMatchObject({ sources: ['src/shared/mark.ts', 'src/shared/only-in-the-clone.ts'], cases: [{ output: 'stood in for a!' }] });
     }, 120_000);
 
+    it('takes the stand-ins of fixtures/ for a folder below it, and that folder has its own first', () => {
+      commit();
+      const answer = (): unknown => recording('newer/sample')?.cases[0].output;
+      const newer = path.join(folder, 'newer/record.ts');
+      const standIn = (place: string, word: string): void => {
+        fs.mkdirSync(path.join(folder, place, 'shared'), { recursive: true });
+        fs.writeFileSync(path.join(folder, place, 'shared/word.ts'), `export const word = '${word}';`);
+      };
+      const play = (): void => {
+        const result = spawnSync(process.execPath, [SCRIPT, newer, '--original', clone], { encoding: 'utf8' });
+        expect(result.stderr).toBe('');
+      };
+      standIn('stand-ins', 'from above');
+      fs.mkdirSync(path.dirname(newer));
+      fs.writeFileSync(newer, source);
+      play();
+      expect(answer()).toBe('from above a!');
+      standIn('newer/stand-ins', 'from beside it');
+      play();
+      expect(answer()).toBe('from beside it a!');
+    }, 120_000);
+
     it('compares with that commit alone, and says so when it has no clone to compare with', () => {
       const first = commit();
       expect(record(source, '--original', clone).status).toBe(0);
