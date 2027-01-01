@@ -15,6 +15,7 @@ use kangentic_shared_types::BROWSER_PANE_REASON_MAX_LENGTH;
 
 use super::{BrowserTools, WAIT_MAX_TIMEOUT_MS};
 use crate::js::limit;
+use crate::request::tool_result::with_driver_note;
 use crate::request::toolbox::{Answer, Toolbox};
 use crate::tools::browser_capture_file::CAPTURE_COPY_DESCRIPTION;
 
@@ -795,8 +796,9 @@ fn handle_dialog() -> Definition {
                 .field(
                     "persist",
                     boolean().optional().describe(
-                        "True to answer every later dialog this way. Default false: the arm is \
-                        consumed by the next dialog, then reverts to dismiss.",
+                        "True to answer every later dialog this way, until the user clicks or types in \
+                        the page. Default false: the arm is consumed by the next dialog, then reverts to \
+                        dismiss.",
                     ),
                 ),
         )
@@ -913,8 +915,9 @@ fn throttle() -> Definition {
             everything late. Each axis you omit keeps what is in force, so call it twice to stack \
             them, and call it with no arguments to read the state. Every response reports what is in \
             force and how many requests are being held. Throttling survives navigation and reloads, \
-            and ends on `reset: true`, when your session ends, or when the page moves to a new surface \
-            (kangentic_browser_pop_out and kangentic_browser_dock start one with none). It reaches the \
+            and ends on `reset: true`, when your session ends, when the page moves to a new surface \
+            (kangentic_browser_pop_out and kangentic_browser_dock start one with none), or when the user \
+            clicks or types in the page. It reaches the \
             page and its iframes, cross-site ones included (an embedded demo or widget on another \
             origin), and while it is in force kangentic_browser_network and kangentic_browser_console \
             list the iframes' requests and messages too; a worker's own fetches are not held. A delay \
@@ -1105,7 +1108,11 @@ pub fn register(toolbox: &mut Toolbox, tools: &BrowserTools) {
         run: fn(BrowserTools, ToolCall) -> Work,
     ) {
         let tools = tools.clone();
-        toolbox.add(definition, move |call| run(tools.clone(), call));
+        toolbox.add(definition, move |call| {
+            let (tools, note) = tools.for_one_call();
+            let work = run(tools, call);
+            async move { Ok(with_driver_note(work.await?, note.get().copied())) }
+        });
     }
     add(toolbox, tools, list_panes(), BrowserTools::list_panes);
     add(toolbox, tools, open_pane(), BrowserTools::open_pane);

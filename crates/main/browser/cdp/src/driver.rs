@@ -183,8 +183,15 @@ impl PageDriver {
         })
     }
 
-    /// Disconnects. Nothing here waits, because it also runs while the program closes.
+    /// Disconnects, and leaves the page as it is: for a page that is going away. A page its user goes on with
+    /// is let go with [`Self::let_go`].
     pub fn detach(&self) {
+        self.disconnect(|_| {});
+    }
+
+    /// Runs `last` on the session and disconnects. Nothing here waits, because it also runs while the program
+    /// closes.
+    pub(crate) fn disconnect(&self, last: impl FnOnce(&Session)) {
         if self.inner.page.is_destroyed() {
             return;
         }
@@ -192,6 +199,8 @@ impl PageDriver {
         let Some(session) = connection.current.take() else {
             return;
         };
+        // Still under the lock, so none of it can reach the next connection.
+        last(&session);
         session.lock().cancel_hold_timers(None);
         connection
             .listening

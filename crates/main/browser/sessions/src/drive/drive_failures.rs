@@ -1,7 +1,7 @@
 //! What the error reports hear of a call that failed.
 //!
 //! Most failures are the page's or the agent's, and nobody hears of them. A screenshot that got no picture is
-//! ours, unless the system kept the app from drawing. Then it is counted once a run.
+//! ours, unless the system kept the app from drawing or the page was still loading. Then it is counted once a run.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use kangentic_browser_cdp::{
     CaptureEmulation, CaptureExceedsSurfaceError, CaptureHoldDiagnostics, CaptureHoldOutcome,
-    DriveTier, DriverError, HostGapMark, ScreenshotNotCompositedError,
+    DriveTier, DriverError, HoldSettlement, HostGapMark, ScreenshotNotCompositedError,
 };
 use kangentic_shared_types::BrowserPaneVisibility;
 use serde::Serialize;
@@ -204,6 +204,15 @@ impl DriveFailures {
             mark: error.host_gap_mark.clone(),
         };
         let gap = schedule.since(&lost.mark);
+        // After what the computer did, because a retry would meet that again. An armed hold whose host side never
+        // answered is still reported: that side is our own window, and no page keeps it from drawing.
+        let found = &error.diagnostics;
+        let is_our_window =
+            found.hold == CaptureHoldOutcome::Armed && found.host_hold == HoldSettlement::None;
+        if gap != HostGap::Yes && found.is_loading_page() && !is_our_window {
+            self.count_unavailable("page_loading", surface);
+            return;
+        }
         if gap != HostGap::Yes
             && schedule.can_change(&lost.mark)
             && schedule.app_may_be_descheduled()

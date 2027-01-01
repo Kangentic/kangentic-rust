@@ -41,7 +41,7 @@ async fn runs_one_call_at_a_time_in_order_and_other_pages_beside_it() {
                 held.notified().await;
                 log.lock().unwrap().push("first ends");
             };
-            queues.run(7, GUEST_DRIVE_WAIT_TIMEOUT, body).await
+            queues.run(7, GUEST_DRIVE_WAIT_TIMEOUT, body, || {}).await
         }
     });
     settle().await;
@@ -50,7 +50,9 @@ async fn runs_one_call_at_a_time_in_order_and_other_pages_beside_it() {
         let (queues, log) = (queues.clone(), log.clone());
         others.push(tokio::spawn(async move {
             let body = async move { log.lock().unwrap().push(name) };
-            queues.run(guest, GUEST_DRIVE_WAIT_TIMEOUT, body).await
+            queues
+                .run(guest, GUEST_DRIVE_WAIT_TIMEOUT, body, || {})
+                .await
         }));
         settle().await;
     }
@@ -84,14 +86,19 @@ async fn refuses_a_call_that_waits_too_long_and_never_runs_it() {
         let (queues, held) = (queues.clone(), held.clone());
         async move {
             queues
-                .run(7, SECOND, async move { held.notified().await })
+                .run(7, SECOND, async move { held.notified().await }, || {})
                 .await
         }
     });
     settle().await;
     let late = log.clone();
     let queued = queues
-        .run(7, SECOND, async move { late.lock().unwrap().push("ran") })
+        .run(
+            7,
+            SECOND,
+            async move { late.lock().unwrap().push("ran") },
+            || {},
+        )
         .await
         .unwrap_err();
     assert!(!queued.body_started);
@@ -103,7 +110,10 @@ async fn refuses_a_call_that_waits_too_long_and_never_runs_it() {
     settle().await;
     assert_eq!(read(&log), [""; 0]);
     assert_eq!(queues.depth(7), 0);
-    assert_eq!(queues.run(7, SECOND, async { "after" }).await, Ok("after"));
+    assert_eq!(
+        queues.run(7, SECOND, async { "after" }, || {}).await,
+        Ok("after")
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -117,13 +127,13 @@ async fn finishes_a_call_whose_caller_went_away() {
                 sleep(SECOND).await;
                 log.lock().unwrap().push("typed");
             };
-            queues.run(7, GUEST_DRIVE_WAIT_TIMEOUT, body).await
+            queues.run(7, GUEST_DRIVE_WAIT_TIMEOUT, body, || {}).await
         }
     });
     settle().await;
     caller.abort();
     queues
-        .run(7, GUEST_DRIVE_WAIT_TIMEOUT, async {})
+        .run(7, GUEST_DRIVE_WAIT_TIMEOUT, async {}, || {})
         .await
         .unwrap();
     assert_eq!(read(&log), ["typed"]);
@@ -137,7 +147,7 @@ async fn drops_a_late_call_whose_caller_went_away() {
         let queues = queues.clone();
         tokio::spawn(async move {
             queues
-                .run(7, GUEST_DRIVE_WAIT_TIMEOUT, sleep(SECOND * 3))
+                .run(7, GUEST_DRIVE_WAIT_TIMEOUT, sleep(SECOND * 3), || {})
                 .await
         })
     };
@@ -146,7 +156,7 @@ async fn drops_a_late_call_whose_caller_went_away() {
         let (queues, log) = (queues.clone(), log.clone());
         let caller = tokio::spawn(async move {
             let body = async move { log.lock().unwrap().push(name) };
-            queues.run(7, limit, body).await
+            queues.run(7, limit, body, || {}).await
         });
         settle().await;
         caller.abort();
@@ -162,10 +172,76 @@ async fn passes_a_panic_on_and_frees_the_page() {
     let queues = Arc::new(GuestDriveQueues::new(Handle::current()));
     let failed = tokio::spawn({
         let queues = queues.clone();
-        async move { queues.run(7, SECOND, async { panic!("body failed") }).await }
+        async move {
+            queues
+                .run(7, SECOND, async { panic!("body failed") }, || {})
+                .await
+        }
     });
     assert!(failed.await.unwrap_err().is_panic());
-    assert_eq!(queues.run(7, SECOND, async { "after" }).await, Ok("after"));
+    assert_eq!(
+        queues.run(7, SECOND, async { "after" }, || {}).await,
+        Ok("after")
+    );
+}
+
+/// The page is the user's again once the last call is done, whatever its caller was told.
+#[tokio::test(start_paused = true)]
+async fn says_when_a_page_has_no_call_left() {
+    let queues = Arc::new(GuestDriveQueues::new(Handle::current()));
+    let log = Log::default();
+    let say = |word: &'static str| {
+        let log = log.clone();
+        move || log.lock().unwrap().push(word)
+    };
+    let (first, second) = tokio::join!(
+        queues.run(7, SECOND, sleep(SECOND / 2), say("after the first")),
+        queues.run(7, SECOND, async {}, say("after the second")),
+    );
+    assert!(first.is_ok() && second.is_ok());
+    assert_eq!(read(&log), ["after the second"]);
+
+    // It follows the work and not the answer.
+    let late = queues.run(7, SECOND, sleep(SECOND * 2), say("after the long one"));
+    assert!(late.await.unwrap_err().body_started);
+    assert_eq!(read(&log).len(), 1);
+    sleep(SECOND + Duration::from_millis(1)).await;
+    assert_eq!(read(&log).last(), Some(&"after the long one"));
+
+    // One that never ran counts too: the one before it saw it waiting.
+    let after_panic = say("after a panic");
+    let failed = tokio::spawn({
+        let queues = queues.clone();
+        async move {
+            let body = async { panic!("body failed") };
+            queues.run(7, SECOND, body, after_panic).await
+        }
+    });
+    assert!(failed.await.is_err());
+    assert_eq!(read(&log).last(), Some(&"after a panic"));
+    let holds = queues.run(7, SECOND * 3, sleep(SECOND * 2), say("after the holder"));
+    let given_up = queues.run(7, SECOND, async {}, say("after the one that gave up"));
+    let (held, refused) = tokio::join!(holds, given_up);
+    assert!(held.is_ok() && !refused.unwrap_err().body_started);
+    settle().await;
+    assert_eq!(read(&log).last(), Some(&"after the one that gave up"));
+    assert_eq!(read(&log).len(), 4);
+}
+
+#[tokio::test(start_paused = true)]
+async fn works_on_a_page_only_while_it_has_no_call() {
+    let queues = Arc::new(GuestDriveQueues::new(Handle::current()));
+    assert_eq!(queues.while_idle(7, || "idle"), Some("idle"));
+    let running = queues.run(7, SECOND, sleep(SECOND / 2), || {});
+    let (_, (this, other)) = tokio::join!(running, async {
+        settle().await;
+        (
+            queues.while_idle(7, || "idle"),
+            queues.while_idle(8, || "idle"),
+        )
+    });
+    assert_eq!((this, other), (None, Some("idle")));
+    assert_eq!(queues.while_idle(7, || "idle"), Some("idle"));
 }
 
 struct Pane {
@@ -231,6 +307,34 @@ async fn ends_no_burst_while_a_call_runs() {
     pane.signal.end(1);
     pane.pass(AGENT_INPUT_BURST_QUIET * 2).await;
     assert_eq!(pane.heard(), [(1, true), (1, false)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn does_what_was_asked_for_after_the_burst_once() {
+    let pane = pane();
+    let ran = Log::default();
+    let say = |word: &'static str| {
+        let ran = ran.clone();
+        move || ran.lock().unwrap().push(word)
+    };
+    assert!(!pane.signal.after_burst(1, say("no burst")));
+    drop(pane.signal.begin(1, false));
+    assert!(pane.signal.after_burst(1, say("the first")));
+    assert!(pane.signal.after_burst(1, say("the last")));
+    assert!(!pane.signal.after_burst(2, say("another page")));
+    pane.signal.end(1);
+    pane.pass(AGENT_INPUT_BURST_QUIET / 2).await;
+    // A call in the quiet end goes on with the burst, and with what waits for its end.
+    pane.call(1);
+    pane.pass(AGENT_INPUT_BURST_QUIET * 3 / 4).await;
+    assert_eq!(read(&ran), [""; 0]);
+    pane.pass(AGENT_INPUT_BURST_QUIET).await;
+    assert_eq!(read(&ran), ["the last"]);
+    assert_eq!(pane.heard(), [(1, true), (1, false)]);
+
+    pane.call(1);
+    pane.pass(AGENT_INPUT_BURST_QUIET * 2).await;
+    assert_eq!(read(&ran), ["the last"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -311,9 +415,8 @@ fn a_call_given_up_before_its_turn_came_up_never_runs() {
     let log = Log::default();
     let late = log.clone();
     let wait = Duration::from_millis(1);
-    let refused = caller.block_on(queues.run(7, wait, async move {
-        late.lock().unwrap().push("ran");
-    }));
+    let body = async move { late.lock().unwrap().push("ran") };
+    let refused = caller.block_on(queues.run(7, wait, body, || {}));
     assert!(!refused.unwrap_err().body_started);
     // Now the call is taken up.
     pages.block_on(async {
@@ -335,6 +438,6 @@ fn a_call_sent_while_the_app_ends_is_answered() {
         .enable_time()
         .build()
         .unwrap();
-    let refused = caller.block_on(queues.run(7, SECOND, async {}));
+    let refused = caller.block_on(queues.run(7, SECOND, async {}, || {}));
     assert!(!refused.unwrap_err().body_started);
 }

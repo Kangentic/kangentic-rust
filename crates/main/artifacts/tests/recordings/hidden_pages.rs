@@ -27,7 +27,7 @@ use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::drive::drive_failures::FailureSources;
 use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
 use kangentic_browser_sessions::drive::pane_driver::{DriveTier, PaneDriver, PaneDriverParts};
-use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::drive::passkeys::{PasskeyGuard, PasskeyGuardParts};
 use kangentic_browser_sessions::host::display_server::DisplayServer;
 use kangentic_browser_sessions::host::machine_state::WakeClock;
 use kangentic_browser_sessions::host::outside::{HandledFailure, HostGap, HostSchedule, Reports};
@@ -367,20 +367,31 @@ impl Browser {
         let reports: Arc<dyn Reports> = Arc::new(Quiet);
         let page = FakePage::default();
         let guests = Arc::new(Guests::new(Arc::new(Computer), runtime.clone()));
-        let registry = Arc::new(PaneRegistry::new(
-            Arc::clone(&guests),
+        let (sizes, throttles) = (
             Arc::new(ViewportOverrides::default()),
             Arc::new(ThrottleOwners::default()),
+        );
+        let registry = Arc::new(PaneRegistry::new(
+            Arc::clone(&guests),
+            Arc::clone(&sizes),
+            Arc::clone(&throttles),
             Arc::clone(&reports),
         ));
+        let queues = Arc::new(GuestDriveQueues::new(runtime.clone()));
         let input = Arc::new(AgentInputSignal::new(runtime.clone()));
         let crashes = Arc::new(GuestCrashes::default());
-        let passkeys = Arc::new(PasskeyGuard::new(Arc::clone(&input), Arc::clone(&reports)));
+        let passkeys = Arc::new(PasskeyGuard::new(PasskeyGuardParts {
+            input: Arc::clone(&input),
+            queues: Arc::clone(&queues),
+            throttles,
+            sizes,
+            reports: Arc::clone(&reports),
+        }));
         let driver = Arc::new(PaneDriver::new(PaneDriverParts {
             guests: Arc::clone(&guests),
             registry: Arc::clone(&registry),
             input: Arc::clone(&input),
-            queues: Arc::new(GuestDriveQueues::new(runtime.clone())),
+            queues,
             crashes: Arc::clone(&crashes),
             passkeys: Arc::clone(&passkeys),
             failure_sources: FailureSources {

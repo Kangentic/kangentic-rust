@@ -20,12 +20,12 @@ use kangentic_browser_sessions::drive::navigation::{
     NAVIGATE_TIMEOUT, NavigationRefusedByPageError, navigate_guest, validate_navigation_url,
 };
 use kangentic_browser_sessions::drive::pane_driver::{
-    BodyError, DriveRefusal, DriveRequest, DriveTier, capability_gate,
+    BodyError, DriveRefusal, DriveRequest, DriveTier, Driven, USERS_PAGE_NOTE, capability_gate,
 };
 use kangentic_browser_sessions::drive::targets::TargetSelector;
 use kangentic_browser_sessions::drive::viewport::ViewportRequest;
 use kangentic_browser_sessions::host::outside::{FailureLevel, HandledFailure, HostGap};
-use kangentic_browser_sessions::registry::guests::Guest;
+use kangentic_browser_sessions::registry::guests::{Guest, GuestOwner};
 use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
@@ -218,7 +218,8 @@ async fn answers_logs_and_reports_as_the_original() {
             })
             .await;
         let result = match &answer {
-            Ok(data) => json!({ "ok": true, "data": data }),
+            Ok(Driven { data, note: None }) => json!({ "ok": true, "data": data }),
+            Ok(told) => panic!("nobody took this page back: {told:?}"),
             Err(refusal) => json!({ "ok": false, "error": refusal_json(refusal) }),
         };
         let reports: Vec<_> = world
@@ -383,7 +384,8 @@ async fn prepares_the_page_before_the_work() {
                     ))
                 })
                 .await
-                .unwrap();
+                .unwrap()
+                .data;
             let takes_pane = capability != DriveTier::Observe;
             let waited = 50 * (u128::from(!is_attached) + u128::from(takes_pane));
             assert_eq!(ready, (waited, true, 1, usize::from(takes_pane)));
@@ -491,7 +493,7 @@ async fn says_when_an_agent_has_the_pane() {
             Ok(input.is_driving(guest.id))
         })
         .await;
-    assert_eq!(watched, Ok(false));
+    assert!(!watched.unwrap().data);
     assert!(take().is_empty());
 }
 
@@ -536,14 +538,16 @@ async fn waits_until_the_pane_knows() {
             .driver
             .with_guest(request(DriveTier::Interact), time)
             .await
-            .unwrap();
+            .unwrap()
+            .data;
         assert!((waits..waits + 20).contains(&first), "{first} for {waits}");
         // The next call of the burst does not wait again.
         let second = world
             .driver
             .with_guest(request(DriveTier::Interact), time)
             .await
-            .unwrap();
+            .unwrap()
+            .data;
         assert!(second < waits + 20, "{second} for {waits}");
     }
 }
@@ -610,6 +614,292 @@ async fn takes_one_call_at_a_time() {
     );
 }
 
+/// A pane of the task's user, which no agent has yet.
+fn world_with_users_pane() -> (World, Arc<Guest>, FakePage) {
+    let (world, guest, page) = world_with_pane();
+    guest.bind_owner(GuestOwner::new("p1", "task-a"));
+    (world, guest, page)
+}
+
+/// The note of a call that does nothing on the page.
+async fn note_of(world: &World, capability: DriveTier) -> Option<&'static str> {
+    let call = world
+        .driver
+        .with_guest(request(capability), |_, _| async { Ok(()) });
+    call.await.unwrap().note
+}
+
+#[tokio::test(start_paused = true)]
+async fn leaves_a_page_it_only_watched_to_its_user() {
+    let (world, guest, page) = world_with_users_pane();
+    for _ in 0..3 {
+        let sees = page.clone();
+        let watches = move |guest: Arc<Guest>, _| async move {
+            assert!(guest.driver.is_attached() && sees.is_connected());
+            Ok(())
+        };
+        let call = world
+            .driver
+            .with_guest(request(DriveTier::Observe), watches);
+        assert!(call.await.is_ok());
+        assert!(!page.is_connected() && !guest.driver.is_attached());
+    }
+    // A page that hears of a focus for each look would act on it.
+    assert!(
+        page.sent("Emulation.setFocusEmulationEnabled").is_empty(),
+        "the page heard of a focus nobody made"
+    );
+    assert!(page.sent("WebAuthn.enable").is_empty());
+
+    // One that waited its turn keeps the driver on for itself.
+    let look = || {
+        let call = world
+            .driver
+            .with_guest(request(DriveTier::Observe), |guest, _| async move {
+                sleep(Duration::from_millis(50)).await;
+                Ok(guest.driver.is_attached())
+            });
+        async { call.await.unwrap() }
+    };
+    let (first, second) = tokio::join!(look(), look());
+    assert!(first.data && second.data);
+    assert_eq!((first.note, second.note), (Some(USERS_PAGE_NOTE), None));
+    assert!(!page.is_connected());
+}
+
+#[tokio::test(start_paused = true)]
+async fn tells_an_agent_once_that_the_page_was_let_go() {
+    use DriveTier::{Interact, Observe};
+    let (world, guest, page) = world_with_users_pane();
+    assert_eq!(note_of(&world, Observe).await, None, "nothing was lost yet");
+    for _ in 0..2 {
+        assert_eq!(note_of(&world, Observe).await, Some(USERS_PAGE_NOTE));
+    }
+    // From here the page is the agent's, until its user presses in it.
+    assert_eq!(note_of(&world, Interact).await, Some(USERS_PAGE_NOTE));
+    for capability in [Interact, Observe, Observe] {
+        assert_eq!(note_of(&world, capability).await, None);
+        assert!(page.is_connected());
+    }
+    sleep(AFTER_BURST).await;
+    world.passkeys.release_agent_control(&guest);
+    assert!(!page.is_connected());
+
+    // A call that fails has no answer to say it in, so the next one says it.
+    let fails = |_, _| async { Err::<(), _>(BodyError::Other("no".to_owned())) };
+    let failed = world.driver.with_guest(request(Interact), fails).await;
+    assert_eq!(failed.unwrap_err().kind, "driver-error");
+    assert_eq!(note_of(&world, Interact).await, Some(USERS_PAGE_NOTE));
+    sleep(AFTER_BURST).await;
+    world.passkeys.release_agent_control(&guest);
+
+    // Nor has one whose caller went away with "pane-busy".
+    let slow = DriveRequest {
+        lock_wait: Some(Duration::from_secs(1)),
+        ..request(Interact)
+    };
+    let work = |_, _| async {
+        sleep(Duration::from_secs(2)).await;
+        Ok(())
+    };
+    let busy = world.driver.with_guest(slow, work).await;
+    assert_eq!(busy.unwrap_err().kind, "pane-busy");
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(note_of(&world, Interact).await, Some(USERS_PAGE_NOTE));
+}
+
+/// A page whose own code runs on answers nothing, so the driver does not get ready.
+#[tokio::test(start_paused = true)]
+async fn does_nothing_on_a_page_that_does_not_answer() {
+    for (capability, silent) in [
+        (DriveTier::Observe, "Page.enable"),
+        (DriveTier::Interact, "Page.enable"),
+        (DriveTier::Interact, "WebAuthn.addVirtualAuthenticator"),
+    ] {
+        drive_lines();
+        let (world, _, page) = world_with_pane();
+        let late = json!({ "authenticatorId": "1" });
+        page.answer(silent, Answer::After(8000, Ok(late)));
+        let was_run = Arc::new(AtomicBool::new(false));
+        let short = |milliseconds| {
+            let request = DriveRequest {
+                lock_wait: Some(Duration::from_millis(milliseconds)),
+                ..request(capability)
+            };
+            let runs = Arc::clone(&was_run);
+            world.driver.with_guest(request, move |_, _| async move {
+                runs.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+        };
+        let refusal = short(1600).await.unwrap_err();
+        assert_eq!(
+            (refusal.kind, refusal.detail.as_str()),
+            (
+                "page-not-answering",
+                "The page did not answer within 2s, so its own code is probably still running. Nothing was sent to it. \
+                 Use kangentic_browser_wait for an element the finished page shows, then make this call again."
+            )
+        );
+        let lines = drive_lines();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(
+            lines[0].ends_with("dur=1600ms outcome=page-not-answering"),
+            "{lines:?}"
+        );
+        // Its caller heard that nothing was sent, so nothing is, also once the page answers.
+        sleep(Duration::from_secs(8)).await;
+        assert!(!was_run.load(Ordering::SeqCst));
+        assert!(drive_lines().is_empty());
+        assert!(short(100).await.is_ok());
+        assert!(was_run.load(Ordering::SeqCst));
+    }
+    // A short wait is never told as none.
+    let (world, _, page) = world_with_pane();
+    page.answer("Page.enable", Answer::After(8000, Ok(json!({}))));
+    let shortest = DriveRequest {
+        lock_wait: Some(Duration::from_millis(100)),
+        ..request(DriveTier::Observe)
+    };
+    let refused = world.driver.with_guest(shortest, |_, _| async { Ok(()) });
+    assert!(refused.await.unwrap_err().detail.contains("within 1s"));
+}
+
+/// Each place a call waits at is one where its page can close. The answer then names what became of it.
+#[tokio::test(start_paused = true)]
+async fn says_that_the_page_closed_while_the_call_waited() {
+    let close = |world: &World, page: &FakePage| {
+        page.go();
+        world
+            .registry
+            .unregister("pane_a", PaneUnregisterReason::RendererUnmount);
+    };
+    let soon = Duration::from_millis(50);
+
+    // In the queue, and in the work of the call before it.
+    let (world, _, page) = world_with_pane();
+    let was_run = Arc::new(AtomicBool::new(false));
+    let runs = Arc::clone(&was_run);
+    drive_lines();
+    let first = world
+        .driver
+        .with_guest(request(DriveTier::Observe), |_, _| async {
+            sleep(Duration::from_millis(200)).await;
+            Err::<(), _>(BodyError::Other("No target available".to_owned()))
+        });
+    let second = world
+        .driver
+        .with_guest(request(DriveTier::Observe), move |_, _| async move {
+            runs.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    let (first, second, ()) = tokio::join!(first, second, async {
+        sleep(soon).await;
+        close(&world, &page);
+    });
+    for refusal in [first.unwrap_err(), second.unwrap_err()] {
+        assert_eq!(refusal.kind, "surface-gone");
+        assert!(
+            refusal.detail.starts_with("Browser surface pane_a (a pane"),
+            "{}",
+            refusal.detail
+        );
+    }
+    assert!(!was_run.load(Ordering::SeqCst));
+    let lines = drive_lines();
+    assert_eq!(lines.len(), 2);
+    assert!(
+        lines
+            .iter()
+            .all(|line| line.contains("outcome=surface-gone"))
+    );
+    assert!(world.told.failures.lock().unwrap().is_empty());
+
+    // While its pane gets ready for an agent, and while the page does.
+    for silent in [
+        None,
+        Some("Page.enable"),
+        Some("WebAuthn.addVirtualAuthenticator"),
+    ] {
+        let (world, _, page) = world_with_pane();
+        match silent {
+            Some(method) => page.answer(method, Answer::After(100, Ok(json!({})))),
+            None => world.input.set_sender(Some(Arc::new(|_, _| {}))),
+        }
+        let call = world
+            .driver
+            .with_guest(request(DriveTier::Interact), |_, _| async { Ok(()) });
+        let (refused, ()) = tokio::join!(call, async {
+            sleep(soon).await;
+            close(&world, &page);
+        });
+        assert_eq!(refused.unwrap_err().kind, "surface-gone", "{silent:?}");
+    }
+
+    // When its time is over, and while a stopped page starts again.
+    let (world, guest, page) = world_with_pane();
+    let short = DriveRequest {
+        lock_wait: Some(soon * 2),
+        ..request(DriveTier::Observe)
+    };
+    let call = world.driver.with_guest(short, |_, _| async {
+        sleep(Duration::from_secs(1)).await;
+        Ok(())
+    });
+    let (refused, ()) = tokio::join!(call, async {
+        sleep(soon).await;
+        close(&world, &page);
+    });
+    assert_eq!(refused.unwrap_err().kind, "surface-gone");
+    drop(guest);
+    let (world, _, page) = world_with_pane();
+    page.change(|page| page.is_crashed = true);
+    let call = world
+        .driver
+        .with_guest(request(DriveTier::Navigate), |_, _| async { Ok(()) });
+    let (refused, ()) = tokio::join!(call, async {
+        sleep(soon).await;
+        close(&world, &page);
+    });
+    assert_eq!(refused.unwrap_err().kind, "surface-gone");
+}
+
+/// The close of a page reaches the registry later than the page, and an old one is no longer remembered.
+#[tokio::test(start_paused = true)]
+async fn names_a_closed_page_that_the_registry_does_not_know() {
+    for is_forgotten in [false, true] {
+        let (world, _, page) = world_with_pane();
+        let call = world
+            .driver
+            .with_guest(request(DriveTier::Observe), |_, _| async {
+                sleep(Duration::from_millis(100)).await;
+                Err::<(), _>(BodyError::Other("No target available".to_owned()))
+            });
+        let (refused, ()) = tokio::join!(call, async {
+            sleep(Duration::from_millis(50)).await;
+            page.destroy();
+            if is_forgotten {
+                let registry = &world.registry;
+                registry.unregister("pane_a", PaneUnregisterReason::RendererUnmount);
+                for guest in 10..80 {
+                    let handle = format!("pane_{guest}");
+                    registry.register(RegisterSurface {
+                        handle: Some(handle.clone()),
+                        ..pane(guest)
+                    });
+                    registry.unregister(&handle, PaneUnregisterReason::RendererUnmount);
+                }
+            }
+        });
+        let refusal = refused.unwrap_err();
+        assert_eq!(refusal.kind, "surface-gone");
+        let plain = "Browser surface pane_a closed while this call waited. Call kangentic_browser_open_pane to open \
+                     your own browser again.";
+        assert_eq!(refusal.detail == plain, is_forgotten, "{}", refusal.detail);
+        assert!(world.registry.get("pane_a").is_none());
+    }
+}
+
 /// The first call connects to the page, and the others wait for that as well.
 #[tokio::test(start_paused = true)]
 async fn keeps_the_order_of_calls_on_a_new_page() {
@@ -666,7 +956,7 @@ async fn hands_the_work_the_pane_as_it_is_when_its_turn_comes() {
         sleep(Duration::from_millis(50)).await;
         assert!(world.registry.set_widget_size(guest.id, 740.0, 749.0));
     });
-    assert_eq!(seen, Ok(Some((740.0, 749.0))));
+    assert_eq!(seen.unwrap().data, Some((740.0, 749.0)));
 }
 
 /// The user's button gives a page its own size back, whatever the agent does there at that time.
@@ -703,7 +993,7 @@ async fn the_users_reset_of_a_size_does_not_wait_for_the_agents_action() {
         assert_eq!(world.viewports.get(guest.id), None);
     };
     let (acted, ()) = tokio::join!(action, reset);
-    assert_eq!(acted, Ok(()));
+    assert!(acted.is_ok());
 }
 
 #[tokio::test(start_paused = true)]
@@ -937,6 +1227,67 @@ async fn counts_a_capture_the_system_did_not_run() {
         sleep(PAST_ANY_WAIT).await;
         assert!(lost.counted().is_empty() && lost.reported_gaps().is_empty());
     }
+}
+
+/// A page with a stylesheet still on its way draws nothing, and its agent was told to wait for it.
+#[tokio::test(start_paused = true)]
+async fn counts_a_capture_of_a_page_that_was_still_loading() {
+    let loading = |hold: &str, host: &str, change: Value| {
+        let mut fields = found(hold, host, "100");
+        fields["pageLoading"] = json!("yes");
+        for (name, value) in change.as_object().unwrap() {
+            fields[name] = value.clone();
+        }
+        fields
+    };
+    let counted = [
+        loading("armed", "visible", json!({ "hostHold": "settled" })),
+        loading("armed", "minimized", json!({ "hostHold": "settled" })),
+        loading(
+            "armed",
+            "visible",
+            json!({ "hostHold": "settled", "pageAnswered": "unknown" }),
+        ),
+    ];
+    for fields in counted {
+        let lost = Lost::new(None);
+        for _ in 0..2 {
+            lost.lose(fields.clone()).await;
+        }
+        assert_eq!(lost.counted(), [event("page_loading", "parked")]);
+        assert!(lost.reported_gaps().is_empty());
+    }
+    let lane = Lost::new(LANE);
+    lane.lose(loading("no_host", "none", json!({}))).await;
+    assert_eq!(lane.counted(), [event("page_loading", "lane")]);
+
+    // Our own window did not draw, no page could, or its own code held it up.
+    for fields in [
+        loading("armed", "visible", json!({})),
+        loading("skipped_hidden", "hidden", json!({})),
+        loading(
+            "armed",
+            "visible",
+            json!({ "hostHold": "settled", "pageAnswered": "no" }),
+        ),
+    ] {
+        let lost = Lost::new(None);
+        lost.lose(fields).await;
+        assert!(lost.counted().is_empty());
+        assert_eq!(lost.reported_gaps(), ["unknown"]);
+    }
+
+    // What the computer did comes first, because a retry would meet that again.
+    let fields = loading("armed", "visible", json!({ "hostHold": "settled" }));
+    let lost = Lost::new(None);
+    let schedule = &lost.world.schedule;
+    schedule.change(|says| (says.can_change, says.gap) = (true, HostGap::Yes));
+    lost.lose(fields.clone()).await;
+    assert_eq!(lost.counted(), [event("not_scheduled", "parked")]);
+    let mut slow = fields;
+    slow["cpuSpeedLimit"] = json!("<50");
+    lost.lose(slow).await;
+    assert_eq!(lost.counted(), [event("cpu_limited", "parked")]);
 }
 
 #[tokio::test(start_paused = true)]

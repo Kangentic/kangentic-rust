@@ -876,8 +876,9 @@ in one Sentry org, one triage surface.
     loading. `page_loading` is `isLoadingMainFrame()` when the capture times out. `page_answered` is
     whether the page answered a constant `Runtime.evaluate`, sent after each capture attempt and
     again halfway through the wait. Only the newest one counts, and one that has waited under a
-    second (`PAGE_ANSWER_MIN_WAIT_MS`) or that failed reads `unknown`. A timeout reading
-    `page_loading: yes` is still sent, not counted: one install is not a pattern (decision 44).
+    second (`PAGE_ANSWER_MIN_WAIT_MS`) or that failed reads `unknown`. 0.74.0 still sent a timeout
+    reading `page_loading: yes`. It is counted now (below), unless a hold was armed and its host side
+    reads `none`, which is the app's own window and no page's doing (decision 44).
     Every timeout that is still sent carries `host_gap` (`yes`, `no`, or `unknown` with no host
     stderr to read) as a detail tag, outside the latch key. Settings > Privacy lists the three facts
     about the page (`document_commits`, `page_loading`, `page_answered`). The rest are not a new
@@ -3527,7 +3528,8 @@ this".
   or a lane while the OS held the CPU below half speed (`isCpuLimitedTimeout` in `cdp/cdp.ts`).
   `not_scheduled` is a timeout inside which the pty host's watchdog wrote a `process not scheduled`
   line, read once the host runs again, or any armed hold or lane in a background app with main's
-  App Nap activity held (the `browser_driver` bullet above). Every other timeout still reports with its
+  App Nap activity held (the `browser_driver` bullet above). `page_loading` is a page that was still
+  loading, asked after those two (`drive_failures.rs`). Every other timeout still reports with its
   eleven tags and `host_gap`. The agent gets the error's own message either way.
   Decision 44 in `docs/architecture/embedded-browser/decision-log.md` holds the measurement.
 - **User-configuration errors are a deliberate exclusion.** `reportHandledError`

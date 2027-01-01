@@ -25,7 +25,7 @@ use kangentic_browser_sessions::drive::drive_failures::FailureSources;
 use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
 use kangentic_browser_sessions::drive::engine::{BrowserEngine, browser_engine};
 use kangentic_browser_sessions::drive::pane_driver::{PaneDriver, PaneDriverParts};
-use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::drive::passkeys::{PasskeyGuard, PasskeyGuardParts};
 use kangentic_browser_sessions::drive::throttle::Throttles;
 use kangentic_browser_sessions::drive::viewport::{Viewports, ViewportsParts};
 use kangentic_browser_sessions::host::app_reports::{AppReports, AppReportsParts};
@@ -204,7 +204,13 @@ impl BrowserSide {
         let crashes = Arc::<GuestCrashes>::default();
         let wake = reports::here().map(|reports| Arc::clone(&reports.wake));
         let wake = wake.unwrap_or_default();
-        let passkeys = Arc::new(PasskeyGuard::new(Arc::clone(&input), Arc::clone(&reports)));
+        let passkeys = Arc::new(PasskeyGuard::new(PasskeyGuardParts {
+            input: Arc::clone(&input),
+            queues: Arc::clone(&queues),
+            throttles: Arc::clone(&owners),
+            sizes: Arc::clone(&overrides),
+            reports: Arc::clone(&reports),
+        }));
         let driver = Arc::new(PaneDriver::new(PaneDriverParts {
             guests: Arc::clone(&guests),
             registry: Arc::clone(&registry),
@@ -268,6 +274,7 @@ impl BrowserSide {
                 windows,
                 shown: Arc::clone(&shown),
             }),
+            passkeys: Arc::clone(&passkeys),
         }));
         let designs = Arc::new(DesignBrowser::new(
             Arc::clone(&registry),

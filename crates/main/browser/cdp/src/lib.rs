@@ -16,6 +16,7 @@ mod input;
 mod js;
 pub mod key_combo;
 mod keyboard_focus;
+mod let_go;
 mod page;
 pub mod page_read;
 mod passkey;

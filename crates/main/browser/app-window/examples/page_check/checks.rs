@@ -16,7 +16,8 @@ use kangentic_artifacts::pictures::picture_size::{PictureCrop, PictureSize};
 use kangentic_browser_cdp::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder};
 use kangentic_browser_sessions::cookies::jar_seeder::JarSeeder;
 use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
-use kangentic_browser_sessions::drive::passkeys::PasskeyGuard;
+use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
+use kangentic_browser_sessions::drive::passkeys::{PasskeyGuard, PasskeyGuardParts};
 use kangentic_browser_sessions::host::outside::{HandledFailure, Reports};
 use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
 use kangentic_browser_sessions::pane::pane_pages::PaneHiddenPages;
@@ -82,6 +83,13 @@ fn lanes(rig: &Rig) -> LaneManager {
     let reports: Arc<dyn Reports> = Arc::new(Quiet);
     let guests = Arc::new(Guests::new(Arc::new(Computer), runtime.clone()));
     let input = Arc::new(AgentInputSignal::new(runtime.clone()));
+    let passkeys = PasskeyGuard::new(PasskeyGuardParts {
+        input: Arc::clone(&input),
+        queues: Arc::new(GuestDriveQueues::new(runtime.clone())),
+        throttles: Arc::default(),
+        sizes: Arc::default(),
+        reports: Arc::clone(&reports),
+    });
     LaneManager::new(LaneManagerParts {
         windows: Arc::new(PaneHiddenPages::new(Arc::clone(&rig.sessions), rig.host())),
         registry: Arc::new(PaneRegistry::new(
@@ -95,7 +103,7 @@ fn lanes(rig: &Rig) -> LaneManager {
             Arc::new(Computer),
             runtime.clone(),
         )),
-        passkeys: Arc::new(PasskeyGuard::new(Arc::clone(&input), Arc::clone(&reports))),
+        passkeys: Arc::new(passkeys),
         crashes: Arc::new(GuestCrashes::default()),
         guests,
         input,

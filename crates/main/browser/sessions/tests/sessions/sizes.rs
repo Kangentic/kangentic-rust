@@ -92,6 +92,18 @@ async fn slows_a_page_and_says_what_is_in_force() {
                 |error| json!({ "error": error.to_string() }),
                 |outcome| json!({ "outcome": outcome }),
             );
+            // The page of 0.74.0 was slowed until its agent said so. Now its user ends that too.
+            let note = answer["outcome"]["note"].as_str().unwrap_or_default();
+            if note.starts_with("In force") {
+                let (ends, before) = (
+                    "your session ends, the page moves to a new surface (kangentic_browser_pop_out and \
+                     kangentic_browser_dock start one with no throttle), or the user clicks or types in the page.",
+                    "your session ends, or the page moves to a new surface (kangentic_browser_pop_out and \
+                     kangentic_browser_dock start one with no throttle).",
+                );
+                assert!(note.contains(ends), "{note}");
+                answer["outcome"]["note"] = json!(note.replace(ends, before));
+            }
             answer["inForce"] = json!(describe_throttle(&guest));
             let owned = |session: &&str| {
                 world

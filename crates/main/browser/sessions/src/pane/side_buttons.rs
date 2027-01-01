@@ -134,6 +134,7 @@ pub fn hear_page_input(
     // `Page` is on.
     drop(pane.send(None, "Page.enable", json!({})));
     give_function(&**pane);
+    // Refused, it is as above.
     drop(pane.send(None, "Page.addScriptToEvaluateOnNewDocument", script));
     // Whoever waits for the page's events must not keep it open.
     let pane = Arc::downgrade(pane);

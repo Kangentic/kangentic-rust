@@ -21,7 +21,7 @@ use tokio::time::sleep;
 use crate::js;
 use crate::page::{Machine, Page};
 use crate::passkey::Authenticator;
-use crate::throttle::{NetworkConditions, RequestHoldRule};
+use crate::throttle::{FULL_CPU_RATE, NetworkConditions, RequestHoldRule};
 
 const CONSOLE_RING_SIZE: usize = 500;
 /// Smaller, because a page opens far fewer dialogs than it logs lines, and one matters only for the call or
@@ -184,7 +184,6 @@ pub(crate) struct SessionState {
     pub(crate) device_metrics: Option<DeviceMetrics>,
     pub(crate) authenticator: Option<Authenticator>,
     pub(crate) network_conditions: Option<NetworkConditions>,
-    /// 1 when the processor is not slowed.
     pub(crate) cpu_throttling_rate: f64,
     pub(crate) request_hold_rules: Vec<RequestHoldRule>,
     pending_holds: IndexMap<HoldKey, HoldTimer>,
@@ -212,7 +211,7 @@ impl Default for SessionState {
             device_metrics: None,
             authenticator: None,
             network_conditions: None,
-            cpu_throttling_rate: 1.0,
+            cpu_throttling_rate: FULL_CPU_RATE,
             request_hold_rules: Vec::new(),
             pending_holds: IndexMap::new(),
             held_total: 0,
@@ -261,9 +260,8 @@ impl SessionState {
         self.pending_holds.len()
     }
 
-    #[expect(clippy::float_cmp, reason = "exactly 1 is what lifts it")]
     pub(crate) fn cpu_is_slowed(&self) -> bool {
-        self.cpu_throttling_rate != 1.0
+        self.cpu_throttling_rate != FULL_CPU_RATE
     }
 
     pub(crate) fn throttle_in_force(&self) -> bool {

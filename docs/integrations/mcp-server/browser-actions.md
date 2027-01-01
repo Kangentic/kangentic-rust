@@ -26,7 +26,7 @@ Every **driving** tool below takes the same optional target pair. They are liste
 | `sessionId` | string | No | Browser surface handle (`pane_…` / `lane_…`) from `open_pane` / `list_panes`. Names one tab for its lifetime; a gone tab returns `surface-gone`, saying why and naming the replacement when there is one. Must be in your own project. |
 | `taskId` | string | No | Task whose Browser surface to target (visible pane first, then a lane). An alternative to `sessionId`, likewise same-project. |
 
-Omitting both resolves your own task's surface (a caller with no task falls back to the single pane open in the project). Alongside the per-tool errors listed below, any driving tool can return the shared refusals raised while resolving and attaching to a pane: `no-pane-open`, `surface-gone` (the handle named a tab that no longer exists; the detail names the task's current surface), `multiple-panes` (more than one surface shares the best rank and neither argument was given; the error carries the candidates), `foreign-project`, `foreign-surface` (the target is a Design agent's hidden page, or the caller is a Design agent and it is not its own), `pane-destroyed`, `page-crashed`, `cdp-attach-failed`, `pane-busy`, and `driver-error`.
+Omitting both resolves your own task's surface (a caller with no task falls back to the single pane open in the project). Alongside the per-tool errors listed below, any driving tool can return the shared refusals raised while resolving and attaching to a pane: `no-pane-open`, `surface-gone` (the handle named a tab that no longer exists, or the tab closed while the call waited or ran; the detail says why it went and names the task's current surface), `multiple-panes` (more than one surface shares the best rank and neither argument was given; the error carries the candidates), `foreign-project`, `foreign-surface` (the target is a Design agent's hidden page, or the caller is a Design agent and it is not its own), `pane-destroyed`, `page-crashed`, `cdp-attach-failed`, `pane-busy`, `page-not-answering` (the page was busy in its own code for the call's whole time, so nothing was sent to it), and `driver-error`. The answer of any of them can carry `pageControlNote`, when the user took the page back since the agent's last call ([what that resets](browser-panes.md#when-the-user-takes-the-page-back)).
 
 `page-crashed` means the page's process is gone, so the page answers nothing. It comes back at once, before anything attaches, and its detail names the surface and why: "it ran out of memory" or "it crashed" (every other reason). `kangentic_browser_navigate` is the way back: on a crashed page it starts the page again first, then loads the URL. `kangentic_browser_open_pane` with a `url` does the same. The user can also press Reload on the pane's cover. A restart whose page is not ready within the 20s navigation bound answers `page-crashed` too. The surface keeps its handle throughout.
 
@@ -171,7 +171,7 @@ Read console messages captured from the pane. Capability tier: `observe`.
 | `level` | string | No | One of `log`, `warn`, `error`, `info`, `debug`, `verbose`, `all`. Default `all`. |
 | `limit` | number | No | Max entries, newest last. Default 100, max 500. |
 
-Each entry is `{ ts, level, text, url, lineNumber }`. The underlying ring holds the most recent 500 messages per attached pane and starts filling when the debugger attaches, so messages logged before that are not retrievable. This is the product tool for the user's own page, separate from the dev-only `kangentic_devtools_console`, which reads the app's own page.
+Each entry is `{ ts, level, text, url, lineNumber }`. The underlying ring holds the most recent 500 messages per attached pane and starts filling when the debugger attaches, so messages logged before that are not retrievable. The app lets go of a page the user takes back, which discards the ring. This is the product tool for the user's own page, separate from the dev-only `kangentic_devtools_console`, which reads the app's own page.
 
 ## kangentic_browser_wait
 
@@ -363,7 +363,7 @@ Decide how the page's JavaScript dialogs are answered, and read the ones already
 | `taskId` | string | No | Target a surface by task. |
 | `accept` | boolean | No | True to press OK, false to Cancel. Default false. |
 | `promptText` | string | No | Text to enter for a `prompt()`. Only used when `accept` is true. |
-| `persist` | boolean | No | True to answer every later dialog this way. Default false: the arm is consumed by the next dialog, then reverts to dismiss. |
+| `persist` | boolean | No | True to answer every later dialog this way, until the user clicks or types in the page. Default false: the arm is consumed by the next dialog, then reverts to dismiss. |
 
 Returns `{ armed, seen }` - what the next dialog will get, and the last 20 dialogs this pane has raised, each with its type, message and how it was answered.
 

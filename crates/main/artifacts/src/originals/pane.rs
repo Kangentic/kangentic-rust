@@ -32,6 +32,8 @@ pub struct PaneAnswer {
     pub evaluated: Result<Value, String>,
     pub url: String,
     pub files: Arc<dyn PageFiles>,
+    /// What the driver has to say to the agent beside it.
+    pub note: Option<&'static str>,
 }
 
 /// The browser of the agent that asks.
@@ -54,6 +56,18 @@ pub struct Captured<Held> {
     pub note: Option<String>,
 }
 
+/// What the agent has to know, as one text. `None` when there is nothing.
+fn one_note(notes: [Option<&str>; 3]) -> Option<String> {
+    let given = notes.into_iter().flatten().filter(|note| !note.is_empty());
+    Some(given.collect::<Vec<_>>().join(" ")).filter(|note| !note.is_empty())
+}
+
+/// A page that was read and is not one to save. The note goes with it, because this answer takes the capture's place.
+fn not_saved(detail: &str, note: Option<&String>) -> DriveRefusal {
+    let detail = note.map_or_else(|| detail.to_owned(), |note| format!("{detail} {note}"));
+    DriveRefusal::new(PAGE_NOT_SAVED, detail)
+}
+
 /// `readOwnPage(request, script)`. The hidden page of a Design agent closes at the end of each turn, so the
 /// first capture of a turn opens it.
 async fn read_own_page(
@@ -61,7 +75,10 @@ async fn read_own_page(
     script: String,
 ) -> Result<(PaneAnswer, Option<String>), DriveRefusal> {
     let refusal = match browser.read(script.clone()).await {
-        Ok(answer) => return Ok((answer, None)),
+        Ok(answer) => {
+            let note = one_note([answer.note, None, None]);
+            return Ok((answer, note));
+        }
         Err(refusal) => refusal,
     };
     let may_open = browser.owner().is_some_and(is_design_agent_browser_owner);
@@ -70,11 +87,8 @@ async fn read_own_page(
     }
     let opened = browser.open().await?;
     let answer = browser.read(script).await?;
-    let note = match opened.filter(|note| !note.is_empty()) {
-        Some(note) => format!("{CAPTURE_OPENED_PAGE_NOTE} {note}"),
-        None => CAPTURE_OPENED_PAGE_NOTE.to_owned(),
-    };
-    Ok((answer, Some(note)))
+    let note = one_note([Some(CAPTURE_OPENED_PAGE_NOTE), opened, answer.note]);
+    Ok((answer, note))
 }
 
 /// A page of the web that was handed over.
@@ -94,7 +108,7 @@ async fn own_page(
     let address = Url::parse(&answer.url).ok();
     let Some(address) = address.filter(|address| matches!(address.scheme(), "http" | "https"))
     else {
-        return Err(DriveRefusal::new(PAGE_NOT_SAVED, no_page));
+        return Err(not_saved(no_page, note.as_ref()));
     };
     let read = answer
         .evaluated
@@ -105,10 +119,8 @@ async fn own_page(
         } else {
             format!(": {error}")
         };
-        DriveRefusal::new(
-            PAGE_NOT_SAVED,
-            format!("The page in your browser could not be read{reason}"),
-        )
+        let detail = format!("The page in your browser could not be read{reason}");
+        not_saved(&detail, note.as_ref())
     })?;
     Ok(OwnPage {
         address,
@@ -156,10 +168,8 @@ pub async fn original_from_pane(
     let own = own_page(browser, serialize_page_script(""), no_page).await?;
     let html = inline_files(&*own.files, &own.page).await;
     if html.len() as u64 > MAX_ARTIFACT_FILE_BYTES {
-        return Err(DriveRefusal::new(
-            PAGE_NOT_SAVED,
-            "That page is larger than 25 MB. Pass path to a screenshot of it instead.",
-        ));
+        let detail = "That page is larger than 25 MB. Pass path to a screenshot of it instead.";
+        return Err(not_saved(detail, own.note.as_ref()));
     }
     let name = clean_artifact_name(&own.page.title)
         .or_else(|| clean_artifact_name(own.address.host_str().unwrap_or_default()))

@@ -1,24 +1,26 @@
 //! Every tool call that drives a page goes through [`PaneDriver::with_guest`]. It asks the settings, finds the
-//! caller's page, connects to it, waits for its turn, and puts a failure into words the agent can use.
+//! caller's page, waits for its turn, connects to the page, and puts a failure into words the agent can use.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_browser_cdp::ambiguous_selector::{SelectorCandidate, ambiguous_selector_detail};
 use kangentic_browser_cdp::{DriverError, run_with_drive_tier};
 use kangentic_shared_domain::browser::browser_crash_kind;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::BrowserCrashKind;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, watch};
+use tokio::time::{Instant, timeout_at};
 
 pub use kangentic_browser_cdp::DriveTier;
 
 use crate::drive::agent_input::AgentInputSignal;
 use crate::drive::drive_failures::{DriveFailures, FailureSources};
 use crate::drive::drive_log::{DriveRecord, log_drive};
-use crate::drive::drive_queue::{GUEST_DRIVE_WAIT_TIMEOUT, GuestDriveQueues};
+use crate::drive::drive_queue::{GUEST_DRIVE_WAIT_TIMEOUT, GuestBusyError, GuestDriveQueues};
 use crate::drive::navigation::{NAVIGATE_TIMEOUT, NavigationRefusedByPageError};
 use crate::drive::passkeys::{PasskeyGuard, PasskeyGuardSurface};
 use crate::drive::targets::{TargetRefusal, TargetSelector};
@@ -34,6 +36,16 @@ const PANE_NOT_FOCUSED_DETAIL: &str = "The Browser pane does not hold keyboard f
      would have reached whatever does, such as the user's terminal. Pass a selector so the element that should get \
      the key is clicked first, in the same call. If you already passed one, focus left the pane after the click. \
      Keys sent before this point in the call were delivered, so account for them before retrying.";
+
+/// What a call says when the driver let go of the page since the one before it. Each call that only watches a page
+/// of the user's ends with that, so each one after the first says it.
+///
+/// Without it an agent reads an empty list of requests as "there were none", and times a page that it believes is
+/// still slowed.
+pub const USERS_PAGE_NOTE: &str = "The user has this page, so Kangentic let go of it since your last call. Its \
+     console and network history starts again with this call, and any throttle, request delay or armed dialog answer \
+     you had set is gone. A call that locks the pane, such as a click or a navigation, keeps hold of the page until \
+     the user next clicks or types in it.";
 
 /// Whether a call locks the page: the user's clicks and keys do not reach it meanwhile.
 #[must_use]
@@ -67,6 +79,15 @@ impl From<TargetRefusal> for DriveRefusal {
     fn from(refusal: TargetRefusal) -> Self {
         Self::new(refusal.kind, refusal.detail)
     }
+}
+
+/// What a call found or did.
+#[derive(Debug, Clone, PartialEq)]
+#[must_use = "the note is told once, so whoever drops it leaves the agent untold"]
+pub struct Driven<Output> {
+    pub data: Output,
+    /// What the agent has to know beside it: [`USERS_PAGE_NOTE`].
+    pub note: Option<&'static str>,
 }
 
 /// What the work of a call can fail with.
@@ -201,6 +222,167 @@ impl DriveLog {
     }
 }
 
+/// The page did not get ready in the time of the call. The call's own work never ran.
+fn page_not_ready(lock_wait: Duration) -> DriveRefusal {
+    let seconds = js::round(lock_wait.as_secs_f64()).max(1.0);
+    DriveRefusal::new(
+        "page-not-answering",
+        format!(
+            "The page did not answer within {seconds}s, so its own code is probably still running. Nothing was sent \
+             to it. Use kangentic_browser_wait for an element the finished page shows, then make this call again."
+        ),
+    )
+}
+
+/// One call, from its place in the queue to its end. Its work can outlive its caller, so both hold this.
+struct Call {
+    log: DriveLog,
+    registry: Arc<PaneRegistry>,
+    passkeys: Arc<PasskeyGuard>,
+    failures: Arc<DriveFailures>,
+    guest: Arc<Guest>,
+    entry: BrowserPaneEntry,
+    selector: TargetSelector,
+    capability: DriveTier,
+    lock_wait: Duration,
+    /// When its time is over.
+    deadline: Instant,
+    /// The caller has its answer, and the work may still run.
+    is_answered: AtomicBool,
+    /// It has its turn, and the page is not ready for it yet.
+    is_preparing: AtomicBool,
+    /// Somebody wrote down that the page did not get ready.
+    is_not_ready_told: AtomicBool,
+}
+
+impl Call {
+    /// # Errors
+    /// When the page closed while the call waited, with why it did and what the caller has now.
+    fn still_there(&self) -> Result<(), DriveRefusal> {
+        if !self.guest.is_destroyed() {
+            return Ok(());
+        }
+        self.log.write("surface-gone");
+        Err(closed_surface(&self.registry, &self.selector, &self.entry))
+    }
+
+    fn not_ready(&self) -> DriveRefusal {
+        if !self.is_not_ready_told.swap(true, Ordering::SeqCst) {
+            self.log.write("page-not-answering");
+        }
+        page_not_ready(self.lock_wait)
+    }
+
+    /// Connects to the page and guards it. Only in the call's own turn: the call before it lets go of a user's
+    /// page at its end, and a press of the user can end the agent's hold while a call waits.
+    async fn prepare(&self) -> Result<(), DriveRefusal> {
+        let guest = &self.guest;
+        if !guest.driver.attach() {
+            self.failures.attach_failed(self.capability);
+            return Err(DriveRefusal::new(
+                "cdp-attach-failed",
+                "Could not attach the Chrome DevTools Protocol debugger to the Browser pane.",
+            ));
+        }
+        // A page busy in its own code answers only when that code ends. The call is over then, so its work never
+        // runs while the page's dialogs go to nobody, and the next call gets its turn.
+        let intercepts = guest.driver.wait_for_dialog_interception();
+        let is_ready = timeout_at(self.deadline, intercepts).await.is_ok();
+        self.still_there()?;
+        if !is_ready {
+            return Err(self.not_ready());
+        }
+        let takes_pane = capability_takes_pane(self.capability);
+        // A call that only watches connects to a user's page each time, and the page would hear of a focus and a
+        // blur that nobody made.
+        if takes_pane || !self.passkeys.is_users_page(guest) {
+            guest.driver.ensure_focus_emulation();
+        }
+        if takes_pane {
+            let project = self.entry.project_id.as_deref();
+            self.passkeys
+                .mark_agent_control(project, Some(&self.entry.task_id));
+            self.passkeys
+                .arm_attached(guest, PasskeyGuardSurface::Drive)
+                .await;
+        }
+        self.still_there()?;
+        if self.is_answered.load(Ordering::SeqCst) {
+            // Its caller was told that nothing reached the page.
+            return Err(page_not_ready(self.lock_wait));
+        }
+        Ok(())
+    }
+
+    fn succeeded<Output>(&self, data: Output) -> Driven<Output> {
+        self.log.write("ok");
+        // A caller that waits no longer would never hear of it, so it stays for the next one.
+        let is_told = !self.is_answered.load(Ordering::SeqCst)
+            && self.passkeys.take_let_go_notice(&self.guest);
+        Driven {
+            data,
+            note: is_told.then_some(USERS_PAGE_NOTE),
+        }
+    }
+
+    fn failed(&self, error: &BodyError) -> DriveRefusal {
+        // First, because whatever is asked of a closed page fails in words that say nothing else.
+        if let Err(closed) = self.still_there() {
+            return closed;
+        }
+        let refusal = refusal_of(error);
+        self.log.write(refusal.kind);
+        if refusal.kind == "driver-error" {
+            let entry = self.registry.latest(&self.entry);
+            self.failures.route(error, self.capability, &entry);
+        }
+        refusal
+    }
+
+    /// The call's time is over.
+    fn ran_out(&self, busy: GuestBusyError) -> DriveRefusal {
+        self.is_answered.store(true, Ordering::SeqCst);
+        if !busy.body_started {
+            self.log.start();
+        }
+        if let Err(closed) = self.still_there() {
+            return closed;
+        }
+        if self.is_preparing.load(Ordering::SeqCst) {
+            return self.not_ready();
+        }
+        self.log.write("pane-busy");
+        DriveRefusal::new("pane-busy", busy.to_string())
+    }
+}
+
+/// What the registry says of a page that is gone. Asked by its handle, which it keeps, and never by its task, which
+/// would find the page that took its place.
+fn closed_surface(
+    registry: &PaneRegistry,
+    selector: &TargetSelector,
+    entry: &BrowserPaneEntry,
+) -> DriveRefusal {
+    // Takes the entry out when the close has not come that far yet.
+    drop(registry.resolve_live_guest(entry));
+    let by_handle = TargetSelector {
+        task_id: None,
+        session_id: Some(entry.session_id.clone()),
+        ..selector.clone()
+    };
+    match registry.resolve_target(&by_handle) {
+        Err(gone) if gone.kind == "surface-gone" => gone.into(),
+        _ => DriveRefusal::new(
+            "surface-gone",
+            format!(
+                "Browser surface {} closed while this call waited. Call kangentic_browser_open_pane to open your own \
+                 browser again.",
+                entry.session_id
+            ),
+        ),
+    }
+}
+
 type Revives = Arc<Mutex<HashMap<GuestId, watch::Receiver<Option<bool>>>>>;
 
 /// The parts a [`PaneDriver`] works with.
@@ -328,7 +510,7 @@ impl PaneDriver {
         &self,
         request: DriveRequest,
         body: impl FnOnce(Arc<Guest>, BrowserPaneEntry) -> Work + Send + 'static,
-    ) -> Result<Output, DriveRefusal>
+    ) -> Result<Driven<Output>, DriveRefusal>
     where
         Output: Send + 'static,
         Work: Future<Output = Result<Output, BodyError>> + Send + 'static,
@@ -355,44 +537,40 @@ impl PaneDriver {
         if self.is_guest_crashed(&guest) {
             let is_back =
                 capability == DriveTier::Navigate && self.revive_crashed_guest(&guest).await;
+            if guest.is_destroyed() {
+                log(0).write("surface-gone");
+                return Err(closed_surface(&self.registry, &request.selector, &entry));
+            }
             if !is_back {
                 log(0).write("page-crashed");
                 return Err(self.page_crashed(&entry.session_id, guest.id));
             }
         }
-        if !guest.driver.attach() {
-            self.failures.attach_failed(capability);
-            return Err(DriveRefusal::new(
-                "cdp-attach-failed",
-                "Could not attach the Chrome DevTools Protocol debugger to the Browser pane.",
-            ));
-        }
-        {
-            // Without it the calls that wait here go on in any order.
-            let _turn = guest.entering.lock().await;
-            guest.driver.wait_for_dialog_interception().await;
-        }
-        guest.driver.ensure_focus_emulation();
-        let takes_pane = capability_takes_pane(capability);
-        if takes_pane {
-            let project = entry.project_id.as_deref();
-            self.passkeys
-                .mark_agent_control(project, Some(&entry.task_id));
-            let _turn = guest.arming.lock().await;
-            self.passkeys
-                .arm_attached(&guest, PasskeyGuardSurface::Drive)
-                .await;
-        }
 
-        let log = Arc::new(log(self.queues.depth(guest.id) + 1));
+        let lock_wait = request.lock_wait.unwrap_or(GUEST_DRIVE_WAIT_TIMEOUT);
+        let call = Arc::new(Call {
+            log: log(self.queues.depth(guest.id) + 1),
+            registry: Arc::clone(&self.registry),
+            passkeys: Arc::clone(&self.passkeys),
+            failures: Arc::clone(&self.failures),
+            guest: Arc::clone(&guest),
+            entry,
+            selector: request.selector,
+            capability,
+            lock_wait,
+            deadline: Instant::now() + lock_wait,
+            is_answered: AtomicBool::new(false),
+            is_preparing: AtomicBool::new(false),
+            is_not_ready_told: AtomicBool::new(false),
+        });
         let work = {
-            let (log, guest) = (Arc::clone(&log), Arc::clone(&guest));
-            let (input, failures) = (Arc::clone(&self.input), Arc::clone(&self.failures));
-            let registry = Arc::clone(&self.registry);
+            let (call, input) = (Arc::clone(&call), Arc::clone(&self.input));
             async move {
-                log.start();
+                let guest = &call.guest;
+                call.log.start();
+                call.still_there()?;
                 let mut _burst = None;
-                if takes_pane {
+                if capability_takes_pane(capability) {
                     guest.page.give_keyboard_back();
                     let pane_saw_it = input.begin(guest.id, guest.page.host().is_some());
                     _burst = Some(InputBurst {
@@ -402,37 +580,32 @@ impl PaneDriver {
                     if let Some(pane_saw_it) = pane_saw_it {
                         pane_saw_it.wait().await;
                     }
+                    call.still_there()?;
                 }
+                // After the burst began, so that a press of the user in between is one during a drive.
+                call.is_preparing.store(true, Ordering::SeqCst);
+                let prepared = call.prepare().await;
+                call.is_preparing.store(false, Ordering::SeqCst);
+                prepared?;
                 // As it is now: the pane can have said another size while the call waited.
-                let handed = registry.latest(&entry);
+                let (page, handed) = (Arc::clone(guest), call.registry.latest(&call.entry));
                 let outcome =
-                    run_with_drive_tier(capability, async move { body(guest, handed).await }).await;
-                outcome.map_or_else(
-                    |error| {
-                        let refusal = refusal_of(&error);
-                        log.write(refusal.kind);
-                        if refusal.kind == "driver-error" {
-                            failures.route(&error, capability, &registry.latest(&entry));
-                        }
-                        Err(refusal)
-                    },
-                    |output| {
-                        log.write("ok");
-                        Ok(output)
-                    },
-                )
+                    run_with_drive_tier(capability, async move { body(page, handed).await }).await;
+                match outcome {
+                    Ok(output) => Ok(call.succeeded(output)),
+                    Err(error) => Err(call.failed(&error)),
+                }
             }
         };
-        let lock_wait = request.lock_wait.unwrap_or(GUEST_DRIVE_WAIT_TIMEOUT);
+        let passkeys = Arc::clone(&self.passkeys);
+        let (id, page) = (guest.id, guest);
+        // A call that only watches connects to a page it does not take. With none left, its user has it alone again.
+        let on_idle = move || {
+            passkeys.let_go_of_users_page(&page);
+        };
         self.queues
-            .run(guest.id, lock_wait, work)
+            .run(id, lock_wait, work, on_idle)
             .await
-            .unwrap_or_else(|busy| {
-                if !busy.body_started {
-                    log.start();
-                }
-                log.write("pane-busy");
-                Err(DriveRefusal::new("pane-busy", busy.to_string()))
-            })
+            .unwrap_or_else(|busy| Err(call.ran_out(busy)))
     }
 }
