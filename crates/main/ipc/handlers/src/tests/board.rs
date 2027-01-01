@@ -140,6 +140,18 @@ impl BoardFiles for FakeApp {
             .map(drop)
     }
 
+    /// Not in the list of what was asked, because the recordings are of a version without it.
+    fn catch_up<'a>(
+        &'a self,
+        project_id: &'a str,
+        _: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), FileFailure>> {
+        let caught_up = self.look("catch-up", project_id).map(drop);
+        Box::pin(ready(
+            caught_up.map_err(|failure| failure.to_string().into()),
+        ))
+    }
+
     fn write_back(&self) {
         self.tell("write-back", json!([]))
     }
@@ -467,6 +479,29 @@ fn a_description_that_was_changed_or_taken_away_is_saved_so() {
     ]]);
     let events = bench.events();
     assert!(events.contains(&saved), "{events:?}");
+}
+
+/// A write after a look at the file that failed would take away what a pull brought. The open project hears of a pull by
+/// itself, so nothing is read for it.
+#[test]
+fn automations_of_another_project_are_saved_only_after_its_file_was_read() {
+    let world = json!({
+        "open": { "id": "p", "path": "/p" }, "projects": [{ "id": "p", "path": "/p" }, { "id": "other", "path": "/other" }],
+        "sql": { "p": [], "other": [] },
+        "answers": { "catch-up": { "$throws": "the disk is gone" } },
+    });
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    let saves = |project| {
+        let saved = app.messages.replace_automations("lane", &[], project);
+        saved.now_or_never().unwrap()
+    };
+    bench.events();
+    let why = saves(Some("other")).unwrap_err();
+    assert_eq!(why.to_string(), "the disk is gone");
+    assert_eq!(bench.events(), [Value::Null; 0]);
+    assert!(saves(Some("p")).unwrap().is_empty());
+    assert_eq!(bench.events(), [json!(["write-back"])]);
 }
 
 #[test]

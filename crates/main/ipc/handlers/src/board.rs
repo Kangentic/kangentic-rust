@@ -131,6 +131,14 @@ pub trait BoardFiles {
     /// See [`BoardFiles::set_profiles`].
     fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), FileFailure>;
 
+    /// `catchUpWithFiles`: takes over what a pull brought to the files of a project that is not open. It waits for its turn
+    /// after all that was asked before it, and for a host.
+    fn catch_up<'a>(
+        &'a self,
+        project_id: &'a str,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), FileFailure>>;
+
     /// `writeBack`: the open board goes to its file soon.
     fn write_back(&self);
 
@@ -269,6 +277,15 @@ impl BoardFiles for BoardConfigManager {
 
     fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), FileFailure> {
         Ok(Self::set_stop_script(self, project_path.as_ref(), script)?)
+    }
+
+    fn catch_up<'a>(
+        &'a self,
+        project_id: &'a str,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), FileFailure>> {
+        let caught_up = self.catch_up_with_files(project_id, project_path.as_ref());
+        Box::pin(async move { Ok(caught_up.await?) })
     }
 
     fn write_back(&self) {
@@ -629,7 +646,8 @@ impl BoardMessages {
         Ok(self.repos.of(project_id)?.automations().list_all()?)
     }
 
-    /// `IPC.AUTOMATION_REPLACE_FOR_COLUMN`. The rows go to the board they were edited for, and to its file.
+    /// `IPC.AUTOMATION_REPLACE_FOR_COLUMN`. The rows go to the board they were edited for, and to its file. The file of
+    /// another project than the open one is read first, because the write would take away what its database has not seen.
     ///
     /// # Errors
     /// See [`Self::list_attachments`].
@@ -639,13 +657,17 @@ impl BoardMessages {
         rows: &[AutomationWriteInput],
         project_id: Option<&str>,
     ) -> Result<Vec<ColumnAutomation>, Failure> {
-        let repos = self.repos.of(project_id)?;
-        let replaced = repos.automations().replace_for_column(swimlane_id, rows)?;
-        drop(repos);
         let other = match self.other(project_id) {
             Some(other) => self.project(other)?,
             None => None,
         };
+        if let Some(other) = &other {
+            let caught_up = self.files.catch_up(&other.id, &other.path);
+            caught_up.await.map_err(|failure| failure as Failure)?;
+        }
+        let repos = self.repos.of(project_id)?;
+        let replaced = repos.automations().replace_for_column(swimlane_id, rows)?;
+        drop(repos);
         match other {
             Some(other) => {
                 let write = move |files: &dyn BoardFiles| {

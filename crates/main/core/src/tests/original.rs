@@ -228,6 +228,32 @@ async fn another_project_is_answered_from_its_own_board() {
     assert_eq!(open_databases(&desktop.guard), Vec::<String>::new());
 }
 
+/// The Column Manager can still show a project that was left. Its Save writes the board's file, and a pull can have changed
+/// that file since.
+#[tokio::test]
+async fn automations_saved_for_another_project_keep_what_a_pull_brought_to_its_file() {
+    let desktop = start();
+    let other = desktop.other_project().await;
+    let asked = json!({ "projectId": other.id });
+    let lanes = desktop.send::<swimlanes::List>(asked).await.unwrap();
+    let save = async |name: &str| {
+        let rows = [automation(name, Value::Null)];
+        let asked = json!({ "swimlaneId": lanes[1].id, "rows": rows, "projectId": other.id });
+        let saved = desktop.send::<automations::ReplaceForColumn>(asked).await;
+        assert_eq!(saved.unwrap().len(), 1);
+    };
+    save("First").await;
+    let file = Path::new(&other.path).join("kangentic.json");
+    let mut pulled = until_written(&file, "First").await;
+    let column = json!({ "id": "pulled-column", "name": "Pulled", "color": "#123456" });
+    pulled["columns"].as_array_mut().unwrap().insert(1, column);
+    std::fs::write(&file, pulled.to_string()).unwrap();
+
+    save("Second").await;
+    let written = until_written(&file, "Second").await;
+    assert_eq!(written["columns"][1]["id"], json!("pulled-column"));
+}
+
 #[tokio::test]
 async fn a_project_whose_database_does_not_open_is_the_open_one_all_the_same() {
     let desktop = start();

@@ -458,7 +458,7 @@ says how one is made.
 The English stays in the code, in `t!("...")`. A text that is not in `crates/shared/i18n/locales/en/` stops the build, so there is no
 command to extract or check them. `crates/shared/i18n/src/lib.rs` has every form.
 
-The texts of 0.74.0 stay as they are. A new one goes into the same file of every language, with `#, fuzzy` above a translation that
+The texts of 0.74.0 stay as they are. A reworded one is a new one: add it and leave the old entry, which then nobody asks for. A new one goes into the same file of every language, with `#, fuzzy` above a translation that
 nobody has reviewed. Then play `node crates/shared/i18n/fixtures/record-electron.mjs --newer`. It writes down what Lingui answers for
 the new texts, and the tests of `kangentic-i18n` fail without it.
 
