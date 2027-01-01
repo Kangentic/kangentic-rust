@@ -62,8 +62,10 @@ impl Launcher for Program {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
+        // Nobody waits for it or hears of a failure. Without it the browser starts as it always can,
+        // and says itself when its library is missing.
         #[cfg(windows)]
-        super::ahead::read_library(&self.path);
+        drop(super::ahead::read_library(&self.path));
         let mut child = command.spawn().map_err(failed)?;
         let process = child.id();
         let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {

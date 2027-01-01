@@ -485,8 +485,9 @@ pub(super) fn devtools(pane: PaneId, message: &[u8]) {
 
 // ---- Pages that come and go ----
 
-/// The profile of a page. The app's own page needs no cookies, and gets the one that Chromium makes at each start whether somebody
-/// uses it or not. A second one would make the start longer, most of all the first one, which has to make its folder.
+/// The profile of a page. The app's own page needs no cookies, and gets the one that Chromium makes
+/// at each start whether somebody uses it or not. A second one would make the start longer, most of
+/// all the first one, which has to make its folder.
 fn profile(folder: &str, has_cookies: bool) -> Option<RequestContext> {
     let first = request_context_get_global_context()?;
     if !has_cookies {

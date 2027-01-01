@@ -203,4 +203,17 @@ describe('the clock of a start', () => {
     const cold = KINDS.find(({ id }) => id === 'cold')!.name;
     expect(rows.find((row) => row.startsWith(`| ${cold}`))).toBe(`| ${cold} | **900** (800, 1000) | **3000** (3000) |`);
   });
+
+  it('counts no start that failed or ended on another screen, and mixes no computer without the scanner with one that has it', () => {
+    const start = (board: number, more = {}) => ({ kind: 'cold', board, window: 100, megabytes: 1, fromFirst: 0, ...more });
+    const computers = [
+      { program: 'port', scannerIs: 'on', starts: [start(900), start(5000, { fromFirst: 0.4 }), { kind: 'cold', failed: 'no window' }] },
+      { program: 'port', scannerIs: 'off', starts: [start(700)] },
+    ];
+    const cold = KINDS.find(({ id }) => id === 'cold')!.name;
+    const rows = startTables(computers);
+    const boardOf = (scanner: string) => rows[rows.findIndex((row) => row.startsWith(`| The board shows, ms, scanner ${scanner} |`)) + 2 + KINDS.findIndex(({ id }) => id === 'cold')];
+    expect(boardOf('on')).toBe(`| ${cold} | **900** (900) |  |`);
+    expect(boardOf('off')).toBe(`| ${cold} | **700** (700) |  |`);
+  });
 });

@@ -900,7 +900,7 @@ describe('an installer for users', () => {
   const commit = 'a'.repeat(40);
   const green = { id: 1, head_sha: commit, event: 'schedule', status: 'completed', conclusion: 'success', created_at: '2026-12-29T03:00:00Z' };
   type Run = typeof green;
-  const asked = async (runs: Partial<Record<string, Partial<Run>[]>>, more: { whom?: string; packagesOf?: string; starts?: string; ref?: string; commit?: string } = {}) => {
+  const asked = async (runs: Partial<Record<string, Partial<Run>[]>>, more: { whom?: string; system?: string; packagesOf?: string; starts?: string; ref?: string; commit?: string } = {}) => {
     const said: string[] = [];
     const ask = async (place: string) => {
       const name = /workflows\/([\w.-]+)\/runs\?head_sha=/.exec(place)![1];
@@ -923,6 +923,12 @@ describe('an installer for users', () => {
     expect(await asked(both, { starts: 'pilot' })).toMatchObject({ status: 1, said: expect.stringContaining('only a trial measures starts') });
     expect((await asked(both, { starts: 'none' })).status).toBe(0);
     expect((await asked({}, { whom: 'trial', starts: 'all' })).status).toBe(0);
+  });
+
+  it('measures on Windows alone, and is no green run without a number', async () => {
+    for (const system of ['linux', 'macos']) expect(await asked({}, { whom: 'trial', starts: 'pilot', system })).toMatchObject({ status: 1, said: expect.stringContaining('measured on Windows') });
+    expect((await asked({}, { whom: 'trial', starts: 'pilot', system: 'windows' })).status).toBe(0);
+    expect((await asked({}, { whom: 'trial', system: 'linux' })).status).toBe(0);
   });
 
   it('is built when both whole runs passed on its commit', async () => {
@@ -956,6 +962,8 @@ describe('an installer for users', () => {
   it('waits for that answer in every job', () => {
     const [first, ...others] = jobsIn(installerWorkflow);
     expect(first.body).toContain('run: node scripts/port-ci/may-ship.mjs');
+    // What it is not told it takes for a run that measures nothing, and then an installer for users could leave the updates out.
+    for (const [name, input] of [['WHOM', 'whom'], ['SYSTEM', 'system'], ['PACKAGES_OF', 'packages_of'], ['STARTS', 'starts']]) expect(first.body).toContain(`${name}: \${{ inputs.${input} }}`);
     expect(first).toMatchObject({ needs: [], condition: '' });
     // A condition with a status function lets a job run after a no. So those that build have none, and those that update ask for the yes.
     const conditions = Object.fromEntries(others.map(({ id, condition }) => [id, condition]));

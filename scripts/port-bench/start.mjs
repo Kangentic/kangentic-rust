@@ -156,7 +156,7 @@ function freshCopy(program, home, round) {
   }
   fs.mkdirSync(folder, { recursive: true });
   const executable = path.join(folder, path.basename(program.executable));
-  if (program.kind !== 'port') {
+  if (!program.kind.startsWith('port')) {
     fs.cpSync(path.dirname(program.executable), folder, { recursive: true });
     return { ...program, executable };
   }

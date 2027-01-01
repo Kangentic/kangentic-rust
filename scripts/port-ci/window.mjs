@@ -4,7 +4,7 @@
 //   drive    crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
 //   panes    crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages. Then once more with "graphics acceleration"
 //            off in the settings
-//   starts   crates/app/drive-starts.mjs: the window that waits for the next start
+//   starts   crates/app/drive-starts.mjs: the window that waits for the next start, and what the page keeps by itself
 //   windows  crates/app/drive-windows.mjs: the windows beside the main one
 //   places   crates/app/drive-places.mjs: the place, the language and the theme after a new start
 //   covered  crates/app/drive-covered.mjs: what goes on while other windows lie over the app. Its windows come in front of all others, so only

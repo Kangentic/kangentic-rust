@@ -1,14 +1,16 @@
 //! Brings Chromium's library into memory while its program starts, on Windows.
 //!
-//! The library has 280 MB, and a start after the computer was turned on finds none of it in memory. Windows then reads it in
-//! small pieces, each at the moment somebody needs it. Read as a whole it is there much sooner. A library that was
-//! loaded before costs nothing. The first start of a freshly copied version gets longer by it.
+//! The library has 280 MB, and a start after the computer was turned on finds none of it in
+//! memory. Windows then reads it in small pieces, each at the moment somebody needs it. Read as a
+//! whole it is there much sooner. A library that was loaded before costs nothing. The first start
+//! of a freshly copied version gets longer by it.
 
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
+use std::thread::{self, JoinHandle};
 
 use windows::Win32::Foundation::{GENERIC_EXECUTE, GENERIC_READ, HANDLE};
 use windows::Win32::System::Memory::{
@@ -21,16 +23,14 @@ use windows::core::PCWSTR;
 const LIBRARY: &str = "libcef.dll";
 
 /// Begins to read the library beside this program, and does not wait for it.
-pub(super) fn read_library(program: &Path) {
+pub(super) fn read_library(program: &Path) -> JoinHandle<io::Result<usize>> {
     let library = program.with_file_name(LIBRARY);
-    std::thread::spawn(move || {
-        // Without it the browser starts as it always can, and says itself when its library is missing.
-        let _ = read_as_program(&library);
-    });
+    thread::spawn(move || read_as_program(&library))
 }
 
-/// Has Windows read a library whole, and answers how many bytes it has in memory. Windows keeps the pages of a library apart from
-/// those of a file that somebody reads, so it is opened here the way a program loads it. None of its code runs.
+/// Has Windows read a library whole, and answers how many bytes it has in memory. Windows keeps the
+/// pages of a library apart from those of a file that somebody reads, so it is opened here the way
+/// a program loads it. None of its code runs.
 fn read_as_program(path: &Path) -> io::Result<usize> {
     let mut file = OpenOptions::new()
         .access_mode(GENERIC_READ.0 | GENERIC_EXECUTE.0)
@@ -58,7 +58,8 @@ fn read_as_program(path: &Path) -> io::Result<usize> {
         VirtualAddress: view.0.Value,
         NumberOfBytes: size,
     };
-    // SAFETY: the view is alive until this function ends. A size beyond its end is an error and no access.
+    // SAFETY: the view is alive until this function ends. A size beyond its end is an error and no
+    // access.
     unsafe { PrefetchVirtualMemory(GetCurrentProcess(), &[whole], 0) }?;
     Ok(size)
 }
@@ -78,7 +79,7 @@ impl Drop for View {
 fn size_in_memory(file: &mut (impl Read + Seek)) -> io::Result<usize> {
     const WHERE_THE_HEAD_IS: u64 = 0x3c;
     const SIGNATURE: [u8; 4] = *b"PE\0\0";
-    /// The signature, the first head of 20 bytes, and 56 bytes of the second one.
+    /// From the end of the signature: the first head of 20 bytes, and 56 bytes of the second one.
     const TO_THE_SIZE: i64 = 20 + 56;
     let mut number = [0; 4];
     file.seek(SeekFrom::Start(WHERE_THE_HEAD_IS))?;
@@ -112,6 +113,16 @@ mod tests {
         // An update has to be able to replace it.
         std::fs::remove_file(&library).unwrap();
         std::fs::write(&library, "").unwrap();
+    }
+
+    #[test]
+    fn the_library_beside_the_program_is_the_one_that_is_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join("browser.exe");
+        assert!(read_library(&program).join().unwrap().is_err(), "none");
+        let library = folder.path().join("libcef.dll");
+        std::fs::copy(std::env::current_exe().unwrap(), library).unwrap();
+        assert!(read_library(&program).join().unwrap().unwrap() > 0);
     }
 
     #[test]
