@@ -206,7 +206,7 @@ impl Announcements for World {
         self.log.add(Value::Array(event));
     }
 
-    fn broadcast(&self, channel: &str) {
+    fn broadcast(&self, channel: &str, _: &[Value]) {
         panic!("{channel} is not told this way")
     }
 

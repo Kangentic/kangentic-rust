@@ -9,7 +9,8 @@ use kangentic_shared_content::artifacts::design_guide_changes::{
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ArtifactsConfig, ConfigSetResult, DesignGuideChange, DesignGuideEdit, ipc,
+    ArtifactsConfig, ConfigSetResult, DesignGuideChange, DesignGuideChangedEvent, DesignGuideEdit,
+    ipc,
 };
 use serde_json::{Value, json};
 
@@ -72,7 +73,7 @@ impl DesignGuideStore {
                 ..ArtifactsConfig::default()
             })
         };
-        self.announcements.broadcast(ipc::CONFIG_CHANGED);
+        self.announcements.broadcast(ipc::CONFIG_CHANGED, &[]);
         Ok(persisted)
     }
 
@@ -102,8 +103,8 @@ impl DesignGuideStore {
         Ok(ConfigSetResult { persisted })
     }
 
-    /// `saveAgentGuideChange(context, summary, change)`: an agent changed the guide, and the owner is told.
-    /// Whether it reached the disk.
+    /// `saveAgentGuideChange(context, summary, change, taskId)`: an agent changed the guide, and the owner is told,
+    /// in the window of the task too whose agent it was. Whether it reached the disk.
     ///
     /// # Errors
     ///
@@ -112,12 +113,15 @@ impl DesignGuideStore {
         &self,
         summary: &str,
         change: impl FnOnce(Vec<DesignGuideChange>) -> Result<Vec<DesignGuideChange>, Refusal>,
+        task_id: Option<&str>,
     ) -> Result<bool, Refusal> {
         let persisted = self.save(change)?;
-        self.announcements.send_to_renderer(
-            ipc::ARTIFACTS_DESIGN_GUIDE_CHANGED,
-            &[json!({ "summary": summary })],
-        );
+        let event = DesignGuideChangedEvent {
+            summary: summary.to_owned(),
+            task_id: task_id.map(str::to_owned),
+        };
+        self.announcements
+            .broadcast(ipc::ARTIFACTS_DESIGN_GUIDE_CHANGED, &[json!(event)]);
         Ok(persisted)
     }
 }

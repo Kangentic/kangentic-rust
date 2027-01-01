@@ -300,12 +300,17 @@ pub trait DesignGuide {
     /// The owner's changes to it.
     fn changes(&self) -> Vec<DesignGuideChange>;
 
-    /// `saveAgentGuideChange`: saves what `edit` makes of them, and shows the owner `summary`. Whether it reached
-    /// the disk.
+    /// `saveAgentGuideChange`: saves what `edit` makes of them, and shows the owner `summary`, in the window of the
+    /// task `task_id` too. Whether it reached the disk.
     ///
     /// # Errors
     /// What `edit` says. Nothing was saved or shown then.
-    fn save(&self, summary: &str, edit: GuideEdit<'_>) -> Result<bool, CommandError>;
+    fn save(
+        &self,
+        summary: &str,
+        edit: GuideEdit<'_>,
+        task_id: Option<&str>,
+    ) -> Result<bool, CommandError>;
 
     /// `designGuideSourceOf`: who asked for a change in this conversation.
     fn source_of<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource>;
@@ -322,12 +327,17 @@ impl<Conversations: TerminalConversations> DesignGuide for SavedDesignGuide<Conv
         self.store.stored()
     }
 
-    fn save(&self, summary: &str, edit: GuideEdit<'_>) -> Result<bool, CommandError> {
+    fn save(
+        &self,
+        summary: &str,
+        edit: GuideEdit<'_>,
+        task_id: Option<&str>,
+    ) -> Result<bool, CommandError> {
         edit(&self.store.stored())?;
         // Settings can save an edit of its own right here, and it can leave no place for this one. What is there
         // stays then, and the agent hears why.
         self.store
-            .save_agent_change(summary, |current| edit(&current))
+            .save_agent_change(summary, |current| edit(&current), task_id)
     }
 
     fn source_of<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource> {

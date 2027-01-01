@@ -4,23 +4,15 @@
 use std::fmt::Write;
 
 use kangentic_database::{Stamps, write_transaction};
+use kangentic_shared_content::artifacts::design_guide_version::design_guide_key;
 use rusqlite::Connection;
-use sha2::{Digest, Sha256};
 
 use crate::error::{RepositoryError, Result};
 use crate::js::earlier;
 use crate::sql::{exists, run};
-use kangentic_shared_domain::js::trim;
 
 /// How long a delivery is remembered: 30 days. A conversation left that long costs one more copy.
 pub const GUIDE_DELIVERY_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
-
-/// The key a guide's text is recorded under: a SHA-256 of the text as sent. Nothing reads it any more, but the
-/// column has to hold one, and 0.73 compares it.
-#[must_use]
-pub fn design_guide_key(guide: &str) -> String {
-    hex(&Sha256::digest(trim(guide)))
-}
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
@@ -58,6 +50,7 @@ impl<'a> DesignGuideDeliveryRepository<'a> {
         let now = self.stamps.now();
         let cutoff = earlier(&now, GUIDE_DELIVERY_KEPT_MS);
         write_transaction(self.connection, |connection| {
+            // Nothing reads the key, but the column has to hold one.
             run(
                 connection,
                 "INSERT INTO design_guide_deliveries (conversation_id, guide_hash, sent_at) VALUES (?, ?, ?)

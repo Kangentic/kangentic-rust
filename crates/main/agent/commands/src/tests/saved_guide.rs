@@ -56,11 +56,13 @@ impl Settings for Owner {
 }
 
 impl Announcements for Owner {
-    fn send_to_renderer(&self, _: &str, arguments: &[Value]) {
-        self.told.lock().unwrap().extend_from_slice(arguments);
+    fn send_to_renderer(&self, channel: &str, _: &[Value]) {
+        panic!("{channel} has to reach the task's own window too")
     }
 
-    fn broadcast(&self, _: &str) {}
+    fn broadcast(&self, _: &str, arguments: &[Value]) {
+        self.told.lock().unwrap().extend_from_slice(arguments);
+    }
 
     fn board_changed(&self, _: BoardChanged) {}
 }
@@ -144,11 +146,14 @@ fn a_change_of_the_guide_is_kept_and_the_owner_hears_of_it() {
             ..Owner::default()
         });
         let guide = guide(&owner);
-        let saved = guide.save("Added a rule", &adds_a_rule);
+        let saved = guide.save("Added a rule", &adds_a_rule, Some("task-1"));
         assert_eq!(saved.unwrap(), !is_disk_full);
         assert_eq!(guide.changes(), [rule("new")]);
         let told = owner.told.lock().unwrap().clone();
-        assert_eq!(told, [json!({ "summary": "Added a rule" })]);
+        assert_eq!(
+            told,
+            [json!({ "summary": "Added a rule", "taskId": "task-1" })]
+        );
     }
 }
 
@@ -156,7 +161,7 @@ fn a_change_of_the_guide_is_kept_and_the_owner_hears_of_it() {
 fn a_change_that_is_refused_saves_nothing() {
     let owner = Arc::new(Owner::default());
     let refuses = |_: &[DesignGuideChange]| Err(CommandError::Refused("No such rule.".to_owned()));
-    let refused = guide(&owner).save("Changed a rule", &refuses);
+    let refused = guide(&owner).save("Changed a rule", &refuses, None);
     assert_eq!(refused.unwrap_err().to_string(), "No such rule.");
     assert_eq!(owner.saves.load(Ordering::SeqCst), 0);
     assert!(owner.told.lock().unwrap().is_empty());
@@ -176,7 +181,7 @@ fn a_change_that_has_no_place_any_more_leaves_the_guide_as_it_is_then() {
         }
     };
     let guide = guide(&owner);
-    let refused = guide.save("Added a rule", &only_once);
+    let refused = guide.save("Added a rule", &only_once, None);
     assert_eq!(refused.unwrap_err().to_string(), "That rule moved.");
     assert_eq!(guide.changes(), [rule("mine")]);
     assert_eq!(owner.saves.load(Ordering::SeqCst), 0);

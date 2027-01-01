@@ -198,9 +198,13 @@ pub struct DesignGuideEdit {
 
 /// An agent changed the design guide (`artifacts:designGuideChanged`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DesignGuideChangedEvent {
     /// What it says, in the agent's few words.
     pub summary: String,
+    /// The task whose agent changed it, and none for a Command Terminal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<String>,
 }
 
 /// Settings > Artifacts > Design agent.

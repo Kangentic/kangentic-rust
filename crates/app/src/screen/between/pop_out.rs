@@ -8,6 +8,7 @@ use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::*;
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
+use kangentic_ui_artifacts::artifacts::design_guide_toast::show_design_guide_toast;
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
 use kangentic_ui_changes::diff_error_boundary::DiffErrorBoundary;
 use kangentic_ui_changes::{changes_panel, diff_content, diff_viewer, open_file_window};
@@ -378,6 +379,10 @@ impl AppStores for Links {
 
     fn load_known_artifact_tasks(&self) {
         drop(self.app().stores.local_artifacts.load_known_tasks());
+    }
+
+    fn show_design_guide_toast(&self, event: &DesignGuideChangedEvent) {
+        show_design_guide_toast(&self.app().artifacts, event.clone());
     }
 
     fn handle_artifacts_changed(&self, event: &LocalArtifactsChangedEvent) {

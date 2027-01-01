@@ -282,6 +282,9 @@ impl<'notes> SplitNotes<'notes> {
 }
 
 /// `guideRuleLines(notes, place, noteIds)`: the ids that a rule for the design guide needs, and when a note is one.
+///
+/// It goes with every note, so it says only when. How a rule is written stands in the tool's description
+/// (`design_roles.rs`). Both wordings were picked by measurement: `docs/integrations/mcp-server/design-guide-rules.md`.
 fn guide_rule_line(
     notes: &[ArtifactNoteInput],
     place: &str,
@@ -306,7 +309,7 @@ fn guide_rule_line(
     });
     let named: Vec<String> = named.collect();
     Some(format!(
-        "If a note says how designs should be presented in general, not only what to change in this one, also save it as a rule with {DESIGN_GUIDE_TOOL}, without asking. Its noteId: {}.",
+        "Judge each note yourself, and never ask the owner about it. A note about how the canvas is presented (its order, its size, how much detail it holds, how options compare) is a lasting preference even when it is about this canvas: also save it with {DESIGN_GUIDE_TOOL}, rewritten as a general rule. A pick, feedback on the app being designed, and a request for this one design are not. A note that could be about the screens of the app itself is about the app. When unsure, save nothing. Its noteId: {}.",
         named.join(", ")
     ))
 }

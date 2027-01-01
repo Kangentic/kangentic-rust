@@ -1,5 +1,6 @@
 //! The design guide, which an agent reads and changes for the owner: `design-guide-commands.ts`.
 
+use std::cell::RefCell;
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
@@ -7,11 +8,12 @@ use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_artifacts::artifacts::design_note_id::note_id_of;
 use kangentic_artifacts::artifacts::design_roles::{DESIGN_GUIDE_TOOL, DesignRole};
 use kangentic_shared_content::artifacts::design_guide::{
-    DEFAULT_DESIGN_GUIDE_RULES, DesignGuideRule, GUIDE_RULE_SEPARATOR,
+    DEFAULT_DESIGN_GUIDE_RULES, DesignGuideRule,
 };
 use kangentic_shared_content::artifacts::design_guide_changes::{
-    guide_rules_in_effect, with_guide_rule,
+    apply_guide_changes, guide_rules_in_effect, shared_wording, with_guide_rule,
 };
+use kangentic_shared_content::artifacts::design_guide_version::design_guide_version;
 use kangentic_shared_domain::js::{join_spaces, length, trim};
 use kangentic_shared_types::{ArtifactNoteSender, DesignGuideChange, LocalArtifact, OrUnknown};
 use serde_json::{Map, Value};
@@ -28,6 +30,8 @@ const MAX_GUIDE_RULE_CHARS: usize = 1_200;
 const MAX_GUIDE_CHANGES_CHARS: usize = 12_000;
 const MAX_GUIDE_SUMMARY_CHARS: usize = 60;
 const OPENING_WORDS: usize = 8;
+/// A rule that shares this much of the note's wording, 0 to 1, is the note copied.
+const COPIED_NOTE_WORDING: f64 = 0.9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GuideAction {
@@ -109,7 +113,7 @@ fn checked_rule(given: Option<&str>) -> Result<String> {
     let rule = one_line(given);
     if length(&rule) > MAX_GUIDE_RULE_CHARS {
         return decline(format!(
-            "That rule is {} characters, and one holds at most {MAX_GUIDE_RULE_CHARS}. Shorten it. To change part of a longer default rule, add a short rule that says what differs.",
+            "That rule is {} characters, and one holds at most {MAX_GUIDE_RULE_CHARS}. Write it shorter, or keep it to its one topic and save the rest as a rule of its own.",
             length(&rule)
         ));
     }
@@ -205,9 +209,10 @@ fn changed_guide(
 }
 
 /// Who sent a note, as the artifacts of the task have it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum NoteSource {
-    Owner,
+    /// With their words.
+    Owner(String),
     Relayed,
     Unknown,
     Missing,
@@ -241,7 +246,7 @@ fn note_source(artifacts: &[LocalArtifact], note_id: &str) -> NoteSource {
                 } else if sender.is_some_and(|sender| *sender == ArtifactNoteSender::TaskAgent) {
                     found = NoteSource::Relayed;
                 } else {
-                    return NoteSource::Owner;
+                    return NoteSource::Owner(text.clone());
                 }
             }
         }
@@ -249,8 +254,8 @@ fn note_source(artifacts: &[LocalArtifact], note_id: &str) -> NoteSource {
     found
 }
 
-/// `noteRefusal`: a rule needs a note that the owner sent.
-async fn check_note(params: Params<'_>, context: &CommandContext) -> Result<()> {
+/// `ownersNote`: the words of the owner that a rule comes from. It needs a note that they sent.
+async fn owners_note(params: Params<'_>, context: &CommandContext) -> Result<String> {
     const SEND_IT_THERE: &str =
         "Ask the owner to send it as a note on the design in the task's Artifacts view.";
     if context.caller.design_role == Some(DesignRole::TaskAgent) {
@@ -272,7 +277,7 @@ async fn check_note(params: Params<'_>, context: &CommandContext) -> Result<()> 
     let task = task_of(Params(&Map::new()), context)?;
     let artifacts = store_of(context)?.list(&task.id).await?;
     match note_source(&artifacts, &note_id) {
-        NoteSource::Owner => Ok(()),
+        NoteSource::Owner(text) => Ok(text),
         NoteSource::Relayed => decline(format!(
             "The task's agent relayed that note, and only a note the owner sent makes a rule. {SEND_IT_THERE}"
         )),
@@ -286,6 +291,38 @@ async fn check_note(params: Params<'_>, context: &CommandContext) -> Result<()> 
     }
 }
 
+/// Refuses a rule that is the note as the owner wrote it. A name or an option code left in is the agent's to catch.
+fn refuse_copied_note(note: &str, rule: Option<&str>) -> Result<()> {
+    if rule.is_none_or(|rule| shared_wording(note, rule) < COPIED_NOTE_WORDING) {
+        return Ok(());
+    }
+    decline(
+        "That rule is the owner's note copied, and a rule is a rewrite. Write the lasting preference in it as a rule for any design, without this design's option codes, names, paths or code, and call again. If nothing general is left, save no rule and go on with the drawing.",
+    )
+}
+
+fn guide_text(changes: &[DesignGuideChange]) -> String {
+    apply_guide_changes(&DEFAULT_DESIGN_GUIDE_RULES, changes)
+}
+
+/// Refuses a change made from another copy than the guide in effect, and gives the agent that one to work from.
+fn refuse_outdated_copy(current: &[DesignGuideChange], given: Option<&str>) -> Result<()> {
+    let guide = guide_text(current);
+    let version = design_guide_version(&guide);
+    let from = one_line(given.unwrap_or_default());
+    if from == version {
+        return Ok(());
+    }
+    let why = if from.is_empty() {
+        "Pass guideVersion, the version of the guide you compared this change with."
+    } else {
+        "The design guide changed since your copy, so this change was not made."
+    };
+    decline(format!(
+        "{why} The guide in effect is version {version}, below. Compare your change with it, then call again in this turn with guideVersion \"{version}\". If the guide already says it, there is nothing to change.\n\n{guide}"
+    ))
+}
+
 pub(crate) async fn design_guide(
     params: Params<'_>,
     context: &CommandContext,
@@ -296,11 +333,10 @@ pub(crate) async fn design_guide(
         .and_then(Value::as_str)
         .unwrap_or_default();
     if action == "read" {
-        let rules = guide_rules_in_effect(&DEFAULT_DESIGN_GUIDE_RULES, &guide.changes());
-        let texts: Vec<&str> = rules.iter().map(|rule| rule.text.as_ref()).collect();
+        let guide = guide_text(&guide.changes());
         return Ok(CommandResponse::message(format!(
-            "The design guide in effect, one rule per paragraph:\n\n{}",
-            texts.join(GUIDE_RULE_SEPARATOR)
+            "The design guide in effect, version {}, one rule per paragraph:\n\n{guide}",
+            design_guide_version(&guide)
         )));
     }
     let Some(action) = GuideAction::from_text(action) else {
@@ -327,8 +363,9 @@ pub(crate) async fn design_guide(
         Some(session_id) => guide.source_of(session_id).await,
         None => DesignGuideSource::NotTerminal,
     };
-    match source {
-        DesignGuideSource::Owner => {}
+    // The window of a task shows the change too. A Command Terminal has no task, so its change is in the main one.
+    let shown_task = match source {
+        DesignGuideSource::Owner => None,
         DesignGuideSource::NotOwner => {
             return decline(
                 "The owner typed nothing in this turn, and a rule comes only from what they say. Ask them, and add the rule once they answer.",
@@ -339,11 +376,25 @@ pub(crate) async fn design_guide(
                 "Kangentic cannot read this conversation, so it cannot tell that the owner asked for this. Ask them to add the rule in Settings, Artifacts, Design guide.",
             );
         }
-        DesignGuideSource::NotTerminal => check_note(params, context).await?,
-    }
+        DesignGuideSource::NotTerminal => {
+            let note = owners_note(params, context).await?;
+            if action != GuideAction::Drop {
+                refuse_copied_note(&note, params.text("rule"))?;
+            }
+            context.caller.task_id.as_deref()
+        }
+    };
     let at = context.app.stamps.now();
-    let edit = |current: &[DesignGuideChange]| changed_guide(current, action, params, &at);
-    let persisted = guide.save(&summary, &edit)?;
+    let version = RefCell::default();
+    // The version is compared with the guide that the change is saved over. Else two agents could both pass.
+    let edit = |current: &[DesignGuideChange]| {
+        refuse_outdated_copy(current, params.text("guideVersion"))?;
+        let next = changed_guide(current, action, params, &at)?;
+        version.replace(design_guide_version(&guide_text(&next)));
+        Ok(next)
+    };
+    let persisted = guide.save(&summary, &edit, shown_task)?;
+    let version = version.into_inner();
     tracing::info!(
         "[DESIGN-GUIDE] {} by session {}",
         action.name(),
@@ -355,7 +406,7 @@ pub(crate) async fn design_guide(
         " Kangentic could not write its settings file, so the change is lost when it restarts. Tell the owner."
     };
     Ok(CommandResponse::message(format!(
-        "{}{kept} The owner has been shown it and can undo it. New conversations get the changed guide. Yours keeps the one it has, so follow this change yourself from here.",
+        "{}{kept} The owner has been shown it and can undo it. New conversations get the changed guide. Yours keeps the one it has, so follow this change yourself from here. Now check the other rules against this change. Rewrite one that says otherwise, even in part, and when two cover the same topic, make them one rule and drop the other. The guide is now version {version}: pass that as guideVersion with your next change.",
         action.done()
     )))
 }

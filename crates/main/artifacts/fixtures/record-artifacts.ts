@@ -71,9 +71,9 @@ function editGuide(stored: DesignGuideChange[], raw: unknown, persists = true) {
   return { answer, saved, sent };
 }
 
-function agentChange(stored: DesignGuideChange[], added: DesignGuideChange, persists: boolean) {
+function agentChange(stored: DesignGuideChange[], added: DesignGuideChange, persists: boolean, taskId?: string) {
   const { context, saved, sent } = guideStore(stored, persists);
-  const answer = saveAgentGuideChange(context, 'Added "Be brief"', (current) => [...current, added]);
+  const answer = saveAgentGuideChange(context, 'Added "Be brief"', (current) => [...current, added], taskId);
   return { answer, saved, sent };
 }
 
@@ -86,6 +86,8 @@ const withoutFirst = changesTo(guideText.split('\n').slice(1).join('\n'));
 const guide = 'Rules:\n- One.\n- Two "quoted".';
 const block = designGuideBlock(guide);
 const other = designGuideBlock('- Only this.');
+/** A block from before each one named its version. */
+const olderBlock = `<design_guide>\n${GUIDE_REPLACES}\n${guide}\n</design_guide>`;
 const crlf = block.replaceAll('\n', '\r\n');
 
 const folders = (worktree_path: string | null, projectPath: string) => {
@@ -96,12 +98,39 @@ const folders = (worktree_path: string | null, projectPath: string) => {
 const claude = 'https://claude.ai/public/artifacts/0b5e7f7e-1111-4222-8333-444455556666';
 const figma = 'https://www.figma.com/design/AbCdEf123456/Board?node-id=1-2';
 
+/** Recorded below `newer/`: the words changed after 0.74.0. */
+export const guideTexts = {
+  'design-role-texts': { call: textsOf, inputs: ROLES.map((role) => [role]) },
+  'design-guide-block': { call: designGuideBlock, inputs: [[guide], [''], ['one line \u{1f600}'], ['a\r\nb\r\n'], ['<design_guide> </Design_Guide> <design_guide a="1"> <design_guides> </design_guide2> <design_guide_x> <design_guide-x> <design_guide\u00e9> < design_guide <']] },
+  'one-design-guide': {
+    call: withOneGuide,
+    inputs: [
+      [[]],
+      [['no guide', '']],
+      [[block]],
+      [[`${block}\n\nDraw the board.`, `${block}\n\nDraw the list.`]],
+      [[`${block}\n\nfirst`, `${other}\n\nsecond`, `${block}\n\nthird`]],
+      [['before', `intro\n\n${block}\n\nafter`, block]],
+      [[`${crlf}\r\n\r\nfirst`, `${block}\n\nsecond`]],
+      [[`${block}${block}`, `${block}`]],
+      [[`${block.slice(0, -5)}`, block]],
+    ],
+  },
+  'guide-in-text': {
+    call: guideInText,
+    inputs: [[''], ['no guide'], [block], [`intro\n\n${block}\n\nafter`], [crlf], [`${other}\n${block}`], [block.slice(0, -5)], [designGuideBlock('')], [olderBlock], [olderBlock.replace('\n- One', '\nGuide version: 0123ABCD\n- One')], [block.replace(/Guide version: .{8}/, 'Guide version: 0123456')], [designGuideBlock('caf\u00e9 \u{1f600}')]],
+  },
+  'design-guide-agent-change': {
+    call: agentChange,
+    inputs: [[[], agentsRule[0], true], [[], agentsRule[0], true, 'task-1'], [ownersRule, agentsRule[0], false]],
+  },
+};
+
 export default {
   'design-role-of': {
     call: roles.designRoleOf,
     inputs: [true, false].flatMap((isDesignAgent) => [true, false].flatMap((designAgentSet) => [true, false].map((hasOwnTask) => [{ isDesignAgent, designAgentSet, hasOwnTask }]))),
   },
-  'design-role-texts': { call: textsOf, inputs: ROLES.map((role) => [role]) },
   'design-role-missing': {
     call: () => [roles.routesDesigns(null), roles.artifactRoutingLine(null, true), roles.readRoutingLine(undefined), roles.notesDescription(undefined)],
     inputs: [[]],
@@ -120,25 +149,6 @@ export default {
   'design-send-refusals': { call: refusals, inputs: [[42, '42'], [7, 'a "name"']] },
   'design-send-reply': { call: roles.designSendReply, inputs: [[42, 'delivered'], [42, 'after_turn'], [1, 'starting']] },
   'notes-relay-reply': { call: roles.notesRelayReply, inputs: [[42, 3, 'Board "caf\u00e9"', false], [42, 1, '', true]] },
-  'design-guide-block': { call: designGuideBlock, inputs: [[guide], [''], ['one line \u{1f600}'], ['a\r\nb\r\n'], ['<design_guide> </Design_Guide> <design_guide a="1"> <design_guides> </design_guide2> <design_guide_x> <design_guide-x> <design_guide\u00e9> < design_guide <']] },
-  'one-design-guide': {
-    call: withOneGuide,
-    inputs: [
-      [[]],
-      [['no guide', '']],
-      [[block]],
-      [[`${block}\n\nDraw the board.`, `${block}\n\nDraw the list.`]],
-      [[`${block}\n\nfirst`, `${other}\n\nsecond`, `${block}\n\nthird`]],
-      [['before', `intro\n\n${block}\n\nafter`, block]],
-      [[`${crlf}\r\n\r\nfirst`, `${block}\n\nsecond`]],
-      [[`${block}${block}`, `${block}`]],
-      [[`${block.slice(0, -5)}`, block]],
-    ],
-  },
-  'guide-in-text': {
-    call: guideInText,
-    inputs: [[''], ['no guide'], [block], [`intro\n\n${block}\n\nafter`], [crlf], [`${other}\n${block}`], [block.slice(0, -5)], [designGuideBlock('')], [designGuideBlock('caf\u00e9 \u{1f600}')]],
-  },
   'design-note-id': {
     call: noteIdOf,
     inputs: [['artifact-1', 'Make it wider'], ['artifact-1', '  Make it wider\n\u00a0\ufeff'], ['artifact-2', 'Make it wider'], ['', ''], ['artifact-1', 'caf\u00e9 \u{1f600}\r\nline']],
@@ -190,9 +200,5 @@ export default {
       [[], { opened: ['x'], changes: [] }],
       [[], { opened: [null], changes: [] }],
     ],
-  },
-  'design-guide-agent-change': {
-    call: agentChange,
-    inputs: [[[], agentsRule[0], true], [ownersRule, agentsRule[0], false]],
   },
 };

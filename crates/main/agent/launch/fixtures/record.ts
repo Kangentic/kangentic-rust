@@ -12,7 +12,6 @@ import launch from './record/launch';
 import owner from './record/owner';
 import prompt from './record/prompt';
 import start from './record/start';
-import taskVars from './record/task-vars';
 import terminal from './record/terminal';
 import transcripts from './record/transcripts';
 import './record/loading-ends';
@@ -30,7 +29,6 @@ export default {
   ...owner,
   ...prompt,
   ...start,
-  ...taskVars,
   ...terminal,
   ...transcripts,
 };

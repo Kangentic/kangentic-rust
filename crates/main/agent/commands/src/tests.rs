@@ -212,7 +212,7 @@ fn artifacts_on_a_host_are_reached() {
 
 #[test]
 fn the_design_guide_is_changed() {
-    world::replay("design-guide");
+    world::replay("newer/design-guide");
 }
 
 #[test]

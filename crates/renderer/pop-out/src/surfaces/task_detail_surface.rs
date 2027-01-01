@@ -52,6 +52,16 @@ pub(crate) fn bootstrap(app: &PopOutApp, params: &PopOutTaskDetailParams, life: 
         }
     });
     follow_artifact_work(app, life);
+    // The owner stays on the canvas, so the window it is in says what this task's agent changed.
+    let (window, task_id) = (app.clone(), params.task_id.clone());
+    app.hear(
+        life,
+        move |changed: local_artifacts::OnDesignGuideChanged| {
+            if changed.event.task_id.as_ref() == Some(&task_id) {
+                window.stores.show_design_guide_toast(&changed.event);
+            }
+        },
+    );
     follow_sessions(app, life);
     follow_exits(app, life, true);
     follow_first_output(app, life);

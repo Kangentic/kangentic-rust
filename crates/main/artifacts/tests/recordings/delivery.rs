@@ -826,9 +826,7 @@ async fn a_relay_is_marked_as_the_agents_own() {
         .unwrap();
     rig.relay(&task, notes("Recommended first")).await.unwrap();
     let id = note_id_of(ARTIFACT, "Recommended first");
-    let line = format!(
-        "save it as a rule with kangentic_design_guide, without asking. Its noteId: the text above is {id}."
-    );
+    let line = format!("When unsure, save nothing. Its noteId: the text above is {id}.");
     assert!(rig.pasted()[0].contains(&line));
     assert!(!rig.pasted()[1].contains(&id));
     let kept = json!([

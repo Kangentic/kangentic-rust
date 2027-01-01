@@ -68,9 +68,13 @@ const RAW: unknown[] = [
 export const artifactMessages = {
   'note-lines': { call: messages.formatNote, inputs: NOTE_LINES },
   'wireframe-lines': { call: messages.wireframeLine, inputs: [[[]], ...[1, 2, 3].map((count) => [FULL.wireframeBoards?.slice(0, count)])] },
+  'publish-messages': { call: messages.buildPublishMessage, inputs: [[artifact(), 2, ['1. Call it.', '2. Again.']], [artifact(), 1, [], 'Only draw.'], [artifact(), 1, ['x'], '']] },
+  'checked-notes': { call: (value: unknown) => checkedNotes(value), inputs: RAW.map((value) => [value]) },
+};
+
+/** Recorded below `newer/`: what goes with a note changed after 0.74.0. */
+export const newerMessages = {
   'brief-messages': { call: messages.buildBriefMessage, inputs: [['Draw it.'], ['Draw it.', FULL], ['', { designKit: 'Kit.' }], ['x', { guide: 'Rule.' }], ['x', { brief: '', guide: null }]] },
   'notes-messages': { call: messages.buildNotesMessage, inputs: NOTES },
-  'publish-messages': { call: messages.buildPublishMessage, inputs: [[artifact(), 2, ['1. Call it.', '2. Again.']], [artifact(), 1, [], 'Only draw.'], [artifact(), 1, ['x'], '']] },
   'edit-messages': { call: messages.buildEditMessage, inputs: EDITS },
-  'checked-notes': { call: (value: unknown) => checkedNotes(value), inputs: RAW.map((value) => [value]) },
 };

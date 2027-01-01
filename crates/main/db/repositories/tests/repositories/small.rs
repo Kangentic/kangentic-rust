@@ -4,9 +4,10 @@ use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
     ActionRepository, BackgroundCallRepository, DesignAgentUsageRepository,
     DesignGuideDeliveryRepository, GUIDE_DELIVERY_KEPT_MS, HandoffRepository,
-    RemoteCommandTerminalRepository, TaskLinkRepository, design_guide_key,
+    RemoteCommandTerminalRepository, TaskLinkRepository,
 };
 use kangentic_port_fixtures::load;
+use kangentic_shared_content::artifacts::design_guide_version::design_guide_key;
 use serde_json::Value;
 
 use crate::harness::{CRATE, answer, replay};

@@ -659,8 +659,9 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, artifacts:
                 .field(
                     "rule",
                     string().max(8000).optional().describe(
-                        "For add and replace, the whole rule as one paragraph an agent that never saw \
-                            the note can follow. 1,200 characters at most.",
+                        "For add and replace, the whole rule as one paragraph, rewritten so an agent \
+                            that never saw the owner's words can follow it on any design. Never the note \
+                            copied. 1,200 characters at most.",
                     ),
                 )
                 .field(
@@ -683,12 +684,27 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, artifacts:
                         "The id of the owner's note the change comes from, as the message that brought \
                             the notes gives it. A Command Terminal passes none.",
                     ),
+                )
+                .field(
+                    "guideVersion",
+                    string().max(40).optional().describe(
+                        "For every change, the version of the guide you compared it with: the \"Guide \
+                            version\" in your copy, or the one the last answer gave. A change made from \
+                            an older copy is refused, and the refusal holds the current guide.",
+                    ),
                 ),
         )
         .access(Access::Mutating);
     // It has no argument `project`, so it is always the guide of the caller's own.
     let guide = Forward::to("design_guide", "Failed to change the design guide")
-        .pass(["action", "rule", "target", "summary", "noteId"])
+        .pass([
+            "action",
+            "rule",
+            "target",
+            "summary",
+            "noteId",
+            "guideVersion",
+        ])
         .by(&session);
     tools.forward(resolver, drawing(definition), guide);
 }

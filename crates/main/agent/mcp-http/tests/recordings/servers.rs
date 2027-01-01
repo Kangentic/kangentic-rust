@@ -79,6 +79,13 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
         "/../../../libraries/mcp-server/fixtures/app-servers.json"
     ));
     let recorded: Value = serde_json::from_str(&recorded.unwrap()).unwrap();
+    let newer = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "newer/artifact-lists");
+    let guide_tools: Vec<String> = newer
+        .iter()
+        .flat_map(|case| serde_json::from_value::<Vec<Value>>(case.returned().unwrap()).unwrap())
+        .filter(|tool| tool["name"] == "kangentic_design_guide")
+        .map(|tool| tool.to_string())
+        .collect();
     let agent = Agent::start().await;
     let mut counts = Vec::new();
     for case in recorded["cases"].as_array().unwrap() {
@@ -101,6 +108,11 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
         assert_eq!(names(&listed), names(expected));
         // As text, because two objects are equal whatever the order of their keys.
         for (tool, expected) in listed.iter().zip(expected) {
+            if tool["name"] == "kangentic_design_guide" {
+                // Its words came after 0.74.0, and `newer/` has them for each caller.
+                assert!(guide_tools.contains(&tool.to_string()), "{tool}");
+                continue;
+            }
             assert_eq!(tool.to_string(), expected.to_string());
         }
         counts.push(listed.len());

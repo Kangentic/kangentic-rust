@@ -45,7 +45,7 @@ fn describes_every_window() {
             })
         })
         .collect();
-    assert_constant("pop-out-surfaces", &surfaces);
+    assert_constant("newer/pop-out-surfaces", &surfaces);
     each_case("is-pop-out-kind", |case| {
         case.assert_returns(&PopOutKind::from_text(&case.argument::<String>(0)).is_some());
     });

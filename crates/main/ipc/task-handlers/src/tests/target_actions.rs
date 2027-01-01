@@ -123,7 +123,7 @@ impl Announcements for Unlinked {
         unreachable!()
     }
 
-    fn broadcast(&self, _: &str) {
+    fn broadcast(&self, _: &str, _: &[Value]) {
         unreachable!()
     }
 

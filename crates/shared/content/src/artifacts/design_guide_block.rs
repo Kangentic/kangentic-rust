@@ -1,5 +1,6 @@
 //! The design guide inside a message to an agent, between tags of its own.
 
+use super::design_guide_version::design_guide_version;
 use crate::js;
 
 const GUIDE_OPEN: &str = "<design_guide>";
@@ -7,6 +8,8 @@ const GUIDE_CLOSE: &str = "</design_guide>";
 /// The line ahead of the guide in its block.
 pub const GUIDE_REPLACES: &str = "This guide replaces any design guide you were given before it.";
 const TAG_NAME: &str = "design_guide";
+/// What the line begins with that says which text a copy is.
+const VERSION_LINE: &str = "Guide version: ";
 
 /// `/<(?=\/?design_guide\b)/gi`: whether the text after a `<` makes it one of the guide's tags.
 fn is_tag(after: &str) -> bool {
@@ -18,9 +21,22 @@ fn is_tag(after: &str) -> bool {
     head.eq_ignore_ascii_case(TAG_NAME) && !rest.starts_with(is_word)
 }
 
-/// The lines of the block. A tag of the guide's own name inside the guide is escaped.
+/// The guide after the line with its version. A block from before there was one has no such line.
+fn without_version_line(guide: &str) -> &str {
+    let after = guide
+        .strip_prefix(VERSION_LINE)
+        .and_then(|rest| rest.split_once('\n'));
+    let is_digit = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
+    match after {
+        Some((version, after)) if version.len() == 8 && version.bytes().all(is_digit) => after,
+        _ => guide,
+    }
+}
+
+/// The lines of the block. A tag of the guide's own name inside the guide is escaped. The version is of the guide
+/// itself, and not of the escaped text.
 #[must_use]
-pub fn design_guide_block_lines(guide: &str) -> [String; 4] {
+pub fn design_guide_block_lines(guide: &str) -> [String; 5] {
     let mut body = String::new();
     for (index, piece) in js::trim(guide).split('<').enumerate() {
         if index > 0 {
@@ -31,6 +47,7 @@ pub fn design_guide_block_lines(guide: &str) -> [String; 4] {
     [
         GUIDE_OPEN.to_owned(),
         GUIDE_REPLACES.to_owned(),
+        format!("{VERSION_LINE}{}", design_guide_version(guide)),
         body,
         GUIDE_CLOSE.to_owned(),
     ]
@@ -97,7 +114,7 @@ pub fn with_one_guide(texts: &[String]) -> Vec<String> {
     texts.iter().map(&mut with_one).collect()
 }
 
-/// The last guide a text carries, whatever its line endings.
+/// The last guide a text carries, whatever its line endings. The line with its version is not part of it.
 #[must_use]
 pub fn guide_in_text(text: &str) -> Option<String> {
     if !text.contains(GUIDE_OPEN) {
@@ -107,6 +124,7 @@ pub fn guide_in_text(text: &str) -> Option<String> {
     let opening = opening();
     let guide_start = normalized.rfind(&opening)? + opening.len();
     let rest = &normalized[guide_start..];
-    let guide = js::trim(&rest[..rest.find(&format!("\n{GUIDE_CLOSE}"))?]);
+    let guide = &rest[..rest.find(&format!("\n{GUIDE_CLOSE}"))?];
+    let guide = js::trim(without_version_line(guide));
     (!guide.is_empty()).then(|| guide.to_owned())
 }

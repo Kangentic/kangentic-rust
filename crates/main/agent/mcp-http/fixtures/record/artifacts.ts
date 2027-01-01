@@ -50,7 +50,7 @@ const HANDED: [string, string, Args, Args][] = [
   ['picture', 'artifact_picture', {}, { artifactId: 'a1', path: '/w', version: 2, board: 0, file: 'b.html', width: 1280, selector: '#a', crop: { x: 0, y: 1.5, width: 2, height: 3 }, steps: [{ click: '#a' }, 'odd', null], taskId: '#4' }],
   ['rename', 'artifact_rename', { artifactId: 'a1', name: 'B' }, { artifactId: 'a1', name: '', taskId: '#4' }], ['delete', 'artifact_delete', { artifactId: 'a1' }, { artifactId: 'a1', version: 1, olderThan: 3, taskId: '#4' }],
   ['open', 'artifact_open', { artifactId: 'a1' }, { artifactId: 'a1', version: 3, taskId: '#4' }], ['notes', 'artifact_notes', { artifactId: 'a1', notes: 'Pick A2' }, { artifactId: 'a1', version: 2, notes: 'Pick A2', taskId: '#4', forEvaluation: false }],
-  ['design_guide', 'design_guide', { action: 'read' }, { action: 'replace', rule: 'R', target: 'T', summary: 'S', noteId: 'n1' }],
+  ['design_guide', 'design_guide', { action: 'read' }, { action: 'replace', rule: 'R', target: 'T', summary: 'S', noteId: 'n1', guideVersion: '0123abcd' }],
 ];
 const CALLS: [Scene, string, Args][] = [
   ...HANDED.flatMap(([tool, command, least, all]): [Scene, string, Args][] => [

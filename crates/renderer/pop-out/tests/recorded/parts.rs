@@ -490,6 +490,10 @@ impl AppStores for FakeWindow {
         say("localArtifacts.loadKnownTasks", vec![]);
     }
 
+    fn show_design_guide_toast(&self, event: &DesignGuideChangedEvent) {
+        say("artifacts.showDesignGuideToast", vec![json!(event)]);
+    }
+
     fn handle_artifacts_changed(&self, event: &LocalArtifactsChangedEvent) {
         say("artifacts.handleChanged", vec![json!(event)]);
     }

@@ -133,6 +133,7 @@ impl AppStores for FakeWindow {
         fn apply_publish_ended(&ArtifactPublishEndedEvent);
         fn apply_build_ended(&ArtifactBuildEndedEvent);
         fn load_known_artifact_tasks();
+        fn show_design_guide_toast(&DesignGuideChangedEvent);
         fn handle_artifacts_changed(&LocalArtifactsChangedEvent);
     }
 }

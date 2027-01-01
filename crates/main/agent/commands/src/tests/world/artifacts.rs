@@ -583,10 +583,15 @@ impl DesignGuide for World {
         serde_json::from_value(changes).unwrap()
     }
 
-    fn save(&self, summary: &str, edit: GuideEdit<'_>) -> Result<bool, CommandError> {
+    fn save(
+        &self,
+        summary: &str,
+        edit: GuideEdit<'_>,
+        task_id: Option<&str>,
+    ) -> Result<bool, CommandError> {
         self.waits("a change of the guide");
         let changes = edit(&self.changes())?;
-        self.note(json!(["guide", summary, changes]));
+        self.note(json!(["guide", summary, changes, task_id]));
         let mut guide: serde_json::Map<String, Value> = self.part("guide");
         guide.insert("changes".to_owned(), json!(changes));
         let is_lost = guide.get("lost") == Some(&json!(true));

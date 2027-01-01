@@ -72,7 +72,8 @@ pieces! {
     which = r#"Which of the task's agents gets the message. "task" (default) is the task's own agent, the one that writes its code."#;
     task_id = r#"Task ID (numeric display ID like "42" or full UUID). The message goes to that task's running agent, or is held for its next one."#;
     guide_tool_is = r#"The design guide is the set of rules every agent that draws a design gets, in every project. A rule says how a design is presented, never what one project looks like: "Put the recommended option first, after Current" is a rule, "The sidebar is 240px wide" is not."#;
-    guide_tool_actions = r#"One call makes one change. "add" puts a new rule last. "replace" rewrites the rule whose opening words you pass as target, which is right when the owner corrects or sharpens something the guide already says. "drop" removes one. "read" prints the guide in effect. The owner is shown every change and can undo it in Settings, Artifacts."#;
+    guide_tool_rewrite = r#"A rule is a rewrite, never the owner's words copied. Keep the lasting preference, and leave out option codes, screen, project and client names, paths and code. If nothing general is left, there is no rule."#;
+    guide_tool_actions = r#"The guide holds one rule per topic, and the latest preference wins, so compare yours with the whole guide first. "replace" rewrites the rule it extends or contradicts, whose opening words you pass as target: keep the parts that still hold. "drop" removes a rule the change makes pointless. "add" is only for a topic no rule covers. Then hold every other rule against your new one, and rewrite or drop each that now says otherwise, so no two rules ever disagree. "read" prints the guide in effect. One call makes one change, and its answer gives the guideVersion for the next, so wait for it. The guide is the place for this even when your own memory holds the preference. The owner is shown every change and can undo it."#;
 }
 
 /// The call that reaches a task's Design agent.
@@ -402,14 +403,18 @@ pub const fn design_guide_description(role: DesignRole, has_own_task: bool) -> &
         (DesignRole::Drawer, _) | (_, true) => concat!(
             guide_tool_is!(),
             " ",
-            r#"When a note the owner sent on your artifact says how designs should be presented in general, save it as a rule in the same turn, without asking, and pass the noteId the message gives for that note. "Add this to the design guide" always counts. A note about this one design is not a rule."#,
+            r#"Judge each note the owner sends on your artifact, in the same turn, and never ask them about it. A note about how the canvas is presented (its order, its size, how much detail it holds, how options compare) is a lasting preference even when it is about this canvas: save it as a rule, with the noteId the message gives for that note. A pick, feedback on the app being designed, and a request for this one design, such as more options on it, are not. A note that could be about the screens of the app itself, such as what its users will read or find, is about the app. "Add this to the design guide" always counts. When unsure, save nothing and keep drawing."#,
+            " ",
+            guide_tool_rewrite!(),
             " ",
             guide_tool_actions!()
         ),
         _ => concat!(
             guide_tool_is!(),
             " ",
-            r#"Use it when the owner tells you in this terminal how designs should be presented in general, without asking first. "Add this to the design guide" always counts. It needs a message they typed in this turn, and takes no noteId."#,
+            r#"Use it when the owner tells you in this terminal how designs should be presented, such as their order, size or amount of detail, without asking first. "Add this to the design guide" always counts. A request for one design is not a rule. It needs a message they typed in this turn, and takes no noteId. Call it with "read" first, since you were not given the guide."#,
+            " ",
+            guide_tool_rewrite!(),
             " ",
             guide_tool_actions!()
         ),

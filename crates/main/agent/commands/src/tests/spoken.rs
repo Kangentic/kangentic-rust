@@ -73,7 +73,7 @@ fn said(state: Value, commands: &[(&str, Value)]) -> Vec<Value> {
 fn the_log_says_which_session_changed_the_design_guide_and_how() {
     let lines = Lines::default();
     let _listening = lines.listen();
-    replay("design-guide");
+    replay("newer/design-guide");
 
     let logged = lines.holding("[DESIGN-GUIDE]");
     for action in ["add", "replace", "drop"] {

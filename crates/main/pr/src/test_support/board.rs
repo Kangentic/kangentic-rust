@@ -919,7 +919,7 @@ impl Announcements for BoardWorld {
         self.note(format!("send {}", Value::from(sent)));
     }
 
-    fn broadcast(&self, _channel: &str) {
+    fn broadcast(&self, _channel: &str, _arguments: &[Value]) {
         panic!("nothing here tells every window")
     }
 

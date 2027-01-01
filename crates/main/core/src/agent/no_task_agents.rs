@@ -361,10 +361,16 @@ impl DesignGuide for GuideForTools {
         self.0.stored()
     }
 
-    fn save(&self, summary: &str, edit: GuideEdit<'_>) -> Result<bool, CommandError> {
+    fn save(
+        &self,
+        summary: &str,
+        edit: GuideEdit<'_>,
+        task_id: Option<&str>,
+    ) -> Result<bool, CommandError> {
         edit(&self.0.stored())?;
         // As in `SavedDesignGuide`: a save of the settings meanwhile can leave no place for this one.
-        self.0.save_agent_change(summary, |current| edit(&current))
+        self.0
+            .save_agent_change(summary, |current| edit(&current), task_id)
     }
 
     fn source_of<'a>(&'a self, _session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource> {

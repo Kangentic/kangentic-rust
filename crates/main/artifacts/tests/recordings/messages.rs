@@ -89,14 +89,14 @@ fn a_message_reads_as_the_original_one() {
     for case in load("wireframe-lines") {
         case.assert_returns(&wireframe_line(&wireframes(case.raw_argument(0).unwrap())));
     }
-    for case in load("brief-messages") {
+    for case in load("newer/brief-messages") {
         let about = About::of(&case, 1);
         case.assert_returns(&build_brief_message(
             &case.argument::<String>(0),
             &about.brief(),
         ));
     }
-    for case in load("notes-messages") {
+    for case in load("newer/notes-messages") {
         let artifact: LocalArtifact = case.argument(0);
         let version: Option<ViewerVersionRef> = case.argument(1);
         let notes: Vec<ArtifactNoteInput> = case.argument(2);
@@ -119,7 +119,7 @@ fn a_message_reads_as_the_original_one() {
             brief,
         ));
     }
-    for case in load("edit-messages") {
+    for case in load("newer/edit-messages") {
         let artifact: LocalArtifact = case.argument(0);
         let notes: Vec<ArtifactNoteInput> = case.argument(1);
         let (about, images) = (About::of(&case, 3), images(&case, 4));

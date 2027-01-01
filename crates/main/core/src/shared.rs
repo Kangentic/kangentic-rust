@@ -487,8 +487,8 @@ impl kangentic_app_traits::Announcements for Announcer {
         self.pushes.send_on(channel, arguments);
     }
 
-    fn broadcast(&self, channel: &str) {
-        self.pushes.send_on(channel, &[]);
+    fn broadcast(&self, channel: &str, arguments: &[Value]) {
+        self.pushes.send_on(channel, arguments);
     }
 
     fn board_changed(&self, event: BoardChanged) {
