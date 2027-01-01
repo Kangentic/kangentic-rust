@@ -255,8 +255,9 @@ Which page draws it depends on what is open. The overview is the app's page and 
 of the system that lies over the app's page, so its own page draws both (`crates/renderer/artifact-page/src/viewer/designer.rs`).
 The app asks that page for the edge (`setDesignerEdge`), and draws none of its own while it has one. In the web demo a canvas is an
 element, so there the app draws the edge over it. A live page of a link is a window too, and the app puts nothing into it. Of the
-edge only the line shows there, through holes along the page's sides (`has_edge` in `page_cover.rs`), and its glow does not. The
-picture of the canvas that goes to an agent with a message is taken without the edge.
+edge only the line shows there, through holes along the page's sides (`has_edge` in `page_cover.rs`), and its glow does not. When
+the turn ends these holes close at once, so there the line does not fade. The picture of the canvas that goes to an agent
+with a message is taken without the edge.
 
 The timelines of two pages begin at different moments. So each breath starts at a
 whole number of breaths on the wall clock (`designer_breath_start`), and not at 0. It is set again when

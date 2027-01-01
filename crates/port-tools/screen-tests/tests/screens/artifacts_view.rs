@@ -394,7 +394,7 @@ fn background(element: &Locator) -> String {
 const NO_COLOR: &str = "rgba(0, 0, 0, 0)";
 
 /// What a user dropped or linked.
-fn original(kind: &str, url: Option<&str>) -> Value {
+pub(super) fn original(kind: &str, url: Option<&str>) -> Value {
     let mut original = json!({
         "kind": kind, "file": "index.html", "bytes": 10, "savedAt": "2026-12-01T10:00:00.000Z",
     });
@@ -405,7 +405,7 @@ fn original(kind: &str, url: Option<&str>) -> Value {
 }
 
 /// An artifact with an Original and no version yet.
-fn unsaved(id: &str, name: &str, original: &Value) -> Value {
+pub(super) fn unsaved(id: &str, name: &str, original: &Value) -> Value {
     json!({
         "id": id, "taskId": TASK, "name": name, "kind": "page", "original": original,
         "versions": [], "nextVersion": 1,
@@ -671,7 +671,7 @@ fn live_link_board() {
 
 /// Starts the live board, and gives its page a number.
 #[track_caller]
-fn go_live(page: &Page) {
+pub(super) fn go_live(page: &Page) {
     push(page, &json!({ "type": "live", "board": 0 }));
     expect_shown(page, LIVE);
     expect_attribute(page, LIVE_PAGE, "src", "https://example.com/checkout");
@@ -2578,24 +2578,42 @@ fn expect_kept_zoom(page: &Page, zoom: f64) {
     poll(|| kept_place(page)["zoom"].clone()).to_be(zoom);
 }
 
+/// Closes the window and opens it again while its Browser pane has a page. Such a window is not closed but parked: it is hidden, and
+/// its canvas is taken down. The artifact itself stays. One that is drawn anew, as after a change of the project, would read its last
+/// place by itself.
+#[track_caller]
+pub(super) fn park_and_show_again(page: &Page) {
+    page.evaluate_with(
+        "(task) => {
+          const { session } = window.__zustandStores;
+          session.getState().setBrowserOpen(task, true);
+          session.setState({ browserGuestTasks: new Map([[task, 4242]]) });
+          document.querySelector('[data-artifact-detail]').setAttribute('data-kept', '');
+        }",
+        TASK,
+    );
+    let all_windows = |action: &str| {
+        page.evaluate_with(
+            "(action) => {
+              const store = window.__zustandStores.window.getState();
+              for (const id of Object.keys(store.windows)) store[action](id);
+            }",
+            action,
+        );
+    };
+    all_windows("parkWindow");
+    expect_gone(page, VIEWER);
+    all_windows("unparkWindow");
+    expect(&page.locator("[data-artifact-detail][data-kept]")).to_be_attached();
+}
+
 fn hidden_window_keeps_place() {
     let page = open_task(&one(), &[]);
     open_canvas(&page);
     push(&page, &view_event());
     expect_kept_zoom(&page, 0.7);
 
-    // A change of the project keeps a window with an open Browser pane: it is hidden, and its canvas is taken down.
-    let retain = |tasks: &[&str]| {
-        page.evaluate_with(
-            "([project, tasks]) => {
-              window.__zustandStores.window.getState().retainWindows(project, tasks);
-            }",
-            json!([PROJECT, tasks]),
-        );
-    };
-    retain(&[TASK]);
-    expect_gone(&page, VIEWER);
-    retain(&[]);
+    park_and_show_again(&page);
     stub_viewer(&page);
     poll(|| viewer(&page, "shown")).until(|shown| holds(shown, PLACE_IN_SHOW));
 }
