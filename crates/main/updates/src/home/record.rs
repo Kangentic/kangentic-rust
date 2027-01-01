@@ -9,6 +9,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_domain::release::compare_versions;
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -222,7 +223,7 @@ impl Record {
     /// does not say that there are no versions.
     pub(super) fn load(root: &Path) -> Result<Self, RecordError> {
         let text = match fs::read(root.join(STATE_FILE)) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) if is_not_found(&error) => return Ok(Self::default()),
             text => text.map_err(RecordError::Unreadable)?,
         };
         let Ok(Value::Object(mut rest)) = serde_json::from_slice(&text) else {

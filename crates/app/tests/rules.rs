@@ -242,7 +242,12 @@ const ENDS: [&str; 17] = [
 
 /// Where a program is ended, and why it can be no program of somebody else. The door is `Fence` of `run-guard`. Each of the others
 /// holds what it ends since it started it.
-const ENDS_A_PROGRAM: [(&str, &str, &str); 22] = [
+const ENDS_A_PROGRAM: [(&str, &str, &str); 23] = [
+    (
+        "main/updates/src/system.rs",
+        ".kill()",
+        "the handle of its own unpack, once its time is over",
+    ),
     (
         "shared/run-guard/src/fence/unix.rs",
         "libc::kill(",
@@ -673,7 +678,11 @@ fn the_tools_for_developers_are_behind_their_feature() {
 }
 
 /// What a debug build does in another way than a release, and why that is no tool for developers.
-const DEBUG_BUILDS_DIFFER: [(&str, &str); 15] = [
+const DEBUG_BUILDS_DIFFER: [(&str, &str); 16] = [
+    (
+        "app/src/window.rs",
+        "whether the app is packaged, and may install an update as it opens",
+    ),
     (
         "main/core/src/startup/app_program.rs",
         "whether the app is packaged",
