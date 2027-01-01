@@ -82,13 +82,17 @@ const everyCommand = [
 
 const routerRuns: Array<[RouterSetting, RouterStep[]]> = [
   [{ children: 2 }, [look, { do: 'port', id: 1 }, ...everyCommand, request('spawn', 'spawn', { sessionId: 'x', ptyId: 1 }), request('peek', 'getOutputPeek', { sessionId: 's1' }), request('ping', 'ping', {}), { do: 'quit' }]],
-  [{}, [addHost(HELD), look, { do: 'port', id: 1 }, ...everyCommand, look, remote('remove', { op: 'removeHost', hostId: HOST }), look, command('kill', { ptyId: 5 })]],
   [{}, [addHost(HELD), request('peek', 'getOutputPeek', { sessionId: 's1' }, 40), request('drain', 'drainWrites', { ptyId: 5 }, 50), request('here', 'getOutputPeek', { sessionId: 's9' }), request('spawn', 'spawn', { sessionId: 'x', ptyId: 1, hostId: HOST }, 60), command('setActivity', { sessionId: 'x', activity: 'thinking' }), request('spawn here', 'spawn', { sessionId: 'y', ptyId: 2 }), advance(70)]],
   [{}, [request('spawn', 'spawn', { sessionId: 'x', ptyId: 1, hostId: 'nobody' }), remote('ask', { op: 'helper', hostId: 'nobody', method: 'hostInfo', params: {} }), remote('adopt', { op: 'adopt', hostId: 'nobody', sessions: [] }), remote('remove', { op: 'removeHost', hostId: 'nobody' }), remote('forwards', { op: 'listForwards', hostId: 'nobody' })]],
   [{}, [remote('set', { op: 'setForwards', hostId: HOST, ports: [7300, 7301] }), remote('none', { op: 'listForwards', hostId: HOST }), addHost(), remote('list', { op: 'listForwards', hostId: HOST }), remote('set 2', { op: 'setForwards', hostId: HOST, ports: [7301] }), remote('list 2', { op: 'listForwards', hostId: HOST }), remote('remove', { op: 'removeHost', hostId: HOST }), remote('list 3', { op: 'listForwards', hostId: HOST })]],
   // How long a request waits is what it says, or the link's own time.
   [{}, [addHost(), remote('ask', { op: 'helper', hostId: HOST, method: 'hostInfo', params: {}, timeoutMs: 20 }), remote('raw', { op: 'helper', hostId: HOST, method: 'writeFileRaw', params: { path: '/f' }, raw: [104, 105], timeoutMs: 30 }), advance(40)]],
   [{ dialFails: 'ssh: no route to host' }, [addHost(HELD), look, advance(130), addHost(), look, { do: 'quit' }, look, advance(500)]],
+];
+
+/** A session that was removed on a host: what still comes for its terminal goes to the host. */
+const routerRunsNewer: typeof routerRuns = [
+  [{}, [addHost(HELD), look, { do: 'port', id: 1 }, ...everyCommand, look, remote('remove', { op: 'removeHost', hostId: HOST }), look, command('kill', { ptyId: 5 })]],
 ];
 
 // ---- The forwarded ports, with every request held until a step ends it.
@@ -279,6 +283,7 @@ const letGoRefusals: RefusalSetting[] = [
 
 /** What the desktop app does since it ends the terminals it has let go of. */
 export const routingNewer = {
+  'host-router-removed': { call: runRouter, inputs: routerRunsNewer },
   'settle-let-go': { call: settleRefusal, inputs: letGoRefusals.map((setting) => [setting]) },
 };
 

@@ -25,10 +25,47 @@ const HASHED_AT_ONCE: u64 = 64 * 1024;
 
 pub const HOST_PROGRAM_MISMATCH_ERROR_NAME: &str = "HostProgramMismatchError";
 
+/// What is wrong with the host program this app carries, as a word for a report. The text names paths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostProgramProblem {
+    NoManifest,
+    ManifestUnreadable,
+    WrongVersion,
+    /// Goes before [`Self::BadEntry`], because a file that is missing may still arrive.
+    FileMissing,
+    BadEntry,
+}
+
+impl HostProgramProblem {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NoManifest => "no_manifest",
+            Self::ManifestUnreadable => "manifest_unreadable",
+            Self::WrongVersion => "wrong_version",
+            Self::FileMissing => "file_missing",
+            Self::BadEntry => "bad_entry",
+        }
+    }
+}
+
 pub struct HostAssetsResult {
     pub assets: Vec<HostAsset>,
-    /// What is wrong with the list, for the log and for the person who wants a host.
-    pub problem: Option<String>,
+    /// What is wrong with the list, for the log: the word and the text.
+    pub problem: Option<(HostProgramProblem, String)>,
+}
+
+/// One look at the host program of this app. A second look can find something else.
+#[derive(Clone, Default)]
+pub struct HostProgramRead {
+    pub assets: Vec<HostAsset>,
+    pub problem: Option<HostProgramProblem>,
+}
+
+/// What a manifest's entry has wrong.
+enum EntryProblem {
+    Missing(String),
+    Bad(String),
 }
 
 /// A server's answer.
@@ -117,55 +154,69 @@ impl HostPrograms {
     /// `readHostAssets`: what `manifest.json` in the folder lists for this version of the app.
     #[must_use]
     pub fn read(&self, directory: &str, app_version: &str) -> HostAssetsResult {
-        let none = |problem: String| HostAssetsResult {
+        let none = |kind, problem: String| HostAssetsResult {
             assets: Vec::new(),
-            problem: Some(problem),
+            problem: Some((kind, problem)),
         };
+        let unreadable = |problem| none(HostProgramProblem::ManifestUnreadable, problem);
         let manifest_path = self.platform.join(&[directory, "manifest.json"]);
         let manifest: Value = match self.program.disk.read_text(&manifest_path) {
             Ok(text) => match serde_json::from_str(&text) {
                 Ok(manifest) => manifest,
                 Err(error) => {
-                    return none(format!(
+                    return unreadable(format!(
                         "The host program's manifest could not be read: {error}"
                     ));
                 }
             },
             Err(error) if is_not_found(&error) => {
-                return none(format!("No host program: {manifest_path} does not exist."));
+                return none(
+                    HostProgramProblem::NoManifest,
+                    format!("No host program: {manifest_path} does not exist."),
+                );
             }
             Err(error) => {
                 let error = HostError::file(&error, "open", &manifest_path);
-                return none(format!(
+                return unreadable(format!(
                     "The host program's manifest could not be read: {error}"
                 ));
             }
         };
         if !(manifest.is_object() || manifest.is_array()) {
-            return none("The host program manifest is not an object.".to_owned());
+            return unreadable("The host program manifest is not an object.".to_owned());
         }
         let version = manifest.get("version");
         if version.and_then(Value::as_str) != Some(app_version) {
             let version = shown(version);
-            return none(format!(
-                "The host program is for version {version}, and this app is {app_version}."
-            ));
+            return none(
+                HostProgramProblem::WrongVersion,
+                format!(
+                    "The host program is for version {version}, and this app is {app_version}."
+                ),
+            );
         }
         let Some(Value::Array(entries)) = manifest.get("assets") else {
-            return none("The host program manifest lists no files.".to_owned());
+            return unreadable("The host program manifest lists no files.".to_owned());
         };
         let (mut assets, mut problems) = (Vec::new(), Vec::new());
+        let mut kind = HostProgramProblem::BadEntry;
         for entry in entries {
             match self.asset_of(entry, directory, app_version) {
                 Ok(asset) => assets.push(asset),
-                Err(problem) => problems.push(problem),
+                Err(EntryProblem::Bad(problem)) => problems.push(problem),
+                Err(EntryProblem::Missing(problem)) => {
+                    kind = HostProgramProblem::FileMissing;
+                    problems.push(problem);
+                }
             }
         }
+        if assets.is_empty() && problems.is_empty() {
+            problems.push("it lists no files".to_owned());
+        }
         let problem = (!problems.is_empty()).then(|| {
-            format!(
-                "The host program manifest has a problem: {}.",
-                problems.join("; ")
-            )
+            let problems = problems.join("; ");
+            let problem = format!("The host program manifest has a problem: {problems}.");
+            (kind, problem)
         });
         HostAssetsResult { assets, problem }
     }
@@ -175,29 +226,29 @@ impl HostPrograms {
         entry: &Value,
         directory: &str,
         version: &str,
-    ) -> std::result::Result<HostAsset, String> {
+    ) -> std::result::Result<HostAsset, EntryProblem> {
+        let bad = EntryProblem::Bad;
         if !(entry.is_object() || entry.is_array()) {
-            return Err("an entry is not an object".to_owned());
+            return Err(bad("an entry is not an object".to_owned()));
         }
         let text = |key: &str| entry.get(key).and_then(Value::as_str);
         let (arch, name) = match text("arch") {
             Some("x64") => (HostArch::X64, "x64"),
             Some("arm64") => (HostArch::Arm64, "arm64"),
             _ => {
-                return Err(format!(
-                    "an entry names the CPU {}",
-                    shown(entry.get("arch"))
-                ));
+                let arch = shown(entry.get("arch"));
+                return Err(bad(format!("an entry names the CPU {arch}")));
             }
         };
         let is_plain =
             |file: &&str| !matches!(*file, "" | "." | "..") && !file.contains(['\\', '/']);
+        let wrong = |what: &str| bad(format!("the {name} entry's {what}"));
         let file = text("file")
             .filter(is_plain)
-            .ok_or_else(|| format!("the {name} entry's file name is not a plain file name"))?;
+            .ok_or_else(|| wrong("file name is not a plain file name"))?;
         let sha256 = text("sha256")
             .filter(|sha256| is_sha256(sha256))
-            .ok_or_else(|| format!("the {name} entry's checksum is not a lowercase SHA-256"))?;
+            .ok_or_else(|| wrong("checksum is not a lowercase SHA-256"))?;
         let asset = |path: &str, prepare| HostAsset {
             version: version.to_owned(),
             sha256: sha256.to_owned(),
@@ -215,10 +266,11 @@ impl HostPrograms {
                 .as_deref()
                 .filter(|cache| !cache.is_empty()),
         ) else {
-            return Err(format!("{file} is listed but missing"));
+            let problem = format!("{file} is listed but missing");
+            return Err(EntryProblem::Missing(problem));
         };
         if !url.starts_with("https://") {
-            return Err(format!("the {name} entry's download address is not https"));
+            return Err(wrong("download address is not https"));
         }
         let destination = self.platform.join(&[cache, version, file]);
         let options = DownloadOptions {

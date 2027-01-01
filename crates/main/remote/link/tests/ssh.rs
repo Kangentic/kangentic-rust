@@ -454,7 +454,10 @@ fn host_that_answers(answers: Answers, runs: &Runs) -> SshRunner {
 
 #[tokio::test]
 async fn installs_the_helper_as_the_original_does() {
-    for case in load(env!("CARGO_MANIFEST_DIR"), "install-host") {
+    let all = load(env!("CARGO_MANIFEST_DIR"), "install-host");
+    let newer = load(env!("CARGO_MANIFEST_DIR"), "newer/install-host-arch");
+    let cases = all.into_iter().map(|case| (case, false));
+    for (case, has_arch) in cases.chain(newer.into_iter().map(|case| (case, true))) {
         let runs = Runs::default();
         let assets: Vec<_> = case
             .argument::<Vec<AssetInput>>(0)
@@ -470,12 +473,21 @@ async fn installs_the_helper_as_the_original_does() {
                 "relayCommand": installed.relay_command,
                 "installed": installed.installed,
             } }),
-            Err(InstallHostError::Refused(error)) => json!({ "runs": runs, "refused": {
-                "code": error.code.as_str(),
-                "message": error.message,
-                "step": error.step.as_str(),
-                "exitCode": error.exit_code,
-            } }),
+            Err(InstallHostError::Refused(error)) => {
+                let mut refused = json!({
+                    "code": error.code.as_str(),
+                    "message": error.message,
+                    "step": error.step.as_str(),
+                    "exitCode": error.exit_code,
+                });
+                if has_arch {
+                    refused["hostArch"] = json!(error.host_arch.map(|arch| match arch {
+                        HostArch::X64 => "x64",
+                        HostArch::Arm64 => "arm64",
+                    }));
+                }
+                json!({ "runs": runs, "refused": refused })
+            }
             Err(InstallHostError::Other(error)) => json!({ "runs": runs, "error": error.message }),
         });
     }

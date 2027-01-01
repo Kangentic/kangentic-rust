@@ -138,7 +138,9 @@ fn router(setting: &Setting, told: &Told) -> HostRouter {
 
 #[tokio::test(start_paused = true)]
 async fn sends_each_message_where_the_original_does() {
-    for case in load(env!("CARGO_MANIFEST_DIR"), "host-router") {
+    let recorded = ["host-router", "newer/host-router-removed"];
+    let cases = recorded.map(|name| load(env!("CARGO_MANIFEST_DIR"), name));
+    for case in cases.into_iter().flatten() {
         let setting: Setting = case.argument(0);
         let told = Told {
             started: Instant::now(),

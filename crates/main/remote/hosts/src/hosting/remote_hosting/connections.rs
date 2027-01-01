@@ -15,27 +15,24 @@ use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_shared_types::SshHostConnectionState;
 
 use super::app_version;
-use crate::error::{HostError, Result};
+use crate::error::{HOST_PROGRAM_MISSING_ERROR_NAME, HostError, Result};
 use crate::files::host_assets::HOST_PROGRAM_MISMATCH_ERROR_NAME;
 use crate::hosting::host_status::{HostStatusBook, REFUSAL_AFTER_HELLO};
 use crate::hosting::port_forward_plan::PortForwardPlan;
 use crate::hosting::program_update::{ProgramUpdater, Release};
-use crate::hosting::remote_host_service::{
-    HOST_PROGRAM_MISSING_ERROR_NAME, ListAssets, RemoteHostService,
-};
-use crate::report::{ReportSource, Reporter};
+use crate::hosting::remote_host_service::{ReadHostProgram, RemoteHostService};
+use crate::report::{CONNECT_INSTALL_STAGE, ReportSource, Reporter};
 use crate::sessions::host_agent_probe::SpawnAgentProbe;
-use crate::ssh::connect_retry::{connect_retry_delay, is_transient_connect_failure};
+use crate::ssh::connect_retry::{
+    PROGRAM_MISSING_RETRY, connect_retry_delay, is_script_exit_code, is_transient_connect_failure,
+};
 use crate::ssh::ssh_host_admin::HostRows;
 use crate::timers::Timers;
-use crate::{Log, lock, share, short_id, start};
+use crate::{Clock, Log, lock, share, short_id, start};
 
 /// How long a version of the program lies unused on a host before it goes. Two computers can share an
 /// account there, and neither may take the other's away.
 const PRUNE_AFTER_DAYS: f64 = 30.0;
-
-/// What `ssh` exits with when it could not reach the host or sign in.
-const SSH_OWN_FAILURE_EXIT_CODE: i64 = 255;
 
 /// What the app does when something changed about a host.
 pub trait HostEvents: Send + Sync {
@@ -68,6 +65,17 @@ impl HeldHosts {
     }
 }
 
+/// One try to connect a host.
+#[derive(Clone, Copy, Default)]
+struct Try {
+    /// Counts from 0.
+    number: u32,
+    /// Whether another one follows by itself. A person who asks gets the answer of one.
+    retries: bool,
+    /// When these tries first found the host program missing.
+    program_missing_since: Option<u64>,
+}
+
 /// Whether the failure is this app's own, and not the network, the sign-in or a host it does not support.
 fn is_connect_install_defect(error: &HostError) -> bool {
     let is_logic = is_runtime_defect(&CaughtError {
@@ -87,12 +95,9 @@ fn is_connect_install_defect(error: &HostError) -> bool {
     else {
         return false;
     };
-    let has_run_there = install
-        .exit_code
-        .is_some_and(|exit_code| exit_code != SSH_OWN_FAILURE_EXIT_CODE);
     install.code == HostInstallErrorCode::Checksum
         || install.step == HostInstallStep::Asset
-        || install.step == HostInstallStep::Install && has_run_there
+        || install.step == HostInstallStep::Install && is_script_exit_code(install.exit_code)
 }
 
 const fn shown_state(state: RemoteLinkState) -> SshHostConnectionState {
@@ -111,7 +116,9 @@ pub(super) struct Connections {
     pub updater: Option<ProgramUpdater>,
     pub forwards: PortForwardPlan,
     pub probe: Arc<SpawnAgentProbe>,
-    pub assets: ListAssets,
+    pub program: ReadHostProgram,
+    pub program_may_arrive: bool,
+    pub clock: Clock,
     pub events: Arc<dyn HostEvents>,
     pub reporter: Arc<dyn Reporter>,
     pub log: Log,
@@ -205,7 +212,7 @@ impl Connections {
 
     /// Removes the versions of the program that nobody used for long, but not this app's.
     async fn prune_programs(&self, host_id: &str) {
-        let Some(version) = app_version(&self.assets) else {
+        let Some(version) = app_version(&self.program) else {
             return;
         };
         let pruned = self
@@ -243,7 +250,7 @@ impl Connections {
     /// One try, for a person who asked for it.
     pub fn connect_host(self: &Arc<Self>, host_id: &str) -> SharedAnswer<()> {
         self.retries.cancel(host_id);
-        self.attempt(host_id, false, 0)
+        self.attempt(host_id, Try::default())
     }
 
     pub async fn connect_all(self: &Arc<Self>) -> Result<()> {
@@ -266,13 +273,16 @@ impl Connections {
 
     fn connect_and_retry(self: &Arc<Self>, host_id: &str) -> SharedAnswer<()> {
         self.retries.cancel(host_id);
-        self.attempt(host_id, true, 0)
+        let first = Try {
+            retries: true,
+            ..Try::default()
+        };
+        self.attempt(host_id, first)
     }
 
-    /// Connects the host. With `retries` it is tried again by itself when the network failed.
-    fn attempt(self: &Arc<Self>, host_id: &str, retries: bool, attempt: u32) -> SharedAnswer<()> {
+    fn attempt(self: &Arc<Self>, host_id: &str, this: Try) -> SharedAnswer<()> {
         // A later try leaves the row as it is, which already says what is wrong.
-        if attempt == 0 {
+        if this.number == 0 {
             self.status
                 .set(host_id, SshHostConnectionState::Connecting, None);
         }
@@ -281,9 +291,7 @@ impl Connections {
         share(async move {
             match connecting.await {
                 Ok(()) => connections.note_connected(&host_id),
-                Err(error) => {
-                    connections.note_failure(&host_id, &error, retries.then_some(attempt))
-                }
+                Err(error) => connections.note_failure(&host_id, &error, this),
             }
         })
     }
@@ -298,29 +306,46 @@ impl Connections {
         }
     }
 
-    fn note_failure(self: &Arc<Self>, host_id: &str, error: &HostError, attempt: Option<u32>) {
-        if is_connect_install_defect(error) {
-            self.reporter
-                .report(ReportSource::Host, error, "connect_install", None);
-        }
+    fn note_failure(self: &Arc<Self>, host_id: &str, error: &HostError, this: Try) {
         let message = error.message();
+        let is_program_missing = error.name() == HOST_PROGRAM_MISSING_ERROR_NAME;
+        let now = (self.clock)();
+        let program_missing_since =
+            is_program_missing.then(|| this.program_missing_since.unwrap_or(now));
+        let may_arrive = self.program_may_arrive
+            && program_missing_since.is_some_and(|since| {
+                u128::from(now.saturating_sub(since)) < PROGRAM_MISSING_RETRY.as_millis()
+            });
+        let exit_code = error.install.and_then(|install| install.exit_code);
+        let retries =
+            this.retries && (may_arrive || is_transient_connect_failure(message, exit_code));
+        // A program that is missing right after an update is there seconds later. So only the last look is told.
+        if is_connect_install_defect(error) && !(is_program_missing && retries) {
+            self.reporter
+                .report(ReportSource::Host, error, CONNECT_INSTALL_STAGE, None);
+        }
         self.log(&format!(
             "host {} was not connected: {message}",
             short_id(host_id)
         ));
         self.status
             .set(host_id, SshHostConnectionState::Unreachable, Some(message));
-        let Some(attempt) = attempt.filter(|_| is_transient_connect_failure(message)) else {
+        if !retries {
             self.retries.cancel(host_id);
             return;
+        }
+        let next = Try {
+            number: this.number + 1,
+            program_missing_since,
+            ..this
         };
         let (connections, id) = (Arc::downgrade(self), host_id.to_owned());
         self.retries
-            .arm(host_id, connect_retry_delay(attempt), move || {
+            .arm(host_id, connect_retry_delay(this.number), move || {
                 if let Some(connections) = connections.upgrade()
                     && connections.is_retry_due(&id)
                 {
-                    drop(connections.attempt(&id, true, attempt + 1));
+                    drop(connections.attempt(&id, next));
                 }
             });
     }

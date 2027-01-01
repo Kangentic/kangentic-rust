@@ -1,5 +1,6 @@
 import { mock } from 'node:test';
 import { connectRetryDelayMs, isTransientConnectFailure } from '../../../../../src/main/remote/connect-retry';
+import * as connectRetry from '../../../../../src/main/remote/connect-retry';
 import { COMMAND_ROUTES, REQUEST_ROUTES, commandRoute, requestRoute } from '../../../../../src/main/remote/host-routes';
 import { HostStatusBook } from '../../../../../src/main/remote/host-status';
 import { readInstallId } from '../../../../../src/main/remote/install-identity';
@@ -97,6 +98,15 @@ const sshConfigs: Array<Record<string, string>> = [
   nestedIncludes,
   manyIncludes,
 ];
+
+/** By how the `ssh` of a step ended. 0.74.0 reads the words alone. */
+const isScriptExitCode = (exitCode: number | null): boolean => (connectRetry as unknown as { isScriptExitCode: (exitCode: number | null) => boolean }).isScriptExitCode(exitCode);
+export const leavesNewer = {
+  'connect-failure-by-exit': {
+    call: (message: string, exitCode: number | null) => [(isTransientConnectFailure as (message: string, exitCode: number | null) => boolean)(message, exitCode), isScriptExitCode(exitCode)],
+    inputs: ['ssh exited with -1', 'Connection refused', 'Permission denied (publickey).', 'checksum mismatch'].flatMap((message) => [null, -2_147_483_648, -1, 0, 1, 65, 254, 255, 256, 4_294_967_295].map((exitCode) => [message, exitCode])),
+  },
+};
 
 export const leaves = {
   'transient-connect-failure': {

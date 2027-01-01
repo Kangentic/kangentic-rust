@@ -284,7 +284,6 @@ const letGoScripts: Array<[ServiceSetting, ServiceStep[]]> = [
 ];
 
 /** What the desktop app does since it ends the terminals it has let go of. */
-export const hostAccessNewer = { 'host-service-let-go': { call: runServiceScript, inputs: letGoScripts } };
 
 // ---- Commands on a host, against answers written out here.
 
@@ -469,6 +468,19 @@ const manifests: Array<string | null> = [
 
 const teamFile = (length: number, unit = 'x'): string => unit.repeat(length);
 
+export const hostAccessNewer = {
+  'host-service-let-go': { call: runServiceScript, inputs: letGoScripts },
+  ...Object.fromEntries((['win32', 'linux'] as const).map((platform) => [`host-assets-${platform}`, {
+    call: (directory: string, version: string, _index: number, cacheDirectory: string | null) => {
+      const { assets, ...rest } = readHostAssets(directory, version, { ...(cacheDirectory === null ? {} : { cacheDirectory }), fetchImpl: (() => { throw new Error('nothing is fetched yet'); }) as typeof fetch });
+      return { assets: assets.map(({ prepare, ...asset }) => ({ ...asset, prepares: prepare !== undefined })), ...rest };
+    },
+    platform,
+    files: (_directory: string, _version: string, index: number) => ({ ...(manifests[index] === null ? {} : { '/app/host/manifest.json': manifests[index] }), '/app/host/x64.tar.gz': 'bytes', '/app/host/arm64.tar.gz': 'bytes' }),
+    inputs: manifests.flatMap((_, index) => (index === manifests.length - 1 ? [null, '', '/data/cache'] : [null]).map((cache) => ['/app/host', '1.0.0', index, cache])),
+  }])),
+};
+
 export const hostAccess = {
   'ssh-args': {
     call: (destination: string, keyPath: string | null) => sshArgsFor({ destination, key_path: keyPath }),
@@ -558,15 +570,6 @@ export const hostAccess = {
     files: () => ({ [ATTACHED[0]]: 'picture' }),
     inputs: [['\n/home/dev/lab/.app/a.png\n/x', null], [null, null], ['\n/x', [said('KG:size:1:7\n')]], [null, [said('KG:size:1:7\n')]]],
   },
-  ...Object.fromEntries((['win32', 'linux'] as const).map((platform) => [`host-assets-${platform}`, {
-    call: (directory: string, version: string, _index: number, cacheDirectory: string | null) => {
-      const { assets, problem } = readHostAssets(directory, version, { ...(cacheDirectory === null ? {} : { cacheDirectory }), fetchImpl: (() => { throw new Error('nothing is fetched yet'); }) as typeof fetch });
-      return { assets: assets.map(({ prepare, ...rest }) => ({ ...rest, prepares: prepare !== undefined })), problem };
-    },
-    platform,
-    files: (_directory: string, _version: string, index: number) => ({ ...(manifests[index] === null ? {} : { '/app/host/manifest.json': manifests[index] }), '/app/host/x64.tar.gz': 'bytes', '/app/host/arm64.tar.gz': 'bytes' }),
-    inputs: manifests.flatMap((_, index) => (index === manifests.length - 1 ? [null, '', '/data/cache'] : [null]).map((cache) => ['/app/host', '1.0.0', index, cache])),
-  }])),
   'team-file-path': { call: hostTeamFilePath, inputs: ['/home/dev/lab', '/home/dev/lab/', '/home/dev/lab///', '/', ''].map((path) => [path]) },
   'team-messages': {
     call: () => [HOST_TEAM_UNREACHABLE_REASON, HOST_TEAM_TOO_LARGE_REASON, HOST_TEAM_PENDING_REASON, HOST_TEAM_WRITE_FAILED_REASON, LOG_HAS_DETAILS_REASON, teamNotAppliedWarning('Why.')].map((text) => text.message?.replace('{reason}', String(text.values?.reason))),

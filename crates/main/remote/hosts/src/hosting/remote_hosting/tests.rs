@@ -20,13 +20,14 @@ use std::time::Duration;
 use super::*;
 use crate::disk::MemoryDisk;
 use crate::error::InstallFailure;
+use crate::files::host_assets::{HostProgramProblem, HostProgramRead};
 use crate::hosting::port_forward_plan::PortLease;
 use crate::hosting::program_update::{
     EndedTerminal, HeldRemoteSession, HeldSessionKind, Restartability, SessionsByProject,
     StillEligible, SuspendOutcome, TerminalEnd,
 };
 use crate::lock;
-use crate::report::ReportSource;
+use crate::report::{ReportSource, tags_of};
 use crate::sessions::live_spawn_refusal::settle_live_refusal;
 use crate::sessions::remote_launch::LaunchAgent;
 use crate::testing::{
@@ -59,11 +60,13 @@ struct ProjectSetting {
 }
 
 #[derive(Default, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 struct Setting {
     hosts: Option<Vec<RowSetting>>,
     #[serde(deserialize_with = "present")]
     asset: Option<Option<String>>,
+    problem: Option<String>,
+    may_arrive: bool,
     updates: bool,
     projects: Vec<ProjectSetting>,
     leases: Vec<(u16, String)>,
@@ -83,6 +86,7 @@ struct Fails {
     code: Option<String>,
     step: Option<String>,
     exit_code: Option<i64>,
+    host_arch: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -127,6 +131,10 @@ enum HostingStep {
     Leases {
         leases: Vec<(u16, String)>,
     },
+    Asset {
+        version: Option<String>,
+        problem: Option<String>,
+    },
     Program {
         version: String,
     },
@@ -162,6 +170,8 @@ struct State {
     rows_fail: Option<String>,
     leases: Vec<(u16, String)>,
     version: String,
+    /// What a look for this app's program finds.
+    program: HostProgramRead,
     daemon_pid: i64,
     is_terminal_alive: bool,
     is_terminal_safe: bool,
@@ -467,7 +477,7 @@ impl Reporter for Fake {
         stage: &str,
         ran_for: Option<RanForBucket>,
     ) -> bool {
-        let mut options = json!({ "tags": { "stage": stage } });
+        let mut options = json!({ "tags": tags_of(error, stage) });
         if let Some(ran_for) = ran_for {
             options["detailTags"] = json!({ "ran_for": ran_for.as_str() });
         }
@@ -483,6 +493,7 @@ fn install_error(fails: Fails) -> HostError {
         None => return error,
         Some("checksum") => HostInstallErrorCode::Checksum,
         Some("unsupported-os") => HostInstallErrorCode::UnsupportedOs,
+        Some("unsupported-arch") => HostInstallErrorCode::UnsupportedArch,
         Some("failed") => HostInstallErrorCode::Failed,
         Some(other) => panic!("{other} is no code of an install"),
     };
@@ -497,6 +508,10 @@ fn install_error(fails: Fails) -> HostError {
         code,
         step,
         exit_code: fails.exit_code,
+        host_arch: fails.host_arch.map(|arch| {
+            assert_eq!(arch, "x64");
+            HostArch::X64
+        }),
     });
     error
 }
@@ -538,6 +553,10 @@ fn new_world(setting: &mut Setting) -> Arc<World> {
             rows_fail: None,
             leases: std::mem::take(&mut setting.leases),
             version: APP.to_owned(),
+            program: program_of(
+                setting.asset.take().unwrap_or_else(|| Some(APP.to_owned())),
+                setting.problem.take(),
+            ),
             daemon_pid: 4000,
             is_terminal_alive: false,
             is_terminal_safe: true,
@@ -596,18 +615,23 @@ fn installer(world: &Arc<World>) -> InstallProgram {
     })
 }
 
-fn assets_of(version: Option<Option<String>>) -> ListAssets {
-    let version = version.unwrap_or_else(|| Some(APP.to_owned()));
-    Arc::new(move || {
-        let assets = version.iter().map(|version| HostAsset {
-            version: version.clone(),
-            sha256: "a".to_owned(),
-            arch: HostArch::X64,
-            file_path: PathBuf::from("/x"),
-            prepare: None,
-        });
-        assets.collect()
-    })
+fn program_of(version: Option<String>, problem: Option<String>) -> HostProgramRead {
+    use HostProgramProblem::{BadEntry, FileMissing, NoManifest, WrongVersion};
+    let assets = version.into_iter().map(|version| HostAsset {
+        version,
+        sha256: "a".to_owned(),
+        arch: HostArch::X64,
+        file_path: PathBuf::from("/x"),
+        prepare: None,
+    });
+    let problem = problem.map(|word| {
+        let mut all = [BadEntry, FileMissing, NoManifest, WrongVersion].into_iter();
+        all.find(|problem| problem.as_str() == word).unwrap()
+    });
+    HostProgramRead {
+        assets: assets.collect(),
+        problem,
+    }
 }
 
 impl LetGoTerminals for Fake {
@@ -641,6 +665,7 @@ impl Run {
         let status = Arc::new(Mutex::new(None));
         let (logged, prompted, leasing, routing) =
             (world.clone(), world.clone(), world.clone(), world.clone());
+        let looked_at = world.clone();
         let started = world.started;
         let config_directory = if platform.is_windows() {
             "C:\\data\\config"
@@ -665,7 +690,8 @@ impl Run {
                     Box::pin(async { None })
                 })),
             },
-            assets: assets_of(setting.asset),
+            program: Arc::new(move || lock(&looked_at.state).program.clone()),
+            program_may_arrive: setting.may_arrive,
             rows: fake.clone(),
             projects: fake.clone(),
             leases: Arc::new(move || {
@@ -807,6 +833,9 @@ impl Run {
                 lock(&world.state).leases = leases;
                 hosting.forwards.schedule();
             }
+            HostingStep::Asset { version, problem } => {
+                lock(&world.state).program = program_of(version, problem);
+            }
             HostingStep::Program { version } => {
                 let mut state = lock(&world.state);
                 state.version = version;
@@ -850,6 +879,13 @@ fn runs_as_before(case: &Case, platform: Platform) {
 #[test]
 fn hosts_are_connected_and_taken_up_as_before() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "hosting") {
+        runs_as_before(&case, Platform::Linux);
+    }
+}
+
+#[test]
+fn a_first_connection_is_tried_again_when_ssh_died_or_the_program_may_still_arrive() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "newer/hosting-first-connect") {
         runs_as_before(&case, Platform::Linux);
     }
 }

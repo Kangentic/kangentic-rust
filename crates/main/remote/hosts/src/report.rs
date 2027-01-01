@@ -14,6 +14,9 @@ use kangentic_remote_link::error::RemoteError;
 
 use crate::error::{ErrorKind, HostError};
 
+/// The `stage` of a host that could not be connected because of something of this app's own.
+pub const CONNECT_INSTALL_STAGE: &str = "connect_install";
+
 /// The `source` of a report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReportSource {
@@ -51,6 +54,19 @@ pub trait Reporter: Send + Sync {
     ) -> bool;
 }
 
+/// The tags that tell one failure from another.
+pub(crate) fn tags_of(error: &HostError, stage: &str) -> Tags {
+    let mut tags = Tags::from_iter([("stage".to_owned(), stage.to_owned())]);
+    // A request that waited for the connection fails with the same error, and its report does not have this.
+    if let Some(problem) = error
+        .program_problem
+        .filter(|_| stage == CONNECT_INSTALL_STAGE)
+    {
+        tags.insert("program_problem".to_owned(), problem.as_str().to_owned());
+    }
+    tags
+}
+
 /// The three reporters of the original. Each sends a failure once a run.
 pub struct RemoteReporters {
     relay: ChokepointReporter,
@@ -84,10 +100,10 @@ impl Reporter for RemoteReporters {
             ReportSource::Host => &self.host,
             ReportSource::ProgramUpdate => &self.program_update,
         };
-        let tag = |name: &str, value: &str| Tags::from_iter([(name.to_owned(), value.to_owned())]);
+        let detail = |ran_for: RanForBucket| ("ran_for".to_owned(), ran_for.as_str().to_owned());
         let details = ChokepointDetails {
-            tags: tag("stage", stage),
-            detail_tags: ran_for.map_or_else(Tags::new, |ran_for| tag("ran_for", ran_for.as_str())),
+            tags: tags_of(error, stage),
+            detail_tags: ran_for.map(detail).into_iter().collect(),
             ..ChokepointDetails::default()
         };
         let caught = caught(error);
@@ -134,6 +150,7 @@ mod tests {
 
     use kangentic_analytics::analytics::handled_report::ReportDetails;
 
+    use crate::files::host_assets::HostProgramProblem;
     use crate::lock;
 
     #[derive(Default)]
@@ -197,6 +214,20 @@ mod tests {
         assert_eq!(of(0, "cause_name"), Some("Error"));
         assert_eq!(of(1, "source"), Some("remote_host"));
         assert_eq!(of(1, "ran_for"), None);
+    }
+
+    /// From `error-reporting-remote-behavior.test.ts`.
+    #[test]
+    fn a_missing_host_program_is_told_with_what_was_wrong() {
+        let sent = Arc::new(Sent::default());
+        let reports: Arc<dyn ErrorReports> = sent.clone();
+        let reporters = RemoteReporters::new(&reports);
+        let missing = HostError::program_missing(Some(HostProgramProblem::FileMissing));
+        reporters.report(ReportSource::Host, &missing, CONNECT_INSTALL_STAGE, None);
+        reporters.report(ReportSource::Host, &missing, "connect_retry", None);
+        let sent = lock(&sent.0);
+        let problem = |index: usize| sent[index].1.get("program_problem").map(String::as_str);
+        assert_eq!((problem(0), problem(1)), (Some("file_missing"), None));
     }
 
     #[test]

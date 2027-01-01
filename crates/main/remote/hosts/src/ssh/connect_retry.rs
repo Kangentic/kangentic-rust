@@ -4,6 +4,23 @@ use std::time::Duration;
 
 pub const CONNECT_RETRY_FIRST: Duration = Duration::from_secs(5);
 pub const CONNECT_RETRY_CAP: Duration = Duration::from_secs(60);
+/// How long an installed app goes on looking for a host program that is missing. An update can still be
+/// putting its files in place when the first host is connected.
+pub const PROGRAM_MISSING_RETRY: Duration = Duration::from_secs(5 * 60);
+
+/// What `ssh` exits with when it could not reach the host or sign in. 1 to 254 is what its script exited with.
+const SSH_OWN_FAILURE_EXIT_CODE: i64 = 255;
+
+/// Whether the script ran on the host and failed there.
+#[must_use]
+pub fn is_script_exit_code(exit_code: Option<i64>) -> bool {
+    exit_code.is_some_and(|code| (1..SSH_OWN_FAILURE_EXIT_CODE).contains(&code))
+}
+
+/// Whether `ssh` itself died: neither it nor a script exits with such a number. Windows has -1 as 4294967295.
+fn has_ssh_died(exit_code: Option<i64>) -> bool {
+    exit_code.is_some_and(|code| !(0..=SSH_OWN_FAILURE_EXIT_CODE).contains(&code))
+}
 
 /// The wait before the try after `attempt`, which counts from 0. It doubles up to the cap.
 #[must_use]
@@ -45,12 +62,14 @@ const NETWORK_FAILURE: [&str; 14] = [
     "connection timed out",
 ];
 
-/// Whether the network failed, and not the sign-in or the install. A failure with no known words is not.
+/// Whether the network or `ssh` itself failed, and not the sign-in or the install. `exit_code` is how the `ssh` of
+/// the step that failed ended. A refusal in the message wins over it, because a host bans who tries again.
 #[must_use]
-pub fn is_transient_connect_failure(message: &str) -> bool {
+pub fn is_transient_connect_failure(message: &str, exit_code: Option<i64>) -> bool {
     let message = message.to_ascii_lowercase();
     let says = |words: &&str| message.contains(words);
-    !PERMANENT_FAILURE.iter().any(says) && NETWORK_FAILURE.iter().any(says)
+    !PERMANENT_FAILURE.iter().any(says)
+        && (has_ssh_died(exit_code) || NETWORK_FAILURE.iter().any(says))
 }
 
 #[cfg(test)]
@@ -61,7 +80,21 @@ mod tests {
     #[test]
     fn tells_the_network_from_the_rest() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "transient-connect-failure") {
-            case.assert_returns(&is_transient_connect_failure(&case.argument::<String>(0)));
+            case.assert_returns(&is_transient_connect_failure(
+                &case.argument::<String>(0),
+                None,
+            ));
+        }
+    }
+
+    #[test]
+    fn an_ssh_that_died_is_tried_again_and_a_script_that_failed_is_not() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "newer/connect-failure-by-exit") {
+            let exit_code = case.argument(1);
+            case.assert_returns(&(
+                is_transient_connect_failure(&case.argument::<String>(0), exit_code),
+                is_script_exit_code(exit_code),
+            ));
         }
     }
 

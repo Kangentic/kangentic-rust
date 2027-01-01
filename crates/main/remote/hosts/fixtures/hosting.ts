@@ -24,13 +24,16 @@ import { onEach, place, platformNow, type Platform } from './sign-in';
 // ---- Everything about hosts, put together: what a link's report and a connect bring about, step by step.
 
 /** Why an install fails. */
-interface InstallFails { name?: string; message: string; code?: HostInstallErrorCode; step?: HostInstallStep; exitCode?: number | null }
+interface InstallFails { name?: string; message: string; code?: HostInstallErrorCode; step?: HostInstallStep; exitCode?: number | null; hostArch?: string | null }
 type Method = 'install' | 'firstConnected' | 'endTerminal' | 'draft' | HelperMethod | RemoteHostRequest['op'];
 interface HostedProject { id: string; path: string; host?: string; folder?: string; hidden?: boolean }
 interface HostingSetting {
   hosts?: Array<Partial<SshHost>>;
   /** The version of this app's program, and `null` for a build without one. */
   asset?: string | null;
+  /** What the look for the program finds wrong. Only an app newer than 0.74.0 tells it. */
+  problem?: string;
+  mayArrive?: boolean;
   updates?: boolean;
   projects?: HostedProject[];
   leases?: Array<[port: number, project: string]>;
@@ -44,6 +47,8 @@ type HostingStep = { together?: boolean } & (
   | { do: 'row'; host?: string; gone?: boolean; removedAt?: string }
   | { do: 'rowsFail'; message: string }
   | { do: 'leases'; leases: Array<[port: number, project: string]> }
+  /** What the next look for this app's program finds. */
+  | { do: 'asset'; version: string | null; problem?: string }
   /** Another program answers on the host. */
   | { do: 'program'; version: string }
   | { do: 'terminal'; alive?: boolean; safe?: boolean }
@@ -78,6 +83,7 @@ async function runHosting(setting: HostingSetting, steps: HostingStep[]): Promis
   }));
   let rowsFail: string | null = null;
   let leases = setting.leases ?? [];
+  let found = { version: setting.asset === undefined ? APP : setting.asset, problem: setting.problem };
   let leasesChanged = (): void => undefined;
   let version = APP;
   let daemonPid = 4000;
@@ -125,7 +131,11 @@ async function runHosting(setting: HostingSetting, steps: HostingStep[]): Promis
   const hosting = createRemoteHosting({
     sessionManager: sessionManager as never,
     projects: () => ({ list: () => projects.filter((project) => !project.hidden), listIncludingHidden: () => projects }),
-    hostAsset: () => (setting.asset === null ? null : [{ version: setting.asset ?? APP, sha256: 'a', arch: 'x64', filePath: '/x' } as HostAsset]),
+    hostAsset: () => {
+      const assets = found.version === null ? null : [{ version: found.version, sha256: 'a', arch: 'x64', filePath: '/x' } as HostAsset];
+      return found.problem ? { assets: assets ?? [], problemKind: found.problem } as never : assets;
+    },
+    ...(setting.mayArrive ? { programMayArrive: true } : {}),
     sshPath: 'ssh',
     onHostsChanged: (hostId) => { const { state, detail, since } = hosting.status.get(hostId)!; tell('status', hostId, { state, detail, since }); },
     onHostFirstConnected: (hostId) => { tell('first connected', hostId); return turns.ask('firstConnected', () => undefined); },
@@ -194,6 +204,7 @@ async function runHosting(setting: HostingSetting, steps: HostingStep[]): Promis
           break;
         case 'rowsFail': rowsFail = step.message; break;
         case 'leases': leases = step.leases; leasesChanged(); break;
+        case 'asset': found = { version: step.version, problem: step.problem }; break;
         case 'program': version = step.version; daemonPid += 1; break;
         case 'terminal': Object.assign(terminal, step.alive === undefined ? {} : { alive: step.alive }, step.safe === undefined ? {} : { safe: step.safe }); break;
         case 'whose': {
@@ -328,6 +339,37 @@ const HOSTINGS: Array<[HostingSetting, HostingStep[]]> = [
   [{ updates: true }, [older, only('consider'), up, only('consider')]],
   [{}, [older, ...upFor(1_500), only('consider')]],
 ];
+
+const died = (step: HostInstallStep, exitCode: number, message = `ssh exited with ${exitCode}`): HostingStep => failing({ name: 'HostInstallError', code: 'failed', step, exitCode, message });
+const noArchive = (hostArch: string | null, always = false): HostingStep => failing({ name: 'HostInstallError', code: 'unsupported-arch', step: 'probe', exitCode: null, hostArch, message: 'This host is x86_64, and this build carries the helper for arm64.' }, always);
+const finds = (version: string | null, problem?: string): HostingStep => ({ do: 'asset', version, ...(problem ? { problem } : {}) });
+const notThere = { asset: null, problem: 'file_missing', mayArrive: true };
+
+/** The first connection, tried again when `ssh` died or the program of an updated app is not there yet. */
+const FIRST_CONNECTS: Array<[HostingSetting, HostingStep[]]> = [
+  [notThere, [connectAll, advance(4_750), finds(APP), advance(250), up]],
+  [notThere, [connectAll, advance(6 * 60_000)]],
+  [notThere, [connect, advance(6_000)]],
+  [notThere, [connectAll, advance(1_000), connect, advance(10_000)]],
+  [notThere, [connectAll, row({ removedAt: REMOVED }), advance(16_000)]],
+  [{ ...notThere, mayArrive: false }, [connectAll, advance(6_000)]],
+  [{ asset: null, mayArrive: true }, [connectAll, connect]],
+  [{ asset: null, problem: 'no_manifest' }, [connect]],
+  // Another failure between two looks: the five minutes begin again.
+  [notThere, [connectAll, finds(APP), timedOut(), advance(5_000), finds(null, 'wrong_version'), advance(6 * 60_000)]],
+  // One archive of two is missing. Without anything wrong in the look, the app has no program for that host.
+  [{ problem: 'file_missing', mayArrive: true }, [noArchive('x64', true), connectAll, advance(4_750), works, finds(APP), advance(250)]],
+  [{ problem: 'file_missing' }, [noArchive('x64'), connect]],
+  [{ problem: 'file_missing', mayArrive: true }, [noArchive(null), connectAll, advance(6_000)]],
+  [{ mayArrive: true }, [noArchive('x64'), connectAll, advance(6_000)]],
+  [{ problem: 'bad_entry' }, [connect, up]],
+  // How `ssh` ended.
+  ...([['install', 4_294_967_295], ['probe', 4_294_967_295], ['install', -1], ['install', 256]] as const).map(([step, exitCode]): [HostingSetting, HostingStep[]] => [{}, [died(step, exitCode), connectAll, advance(5_000), up]]),
+  ...([['install', 1], ['install', 254], ['install', 0], ['probe', 254], ['install', 255]] as const).map(([step, exitCode]): [HostingSetting, HostingStep[]] => [{}, [died(step, exitCode), connectAll, advance(6_000)]]),
+  [{}, [died('probe', -1, 'dev@lab: Permission denied (publickey).'), connectAll, advance(6_000)]],
+  [{}, [died('install', -1), connect, advance(6_000)]],
+];
+export const hostingNewer = { 'hosting-first-connect': { call: runHosting, inputs: FIRST_CONNECTS, files: (): Record<string, string> => installId('linux')(), platform: 'linux' as const } };
 
 const pathsOn = (platform: Platform): Array<[HostingSetting, HostingStep[]]> => {
   const at = (...names: string[]): string => place(platform, ...names);
