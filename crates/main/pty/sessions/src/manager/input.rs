@@ -108,13 +108,13 @@ impl SessionManager {
         }
         let tokens = quoted_id_tokens(text, session.agent_session_id.borrow().as_deref());
         let mut known = session.quoted_session_ids.borrow_mut();
-        for token in tokens {
-            if !known.contains(&token) {
-                let mut unposted = session.unposted_quoted_session_ids.borrow_mut();
-                unposted.push(token.clone());
-                known.push(token);
-            }
-        }
+        // A long paste can hold thousands of them.
+        let seen: HashSet<&str> = known.iter().map(String::as_str).collect();
+        let is_new = |token: &String| !seen.contains(token.as_str());
+        let added: Vec<String> = tokens.into_iter().filter(is_new).collect();
+        let mut unposted = session.unposted_quoted_session_ids.borrow_mut();
+        unposted.extend_from_slice(&added);
+        known.extend(added);
     }
 
     /// Tells the host of the ids in the command of a session that got a shell which was open before the command was

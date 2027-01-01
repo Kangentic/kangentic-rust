@@ -30,6 +30,11 @@ const stories: Story[] = [
   // A command that quotes nothing, and one that holds the id of the conversation it goes on with.
   { agent: prints, steps: [spawn({ command: 'codex hello' }), running, reported(QUOTED), look] },
   { agent: prints, steps: [spawn({ command: `codex resume ${OWN} 'and see ${QUOTED}'`, agentSessionId: OWN }), running, look] },
+  // A message can name the agent's own id too, before the agent has told it.
+  {
+    agent: prints,
+    steps: [spawn({ command: `codex resume ${OWN}`, agentSessionId: OWN }), running, call('write', ONE, `see ${OWN} and ${OTHER}`), reported(OTHER), look, reported(OWN), look],
+  },
   // Messages: the ids go with the next write, once, until the agent's own id is known.
   {
     agent: prints,

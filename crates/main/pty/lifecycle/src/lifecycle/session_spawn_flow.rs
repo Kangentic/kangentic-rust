@@ -140,7 +140,6 @@ struct Remote {
 }
 
 /// `RejoinSpawn`: a terminal a host kept running.
-#[derive(Clone)]
 pub struct RejoinSpawn {
     pub pty: Rc<dyn PtyHandle>,
     /// The command and prompt its agent was started with, for the ids in them. Neither is typed again.
