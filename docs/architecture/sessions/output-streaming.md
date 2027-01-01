@@ -183,6 +183,7 @@ Cells can differ from 0.74.0's only for a repeated letter that carries marks.
   - A repaint without that clear counts after 150 ms, once the output has been quiet for 50 ms. Claude Code repaints that way while it is idle.
   - Nothing waits longer than 400 ms. A session with no live program does not wait at all.
   - A ring with no clear in it waits 50 ms for a shell that stays silent, and 150 ms at most. That covers a full-screen program that has not drawn yet and keeps a Command Terminal quick to open.
+  - These waits end on time on Windows too. Its clock ticks every 15.6 ms, and a wait ends at a tick, so the host asks for the 1 ms clock while a wait below 100 ms is under way (`core/precise_sleep.rs`). At rest it does not.
   - A second resize while the first repaint is still due needs both the clear and quiet, because the first clear may belong to the earlier size.
   - Two that ask after the same resize share one wait.
 - **Where a start gets its grid.** The order is: the size its caller names, a size kept for the same id, the grid of the row it replaces (`successor_grid_of()`), the grid recorded on the replaced session record (`restored_grid()`), and then 120x30.

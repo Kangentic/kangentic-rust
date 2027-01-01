@@ -17,13 +17,13 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::pty::FromPtyHostPortMessage;
 use serde_json::json;
 use tokio::sync::oneshot;
-use tokio::time::{Instant, sleep_until};
+use tokio::time::Instant;
 
 use super::agent::{OutputActivity, TerminalAgent};
 use super::news::{News, NewsKeeper, trace_entry};
 use super::terminals::{Session, SessionPty};
 use super::windows::read_into_screen;
-use super::{Core, Sessions, Transcripts};
+use super::{Core, Sessions, Transcripts, precise_sleep};
 use crate::lock;
 use crate::protocol::HostEvent;
 
@@ -104,7 +104,7 @@ pub(super) async fn run_timers<G: Grid + 'static>(core: Weak<Core<G>>) {
         let has_timer = due.is_some();
         tokio::select! {
             () = changed.notified() => {}
-            () = sleep_until(due.unwrap_or_else(Instant::now)), if has_timer => {
+            () = precise_sleep::until(due.unwrap_or_else(Instant::now)), if has_timer => {
                 if let Some(core) = core.upgrade() {
                     core.run_due();
                 }

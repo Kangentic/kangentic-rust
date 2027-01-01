@@ -4,7 +4,7 @@
 //! others. [`handle::PtyHostCore`] is what other threads hold of it.
 //!
 //! - [`terminals`] starts terminals and sees them end.
-//! - [`output`] reads what they print, and has every timer.
+//! - [`output`] reads what they print, and has every timer. [`precise_sleep`] is how it waits.
 //! - [`input`] is what somebody or the app types, and the ports of the windows of a helper.
 //! - [`questions`] is what programs ask their terminal, where the console leaves that to the host.
 //! - [`windows`] is what the windows on this computer see and type.
@@ -25,6 +25,7 @@ pub mod history_view;
 mod input;
 mod news;
 mod output;
+mod precise_sleep;
 mod questions;
 mod requests;
 mod roots;
