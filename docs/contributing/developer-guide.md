@@ -220,7 +220,7 @@ commands are in [Working on the Rust app](rust-app.md#tests).
 | `screen` | What only a browser shows: focus, layout, dragging | `crates/port-tools/screen-tests/`. The canvas's own page has one in `tests/app/screens/` | `npm run test:screens`, or `node scripts/port-spec.mjs <files>` for some |
 | `whole-program` | That the parts are connected | `crates/port-tools/screen-tests/tests/end_to_end/` | `npm run test:end-to-end`, in the container |
 
-- **Expected values come from the original.** `node scripts/port-record.mjs <record.ts>` runs its code and writes the answers down. Never edit a recording by hand.
+- **Expected values come from the original.** `node scripts/port-record.mjs <record.ts>` runs its code and writes the answers down. Never edit a recording by hand. With `--original <folder>` it reads a clone of the desktop repo in place of `src/`, for what changed there after 0.74.0. Such a recording names the commit of the clone.
 - **A crate's tests are one program,** `tests/main.rs`, with a `mod` line for each file. Only a test that sets something for the whole process is a program of its own.
 - **The pull request holds it.** It fails on a row that is new and has no test, on a test that is gone, on a test file that no program has, and on a new line that no test runs.
 - **Lines are counted** with `node scripts/port-lines.mjs run <crate>`. The page has no counters, so the lines of screens are not held.

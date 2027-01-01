@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,13 +16,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   fs.rmSync(folder, { recursive: true, force: true });
 });
 
-function record(source: string, ...flags: string[]): { status: number | null; errors: string } {
+function record(source: string, ...flags: string[]): { status: number | null; output: string; errors: string } {
   fs.writeFileSync(path.join(folder, 'record.ts'), source);
   const result = spawnSync(process.execPath, [SCRIPT, path.join(folder, 'record.ts'), ...flags], { encoding: 'utf8' });
-  return { status: result.status, errors: result.stderr };
+  return { status: result.status, output: result.stdout, errors: result.stderr };
 }
 
 function recording(name = 'sample'): { cases: Record<string, unknown>[] } | null {
@@ -147,6 +148,95 @@ describe('port-record', () => {
     expect(shapes?.length).toBeGreaterThan(0);
     expect(cases[0].output.match(/<(path|circle|rect|g)\b/g)?.length).toBeGreaterThanOrEqual(shapes?.length ?? 0);
   }, 120_000);
+
+  describe('with the original in a clone of the desktop repo', () => {
+    const root = path.resolve(__dirname, '../..').replaceAll('\\', '/');
+    // This repo has no such file, so an answer can only come from the clone.
+    const source = `import { greet } from '${root}/src/shared/only-in-the-clone';
+      export default { sample: { call: greet, inputs: [['a']] } };`;
+    let clone: string;
+
+    const git = (...args: string[]): string => {
+      const result = spawnSync('git', ['-C', clone, '-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', ...args], { encoding: 'utf8' });
+      expect(result.stderr).toBe('');
+      return result.stdout.trim();
+    };
+    const write = (name: string, text: string): void => {
+      fs.mkdirSync(path.dirname(path.join(clone, name)), { recursive: true });
+      fs.writeFileSync(path.join(clone, name), text);
+    };
+    const commit = (): string => {
+      git('add', '.');
+      git('commit', '--quiet', '-m', 'state');
+      return git('rev-parse', 'HEAD');
+    };
+
+    beforeEach(() => {
+      clone = path.join(folder, 'clone');
+      fs.mkdirSync(clone);
+      git('init', '--quiet');
+      git('config', 'core.autocrlf', 'false');
+      write('tsconfig.json', '{ "compilerOptions": { "baseUrl": ".", "paths": { "@shared/*": ["src/shared/*"] } } }');
+      // A neighbour, a path of tsconfig.json, and a library that only this repo has installed.
+      write('src/shared/only-in-the-clone.ts', `import { isValidElement } from 'react'; import { mark } from '@shared/mark'; import { word } from './word';
+        export const greet = (name: string): string => isValidElement(name) ? '' : word + ' ' + name + mark;`);
+      write('src/shared/mark.ts', `export const mark = '!';`);
+      write('src/shared/word.ts', `export const word = 'hello';`);
+    });
+
+    it('records the answers of the clone, and names its commit and its files', () => {
+      const first = commit();
+      expect(record(source, '--original', clone).errors).toBe('');
+      expect(recording()).toEqual({
+        commit: first,
+        sources: ['src/shared/mark.ts', 'src/shared/only-in-the-clone.ts', 'src/shared/word.ts'],
+        cases: [{ input: ['a'], output: 'hello a!' }],
+      });
+    }, 120_000);
+
+    it('puts a stand-in in the place of a file of the clone', () => {
+      commit();
+      const standIn = path.join(folder, 'stand-ins/shared/word.ts');
+      fs.mkdirSync(path.dirname(standIn), { recursive: true });
+      fs.writeFileSync(standIn, `export const word = 'stood in for';`);
+      expect(record(source, '--original', clone).errors).toBe('');
+      expect(recording()).toMatchObject({ sources: ['src/shared/mark.ts', 'src/shared/only-in-the-clone.ts'], cases: [{ output: 'stood in for a!' }] });
+    }, 120_000);
+
+    it('compares with that commit alone, and says so when it has no clone to compare with', () => {
+      const first = commit();
+      expect(record(source, '--original', clone).status).toBe(0);
+      expect(record(source, '--check', '--original', clone).status).toBe(0);
+      const before = fs.readFileSync(path.join(folder, 'sample.json'), 'utf8');
+
+      const without = record(source, '--check');
+      expect(without.status).toBe(0);
+      expect(without.output).toContain(`not compared: recorded from commit ${first}`);
+      // Else the answers of src/ here would quietly take the place of the newer ones.
+      const again = record(source);
+      expect(again.status).toBe(1);
+      expect(again.errors).toContain(`these were recorded from commit ${first}`);
+
+      vi.stubEnv('PORT_ORIGINAL', clone);
+      expect(record(source, '--check').output).toContain('sample: 1 cases');
+      expect(record(source.replace("['a']", "['b']"), '--check').errors).toContain('out of date');
+
+      write('src/shared/mark.ts', `export const mark = '?';`);
+      const second = commit();
+      const moved = record(source, '--check');
+      expect(moved.status).toBe(1);
+      expect(moved.errors).toContain(`recorded from commit ${first}, and ${clone} is at ${second}`);
+      expect(fs.readFileSync(path.join(folder, 'sample.json'), 'utf8')).toBe(before);
+    }, 120_000);
+
+    it('refuses a folder whose files are of no commit, or that is no clone', () => {
+      commit();
+      write('src/shared/mark.ts', `export const mark = 'not committed';`);
+      expect(record(source, '--original', clone).errors).toContain('changes that are in no commit');
+      expect(record(source, '--original', path.join(folder, 'clone/src')).errors).toContain('is no clone of the desktop repo');
+      expect(recording()).toBeNull();
+    }, 120_000);
+  });
 
   it('refuses an original whose answer changes between runs', () => {
     const result = record('export default { sample: { call: () => Math.random(), inputs: [[]] } };');
