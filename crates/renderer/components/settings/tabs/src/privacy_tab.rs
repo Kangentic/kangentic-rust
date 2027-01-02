@@ -25,7 +25,7 @@ const COLLECTED: &[Message] = &[
         "For a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in (never the error's own text)"
     ),
     msg!(
-        "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
+        "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the kind of text it wrote, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
     ),
     msg!(
         "For a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own (never which program)"

@@ -50,7 +50,7 @@ impl Worktrees {
     /// about to end can look the same. It reads the path, so the error has to be about this computer.
     pub async fn removal_block_of(&self, error: &WorktreeError) -> RemovalBlock {
         let Some(failure) = error.disk_error() else {
-            return block_without_a_path(error.start_code());
+            return RemovalBlock::Other;
         };
         match failure.code() {
             "EBUSY" => return RemovalBlock::Held,
@@ -67,15 +67,6 @@ impl Worktrees {
             // `EINVAL` is an entry that can be read and is no link.
             Ok(_) | Err(_) => RemovalBlock::NoDelete,
         }
-    }
-}
-
-/// For a git that did not start. What is known of that names no path.
-fn block_without_a_path(code: Option<&str>) -> RemovalBlock {
-    match code {
-        Some("EBUSY") => RemovalBlock::Held,
-        Some(code) if is_access_refusal(code) => RemovalBlock::NoDelete,
-        _ => RemovalBlock::Other,
     }
 }
 
@@ -161,19 +152,6 @@ mod tests {
             assert_eq!(block, RemovalBlock::Other, "{error}");
         }
         assert!(disk.calls("readlink").is_empty());
-    }
-
-    /// The prune after a delete starts a git too.
-    #[test]
-    fn a_git_that_does_not_start_names_no_path_to_look_at() {
-        for (code, expected) in [
-            (Some("EBUSY"), RemovalBlock::Held),
-            (Some("EACCES"), RemovalBlock::NoDelete),
-            (Some("ENOENT"), RemovalBlock::Other),
-            (None, RemovalBlock::Other),
-        ] {
-            assert_eq!(block_without_a_path(code), expected, "{code:?}");
-        }
     }
 
     #[test]

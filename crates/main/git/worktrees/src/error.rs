@@ -142,14 +142,6 @@ impl WorktreeError {
         }
     }
 
-    /// `error.code` of a git that did not start.
-    pub(crate) fn start_code(&self) -> Option<&str> {
-        match self {
-            Self::Git(GitError::Spawn(failure)) => failure.code.as_deref(),
-            _ => None,
-        }
-    }
-
     /// Whether the work was called off, and so nothing went wrong.
     #[must_use]
     pub const fn is_abort(&self) -> bool {

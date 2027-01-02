@@ -1,8 +1,10 @@
-// What the desktop app does with a task when its project has two boards, since it changed after 0.74.0. Recorded from a clone of its repo.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0: with a task when its project has two boards, and with a worktree that git
+// does not repair. Record it with `--original <clone>`.
 import '../../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../../../../agent/launch/fixtures/record/loading-starts';
 import { ENTERS, moved, paused, RESUME, resumeScenarios, world as pausedWorld } from '../record/resumes';
 import { busy, card, HELD, move, MOVES, moveScenarios, PLACE, RECORDS, running, world } from '../record/task-move';
+import { refusedRepairs } from '../record/relocations';
 import '../../../../agent/launch/fixtures/record/loading-ends';
 import type { Call } from '../../../../automations/fixtures/record/steps';
 import { DONE, EXECUTING, PLANNING, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
@@ -48,4 +50,4 @@ const ENTERED: Array<[World, Call[]]> = [
   entered(PLANNING, BUGS_EXECUTING), entered(BUGS_EXECUTING, EXECUTING),
 ];
 
-export default { 'moves-between-boards': moveScenarios(MOVED), 'resume-entries-on-boards': resumeScenarios(ENTERED) };
+export default { ...refusedRepairs, 'moves-between-boards': moveScenarios(MOVED), 'resume-entries-on-boards': resumeScenarios(ENTERED) };

@@ -25,7 +25,6 @@ use kangentic_shared_types::Task;
 use serde_json::{Map, Value};
 use tokio::time::Instant;
 
-use crate::disk::errno_of_start;
 use crate::error::WorktreeError;
 use crate::git::git_queue::GIT_REMOVAL_TIMEOUT;
 use crate::git::remote_worktree::{RemoteWorktreeBackend, RemoteWorktreeRemoval, WorktreeOwner};
@@ -882,16 +881,17 @@ impl WorktreeManager {
             ),
         }
         let started_at = Instant::now();
-        // Kept from the original: a prune that fails counts as a folder that would not go, though it is gone.
-        let manual = async {
-            let options = profile.options(deadline);
-            worktrees.remove_with_retry(worktree_path, &options).await?;
-            worktrees
-                .prune(&self.project_path, git_timeout_within(timeout, deadline))
-                .await
-        };
-        let error = match manual.await {
+        let options = profile.options(deadline);
+        let error = match worktrees.remove_with_retry(worktree_path, &options).await {
             Ok(()) => {
+                // The folder is gone, and that is what was asked for. What git still knows of it goes with the next prune,
+                // or when a task comes back to this path.
+                let timeout = git_timeout_within(timeout, deadline);
+                if let Err(error) = worktrees.prune(&self.project_path, timeout).await {
+                    tracing::warn!(
+                        "[WORKTREE] prune after removing {worktree_path} failed: {error}"
+                    );
+                }
                 let elapsed = started_at.elapsed().as_millis();
                 tracing::info!("[WORKTREE] remove step=manual-rm done in {elapsed}ms");
                 return removed;
@@ -908,20 +908,16 @@ impl WorktreeManager {
         } else {
             false
         };
-        let (disk_error, spawn_code) = (error.disk_error(), error.start_code());
-        // Another process starts git, and what it tells of a failed start names neither call nor path.
+        // None when the time was over before the first try ended.
+        let disk_error = error.disk_error();
         let path = disk_error.map(|error| error.path.as_str());
         let syscall = disk_error.map(|error| error.syscall);
-        let errno = disk_error
-            .map(|error| error.errno)
-            .or_else(|| errno_of_start(spawn_code?));
+        let errno = disk_error.map(|error| error.errno);
         let attempt = GitRemovalAttempt {
             removed: false,
             timed_out,
             refused: false,
-            errno: disk_error
-                .map(|error| error.code().to_owned())
-                .or_else(|| spawn_code.map(str::to_owned)),
+            errno: disk_error.map(|error| error.code().to_owned()),
             syscall: Some(removal_syscall_of(syscall)),
             path_class: Some(removal_path_class_of(
                 worktrees.platform(),

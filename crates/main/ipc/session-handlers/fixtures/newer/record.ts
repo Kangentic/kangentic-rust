@@ -1,7 +1,9 @@
-// How the desktop app brings a task back from Done when its project has two boards, since it changed after 0.74.0. Recorded from a clone of its repo.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0: with a task that comes back from Done when its project has two boards, and
+// with a list that git refuses. Record it with `--original <clone>`.
 import '../../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../../../../agent/launch/fixtures/record/loading-starts';
 import { A, answering, B, C, finished, on, PLACE, restore, restoreAll, type TaskWorld } from '../record/tasks';
+import { failedLists } from '../record/system';
 import '../../../../agent/launch/fixtures/record/loading-ends';
 import type { Call } from '../../../../automations/fixtures/record/steps';
 import { EXECUTING, PLANNING, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
@@ -27,4 +29,4 @@ const archive: Array<[TaskWorld, Call[]]> = [
   [boards(there(A), finished(B)), [restore({ targetSwimlaneId: TO_DO }), restoreAll([B], BUGS_TO_DO), PLACE]],
 ];
 
-export default { 'task-archive-on-boards': on('linux', archive) };
+export default { ...failedLists, 'task-archive-on-boards': on('linux', archive) };

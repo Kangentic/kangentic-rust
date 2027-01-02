@@ -539,6 +539,11 @@ const NOTICES: Array<[GitWorld, Call[]]> = [
 
 const gitScenarios = (inputs: Array<[GitWorld, Call[]]>, platform = 'linux') => ({ ...scenarios(app, inputs), files: (world: GitWorld) => world.files ?? {}, platform });
 
+/** Git runs nothing until the license of Xcode is accepted, so nobody knows whether there is a commit. */
+export const refusedCheckouts = {
+  'task-branches-refused': gitScenarios([custom, { base_branch: 'release' }, {}].map((changes) => [given({ 'has-commits': throws("You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license'.\n") }), [checkout(changes, { heard: true })]])),
+};
+
 export default {
   'task-worktrees': gitScenarios(WORKTREES),
   'worktree-scripts': gitScenarios(SCRIPTS),

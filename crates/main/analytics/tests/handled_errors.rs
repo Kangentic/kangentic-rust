@@ -17,9 +17,9 @@ use kangentic_analytics::analytics::handled_report::{
     CHROMIUM_NETWORK_CODES, ChokepointDetails, ChokepointReporter, DEFAULT_CHOKEPOINT_KEY_CAP,
     EXPECTED_FAILURE_NAMES, ErrorReports, NETWORK_ERRNOS, ReportDetails, ReportLevel,
     az_server_code_of, cause_tags_of, fingerprint_of, first_frame_of, git_binary_of, git_cause_of,
-    git_os_reason_of, git_subcommand_of, is_defect_or_environment_failure, is_environment_failure,
-    is_expected_failure, is_network_failure, paste_facts_of, process_exit_tags_of, ran_for_bucket,
-    send_handled_failure,
+    git_os_reason_of, git_stderr_kind_of, git_subcommand_of, is_defect_or_environment_failure,
+    is_environment_failure, is_expected_failure, is_network_failure, paste_facts_of,
+    process_exit_tags_of, ran_for_bucket, send_handled_failure,
 };
 use kangentic_analytics::analytics::ipc_handler_report::{
     IPC_HANDLER_KEY_CAP, IPC_HANDLER_REPORT_SOURCE, IpcHandlerReports, rejection_to_rethrow,
@@ -177,6 +177,27 @@ fn what_an_error_is_read_as() {
     }
 }
 
+/// Of what git wrote only the kind is told. A git that waits for the license of Xcode is the user's to mend.
+#[test]
+fn what_git_wrote_is_told_as_a_kind() {
+    for case in cases("newer/git-failure-facts") {
+        let error = caught(&case.argument(0));
+        case.assert_returns(&json!({
+            "expected": is_expected_failure(&error, false),
+            "cause": git_cause_of(&error),
+            "stderr": git_stderr_kind_of(&error),
+        }));
+    }
+    // It describes one occurrence, so the same failure with another kind is no second one.
+    let reports = FakeReports::new(true);
+    let reporter = reporter("git_stats", &reports);
+    let told = ["fatal_line", "empty"].map(|kind| {
+        let failed = error(&json!({ "gitCause": "other", "stderrKind": kind }));
+        reporter.report(&failed, ChokepointDetails::default())
+    });
+    assert_eq!(told, [true, false]);
+}
+
 fn details(recorded: &Value) -> ChokepointDetails {
     let read = |name: &str| recorded.get(name).cloned();
     let tags = |name: &str| {
@@ -303,6 +324,12 @@ fn a_report_has_fixed_words_and_no_message() {
             "git_os_reason",
             Some("busy"),
         ),
+        (
+            wrapping(&json!({ "gitCause": "other", "stderrKind": "fatal_line" })),
+            "git_stderr",
+            Some("fatal_line"),
+        ),
+        (error(&json!({ "stderrKind": "Acme" })), "git_stderr", None),
         (
             error(&json!({ "gitSubcommand": "status Acme" })),
             "git_subcommand",

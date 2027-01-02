@@ -131,7 +131,7 @@ impl RefReader<'_> {
         );
         self.read_ahead(first).await;
         // Without the commit's object the original still sees a commit, so git is asked its way before it is given up.
-        if self.id_of("HEAD").await.is_none() && !git.has_commits(project_path).await {
+        if self.id_of("HEAD").await.is_none() && !git.has_commits(project_path).await? {
             return Ok(WorktreeBaseResolution::NoCommits);
         }
         let resolved = |candidate: &str, start_point: String| {

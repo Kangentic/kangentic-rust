@@ -61,7 +61,7 @@ impl TaskGit {
         };
         match (own_branch, base_branch) {
             (None, None) => Ok(()),
-            _ if !self.worktrees.has_commits(project_path).await => Ok(()),
+            _ if !self.worktrees.has_commits(project_path).await? => Ok(()),
             (Some(branch), _) => checkout.own_branch(branch).await,
             (None, Some(base_branch)) => checkout.base_branch(base_branch).await,
         }

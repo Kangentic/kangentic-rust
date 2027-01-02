@@ -237,6 +237,7 @@ impl Thrown {
         let facts = Facts {
             git_cause: Some(error.git_cause.as_str().to_owned()),
             os_reason: Some(error.os_reason.as_str().to_owned()),
+            stderr_kind: Some(error.stderr_kind.as_str().to_owned()),
             git_subcommand: Some(error.git_subcommand.as_str().to_owned()),
             exit_code: Some(Number::from(error.exit_code)),
             ..Facts::default()

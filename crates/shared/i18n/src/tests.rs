@@ -27,9 +27,11 @@ fn recorded(name: &str) -> Vec<Case> {
 }
 
 /// Texts of 0.74.0 that the desktop app says in other words since.
-const SAID_OTHERWISE: [&str; 2] = [
+const SAID_OTHERWISE: [&str; 3] = [
     "Install new versions on their own while no agent is working.",
     "See update",
+    "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system \
+     gave, the kind of git file found and whether a task folder was left (never git's own text or its path)",
 ];
 
 /// What 0.74.0 has, and then what came after it. A text that is translated since then is in both, and its newer answer counts.

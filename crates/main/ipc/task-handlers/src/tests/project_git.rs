@@ -10,7 +10,10 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget,
+    SpawnOptions, SystemProcesses,
+};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_git_core::history::git_object_reader::{GitObjectRead, GitObjectReadOptions};
 use kangentic_git_core::process::remote_git::{
@@ -23,7 +26,7 @@ use kangentic_ipc_task_lifecycle::app::{FixedTags, Reports};
 use kangentic_ipc_task_lifecycle::worktrees::spare_worktrees::{SparePool, SpareSweeps};
 use kangentic_workflows::agent::agent_app::Background;
 
-use super::folders::{FaultyDisk, TempFolder, worktrees_on};
+use super::folders::{FaultyDisk, TempFolder, worktrees_on, worktrees_starting};
 use crate::projects::{AppProjectGit, ProjectGit};
 
 /// What the pool of spare worktrees was asked.
@@ -84,6 +87,68 @@ fn project_git(pool: Rc<Pool>) -> AppProjectGit {
         files: Arc::new(SystemFiles),
         platform,
     }
+}
+
+/// A git that runs nothing until somebody accepts the license of Xcode.
+struct Unlicensed;
+
+impl Processes for Unlicensed {
+    fn spawn(&self, _: &str, _: &[String], _: &SpawnOptions) -> Child {
+        let (tells, events) = tokio::sync::mpsc::unbounded_channel();
+        let words = "You have not agreed to the Xcode license agreements.\n";
+        let ended = ExitStatus {
+            code: Some(69),
+            signal: None,
+        };
+        for event in [
+            ChildEvent::Spawned,
+            ChildEvent::Stderr(words.as_bytes().to_vec()),
+            ChildEvent::Exit(ended.clone()),
+            ChildEvent::Close(ended),
+        ] {
+            tells.send(event).unwrap();
+        }
+        Child {
+            handle: Arc::new(Ended),
+            events,
+        }
+    }
+
+    fn signal(&self, _: SignalTarget, _: Option<Signal>) -> Result<(), SignalError> {
+        unreachable!()
+    }
+}
+
+struct Ended;
+
+impl ChildHandle for Ended {
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        ExitStatus::default()
+    }
+
+    fn write_stdin(&self, _: &[u8]) {}
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _: Signal) -> bool {
+        false
+    }
+}
+
+/// So that the folder can be opened. The start of a task then says what is wrong.
+#[tokio::test]
+async fn a_folder_whose_git_cannot_run_is_told_as_one_without_commits() {
+    let git = AppProjectGit {
+        worktrees: worktrees_starting(&FaultyDisk::default(), Arc::new(Unlicensed)),
+        ..project_git(Rc::default())
+    };
+    let asked = git.worktrees.git().has_commits("/a folder").await;
+    assert!(asked.is_err());
+    assert!(!git.has_commits("/a folder").await);
 }
 
 /// The git of a folder on another computer: a repository's own checkout on `main`.

@@ -61,7 +61,7 @@ interface CaughtFacts extends Json {
 
 const CLASSES: Record<string, new (message: string) => Error> = { TypeError, RangeError, ReferenceError };
 
-function caught(facts: CaughtFacts): unknown {
+export function caught(facts: CaughtFacts): unknown {
   const { name, message, isUserConfiguration, cause, ...fields } = facts;
   if (name === undefined) return message;
   const made = isUserConfiguration ? new UserConfigurationError(message) : new (CLASSES[name] ?? Error)(message);
@@ -76,8 +76,8 @@ function thrown(name: string, message: string, fields: Json = {}): CaughtFacts {
   return { name, message, stack: `${name}: ${message}\n    at made (src/main/made.ts:1:1)\n    at called (src/main/called.ts:2:2)`, ...fields };
 }
 
-const plain = (fields: Json = {}): CaughtFacts => thrown('Error', 'x', fields);
-const wrapping = (cause: CaughtFacts, fields: Json = {}): CaughtFacts => plain({ ...fields, cause });
+export const plain = (fields: Json = {}): CaughtFacts => thrown('Error', 'x', fields);
+export const wrapping = (cause: CaughtFacts, fields: Json = {}): CaughtFacts => plain({ ...fields, cause });
 const PASTE = {
   reason: 'no-signal', firstWindowTakesData: false, retried: true, pasteModeOff: false,
   settleOutput: true, firstWindowBytes: '1-9', retryWindowBytes: '0',

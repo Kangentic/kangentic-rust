@@ -6,9 +6,7 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_git_core::process::git_command_error::{
-    dubious_ownership_refusal_text, is_not_a_repository_error,
-};
+use kangentic_git_core::process::git_command_error::{git_failure_text, is_not_a_repository_error};
 use kangentic_git_core::process::git_detector::{GitDetector, GitInfo};
 use kangentic_git_worktrees::git::git_queue::GitLockOptions;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
@@ -194,7 +192,7 @@ impl GitMessages {
     /// `IPC.GIT_LIST_BRANCHES`. A project without git has none.
     ///
     /// # Errors
-    /// A refusal when git does not trust the owner of the folder, and when the projects cannot be read.
+    /// A refusal that says why, when git failed or did not run, and when the projects cannot be read.
     pub async fn list_branches(
         &self,
         project_id: Option<&str>,
@@ -215,8 +213,8 @@ impl GitMessages {
         }
         let tags = [("area", "system"), ("step", "branch_list")];
         self.reports.report(HANDLER_STEP, cause, &tags, &[]);
-        match dubious_ownership_refusal_text(cause).map(str::to_owned) {
-            Some(refusal) => Err(RefusalError::with_cause(refusal, error).into()),
+        match git_failure_text(cause) {
+            Some(reason) => Err(RefusalError::with_cause(reason, error).into()),
             None => Ok(Vec::new()),
         }
     }

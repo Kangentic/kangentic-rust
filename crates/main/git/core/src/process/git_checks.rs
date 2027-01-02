@@ -1,11 +1,16 @@
 //! `git-checks.ts`: whether a folder is a repository, and whether it has a commit. The original looks at the
 //! disk on the spot. Here a look is awaited, because it blocks.
 
+use std::sync::Arc;
+
 use kangentic_agent_common::files::EntryKind;
+use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::{SLUG_LENGTH, slugify};
 
+use crate::error::{Cause, GitError};
 use crate::git::Git;
+use crate::process::git_command_error::{GitCommandError, is_xcode_license_refusal};
 
 pub use crate::worktree::kangentic_worktree_path::is_kangentic_worktree;
 
@@ -91,10 +96,28 @@ impl Git {
     }
 
     /// `hasCommits(projectPath)`
-    pub async fn has_commits(&self, project_path: &str) -> bool {
-        self.exec_git(project_path, &["rev-parse", "--verify", "HEAD"])
-            .await
-            .is_ok()
+    ///
+    /// # Errors
+    /// When nobody has accepted the Xcode license. Git ran nothing then, and "none" would start the agent in the
+    /// project's own folder.
+    pub async fn has_commits(&self, project_path: &str) -> Result<bool, GitError> {
+        let args = ["rev-parse", "--verify", "HEAD"];
+        let error = match self.exec_git(project_path, &args).await {
+            Ok(_) => return Ok(true),
+            Err(error) => error,
+        };
+        if let ExecError::Failed(failure) = &error
+            && let Some(exit_code) = failure.exit_code
+        {
+            let stderr = failure.stderr.clone();
+            let cause = Some(Arc::new(error) as Cause);
+            let refusal = GitCommandError::new("", stderr, exit_code, &args, cause);
+            if is_xcode_license_refusal(&refusal) {
+                return Err(refusal.into());
+            }
+        }
+        // Git fails at a branch without a commit too, and that is the answer.
+        Ok(false)
     }
 
     /// `ensureGitRepo(projectPath)`: makes the folder a repository, unless it is in one.
@@ -154,15 +177,15 @@ pub fn is_auto_generated_branch(branch_name: &str, task_id: &str, task_title: &s
 mod tests {
     use super::*;
     use crate::error::PlainError;
+    use crate::process::git_command_error::GitFailureCause;
     use crate::test_support::{
         FakeRemote, Repository, ScriptedFiles, fake_git, fake_git_on, fake_git_over, git_in,
         printed, real_git,
     };
     use kangentic_agent_common::Platform;
-    use kangentic_agent_common::utility_process::off_main_exec::ExecError;
+    use kangentic_agent_common::utility_process::off_main_exec::ExecFailure;
     use kangentic_port_fixtures::load;
     use std::fs;
-    use std::sync::Arc;
 
     #[test]
     fn knows_a_branch_the_app_named() {
@@ -210,6 +233,63 @@ mod tests {
         assert!(git.is_project_git_repo(nowhere).await);
     }
 
+    /// Read as "no commits", a start skipped the worktree and ran the agent in the project's own folder.
+    #[tokio::test]
+    async fn a_start_hears_of_the_license_of_xcode_and_reads_the_rest_as_no_commits() {
+        const LICENSE: &str = "You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license'.\n";
+        let says = |exit_code: Option<i64>, stderr: &str| {
+            Err(ExecError::Failed(Box::new(ExecFailure {
+                message: "Command failed: git".to_owned(),
+                code: None,
+                exit_code,
+                killed: exit_code.is_none(),
+                signal: None,
+                stdout: String::new(),
+                stderr: stderr.to_owned(),
+                cmd: None,
+            })))
+        };
+        let fake = fake_git();
+        fake.answer(says(Some(69), LICENSE));
+        let error = fake.git.has_commits("/p").await.unwrap_err();
+        let GitError::Command(refusal) = &error else {
+            panic!("{error:?}")
+        };
+        assert_eq!(refusal.git_cause, GitFailureCause::XcodeLicense);
+        assert_eq!(
+            (refusal.exit_code, refusal.git_subcommand.as_str()),
+            (69, "rev-parse")
+        );
+        assert_eq!(error.to_string(), LICENSE);
+        for (exit_code, stderr) in [
+            (Some(128), "fatal: Needed a single revision\n"),
+            (Some(69), "xcode-select: something else\n"),
+            (None, LICENSE),
+        ] {
+            fake.answer(says(exit_code, stderr));
+            assert!(!fake.git.has_commits("/p").await.unwrap(), "{stderr}");
+        }
+
+        // The way of a start, which first reads more than one name in one process.
+        fake.answer(says(Some(69), LICENSE));
+        let refuses = async {
+            loop {
+                for child in fake.processes.started() {
+                    child.complains(LICENSE);
+                    child.exits(69);
+                    child.falls_silent();
+                }
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::select! {
+            base = fake.git.resolve_worktree_base("/p", None, "main", None) => {
+                assert_eq!(base.unwrap_err().to_string(), LICENSE);
+            }
+            () = refuses => unreachable!(),
+        }
+    }
+
     // runs-here: it starts only git, in folders of its own.
     #[tokio::test]
     async fn makes_a_repository_only_where_there_is_none() {
@@ -232,7 +312,7 @@ mod tests {
             fs::read_to_string(at("project/keep.txt")).unwrap(),
             "original"
         );
-        assert!(!git.has_commits(&at("project")).await);
+        assert!(!git.has_commits(&at("project")).await.unwrap());
         for inside in ["project", "project/packages/sub"] {
             assert_eq!(
                 git.ensure_git_repo(&at(inside)).await,
@@ -249,7 +329,7 @@ mod tests {
 
         let repository = Repository::new();
         repository.commit_file("one");
-        assert!(git.has_commits(&repository.path()).await);
+        assert!(git.has_commits(&repository.path()).await.unwrap());
     }
 
     #[tokio::test]

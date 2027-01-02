@@ -126,7 +126,8 @@ fn plain(failure: Failure) -> Caught {
 
 fn git_error(failure: Failure) -> WorktreeError {
     let text = failure.to_string();
-    if text.starts_with("fatal: ") {
+    let of_git = ["fatal: ", "You have not ", "xcrun: ", "error launching "];
+    if of_git.iter().any(|start| text.starts_with(start)) {
         return GitError::from(GitCommandError::new("", &text, 128, &["branch"], None)).into();
     }
     GitError::from(PlainError::new(text)).into()
@@ -1373,6 +1374,12 @@ fn opens_folders_of_windows_with_blanks_and_other_alphabets() {
 #[test]
 fn answers_about_git_and_branches() {
     replay("system-git", on_linux, call);
+}
+
+/// Whether a failure is reported and whether the picker shows it are two decisions.
+#[test]
+fn shows_why_git_gave_no_branches() {
+    replay("newer/git-branch-lists", on_linux, call);
 }
 
 #[test]

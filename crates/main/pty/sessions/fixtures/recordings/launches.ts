@@ -508,10 +508,15 @@ const thrown: Array<Thrown | string | undefined> = [
   { kind: 'timeout' }, { kind: 'timeout', facts: held({ held: true }) }, { kind: 'timeout', facts: held({ method: 'two words', timerLateMs: 7_200, held: false, execQueue: { atSend: 0, atTimeout: 1 }, late: [{ outcome: 'late', answeredAfterMs: 35_000 }, 4_321] }) },
   { message: 'wrapped', cause: { kind: 'timeout', facts: held({ timerLateMs: 1_100, execQueue: { atSend: 4, atTimeout: 5 }, late: [{ outcome: 'none', answeredAfterMs: null }, 0] }) } },
 ];
-const preflightStories: Story[] = [
+/** A start that git ended. Its report also says what kind of text git wrote. */
+const isOfGit = (error: Thrown | string | undefined): boolean => typeof error === 'object' && (error.kind === 'git' || error.cause?.kind === 'git');
+const preflightStoriesOf = (thrown: Array<Thrown | string | undefined>): Story[] => [
   ...thrown.map((error): Story => [{}, [['preflight', 'x', failed(error)], ['wait', 10_000], ['preflight', 'x', failed(error, { cause: 'other' })], ['wait', 10_000]], {}]),
   ...thrown.map((error): Story => [{}, [['preflight', 'x', failed(error, { alreadyCounted: true, agent: null, agentCliVersion: null, startPath: 'retry' })]], {}]),
   ...thrown.map((error): Story => [{}, [['quit'], ['preflight', 'x', failed(error)]], {}]),
+];
+const preflightStories: Story[] = [
+  ...preflightStoriesOf(thrown.filter((error) => !isOfGit(error))),
   // The app quits while a report waits.
   [{}, [['preflight', 'x', failed(thrown[thrown.length - 1])], ['wait', 500], ['quit']], {}],
 ];
@@ -568,6 +573,21 @@ const waitedStories: Story[] = [
   ...[typedLine, undefined].map((typedLineEcho): Story => [{ a: { ...claude, shell: 'pwsh', typedLineEcho } as Row }, [['launch', 'a', 'never_started', { text: 'PS C:\\dev> Clear-Host; claude\r\n"the prompt of a task"' }]], {}]),
   ...[true, false].map((reportsAgentStart): Story => [Object.fromEntries(signs.map((sign, index) => [`r${index}`, { ...claude, ...sign, reportsAgentStart }])), signs.map((_, index): Step => ['owes', `r${index}`]), {}]),
 ];
+
+const LICENSE = "You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license'.\n";
+const git = (stderr: string, more: Partial<Thrown> = {}): Thrown => ({ kind: 'git', args: ['worktree', 'add'], stderr, ...more });
+const ofGit = [
+  ...thrown.filter(isOfGit),
+  ...['fatal: Acme billing\n', 'error: Acme billing\n', 'Acme billing\n', ' \r\n'].flatMap((stderr) => [git(stderr), { message: 'Worktree setup failed', cause: git(stderr) }]),
+  // Git runs nothing until the license is accepted. Any other exit 69 is reported.
+  ...[LICENSE, 'xcode-select: something else\n'].flatMap((stderr) => [git(stderr, { exitCode: 69 }), { message: 'Worktree setup failed', cause: git(stderr, { exitCode: 69 }) }, { message: `git worktree add a exited with code 69: ${stderr}` }]),
+  { message: 'Worktree setup failed', cause: { message: `git worktree add a exited with code 69: ${LICENSE}` } },
+  git("fatal: '/p/1' is a missing but locked worktree;\n"),
+];
+
+export const startsThatGitEnded = {
+  'launch-preflight': { call: launchStory, files, platform: 'linux' as const, inputs: preflightStoriesOf(ofGit) },
+};
 
 export const longerWait = {
   'launch-stories': { ...stories, inputs: [...casesAt(stories, LONGER_WAIT).inputs, ...waitedStories, ...casesAt(stories, STALLED).inputs, ...stalledStories] },

@@ -1,6 +1,6 @@
 // What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../../../../activity-engine/tracking/fixtures/record/no-builtin-modules';
-import { longerWait } from '../recordings/launches';
+import { longerWait, startsThatGitEnded } from '../recordings/launches';
 import { inputReady, letGoOnHost, managerStory, pausedWithoutId, slowShells, type Step, type Story } from '../recordings/manager';
 import { AT_HOST, stream } from '../recordings/manager-stories';
 import { shellLineStates } from '../recordings/outputs';
@@ -79,6 +79,7 @@ export default {
   ...slowShells,
   ...inputReady,
   ...longerWait,
+  ...startsThatGitEnded,
   ...shellLineStates,
   ...startSlow,
   'manager-sent-ids': {

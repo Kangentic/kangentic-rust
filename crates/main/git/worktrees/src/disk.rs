@@ -126,25 +126,6 @@ fn errno_of(error: &io::Error, on_windows: i32) -> i32 {
     }
 }
 
-/// `error.errno` of a program that did not start.
-pub(crate) fn errno_of_start(code: &str) -> Option<i32> {
-    #[cfg(unix)]
-    let known = [
-        ("E2BIG", -libc::E2BIG),
-        ("EACCES", -libc::EACCES),
-        ("EAGAIN", -libc::EAGAIN),
-        ("EMFILE", -libc::EMFILE),
-        ("ENOENT", -libc::ENOENT),
-        ("ENOMEM", -libc::ENOMEM),
-    ];
-    #[cfg(windows)]
-    let known = CODES.iter().map(|(code, errno, _)| (*code, *errno));
-    known
-        .into_iter()
-        .find(|(known, _)| *known == code)
-        .map(|(_, errno)| errno)
-}
-
 /// `uv_fs_scandir` tells a file from a folder that is not there. Every other call gives both the same number.
 fn is_file_read_as_a_folder(error: &io::Error, syscall: &str) -> bool {
     const ERROR_DIRECTORY: i32 = 267;

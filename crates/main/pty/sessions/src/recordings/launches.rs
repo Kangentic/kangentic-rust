@@ -563,6 +563,7 @@ fn a_launch_on_windows_reports_what_the_original_does() {
 #[test]
 fn a_start_with_no_terminal_reports_why() {
     plays("launch-preflight", Platform::Linux);
+    plays("newer/launch-preflight", Platform::Linux);
 }
 
 #[test]
