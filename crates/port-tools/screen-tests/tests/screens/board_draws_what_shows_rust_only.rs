@@ -41,6 +41,10 @@ pub const FILE: File = File::free(&[
         "a working mark stands still while it is scrolled out of its column and turns in step again in view",
         mark_out_of_view,
     ),
+    (
+        "the page has the style sheet of the app once",
+        one_style_sheet,
+    ),
 ]);
 
 /// Of the large project. A board with fewer than 200 is drawn whole.
@@ -107,7 +111,7 @@ fn counts(page: &Page) -> Vec<usize> {
     page.read("() => window.counts", ())
 }
 
-/// All cards are there in their order. The first picture had only a part of them, and the others came in several pieces.
+/// All cards are there in their order. The first picture had only a part of them, and the next one had them all.
 #[track_caller]
 fn expect_filled(page: &Page) {
     expect(&cards(page)).to_have_count(CARDS);
@@ -115,7 +119,7 @@ fn expect_filled(page: &Page) {
     let mut counts = counts(page);
     assert!(counts[0] > 5 && counts[0] < CARDS, "{counts:?}");
     counts.dedup();
-    assert!(counts.len() > 4, "they came in pieces: {counts:?}");
+    assert_eq!(counts.len(), 2, "the others came at once: {counts:?}");
 }
 
 fn another_project() {
@@ -163,7 +167,6 @@ fn wheel_at_once() {
     change(&page, "Large one");
     let counts = poll(|| counts(&page)).until(|counts| counts.len() > 3);
     assert!(counts[0] < CARDS, "{counts:?}");
-    // By itself the board needs some thirty pictures.
     assert_eq!(counts[3], CARDS, "{counts:?}");
 }
 
@@ -251,4 +254,17 @@ fn mark_out_of_view() {
         .not()
         .to_have_some_attribute("data-out-of-view");
     poll(motions).to_be(serde_json::json!([0]));
+}
+
+/// The browser compares each element with the rules of every sheet. The same sheet twice made the styles of a large board take half as
+/// long again.
+fn one_style_sheet() {
+    let page = open();
+    let sheets = || {
+        page.evaluate(
+            r#"() => [...document.styleSheets].map((sheet) => new URL(sheet.href ?? 'about:inline').pathname)
+                 .filter((path) => path.includes('/built')).length"#,
+        )
+    };
+    poll(sheets).to_be(serde_json::json!(1));
 }

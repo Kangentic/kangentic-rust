@@ -2,8 +2,8 @@
 //! opens, of this project or of another, and one that comes back from the Backlog.
 //!
 //! A board of 500 tasks shows some 60 of them. Drawing the rest first held up its first picture, and nobody could see
-//! them. So a board can start with the cards of one screen, and get the others in a few pieces, one in each frame. The
-//! column's number, its order and its drag list hold every task from the start, and the page at the end is the same.
+//! them. So a board can start with the cards of one screen, and get the others right after that picture. The column's
+//! number, its order and its drag list hold every task from the start, and the page at the end is the same.
 //!
 //! Nothing is held back unless the page calls [`draw_the_screen_first`], which it does before its first drawing, or
 //! [`CardFill::begin`], when another board comes or the same one comes back.
@@ -12,23 +12,15 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_common::page::{self, Listener, next_frame};
+use kangentic_ui_common::page::{self, Listener, Timeout, next_frame};
 use kangentic_ui_stores_board::screen::Screens;
 
 /// No card with the space under it is lower than this, so a column never shows less than fits.
 const LOWEST_CARD: f64 = 48.0;
-/// How many cards the whole board gets in the first frame after the first screen. Each frame costs the browser the same few
-/// milliseconds for the whole page, so few frames with many cards are sooner done than many with few.
-const FIRST_PIECE: usize = 32;
-/// And at the least, when frames come late.
-const FEWEST: usize = 20;
-/// And at the most.
-const MOST: usize = 128;
-/// A frame that took longer than this was late, on a display with 60 of them in a second. A quicker one is held to the same:
-/// with smaller pieces there the last card came later, because each frame has its own costs.
-const LATE_MS: f64 = 25.0;
-/// With less than this there is room for more cards.
-const QUICK_MS: f64 = 20.0;
+/// How many cards the whole board gets in one frame after the first screen. Each frame costs the browser some 10 ms for the
+/// whole page, whatever is added, and a card 0.15 ms. So 500 tasks are there soonest when the rest comes at once. More than
+/// this is shared out, so that a press is answered between two frames.
+const PIECE: usize = 512;
 
 /// A board with fewer tasks is drawn whole. With 100 it saved nothing, and with 500 more than 100 ms.
 const WORTH_IT: usize = 200;
@@ -84,17 +76,6 @@ fn after(limit: usize, piece: usize, counts: &[usize]) -> Option<usize> {
     None
 }
 
-/// How many cards the board gets next, by how long the frame with the last ones took.
-fn piece_after(piece: usize, frame_ms: f64) -> usize {
-    if frame_ms > LATE_MS {
-        (piece / 2).max(FEWEST)
-    } else if frame_ms < QUICK_MS {
-        (piece + piece / 2).min(MOST)
-    } else {
-        piece
-    }
-}
-
 /// Holds back what does not fit on the screen. Call it before the first drawing.
 pub fn draw_the_screen_first() {
     let (_, height) = page::window_size();
@@ -103,7 +84,7 @@ pub fn draw_the_screen_first() {
     }
 }
 
-/// Adds the cards that were held back, a few in each frame. One lasts as long as the page, and a new board ends what is
+/// Adds the cards that were held back. One lasts as long as the page, and a new board ends what is
 /// left of the one before it. A clone is the same.
 #[derive(Clone)]
 pub struct CardFill(Rc<FillState>);
@@ -114,6 +95,8 @@ struct FillState {
     /// What makes a person need a card that is not there yet.
     hurries: RefCell<Vec<Listener>>,
     rests_until: Cell<f64>,
+    /// The wait for the first picture of the newest board.
+    picture: RefCell<Option<Timeout>>,
 }
 
 /// Which board is the newest.
@@ -144,6 +127,7 @@ impl CardFill {
             turns: Turns::default(),
             hurries: RefCell::default(),
             rests_until: Cell::new(0.0),
+            picture: RefCell::default(),
         }))
     }
 
@@ -183,7 +167,16 @@ impl CardFill {
         vec![hear("wheel"), hear("pointerdown"), hear("keydown")]
     }
 
-    /// Adds the others, once the first ones are on the screen. `counts` is how many tasks each column has.
+    /// Calls back right after the next picture. A frame draws what it has when its callbacks are done, and the timer comes
+    /// after that, so nothing waits for the frame that follows.
+    pub fn after_the_picture(&self, call: impl FnOnce() + 'static) {
+        let fill = Rc::clone(&self.0);
+        next_frame(move || {
+            let _before = fill.picture.replace(Timeout::new(0, call));
+        });
+    }
+
+    /// Adds the others. Call it once the first ones are on the screen. `counts` is how many tasks each column has.
     pub fn draw_the_rest(&self, turn: u64, counts: impl Fn() -> Vec<usize> + 'static) {
         if !self.0.turns.is_newest(turn) || self.limit().is_none() {
             return;
@@ -192,10 +185,8 @@ impl CardFill {
             fill: self.clone(),
             turn,
             counts: Rc::new(counts),
-            piece: FIRST_PIECE,
-            began: None,
         };
-        rest.go_on();
+        rest.add();
     }
 
     fn limit(&self) -> Option<usize> {
@@ -230,9 +221,6 @@ struct Rest {
     fill: CardFill,
     turn: u64,
     counts: Rc<dyn Fn() -> Vec<usize>>,
-    piece: usize,
-    /// When the last piece was added, unless none was since a press.
-    began: Option<f64>,
 }
 
 impl Rest {
@@ -240,21 +228,16 @@ impl Rest {
         next_frame(move || self.add());
     }
 
-    fn add(mut self) {
+    fn add(self) {
         let fill = &self.fill;
         if !fill.0.turns.is_newest(self.turn) {
             return;
         }
-        let now = page::now();
-        if now < fill.0.rests_until.get() {
-            self.began = None;
+        if page::now() < fill.0.rests_until.get() {
             return self.go_on();
         }
-        if let Some(began) = self.began.replace(now) {
-            self.piece = piece_after(self.piece, now - began);
-        }
         let limit = fill.limit();
-        let next = limit.and_then(|limit| after(limit, self.piece, &(self.counts)()));
+        let next = limit.and_then(|limit| after(limit, PIECE, &(self.counts)()));
         fill.limit_to(next);
         if next.is_none() {
             fill.0.hurries.take();
@@ -291,20 +274,31 @@ mod tests {
         let first = that_fit(900.0);
         assert!(first as f64 * LOWEST_CARD > 900.0);
         let counts = [100, 3, 40];
-        let mut limit = Some(first);
-        let mut frames = 0;
+        let (piece, mut limit, mut frames) = (20, Some(first), 0);
         while let Some(now) = limit {
-            limit = after(now, FEWEST, &counts);
+            limit = after(now, piece, &counts);
             assert!(limit.is_none_or(|next| next > now && next < 100));
             frames += 1;
         }
-        assert!(frames <= (100 - first + 40 - first).div_ceil(FEWEST) + 1);
+        assert!(frames <= (100 - first + 40 - first).div_ceil(piece) + 1);
         assert_eq!(
-            after(first, FEWEST, &[3]),
+            after(first, piece, &[3]),
             None,
             "a short board is there at once"
         );
-        assert_eq!(after(first, FEWEST, &[]), None, "so is one without columns");
+        assert_eq!(after(first, piece, &[]), None, "so is one without columns");
+    }
+
+    #[test]
+    fn the_rest_of_500_cards_comes_in_one_frame_and_that_of_2000_in_a_few() {
+        let first = that_fit(900.0);
+        let frames = |counts: &[usize]| {
+            let limits = std::iter::successors(Some(first), |limit| after(*limit, PIECE, counts));
+            limits.count()
+        };
+        assert_eq!(frames(&[100, 100, 100, 100, 100]), 1);
+        assert_eq!(frames(&[500]), 1, "all in one column");
+        assert_eq!(frames(&[400, 400, 400, 400, 400]), 4);
     }
 
     #[test]
@@ -371,20 +365,5 @@ mod tests {
         assert!(change(&["d", "e"]), "another project");
         assert!(!change(&[]), "no project");
         assert!(change(&["d", "e"]), "a project after none");
-    }
-
-    #[test]
-    fn a_late_frame_makes_the_pieces_smaller_and_a_quick_one_larger() {
-        let (mut piece, mut drawn, mut frames) = (FIRST_PIECE, 0, 0);
-        while drawn < 500 {
-            drawn += piece;
-            piece = piece_after(piece, 16.7);
-            frames += 1;
-        }
-        assert_eq!(piece, MOST);
-        assert!(frames < 8, "500 cards are there within eight frames");
-        assert_eq!(piece_after(MOST, 40.0), MOST / 2);
-        assert_eq!(piece_after(FEWEST, 400.0), FEWEST);
-        assert_eq!(piece_after(40, 22.0), 40, "neither late nor quick");
     }
 }

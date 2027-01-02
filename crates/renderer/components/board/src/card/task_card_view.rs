@@ -274,12 +274,15 @@ impl TaskCardViewModel {
 pub fn use_live_telemetry_unsupported(
     agent_name: Option<&str>,
 ) -> Option<AgentLiveTelemetryUnsupported> {
-    let agents = use_store(use_board_page().configs.store(), |state| {
-        state.agent_list.clone()
-    });
-    let agent_name = agent_name.filter(|name| !name.is_empty())?;
-    let agent = agents.iter().find(|agent| agent.name == agent_name)?;
-    agent.live_telemetry_unsupported.clone()
+    let agent_name = agent_name.filter(|name| !name.is_empty());
+    let agent_name = agent_name.map(str::to_owned);
+    // Not the list: each change of project loads an equal one, and every card of the board would be drawn again for it.
+    use_store(use_board_page().configs.store(), move |state| {
+        let agent_name = agent_name.as_deref()?;
+        let mut agents = state.agent_list.iter();
+        let agent = agents.find(|agent| agent.name == agent_name)?;
+        agent.live_telemetry_unsupported.clone()
+    })
 }
 
 /// What a card reads from the sessions.

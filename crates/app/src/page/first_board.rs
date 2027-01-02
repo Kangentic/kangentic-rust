@@ -111,16 +111,21 @@ pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 
             return;
         }
         let turn = fill.begin(state.open_tasks().iter().count());
-        let (fill, board) = (fill.clone(), board.clone());
+        let is_start = open.is_some();
+        let (rest, board) = (fill.clone(), board.clone());
         let drawn = move || {
             if let Some(open) = open {
                 mark("board");
                 drop(open());
             }
-            fill.draw_the_rest(turn, move || column_counts(&board.get()));
+            rest.draw_the_rest(turn, move || column_counts(&board.get()));
         };
-        // The first frame draws what changed, and the second comes once it is on the screen.
-        next_frame(move || next_frame(drawn));
+        if is_start {
+            // The first frame draws what changed, and the second comes once it is on the screen.
+            next_frame(move || next_frame(drawn));
+        } else {
+            fill.after_the_picture(drawn);
+        }
     });
     [no_project, board]
 }
