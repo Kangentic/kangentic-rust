@@ -215,7 +215,8 @@ async fn marks_a_background_shell_as_a_service() {
         outcome: String,
     }
     let agent = Agent::start().await;
-    for case in cases("background-marks") {
+    let both = ["background-marks", "newer/background-marks"];
+    for case in both.into_iter().flat_map(cases) {
         let (world, log) = (World::new(json!({})), Log::default());
         let outcomes: Option<Vec<Outcome>> = case.argument(1);
         let outcome = |given: Outcome| BackgroundShellServiceOutcome {

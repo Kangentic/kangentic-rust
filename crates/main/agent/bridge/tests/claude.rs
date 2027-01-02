@@ -533,11 +533,17 @@ fn a_shell_in_the_background_is_found_by_its_folder_and_its_id() {
     let claude = computer.agents.find("claude").unwrap();
     let look = |cwd: &str, shell: &str| {
         let session = claude.session_side();
-        session.background_shell_output_file(cwd, shell, None)
+        session.background_shell_output_file(cwd, shell, None, None)
     };
     assert_eq!(look("/work/app", "shell-1"), Some(file));
     assert_eq!(look("/work/app", "shell-2"), None);
     assert_eq!(look("/work/other", "shell-1"), None);
+    // A newer Claude says where the file is.
+    let told = computer.made("elsewhere").join("tasks");
+    let told = told.join("shell-1.output").display().to_string();
+    let session = claude.session_side();
+    let found = session.background_shell_output_file("/work/app", "shell-1", None, Some(&told));
+    assert_eq!(found, Some(PathBuf::from(told)));
 }
 
 #[test]

@@ -140,6 +140,7 @@ fn event(now: f64, kind: EventType, detail: &str) -> SessionEvent {
         urls_missing: None,
         launches_subagent: None,
         detail_is_command: None,
+        shell_output_path: None,
         wait_kind: None,
         cost_usd: None,
         input_tokens: None,

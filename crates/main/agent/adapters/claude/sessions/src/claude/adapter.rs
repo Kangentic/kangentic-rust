@@ -537,8 +537,9 @@ impl ClaudeAdapter {
         cwd: &str,
         shell_id: &str,
         cli_target: Option<&StoredCliTarget>,
+        reported_path: Option<&str>,
     ) -> Option<String> {
-        resolve_background_task_output_file(&self.machine, cwd, shell_id, cli_target)
+        resolve_background_task_output_file(&self.machine, cwd, shell_id, cli_target, reported_path)
     }
 
     /// `runtime.backgroundShells.reportTerminatedShells(options)`

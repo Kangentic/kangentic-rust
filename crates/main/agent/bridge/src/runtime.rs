@@ -84,12 +84,13 @@ pub trait AgentRuntime {
         None
     }
 
-    /// `backgroundShells.resolveOutputFile`
+    /// `backgroundShells.resolveOutputFile`. `reported_path` is what the agent itself said, as it wrote it.
     fn background_shell_output_file(
         &self,
         _cwd: &str,
         _shell_id: &str,
         _cli_target: Option<&StoredCliTarget>,
+        _reported_path: Option<&str>,
     ) -> Option<PathBuf> {
         None
     }

@@ -300,7 +300,7 @@ const namedByNumber = (shellId: string): Step[] => [
   ...cycles(3),
 ];
 
-/** A file that gets shorter is quiet, and grows again from there. The shell itself is not to be seen. */
+/** A file that gets shorter is quiet, and grows again from there. One that is gone for a look is a new file when it is back. The shell itself is not to be seen. */
 const shrinkingFile: Step[] = [
   ...watched(),
   ['set', 'files', { quiet: { sizeBytes: 10, mtimeMs: 10 } }], ['set', 'shells', { one: { named: ['quiet'], unnamed: 0 } }],
@@ -309,6 +309,7 @@ const shrinkingFile: Step[] = [
   ...[[5, 10], [8, 10], [8, 4], [8, 7], [8, 7]].flatMap(([sizeBytes, mtimeMs]): Step[] => [
     ['set', 'files', { quiet: { sizeBytes, mtimeMs } }], ...cycles(1),
   ]),
+  ['set', 'files', {}], ...cycles(1), ['set', 'files', { quiet: { sizeBytes: 50, mtimeMs: 30 } }], ...cycles(1), ['set', 'files', { quiet: { sizeBytes: 80, mtimeMs: 40 } }], ...cycles(1),
 ];
 
 /** The terminal runs and the list does not have it, so the list counts for nothing. */

@@ -200,9 +200,10 @@ impl SessionAgent for SessionSide {
         cwd: &str,
         shell_id: &str,
         cli_target: Option<&StoredCliTarget>,
+        reported_path: Option<&str>,
     ) -> Option<PathBuf> {
         self.runtime
-            .background_shell_output_file(cwd, shell_id, cli_target)
+            .background_shell_output_file(cwd, shell_id, cli_target, reported_path)
     }
 
     fn terminated_shells(

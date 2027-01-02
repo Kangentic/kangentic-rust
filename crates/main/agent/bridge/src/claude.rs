@@ -95,10 +95,11 @@ impl AgentRuntime for ClaudeRuntime {
         cwd: &str,
         shell_id: &str,
         cli_target: Option<&StoredCliTarget>,
+        reported_path: Option<&str>,
     ) -> Option<PathBuf> {
         let file = self
             .adapter
-            .background_output_file(cwd, shell_id, cli_target);
+            .background_output_file(cwd, shell_id, cli_target, reported_path);
         file.map(PathBuf::from)
     }
 

@@ -122,6 +122,9 @@ pub struct SessionTelemetry {
     pushes: RefCell<PushCommandDetector>,
     plan_modes: RefCell<PlanModeTrail>,
     open_work: RefCell<OpenWorkLedger>,
+    /// For each session the output files its agent named, by the shell's id. They stay when the engine lets a shell
+    /// go, because the list of open work can still ask for one.
+    reported_shell_outputs: RefCell<HashMap<String, HashMap<String, String>>>,
     conversation_switches: RefCell<ConversationSwitchGate>,
     parsers: RefCell<HashMap<String, Rc<dyn SessionParser>>>,
     /// The sessions whose agent session id is known, or whose status line has none.
@@ -181,6 +184,7 @@ impl SessionTelemetry {
                 pushes: RefCell::default(),
                 plan_modes: RefCell::default(),
                 open_work: RefCell::default(),
+                reported_shell_outputs: RefCell::default(),
                 conversation_switches: RefCell::default(),
                 parsers: RefCell::default(),
                 agent_id_checked: RefCell::default(),
@@ -238,6 +242,7 @@ impl SessionTelemetry {
         self.engine.delete_session(session_id);
         self.last_seen_open_at_ms.borrow_mut().remove(session_id);
         self.open_work.borrow_mut().forget(session_id);
+        self.reported_shell_outputs.borrow_mut().remove(session_id);
         self.pty_tracker.clear_session(session_id);
         self.plan_modes.borrow_mut().remove_session(session_id);
         self.plan_approvals.clear(session_id);
@@ -250,6 +255,7 @@ impl SessionTelemetry {
     /// Forgets a session.
     pub fn remove_session(&self, session_id: &str) {
         self.usage.borrow_mut().remove_session(session_id);
+        self.reported_shell_outputs.borrow_mut().remove(session_id);
         self.earlier_tool_calls.borrow_mut().remove(session_id);
         self.events.borrow_mut().shift_remove(session_id);
         self.parsers.borrow_mut().remove(session_id);
@@ -1120,6 +1126,15 @@ impl SessionTelemetry {
                 event.expires_after_ms.map(Number::get),
             );
         }
+        if let Some(path) = event
+            .shell_output_path
+            .as_ref()
+            .filter(|path| !path.is_empty())
+        {
+            let mut outputs = self.reported_shell_outputs.borrow_mut();
+            let of_session = outputs.entry(session_id.to_owned()).or_default();
+            of_session.insert(shell_id.to_owned(), path.clone());
+        }
         if let Some(watcher) = &self.shell_watcher {
             watcher.note_background_shell_started(session_id, shell_id, moved_from_foreground);
         }
@@ -1284,6 +1299,13 @@ impl SessionTelemetry {
     pub fn reported_transcript_path(&self, session_id: &str) -> Option<String> {
         let held = self.usage.borrow();
         held.session_usage(session_id)?.transcript_path.clone()
+    }
+
+    /// The output file the agent named for a background command, as the agent wrote it.
+    #[must_use]
+    pub fn reported_shell_output_path(&self, session_id: &str, shell_id: &str) -> Option<String> {
+        let outputs = self.reported_shell_outputs.borrow();
+        outputs.get(session_id)?.get(shell_id).cloned()
     }
 
     #[must_use]

@@ -167,6 +167,14 @@ pub fn extract_holder_timeout(
     encode("extractHolderTimeout", &payload)
 }
 
+/// `extractShellOutputPath(field, { nested })`: the file the agent says a background command writes to. Only a named
+/// `background_shell_start` is asked for it, so the field's name has to be one the agent uses for nothing else.
+#[must_use]
+pub fn extract_shell_output_path(field: &str, nested: Option<&str>) -> String {
+    let payload = with_options(json!({ "field": field }), &[("nested", nested)]);
+    encode("extractShellOutputPath", &payload)
+}
+
 /// `ToolUrlsSpec`
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -439,6 +447,10 @@ mod tests {
                 &option(2, "whenTool").unwrap(),
                 option(2, "nested").as_deref(),
                 option(2, "unlessField").as_deref(),
+            )),
+            "extractShellOutputPath" => Ok(extract_shell_output_path(
+                &text(1),
+                option(2, "nested").as_deref(),
             )),
             "extractToolUrls" => extract_tool_urls(&case.argument(1)),
             "setDetail" => Ok(set_detail(&text(1))),

@@ -291,6 +291,10 @@ pub struct SessionEvent {
     /// one word (`make`) looks like an id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail_is_command: Option<bool>,
+    /// On a named `background_shell_start`: the file the agent says the command writes its output to, as the agent
+    /// wrote the path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shell_output_path: Option<String>,
     /// On an `idle` with `detail: IdleReason.Permission`, what the wait is for: a question the
     /// agent asked or an approval it wants.
     #[serde(skip_serializing_if = "Option::is_none")]

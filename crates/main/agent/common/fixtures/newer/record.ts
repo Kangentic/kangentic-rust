@@ -126,7 +126,9 @@ export default {
   },
   directives: {
     call: (name: string, ...values: unknown[]) => (directives as unknown as Record<string, (...values: unknown[]) => string>)[name](...values),
-    inputs: [['markCommandDetail', { whenTool: 'Bash', nested: ['tool_input', 'command'] }]] as [string, ...unknown[]][],
+    inputs: [
+      ['markCommandDetail', { whenTool: 'Bash', nested: ['tool_input', 'command'] }], ['extractShellOutputPath', 'path'], ['extractShellOutputPath', 'path', { nested: 'tool_response' }], ['extractShellOutputPath', 'path', { nested: '' }],
+    ] as [string, ...unknown[]][],
   },
   'npm-shims-without-extension': { platform: 'win32', call, inputs: withoutExtension.map(small) },
   'npm-shims-variables': { platform: 'win32', call, inputs: underVariable.map(small) },

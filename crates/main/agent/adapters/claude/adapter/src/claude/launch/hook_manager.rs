@@ -237,6 +237,8 @@ fn tool_end_directives() -> Vec<String> {
             Some("tool_response"),
             Some("persistent"),
         ),
+        // From 2.1.334 on. Nothing else tells where the file is, see `background_task_output.rs`.
+        extract_shell_output_path("backgroundOutputPath", Some("tool_response")),
         fixed(extract_tool_urls(&artifact_publish_spec())),
         set_type_when_detail_matches(r"^[\w-]{1,64}$", EventType::BackgroundShellStart),
         // The only sign that a command was stopped. Claude runs no hook for a stop that failed.

@@ -180,7 +180,7 @@ async fn an_agent_steers_another_through_the_tools() {
         .does("kangentic_mark_background_service", shells.clone())
         .await;
     assert!(
-        marked.starts_with("shell_1: Kangentic has not seen this shell start yet."),
+        marked.starts_with("shell_1: Kangentic is not tracking this shell by that id."),
         "{marked}"
     );
     let nobody = owner

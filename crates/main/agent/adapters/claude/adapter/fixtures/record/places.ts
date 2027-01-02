@@ -21,7 +21,7 @@ type Files = Record<string, string>;
 const NOW = '2026-01-01T00:00:00.000Z';
 const line = (record: unknown) => `${JSON.stringify(record)}\n`;
 const wsl: CliPlace = { kind: 'wsl', distro: 'Ubuntu', facts: { distro: 'Ubuntu', homeLinux: '/home/dev', homeUnc: '\\\\wsl.localhost\\Ubuntu\\home\\dev', uncRoot: '\\\\wsl.localhost\\Ubuntu', interactivePath: '/usr/bin', env: {}, networkingMode: 'nat' } };
-const storedWsl: StoredCliTarget = { kind: 'wsl', distro: 'Ubuntu', homeLinux: '/home/dev', homeUnc: '\\\\wsl.localhost\\Ubuntu\\home\\dev', uncRoot: '\\\\wsl.localhost\\Ubuntu', networkingMode: 'nat' } as StoredCliTarget;
+export const storedWsl: StoredCliTarget = { kind: 'wsl', distro: 'Ubuntu', homeLinux: '/home/dev', homeUnc: '\\\\wsl.localhost\\Ubuntu\\home\\dev', uncRoot: '\\\\wsl.localhost\\Ubuntu', networkingMode: 'nat' } as StoredCliTarget;
 
 // Where a conversation is.
 interface Query { id: string; cwd: string; remote?: boolean; reported?: string }
