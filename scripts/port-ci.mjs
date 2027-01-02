@@ -401,14 +401,17 @@ async function installer(words) {
   return failures;
 }
 
-/** The program that lets a phone connect after an update, for the trials of one. */
+/** The program that lets a phone connect after an update, for the trials of one. On Windows also the one that lets an agent start there. */
 async function phone() {
-  const name = 'phone_after_update';
-  const failures = await play([{ label: name, command: 'cargo', args: ['build', '-p', 'kangentic-mobile-bridge', '--example', name] }]);
+  const isWindows = process.platform === 'win32';
+  const examples = [['kangentic-mobile-bridge', 'phone_after_update'], ...(isWindows ? [['kangentic-run-guard', 'holds_a_preview']] : [])];
+  const failures = await play(examples.map(([crate, name]) => ({ label: name, command: 'cargo', args: ['build', '-p', crate, '--example', name] })));
   if (failures.length > 0) return failures;
-  const file = `${name}${process.platform === 'win32' ? '.exe' : ''}`;
   fs.mkdirSync(path.join(CI_FOLDER, 'phone'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'target', 'debug', 'examples', file), path.join(CI_FOLDER, 'phone', file));
+  for (const [, name] of examples) {
+    const file = `${name}${isWindows ? '.exe' : ''}`;
+    fs.copyFileSync(path.join(ROOT, 'target', 'debug', 'examples', file), path.join(CI_FOLDER, 'phone', file));
+  }
   return failures;
 }
 

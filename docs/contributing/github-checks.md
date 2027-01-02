@@ -182,6 +182,9 @@ Both apps install an update there when the person asks for it and as they are op
 to end with the new version open.
 During each update and the removal a program of somebody else has the app's file open, and it has to live on.
 A locked file has to stop the installer before it changes anything. A double click on it while the app runs has to ask, and Cancel leaves the app running.
+In the end an agent works while this version updates itself (`working-agent.mjs`). An installed app starts no agent, so a small program, `holds_a_preview`, puts the
+app and its installer into the job of a preview, where the mock agent may start. The installer opens the new version outside of that job. So the script closes it and opens it again inside,
+and then the one agent still has to be at work, in its old host, with its tools at the old address.
 The steps are in `windows.mjs`. When they stand still, `watched.mjs` says which programs run and keeps pictures of the screen at the run.
 
 `node scripts/port-moves/mac.mjs` does it on GitHub's Mac. A Mac takes an update only from who signed the installed app, so the script looks at the packages and then signs all

@@ -9,6 +9,8 @@
  * certificate it was signed with. It installs programs, sets variables of the user and changes whom the computer trusts, so it runs on
  * a computer of GitHub only.
  *
+ * In the end an agent works while this version updates itself to the next one (`working-agent.mjs`).
+ *
  * An installed app cannot be driven from outside. So the script reads its window as a screen reader does, presses the one button it
  * needs by its name, and looks into the files that the app leaves.
  */
@@ -29,6 +31,7 @@ import { makeFeed, startFeed, tellLogs } from './feed.mjs';
 import { installedApp, LONGEST_INSTALL_MS, only, onWindowsOfGitHubOnly } from './installed.mjs';
 import { fillOldApp, installUpdate, LONGEST_UPDATE_MS, loadUpdate, makeFolders, openOldApp, PAUSED, phoneConnects, startGitLab, WAITS } from './old-app.mjs';
 import { hasAll } from './what-stays.mjs';
+import { agentWorksOn } from './working-agent.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE_BY_NAMES = path.join(ROOT, 'scripts', 'port-ci', 'window-hand', 'page-by-names.ps1');
@@ -270,6 +273,16 @@ async function opensAsTheNext(word) {
   isInstalled(versions.next);
 }
 
+/** The person presses what the app shows once it has loaded an update, and the next version opens. */
+async function restartToUpdate({ pid, handle }) {
+  await until('the button of the update', () => namesIn(handle).includes('Updates'), 60_000);
+  byNames(handle, '-Press', 'Updates');
+  await until('the button of the restart', () => namesIn(handle).includes('Restart to update'), 60_000);
+  byNames(handle, '-Press', 'Restart to update');
+  await until('the old window to end', () => !running().some((one) => one.pid === pid), LONGEST_UPDATE_MS);
+  await boardShows();
+}
+
 /** Installs the old app once more and lets it load the next version. Its feed has nothing newer before that. */
 async function oldAppWithTheUpdate(log) {
   forgetTheUpdate();
@@ -376,14 +389,7 @@ try {
   const asked = await boardShows();
   await nextIsLoaded();
   // It is ready a moment after its file is there.
-  await until('the button of the update', () => namesIn(asked.handle).includes('Updates'), 60_000);
-  byNames(asked.handle, '-Press', 'Updates');
-  await until('the button of the restart', () => namesIn(asked.handle).includes('Restart to update'), 60_000);
-  await lookedAt('the update that the person asked for', async () => {
-    byNames(asked.handle, '-Press', 'Restart to update');
-    await until('the old window to end', () => !running().some(({ pid }) => pid === asked.pid), LONGEST_UPDATE_MS);
-    await boardShows();
-  });
+  await lookedAt('the update that the person asked for', () => restartToUpdate(asked));
   isInstalled(versions.next);
   hasAll(data, made);
   say(`${versions.this} installed ${versions.next} when the person asked for it, and opened again`);
@@ -435,6 +441,23 @@ try {
   hasAll(data, made);
   say(`${OLD_VERSION} was opened while it installed ${versions.next} after its end, and ${versions.next} opened when that was done`);
   await stop();
+
+  runInstaller(installers.this);
+  isInstalled(versions.this);
+  fs.rmSync(path.join(place, 'app-update.yml'), { force: true });
+  askTheFeed();
+  forgetTheUpdate();
+  await agentWorksOn({
+    holder: path.join(path.dirname(opener), 'holds_a_preview.exe'), data, env, made, title: PAUSED, program, doing,
+    app: { boardShows, stop },
+    update: async () => {
+      const [{ pid }] = shown();
+      await nextIsLoaded();
+      await restartToUpdate({ pid, handle: handleOf(pid) });
+      isInstalled(versions.next);
+    },
+  });
+  say(`an agent worked on while ${versions.this} installed ${versions.next}, which took it over`);
   passed = true;
 } catch (error) {
   // At once, because what is closed below can take its time.
