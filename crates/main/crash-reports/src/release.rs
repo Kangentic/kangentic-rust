@@ -26,7 +26,11 @@ fn given(value: Option<&str>) -> Option<String> {
 /// Whether this program is part of a release. Nobody else's build reports an error or counts anything by itself.
 #[must_use]
 pub fn is_release() -> bool {
-    !cfg!(debug_assertions) && IDENTITY == Some("released")
+    is_release_of(cfg!(debug_assertions), IDENTITY)
+}
+
+fn is_release_of(has_debug_checks: bool, identity: Option<&str>) -> bool {
+    !has_debug_checks && identity == Some("released")
 }
 
 /// The address that the programs of a release will have, for whoever builds one now.
@@ -150,6 +154,15 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let hook = Hook::of_small_program(ProgramName::AgentHook, folder.path(), || false);
         assert!(hook.is_none());
+    }
+
+    #[test]
+    fn a_release_has_the_released_names_and_no_debug_checks() {
+        assert!(is_release_of(false, Some("released")));
+        assert!(!is_release_of(true, Some("released")));
+        for identity in [None, Some(""), Some("port"), Some("release")] {
+            assert!(!is_release_of(false, identity), "{identity:?}");
+        }
     }
 
     /// A test is never built as the released app, and neither is a copy that somebody packages.

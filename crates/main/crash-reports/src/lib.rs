@@ -8,7 +8,7 @@
 //! or a title. A dump is built anew from a list of allowed parts (`dump.rs`).
 //!
 //! Without an address in the build, or with a switch off, [`Switches::spool`] gives nothing, and then no hook, no
-//! thread, no folder and no dump is made.
+//! thread, no folder and no dump is made. A build that is no release needs a switch that is on as well.
 
 mod dump;
 mod modules;

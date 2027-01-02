@@ -96,8 +96,9 @@ const running = {
   sessions: [
     session('works', 'a'), session('waits', 'a'), session('asks', 'a'), session('new', 'a'), session('paused', 'a', { status: 'suspended' }), session('elsewhere', 'b'), terminal('shell', 'a'), terminal('calm', 'b'),
     terminal('calm2', 'd'), terminal('busy', 'd'), terminal('busy2', 'e'), terminal('silent', 'f'),
+    session('parent', 'g'), session('draws', 'g', { transient: true, designAgentFor: 'task-parent' }),
   ],
-  sessionActivity: { works: 'thinking', waits: 'idle', asks: 'permission', elsewhere: 'thinking', shell: 'idle', calm: 'idle', calm2: 'idle', busy: 'thinking', busy2: 'thinking' },
+  sessionActivity: { works: 'thinking', waits: 'idle', asks: 'permission', elsewhere: 'thinking', shell: 'idle', calm: 'idle', calm2: 'idle', busy: 'thinking', busy2: 'thinking', parent: 'idle', draws: 'thinking' },
 } as unknown as Running;
 
 export default {
@@ -136,7 +137,7 @@ export default {
       agents: countRunningAgents(state as never, (one) => projectIds.includes(one.projectId)),
       terminals: rollUpCommandTerminals(state as never, projectIds),
     }),
-    inputs: [[], ['a'], ['b'], ['none'], ['a', 'b'], ['b', 'a'], ['a', 'd', 'e'], ['f', 'e', 'd'], ['f'], ['f', 'b']].map((ids): [Running, string[]] => [running, ids]),
+    inputs: [[], ['a'], ['b'], ['none'], ['a', 'b'], ['b', 'a'], ['a', 'd', 'e'], ['f', 'e', 'd'], ['f'], ['f', 'b'], ['g']].map((ids): [Running, string[]] => [running, ids]),
   },
   'sidebar-paused-fits': {
     call: (idleCount: number, thinkingCount: number, terminalCount: number) => pausedCountFits({ idleCount, thinkingCount, terminalCount }),
@@ -152,12 +153,13 @@ export default {
       ['projectMenu', { project: project('one', 'a'), groups: [group('a'), group('b')], isFirst: false, isLast: false }],
       ['groupMenu', { isFirst: true, isLast: false }], ['groupMenu', { isFirst: false, isLast: true }],
       ['backgroundMenu', {}], ['nameDialog', {}],
-      ['groupHeader', inGroup], ['groupHeader', { ...inGroup, isFirstRow: true, isRenaming: true }], ['groupHeader', { ...inGroup, isExpanded: false, projects: [] }],
+      ['groupHeader', inGroup], ['groupHeader', { ...inGroup, isFirstRow: true, isRenaming: true }], ['groupHeader', { ...inGroup, isFirstRow: true }], ['groupHeader', { ...inGroup, isExpanded: false, projects: [] }],
       ['groupHeader', { ...inGroup, isExpanded: false }, busy], ['groupHeader', inGroup, busy],
       ['groupHeader', { ...inGroup, isExpanded: false }, { ...busy, sessions: (busy.sessions as unknown[]).slice(1) }],
       ...[true, false].flatMap((is): [string, Given, State][] => [
         ['projectGhost', { project: project('one', 'a'), isActive: is, isGrouped: is }, busy], ['groupGhost', { group: group('a'), projects: inGroup.projects, isExpanded: is }, busy],
       ]),
+      ['projectGhost', { project: project('one'), isActive: true, isGrouped: false }, busy],
     ] as [string, Given, State?][],
   },
 };

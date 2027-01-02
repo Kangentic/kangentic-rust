@@ -58,11 +58,11 @@ impl RowElements {
 }
 
 /// How high the row of what is dragged is: a project's own row, or a group's header. What lies under it in its block does
-/// not count, because one row is what goes with the pointer.
+/// not count, because one row is what goes with the pointer. `height_of` knows the rows on the page.
 fn dragged_row_height(
     active_id: &str,
     picked_up: f64,
-    rows: RowElements,
+    height_of: impl FnOnce(&str) -> Option<f64>,
     targets: &[Target],
 ) -> f64 {
     let height = match group_id_of_block(active_id) {
@@ -71,7 +71,7 @@ fn dragged_row_height(
             let header = targets.iter().find(|target| *target.id == *header);
             header.map(|header| header.rect.height)
         }
-        None => rows.height_of(active_id),
+        None => height_of(active_id),
     };
     height.unwrap_or(picked_up)
 }
@@ -91,7 +91,12 @@ impl DragSpot {
         let (active, over) = (&event.active, event.over.as_ref());
         Self {
             active_id: active.id.to_string(),
-            row_height: dragged_row_height(&active.id, active.picked_up.height, rows, &[]),
+            row_height: dragged_row_height(
+                &active.id,
+                active.picked_up.height,
+                |id| rows.height_of(id),
+                &[],
+            ),
             top: Some(active.now.top),
             over: over.map(|over| (over.id.to_string(), over.rect.into())),
         }
@@ -372,7 +377,8 @@ pub fn use_sidebar_drag_drop(
     };
     let collision = use_callback(move |input: CollisionInput| {
         let picked_up = input.dragged.height;
-        let height = dragged_row_height(&input.active, picked_up, rows, &input.targets);
+        let own = |id: &str| rows.height_of(id);
+        let height = dragged_row_height(&input.active, picked_up, own, &input.targets);
         drag.write().collide(&input, height, &lists.peek().1)
     });
     let on_start = use_callback(move |event: DragEvent| {
@@ -410,5 +416,36 @@ pub fn use_sidebar_drag_drop(
         on_move,
         on_end,
         on_cancel,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dragged_row_is_as_high_as_its_own_row_or_its_groups_header() {
+        let target = |id: String, height: f64| Target {
+            id: id.into(),
+            rect: Rect {
+                left: 0.0,
+                top: 0.0,
+                width: 200.0,
+                height,
+            },
+        };
+        let block = super::super::sidebar_drop::group_block_id("A");
+        let targets = [
+            target(block.clone(), 300.0),
+            target(group_header_id("B"), 50.0),
+            target(group_header_id("A"), 40.0),
+        ];
+        let height =
+            |id: &str, own, targets: &[Target]| dragged_row_height(id, 300.0, |_| own, targets);
+        assert_eq!(height(&block, None, &targets), 40.0);
+        assert_eq!(height("a1", Some(36.0), &targets), 36.0);
+        // Neither is on the page any more.
+        assert_eq!(height(&block, None, &[]), 300.0);
+        assert_eq!(height("a1", None, &targets), 300.0);
     }
 }

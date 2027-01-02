@@ -32,6 +32,10 @@ pub const FILE: File = File::sharing(&[
         into_a_group,
     ),
     (
+        "This computer, chosen from a group's menu, puts the project into that group",
+        this_computer_into_a_group,
+    ),
+    (
         "marks a remote project with its host, and warns above the board only while the host is down",
         host_mark_and_strip,
     ),
@@ -267,9 +271,9 @@ fn add_row_on_host(page: &Page, name: &str) -> Locator {
     row
 }
 
-fn into_a_group() {
-    let page = open();
-    add_host(&page);
+/// Asks for a new project in the menu of a new group, and gives back the group.
+#[track_caller]
+fn add_project_to_new_group(page: &Page) -> String {
     let group: String = page.read(
         "async () => {
           const store = window.__zustandStores.project;
@@ -282,21 +286,47 @@ fn into_a_group() {
     page.get_by_test_id("group-context-menu")
         .locator("text=Add project")
         .click();
+    group
+}
+
+/// The project is in the group. The next case finds no group.
+#[track_caller]
+fn expect_in_group(page: &Page, name: &str, group: &str) {
+    let rows = page.locator(&format!(
+        r#"[data-sidebar-group-list="{group}"] [data-testid^="project-row-"]"#
+    ));
+    expect(&rows.having_text(name)).to_have_count(1);
+    page.evaluate_with(
+        "(group) => window.__zustandStores.project.getState().deleteGroup(group)",
+        group,
+    );
+}
+
+fn into_a_group() {
+    let page = open();
+    add_host(&page);
+    let group = add_project_to_new_group(&page);
     page.get_by_test_id("add-project-host").click();
     let form = page.get_by_test_id("add-remote-project");
     let name = unique("grouped");
     folder(&form).fill(&format!("/srv/{name}"));
     submit(&form);
     expect(&form).to_have_count(0);
-    let rows = page.locator(&format!(
-        r#"[data-sidebar-group-list="{group}"] [data-testid^="project-row-"]"#
-    ));
-    expect(&rows.having_text(&name)).to_have_count(1);
-    // The next case finds no group.
-    page.evaluate_with(
-        "(group) => window.__zustandStores.project.getState().deleteGroup(group)",
-        &group,
+    expect_in_group(&page, &name, &group);
+}
+
+fn this_computer_into_a_group() {
+    let page = open();
+    add_host(&page);
+    let name = unique("local");
+    set_mock(
+        &page,
+        "__mockFolderPath",
+        &json!(format!("/mock/path/{name}")),
     );
+    let group = add_project_to_new_group(&page);
+    page.get_by_test_id("add-project-this-computer").click();
+    expect_in_group(&page, &name, &group);
 }
 
 #[track_caller]

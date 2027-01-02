@@ -257,7 +257,7 @@ impl Misrouted {
             ),
             Destination::Column(name) => (
                 format!("in the \"{}\" column", sanitize_project_name(name)),
-                "a task outside To Do cannot be moved to another project afterwards, and the column may start an agent",
+                "the column may start an agent, and moving a started task to another project needs the user's yes",
             ),
         };
         Some(format!(
@@ -291,10 +291,7 @@ impl Misrouted {
             Destination::Backlog => format!(
                 "delete this item with kangentic_delete_backlog_item and create it again with project: {target}"
             ),
-            Destination::Column(_) => {
-                format!("move it to To Do with kangentic_move_task, then {relocate}")
-            }
-            Destination::ToDo => relocate,
+            Destination::Column(_) | Destination::ToDo => relocate,
         };
         Some(format!(
             "{tag} Created in the active project \"{active}\", but {}. If {meant} was the target, {fix}. \

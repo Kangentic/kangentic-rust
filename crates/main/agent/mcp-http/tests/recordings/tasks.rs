@@ -61,7 +61,7 @@ async fn called(agent: &Agent, case: &Case) -> Value {
 #[tokio::test]
 async fn answers_about_tasks_as_the_original_does() {
     let agent = Agent::start().await;
-    for fixture in ["task-calls", "newer/task-relocations"] {
+    for fixture in ["task-calls", "newer/task-relocations", "newer/task-routing"] {
         for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
             case.assert_returns(&called(&agent, &case).await);
         }
@@ -155,8 +155,8 @@ fn refuses_two_tools_of_one_name() {
     assert!(tools.finish().is_err());
 }
 
-/// One call about a started task from session `s1` of task `t9`: what the agent reads, and what was asked on the way.
-async fn moves_started(world: Value) -> (Value, Vec<Value>) {
+/// One call about a task from session `s1` of task `t9`: what the agent reads, and what was asked on the way.
+async fn moves_task(world: Value) -> (Value, Vec<Value>) {
     let agent = Agent::start().await;
     let world = World::new(world);
     let asked = world.app.move_log.clone();
@@ -181,7 +181,7 @@ fn look() -> Value {
 
 #[tokio::test]
 async fn a_started_task_moves_only_after_the_owner_said_yes_to_what_it_loses() {
-    let (answer, asked) = moves_started(json!({
+    let (answer, asked) = moves_task(json!({
         "described": [{ "deed": "one" }], "approvals": ["Ask them."],
     }))
     .await;
@@ -190,7 +190,7 @@ async fn a_started_task_moves_only_after_the_owner_said_yes_to_what_it_loses() {
     let ask = |key: &str| json!({ "ask": key, "session": "s1" });
     assert_eq!(asked, [look(), look(), ask("one")]);
 
-    let (answer, asked) = moves_started(json!({
+    let (answer, asked) = moves_task(json!({
         "described": [{ "deed": "one" }], "approvals": ["yes"], "moved": { "message": "Moved." },
     }))
     .await;
@@ -199,10 +199,19 @@ async fn a_started_task_moves_only_after_the_owner_said_yes_to_what_it_loses() {
     assert_eq!(asked, [look(), look(), ask("one"), look(), moved]);
 }
 
+/// Without leave to end work the command refuses a task that somebody started after the look.
+#[tokio::test]
+async fn a_task_that_was_never_started_moves_without_leave_to_end_work() {
+    let (answer, asked) = moves_task(json!({ "moved": { "message": "Moved." } })).await;
+    assert_eq!(answer["content"][0]["text"], "Moved.");
+    let moved = json!({ "move": "4", "column": "Merge", "mayEndWork": false });
+    assert_eq!(asked, [look(), moved]);
+}
+
 /// Reading the answer takes seconds, and the agent works on meanwhile.
 #[tokio::test]
 async fn the_owner_is_asked_again_when_more_would_be_lost_by_then() {
-    let (answer, asked) = moves_started(json!({
+    let (answer, asked) = moves_task(json!({
         "described": [{ "deed": "3 commits" }, { "deed": "3 commits" }, { "deed": "4 commits" }],
         "approvals": ["yes", "Ask about 4 commits."],
     }))
@@ -221,7 +230,7 @@ async fn a_task_that_changed_while_the_owner_was_asked_stays() {
         json!([{ "deed": "one" }, { "deed": "one" }, null]),
     ] {
         let world = json!({ "described": described, "approvals": ["yes"] });
-        let (answer, asked) = moves_started(world).await;
+        let (answer, asked) = moves_task(world).await;
         let words = "The task changed, so it was not moved. Make the same call again.";
         assert_eq!(answer["content"][0]["text"], words);
         assert_eq!(answer["isError"], true);
