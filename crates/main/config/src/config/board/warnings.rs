@@ -40,7 +40,7 @@ pub(super) fn shown(value: Option<&Value>) -> Shown {
 }
 
 /// Names in quotes: `"a", "b"`.
-pub(super) fn quoted<'name>(names: impl Iterator<Item = &'name String>) -> String {
+pub fn quoted<'name>(names: impl Iterator<Item = &'name String>) -> String {
     names
         .map(|name| format!("\"{name}\""))
         .collect::<Vec<_>>()

@@ -434,8 +434,7 @@ fn a_file_of_the_home_board_leaves_the_other_board_alone() {
     let before = tables.map(of_bugs);
     assert_eq!(before.each_ref().map(Vec::len), [4, 1, 1, 1]);
 
-    let (reports, quitting) = (Reports::default(), Quitting::default());
-    let log = SoftDatabase::new(std::sync::Arc::new(reports), std::sync::Arc::new(quitting));
+    let log = quiet_log();
     let context = ApplyContext {
         connection: &connection,
         stamps: &stamps,

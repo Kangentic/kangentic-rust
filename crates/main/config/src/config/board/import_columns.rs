@@ -60,7 +60,8 @@ pub(super) fn import_board_columns(
         } else if !plan.rows.is_empty() {
             automations.replace_for_column(id, &plan.rows)?;
         }
-        let target = text(column.get("planExitTarget")).and_then(|name| id_by_name.get(name));
+        let target = text(column.get("planExitTarget")).filter(|name| !name.is_empty());
+        let target = target.and_then(|name| id_by_name.get(name));
         if let Some(target) = target {
             swimlanes.update(SwimlaneUpdateInput {
                 plan_exit_target_id: Some(Some(target.clone())),

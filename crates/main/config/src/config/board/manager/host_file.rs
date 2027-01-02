@@ -446,7 +446,7 @@ impl Turn<'_> {
                 if file.content == file.confirmed {
                     file.has_unsaved_edit = false;
                     if let Some((project_id, boards)) = file.boards_sent.take() {
-                        self.inner.note_boards(&project_id, &boards, true);
+                        self.inner.note_boards_written(&project_id, &boards);
                     }
                 }
                 return false;

@@ -32,6 +32,7 @@ pub use host::{
     HOST_TEAM_POLL, HOST_TEAM_RESEND_MAX, HOST_TEAM_TOO_LARGE_POLL, HostTeamFile, HostTeamFiles,
     HostTeamProblem, HostTeamRead, HostTeamWrite, log_has_details_reason, team_not_applied_warning,
 };
+pub use json::string_of;
 pub use manager::{
     BoardApplied, BoardConfigManager, BoardConfigOutside, BoardContentApplied, BoardCopyError,
     BoardFile, BoardPromptLists, BoardWindow, CopiedColumn, FileWatching,
@@ -40,7 +41,7 @@ pub use merge::merge_board_configs;
 pub use priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};
 pub use prune::PrunedReferences;
 pub use split::TeamBoardColumns;
-pub use warnings::Translate;
+pub use warnings::{Translate, quoted};
 
 pub(crate) use json::is_truthy;
 

@@ -11,12 +11,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_app_traits::Projects;
-use kangentic_config::config::{BoardConfigManager, CopiedColumn, Values};
+use kangentic_config::config::{BoardConfigManager, CopiedColumn, Values, quoted, string_of};
 use kangentic_config::databases::{DatabaseConnection, Databases};
 use kangentic_database::{DEFAULT_SWIMLANES, write_transaction};
 use kangentic_db_repositories::{BoardRepository, RepositoryError, SwimlaneRepository};
 use kangentic_shared_content::board::profile_references::DeletedColumn;
-use kangentic_shared_domain::js::{is_truthy, stringify, trim};
+use kangentic_shared_domain::js::{is_truthy, trim};
 use kangentic_shared_domain::project_boards::{FIRST_BOARD_NAME, board_name_of, board_with_name};
 use kangentic_shared_types::{
     CreatedProjectBoard, Project, ProjectBoard, RenamedProjectBoard, ReorderedProjectBoards,
@@ -246,7 +246,9 @@ impl Work<'_> {
     /// Every board has a To Do first and a Done last, whatever it was copied from.
     fn with_system_columns(&self, columns: Vec<Values>) -> Vec<Values> {
         let missing = |role: &str| {
-            let has_it = columns.iter().any(|column| is_text(column, "role", role));
+            let role_of =
+                |column: &Values| column.get("role").and_then(Value::as_str) == Some(role);
+            let has_it = columns.iter().any(role_of);
             let default = DEFAULT_SWIMLANES
                 .iter()
                 .find(|column| !has_it && column.role == Some(role))?;
@@ -385,13 +387,13 @@ impl Work<'_> {
         if !team.personal_columns.is_empty() {
             notes.push(format!(
                 "Left out, because only this computer's kangentic.local.json has them: {}.",
-                quoted(&team.personal_columns)
+                quoted(team.personal_columns.iter())
             ));
         }
         if !team.overridden_columns.is_empty() {
             notes.push(format!(
                 "Copied with the team's settings, not this computer's own: {}.",
-                quoted(&team.overridden_columns)
+                quoted(team.overridden_columns.iter())
             ));
         }
         let source_ids: HashSet<&str> = team
@@ -408,17 +410,17 @@ impl Work<'_> {
                     columns.keys().any(|id| source_ids.contains(id.as_str()))
                 })
             })
-            // Kept from 0.77.0: a profile without a name is called "undefined".
-            .map(|profile| match profile.get("name") {
-                Some(Value::String(name)) => name.clone(),
-                Some(name) => stringify(name),
-                None => "undefined".to_owned(),
+            // Kept from 0.77.0: a profile without a name is called "undefined", and one whose name is an object
+            // "[object Object]".
+            .map(|profile| {
+                let name = profile.get("name");
+                name.map_or_else(|| "undefined".to_owned(), string_of)
             })
             .collect();
         if !names.is_empty() {
             notes.push(format!(
                 "Settings from these Board Profiles were not copied: {}.",
-                quoted(&names)
+                quoted(names.iter())
             ));
         }
         if team
@@ -433,15 +435,6 @@ impl Work<'_> {
         }
         Ok((created, column_ids))
     }
-}
-
-fn is_text(column: &Values, key: &str, text: &str) -> bool {
-    column.get(key).and_then(Value::as_str) == Some(text)
-}
-
-fn quoted<Name: fmt::Display>(names: &[Name]) -> String {
-    let names: Vec<String> = names.iter().map(|name| format!("\"{name}\"")).collect();
-    names.join(", ")
 }
 
 /// The copies of a board that was not made after all.

@@ -1176,6 +1176,28 @@ async fn a_board_whose_write_failed_is_marked_again() {
     assert!(setup.read_both()[0].as_ref().unwrap().contains("Bugfix"));
 }
 
+/// The text on its way is older than the change, so the change is still to be written once it lands.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_during_a_write_keeps_its_board_marked() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    manager.attach(PROJECT, &project, Arc::new(setup.events.clone()));
+    run_sql(&setup, WITH_A_SECOND_BOARD);
+    let slow = setup.disk.slow.hold();
+    let folder = project.clone();
+    let first = manager.later(move |manager| manager.write_back_for_project(PROJECT, &folder));
+    until_writing(&setup, 1).await;
+    // As `write_back` leaves it, without the half second until it writes.
+    manager.inner.state.lock().write_back = Some(u64::MAX);
+    drop(slow);
+    assert_eq!(first.await.unwrap(), None);
+    assert!(setup.read_both()[0].as_ref().unwrap().contains("Bugfix"));
+    assert_eq!(boards_not_written(&setup), ["bugs"]);
+    manager.inner.state.lock().write_back = None;
+    assert_eq!(manager.write_back_for_project(PROJECT, &project), None);
+    assert_eq!(boards_not_written(&setup), [""; 0]);
+}
+
 #[tokio::test]
 async fn a_mark_that_cannot_be_cleared_stays_for_the_next_write() {
     let setup = setup_with(STOPS);
@@ -1187,7 +1209,7 @@ async fn a_mark_that_cannot_be_cleared_stays_for_the_next_write() {
     let log = Log::listen();
     let inner = &setup.manager.inner;
     // A project that was deleted while its file was written is none of its business.
-    inner.note_boards("gone", &["bugs".to_owned()], true);
+    inner.note_boards_written("gone", &["bugs".to_owned()]);
     let write_back = || {
         setup
             .manager
