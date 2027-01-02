@@ -907,6 +907,7 @@ impl Approvals for NoAgents {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_agent_launch::running_work::{DeedVerb, NamedInQuestion};
     use tokio::sync::mpsc::error::TryRecvError;
 
     use super::*;
@@ -916,5 +917,24 @@ mod tests {
     fn without_agents_the_signals_of_the_sessions_are_over() {
         let mut signals = MonitorSessions::signals(&NoAgents);
         assert_eq!(signals.try_recv(), Err(TryRecvError::Disconnected));
+    }
+
+    /// A deed, such as the move of a started task, needs a yes that only a session can be read for.
+    #[tokio::test]
+    async fn without_agents_no_deed_gets_a_yes() {
+        let deed = ApprovalDeed {
+            verb: DeedVerb::Move,
+            subject: "task".to_owned(),
+            key: "task".to_owned(),
+            done_to: NamedInQuestion::Project {
+                name: "Notes".to_owned(),
+            },
+            also_named: Vec::new(),
+            question: "Move it?".to_owned(),
+        };
+
+        let answer = Approvals::resolve_deed(&NoAgents, "session", &deed).await;
+
+        assert_eq!(answer, OwnerApproval::Refused);
     }
 }
