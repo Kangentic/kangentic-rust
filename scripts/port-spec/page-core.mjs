@@ -142,7 +142,9 @@ function installCore(table, shapes, filled, note) {
     // The app's window sends the second question when the first is answered.
     'pty-host:snapshotAfter': async ({ name, params, snapshot }) => {
       const first = JSON.parse(await answer(name, params));
-      return [first, await OWN_REQUESTS['pty-host:snapshot'](snapshot)];
+      // What the core said holds also when there is no snapshot.
+      const second = await OWN_REQUESTS['pty-host:snapshot'](snapshot).catch((error) => ({ failure: JSON.parse(failureText(error)) }));
+      return [first, second];
     },
   };
 

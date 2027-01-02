@@ -13,7 +13,7 @@ use kangentic_browser_pane::PaneError;
 #[cfg(own_browser)]
 use kangentic_browser_pane::PaneSystem;
 use kangentic_core_link::{
-    Failure, Request, Role, SnapshotAfter, SnapshotOf, Window as CoreWindow,
+    Failure, Request, Role, SnapshotAfter, SnapshotOf, SnapshotOrFailure, Window as CoreWindow,
 };
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::windows::is_first_party_permission_allowed;
@@ -119,12 +119,16 @@ impl Behind {
         async move {
             let (first, snapshot) = asked?;
             let first = first.await?;
-            let params = serde_json::to_string(&snapshot)
-                .map_err(|error| Failure::new("LinkError", error.to_string()))?;
+            let unreadable =
+                |error: serde_json::Error| Failure::new("LinkError", error.to_string());
+            let params = serde_json::to_string(&snapshot).map_err(unreadable)?;
             let snapshot = behind
                 .terminals()
                 .request(SnapshotOf::NAME.to_owned(), params)
-                .await?;
+                .await
+                // The core has changed the size all the same, and the page has to hear what it said.
+                .or_else(|failure| serde_json::to_string(&SnapshotOrFailure::Failed { failure }))
+                .map_err(unreadable)?;
             Ok(format!("[{first},{snapshot}]"))
         }
     }
@@ -597,7 +601,8 @@ mod tests {
         let core = claim(&guard, Role::Core).unwrap();
         let host = claim(&guard, Role::Terminals).unwrap();
         let (let_core_answer, may_answer) = oneshot::channel::<()>();
-        let may_answer = Mutex::new(Some(may_answer));
+        let may_answer = Arc::new(Mutex::new(Some(may_answer)));
+        let again = Arc::clone(&may_answer);
         let order = Arc::new(Mutex::new(Vec::new()));
         let (of_core, of_host) = (Arc::clone(&order), Arc::clone(&order));
         let mut services = Services::new();
@@ -621,6 +626,9 @@ mod tests {
             .answer(move |_, SnapshotOf { session_id, .. }| {
                 of_host.lock().unwrap().push("picture");
                 async move {
+                    if session_id == "gone" {
+                        return Err(Failure::new("Error", "no such terminal"));
+                    }
                     Ok(TerminalSnapshot {
                         data: session_id,
                         place: None,
@@ -660,6 +668,17 @@ mod tests {
         let refused = behind.snapshot_after(params).await.unwrap_err();
         assert_eq!(refused.message, "no such session");
         assert_eq!(order.lock().unwrap().len(), 2, "nobody asks for a picture");
+
+        let (let_core_answer, now) = oneshot::channel::<()>();
+        *again.lock().unwrap() = Some(now);
+        let_core_answer.send(()).unwrap();
+        let params =
+            r#"{"name":"new-size","params":80,"snapshot":{"sessionId":"gone","settle":true}}"#;
+        assert_eq!(
+            behind.snapshot_after(params).await.unwrap(),
+            r#"[80,{"failure":{"name":"Error","message":"no such terminal"}}]"#,
+            "what the core said is not lost with the picture"
+        );
         let unreadable = behind.snapshot_after("{}").await.unwrap_err();
         assert_eq!(unreadable.name, "TypeError");
     }

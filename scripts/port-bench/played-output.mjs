@@ -167,7 +167,8 @@ function measure(opened, only) {
       if (isFollowed) console.log((await wayOfOpening(page, pagePressedAt, seen)).join('\n'));
       if (profiled) {
         profiled.mark(name, { pressedAt: pagePressedAt, shownAt: pagePressedAt + seen.picture });
-        fs.appendFileSync(path.join(path.resolve(options.out), 'openings.json'), `${JSON.stringify(await profiled.end(), null, 1)}\n`);
+        opened.openings.push(await profiled.end());
+        fs.writeFileSync(path.join(opened.out, 'openings.json'), JSON.stringify(opened.openings, null, 1));
       }
       if (!name) return;
       put(`${name}, window, ms`, seen.window);
@@ -253,9 +254,10 @@ async function main() {
   if (!(Number(options.agents) >= 2)) throw new Error('--agents takes 2 or more, because two terminals are looked at');
   const { programs, labels, seeded, out, logFile, freshHome, clear } = await preparePlayed(options, { playsElectron: true });
   const runs = programs.map(() => []);
+  const openings = [];
   await inTurns(programs, Number(options.rounds), async (at, round) => {
     console.log(`${labels[at]}, round ${round + 1}`);
-    runs[at].push(await measure({ program: programs[at], home: freshHome(), seeded, hostProgram: options.host, logFile }, options.only.split(',')));
+    runs[at].push(await measure({ program: programs[at], home: freshHome(), seeded, hostProgram: options.host, logFile, out, openings }, options.only.split(',')));
     fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ labels, runs }));
   });
   const table = tableOf(labels, runs);

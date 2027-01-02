@@ -303,7 +303,9 @@ pub fn TerminalPanel(
                                 session_id: session.id.clone(),
                                 task_id: session.task_id.clone(),
                                 active: true,
-                                steps_back: true,
+                                // A window took the one that was chosen, and this is only what is left. One that the
+                                // user chose is built at once.
+                                steps_back: is_selection_detached,
                             }
                         }
                     }

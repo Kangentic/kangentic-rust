@@ -15,7 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::WM_PAINT;
 /// The number of our procedure at the window. It has no other.
 const PAINTS: usize = 1;
 
-/// Gives this window of a page a color of its own. Call it before the window is shown.
+/// Gives this window of a page a color of its own. Call it before the window is shown, and again for another color.
 pub(super) fn give(page: HWND, [red, green, blue]: [u8; 3]) {
     let color = u32::from_le_bytes([red, green, blue, 0]);
     // When Windows refuses, the page is white until its first picture.

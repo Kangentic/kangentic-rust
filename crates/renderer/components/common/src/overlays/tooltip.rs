@@ -69,7 +69,8 @@ struct Tip {
     trigger: ElementRef,
     slot: Rc<TipSlot>,
     rebind: Rc<RebindCapture>,
-    /// `None` while no tip shows. Only the layer reads it, so opening a tip does not draw its trigger.
+    ///`None` while no tip shows. Only the layer reads it, so opening a tip draws its trigger again the first time alone,
+    /// when the layer comes.
     shown: Signal<Option<Shown>>,
     /// Whether a tip was ever asked for. Until then there is no layer, because a board has thousands of tooltips and
     /// each part of one takes time when a project opens and again when it goes.

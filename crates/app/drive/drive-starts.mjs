@@ -62,7 +62,8 @@ function startAgain(environment) {
 
 function theWindowIsNotWhiteBelowItsPage() {
   const [window] = windowsOf((owner) => owner === app.pid, 'Tauri Window');
-  assert.notDeepEqual(colorBelowPage(window), [255, 255, 255]);
+  // `#18181b`, which a window has in every theme as long as no settings are saved.
+  assert.deepEqual(colorBelowPage(window), [0x18, 0x18, 0x1b]);
   say('the window has the color of its page below it, and no white');
 }
 

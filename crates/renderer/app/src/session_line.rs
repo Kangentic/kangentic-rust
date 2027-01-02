@@ -24,6 +24,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::SessionResizeResult;
 use kangentic_ui_kit::link::{Core, Joined, TerminalUpdate};
 use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::screen::caught;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_window_api::messages::sessions::Resize;
@@ -446,7 +447,7 @@ async fn resize_then_ask(
         Ok((serde_json::from_value(size).map_err(unreadable)?, snapshot))
     };
     let (resized, snapshot) = match both.await {
-        Ok((size, snapshot)) => (Ok(size), Ok(snapshot)),
+        Ok((size, snapshot)) => (Ok(size), snapshot.into()),
         Err(failure) => (Err(Failure::clone(&failure)), Err(failure)),
     };
     // The terminal of the page may be gone.
@@ -454,13 +455,20 @@ async fn resize_then_ask(
     snapshot
 }
 
-/// The answer, as a terminal of the page hears it.
-async fn heard_by_page<T>(answer: oneshot::Receiver<Result<T, Failure>>) -> Result<T, CaughtError> {
+/// The answer, as a terminal of the page hears it. `known_as` says what the page knows of a failure.
+async fn heard_by_page<T>(
+    answer: oneshot::Receiver<Result<T, Failure>>,
+    known_as: fn(Failure) -> CaughtError,
+) -> Result<T, CaughtError> {
     match answer.await {
-        Ok(answer) => answer.map_err(|failure| failed(failure.message)),
+        Ok(answer) => answer.map_err(known_as),
         // The line went with the window.
         Err(_) => std::future::pending().await,
     }
+}
+
+fn no_scrollback(failure: Failure) -> CaughtError {
+    failed(failure.message)
 }
 
 impl SessionLine for HostLine {
@@ -514,7 +522,7 @@ impl SessionLine for HostLine {
     ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
         let (waiting, answer) = oneshot::channel();
         self.ask(session_id, Want::Replay(waiting));
-        Box::pin(heard_by_page(answer))
+        Box::pin(heard_by_page(answer, no_scrollback))
     }
 
     fn resize_and_get_scrollback(&self, size: &Resize) -> Option<ResizeThenScrollback> {
@@ -526,8 +534,9 @@ impl SessionLine for HostLine {
         };
         self.ask_after(&size.session_id, Want::Replay(waiting), Some(first));
         Some(ResizeThenScrollback {
-            resized: Box::pin(heard_by_page(size_answer)),
-            scrollback: Box::pin(heard_by_page(answer)),
+            // As any question to the core: what the core has seen or refused, the page does not report.
+            resized: Box::pin(heard_by_page(size_answer, caught)),
+            scrollback: Box::pin(heard_by_page(answer, no_scrollback)),
         })
     }
 }
@@ -537,7 +546,8 @@ mod tests {
     use std::collections::VecDeque;
     use std::task::{Context, Poll, Waker};
 
-    use kangentic_core_link::TerminalPlace;
+    use kangentic_core_link::{SnapshotOrFailure, TerminalPlace};
+    use kangentic_shared_types::SeenByCore;
     use kangentic_ui_kit::link::{Answer, CoreLink, FakeCore, Following, RawUpdate, TerminalEnds};
     use serde_json::{Value, json};
 
@@ -932,6 +942,7 @@ mod tests {
                 data: "before".to_owned(),
                 place: Some(place),
             };
+            let snapshot = SnapshotOrFailure::Snapshot(snapshot);
             Ok((json!({ "colsChanged": true }), snapshot))
         });
         let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
@@ -946,15 +957,38 @@ mod tests {
     #[test]
     fn a_size_that_is_refused_ends_both_waits() {
         let rig = Rig::with_a_line();
-        rig.host
-            .fake
-            .answer::<SnapshotAfter>(|_| Err(Failure::new("Error", "no such session")));
+        rig.host.fake.answer::<SnapshotAfter>(|_| {
+            Err(Failure {
+                seen: SeenByCore::Reported,
+                ..Failure::new("RefusalError", "no such session")
+            })
+        });
         let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
         rig.run();
         let error = poll(&mut both.resized).unwrap().unwrap_err();
         assert_eq!(error.message, "no such session");
+        // By these two the page knows that it has nothing to report.
+        assert_eq!(error.name.as_deref(), Some("RefusalError"));
+        assert_eq!(error.seen, SeenByCore::Reported);
         let error = poll(&mut both.scrollback).unwrap().unwrap_err();
         assert_eq!(error.message, "no such session");
+        rig.print(7, "x");
+        assert_eq!(rig.heard(), ["a: x"], "the line it had goes on");
+    }
+
+    #[test]
+    fn a_size_that_was_taken_is_told_without_the_earlier_output() {
+        let rig = Rig::with_a_line();
+        rig.host.fake.answer::<SnapshotAfter>(|_| {
+            let failure = Failure::new("Error", "The pty host is not initialized");
+            let no_snapshot = SnapshotOrFailure::Failed { failure };
+            Ok((json!({ "colsChanged": true }), no_snapshot))
+        });
+        let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
+        rig.run();
+        assert!(poll(&mut both.resized).unwrap().unwrap().cols_changed);
+        let error = poll(&mut both.scrollback).unwrap().unwrap_err();
+        assert_eq!(error.message, "The pty host is not initialized");
         rig.print(7, "x");
         assert_eq!(rig.heard(), ["a: x"], "the line it had goes on");
     }
