@@ -15,8 +15,9 @@ use kangentic_shared_domain::release::compare_versions;
 use kangentic_startup::updater::Unpacked;
 use thiserror::Error;
 
+use super::HELPER;
 use super::base::{Manifest, needs_glibc};
-use super::install::{UNFINISHED, remove_unfinished};
+use super::install::{UNFINISHED, remove_unfinished, remove_whatever};
 use super::record::Base;
 use crate::fault::Fault;
 use crate::install::Programs;
@@ -32,9 +33,6 @@ const FREE_SPACE: u64 = 5;
 /// A small program beside the app's own. It prints its version and ends, in this release and in every later one, because the
 /// release that runs asks this of the one that it unpacks. The app itself would open.
 pub const ANSWERS: &str = "agent-hook";
-
-/// Chromium stops when it finds this file and it is not root's. Without it the one of the package is used.
-const HELPER: [&str; 2] = ["chromium", "chrome-sandbox"];
 
 const MAGIC: &[u8; 8] = b"!<arch>\n";
 const HEADER_LENGTH: usize = 60;
@@ -152,6 +150,7 @@ fn put_in_place(
     if manifest.version != version {
         return Err(UnpackError::OtherVersion);
     }
+    // Chromium stops when it finds this file and it is not root's. Without it the one of the package is used.
     let [inside, helper] = HELPER;
     remove_if_there(&app.join(inside).join(helper))
         .map_err(UnpackError::io("Cannot remove the helper of the browser"))?;
@@ -170,9 +169,7 @@ fn put_in_place(
     )?;
     let target = root.join(version);
     let put = || {
-        if target.exists() {
-            fs::remove_dir_all(&target)?;
-        }
+        remove_whatever(&target)?;
         fs::rename(&app, &target)
     };
     put().map_err(UnpackError::io("Cannot put the version in its place"))?;

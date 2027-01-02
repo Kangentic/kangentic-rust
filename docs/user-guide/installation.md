@@ -19,7 +19,7 @@ sources:
 # Installation
 
 **The app has no release yet.** You build the installer yourself, on the system it is for.
-`npx kangentic`, Homebrew, winget and the downloads on GitHub install 0.74.0, the Electron app, and
+`npx kangentic`, Homebrew, winget and the downloads on GitHub install the Electron app, and
 none of them knows this one. [Deployment](../releases/deployment.md) has what a release needs.
 
 **An installed build is for looking at the app today.** Until this app replaces 0.74.0 it starts no agent and no terminal,
@@ -123,7 +123,7 @@ xattr -cr /Applications/<app>.app
 - **macOS:** drag the app from Applications to the Trash.
 - **Linux:** remove the package with `apt`, `dnf` or `zypper`. Updates lie in your home folder, so delete `~/.local/share/<command>/` too, where `<command>` is what you type to start the app.
 
-To go back to an app of 0.74.0 on Windows, uninstall this one first. The installer of 0.74.0 does not remove it.
+To go back to the Electron app on Windows, uninstall this one first. The installer of the Electron app does not remove it.
 
 Your data stays. To remove it too, delete the app's data folder. **Do not delete a folder of the table below for that:** until this
 app replaces 0.74.0, those hold the data of 0.74.0. [Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)

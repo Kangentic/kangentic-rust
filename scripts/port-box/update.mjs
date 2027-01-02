@@ -120,7 +120,7 @@ async function hasAll(app, task) {
   assert.equal((await app.ask('config:getGlobal')).showTaskPriority, false, 'the setting');
 }
 
-/** A version in the home folder runs, with all that is its own, and its pages are shut in by the helper of the package. */
+/** A version in the home folder runs, with all that is its own. `port-moves/home-start.mjs` looks whether the helper it is told shuts its pages in. */
 function runsAtHome(app, version) {
   assert.equal(fs.readlinkSync(`/proc/${app.pid}/exe`), programOf(version), 'the program of the window');
   assert.equal(processesOf(programOf(version), isCore).length, 1, 'the core of that version, and one');
@@ -128,6 +128,14 @@ function runsAtHome(app, version) {
   assert.ok(environment.includes(`CHROME_DEVEL_SANDBOX=${path.join(path.dirname(program), 'chromium', 'chrome-sandbox')}`), 'the helper of the package');
   assert.ok(!fs.existsSync(path.join(versions, version, 'chromium', 'chrome-sandbox')), 'a helper that is not of root is left out');
   assert.equal(fs.realpathSync(path.join(versions, 'current')), path.dirname(programOf(version)), 'the folder that agents are told');
+}
+
+/** Says in the record that a version would not start, or takes that back. No start chooses such a one. */
+function setFailed(version, failed) {
+  const file = path.join(versions, 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  state.versions[version] = { ...state.versions[version], failed };
+  fs.writeFileSync(file, JSON.stringify(state));
 }
 
 /** Leaves room for twice the size of the deb. An unpack asks for five times as much as that size. */
@@ -178,9 +186,12 @@ async function throughHome(app, task) {
 
   await closeRestarted(app);
   assert.equal(processesOf(programOf(after), isCore).length, 1, 'the app goes on without its window');
+  // By the record the package would open itself, so only the core that runs can name this version.
+  setFailed(after, true);
   app = await openWindow({ program, env });
   runsAtHome(app, after);
   await hasAll(app, task);
+  setFailed(after, false);
   say('the package opened the version whose core was running');
 
   await offer(app, RELEASES.later);

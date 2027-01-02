@@ -12,6 +12,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use kangentic_shared_domain::missing_file::is_not_found;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest as _, Sha512};
 use tokio::io::AsyncWriteExt as _;
 
@@ -55,8 +56,9 @@ impl CheckedFile {
 struct About {
     file_name: String,
     sha512: String,
+    /// Written by other programs too. All but `true` is a no.
     #[serde(default)]
-    is_admin_rights_required: bool,
+    is_admin_rights_required: Value,
 }
 
 /// An installer of an earlier run that nobody has checked yet.
@@ -121,7 +123,7 @@ impl Cache {
         let about: About = serde_json::from_slice(&about).ok()?;
         let is_installer = is_plain_name(&about.file_name)
             && about.file_name.to_ascii_lowercase().ends_with(".exe")
-            && !about.is_admin_rights_required;
+            && about.is_admin_rights_required != Value::Bool(true);
         let file = self.folder.join(&about.file_name);
         (is_installer && file.is_file()).then_some(Waiting {
             file,
@@ -207,7 +209,7 @@ impl Cache {
         let about = About {
             file_name: wanted.name.clone(),
             sha512: wanted.sha512.clone(),
-            is_admin_rights_required: false,
+            is_admin_rights_required: false.into(),
         };
         let about = serde_json::to_vec(&about).unwrap_or_default();
         let noted = tokio::fs::write(self.folder.join(ABOUT), about).await;

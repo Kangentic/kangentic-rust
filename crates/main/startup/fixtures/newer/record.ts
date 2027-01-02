@@ -311,6 +311,8 @@ const HOME: Array<[Settings, Step[]]> = [
   // Cut off three times, in each way.
   ...([['timed out', { killed: true, signal: 'SIGTERM' }], ['killed', { signal: 'SIGKILL' }], ['open', {}, 'EMFILE'], ['memory', {}, 'ENOMEM'], ['again', {}, 'EAGAIN'], ['files', {}, 'ENFILE']] as Array<[string, Record<string, unknown>, string?]>)
     .map(([message, more, code]): [Settings, Step[]] => [{ home: {} }, [...UNPACKING, unpackFails(message, more, code), ...checkAgain(), unpackFails(message, more, code), ...checkAgain(), unpackFails(message, more, code), ['install']]]),
+  // Each version has its own three.
+  [{ home: {} }, [...UNPACKING, unpackFails('timed out', { killed: true, signal: 'SIGTERM' }), ...checkAgain(), unpackFails('timed out', { killed: true, signal: 'SIGTERM' }), ...checkAgain('0.76.0'), unpackFails('timed out', { killed: true, signal: 'SIGTERM' }), ...checkAgain('0.76.0'), ['unpack-ends', 'ready'], ['install']]],
   // The app ends while it unpacks.
   [{ home: {} }, [...UNPACKING, ['ending', true], unpackFails('stopped'), ['pass', HOUR]]],
   // Only the package manager can install it.
@@ -321,6 +323,8 @@ const HOME: Array<[Settings, Step[]]> = [
   [{ home: { isCopy: true } }, [...UNPACKING, ['unpack-ends', 'ready'], ['install']]],
   // A later one takes the place of one that is offered.
   [{ home: {} }, [...UNPACKING, ['unpack-ends', 'needs_base'], ...checkAgain('0.76.0'), ['unpack-ends', 'ready'], ['install']]],
+  // A later one finds the disk full, and the offer of the one before it goes with its package.
+  [{ home: {} }, [...UNPACKING, ['unpack-ends', 'needs_base'], ...checkAgain('0.76.0'), unpackFails('full', {}, 'ENOSPC'), ['install']]],
   // An rpm system has no use for the deb then, and takes the rpm at the next start.
   ...[['unpack-ends', 'needs_base'] as Step, unpackFails('spawn EPERM', {}, 'EPERM')]
     .map((ends): [Settings, Step[]] => [{ home: { isRpm: true } }, [...UNPACKING, ends, ...checkInVain(), landed('0.75.0'), ['install']]]),
@@ -387,6 +391,7 @@ const RECORDS: Array<[string | null, Parameters<typeof patchUpdateInstallRecord>
   ['{"downloadedVersion":"0.78.0"}', { trigger: { ...TRIGGER } }, '0.78.0'],
   [JSON.stringify({ downloadedVersion: '0.78.0', triedAtLaunch: '0.77.1', trigger: TRIGGER }), { trigger: { ...TRIGGER, word: 'launch', version: '0.79.0', installerPid: 42 } }, '0.78.0'],
   [JSON.stringify({ trigger: { ...TRIGGER, word: 'launch', installerPid: 7 } }), { triedAtLaunch: '0.78.0' }, '0.78.0'],
+  [JSON.stringify({ trigger: { ...TRIGGER, word: 'launch', installerPid: 'x' } }), { triedAtLaunch: '0.78.0' }, '0.78.0'],
   // What cannot be read counts as not there.
   ...['{"downloadedVersion":', '', 'null', '[1]', '"text"', '{"downloadedVersion":5,"triedAtLaunch":"0.1.0","trigger":"quit"}', JSON.stringify({ trigger: { ...TRIGGER, word: 'other' } }),
     JSON.stringify({ trigger: { word: 'quit', version: '0.78.0' } })]

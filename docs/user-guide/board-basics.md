@@ -191,9 +191,9 @@ mechanics.
 
 ## CLI
 
-`npx kangentic` installs and opens 0.74.0, the Electron app. The app has no release yet, so this command does not install or open it.
+`npx kangentic` installs and opens the Electron app. This app has no release yet, so this command does not install or open it.
 
-With 0.74.0 you can also open a project from the terminal:
+With the Electron app you can also open a project from the terminal:
 
 ```bash
 npx kangentic /path/to   # Open a specific project path

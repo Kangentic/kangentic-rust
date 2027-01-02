@@ -283,6 +283,15 @@ fn the_note_of_the_launcher_drops_every_version_once() {
     assert_eq!(computer.launch(), Next::Opens);
     assert!(!computer.root.join("discard").exists());
     assert_eq!(computer.launch(), Next::Opens);
+
+    // Without the record the note stays, so that the next launch does it again.
+    let computer = Computer::new();
+    computer.has(&json!({ "1.1.0": { "confirmed": true } }));
+    fs::write(computer.root.join("discard"), "").unwrap();
+    computer.is_full();
+    assert_eq!(computer.launch(), Next::Opens);
+    assert!(computer.root.join("discard").exists());
+    assert!(computer.state("1.1.0").is_some());
 }
 
 #[test]

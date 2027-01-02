@@ -7459,6 +7459,6 @@
     "function": "install_at_launch",
     "kind": "container",
     "most": 18,
-    "reason": "It gives the network and the programs of this computer to Launching::run, whose cases have their tests with stand-ins. It installs an update, so only the trial on Windows in rust-installers.yml plays it, with an installed app."
+    "reason": "It gives the network and the programs of this computer to Launching::run, whose cases have their tests with stand-ins. Here a_start_with_nothing_on_the_disk_opens_the_window runs it in a build that has no place for its updates. Only the trial on Windows in rust-installers.yml installs one, with an installed app."
   }
 ]

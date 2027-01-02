@@ -134,7 +134,8 @@ impl World {
         self.pending().join("reopen-after-update")
     }
 
-    fn describes(&self, name: &str, needs_administrator: bool) {
+    fn describes(&self, name: &str, needs_administrator: impl Into<Value>) {
+        let needs_administrator: Value = needs_administrator.into();
         let about = json!({
             "fileName": name, "sha512": hash(PACKAGE), "isAdminRightsRequired": needs_administrator,
         });
@@ -232,9 +233,24 @@ async fn a_downloaded_version_is_installed_in_sight_and_the_try_is_saved_first()
 /// The desktop app writes the same folder, with one name more in it.
 #[tokio::test]
 async fn a_package_that_the_desktop_app_downloaded_is_installed_too() {
+    // Only `true` is a yes there.
+    for needs_administrator in [json!(false), Value::Null, json!("true"), json!(1)] {
+        let mut world = World::new().await;
+        world.describes(NAME, needs_administrator.clone());
+        assert_eq!(
+            world.launches().await,
+            Launch::Ends,
+            "{needs_administrator}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn another_version_that_was_tried_holds_this_one_up_no_longer() {
     let mut world = World::new().await;
-    world.describes(NAME, false);
+    world.knows(&json!({ "downloadedVersion": "1.1.0", "triedAtLaunch": "1.0.5" }));
     assert_eq!(world.launches().await, Launch::Ends);
+    assert_eq!(world.record()["triedAtLaunch"], "1.1.0");
 }
 
 #[tokio::test]
@@ -319,7 +335,13 @@ async fn nothing_is_installed_while_the_app_still_runs() {
 #[tokio::test]
 async fn the_app_opens_and_keeps_its_try_when_the_package_is_not_the_one_to_install() {
     type Arranges = fn(&mut World);
-    let cases: [(&str, Arranges); 7] = [
+    let cases: [(&str, Arranges); 8] = [
+        ("this Windows is too old for it", |world| {
+            let Server::Answers(feed) = &mut world.server else {
+                unreachable!("the feed answers at first");
+            };
+            feed.extend(b"minimumSystemVersion: 11.0.0\n");
+        }),
         ("the feed has a newer version", |world| {
             world.server = offers("1.2.0", "another");
         }),
@@ -424,6 +446,24 @@ async fn the_app_opens_after_an_install_at_a_start_that_is_over() {
         world.programs.is_running = is_running;
         assert_eq!(world.launches().await, Launch::Opens, "{case}");
         assert!(world.started().is_empty(), "{case}");
+    }
+}
+
+/// The note names a start that was cut off before it said which process it began, or one whose try nobody saved.
+#[tokio::test]
+async fn an_install_at_a_start_that_nobody_can_see_is_begun_again() {
+    for names_process in [false, true] {
+        let mut world = World::new().await;
+        world.began("launch", "1.1.0", SECONDS);
+        let mut record = world.record();
+        if !names_process {
+            let trigger = record["trigger"].as_object_mut().unwrap();
+            trigger.remove("installerPid");
+        }
+        world.knows(&record);
+        world.programs.is_running = !names_process;
+        assert_eq!(world.launches().await, Launch::Ends);
+        assert_eq!(world.started().len(), 1);
     }
 }
 

@@ -7,7 +7,8 @@
  * neither. So this starts one in each way that could help, and looks at what the kernel says of the process that draws the page. A
  * container has no AppArmor of its own, and this installs a package and ends programs, so it runs on a computer of GitHub only.
  *
- * It fails when this computer does not hold programs back, and when the copy without any help starts too. It would prove nothing then.
+ * It fails when the helper of the installed app does not shut the copy in, because that is the way the app takes. It also fails when this
+ * computer does not hold programs back, and when the copy without any help starts too. It would prove nothing then.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -137,5 +138,5 @@ say(JSON.stringify(results));
 fs.rmSync(home, { recursive: true, force: true });
 assert.equal(results.installed, true, 'the installed app itself is shut in, or this script cannot tell');
 assert.equal(results.alone, false, 'a copy without help does not start, or this proves nothing');
-assert.ok(results.helper || results.profile, 'no way shuts in a copy in the home folder, so each update on Linux has to ask for the password');
-say(`a copy in the home folder is shut in ${results.helper ? 'through the helper of the installed app' : 'only through a profile of AppArmor'}`);
+assert.equal(results.helper, true, 'the helper of the installed app does not shut in a copy in the home folder, and the app has no other way');
+say(`a copy in the home folder is shut in through the helper of the installed app. A profile of AppArmor would ${results.profile ? 'do it too' : 'not do it'}`);

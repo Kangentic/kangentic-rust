@@ -15,6 +15,11 @@
     "opens": "1.1.0"
   },
   {
+    "name": "one before its release, which is older than that",
+    "record": { "versions": { "1.1.0-beta.2": {}, "1.1.0-beta.10": {}, "1.1.0": { "failed": true } } },
+    "opens": "1.1.0-beta.10"
+  },
+  {
     "name": "one without its folder",
     "record": { "versions": { "1.1.0": {}, "1.2.0": {} } },
     "gone": ["1.2.0"],

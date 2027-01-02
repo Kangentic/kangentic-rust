@@ -981,10 +981,11 @@ describe('an installer for users', () => {
     const builds = "inputs.packages_of == ''";
     const areBuilt = (built: string) => `(inputs.packages_of != '' || (needs.${built}.result == 'success' && needs.old-app.result == 'success'))`;
     const allowed = "!cancelled() && needs.allowed.result == 'success'";
-    const updates = (system: string, built: string) => `\${{ ${allowed} && ${areBuilt(built)} && inputs.starts == 'none' && ${either(one(system))} }}`;
+    const plays = (system: string, built: string) => `\${{ ${allowed} && ${built} && inputs.starts == 'none' && ${either(one(system))} }}`;
+    const updates = (system: string, built: string) => plays(system, areBuilt(built));
     expect(conditions).toEqual({
       pages: builds, linux: `${builds} && ${either(one('linux'))}`, others: `${builds} && ${either(two)}`, 'old-app': builds,
-      'moves-linux': updates('linux', 'linux'), 'home-linux': updates('linux', 'linux'), 'moves-windows': updates('windows', 'others'), 'moves-macos': updates('macos', 'others'),
+      'moves-linux': updates('linux', 'linux'), 'home-linux': plays('linux', "(inputs.packages_of != '' || needs.linux.result == 'success')"), 'moves-windows': updates('windows', 'others'), 'moves-macos': updates('macos', 'others'),
       'starts-seed': `\${{ ${allowed} && inputs.starts != 'none' && ${areBuilt('others')} }}`, 'starts-windows': `\${{ ${allowed} && needs.starts-seed.result == 'success' }}`,
     });
     // All that a job updates comes from one run.

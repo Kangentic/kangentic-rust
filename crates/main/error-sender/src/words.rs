@@ -10,7 +10,7 @@ use kangentic_error_reporting::handled_error_copy::{
 use serde_json::Value;
 
 /// How the messages begin that the app writes itself. What follows them is one of its own words or a number.
-const OWN_BEGINNINGS: [&str; 15] = [
+const OWN_BEGINNINGS: [&str; 16] = [
     "A host request ",
     "Agent account problem: ",
     "Agent history view was not recognized",
@@ -24,6 +24,7 @@ const OWN_BEGINNINGS: [&str; 15] = [
     "Task leftover ",
     "The host refused the start: ",
     "The pty host did not answer a heartbeat",
+    "The record of the versions is torn",
     "The update package ",
     // Of the editor.
     "Illegal value for lineNumber",
@@ -180,7 +181,7 @@ mod tests {
     /// A message that somebody words anew is held back until its beginning is on the list again. This says so.
     #[test]
     fn each_beginning_is_one_that_the_app_writes() {
-        const WRITERS: [(&str, &str); 15] = [
+        const WRITERS: [(&str, &str); 16] = [
             (
                 "A host request ",
                 "main/pty/lifecycle/src/spawn/pty_spawn/failure.rs",
@@ -229,6 +230,10 @@ mod tests {
             (
                 "The pty host did not answer a heartbeat",
                 "main/pty/host/src/report.rs",
+            ),
+            (
+                "The record of the versions is torn",
+                "main/updates/src/home/record.rs",
             ),
             ("The update package ", "main/updates/src/home/unpack.rs"),
             (

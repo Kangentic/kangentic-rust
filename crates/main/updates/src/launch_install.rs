@@ -2,7 +2,7 @@
 //! app after 0.74.0). With no window, session or database yet there is nothing to interrupt, and the installer opens the new version.
 //!
 //! It may never keep the app from opening. Each version is tried once, that try is on the disk before the installer starts, and the
-//! look at the feed has a limit. A start with nothing to install reads one small file. Nothing is downloaded here.
+//! look at the feed has a limit. With nothing to install this reads one small file. Nothing is downloaded here.
 
 use std::path::Path;
 use std::sync::Arc;
