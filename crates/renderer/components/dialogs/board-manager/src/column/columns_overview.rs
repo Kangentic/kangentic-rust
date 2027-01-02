@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{OrUnknown, SwimlaneRole};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::badges::isolated_badge::IsolatedIcon;
@@ -101,6 +102,23 @@ fn flag_column(
     column
 }
 
+/// The role of a column whose own name does not say it. Beside a name that does, the narrow cell would cut that name to one
+/// letter.
+fn role_to_show(name: &str, role: Option<&OrUnknown<SwimlaneRole>>) -> Option<String> {
+    // A role this version does not know counts as Done.
+    let is_to_do = *role? == SwimlaneRole::Todo;
+    // The names a new board gives its two fixed columns. They are stored, so they stay English.
+    let named_for_it = if is_to_do { "to do" } else { "done" };
+    if js::trim(name).to_lowercase() == named_for_it {
+        return None;
+    }
+    Some(if is_to_do {
+        t!("To Do", context: "column role")
+    } else {
+        t!("Done", context: "column role")
+    })
+}
+
 fn name_cell(row: &OverviewRow) -> Element {
     let row = row.clone();
     let name = if row.name.is_empty() {
@@ -108,14 +126,7 @@ fn name_cell(row: &OverviewRow) -> Element {
     } else {
         row.name
     };
-    // A role this version does not know counts as Done.
-    let role = row.role.as_ref().map(|role| {
-        if *role == SwimlaneRole::Todo {
-            t!("To Do", context: "column role")
-        } else {
-            t!("Done", context: "column role")
-        }
-    });
+    let role = role_to_show(&name, row.role.as_ref());
     rsx! {
         span { class: "flex items-center gap-2 min-w-0",
             ColumnMark {
@@ -366,5 +377,23 @@ fn OverviewToggle(flag: OverviewFlag) -> Element {
                 aria_label: flag.aria_label,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_column_named_for_its_role_shows_that_name_once() {
+        let shown = |name, role: SwimlaneRole| role_to_show(name, Some(&role.into()));
+        assert_eq!(shown("To Do", SwimlaneRole::Todo), None);
+        assert_eq!(shown(" DONE ", SwimlaneRole::Done), None);
+        assert_eq!(
+            shown("Shipped", SwimlaneRole::Done).as_deref(),
+            Some("Done")
+        );
+        assert_eq!(shown("Done", SwimlaneRole::Todo).as_deref(), Some("To Do"));
+        assert_eq!(role_to_show("Done", None), None);
     }
 }
