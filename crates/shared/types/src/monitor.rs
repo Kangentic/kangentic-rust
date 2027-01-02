@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::json::required;
 use crate::text_enum::string_enum;
 use crate::{
-    ActivityReason, ActivityState, AgentProjectExecution, EventType, Number, OrUnknown,
+    ActivityReason, ActivityState, AgentProjectExecution, BoardName, EventType, Number, OrUnknown,
     PRMergeReadiness, PRState, SessionStatus, StartBlockedReason, SuspendedBy, Swimlane, Task,
     WorkflowBoardEnds, WorkflowRouteStep, WorkflowTaskPlace,
 };
@@ -252,7 +252,11 @@ pub struct TaskDetailBundle {
     pub project_path: String,
     #[serde(deserialize_with = "required")]
     pub default_agent: Option<String>,
+    /// Of every board of the project.
     pub swimlanes: Vec<Swimlane>,
+    /// The boards these columns are on, in their order.
+    #[serde(default)]
+    pub boards: Vec<BoardName>,
     pub shortcuts: Vec<TaskDetailBundleShortcut>,
     pub config: TaskDetailBundleConfig,
 }

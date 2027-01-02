@@ -17,7 +17,8 @@ use kangentic_browser_sessions::registry::MembershipSubscription;
 use kangentic_config::config::app_config;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
-    RepositoryError, SessionRepository, SwimlaneRepository, TaskRepository, WorkflowRepository,
+    BoardRepository, RepositoryError, SessionRepository, SwimlaneRepository, TaskRepository,
+    WorkflowRepository,
 };
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
@@ -36,7 +37,7 @@ use kangentic_ipc_task_lifecycle::app::Failure;
 use kangentic_monitor::{MonitorProjects, ProjectSettings, shortcuts_of};
 use kangentic_pop_out::MessageTarget as _;
 use kangentic_shared_types::{
-    AppConfig, MonitorSnapshot, Number, Project, SessionRecord, Swimlane, Task,
+    AppConfig, BoardName, MonitorSnapshot, Number, Project, SessionRecord, Swimlane, Task,
     TaskDetailBundleShortcut, Workflow, ipc,
 };
 use kangentic_workflows::WorkflowError;
@@ -158,6 +159,17 @@ impl MonitorProjects for AppProjects {
         self.read(project_id, |database| {
             SwimlaneRepository::new(database, &SystemStamps).list_all()
         })
+    }
+
+    fn boards(&self, project_id: &str) -> Result<Vec<BoardName>, BoardError> {
+        let boards = self.read(project_id, |database| {
+            BoardRepository::new(database, &SystemStamps).list()
+        })?;
+        let named = boards.into_iter().map(|board| BoardName {
+            id: board.id,
+            name: board.name,
+        });
+        Ok(named.collect())
     }
 
     fn task(&self, project_id: &str, task_id: &str) -> Result<Option<Task>, BoardError> {

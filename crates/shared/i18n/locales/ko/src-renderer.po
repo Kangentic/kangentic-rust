@@ -92,6 +92,11 @@ msgstr "\"{taskTitle}\" 작업이 {columnName} 열로 돌아왔습니다."
 msgid "\"{taskTitle}\" is back on the board."
 msgstr "\"{taskTitle}\" 작업이 보드로 돌아왔습니다."
 
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {columnName} on {boardName}."
+msgstr "\"{taskTitle}\" 작업이 이제 {boardName}의 {columnName}에 있습니다."
+
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 #: src/renderer/stores/board-store/task-slice.ts
 #, fuzzy
@@ -428,6 +433,11 @@ msgstr "{taskCount, plural, other {작업 #개가 {columnName} 열로 돌아왔�
 #, fuzzy
 msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
 msgstr "{taskCount, plural, other {작업 #개가 보드로 돌아왔습니다.}}"
+
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
+msgstr "{taskCount, plural, other {작업 #개가 이제 {boardName}의 {columnName}에 있습니다.}}"
 
 #: src/renderer/App.tsx
 #, fuzzy

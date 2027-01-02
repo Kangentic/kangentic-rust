@@ -10,6 +10,7 @@ use kangentic_shared_types::{
 use kangentic_ui_common::page::stop;
 use kangentic_ui_kit::drag::{DragItemOptions, MoveStyle, use_drag_item};
 use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
+use kangentic_ui_stores_board::board::moved_to_board_message;
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_stores_board::window::{InProject, ToastVariant};
 use kangentic_ui_stores_board::{Shared, lanes_on_same_board};
@@ -99,6 +100,13 @@ fn move_to(page: &BoardPage, task: &Shared<Task>, swimlane_id: String) {
             let lane = board.swimlanes.iter().find(|lane| lane.id == swimlane_id);
             lane.map(|lane| lane.name.clone())
         };
+        let other_board_message = moved_to_board_message(
+            &task.title,
+            &task.swimlane_id,
+            &swimlane_id,
+            &this.board.get().swimlanes,
+            &this.open_project_boards(),
+        );
         let project_id = this.project_id();
         let input = TaskMoveInput {
             task_id: task.id.clone(),
@@ -112,7 +120,7 @@ fn move_to(page: &BoardPage, task: &Shared<Task>, swimlane_id: String) {
         if this.board.get().pending_move_confirm.is_some() {
             return;
         }
-        let message = match target_name {
+        let message = other_board_message.unwrap_or_else(|| match target_name {
             Some(name) => t!(
                 "\"{movedTaskTitle}\" is now in {targetName}.",
                 movedTaskTitle = task.title.as_str(),
@@ -122,7 +130,7 @@ fn move_to(page: &BoardPage, task: &Shared<Task>, swimlane_id: String) {
                 "\"{movedTaskTitle}\" is now in column.",
                 movedTaskTitle = task.title.as_str()
             ),
-        };
+        });
         let mut toast = NewToast::timed(ToastVariant::Success, t!("Task moved"), message);
         toast.on_open = project_id.map(|project_id| {
             let page = this.clone();
@@ -518,7 +526,8 @@ fn live_menu(
         TaskContextMenu {
             position,
             task: task.clone(),
-            swimlanes: lanes_on_same_board(&page.board.get().swimlanes, &task.swimlane_id),
+            swimlanes: page.board.get().swimlanes.clone(),
+            boards: page.open_project_boards(),
             navigation_item,
             ontoggleautomations,
             session_toggle,

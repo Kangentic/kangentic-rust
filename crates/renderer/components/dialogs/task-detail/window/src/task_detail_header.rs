@@ -17,7 +17,7 @@ use kangentic_shared_domain::sessions::is_live_session_status;
 use kangentic_shared_types::{
     AgentCommand, BoardConfigGetShortcutsResultItem, BrowserCrashKind, GitActionStep,
     GitActionTarget, GitResolveRefResultOkKind, OrUnknown, PRLinkStatus, PRMergeReadiness, PRState,
-    Swimlane, Task, TaskResolvePrResult, TaskUpdateFromBaseInput, TaskUpdateFromBaseResult,
+    Task, TaskResolvePrResult, TaskUpdateFromBaseInput, TaskUpdateFromBaseResult,
     TaskUpdateFromBaseResultFixedBaseBaseKind,
 };
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
@@ -32,8 +32,10 @@ use kangentic_ui_common::issue_links::issue_chip::{IssueChip, IssueChipVariant};
 use kangentic_ui_common::issue_links::issue_links_focus::request_issue_links_focus;
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::marks::activity_mark::{ActivityMark, ActivityMarkName};
-use kangentic_ui_common::marks::swimlane_icons::{ShortcutGlyph, SwimlaneIcon};
+use kangentic_ui_common::marks::swimlane_icons::ShortcutGlyph;
 use kangentic_ui_common::outside::use_outside;
+use kangentic_ui_common::overlays::menu_flyout::use_leave_with_flyout;
+use kangentic_ui_common::overlays::move_to_rows::{MoveRowLook, MoveToRows};
 use kangentic_ui_common::overlays::popover_position::{
     PopoverHorizontal, PopoverMode, PopoverOptions, use_popover_position,
 };
@@ -54,6 +56,7 @@ use kangentic_ui_pop_out::pop_out_window_controls::PopOutWindowControls;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared, Subscription};
+use kangentic_ui_stores_board::MoveTargets;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_window_api::messages::{tasks, transcripts};
 
@@ -146,7 +149,7 @@ pub struct TaskDetailHeaderProps {
     pub ondelete: EventHandler<()>,
     /// Hears the id of the column.
     pub onmoveto: EventHandler<String>,
-    pub move_targets: Vec<Shared<Swimlane>>,
+    pub move_targets: MoveTargets,
     /// Every shortcut that can run. Each is a button and an item of the menu.
     pub shortcuts: Vec<BoardConfigGetShortcutsResultItem>,
     pub onshortcut: EventHandler<BoardConfigGetShortcutsResultItem>,
@@ -977,12 +980,13 @@ fn FlyoutItem(
     };
     let placement = use_popover_position(&trigger, &flyout, open(), options);
     let is_left = placement.horizontal == PopoverHorizontal::Left;
+    // A row of the list can open one of its own, which is drawn outside of this item.
+    use_leave_with_flyout(open(), &trigger, move || open.set(false));
     rsx! {
         div {
             onmounted: move |event| trigger.keep(&event),
             class: "relative",
             onmouseenter: move |_| open.set(true),
-            onmouseleave: move |_| open.set(false),
             button {
                 onclick: move |_| open.toggle(),
                 class: "w-full text-left px-3 py-1.5 [@media(max-height:720px)]:py-1 text-xs text-fg-tertiary hover:bg-surface-hover hover:text-fg transition-colors flex items-center gap-2",
@@ -1299,26 +1303,14 @@ fn TaskDetailKebabItems(
                 label: t!("Move to"),
                 open: shows_moves,
                 list_class: "absolute min-w-[150px] bg-surface-raised border border-edge-input rounded-md shadow-xl z-50 py-1 overlay-popover-in",
-                for swimlane in header.move_targets.clone() {
-                    button {
-                        key: "{swimlane.id}",
-                        onclick: {
-                            let id = swimlane.id.clone();
-                            move |_| {
-                                close_all.call(());
-                                header.onmoveto.call(id.clone());
-                            }
-                        },
-                        class: "w-full text-left px-3 py-1.5 text-xs text-fg-tertiary hover:bg-surface-hover hover:text-fg transition-colors flex items-center gap-2",
-                        span { class: "flex-shrink-0", color: swimlane.color.clone(),
-                            SwimlaneIcon {
-                                swimlane: (*swimlane).clone(),
-                                size: 14.0,
-                                dot_class: "w-2 h-2 rounded-full",
-                            }
-                        }
-                        {swimlane.name.clone()}
-                    }
+                MoveToRows {
+                    targets: header.move_targets.clone(),
+                    look: MoveRowLook::Compact,
+                    onpick: move |id| {
+                        close_all.call(());
+                        header.onmoveto.call(id);
+                    },
+                    row_test_id: "kebab-move-to",
                 }
             }
         }

@@ -1,7 +1,8 @@
 //! The column beside a task's own, for the keys that move it: `adjacent-swimlane.ts`.
 
-use kangentic_shared_types::{OrUnknown, Swimlane, SwimlaneRole};
+use kangentic_shared_types::Swimlane;
 use kangentic_ui_stores::Shared;
+use kangentic_ui_stores_board::board::is_move_destination;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -29,11 +30,7 @@ pub fn adjacent_swimlane<'a>(
     let current = ordered
         .iter()
         .position(|lane| lane.id == current_swimlane_id)?;
-    let takes_a_task = |lane: &&'a Shared<Swimlane>| {
-        lane.role != Some(OrUnknown::Known(SwimlaneRole::Done))
-            && !lane.is_archived
-            && !lane.is_ghost
-    };
+    let takes_a_task = |lane: &&'a Shared<Swimlane>| is_move_destination(lane);
     match direction {
         ColumnStepDirection::Left => ordered[..current].iter().copied().rev().find(takes_a_task),
         ColumnStepDirection::Right => ordered[current + 1..].iter().copied().find(takes_a_task),

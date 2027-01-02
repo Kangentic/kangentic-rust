@@ -92,6 +92,11 @@ msgstr "\"{taskTitle}\" tekrar {columnName} sütununda."
 msgid "\"{taskTitle}\" is back on the board."
 msgstr "\"{taskTitle}\" tekrar panoda."
 
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {columnName} on {boardName}."
+msgstr "\"{taskTitle}\" artık {boardName} panosundaki {columnName} sütununda."
+
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 #: src/renderer/stores/board-store/task-slice.ts
 #, fuzzy
@@ -428,6 +433,11 @@ msgstr "{taskCount, plural, one {# görev tekrar {columnName} sütununda.} other
 #, fuzzy
 msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
 msgstr "{taskCount, plural, one {# görev tekrar panoda.} other {# görev tekrar panoda.}}"
+
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
+msgstr "{taskCount, plural, one {# görev artık {boardName} panosundaki {columnName} sütununda.} other {# görev artık {boardName} panosundaki {columnName} sütununda.}}"
 
 #: src/renderer/App.tsx
 #, fuzzy

@@ -27,6 +27,7 @@ use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
+use kangentic_ui_stores_board::board::moved_to_board_message;
 use kangentic_ui_stores_board::lanes_on_same_board;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::board::board_workflow::translated_workflow_refusal;
@@ -529,6 +530,9 @@ impl TaskActions {
             |lane| lane.name.clone(),
         );
         let (task, actions) = (self.task(), &self.host.actions);
+        let (lanes, boards) = (&self.host.swimlanes, &self.host.boards);
+        let other_board_message =
+            moved_to_board_message(&task.title, &task.swimlane_id, swimlane_id, lanes, boards);
         let moved = if self.given.is_archived {
             if !self.given.owns_os_window {
                 self.close();
@@ -570,11 +574,13 @@ impl TaskActions {
                 return;
             }
         }
-        let message = t!(
-            "\"{taskTitle}\" is now in {columnName}.",
-            taskTitle = task.title.as_str(),
-            columnName = column_name
-        );
+        let message = other_board_message.unwrap_or_else(|| {
+            t!(
+                "\"{taskTitle}\" is now in {columnName}.",
+                taskTitle = task.title.as_str(),
+                columnName = column_name
+            )
+        });
         self.app.window.add_toast(NewToast {
             on_open: opens_task(&self.app, self.project_id(), &task.id),
             ..NewToast::timed(ToastVariant::Success, t!("Task moved"), message)

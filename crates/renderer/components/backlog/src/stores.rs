@@ -25,18 +25,22 @@ use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use crate::messages::ResolvePr;
 use kangentic_ui_common::asking::{ask, go_on};
 
+/// `openTaskFromNotification`, with the project and the task.
+pub type OpenTask = Rc<dyn Fn(&str, &str)>;
+
 #[derive(Clone)]
 pub struct BacklogStores {
     pub backlog: Backlog,
     pub board: Board,
     pub configs: Configs,
     pub pr_sign_ins: PrSignIns,
-    /// For the folder of the open project.
+    /// For the folder and the boards of the open project.
     pub projects: Store<ProjectsState>,
     /// For the dialogs that fill the window.
     pub sessions: Store<SessionState>,
     pub toasts: Toasts,
     pub failures: Rc<RendererFailures>,
+    pub open_task: OpenTask,
 }
 
 pub fn use_backlog_stores() -> BacklogStores {

@@ -167,7 +167,9 @@ If a project's folder is moved or renamed while Kangentic is closed, opening it 
 
 A project can have several boards, each with its own columns, column settings and automations. The backlog, labels, priorities, Board Profiles and workflows belong to the project, so every board shares them. A board's columns and tasks are drawn alone: Done and its count, the terminal tabs under the board, the label filter and **Edit columns** are of the board on the screen.
 
-A project opens on the board you last had open, and the title bar names it after the project. Opening a task of another board, from a notification or a search, shows that board. A task moves within its own board, and Done keeps it there.
+A project opens on the board you last had open, and the title bar names it after the project. Opening a task of another board, from a notification or a search, shows that board.
+
+**Move to** in a card's menu, in its window and in the Agent Monitor lists the columns of the card's board, and then the project's other boards with theirs. The task keeps its number, worktree and conversation, and the column it lands in decides what runs. A toast names the column and the board. Dragging and the keys that move a task stay on the board, and a finished task goes back to a column of its own board.
 
 ### Idle Badges
 

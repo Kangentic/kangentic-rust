@@ -12,7 +12,7 @@ use indexmap::IndexMap;
 use kangentic_core_link::Request;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    OrUnknown, Session, Swimlane, SwimlaneRole, TaskUpdateInput, WorkflowSummary,
+    BoardName, OrUnknown, Session, Swimlane, SwimlaneRole, TaskUpdateInput, WorkflowSummary,
 };
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
@@ -132,6 +132,12 @@ impl BoardPage {
     #[must_use]
     pub fn project_id(&self) -> Option<String> {
         self.projects.get().current_id().map(str::to_owned)
+    }
+
+    /// The boards of the open project.
+    #[must_use]
+    pub fn open_project_boards(&self) -> Vec<BoardName> {
+        self.projects.get().open_project_boards()
     }
 
     /// `useSessionStore.getState().setDetailTaskId`

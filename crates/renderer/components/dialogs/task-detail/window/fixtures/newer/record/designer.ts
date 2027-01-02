@@ -1,6 +1,6 @@
 // A window while the Designer of its task works, asks or waits.
 import type { Step } from '../../../../../../../hooks/fixtures/record/page';
-import { header, openViews } from '../../record/header';
+import { header, moves, openViews } from '../../record/header';
 import { designerScenes, showSession, shows } from '../../record/hooks';
 import { task } from '../../record/small';
 
@@ -23,6 +23,7 @@ const notRunning = ['queued', 'suspended'].map((status): Step[] => [['sessions',
 
 export default {
   'open-artifacts': { call: play, inputs: openViews },
+  'moves-to-a-column': { call: header, inputs: moves },
   'pause-mark': { call: play, inputs: ['task-1', 'task-asks', 'task-waits', 'task-none'].map(pause) },
   'session-state': { call: showSession, inputs: [...designerScenes, ...alone, ...notRunning].map((played): [Step[]] => [played]) },
 };

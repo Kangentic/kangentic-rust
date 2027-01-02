@@ -6,7 +6,8 @@ use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    Number, Swimlane, SwimlaneRole, Task, TaskMoveInput, WorkflowSummary, WorkflowViewTask,
+    BoardName, Number, Swimlane, SwimlaneRole, Task, TaskMoveInput, WorkflowSummary,
+    WorkflowViewTask,
 };
 use kangentic_ui_board::board_page::{BoardPage, IPC_ERROR_TEXTS, lane_role};
 use kangentic_ui_board::card::task_card_view::use_task_card_view_model;
@@ -17,10 +18,12 @@ use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_error_w
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::EXTERNAL_LINK;
+use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
+use kangentic_ui_stores_board::board::moved_to_board_message;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{InProject, ToastVariant};
-use kangentic_ui_stores_board::{Rows, Shared, lanes_on_same_board};
+use kangentic_ui_stores_board::{Rows, Shared};
 use kangentic_ui_utils_board::board::board_workflow::{
     BoardWorkflow, MoveTarget, board_move_refusal, board_workflow_of, send_away_refusal,
 };
@@ -50,6 +53,7 @@ pub struct TaskToDelete {
 struct Elsewhere {
     task: Shared<Task>,
     swimlanes: Rows<Swimlane>,
+    boards: Vec<BoardName>,
 }
 
 /// What the menu acts on.
@@ -59,6 +63,7 @@ struct MenuTask {
     task: Shared<Task>,
     project_id: String,
     swimlanes: Rows<Swimlane>,
+    boards: Vec<BoardName>,
 }
 
 impl MenuTask {
@@ -75,12 +80,14 @@ impl MenuTask {
         ToastCallback::new(move || page.open_task(&project_id, &task_id))
     }
 
-    fn report_moved(&self, target_name: &str) {
-        let message = t!(
-            "\"{taskTitle}\" is now in {targetName}.",
-            taskTitle = self.task.title.as_str(),
-            targetName = target_name
-        );
+    fn report_moved(&self, target_name: &str, other_board_message: Option<String>) {
+        let message = other_board_message.unwrap_or_else(|| {
+            t!(
+                "\"{taskTitle}\" is now in {targetName}.",
+                taskTitle = self.task.title.as_str(),
+                targetName = target_name
+            )
+        });
         let mut toast = NewToast::timed(ToastVariant::Success, t!("Task moved"), message);
         toast.on_open = Some(self.open_from_toast());
         self.page.toasts.add_toast(toast);
@@ -90,6 +97,13 @@ impl MenuTask {
         let target_name = self.lane(&target_swimlane_id).map_or_else(
             || t!("column", context: "stand-in for a column name"),
             |lane| lane.name.clone(),
+        );
+        let other_board_message = moved_to_board_message(
+            &self.task.title,
+            &self.task.swimlane_id,
+            &target_swimlane_id,
+            &self.swimlanes,
+            &self.boards,
         );
         let input = TaskMoveInput {
             task_id: self.task.id.clone(),
@@ -102,7 +116,7 @@ impl MenuTask {
                 let project = InProject::from(this.page.project_id());
                 let moved = this.page.board.move_task(input, false, project).await;
                 if moved && this.page.board.get().pending_move_confirm.is_none() {
-                    this.report_moved(&target_name);
+                    this.report_moved(&target_name, other_board_message);
                 }
                 return;
             }
@@ -111,7 +125,7 @@ impl MenuTask {
                 project_id: Some(this.project_id.clone()),
             });
             match moved.await {
-                Ok(()) => this.report_moved(&target_name),
+                Ok(()) => this.report_moved(&target_name, other_board_message),
                 Err(error) => {
                     let message = t!(
                         "\"{taskTitle}\": {reason}",
@@ -202,6 +216,7 @@ pub fn WorkflowCardMenu(
     let board = use_store(page.board.store(), |state| {
         (state.tasks.clone(), state.swimlanes.clone())
     });
+    let open_project_boards = use_store(page.projects.store(), ProjectsState::open_project_boards);
     let entries = use_store(page.workflows.store(), |state| state.entries.clone());
     // The model of the task as the canvas has it: only its session counts here.
     let view = use_task_card_view_model(&task);
@@ -225,6 +240,7 @@ pub fn WorkflowCardMenu(
                     elsewhere.set(Some(Elsewhere {
                         task: Shared::new(bundle.task),
                         swimlanes: Shared::new(swimlanes),
+                        boards: bundle.boards,
                     }));
                 }
             }));
@@ -233,11 +249,11 @@ pub fn WorkflowCardMenu(
     let shown = if on_this_board {
         let (tasks, swimlanes) = board;
         let live = tasks.iter().find(|live| live.id == task_id).cloned();
-        Some((live.unwrap_or(task), swimlanes))
+        Some((live.unwrap_or(task), swimlanes, open_project_boards))
     } else {
-        elsewhere().map(|elsewhere| (elsewhere.task, elsewhere.swimlanes))
+        elsewhere().map(|elsewhere| (elsewhere.task, elsewhere.swimlanes, elsewhere.boards))
     };
-    let Some((task, swimlanes)) = shown else {
+    let Some((task, swimlanes, boards)) = shown else {
         return VNode::empty();
     };
 
@@ -257,6 +273,7 @@ pub fn WorkflowCardMenu(
         task: task.clone(),
         project_id: project_id.clone(),
         swimlanes: swimlanes.clone(),
+        boards: boards.clone(),
     };
     let from_role = menu
         .lane(&task.swimlane_id)
@@ -295,7 +312,8 @@ pub fn WorkflowCardMenu(
             test_id: "workflow-card-menu",
             position,
             task: task.clone(),
-            swimlanes: lanes_on_same_board(&swimlanes, &task.swimlane_id),
+            swimlanes,
+            boards,
             navigation_item,
             session_toggle,
             ontoggleautomations,

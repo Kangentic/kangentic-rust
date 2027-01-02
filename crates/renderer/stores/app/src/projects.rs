@@ -12,7 +12,7 @@ use kangentic_shared_types::ipc::{
     PROJECT_BEING_DELETED_PREFIX, PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX,
 };
 use kangentic_shared_types::{
-    BoardsByProject, PausedTasksByProject, Project, ProjectBoardSummary, ProjectBoards,
+    BoardName, BoardsByProject, PausedTasksByProject, Project, ProjectBoardSummary, ProjectBoards,
     ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult, ProjectFolderLeft,
     ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
     ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
@@ -25,6 +25,7 @@ use crate::handle::{handle, state};
 use crate::session_lifecycle_hooks::SessionLifecycleHooks;
 use crate::window::{Answer, Toast, ToastVariant, Window};
 use crate::{ById, Rows, Running, Shared, rows};
+use kangentic_ui_stores_board::board::move_boards_of;
 
 /// What the projects need besides [`Window`].
 pub trait ProjectWindow: Window {
@@ -195,6 +196,12 @@ impl ProjectsState {
     pub fn boards_of(&self, project_id: &str) -> Option<&[ProjectBoardSummary]> {
         let boards = self.boards_by_project.get(project_id)?;
         Some(&boards.boards)
+    }
+
+    /// The names of the open project's boards, for a list of where a card can go.
+    #[must_use]
+    pub fn open_project_boards(&self) -> Vec<BoardName> {
+        move_boards_of(self.current_id().and_then(|id| self.boards_of(id)))
     }
 }
 

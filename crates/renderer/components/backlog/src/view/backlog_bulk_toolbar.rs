@@ -1,10 +1,9 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_types::Swimlane;
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{SQUARE_ARROW_RIGHT, TRASH_2};
-use kangentic_ui_stores_board::Rows;
+use kangentic_ui_stores_board::MoveTargets;
 
 use crate::view::promote_popover::PromotePopover;
 
@@ -12,7 +11,7 @@ use crate::view::promote_popover::PromotePopover;
 #[component]
 pub fn BacklogBulkToolbar(
     selected_count: usize,
-    swimlanes: Rows<Swimlane>,
+    targets: MoveTargets,
     onmovetoboard: EventHandler<String>,
     ondelete: EventHandler<()>,
 ) -> Element {
@@ -47,7 +46,7 @@ pub fn BacklogBulkToolbar(
             if show_column_picker() {
                 PromotePopover {
                     trigger,
-                    swimlanes,
+                    targets,
                     onselect: move |swimlane_id| {
                         show_column_picker.set(false);
                         onmovetoboard.call(swimlane_id);

@@ -2,13 +2,14 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_types::{Swimlane, SwimlaneRole, Task};
+use kangentic_shared_types::{Swimlane, Task};
 use kangentic_ui_common::page::{self, use_element_ref, use_escape, use_outside_press};
 use kangentic_ui_kit::icon::{COPY, FOLDER_OPEN, GIT_COMPARE, MESSAGE_SQUARE, ROTATE_CCW, TRASH_2};
 use kangentic_ui_kit::{Icon, IconData};
+use kangentic_ui_stores_board::board::is_move_destination;
 use kangentic_ui_stores_board::{Rows, Shared};
 
-use crate::board_page::{lane_role, use_board_page};
+use crate::board_page::use_board_page;
 use crate::task_menus::task_context_menu::{
     COPY_ID_CLASS, DELETE_ROW_CLASS, MENU_ROW_CLASS, copy_task_id,
 };
@@ -47,9 +48,7 @@ pub fn ArchivedTaskContextMenu(
     use_escape(true, move |_| onclose.call(()));
     let restore_targets: Vec<&Shared<Swimlane>> = swimlanes
         .iter()
-        .filter(|lane| {
-            lane_role(lane) != Some(SwimlaneRole::Done) && !lane.is_archived && !lane.is_ghost
-        })
+        .filter(|lane| is_move_destination(lane))
         .collect();
     let (width, height) = page::window_size();
     let left = position.x.min(width - 200.0);

@@ -49,3 +49,8 @@ fn what_the_panels_do() {
 fn how_the_task_and_the_window_move() {
     check_drawn("window-moves", WHOLE);
 }
+
+#[test]
+fn where_a_finished_task_can_go() {
+    check_drawn("newer/moves-of-a-finished-task", WHOLE);
+}

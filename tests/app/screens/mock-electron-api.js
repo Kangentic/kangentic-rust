@@ -10163,6 +10163,7 @@
           projectPath: project.path,
           defaultAgent: project.default_agent || null,
           swimlanes: swimlanes.slice(),
+          boards: mockBoardsOf(projectId).map(function (board) { return { id: board.id, name: board.name }; }),
           // Matches boardConfig.getShortcuts() above, so the monitor-hosted
           // detail and the board-hosted one agree on custom shortcuts.
           shortcuts: [],

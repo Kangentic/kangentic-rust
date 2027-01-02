@@ -378,6 +378,11 @@ msgstr "이동"
 msgid "Move to"
 msgstr "이동"
 
+#: src/renderer/components/board/MoveToRows.tsx
+#, fuzzy
+msgid "Move to board"
+msgstr "보드로 이동"
+
 #: src/renderer/components/board/BoardDialogs.tsx
 #, fuzzy
 msgid "Move to Done?"

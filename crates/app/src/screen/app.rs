@@ -73,6 +73,7 @@ use kangentic_ui_hooks::terminal::use_terminal_resize::TerminalPanelPage;
 use kangentic_ui_hooks::use_device_pixel_ratio::DevicePixelRatio;
 use kangentic_ui_hooks::use_leftover_recheck::LeftoverRecheckPage;
 use kangentic_ui_hooks::use_link_opener;
+use kangentic_ui_hooks::window::HooksWindow as _;
 use kangentic_ui_kit::drag::provide_drag_help;
 use kangentic_ui_kit::link::{Core, CoreLink, use_core_provider};
 use kangentic_ui_knowledge_graph::app::{
@@ -1018,6 +1019,10 @@ fn provide_screens(app: &App) {
         sessions: app.stores.replica.store().clone(),
         toasts: app.stores.toasts.clone(),
         failures: Rc::clone(&app.failures),
+        open_task: {
+            let around = app.around.clone();
+            Rc::new(move |project_id, task_id| around.open_task(project_id, task_id))
+        },
     });
     use_context_provider(|| LinearScreens {
         setup_dialog: LinearSetupDialog,

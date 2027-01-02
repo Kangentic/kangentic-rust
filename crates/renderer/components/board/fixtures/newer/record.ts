@@ -2,7 +2,7 @@
 import type { Session, SessionUsage } from '../../../../../../src/shared/types';
 import { draw } from '../record/draw';
 import type { Scenario } from '../record/draw';
-import { AGENTS, NOW, base, reasons, running, session, task } from '../record/scenarios';
+import { AGENTS, NOW, base, reasons, running, session, task, taskMenus, taskMenusOfBoards } from '../record/scenarios';
 
 /** The card of a task whose shell is slow to run the agent's command, which 0.74.0 does not know. */
 const card = (changes: object, more: object = {}, agent = 'claude'): Scenario => {
@@ -22,6 +22,10 @@ const slowStarts = [
   card({ startSlow: true, status: 'suspended' }), card({ startSlow: true, status: 'exited', exitCode: 1 }), card({ startSlow: true, status: 'queued' }),
 ];
 
+const drawing = (scenarios: Scenario[]) => ({ call: draw, inputs: scenarios.map((scenario) => [scenario]), now: new Date(NOW).toISOString() });
+
 export default {
-  'draw-slow-starts': { call: draw, inputs: slowStarts.map((scenario) => [scenario]), now: new Date(NOW).toISOString() },
+  'draw-slow-starts': drawing(slowStarts),
+  'draw-task-menus': drawing(taskMenus),
+  'draw-task-menus-of-boards': drawing(taskMenusOfBoards),
 };

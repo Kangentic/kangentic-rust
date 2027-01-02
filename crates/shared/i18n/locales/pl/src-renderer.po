@@ -92,6 +92,11 @@ msgstr "„{taskTitle}” jest ponownie w kolumnie {columnName}."
 msgid "\"{taskTitle}\" is back on the board."
 msgstr "„{taskTitle}” jest ponownie na tablicy."
 
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {columnName} on {boardName}."
+msgstr "„{taskTitle}” jest teraz w kolumnie {columnName} na tablicy {boardName}."
+
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 #: src/renderer/stores/board-store/task-slice.ts
 #, fuzzy
@@ -428,6 +433,11 @@ msgstr "{taskCount, plural, one {# zadanie jest ponownie w kolumnie {columnName}
 #, fuzzy
 msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
 msgstr "{taskCount, plural, one {# zadanie jest ponownie na tablicy.} few {# zadania są ponownie na tablicy.} many {# zadań jest ponownie na tablicy.} other {# zadania jest ponownie na tablicy.}}"
+
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
+msgstr "{taskCount, plural, one {# zadanie jest teraz w kolumnie {columnName} na tablicy {boardName}.} few {# zadania są teraz w kolumnie {columnName} na tablicy {boardName}.} many {# zadań jest teraz w kolumnie {columnName} na tablicy {boardName}.} other {# zadania jest teraz w kolumnie {columnName} na tablicy {boardName}.}}"
 
 #: src/renderer/App.tsx
 #, fuzzy

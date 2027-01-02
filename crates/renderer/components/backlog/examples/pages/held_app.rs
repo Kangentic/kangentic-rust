@@ -371,5 +371,6 @@ pub fn held_stores(core: Core, heard: HeldCore) -> BacklogStores {
         toasts,
         board,
         failures,
+        open_task: Rc::new(|_, _| {}),
     }
 }

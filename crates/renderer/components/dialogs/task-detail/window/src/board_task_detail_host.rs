@@ -11,6 +11,7 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_hooks::projects::use_cross_project_page::use_app_page_showing;
 use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::window::InProject;
 use kangentic_ui_stores::{Running, Shared};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_shown};
@@ -110,6 +111,7 @@ pub fn BoardTaskDetailHost(children: Element) -> Element {
             ),
             None => Default::default(),
         });
+    let boards = use_store(&app.projects, ProjectsState::open_project_boards);
     let (swimlanes, shortcuts, board_manager_open) = use_shown(&BOARD, (), |board, ()| {
         (
             board.swimlanes.clone(),
@@ -147,6 +149,7 @@ pub fn BoardTaskDetailHost(children: Element) -> Element {
         project_path,
         default_agent,
         swimlanes,
+        boards,
         shortcuts,
         config,
         shortcuts_suppressed: board_manager_open

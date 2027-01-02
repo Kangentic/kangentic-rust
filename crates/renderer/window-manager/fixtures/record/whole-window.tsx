@@ -42,7 +42,7 @@ interface Shows {
   parked?: boolean;
   /** The window is an OS window of its own. */
   ownsOsWindow?: boolean;
-  host?: Partial<Pick<TaskDetailHostValue, 'projectId' | 'swimlanes' | 'shortcutsSuppressed' | 'shortcuts'>> & { browserEnabled?: boolean };
+  host?: Partial<Pick<TaskDetailHostValue, 'projectId' | 'swimlanes' | 'shortcutsSuppressed' | 'shortcuts'>> & { browserEnabled?: boolean; boards?: object[] };
 }
 
 /** What a scene made, for the window that is drawn in it. */
@@ -304,9 +304,10 @@ const moves: Step[][] = [
   [show({ task: { ...inWorktree('next'), session_id: 'live' } }), click('Actions'), click('"Send to Backlog'), click('"Cancel')],
   [show({ task: { ...inWorktree('later'), session_id: 'live' } }), click('Actions'), click('"Send to Backlog'), click('send-to-backlog-dialog-confirm'), ['answer', SEND]],
   [running, show(), click('Actions'), click('"Delete'), click('"Cancel')], [show(), click('Actions'), click('"Delete'), ['click', '"Delete', { at: 1 }], ['answer', DELETE], ['toasts']],
-  // Where a finished task can go.
-  [show({ task: archived }), click('Actions'), click('"Move to')],
 ];
+/** Where a finished task can go, in a project of one board and of two. The rows are drawn in another way since 0.74.0, so `../newer` records these. */
+const onTwoBoards = [...LANES.map((lane) => ({ ...lane, board_id: 'home' })), { ...LANES[0], id: 'bugs-todo', board_id: 'bugs' }] as typeof LANES;
+const finished: Step[][] = [{}, { swimlanes: onTwoBoards, boards: [{ id: 'home', name: null }, { id: 'bugs', name: 'Bugfix' }] }].map((host) => [show({ task: archived, host }), click('Actions'), click('"Move to')]);
 
 /** The first Changes panel of a run waits for its code, which the port has in its page. So one is drawn before the scenes. */
 let warmed: Promise<unknown> | undefined;
@@ -320,6 +321,7 @@ const scenes = (inputs: Step[][]) => ({ call: warm, inputs: inputs.map((steps): 
 const hasOpenView = (steps: Step[]) => steps.some(([name, value, held]) => (name === 'hits' && value === 'O' && held === 'Ctrl Shift') || (name === 'opens' && value === 'artifacts') || name === 'asks for artifacts')
   && !steps.some(([name, value]) => name === 'show' && (value as Shows).host?.projectId === '');
 const closed = (inputs: Step[][]) => scenes(inputs.filter((steps) => !hasOpenView(steps)));
+export const finishedRecordings = { 'moves-of-a-finished-task': scenes(finished) };
 export const openViewRecordings = { 'open-artifacts': scenes([...faces, ...forms, ...leaving, ...panels, ...moves].filter(hasOpenView)) };
 export const wholeWindowRecordings = {
   'window-faces': closed(faces), 'window-forms': closed(forms), 'window-leaving': closed(leaving), 'window-panels': closed(panels), 'window-moves': closed(moves),

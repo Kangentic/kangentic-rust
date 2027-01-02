@@ -80,6 +80,10 @@ impl MonitorProjects for RecordedProjects {
         Ok(typed(&self.projects[project_id]["columns"]).unwrap_or_default())
     }
 
+    fn boards(&self, project_id: &str) -> Result<Vec<BoardName>, BoardError> {
+        Ok(typed(&self.projects[project_id]["boards"]).unwrap_or_default())
+    }
+
     fn task(&self, project_id: &str, task_id: &str) -> Result<Option<Task>, BoardError> {
         self.row(project_id, "tasks", task_id)
     }
@@ -323,7 +327,12 @@ impl ProjectSettings for RecordedSettings {
 
 #[test]
 fn bundles_what_a_tasks_details_need() {
-    for case in load(env!("CARGO_MANIFEST_DIR"), "task-detail-bundle") {
+    let recorded = ["task-detail-bundle", "newer/task-detail-bundle-on-boards"];
+    let recorded = recorded.map(|name| (name, load(env!("CARGO_MANIFEST_DIR"), name)));
+    for (name, case) in recorded
+        .iter()
+        .flat_map(|(name, cases)| cases.iter().map(move |case| (*name, case)))
+    {
         let projects = RecordedProjects::of(case.raw_argument(0).unwrap());
         let (project_id, task_id) = (case.argument::<String>(2), case.argument::<String>(3));
         let path = &projects.projects[&project_id]["row"]["path"];
@@ -336,7 +345,14 @@ fn bundles_what_a_tasks_details_need() {
             // The original passes on whatever the database said.
             assert!(bundle.is_err());
         } else {
-            case.assert_returns(&bundle.unwrap());
+            let mut bundle = json!(bundle.unwrap());
+            // 0.74.0 names no boards.
+            if let Some(bundle) = bundle.as_object_mut()
+                && !name.starts_with("newer/")
+            {
+                assert_eq!(bundle.shift_remove("boards"), Some(json!([])));
+            }
+            case.assert_returns(&bundle);
         }
     }
 }

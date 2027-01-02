@@ -92,6 +92,11 @@ msgstr "\"{taskTitle}\" voltou para {columnName}."
 msgid "\"{taskTitle}\" is back on the board."
 msgstr "\"{taskTitle}\" voltou para o quadro."
 
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {columnName} on {boardName}."
+msgstr "\"{taskTitle}\" agora está em {columnName} no {boardName}."
+
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 #: src/renderer/stores/board-store/task-slice.ts
 #, fuzzy
@@ -428,6 +433,11 @@ msgstr "{taskCount, plural, one {# tarefa voltou para {columnName}.} many {# de 
 #, fuzzy
 msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
 msgstr "{taskCount, plural, one {# tarefa voltou para o quadro.} many {# de tarefas voltaram para o quadro.} other {# tarefas voltaram para o quadro.}}"
+
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
+msgstr "{taskCount, plural, one {# tarefa agora está em {columnName} no {boardName}.} many {# de tarefas agora estão em {columnName} no {boardName}.} other {# tarefas agora estão em {columnName} no {boardName}.}}"
 
 #: src/renderer/App.tsx
 #, fuzzy

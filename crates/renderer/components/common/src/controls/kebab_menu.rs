@@ -10,6 +10,7 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
 use crate::Tooltip;
+use crate::overlays::menu_flyout::use_press_outside_menu;
 use crate::overlays::overlay_popover::OverlayPopover;
 use crate::overlays::popover_position::{PopoverOptions, use_popover_position};
 use crate::overlays::portal::Draw;
@@ -77,7 +78,7 @@ pub fn KebabMenu(
     let popover = use_element_ref();
     use_popover_position(&container, &popover, open(), PopoverOptions::FIXED);
     use_keep_in_window(&popover, open());
-    page::use_outside_press(open(), [&container, &popover], move || open.set(false));
+    use_press_outside_menu(open(), [&container, &popover], move || open.set(false));
     page::use_escape(open(), move |event| {
         event.prevent_default();
         event.stop_immediate_propagation();

@@ -1,16 +1,21 @@
 //! The menu of a right click on a task's card.
 
+use std::collections::HashMap;
+
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_types::{Number, Swimlane, Task};
+use kangentic_shared_types::{BoardName, Number, Swimlane, SwimlaneRole, Task};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::page::{self, use_element_ref, use_escape, use_outside_press};
+use kangentic_ui_common::overlays::menu_flyout::use_press_outside_menu;
+use kangentic_ui_common::overlays::move_to_rows::{MOVE_HEADER_CLASS, MoveToRows};
+use kangentic_ui_common::page::{self, use_element_ref, use_escape};
 use kangentic_ui_kit::icon::{
     ARCHIVE, BAN, CIRCLE_PAUSE, CIRCLE_PLAY, COLUMNS_3_COG, COPY, GIT_COMPARE, INBOX, PENCIL,
     TRASH_2, WORKFLOW,
 };
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores::toasts::NewToast;
+use kangentic_ui_stores_board::board::{board_id_of_lane, move_targets_of};
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Rows, Shared};
@@ -20,7 +25,7 @@ use kangentic_ui_utils_text::tasks::session_toggle::{
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
-use crate::board_page::{BoardPage, use_board_page};
+use crate::board_page::{BoardPage, lane_role, use_board_page};
 use kangentic_ui_common::overlays::context_menu_placement::{
     MenuPlacement, MenuSize, Pointer, place_context_menu,
 };
@@ -107,7 +112,10 @@ fn RowIcon(icon: IconData) -> Element {
 pub fn TaskContextMenu(
     position: Pointer,
     task: Shared<Task>,
+    /// Every column of the task's project, on whatever board.
     swimlanes: Rows<Swimlane>,
+    /// The boards of that project.
+    boards: Vec<BoardName>,
     onedit: EventHandler<()>,
     onshowchanges: EventHandler<()>,
     /// Hears the id of the column.
@@ -129,7 +137,7 @@ pub fn TaskContextMenu(
 ) -> Element {
     let page = use_board_page();
     let menu = use_element_ref();
-    use_outside_press(true, [&menu], move || onclose.call(()));
+    use_press_outside_menu(true, [&menu], move || onclose.call(()));
     use_escape(true, move |_| onclose.call(()));
     let mut placement = use_signal(|| MenuPlacement {
         left: position.x,
@@ -155,29 +163,19 @@ pub fn TaskContextMenu(
             MenuSize { width, height },
         ));
     });
-    let move_targets = swimlanes
-        .iter()
-        .filter(|lane| lane.id != task.swimlane_id && !lane.is_archived && !lane.is_ghost);
-    let move_rows: Vec<Element> = move_targets
-        .map(|lane| {
-            let lane_id = lane.id.clone();
-            let refusal = move_refusal.and_then(|refusal| refusal.call(lane.id.clone()));
-            rsx! {
-                RefusableRow {
-                    key: "{lane.id}",
-                    refusal,
-                    onclick: move |()| {
-                        onmoveto.call(lane_id.clone());
-                        onclose.call(());
-                    },
-                    test_id: "context-move-to",
-                    div {
-                        class: "w-2 h-2 rounded-full flex-shrink-0",
-                        background_color: lane.color.clone(),
-                    }
-                    {lane.name.clone()}
-                }
-            }
+    let own_board = board_id_of_lane(&swimlanes, &task.swimlane_id);
+    let targets = move_targets_of(&swimlanes, &boards, own_board, |lane| {
+        // Archive is the row for the Done of the task's own board.
+        let is_other_done = lane_role(lane) == Some(SwimlaneRole::Done)
+            && own_board.is_some_and(|own_board| lane.board_id != own_board);
+        lane.id != task.swimlane_id && !lane.is_ghost && (!lane.is_archived || is_other_done)
+    });
+    let refusals: HashMap<String, String> = move_refusal
+        .into_iter()
+        .flat_map(|refusal| {
+            let refused =
+                |lane: &Shared<Swimlane>| Some((lane.id.clone(), refusal.call(lane.id.clone())?));
+            targets.lanes().filter_map(refused).collect::<Vec<_>>()
         })
         .collect();
     let display_id = task.display_id;
@@ -290,12 +288,20 @@ pub fn TaskContextMenu(
                     {t!("New workflow")}
                 }
             }
-            if !move_rows.is_empty() {
+            if !targets.is_empty() {
                 div { class: "border-t border-edge my-1" }
-                div { class: "px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-faint",
-                    {t!("Move to")}
+                if !targets.own.is_empty() {
+                    div { class: MOVE_HEADER_CLASS, {t!("Move to")} }
                 }
-                {move_rows.into_iter()}
+                MoveToRows {
+                    targets,
+                    refusals,
+                    onpick: move |lane_id| {
+                        onmoveto.call(lane_id);
+                        onclose.call(());
+                    },
+                    row_test_id: "context-move-to",
+                }
             }
             div { class: "border-t border-edge my-1" }
             RefusableRow {
