@@ -98,6 +98,10 @@ const LOADS: (() => Promise<unknown>)[] = [
   () => import('../../../../../src/artifact-viewer/viewer.ts?91'),
   () => import('../../../../../src/artifact-viewer/viewer.ts?92'),
   () => import('../../../../../src/artifact-viewer/viewer.ts?93'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?94'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?95'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?96'),
+  () => import('../../../../../src/artifact-viewer/viewer.ts?97'),
 ];
 
 const QUERY = `?a=${TOKEN}&keep=1&theme=light&background=%23102030&dot=nocolor`;
@@ -314,6 +318,24 @@ const designer: Scenario[] = [
   { query: `${QUERY}&accent=%23abcdef`, steps: [page, call('setTheme', 'light', { accent: 'white' }), page, call('setTheme', 'light', { accent: 'no color' }), call('setTheme', 'dark', { dot: '#222' }), page] },
 ];
 
+/** What a place does when the next version comes early. At the end of the list, so that all others keep their numbers. */
+const early: Scenario[] = [
+  // A Fit pressed while the version before is still on screen: on a board that one has, and on one it does not have.
+  { query: QUERY, steps: [
+    ...drawn(OPEN, [500, 600, 700]), show({ version: 2, kind: 'canvas' }), answer('/v2/canvas.json', 200, SETTLED), answer('/d/', 404), ...click(FIT, 700, 80, 1, 3), advance(300), view, show({ version: 3, kind: 'canvas' }), answer('/v3/canvas.json', 200, OPEN), answer('/d/', 404), view, page, advance(2000), view, page,
+    ...next(4, TALL, [400], 3), show({ version: 5, kind: 'canvas' }), answer('/v5/canvas.json', 200, THREE), answer('/d/', 404), page, ...[0, 1, 2, 3].flatMap((nth) => [...click(FIT, 700, 80, 1, nth), view]), advance(2000), view, page,
+  ] },
+  // A canvas that opens at a kept place, and gets its next version before it has drawn one board.
+  { query: QUERY, steps: [
+    pump, { do: 'resize', width: 1000, height: 700 }, show({ version: 1, kind: 'canvas', view: { x: 20, y: -900, zoom: 1 } }), answer('/v1/canvas.json', 200, OPEN), answer('/d/', 404), view, show({ version: 2, kind: 'canvas' }), answer('/v2/canvas.json', 200, SETTLED), answer('/d/', 404), view, page,
+    load(0), load(1), load(2), load(3), load(4), load(5), ...[0, 1, 2, 3, 4, 5].flatMap((from) => [height(from, 900), painted(from)]), advance(2000), view, page,
+  ] },
+  // A version with none of the boards before it, and one that has them again.
+  { query: QUERY, steps: [...drawn(OPEN, [500, 600, 700]), call('setView', { x: 20, y: -1400, zoom: 1 }), ...next(2, canvasFile(board('z.html', 300)), [200], 3), view, ...next(3, OPEN, [900, 900, 900], 1), view, page] },
+  // A picture of a canvas, where a press on Fit does nothing.
+  { query: `${QUERY}&v=1&still=1`, steps: [{ do: 'resize', width: 600, height: 400 }, answer('canvas.json', 200, TWO), load(0), load(1), height(0, 300), height(1, 400), ...click(FIT, 300, 80), view, page, advance(800), page] },
+];
+
 /** Steps picked at random, the same ones on every run. */
 function mixed(seed: number): Scenario {
   let state = seed * 7919 + 1;
@@ -368,7 +390,7 @@ function mixed(seed: number): Scenario {
   return { query: QUERY, steps: [...steps.slice(0, 70), page, ...steps.slice(70), page] };
 }
 
-const scenarios = [...written, ...later, ...Array.from({ length: LOADS.length - written.length - later.length - designer.length }, (_, seed) => mixed(seed)), ...designer];
+const scenarios = [...written, ...later, ...Array.from({ length: LOADS.length - written.length - later.length - designer.length - early.length }, (_, seed) => mixed(seed)), ...designer, ...early];
 
 export const viewerRecordings = {
   viewer: {

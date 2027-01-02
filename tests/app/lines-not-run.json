@@ -6622,10 +6622,31 @@
     "reason": "Only a core with agents has it. the_tools_read_and_run_what_the_app_has_of_its_tasks in crates/port-tools/running-agent asks for a report with kangentic_get_task_report."
   },
   {
+    "file": "crates/main/core/src/pty/command_terminals.rs",
+    "function": "slot_browsers",
+    "kind": "container",
+    "most": 15,
+    "reason": "Only a core that runs agents makes the browsers of Command Terminals, and that one runs in the container. It hands over the core's own parts and decides nothing."
+  },
+  {
+    "file": "crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_browser.rs",
+    "function": "SlotBrowsers::forget_agent_control",
+    "kind": "container",
+    "most": 4,
+    "reason": "It hands the slot to PasskeyGuard, whose part has its tests in crates/main/browser/sessions/tests/sessions/passkeys.rs. That the end of a terminal asks for it is in src/tests/terminals.rs of this crate. The real one is made only by a core that runs agents, as in a_command_terminal_gets_a_saved_prompt_until_it_is_closed of crates/port-tools/running-agent, which closes one."
+  },
+  {
+    "file": "crates/renderer/artifact-page/src/viewer/input.rs",
+    "function": "Viewer::on_pointer_up",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "The arm for a drag of the view that began on a board with Select on. The original has it too. With Select on, a press on a board that is not live starts a box, and a press on a live one's own page starts no drag."
+  },
+  {
     "file": "crates/main/core/src/agent/no_task_agents.rs",
     "function": "GuideForTools::save",
     "kind": "cannot-happen",
-    "most": 4,
+    "most": 10,
     "reason": "The tool saves a rule only for a caller that has a task or a Command Terminal. Which one it has is read from its session, and a core without agents has no session."
   },
   {
