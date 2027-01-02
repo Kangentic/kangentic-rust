@@ -36,6 +36,11 @@ const isUntranslated = (entry: string): boolean => /^msgstr ""$(?!\n")/m.test(en
 /** An entry without the lines that say where its text is used. The app reads none of them, and a newer screen can use an old text. */
 const withoutPlaces = (entry: string): string => entry.split('\n').filter((line) => !line.startsWith('#: ')).join('\n');
 
+/** The texts of 0.74.0 that the app shows no more, because a newer one took their place. `crates/shared/i18n/src/tests.rs` has them too. */
+const REPLACED = [
+  "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)",
+].map((english) => `msgid "${english}"`);
+
 /** What is left of a file without what came later: entries that the original does not have, and translations where it has none. */
 function withoutNewer(taken: string, original: string): string {
   const known = entriesOf(original);
@@ -48,7 +53,10 @@ function withoutNewer(taken: string, original: string): string {
 }
 
 /** The original in the same form. */
-const asItWas = (original: string): string => withoutNewer(original, original);
+const asItWas = (original: string): string => {
+  const stays = [...entriesOf(original)].filter(([name]) => !REPLACED.includes(name)).map(([, entry]) => entry);
+  return withoutNewer(stays.join('\n\n'), original);
+};
 
 describe('the catalogs of the app', () => {
   const original = filesOf('src/locales');
@@ -60,6 +68,8 @@ describe('the catalogs of the app', () => {
     const kept = [...original].map(([file, text]) => [file, withoutReplaced(text)] as const);
     const different = kept.filter(([file, text]) => withoutNewer(taken.get(file) ?? '', text) !== asItWas(text));
     expect(different.map(([file]) => file)).toEqual([]);
+    const inEnglish = [...taken].filter(([file]) => file.startsWith('en/')).flatMap(([, text]) => [...entriesOf(text).keys()]);
+    for (const text of REPLACED) expect(inEnglish).not.toContain(text);
   });
 
   it('have none of the texts that were replaced', () => {

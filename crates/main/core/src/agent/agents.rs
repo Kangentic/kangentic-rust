@@ -578,7 +578,7 @@ mod tests {
             ),
             (
                 "kimi",
-                "HooksAndPty fromOutput fromFilesystem atFirstPrompt store history",
+                "HooksAndPty fromOutput fromFilesystem atFirstPrompt store login history",
             ),
             ("ollama", "Pty"),
             (

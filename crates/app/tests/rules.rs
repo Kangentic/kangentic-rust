@@ -678,7 +678,7 @@ fn the_tools_for_developers_are_behind_their_feature() {
 }
 
 /// What a debug build does in another way than a release, and why that is no tool for developers.
-const DEBUG_BUILDS_DIFFER: [(&str, &str); 15] = [
+const DEBUG_BUILDS_DIFFER: [(&str, &str); 16] = [
     (
         "app/src/window.rs",
         "whether the app is packaged, and may install an update as it opens",
@@ -699,6 +699,10 @@ const DEBUG_BUILDS_DIFFER: [(&str, &str); 15] = [
     (
         "main/core/src/retrieval/search.rs",
         "whether the app is packaged",
+    ),
+    (
+        "main/core/src/remote/hosts.rs",
+        "only an installed app waits for its host program after an update",
     ),
     ("app/src/main.rs", "a release opens no console"),
     (
