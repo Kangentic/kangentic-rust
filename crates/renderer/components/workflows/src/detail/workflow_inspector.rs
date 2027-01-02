@@ -47,8 +47,9 @@ use web_sys::HtmlInputElement;
 
 use crate::app::use_workflows_app;
 use crate::canvas::workflow_graph::{
-    add_blocker_refusal, blocker_candidates, ends_of, find_task, other_board_done_color,
-    remove_refusal, run_order, step_refusal, toggled_route, unlink_refusal, workflow_color,
+    add_blocker_refusal, blocker_candidates, ends_of, find_task, is_across_boards,
+    is_across_projects, other_board_done_color, place_in_workflow, place_name, remove_refusal,
+    run_order, step_refusal, toggled_route, unlink_refusal, workflow_color,
 };
 use crate::progress::plan_step_wait::{PlanStepWait, plan_step_wait, step_plan, wait_marker};
 use crate::progress::workflow_state_chip::WorkflowStateChip;
@@ -618,9 +619,9 @@ struct ColumnNow {
 }
 
 #[component]
-fn ColumnLabel(column: Option<ColumnNow>, project_name: Option<String>) -> Element {
-    let project_name = project_name.filter(|name| !name.is_empty());
-    let prefix = project_name.map_or_else(String::new, |name| format!("{name} / "));
+fn ColumnLabel(column: Option<ColumnNow>, place: Option<String>) -> Element {
+    let place = place.filter(|name| !name.is_empty());
+    let prefix = place.map_or_else(String::new, |name| format!("{name} / "));
     rsx! {
         span { class: "inline-flex items-center gap-1 text-xs text-fg-muted",
             if let Some(column) = column {
@@ -669,7 +670,7 @@ fn shown_number(display_id: Option<Number>) -> Option<Number> {
 #[component]
 fn LinkRow(
     linked: WorkflowViewTask,
-    project_name: Option<String>,
+    place: Option<String>,
     remove_refusal: Option<String>,
     onselect: EventHandler<()>,
     onremove: EventHandler<()>,
@@ -722,7 +723,7 @@ fn LinkRow(
                         }
                         {number}
                     }
-                    ColumnLabel { column: column_of(&linked), project_name }
+                    ColumnLabel { column: column_of(&linked), place }
                 }
             }
             Tooltip {
@@ -836,7 +837,9 @@ fn AddBlocker(
     let has_none = has_board_tasks && members.is_empty() && from_board.is_empty();
     let member_keys = unique_keys(members.iter().map(|member| member.key.as_str()));
     let card_keys = unique_keys(from_board.iter().map(|card| card.task_id.as_str()));
-    let board_name = project_name_of(&detail, &task.project_id);
+    // These cards are of the task's project, on any of its boards.
+    let card_project = detail.project_names.get(&task.project_id).cloned();
+    let card_project = card_project.filter(|_| is_across_projects(&detail));
     let find = t!("Find a task");
     let origin = match placement.vertical {
         PopoverVertical::Above => "bottom center",
@@ -920,7 +923,7 @@ fn AddBlocker(
                     }
                     ColumnLabel {
                         column: column_of(&member),
-                        project_name: project_name_of(&detail, &member.project_id),
+                        place: place_in_workflow(&detail, &member),
                     }
                 }
             }
@@ -965,7 +968,7 @@ fn AddBlocker(
                                 color: card.column.color,
                                 icon: card.column.icon,
                             }),
-                        project_name: board_name.clone(),
+                        place: place_name(card_project.as_deref(), card.board_name.as_deref()),
                     }
                 }
             }
@@ -982,20 +985,6 @@ fn AddBlocker(
             }
         }
     }
-}
-
-/// Whether the workflow has tasks on more than one board.
-fn is_across_boards(detail: &WorkflowDetail) -> bool {
-    detail
-        .tasks
-        .iter()
-        .any(|task| task.project_id != detail.home_project_id)
-}
-
-/// The project of a task, for a workflow over more than one board.
-fn project_name_of(detail: &WorkflowDetail, project_id: &str) -> Option<String> {
-    let name = detail.project_names.get(project_id).cloned();
-    name.filter(|_| is_across_boards(detail))
 }
 
 /// Where the inspector stands.
@@ -1227,7 +1216,7 @@ fn LinkRows(
         rsx! {
             LinkRow {
                 key: "{key}",
-                project_name: project_name_of(&detail, &linked.project_id),
+                place: place_in_workflow(&detail, &linked),
                 linked,
                 remove_refusal: refusal,
                 onselect: move |()| onselecttask.call(selected.clone()),
@@ -1268,14 +1257,13 @@ fn TaskPanel(
         .collect();
     let add_refusal = when_held(held, || add_blocker_refusal(&task));
     let remove_reason = when_held(held, || remove_refusal(&task));
-    let known_board_name = detail.project_names.get(&task.project_id).cloned();
-    let board_name = known_board_name.clone().unwrap_or_default();
+    let board_name = place_in_workflow(&detail, &task).unwrap_or_default();
     let open_label = if !is_canvas {
         t!("Open workflow")
     } else if task.project_id != detail.home_project_id {
-        let name = known_board_name
-            .unwrap_or_else(|| t!("its board", context: "stand-in for a project name"));
-        t!("Open on {otherBoardName}", otherBoardName = name)
+        let name = detail.project_names.get(&task.project_id).cloned();
+        let name = name.unwrap_or_else(|| t!("its board", context: "stand-in for a project name"));
+        t!("Open on {otherProjectName}", otherProjectName = name)
     } else {
         t!("Open task")
     };

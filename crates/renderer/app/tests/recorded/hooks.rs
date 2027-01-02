@@ -258,7 +258,7 @@ fn Probed() -> Element {
             Value::Null
         }
         "taskBoardFacts" => {
-            let facts = use_task_board_facts(text("project").as_deref());
+            let facts = use_task_board_facts(text("project").as_deref(), text("board").as_deref());
             let profiles = facts
                 .board_profiles
                 .iter()

@@ -39,7 +39,8 @@ use crate::canvas::workflow_edge::{
     workflow_edge,
 };
 use crate::canvas::workflow_graph::{
-    can_block, can_wait, find_task, link_refusal, other_board_done_color, task_label, waiting_of,
+    can_block, can_wait, find_task, link_refusal, other_board_done_color, task_label,
+    task_place_name, waiting_of,
 };
 use crate::canvas::workflow_layout::{LayoutTask, Point, WorkflowLayout, layout_workflow};
 use crate::canvas::workflow_task_node::{
@@ -222,11 +223,7 @@ fn cards(of: &CardsOf, view_tasks: &[Shared<WorkflowViewTask>]) -> Vec<FlowNode<
             can_wait: can_wait(task),
             can_block: can_block(task),
             editable: of.editable && !of.plan_held,
-            project_name: detail
-                .project_names
-                .get(&task.project_id)
-                .cloned()
-                .unwrap_or_else(|| t!("Another project")),
+            project_name: task_place_name(detail, task).unwrap_or_else(|| t!("Another project")),
             done_color: other_board_done_color(detail, task),
             ends: task
                 .board_id

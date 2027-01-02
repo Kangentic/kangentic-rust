@@ -3,6 +3,7 @@ import { drawn } from '../../../../../../../scripts/port-record-page';
 import React from 'react';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { NewTaskDialog } from '../../../../../../../src/renderer/components/dialogs/NewTaskDialog';
+import * as taskForm from '../../../../../../../src/renderer/components/dialogs/workflow-task-form';
 import type { WorkflowTaskInitial } from '../../../../../../../src/renderer/components/dialogs/workflow-task-form';
 import { useBoardStore } from '../../../../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../../../../src/renderer/stores/config-store';
@@ -21,24 +22,28 @@ interface Attachment { id: string; filename: string; data: string; media_type: s
 /** What somebody typed. What is left out is as the form opened. */
 export interface Typed {
   title?: string; submitting?: boolean; description?: string; priority?: number; labels?: string[]; attachments?: Attachment[]; preview?: Attachment | null;
-  dragOver?: boolean; agent?: string; model?: string; effort?: string; permission?: string; profile?: string | null; runMode?: string; project?: string | null;
+  dragOver?: boolean; agent?: string; model?: string; effort?: string; permission?: string; profile?: string | null; runMode?: string; project?: string | null; board?: string | null;
   baseBranch?: string; customBranchName?: string; useWorktree?: boolean | null; confirmDiscard?: boolean;
 }
 /** `null` for a plain new task. */
 export type Planned = { title?: string; submitLabel?: string; initial?: WorkflowTaskInitial; homeProjectId?: string | null } | null;
 export interface AppState {
   project?: Project; projects?: Project[]; groups?: ProjectGroup[]; swimlanes?: Swimlane[]; agentList?: AgentDetectionInfo[]; worktreesEnabled?: boolean;
+  /** The boards of each project. 0.74.0 knows none. */
+  boards?: Record<string, object[]>;
   defaultBaseBranch?: string; execution?: Record<string, AgentProjectExecution>; maximized?: boolean; working?: boolean;
 }
 
+/** The desktop app has one state more since a project can have several boards. */
+const BOARD = 'openingBoardId' in taskForm ? ['board'] as const : [];
 /** In the order the component asks for its states, its hooks included. */
 const ORDER = [
   null, 'title', 'submitting', 'description', 'priority', 'labels', 'attachments', 'preview', 'dragOver', 'agent', 'model', 'effort', 'permission', 'profile',
-  'runMode', 'project', null, null, 'baseBranch', 'customBranchName', 'useWorktree', null, null, null, 'confirmDiscard',
+  'runMode', 'project', ...BOARD, null, null, 'baseBranch', 'customBranchName', 'useWorktree', null, null, null, 'confirmDiscard',
 ] as const;
 
 function fill(state: AppState) {
-  useProjectStore.setState({ currentProject: state.project ?? null, projects: state.projects ?? [], groups: state.groups ?? [] });
+  useProjectStore.setState({ currentProject: state.project ?? null, projects: state.projects ?? [], groups: state.groups ?? [], boardsByProject: Object.fromEntries(Object.entries(state.boards ?? {}).map(([id, boards]) => [id, { boards, boardIdByTaskId: {} }])) } as never);
   useBoardStore.setState({ swimlanes: state.swimlanes ?? [], boardProfiles: profiles as never });
   useConfigStore.setState((config) => {
     const git = { ...config.config.git, worktreesEnabled: state.worktreesEnabled ?? true, defaultBaseBranch: state.defaultBaseBranch ?? 'main' };
@@ -136,7 +141,7 @@ export const submitted = async (typed: Typed, planned: Planned, state: AppState,
 export const moved = (typed: Typed, planned: Planned, state: AppState, next: string) => {
   const form = open(typed, planned, state);
   form.find((props) => props.testId === 'workflow-task-project').onChange(next);
-  return [form.states.project, form.states.profile, form.states.baseBranch];
+  return [form.states.project, form.states.profile, form.states.baseBranch, ...BOARD.map(() => form.states.board ?? null)];
 };
 
 /** `smaller` is what is in the file a pasted picture becomes when it is a big one. */
@@ -216,6 +221,10 @@ export const newTaskInputs: Parameters<typeof newTask>[] = [
   [{ attachments: [notes], preview: notes }, null, here],
   [{}, null, { ...here, maximized: true }],
   [{}, null, { ...here, working: true }],
+  [{}, edit({ existing_task_id: 't' }), here],
+];
+/** With the list of projects, which shares its line with a list of boards since 0.74.0. `newer/record.ts` records it. */
+export const plannedTaskInputs: Parameters<typeof newTask>[] = [
   [{}, {}, {}],
   [{}, { homeProjectId: 'p' }, here],
   [{}, { homeProjectId: 'q' }, here],
@@ -224,13 +233,43 @@ export const newTaskInputs: Parameters<typeof newTask>[] = [
   [{}, { homeProjectId: 'p' }, { ...here, working: true }],
   [{}, edit(), here],
   [{}, edit(full), here],
-  [{}, edit({ existing_task_id: 't' }), here],
   [{ description: long }, edit(), { ...here, working: true }],
   [{}, edit({ description: long }), here],
   [{ description: `${long}cd` }, edit({ description: long }), here],
   [{ confirmDiscard: true }, edit(), here],
   [{ attachments: [picture], dragOver: true }, edit(), here],
 ];
+
+const board = (id: string, name: string | null, isHome = false) => ({ id, name, isHome, taskCount: 0 });
+const several: AppState = {
+  ...here, swimlanes: [column({ board_id: 'main' }), column({ id: 'bugs-todo', board_id: 'bugs', agent_override: 'codex' })],
+  boards: { p: [board('bugs', 'Bug "fix"'), board('main', null, true)], q: [board('far', 'Far', true), board('farther', 'Farther')] },
+};
+const lone: AppState = { ...here, boards: { p: [board('main', null, true)] } };
+export const taskBoardInputs: Parameters<typeof newTask>[] = [
+  [{}, { homeProjectId: 'p' }, several],
+  [{}, { homeProjectId: 'p' }, lone],
+  [{ board: 'bugs' }, { homeProjectId: 'p' }, several],
+  [{}, edit({ board_id: 'bugs' }), several],
+  [{}, edit({ board_id: 'gone' }), several],
+  [{ project: 'q' }, edit({ board_id: 'bugs' }), several],
+  [{}, edit({ board_id: 'bugs', existing_task_id: 't' }), several],
+  [{}, null, several],
+];
+export const taskBoardClosingInputs: Parameters<typeof closing>[] = [
+  [{}, { homeProjectId: 'p' }, several], [{ board: 'main' }, { homeProjectId: 'p' }, several], [{ board: 'bugs' }, { homeProjectId: 'p' }, several],
+  [{}, edit({ board_id: 'bugs' }), several], [{ board: 'main' }, edit({ board_id: 'bugs' }), several], [{ board: 'gone' }, edit({ board_id: 'bugs' }), several],
+  [{ board: 'bugs' }, { homeProjectId: 'p' }, lone], [{ board: 'bugs' }, null, several],
+];
+export const taskBoardSubmittedInputs: Parameters<typeof submitted>[] = [
+  [{ title: 'x' }, { homeProjectId: 'p' }, several, null], [{ title: 'x', board: 'bugs' }, { homeProjectId: 'p' }, several, null], [{ title: 'x' }, { homeProjectId: 'p' }, lone, null],
+  [{ project: 'q', board: 'farther' }, edit({ board_id: 'bugs' }), several, null], [{}, edit({ board_id: 'bugs', existing_task_id: 't' }), several, null],
+];
+export const taskBoardMovedInputs: Parameters<typeof moved>[] = [
+  [{ board: 'bugs', profile: 'fast', baseBranch: 'dev' }, { homeProjectId: 'p' }, several, 'q'], [{ board: 'bugs', profile: 'fast' }, { homeProjectId: 'p' }, several, 'p'],
+];
+export const openingInputs = [[], [board('main', null, true)], [board('bugs', 'Bugs'), board('main', null, true)], [board('bugs', 'Bugs'), board('main', null)]]
+  .flatMap((boards) => [null, 'main', 'bugs', 'gone'].map((planned): [ReturnType<typeof board>[], string | null] => [boards, planned]));
 
 const changes: Typed[] = [
   {}, { title: ' ' }, { title: 'x' }, { description: '\n' }, { description: 'x' }, { labels: ['a'] }, { priority: 1 }, { customBranchName: ' ' }, { customBranchName: 'x' },

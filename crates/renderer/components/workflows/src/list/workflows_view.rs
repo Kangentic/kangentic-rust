@@ -159,13 +159,15 @@ fn delete_workflow_task(app: &WorkflowsApp, gone: TaskToDelete) {
 }
 
 /// The parts of a planned task that its form starts with.
-fn form_of(planned: &WorkflowDraftTask) -> WorkflowTaskInitial {
+/// It opens on `board_id`, the board its columns are read from, and not on the one it names itself.
+fn form_of(planned: &WorkflowDraftTask, board_id: Option<String>) -> WorkflowTaskInitial {
     WorkflowTaskInitial {
         title: planned.title.clone(),
         description: planned.description.clone(),
         labels: planned.labels.clone(),
         priority: planned.priority,
         project_id: planned.project_id.clone(),
+        board_id,
         existing_task_id: planned.existing_task_id.clone(),
         run_settings: WorkflowTaskRunSettings {
             base_branch: planned.base_branch.clone(),
@@ -963,7 +965,9 @@ fn OpenDialog(
             }
         },
         ViewDialog::EditPlanned { key } => {
-            let planned = task_of(&key).and_then(|task| task.planned);
+            let edited = task_of(&key);
+            let board_id = edited.as_ref().and_then(|task| task.board_id.clone());
+            let planned = edited.and_then(|task| task.planned);
             rsx! {
                 for planned in planned {
                     NewTaskDialog {
@@ -973,7 +977,7 @@ fn OpenDialog(
                         workflow: NewTaskWorkflow {
                             title: Some(t!("Edit Task")),
                             submit_label: Some(t!("Save")),
-                            initial: Some(form_of(&planned)),
+                            initial: Some(form_of(&planned, board_id.clone())),
                             home_project_id: home_project_id.clone(),
                             onsubmit: Callback::new({
                                 let (workflows, key) = (workflows.clone(), key.clone());

@@ -69,6 +69,7 @@ fn a_card_of_a_board_shows_no_planned_rows() {
             labels: Vec::new(),
             priority: Number::ZERO,
             project_id: None,
+            board_id: None,
             existing_task_id: case.argument(1),
             run_settings: run_settings_from(None),
         };

@@ -123,8 +123,9 @@ const hooks: Record<string, (props: Fields) => unknown> = {
     });
     return menu.highlight;
   },
-  taskBoardFacts: ({ project }) => {
-    const facts = useTaskBoardFacts(project as string | null);
+  taskBoardFacts: ({ project, board }) => {
+    // 0.74.0 knows no board and takes only the project.
+    const facts = (useTaskBoardFacts as (...given: (string | null)[]) => ReturnType<typeof useTaskBoardFacts>)(project as string | null, (board ?? null) as string | null);
     return { ...facts, project: idOf(facts.project), todoLane: idOf(facts.todoLane), boardProfiles: facts.boardProfiles.map((profile) => profile.id) };
   },
   updateToasts: () => { useUpdateToasts(); return useUpdaterStore((state) => state.newUpdateToastId); },

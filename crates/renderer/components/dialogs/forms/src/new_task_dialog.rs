@@ -12,6 +12,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_content::board::task_description_limit::task_description_overage;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::project_boards::board_name_or_first;
 use kangentic_shared_domain::workflows::{default_run_settings, permission_modes, refusals};
 use kangentic_shared_types::{
     AgentProjectExecutionMode, DEFAULT_AGENT, Number, OrUnknown, PermissionMode, Project,
@@ -45,7 +46,7 @@ use kangentic_ui_hooks::git::use_branch_settings::{
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_store};
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{FOLDER_OPEN, PENCIL, PLUS};
+use kangentic_ui_kit::icon::{FOLDER_OPEN, PENCIL, PLUS, SQUARE_KANBAN};
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
@@ -59,7 +60,9 @@ use crate::app::{DialogsApp, use_dialogs_app};
 use crate::combobox::{Combobox, ComboboxOption};
 use crate::description_limit_note::DescriptionLimitNote;
 use crate::task_branch_row::TaskBranchRow;
-use crate::workflow_task_form::{WorkflowTaskInitial, run_settings_from, shows_planned_task_rows};
+use crate::workflow_task_form::{
+    TaskBoard, WorkflowTaskInitial, run_settings_from, shows_planned_task_rows,
+};
 
 /// The name under which the sessions store keeps that this dialog is maximized.
 const NEW_TASK_ENTITY_ID: &str = "new-task-dialog";
@@ -111,6 +114,8 @@ pub struct NewTaskDraft {
     pub profile_id: Option<String>,
     pub run_mode: TaskRunMode,
     pub project_id: Option<String>,
+    /// The board somebody picked. A change of the project takes it back.
+    pub picked_board_id: Option<String>,
 }
 
 impl Default for NewTaskDraft {
@@ -156,6 +161,7 @@ impl NewTaskDraft {
             profile_id: run.profile_id.clone(),
             run_mode: run.run_mode.known().unwrap_or(TaskRunMode::ColumnSettings),
             project_id,
+            picked_board_id: None,
         }
     }
 }
@@ -279,10 +285,12 @@ fn priority_number(priority: i64) -> Number {
     Number::new(priority)
 }
 
-/// What a workflow saves. The settings of the run are left out for a card that is on a board.
+/// What a workflow saves. The settings of the run are left out for a card that is on a board. `board_id` is `None` for a
+/// project with one board.
 #[must_use]
 pub fn planned_task(
     draft: &NewTaskDraft,
+    board_id: Option<String>,
     branch: &BranchChoice,
     has_run_settings: bool,
 ) -> WorkflowTaskInput {
@@ -298,8 +306,7 @@ pub fn planned_task(
         labels: Some(draft.labels.clone()),
         priority: Some(priority_number(draft.priority)),
         project_id: when_shown(draft.project_id.clone()),
-        // The dialog has no list of boards yet, and without one the task goes to the home board.
-        board_id: None,
+        board_id: when_shown(board_id).flatten().map(Some),
         base_branch: when_shown(non_empty(js::trim(&branch.base_branch))),
         use_worktree: has_run_settings.then(|| {
             branch
@@ -606,6 +613,7 @@ impl NewTaskForm {
         }
         self.change(|draft| {
             draft.project_id = Some(next);
+            draft.picked_board_id = None;
             draft.profile_id = None;
         });
         settings.set_base_branch("");
@@ -856,9 +864,32 @@ pub fn NewTaskDialog(
         .find(|project| Some(&project.id) == draft.project_id.as_ref())
         .cloned()
         .or_else(|| current_project.clone());
+    // A Workflows window of its own hears of no change of the boards, so the form reads them as it opens.
+    use_effect_on((), {
+        let projects = app.projects.clone();
+        move |()| {
+            if is_workflow {
+                drop(projects.load_boards());
+            }
+        }
+    });
+    let task_project_id = draft.project_id.clone().filter(|_| is_workflow);
+    let boards = use_store(app.projects.store(), {
+        let id = task_project_id.clone();
+        move |projects| {
+            let boards = projects.boards_of(id.as_deref()?);
+            boards.map(<[_]>::to_vec)
+        }
+    });
+    let boards = boards.unwrap_or_default();
+    let planned_board_id = initial
+        .as_ref()
+        .and_then(|initial| initial.board_id.as_deref())
+        .filter(|_| draft.project_id == before.project_id);
+    let board = TaskBoard::of(&boards, planned_board_id, draft.picked_board_id.as_deref());
     let facts = app
         .elsewhere
-        .use_task_board_facts(draft.project_id.as_deref().filter(|_| is_workflow));
+        .use_task_board_facts(task_project_id.as_deref(), board.id.as_deref());
     let is_agent_working = app
         .elsewhere
         .use_workflow_agent_working(workflow_id.as_deref().filter(|_| is_workflow));
@@ -922,7 +953,8 @@ pub fn NewTaskDialog(
     );
     let has_branch_error = branch.branch_name_error.is_some();
     let is_held = has_branch_error || held_reason.is_some() || overage > 0;
-    let is_dirty = is_dirty(&draft, &choice, &before, &branch_before, is_workflow);
+    let is_dirty =
+        is_dirty(&draft, &choice, &before, &branch_before, is_workflow) || board.is_changed();
 
     let title_field = use_element_ref();
     let form_element = use_element_ref();
@@ -998,6 +1030,7 @@ pub fn NewTaskDialog(
 
     let submit = {
         let (form, workflow, choice) = (form.clone(), workflow.clone(), choice.clone());
+        let board_id = board.id.clone();
         let (swimlane_id, onclose) = (swimlane_id.clone(), onclose.clone());
         move |event: FormEvent| {
             event.prevent_default();
@@ -1014,9 +1047,8 @@ pub fn NewTaskDialog(
             let close = move || onclose.call();
             drop(match &workflow {
                 Some(workflow) => {
-                    let saving = workflow
-                        .onsubmit
-                        .call(planned_task(&draft, &choice, shows_rows));
+                    let planned = planned_task(&draft, board_id.clone(), &choice, shows_rows);
+                    let saving = workflow.onsubmit.call(planned);
                     form.plan(saving, close)
                 }
                 None => form.create(&choice, &swimlane_id, close),
@@ -1043,6 +1075,10 @@ pub fn NewTaskDialog(
     } else {
         Vec::new()
     };
+    let board_options: Vec<_> = boards
+        .iter()
+        .map(|board| ComboboxOption::new(&board.id, board_name_or_first(board.name.as_deref())))
+        .collect();
     let chips: Vec<_> = draft
         .attachments
         .iter()
@@ -1159,16 +1195,31 @@ pub fn NewTaskDialog(
                     ondragleave: move |event| left.set_drag_over(&event, false),
                     ondrop: move |event| dropped.drop_files(&event, !is_workflow),
                     if shows_rows {
-                        Combobox {
-                            value: draft.project_id.clone().unwrap_or_default(),
-                            onchange: change_project,
-                            options: project_options,
-                            allow_clear: false,
-                            leading_icon: rsx! {
-                                Icon { icon: FOLDER_OPEN, size: 14.0 }
-                            },
-                            class: "w-full",
-                            test_id: "workflow-task-project",
+                        div { class: "flex items-center gap-2",
+                            Combobox {
+                                value: draft.project_id.clone().unwrap_or_default(),
+                                onchange: change_project,
+                                options: project_options,
+                                allow_clear: false,
+                                leading_icon: rsx! {
+                                    Icon { icon: FOLDER_OPEN, size: 14.0 }
+                                },
+                                class: "flex-1 min-w-0",
+                                test_id: "workflow-task-project",
+                            }
+                            if let Some(board_id) = board.id.clone() {
+                                Combobox {
+                                    value: board_id,
+                                    onchange: form.setter(|draft, id| draft.picked_board_id = Some(id)),
+                                    options: board_options,
+                                    allow_clear: false,
+                                    leading_icon: rsx! {
+                                        Icon { icon: SQUARE_KANBAN, size: 14.0 }
+                                    },
+                                    class: "flex-1 min-w-0",
+                                    test_id: "workflow-task-board",
+                                }
+                            }
                         }
                         div {
                             class: "-mx-4 border-t border-edge",

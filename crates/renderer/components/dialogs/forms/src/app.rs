@@ -141,7 +141,11 @@ pub trait Elsewhere {
     fn use_now(&self, tick_ms: u32) -> f64;
 
     /// The facts of a project's board. `None` is the open one. A hook: `useTaskBoardFacts`.
-    fn use_task_board_facts(&self, project_id: Option<&str>) -> TaskBoardFacts;
+    fn use_task_board_facts(
+        &self,
+        project_id: Option<&str>,
+        board_id: Option<&str>,
+    ) -> TaskBoardFacts;
 
     /// Whether the agent of a workflow is in the middle of a turn. A hook: `useWorkflowAgentWorking`.
     fn use_workflow_agent_working(&self, workflow_id: Option<&str>) -> bool;
