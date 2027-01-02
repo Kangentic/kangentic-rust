@@ -1050,8 +1050,8 @@ A first start that fails is the one end the core never sees, so the window drops
 
 **It ends with the terminal, and its layout survives a restart.**
 `crates/main/ipc/task-lifecycle/src/command_terminals/command_terminal_browser.rs` listens on `session-removed` and, for a Command Terminal,
-closes the pane, its Browser pop-out and any offscreen lane, resets viewport overrides and throttles, and clears
-the saved URL and layout. The task path does this off a `sessions` row a terminal does not have. A
+closes the pane, its Browser pop-out and any offscreen lane, resets viewport overrides and throttles, forgets
+that an agent had the page, and clears the saved URL and layout. The task path does this off a `sessions` row a terminal does not have. A
 branch switch and a resume in place mark the terminal as one that starts again (`mark_respawn`), which keeps all of it while the
 slot's next start runs. A respawn whose start fails leaves the slot empty, and a check
 5 s later (`RESPAWN_SETTLE`, re-armed while a start holds the slot) ends the browser as Stop would
