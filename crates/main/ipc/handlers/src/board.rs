@@ -503,7 +503,7 @@ impl BoardMessages {
         self.opener.open(attachment).await
     }
 
-    /// `IPC.SWIMLANE_LIST`: nothing for a project that is not known, whose database would be made here.
+    /// `IPC.SWIMLANE_LIST`, the columns of every board: nothing for a project that is not known, whose database would be made here.
     ///
     /// # Errors
     /// See [`Self::list_attachments`].
@@ -513,7 +513,7 @@ impl BoardMessages {
         {
             return Ok(Vec::new());
         }
-        Ok(self.repos.of(given(project_id))?.swimlanes().list_home()?)
+        Ok(self.repos.of(given(project_id))?.swimlanes().list_all()?)
     }
 
     /// A column is written to the open project only. The project it was edited in says whether that is still so.

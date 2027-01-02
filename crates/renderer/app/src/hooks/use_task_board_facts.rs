@@ -70,7 +70,7 @@ pub fn use_task_board_facts(project_id: Option<&str>) -> TaskBoardFacts {
         (state.current_project.clone(), state.projects.clone())
     });
     let (swimlanes, open_board_profiles) = use_store(&frame.board, |state| {
-        (state.swimlanes.clone(), state.board_profiles.clone())
+        (state.open_lanes(), state.board_profiles.clone())
     });
     let (open_config, global_config) = use_store(&frame.configs, |state| {
         (state.config.clone(), state.global_config.clone())

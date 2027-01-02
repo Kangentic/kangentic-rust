@@ -1,6 +1,7 @@
 // What the desktop app does in another way since 0.74.0. Recorded from a clone of its repo, with `--original <folder>`.
 import { mount } from '../record/hooks';
 import { play, type Step } from '../record/page';
+import { A1, A2, frame, playCycle, task, world } from '../record/panels';
 import { cycleEntries } from '../../../utils/board/fixtures/record/progress';
 import { useAddProject } from '../../../../../src/renderer/hooks/useAddProject';
 import { useProjectStore } from '../../../../../src/renderer/stores/project-store';
@@ -50,7 +51,20 @@ const adds: Step[][] = [
   [...known(), ['answer', OPEN, 'opened']],
 ];
 
+// Two boards, and a tab on each.
+const twoBoards: Step = ['boards', ['home', 'other'], { [A1.taskId]: 'home', [A2.taskId]: 'other' }];
+const cycles: [ReturnType<typeof world>, Step[]][] = [
+  // The panel is read once the other board is drawn, and on the way back once more.
+  [world({ sessions: [A1, A2] }), [twoBoards, ['state', { activeSessionId: A1.id }], ['next'], frame, frame, ['next'], frame, frame]],
+  [world({ sessions: [A1, A2] }), [twoBoards, ['state', { activeSessionId: A1.id }], ['panel', { collapsed: true }], ['next'], ['panel', { rendered: false }], frame, frame]],
+  // A window over the board moves no board.
+  [world({ sessions: [A1, A2] }), [twoBoards, ['board windows', [task('w1', A1), task('w2', A2)]], ['focus', 'w1', true], ['next'], frame, frame]],
+  // From the backlog, both wait for a picture of their own.
+  [world({ sessions: [A1, A2] }), [twoBoards, ['state', { activeSessionId: A1.id }], ['view', 'backlog'], ['next'], frame, frame, frame]],
+];
+
 export default {
+  'cycle-shortcuts': { call: playCycle, inputs: cycles },
   'project-cycle-order': cycleEntries['project-cycle-order'],
   'add-project': { call: playAddProject, inputs: adds.map((steps) => [steps]) },
 };

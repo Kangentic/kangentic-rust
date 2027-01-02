@@ -58,6 +58,8 @@ pub struct PanelSessionInput<'a> {
     pub session_activity: &'a IndexMap<String, ActivityState>,
     /// Sessions a task window shows.
     pub owned_session_ids: Option<&'a IndexSet<String>>,
+    /// The tasks of the project's other boards, which have no tab either.
+    pub other_board_task_ids: Option<&'a IndexSet<String>>,
     pub panel_shows_terminal: bool,
 }
 
@@ -73,6 +75,11 @@ pub fn derive_panel_session_id<'a>(input: &PanelSessionInput<'a>) -> Option<&'a 
             .owned_session_ids
             .is_some_and(|owned| owned.contains(id))
     };
+    let is_on_other_board = |task_id: &str| {
+        input
+            .other_board_task_ids
+            .is_some_and(|task_ids| task_ids.contains(task_id))
+    };
     let running: Vec<&str> = input
         .sessions
         .iter()
@@ -81,6 +88,7 @@ pub fn derive_panel_session_id<'a>(input: &PanelSessionInput<'a>) -> Option<&'a 
                 && Some(session.project_id.as_str()) == input.current_project_id
                 && session.transient != Some(true)
                 && !is_owned(&session.id)
+                && !is_on_other_board(&session.task_id)
         })
         .map(|session| session.id.as_str())
         .collect();

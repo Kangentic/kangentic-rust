@@ -417,6 +417,9 @@ impl Scene {
                 ("project", "projects") => {
                     stores.projects.set(|state| state.projects = read(&value));
                 }
+                ("board", "openBoardId") => {
+                    stores.board.set(|state| state.open_board_id = read(&value));
+                }
                 ("board", "tasks") => {
                     stores.board.set(|state| state.tasks = read(&value));
                 }
@@ -676,5 +679,17 @@ pub fn lines_of(case: &Case, act: impl Fn(&Scene, &str, &[Value]) -> bool) -> Ve
             }
         },
     );
-    with_unhandled(lines.chunks(2).map(<[_]>::concat).collect())
+    let mut lines: Vec<Vec<Value>> = lines.chunks(2).map(<[_]>::concat).collect();
+    if !case.is_newer() {
+        // With 0.74.0 a project had one board, so which one is open never changed there.
+        let is_open_board = |line: &Value| {
+            let fields = line[1].as_object();
+            line[0] == "board" && fields.is_some_and(|fields| fields.keys().eq(["openBoardId"]))
+        };
+        let asks_for_boards = |line: &Value| line[0] == "call" && line[1] == "projectBoards.list";
+        for lines in &mut lines {
+            lines.retain(|line| !is_open_board(line) && !asks_for_boards(line));
+        }
+    }
+    with_unhandled(lines)
 }

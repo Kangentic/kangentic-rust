@@ -12,9 +12,10 @@ use kangentic_shared_types::ipc::{
     PROJECT_BEING_DELETED_PREFIX, PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX,
 };
 use kangentic_shared_types::{
-    PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult,
-    ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
-    ProjectPathProbe, ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
+    BoardsByProject, PausedTasksByProject, Project, ProjectBoardSummary, ProjectBoards,
+    ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult, ProjectFolderLeft,
+    ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
+    ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -68,6 +69,8 @@ pub trait ProjectWindow: Window {
     fn set_project_effort(&self, id: &str, effort: Option<&str>) -> Answer<Option<Project>>;
     /// `projects.pausedTasks`
     fn paused_tasks(&self) -> Answer<PausedTasksByProject>;
+    /// `projectBoards.list`
+    fn list_boards(&self) -> Answer<BoardsByProject>;
     /// `projectGroups.list`
     fn list_groups(&self) -> Answer<Vec<ProjectGroup>>;
     /// `projectGroups.create`
@@ -96,18 +99,25 @@ pub enum OpenProjectOutcome {
 /// The paused tasks of every project. Every project's own list stays the same one until it changes.
 pub type PausedTasks = ById<Shared<Vec<ProjectPausedTask>>>;
 
-/// `mergePausedTasks`: the new lists, with every list that did not change taken from `previous`. When none
-/// did, it is `previous` itself.
+/// The boards of every project, the ones that are not open too. One whose database cannot be read is absent. Like
+/// [`PausedTasks`], what one project has stays the same until it changes.
+pub type Boards = ById<Shared<ProjectBoards>>;
+
+/// The core sends all projects whenever one of them changes: what it sent, with all that did not change taken from
+/// `previous`, so that only the rows of a changed project are drawn again. When nothing did, it is `previous` itself.
 #[must_use]
-pub fn merge_paused_tasks(previous: &PausedTasks, next: PausedTasksByProject) -> PausedTasks {
+pub fn merge_by_project<Entry: PartialEq>(
+    previous: &ById<Shared<Entry>>,
+    next: IndexMap<String, Entry>,
+) -> ById<Shared<Entry>> {
     let mut changed = previous.len() != next.len();
     let merged: IndexMap<_, _> = next
         .into_iter()
-        .map(|(project_id, tasks)| {
-            let kept = previous.get(&project_id).filter(|kept| ***kept == tasks);
+        .map(|(project_id, entry)| {
+            let kept = previous.get(&project_id).filter(|kept| ***kept == entry);
             changed |= kept.is_none();
-            let tasks = kept.cloned().unwrap_or_else(|| tasks.into());
-            (project_id, tasks)
+            let entry = kept.cloned().unwrap_or_else(|| Shared::new(entry));
+            (project_id, entry)
         })
         .collect();
     if changed {
@@ -132,6 +142,7 @@ state! {
         /// The project that did not open because its folder is gone. A dialog asks what to do.
         missing_path_project: Option<Shared<Project>> = MissingPathProject "missingPathProject",
         paused_tasks_by_project: PausedTasks = PausedTasksByProject "pausedTasksByProject",
+        boards_by_project: Boards = BoardsByProject "boardsByProject",
     }
 }
 
@@ -172,7 +183,18 @@ impl ProjectsState {
 
     pub fn apply_paused_tasks(&mut self, paused_tasks: PausedTasksByProject) {
         self.paused_tasks_by_project =
-            merge_paused_tasks(&self.paused_tasks_by_project, paused_tasks);
+            merge_by_project(&self.paused_tasks_by_project, paused_tasks);
+    }
+
+    pub fn apply_boards(&mut self, boards: BoardsByProject) {
+        self.boards_by_project = merge_by_project(&self.boards_by_project, boards);
+    }
+
+    /// The boards of one project in their order, or `None` before they are read.
+    #[must_use]
+    pub fn boards_of(&self, project_id: &str) -> Option<&[ProjectBoardSummary]> {
+        let boards = self.boards_by_project.get(project_id)?;
+        Some(&boards.boards)
     }
 }
 
@@ -327,21 +349,8 @@ impl Projects {
                 config.collapsed_columns_by_project = Some(columns.clone());
             });
         }
-        let boards = configs.get().global_config.open_board_by_project.clone();
-        let mut boards = boards.unwrap_or_default();
-        if boards.shift_remove(id).is_some() {
-            configs.save_both("openBoardByProject", json!(boards), |config| {
-                config.open_board_by_project = Some(boards.clone());
-            });
-        }
-        let folded = configs.get().global_config.folded_projects.clone();
-        let mut folded = folded.unwrap_or_default();
-        if folded.iter().any(|project| project == id) {
-            folded.retain(|project| project != id);
-            configs.save_both("foldedProjects", json!(folded), |config| {
-                config.folded_projects = Some(folded.clone());
-            });
-        }
+        configs.clear_open_board(id);
+        configs.set_project_folded(id, false);
     }
 
     /// Opens a project. Every way it can fail ends in a toast or, for a folder that is gone, in a dialog.
@@ -653,6 +662,19 @@ impl Projects {
                 Err(error) => this
                     .window()
                     .report_failure("projects", "paused_tasks", &error),
+            }
+        })
+    }
+
+    /// Reads the boards of every project. After a failure the ones from before stay.
+    pub fn load_boards(&self) -> Running<()> {
+        let this = self.clone();
+        self.start(async move {
+            match this.window().list_boards().await {
+                Ok(boards) => {
+                    this.set(|state| state.apply_boards(boards));
+                }
+                Err(error) => this.window().report_failure("projects", "boards", &error),
             }
         })
     }

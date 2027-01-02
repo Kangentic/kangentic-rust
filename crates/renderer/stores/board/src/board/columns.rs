@@ -145,8 +145,8 @@ impl Board {
         })
     }
 
-    /// Puts the columns in this order. An id of no column is left out: the original draws an empty column
-    /// for it, and no screen sends one.
+    /// Puts the columns of one board in this order. Those of the other boards keep their places in the list, and
+    /// an id of no column is left out.
     pub fn reorder_swimlanes(&self, swimlane_ids: Vec<String>, project: InProject) -> Running<()> {
         let board = self.clone();
         self.start(async move {
@@ -158,7 +158,15 @@ impl Board {
                         let lane = state.swimlanes.iter().find(|lane| lane.id == *id)?;
                         Some(lane.with(|lane| lane.position = Number::from(index)))
                     });
-                    state.swimlanes = Shared::new(placed.collect());
+                    let placed: Vec<Shared<Swimlane>> = placed.collect();
+                    let mut in_order = placed.iter();
+                    let lanes = state.swimlanes.iter().map(|lane| {
+                        let moves = placed.iter().any(|placed| placed.id == lane.id);
+                        let next = moves.then(|| in_order.next()).flatten();
+                        next.unwrap_or(lane).clone()
+                    });
+                    let lanes = lanes.collect();
+                    state.swimlanes = Shared::new(lanes);
                 });
             }
             let saved = board

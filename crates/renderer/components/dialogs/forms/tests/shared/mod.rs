@@ -272,6 +272,7 @@ impl ProjectWindow for FakeWindow {
         fn set_project_model(id: &str, model: Option<&str>) -> Option<Project> = "projects.setDefaultModel";
         fn set_project_effort(id: &str, effort: Option<&str>) -> Option<Project> = "projects.setDefaultEffort";
         fn paused_tasks() -> PausedTasksByProject = "projects.pausedTasks";
+        fn list_boards() -> BoardsByProject = "projectBoards.list";
         fn list_groups() -> Vec<ProjectGroup> = "projectGroups.list";
         fn create_group(input: &ProjectGroupCreateInput) -> ProjectGroup = "projectGroups.create";
         fn update_group(id: &str, name: &str) -> ProjectGroup = "projectGroups.update";
@@ -373,6 +374,12 @@ impl BoardWindow for FakeWindow {
     fn is_first_run_over(&self) -> bool {
         true
     }
+
+    fn saved_open_board(&self, _: &str) -> Option<String> {
+        None
+    }
+
+    fn save_open_board(&self, _: &str, _: &str) {}
 
     fn ensure_icons(&self, _: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {
         None

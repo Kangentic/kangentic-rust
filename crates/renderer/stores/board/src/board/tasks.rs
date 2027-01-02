@@ -392,14 +392,19 @@ impl Board {
         let is_column_change = previous
             .as_ref()
             .is_none_or(|previous| previous.swimlane_id != target_id);
-        let is_to_do = is_column_change && has_role(target, SwimlaneRole::Todo);
+        // To Do on another board is no reset: the main process keeps the worktree and the branch.
+        let from = previous
+            .as_ref()
+            .and_then(|task| self.swimlane(&task.swimlane_id));
+        let resets =
+            has_role(target, SwimlaneRole::Todo) && !has_role(from.as_deref(), SwimlaneRole::Todo);
         let leaves_for_done = is_column_change && has_role(target, SwimlaneRole::Done);
         if leaves_for_done {
             self.set(|state| state.add_completing_task_id(&input.task_id));
         }
         self.set(|state| state.show_move(&input, leaves_for_done));
 
-        if is_to_do
+        if resets
             && !skip_confirmation
             && let Some(previous) = &previous
             && self.asks_about_changes(&input, previous).await
@@ -417,7 +422,7 @@ impl Board {
             starts_agent,
         };
         self.expect_agent(&moving, target);
-        if is_to_do {
+        if resets {
             self.sessions().set(|state| {
                 let task_id = &moving.input.task_id;
                 remove_sessions_of_tasks(state, |of_task| of_task == task_id);

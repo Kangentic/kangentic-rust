@@ -27,6 +27,7 @@ use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
+use kangentic_ui_stores_board::lanes_on_same_board;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::board::board_workflow::translated_workflow_refusal;
 use kangentic_ui_utils_board::board::task_progress::{SessionDisplayKind, has_session_lifecycle};
@@ -670,8 +671,11 @@ impl TaskActions {
     pub fn archive(&self) -> Running<()> {
         self.run(|this| async move {
             let is_done = |role: &OrUnknown<SwimlaneRole>| *role == SwimlaneRole::Done;
-            let mut lanes = this.host.swimlanes.iter();
-            let Some(done) = lanes.find(|lane| lane.role.as_ref().is_some_and(is_done)) else {
+            let lanes = lanes_on_same_board(&this.host.swimlanes, &this.task().swimlane_id);
+            let Some(done) = lanes
+                .iter()
+                .find(|lane| lane.role.as_ref().is_some_and(is_done))
+            else {
                 return;
             };
             if !this.given.owns_os_window {

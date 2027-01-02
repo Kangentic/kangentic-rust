@@ -42,6 +42,9 @@ export interface LayoutState {
   archivedTasks?: Task[];
   swimlanes?: Swimlane[];
   activeView?: 'board' | 'backlog';
+  /** The board that is asked for, and the boards of every project: of the desktop app after 0.74.0. */
+  openBoardId?: string;
+  boardsByProject?: Record<string, unknown>;
   boardManagerOpen?: boolean;
   sessions?: Session[];
   sessionActivity?: Record<string, ActivityState>;
@@ -96,8 +99,8 @@ export function fill(state: LayoutState, did: (what: string) => void = () => {})
     const known = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined));
     if (Object.keys(known).length > 0) (store as AnyStore).setState(known);
   };
-  put(useProjectStore, { currentProject: state.project, projects: state.projects, hydrated: state.projectsHydrated });
-  put(useBoardStore, { tasks: state.tasks, archivedTasks: state.archivedTasks, swimlanes: state.swimlanes, activeView: state.activeView, boardManagerOpen: state.boardManagerOpen });
+  put(useProjectStore, { currentProject: state.project, projects: state.projects, hydrated: state.projectsHydrated, boardsByProject: state.boardsByProject });
+  put(useBoardStore, { tasks: state.tasks, archivedTasks: state.archivedTasks, swimlanes: state.swimlanes, activeView: state.activeView, openBoardId: state.openBoardId, boardManagerOpen: state.boardManagerOpen });
   put(useSessionStore, {
     sessions: state.sessions, sessionActivity: state.sessionActivity, sessionsHydrated: state.sessionsHydrated,
     commandBarOpening: state.commandBarOpening, pendingDetailWindowsProjectId: state.pendingDetailWindowsProjectId,

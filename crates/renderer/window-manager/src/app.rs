@@ -53,6 +53,8 @@ pub trait WindowsHost {
     fn open_project(&self, project_id: &str);
     /// `useBoardStore().loadArchivedTasks`. It ends the same way when the tasks could not be read.
     fn load_archived_tasks(&self) -> LocalBoxFuture<'static, ()>;
+    /// `useBoardStore().showBoardOfTask`
+    fn show_board_of_task(&self, task_id: &str);
     /// `useSessionStore().setDetailTaskId`
     fn set_detail_task_id(&self, task_id: Option<&str>);
     /// `useSessionStore().setConversationSessionId(null)`
@@ -105,6 +107,10 @@ impl WindowsHost for AppHost {
 
     fn load_archived_tasks(&self) -> LocalBoxFuture<'static, ()> {
         self.board.load_archived_tasks().map(drop).boxed_local()
+    }
+
+    fn show_board_of_task(&self, task_id: &str) {
+        self.board.show_board_of_task(task_id);
     }
 
     fn set_detail_task_id(&self, task_id: Option<&str>) {

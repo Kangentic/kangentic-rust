@@ -1,6 +1,7 @@
 // Records what 0.77.0 added to the repositories: boards, the columns on them, and a planned task's board.
 import type Database from 'better-sqlite3';
 import { AutomationRepository, renameAutomationColumnReferences } from '../../../../../../src/main/db/repositories/automation-repository';
+import { TaskRepository } from '../../../../../../src/main/db/repositories/task-repository';
 import { BoardRepository } from '../../../../../../src/main/db/repositories/board-repository';
 import { SwimlaneRepository, deleteSwimlaneRowWithReferences } from '../../../../../../src/main/db/repositories/swimlane-repository';
 import { parseDraft } from '../../../../../../src/main/db/repositories/workflow-repository';
@@ -34,6 +35,10 @@ const boardRow = (boardId: string, position: number, values: object = {}) => row
 const laneRow = (laneId: string, boardId: string | null, position: number, values: object = {}) => row('swimlanes', { id: laneId, board_id: boardId, name: laneId, position, created_at: 't', ...values });
 
 const plan = (workflowId: string, draft: unknown) => row('workflows', { id: workflowId, title: workflowId, draft_json: typeof draft === 'string' || draft === null ? draft : JSON.stringify(draft), created_at: 't' });
+
+let archivedCount = 0;
+const archivedTask = (taskId: string, laneId: string, archivedAt: string, labels: string[]) =>
+  task(taskId, { display_id: ++archivedCount, swimlane_id: laneId, archived_at: archivedAt, labels: JSON.stringify(labels) });
 
 /** A second board beside the seven columns of the home board, with names and roles both have. */
 const SECOND_BOARD: Call = ['sql',
@@ -130,6 +135,19 @@ export default {
     ['sql', "UPDATE column_automations SET type = 'move_to_column', config_json = '{\"targetColumn\":\"Planning\"}'"],
     ['renameColumn', 'Planning', 'Plan', []], ['renameColumn', 'Planning', 'Plan', ['second-own', 'second-planning']], ['renameColumn', 'Planning', 'Plan', [PLANNING, TO_DO]],
   ]]),
+
+  // Each board gets its own newest cards, so that a busy one does not take the places of a quiet one.
+  'archived-of-boards': projectCalls((db) => withMethods(new TaskRepository(db), {}), [
+    [
+      SECOND_BOARD, ['listArchivedPreview', 2],
+      ['sql', archivedTask('home-1', DONE, '1', ['x']), archivedTask('home-2', DONE, '5', ['x', 'y']), archivedTask('home-3', DONE, '6', ['y']), archivedTask('home-4', PLANNING, '7', [])], ['listArchivedPreview', 2], ['listArchivedPreview', 100],
+      ['sql', archivedTask('there-1', 'second-done', '2', ['z']), archivedTask('there-2', 'second-own', '3', ['x'])], ['listArchivedPreview', 2], ['listArchivedPreview', 1.9], ['listArchivedPreview', 0], ['listArchivedPreview', 4],
+    ],
+    // One board, and no column at all.
+    [
+      ['sql', archivedTask('a', DONE, '1', ['x']), archivedTask('b', DONE, '2', []), archivedTask('c', PLANNING, '3', [])], ['listArchivedPreview', 1], ['listArchivedPreview', 3],
+    ],
+  ]),
 
   'draft-board': { call: (stored: unknown) => parseDraft(JSON.stringify({ tasks: [{ key: 'a', title: 'A', board_id: stored }], links: [] }))?.tasks[0].board_id ?? null, inputs: [['second'], [''], [5], [null]] },
 };

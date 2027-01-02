@@ -57,8 +57,8 @@ pub fn DoneSwimlane(swimlane: Shared<Swimlane>, tasks: Rows<Task>) -> Element {
     let close_completed = use_callback(move |()| shows_completed.set(false));
     let (archived_tasks, archived_total, recently_archived) = use_shown(&BOARD, (), |state, ()| {
         (
-            state.archived_tasks.clone(),
-            state.archived_total_count,
+            state.open_archived_tasks(),
+            state.open_archived_count(),
             state.recently_archived_id.clone(),
         )
     });

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use futures_util::FutureExt as _;
 use futures_util::future::{self, LocalBoxFuture, try_join};
+use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
@@ -48,6 +49,7 @@ pub struct HeldArchive {
     pub archived_tasks: Rows<Task>,
     pub archived_total_count: Number,
     pub older_label_counts: Shared<Vec<(String, Number)>>,
+    pub older_count_by_board: Shared<IndexMap<String, Number>>,
     pub archived_fully_loaded: bool,
 }
 
@@ -63,6 +65,8 @@ impl BoardState {
         self.archived_total_count = payload.total_count;
         self.older_label_counts =
             keep_if_same_json(&self.older_label_counts, payload.older_label_counts);
+        self.older_count_by_board =
+            keep_if_same_json(&self.older_count_by_board, payload.older_count_by_board);
     }
 
     #[must_use]
@@ -71,6 +75,7 @@ impl BoardState {
             archived_tasks: self.archived_tasks.clone(),
             archived_total_count: self.archived_total_count,
             older_label_counts: self.older_label_counts.clone(),
+            older_count_by_board: self.older_count_by_board.clone(),
             archived_fully_loaded: self.archived_fully_loaded,
         }
     }
@@ -84,6 +89,7 @@ impl BoardState {
         self.archived_tasks = snapshot.archived_tasks;
         self.archived_total_count = snapshot.archived_total_count;
         self.older_label_counts = snapshot.older_label_counts;
+        self.older_count_by_board = snapshot.older_count_by_board;
         self.archived_fully_loaded = snapshot.archived_fully_loaded;
     }
 
@@ -485,6 +491,7 @@ fn whole_archive(tasks: Vec<Task>) -> BoardArchivedPreview {
         total_count: Number::from(tasks.len()),
         tasks,
         older_label_counts: Vec::new(),
+        older_count_by_board: IndexMap::new(),
     }
 }
 

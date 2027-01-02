@@ -598,6 +598,7 @@ impl SessionReplica {
                 state.task_edit_request = edit;
             }
             state.artifacts_view_request = request(options.artifacts_view);
+            state.task_board_request = request(true);
         });
         if let Some(task_id) = task_id {
             self.others().updater.set(UpdaterState::close_page);

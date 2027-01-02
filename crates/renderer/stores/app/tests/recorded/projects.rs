@@ -6,14 +6,14 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult,
-    ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
-    ProjectRelocateOptions, ProjectRelocateResult, SshClearHostDataResult, SshClientStatus,
-    SshConfigHost, SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe,
-    SshHostProgram, SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe,
+    BoardsByProject, PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult,
+    ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
+    ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult, SshClearHostDataResult,
+    SshClientStatus, SshConfigHost, SshDetectClientOptions, SshDirectoryListing, SshHostAddInput,
+    SshHostKeyProbe, SshHostProgram, SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe,
 };
 use kangentic_ui_stores::projects::{
-    OpenProjectOutcome, PausedTasks, ProjectWindow, ProjectsState, merge_paused_tasks,
+    OpenProjectOutcome, PausedTasks, ProjectWindow, ProjectsState, merge_by_project,
 };
 use kangentic_ui_stores::ssh::{SshState, SshWindow};
 use kangentic_ui_stores::window::{Answer, Window as _};
@@ -83,6 +83,10 @@ fn act_on_projects(Stage { projects, .. }: &Stage, name: &str, given: &Arguments
         "projects.applyPausedTasks" => {
             nothing(projects.set(|state| state.apply_paused_tasks(given.at(0))))
         }
+        "projects.loadProjectBoards" => later(projects.load_boards()),
+        "projects.applyProjectBoards" => {
+            nothing(projects.set(|state| state.apply_boards(given.at(0))))
+        }
         "projects.loadGroups" => later(projects.load_groups()),
         "projects.createGroup" => or_error(projects.create_group(&given.at(0))),
         "projects.updateGroup" => or_error(projects.update_group(given.text(0), given.text(1))),
@@ -136,6 +140,7 @@ fn act_on_hosts(Stage { ssh, .. }: &Stage, name: &str, given: &Arguments) -> Opt
 recorded! {
     projects "projects",
     a_deleted_project_leaves_nothing_of_its_boards "newer/deleted-project",
+    the_boards_of_every_project "newer/project-boards",
     ssh "ssh",
 }
 
@@ -182,20 +187,20 @@ fn a_project_whose_paused_tasks_did_not_change_keeps_its_list() {
             .collect::<IndexMap<_, _>>(),
     );
 
-    let same = merge_paused_tasks(
+    let same = merge_by_project(
         &previous,
         read_all(json!({ "a": tasks("One"), "b": tasks("Two") })),
     );
     assert!(same == previous);
 
-    let renamed = merge_paused_tasks(
+    let renamed = merge_by_project(
         &previous,
         read_all(json!({ "a": tasks("Renamed"), "b": tasks("Two") })),
     );
     assert!(renamed != previous && renamed["a"] != previous["a"]);
     assert!(renamed["b"] == previous["b"]);
 
-    let dropped = merge_paused_tasks(&previous, read_all(json!({ "a": tasks("One") })));
+    let dropped = merge_by_project(&previous, read_all(json!({ "a": tasks("One") })));
     assert!(dropped.len() == 1 && dropped["a"] == previous["a"]);
 }
 
@@ -274,6 +279,10 @@ impl ProjectWindow for FakeWindow {
 
     fn paused_tasks(&self) -> Answer<PausedTasksByProject> {
         self.call("projects.pausedTasks", Vec::new())
+    }
+
+    fn list_boards(&self) -> Answer<BoardsByProject> {
+        self.call("projectBoards.list", Vec::new())
     }
 
     fn list_groups(&self) -> Answer<Vec<ProjectGroup>> {

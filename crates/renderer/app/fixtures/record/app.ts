@@ -42,7 +42,7 @@ async function forgetSounds(): Promise<void> {
   sounds.previewEventSound('onAgentIdle', 'off');
 }
 
-async function playApp(steps: Step[]): Promise<unknown[]> {
+export async function playApp(steps: Step[]): Promise<unknown[]> {
   cancelAutoNameTimersAndClear();
   resetCoalescerForHmr();
   windowClosingState.closing = false;
@@ -69,8 +69,8 @@ async function playApp(steps: Step[]): Promise<unknown[]> {
   });
 }
 
-const push = (method: string, ...values: unknown[]): Step => ['push', method, ...values];
-const answer = (name: string, value: unknown): Step => ['answer', name, value];
+export const push = (method: string, ...values: unknown[]): Step => ['push', method, ...values];
+export const answer = (name: string, value: unknown): Step => ['answer', name, value];
 const fail = (name: string, message: string): Step => ['fail', name, message];
 const wait = (milliseconds: number): Step => ['wait', milliseconds];
 const card: Step = ['click', 'card'];
@@ -118,9 +118,6 @@ const launches: Record<string, Step[]> = {
     ['mount'], push('projects.onAutoOpened', project('beta')), push('projects.onPathMissing', project('gamma')), push('projects.onPausedTasksChanged', { alpha: [{ taskId: 'a1', displayId: 1, title: 'One', columnName: 'Doing', suspendedBy: 'user' }] }),
     push('popOut.onChanged', ['stats']), push('updater.onStatus', status('ready', { version: '0.75.0' })), push('announcements.onChanged', { history: [announcement] }),
     push('browser.onOffscreenSurfaces', [{ taskId: 'a1', driving: false }]), push('browser.onCrashedSurfaces', { a1: 'crashed' }),
-  ],
-  'the list of projects changed': [
-    ['mount'], answer('projects.list', []), answer('projects.getCurrent', null), push('projects.onListChanged'), answer('projects.list', [project('alpha')]), answer('projects.getCurrent', project('alpha')),
   ],
 };
 

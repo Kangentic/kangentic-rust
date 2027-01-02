@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_types::{ActivityState, Session, SessionStatus};
 
 use crate::dictation::text_target::{
@@ -111,6 +111,8 @@ pub struct TerminalView<'a> {
     /// The Command Terminals of every project.
     pub transient_sessions: &'a IndexMap<String, TransientSessionEntry>,
     pub current_project_id: Option<&'a str>,
+    /// The tasks of the project's other boards, whose terminals have no tab in the bottom panel.
+    pub other_board_task_ids: Option<&'a IndexSet<String>>,
     pub find_session_for_task: FindSessionForTask,
 }
 
@@ -226,6 +228,7 @@ pub fn resolve_dictation_target<CurrentPage: Page>(
             current_project_id: view.current_project_id,
             session_activity: view.session_activity,
             owned_session_ids: None,
+            other_board_task_ids: view.other_board_task_ids,
             panel_shows_terminal: true,
         };
         derive_panel_session_id(&input)

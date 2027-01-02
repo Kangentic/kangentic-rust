@@ -152,6 +152,8 @@ state! {
         detail_task_initial_edit: bool = DetailTaskInitialEdit "detailTaskInitialEdit",
         task_edit_request: Option<Shared<TaskRequest>> = TaskEditRequest "taskEditRequest",
         artifacts_view_request: Option<Shared<TaskRequest>> = ArtifactsViewRequest "artifactsViewRequest",
+        /// The person opened this task, so its board comes up behind its window.
+        task_board_request: Option<Shared<TaskRequest>> = TaskBoardRequest "taskBoardRequest",
         /// The sessions whose terminal is in a window, so the bottom panel leaves them alone.
         dialog_session_ids: Shared<Vec<String>> = DialogSessionIds "dialogSessionIds",
         remote_detail_task_ids: Shared<Vec<String>> = RemoteDetailTaskIds "remoteDetailTaskIds",

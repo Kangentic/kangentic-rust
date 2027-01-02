@@ -182,6 +182,12 @@ impl BoardWindow for Asks {
 
     fn end_first_run(&self) {}
 
+    fn saved_open_board(&self, _: &str) -> Option<String> {
+        None
+    }
+
+    fn save_open_board(&self, _: &str, _: &str) {}
+
     fn ensure_icons(&self, _: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {
         None
     }
@@ -278,6 +284,7 @@ impl ProjectWindow for Asks {
         fn set_project_model(id: &str, model: Option<&str>) "projects.setDefaultModel" -> Option<Project>;
         fn set_project_effort(id: &str, effort: Option<&str>) "projects.setDefaultEffort" -> Option<Project>;
         fn paused_tasks() "projects.pausedTasks" -> PausedTasksByProject;
+        fn list_boards() "projectBoards.list" -> BoardsByProject;
         fn list_groups() "projectGroups.list" -> Vec<ProjectGroup>;
         fn create_group(input: &ProjectGroupCreateInput) "projectGroups.create" -> ProjectGroup;
         fn update_group(id: &str, name: &str) "projectGroups.update" -> ProjectGroup;

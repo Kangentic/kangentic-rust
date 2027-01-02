@@ -193,6 +193,7 @@ impl ProjectWindow for WalkWindow {
         fn set_project_model(id: &str, model: Option<&str>) "projects.setDefaultModel" -> Option<Project>;
         fn set_project_effort(id: &str, effort: Option<&str>) "projects.setDefaultEffort" -> Option<Project>;
         fn paused_tasks() "projects.pausedTasks" -> PausedTasksByProject;
+        fn list_boards() "projectBoards.list" -> BoardsByProject;
         fn list_groups() "projectGroups.list" -> Vec<ProjectGroup>;
         fn create_group(input: &ProjectGroupCreateInput) "projectGroups.create" -> ProjectGroup;
         fn update_group(id: &str, name: &str) "projectGroups.update" -> ProjectGroup;

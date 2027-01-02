@@ -205,10 +205,16 @@ pub fn TaskWorkflowPanel(
             .map(|project| project.id.clone())
     });
     let is_open_board = home_project_id == board_project_id;
-    let open_board_color = use_shown(&BOARD, is_open_board, |state, is_open_board| {
-        let mut lanes = state.swimlanes.iter().filter(|_| *is_open_board);
-        let done = lanes.find(|lane| lane_role(lane) == Some(SwimlaneRole::Done));
-        done.map(|lane| lane.color.clone())
+    let home_board_id = detail
+        .as_ref()
+        .and_then(|detail| detail.home_board_id.clone());
+    let live_home_board_id = home_board_id.filter(|_| is_open_board);
+    let open_board_color = use_shown(&BOARD, live_home_board_id, |state, home_board_id| {
+        let home_board_id = home_board_id.as_ref()?;
+        let done = state.swimlanes.iter().find(|lane| {
+            lane.board_id == *home_board_id && lane_role(lane) == Some(SwimlaneRole::Done)
+        })?;
+        Some(done.color.clone())
     });
     let done_column_color = open_board_color
         .or_else(|| {

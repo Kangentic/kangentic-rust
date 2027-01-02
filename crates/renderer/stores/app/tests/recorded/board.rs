@@ -156,6 +156,14 @@ impl BoardWindow for FakeWindow {
         not_asked()
     }
 
+    fn saved_open_board(&self, _: &str) -> Option<String> {
+        not_asked()
+    }
+
+    fn save_open_board(&self, _: &str, _: &str) {
+        not_asked()
+    }
+
     fn ensure_icons(&self, _: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {
         not_asked()
     }

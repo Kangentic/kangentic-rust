@@ -292,19 +292,32 @@ struct OnBoard {
     source_task_label: Option<String>,
 }
 
-fn use_on_board(workflow_id: Option<String>, source_task_id: Option<String>) -> OnBoard {
+/// `home_board_id` is the board Start makes the planned tasks on. Before a workflow is read, it is the first one.
+fn use_on_board(
+    workflow_id: Option<String>,
+    source_task_id: Option<String>,
+    home_board_id: Option<String>,
+) -> OnBoard {
     use_shown(
         &BOARD,
-        (workflow_id, source_task_id),
-        |state, (workflow_id, source_task_id)| {
+        (workflow_id, source_task_id, home_board_id),
+        |state, (workflow_id, source_task_id, home_board_id)| {
+            let first_board_id = state.swimlanes.first().map(|lane| &lane.board_id);
+            let home_board_id = home_board_id.as_ref().or(first_board_id);
             let lane = |role| {
                 let mut lanes = state.swimlanes.iter();
-                lanes.find(|lane| lane_role(lane) == Some(role))
+                lanes.find(|lane| {
+                    Some(&lane.board_id) == home_board_id && lane_role(lane) == Some(role)
+                })
             };
             let todo_lane_id = lane(SwimlaneRole::Todo).map(|lane| lane.id.clone());
+            let is_to_do = |lane_id: &String| {
+                let mut lanes = state.swimlanes.iter();
+                lanes.any(|lane| lane.id == *lane_id && lane_role(lane) == Some(SwimlaneRole::Todo))
+            };
             let source = source_task_id.as_ref().filter(|id| !id.is_empty());
             let source = source.and_then(|id| state.tasks.iter().find(|task| task.id == *id));
-            let source = source.filter(|task| Some(&task.swimlane_id) == todo_lane_id.as_ref());
+            let source = source.filter(|task| is_to_do(&task.swimlane_id));
             OnBoard {
                 source_task_label: source.map(|task| format!("#{}", task.display_id)),
                 done_color: lane(SwimlaneRole::Done).map(|lane| lane.color.clone()),
@@ -409,10 +422,19 @@ pub fn WorkflowsView() -> Element {
     let source_task_id = selected
         .as_ref()
         .and_then(|summary| summary.workflow.source_task_id.clone());
-    let on_board = use_on_board(selected_id.clone(), source_task_id);
+    let home_board_id = detail
+        .as_ref()
+        .and_then(|detail| detail.home_board_id.clone());
+    let on_board = use_on_board(selected_id.clone(), source_task_id, home_board_id);
+    // The store has the columns of one project, and the workflow can be another's.
     let done_column_color = on_board
         .done_color
         .clone()
+        .or_else(|| {
+            let detail = detail.as_ref()?;
+            let ends = detail.board_ends.get(detail.home_board_id.as_ref()?)?;
+            ends.done.as_ref()?.color.clone()
+        })
         .unwrap_or_else(|| DONE_COLOR_FALLBACK.to_owned());
     let visible_keys = use_memo_with(
         (detail.clone(), trimmed_find(&find_query)),

@@ -37,7 +37,7 @@ impl WalkthroughActivation {
         let app = &self.0;
         app.configs
             .set(|configs| configs.set_walkthrough_step(Some(step.key)));
-        let swimlanes = app.board.get().swimlanes.clone();
+        let swimlanes = app.board.get().open_lanes();
         let lane = app.elsewhere.auto_spawn_lane(&swimlanes);
         match step.opens(&swimlanes, lane.as_deref()) {
             StepOpens::ProjectSettings(tab) => {

@@ -137,10 +137,17 @@ impl TerminalsOnScreen {
         let project = project_id.as_deref();
         let is_workflows_page_open = page.workflows_page.get().page_open;
         let agent_pane = page.workflows.get().agent_pane_session_id.clone();
+        let board = page.board.get();
+        let other_boards = board.other_board_task_ids();
         Self {
-            view: page.board.get().active_view,
+            view: board.active_view,
             is_panel_in_settings: page.config.get().config.terminal_panel_visible,
-            panel_session_id: panel_session_id(&sessions, project, panel_shows_terminal),
+            panel_session_id: panel_session_id(
+                &sessions,
+                &other_boards,
+                project,
+                panel_shows_terminal,
+            ),
             dialog_session_ids: Shared::clone(&sessions.dialog_session_ids),
             remote_detail_task_ids: Shared::clone(&sessions.remote_detail_task_ids),
             is_command_bar_visible: sessions.command_bar_visible,

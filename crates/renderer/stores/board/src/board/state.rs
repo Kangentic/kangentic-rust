@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::completion_gate::CompletionGate;
 use super::lane_pins::LanePin;
+use super::open_board::OpenBoardLists;
 use crate::store::state;
 use crate::{Ids, Rows, Shared};
 
@@ -101,6 +102,8 @@ state! {
         archived_total_count: Number = ArchivedTotalCount "archivedTotalCount",
         /// How often each label is on a task in Done that is not loaded.
         older_label_counts: Shared<Vec<(String, Number)>> = OlderLabelCounts "olderLabelCounts",
+        /// How many tasks in Done each board has that are not loaded.
+        older_count_by_board: Shared<IndexMap<String, Number>> = OlderCountByBoard "olderCountByBoard",
         archived_fully_loaded: bool = ArchivedFullyLoaded "archivedFullyLoaded",
         /// How many open screens show every task in Done.
         archive_viewers: u32 = ArchiveViewers "archiveViewers",
@@ -139,5 +142,10 @@ state! {
         lane_pins: Shared<IndexMap<String, LanePin>> = LanePins "lanePins",
         automations: Shared<Vec<ColumnAutomation>> = Automations "automations",
         automations_loaded: bool = AutomationsLoaded "automationsLoaded",
+        /// The board last asked for, which may be gone. [`Self::open_board`] is the one on the screen.
+        open_board_id: Option<String> = OpenBoardId "openBoardId",
+        /// Never a change.
+        #[serde(skip)]
+        open_board_lists: OpenBoardLists = OpenBoardLists "openBoardLists",
     }
 }

@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::rc::{Rc, Weak};
 
 use dioxus::prelude::*;
+use indexmap::IndexSet;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     OnboardingStepKey, PopOutDescriptor, PopOutProjectParams, PopOutWorkflowsParams, Project,
@@ -30,7 +31,7 @@ use kangentic_ui_hooks::terminal::use_terminal_resize::{
 use kangentic_ui_pop_out::use_pop_out::{PopOut, use_pop_out};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::SessionState;
-use kangentic_ui_stores_board::board::BoardView;
+use kangentic_ui_stores_board::board::{BoardState, BoardView};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_utils_text::page::Frames;
 use kangentic_ui_utils_text::terminal::panel_sessions::{
@@ -415,7 +416,11 @@ fn use_onboarding(app: &LayoutApp, project: Option<&Shared<Project>>) {
 }
 
 /// Why the terminal panel is held closed.
-fn force_collapse(state: &SessionState, project_id: Option<&str>) -> Option<TerminalForceCollapse> {
+fn force_collapse(
+    state: &SessionState,
+    other_board_task_ids: &IndexSet<String>,
+    project_id: Option<&str>,
+) -> Option<TerminalForceCollapse> {
     let sessions: Vec<Session> = state
         .sessions
         .iter()
@@ -427,6 +432,7 @@ fn force_collapse(state: &SessionState, project_id: Option<&str>) -> Option<Term
         dialog_session_ids: &state.dialog_session_ids,
         remote_detail_task_ids: &state.remote_detail_task_ids,
         mobile_terminal_streamed_session_ids: &state.mobile_terminal_streamed_session_ids,
+        other_board_task_ids: Some(other_board_task_ids),
     });
     resolve_terminal_force_collapse(&ForceCollapseInput {
         counts: PanelSessionCounts {
@@ -480,9 +486,10 @@ pub fn AppLayout() -> Element {
     let active_view = use_store(app.board.store(), |board| board.active_view);
     let sidebar = elsewhere.use_sidebar_resize(is_sidebar_visible, sidebar_width);
 
+    let other_boards = use_store(app.board.store(), BoardState::other_board_task_ids);
     let held = use_store(app.sessions.store(), {
         let project_id = project_id.clone();
-        move |state| force_collapse(state, project_id.as_deref())
+        move |state| force_collapse(state, &other_boards, project_id.as_deref())
     });
     let is_restoring = use_store(app.sessions.store(), {
         let project_id = project_id.clone();

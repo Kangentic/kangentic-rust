@@ -20,8 +20,18 @@ struct BoardAnswer {
 }
 
 impl BoardState {
-    /// `keep_full` leaves the whole archive in place while a screen shows it.
-    fn hydrate(&mut self, answer: BoardAnswer, keep_full: bool) {
+    /// `keep_full` leaves the whole archive in place while a screen shows it. `saved_board` is the board the
+    /// project was last left on.
+    fn hydrate(&mut self, answer: BoardAnswer, keep_full: bool, saved_board: Option<String>) {
+        // A saved board that was deleted is no pick. With none ever picked, the board on the screen stays when an
+        // order puts another one first.
+        let saved_board = saved_board.filter(|board_id| {
+            answer
+                .swimlanes
+                .iter()
+                .any(|lane| lane.board_id == *board_id)
+        });
+        self.open_board_id = saved_board.or_else(|| self.open_board().map(str::to_owned));
         self.apply_task_list(rows(answer.tasks));
         self.swimlanes = share_swimlanes(&self.swimlanes, rows(answer.swimlanes));
         let archive = answer.archive;
@@ -31,12 +41,13 @@ impl BoardState {
         }
         self.archived_fully_loaded = keep_full;
         self.archived_total_count = archive.total_count;
-        let older = if keep_full {
-            Vec::new()
+        let (older, older_by_board) = if keep_full {
+            Default::default()
         } else {
-            archive.older_label_counts
+            (archive.older_label_counts, archive.older_count_by_board)
         };
         self.older_label_counts = keep_if_same_json(&self.older_label_counts, older);
+        self.older_count_by_board = keep_if_same_json(&self.older_count_by_board, older_by_board);
         self.loading = false;
         self.hydrated = true;
     }
@@ -61,7 +72,9 @@ impl Board {
                     drop(board.load_automations());
                     let state = board.get();
                     let keep_full = state.archive_viewers > 0 && state.archived_fully_loaded;
-                    board.set(|state| state.hydrate(answer, keep_full));
+                    let saved_board =
+                        project_id.and_then(|id| board.window().saved_open_board(&id));
+                    board.set(|state| state.hydrate(answer, keep_full, saved_board));
                     if keep_full {
                         board.refresh_full_archive();
                     }

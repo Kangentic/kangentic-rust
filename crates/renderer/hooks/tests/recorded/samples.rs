@@ -1,6 +1,6 @@
 //! Whole records from the few fields a recording gives.
 
-use kangentic_shared_types::{BacklogTask, Session, Task};
+use kangentic_shared_types::{BacklogTask, Session, Swimlane, Task};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -97,4 +97,28 @@ pub fn session(fields: &Value) -> Session {
         "cwd": "/", "startedAt": "", "exitCode": null, "resuming": false,
     });
     filled(whole, &["agentSessionId"], fields)
+}
+
+pub fn swimlane(fields: &Value) -> Swimlane {
+    let whole = json!({
+        "id": "a", "name": "", "position": 0, "color": "", "is_archived": false, "is_ghost": false,
+        "auto_spawn": false, "auto_command_mode": "", "first_message_enabled": false, "plan_approval": "",
+        "handoff_context": false, "session_target": "", "session_spawn_strategy": "", "created_at": "",
+    });
+    let nulls = [
+        "description",
+        "role",
+        "icon",
+        "permission_mode",
+        "auto_command",
+        "first_message",
+        "first_message_filter",
+        "first_message_condition",
+        "plan_exit_target_id",
+        "agent_override",
+        "model_override",
+        "effort_override",
+        "max_agents",
+    ];
+    filled(whole, &nulls, fields)
 }

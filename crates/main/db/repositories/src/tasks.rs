@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use indexmap::IndexSet;
+use indexmap::{IndexMap, IndexSet};
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_content::artifacts::local_artifacts::parse_local_artifact_summaries;
 use kangentic_shared_content::artifacts::platforms::{
@@ -20,7 +20,7 @@ use kangentic_shared_types::{
     TaskArtifactSource, TaskCreateInput, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin,
     TaskRunMode, TaskUpdateInput, TaskWorkflowMembership, WorktreeSkipReason,
 };
-use rusqlite::{Connection, Params, params};
+use rusqlite::{Connection, Params, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::dev_ports::DevPortRepository;
@@ -174,6 +174,12 @@ macro_rules! clear_workflow_columns {
     };
 }
 
+/// As many `?` as there are values, for a list in a query.
+fn places(count: usize) -> String {
+    vec!["?"; count].join(", ")
+}
+
+/// From 1 to 100 rows, whatever was asked for.
 fn page_size(limit: Number) -> f64 {
     limit.get().floor().clamp(1.0, 100.0)
 }
@@ -1294,13 +1300,14 @@ impl<'a> TaskRepository<'a> {
         Ok(count.unwrap_or(Number::ZERO))
     }
 
-    /// The last archived tasks, up to 100, with how many there are and the labels of the rest.
+    /// The last archived tasks of each board, up to 100 of each, with how many there are and the labels of the rest.
     ///
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_archived_preview(&self, limit: Number) -> Result<BoardArchivedPreview> {
-        let page = self.list_archived_page(limit, Number::ZERO)?;
-        let shown: HashSet<&String> = page.tasks.iter().map(|task| &task.id).collect();
+        let total_count = self.count_archived(None)?;
+        let (tasks, older_count_by_board) = self.newest_archived(limit, total_count)?;
+        let shown: HashSet<&String> = tasks.iter().map(|task| &task.id).collect();
         let sql = "SELECT id, labels FROM tasks WHERE archived_at IS NOT NULL";
         let rows: Vec<(String, String)> = all(self.connection, sql, [], |row| {
             Ok((at(row, 0)?, at(row, 1)?))
@@ -1313,7 +1320,8 @@ impl<'a> TaskRepository<'a> {
         let tally = tally_label_usage(older.iter().map(|labels| Some(labels.as_slice())));
         let counts = tally.counts.into_iter();
         Ok(BoardArchivedPreview {
-            total_count: page.total_count,
+            total_count,
+            older_count_by_board,
             older_label_counts: counts
                 .map(|(label, count)| {
                     (
@@ -1322,8 +1330,73 @@ impl<'a> TaskRepository<'a> {
                     )
                 })
                 .collect(),
-            tasks: page.tasks,
+            tasks,
         })
+    }
+
+    /// The last archived tasks of each board, and how many more each board has.
+    fn newest_archived(
+        &self,
+        limit: Number,
+        total_count: Number,
+    ) -> Result<(Vec<Task>, IndexMap<String, Number>)> {
+        let limit = page_size(limit);
+        let columns: Vec<(String, Option<String>)> = all(
+            self.connection,
+            "SELECT id, board_id FROM swimlanes",
+            [],
+            |row| Ok((at(row, 0)?, at(row, 1)?)),
+        )?;
+        let mut columns_by_board: IndexMap<String, Vec<String>> = IndexMap::new();
+        for (id, board_id) in columns {
+            let board_id = board_id.unwrap_or_default();
+            columns_by_board.entry(board_id).or_default().push(id);
+        }
+        let mut older = IndexMap::new();
+        let mut keep_older = |board_id: &str, count: Number| {
+            if count.get() > limit {
+                older.insert(board_id.to_owned(), Number::new(count.get() - limit));
+            }
+        };
+        if columns_by_board.len() <= 1 {
+            let tasks = self.many(
+                "WHERE t.archived_at IS NOT NULL ORDER BY t.archived_at DESC LIMIT ?",
+                [limit],
+            )?;
+            if let Some(board_id) = columns_by_board.keys().next() {
+                keep_older(board_id, total_count);
+            }
+            return Ok((tasks, older));
+        }
+        // Every load of a board runs this, so both reads per board stay inside `idx_tasks_archived_by_column`.
+        let mut newest: Vec<String> = Vec::new();
+        for (board_id, columns) in &columns_by_board {
+            let on_board = format!(
+                "FROM tasks WHERE swimlane_id IN ({}) AND archived_at IS NOT NULL",
+                places(columns.len())
+            );
+            let count: Option<Number> = first(
+                self.connection,
+                &format!("SELECT COUNT(*) {on_board}"),
+                params_from_iter(columns),
+                |row| at(row, 0),
+            )?;
+            keep_older(board_id, count.unwrap_or(Number::ZERO));
+            // The limit is a whole number of up to three digits, so it stands in the text.
+            newest.extend(column_of_all::<String>(
+                self.connection,
+                &format!("SELECT id {on_board} ORDER BY archived_at DESC LIMIT {limit}"),
+                params_from_iter(columns),
+            )?);
+        }
+        let tasks = self.many(
+            &format!(
+                "WHERE t.id IN ({}) ORDER BY t.archived_at DESC",
+                places(newest.len())
+            ),
+            params_from_iter(&newest),
+        )?;
+        Ok((tasks, older))
     }
 
     /// Up to 100 archived tasks from `offset` on, with how many there are.

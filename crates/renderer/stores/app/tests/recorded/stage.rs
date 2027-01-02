@@ -113,7 +113,7 @@ stage! {
     toasts "toasts": Toasts, ToastsState, Shown { rows: Some(settings::toast_rows), ..Shown::default() };
     accounts "accounts": Accounts, AccountsState, ordered(&[]);
     projects "projects": Projects, ProjectsState,
-        Shown { ordered: &["pausedTasksByProject"], rows: Some(projects::project_rows), ..Shown::default() };
+        Shown { ordered: &["pausedTasksByProject", "boardsByProject"], rows: Some(projects::project_rows), ..Shown::default() };
     ssh "ssh": SshHosts, SshState, ordered(&[]);
     workflows "workflows": Workflows, WorkflowsState, Shown {
         ordered: &[

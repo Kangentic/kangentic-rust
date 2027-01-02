@@ -4,6 +4,9 @@
 import '../../../../../scripts/port-record-page';
 import type { Step } from '../../../hooks/fixtures/record/page';
 import { go, playHook, ready, result, wait } from '../record/hooks';
+import { answer, open, playSwitch, sync } from '../record/project-switch';
+import { project, session, swimlane, task } from '../record/rows';
+import { playApp, push } from '../record/app';
 import { fixedFlyouts, placed, places, type Options, type Place } from '../record/popover';
 
 const loaded: Step = ['lay', 'config', { loading: false }];
@@ -33,7 +36,49 @@ const inputs: Array<[string, Record<string, unknown>, Step[]]> = [
   ['updateToasts', {}, [loaded, ['lay', 'updater', ready('10.0.0')], go, ['toasts'], ['lay', 'updater', ready('10.0.0', 'blocked')], result, ['toasts'], ['page'], ['lay', 'updater', ready('10.0.0')], ['toasts']]],
 ];
 
+// Which board a project shows when it opens. `picked` is what the settings know of each project.
+const lanes = ['home', 'other'].flatMap((board, index) => [swimlane(`${board}-todo`, { role: 'todo', position: index * 2, board_id: board }), swimlane(`${board}-done`, { role: 'done', position: index * 2 + 1, board_id: board })]);
+const settings = (picked: Record<string, string>): Step[] => ['config.get', 'config.getGlobal'].map((name) => answer(name, { openBoardByProject: picked }));
+const loads = (picked: Record<string, string>): Step[] => [
+  answer('tasks.list', [task('a1', { swimlane_id: 'home-todo' }), task('a2', { swimlane_id: 'other-todo' })]), answer('swimlanes.list', lanes),
+  answer('tasks.listArchivedPreview', { tasks: [], totalCount: 5, olderLabelCounts: [], olderCountByBoard: { home: 2, other: 3 } }), answer('backlog.list', []), ...settings(picked), ...sync(),
+];
+const opens = (picked: Record<string, string>): Step[] => [['mount'], ...settings(picked), open('alpha'), ...loads(picked)];
+const switches: Record<string, Step[]> = {
+  'the board it was left on': opens({ alpha: 'other' }),
+  'no board was ever picked': opens({}),
+  'the board it was left on is gone': opens({ alpha: 'gone' }),
+  'a cold switch, and a warm one back': [...opens({ alpha: 'other', beta: 'home' }), open('beta'), ...loads({ alpha: 'other', beta: 'home' }), open('alpha'), open('beta')],
+  'a warm switch to a project with no pick': [...opens({ beta: 'other' }), open('beta'), ...loads({ beta: 'other' }), open('alpha')],
+  'no project': [...opens({ alpha: 'other' }), open(null)],
+};
+
+// The boards of every project, and what an agent did to projects, groups and boards.
+const boardsOf = (...ids: string[]): Record<string, unknown> => ({
+  boards: ids.map((id, index) => ({ id, name: index === 0 ? null : id, isHome: index === 0, taskCount: index })), boardIdByTaskId: {},
+});
+/** The panel stays with the agent it shows when the one that went idle has no tab on this board. */
+const goesIdle = (openBoardId: string): Step[] => [
+  ['lay', 'project', { currentProject: project('alpha'), projects: [project('alpha')] }], ['mount'], ['lay', 'config', { config: { autoFocusIdleSession: true } }],
+  ['lay', 'board', { openBoardId, swimlanes: lanes, tasks: [task('a1', { swimlane_id: 'other-todo' }), task('a2', { swimlane_id: 'home-todo' })] }],
+  ['lay', 'session', { sessions: [session('s1', 'a1', 'alpha'), session('s2', 'a2', 'alpha')], activeSessionId: 's2', sessionActivity: { s1: 'thinking', s2: 'thinking' } }],
+  push('sessions.onActivity', 's1', 'idle', { kind: 'idle', since: 1 }, 'alpha'),
+];
+const launches: Record<string, Step[]> = {
+  'an agent of the open board goes idle': goesIdle('other'),
+  'an agent of another board goes idle': goesIdle('home'),
+  'the list of projects changed': [
+    ['mount'], answer('projects.list', []), answer('projectGroups.list', []), answer('projects.getCurrent', null), push('projects.onListChanged'), answer('projects.list', [project('alpha')]),
+    answer('projectGroups.list', [{ id: 'g1', name: 'Work', position: 0, is_collapsed: false }]), answer('projects.getCurrent', project('alpha')),
+  ],
+  'the boards of the projects': [
+    ['mount'], answer('projectBoards.list', { alpha: boardsOf('home', 'bugs'), beta: boardsOf('other') }), push('projectBoards.onChanged', { alpha: boardsOf('home') }),
+  ],
+};
+
 export default {
+  'app-launch': { call: playApp, now: '2026-10-04T12:00:00.000Z', inputs: Object.entries(launches).map(([about, steps]) => [steps, about]) },
+  'project-switch': { call: playSwitch, now: '2026-10-04T12:00:00.000Z', inputs: Object.entries(switches).map(([about, steps]) => [steps, about]) },
   hooks: { call: playHook, inputs },
   'fixed-flyout-position': { call: placed, inputs: fixedFlyouts.flatMap((option) => places.map((place): [Options, Place] => [option, place])) },
 };

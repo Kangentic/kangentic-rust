@@ -40,7 +40,7 @@ fn board() -> Vec<Shared<Swimlane>> {
 
 fn with_new_column() -> (ManagerState, String) {
     let mut state = ManagerState::new(Some("plan"), &board(), &[], &[]);
-    state.add_column(&board(), String::new());
+    state.add_column(&board(), String::new(), String::new());
     state.update_active(|column| "Review".clone_into(&mut column.name));
     let id = state.active_id.clone();
     (state, id)
@@ -304,7 +304,7 @@ fn a_new_column_that_is_refused_keeps_the_one_before_it() {
     let (mut start, _) = with_new_column();
     let mut draft_ids = Vec::new();
     for name in ["Ship", "Watch"] {
-        start.add_column(&board(), String::new());
+        start.add_column(&board(), String::new(), String::new());
         start.update_active(|column| name.clone_into(&mut column.name));
         draft_ids.push(start.active_id.clone());
     }
@@ -552,7 +552,7 @@ fn a_save_goes_on_in_its_project_when_another_one_opens() {
     let mut start = ManagerState::new(Some("old"), &columns, &[], &[]);
     start.stage_removal();
     start.update_column("plan", |column| "Plans".clone_into(&mut column.name));
-    start.add_column(&columns, String::new());
+    start.add_column(&columns, String::new(), String::new());
     start.update_active(|column| "Review".clone_into(&mut column.name));
     let row = make_new_automation(AutomationType::Notify, AutomationTrigger::Enter);
     start.update_rows("plan", |_| vec![row]);

@@ -1,0 +1,10 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/diagnostics/renderer-crash-capture.ts","src/preload/local-fonts.ts","src/preload/preload.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts","src/shared/i18n/locales.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts"],
+  "cases": [
+    {"input":["projectBoards.list"],"output":{"kind":"Invoke","channel":"projectBoards:list","given":[],"bare":[]}},
+    {"input":["projectBoards.create"],"output":{"kind":"Invoke","channel":"projectBoards:create","given":["argument 0","argument 1"],"bare":[{"$js":"undefined"},{"$js":"undefined"}]}},
+    {"input":["projectBoards.rename"],"output":{"kind":"Invoke","channel":"projectBoards:rename","given":["argument 0","argument 1","argument 2"],"bare":[{"$js":"undefined"},{"$js":"undefined"},{"$js":"undefined"}]}},
+    {"input":["projectBoards.reorder"],"output":{"kind":"Invoke","channel":"projectBoards:reorder","given":["argument 0","argument 1"],"bare":[{"$js":"undefined"},{"$js":"undefined"}]}},
+    {"input":["projectBoards.delete"],"output":{"kind":"Invoke","channel":"projectBoards:delete","given":["argument 0","argument 1"],"bare":[{"$js":"undefined"},{"$js":"undefined"}]}}
+  ]
+}

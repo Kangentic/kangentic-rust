@@ -476,6 +476,47 @@ impl Configs {
         });
     }
 
+    /// Keeps the board a project was left on.
+    pub fn set_open_board(&self, project_id: &str, board_id: &str) {
+        let boards = self.get().global_config.open_board_by_project.clone();
+        let mut boards = boards.unwrap_or_default();
+        if boards.get(project_id).is_some_and(|open| open == board_id) {
+            return;
+        }
+        boards.insert(project_id.to_owned(), board_id.to_owned());
+        self.save_both("openBoardByProject", json!(boards), |config| {
+            config.open_board_by_project = Some(boards.clone());
+        });
+    }
+
+    /// Forgets it, for a project that is gone.
+    pub(crate) fn clear_open_board(&self, project_id: &str) {
+        let boards = self.get().global_config.open_board_by_project.clone();
+        let mut boards = boards.unwrap_or_default();
+        if boards.shift_remove(project_id).is_some() {
+            self.save_both("openBoardByProject", json!(boards), |config| {
+                config.open_board_by_project = Some(boards.clone());
+            });
+        }
+    }
+
+    /// Folds a project's boards away in the left panel, or shows them.
+    pub fn set_project_folded(&self, project_id: &str, folded: bool) {
+        let projects = self.get().global_config.folded_projects.clone();
+        let mut projects = projects.unwrap_or_default();
+        if projects.iter().any(|project| project == project_id) == folded {
+            return;
+        }
+        if folded {
+            projects.push(project_id.to_owned());
+        } else {
+            projects.retain(|project| project != project_id);
+        }
+        self.save_both("foldedProjects", json!(projects), |config| {
+            config.folded_projects = Some(projects.clone());
+        });
+    }
+
     /// Changes a setting here at once, and sends it to be saved.
     pub(crate) fn save_both(&self, key: &str, value: Value, change: impl Fn(&mut AppConfig)) {
         self.set(|state| state.change_both(change));

@@ -40,15 +40,15 @@ fn agent_counts(state: &SessionState, project_id: &str) -> (usize, usize) {
     )
 }
 
-/// How many tasks are not done.
+/// How many tasks of the open board are not done.
 fn active_task_count(board: &BoardState) -> usize {
-    let done = board
-        .swimlanes
+    let (lanes, tasks) = (board.open_lanes(), board.open_tasks());
+    let done = lanes
         .iter()
         .filter(|lane| lane.role == Some(SwimlaneRole::Done.into()));
     let done: HashSet<&str> = done.map(|lane| lane.id.as_str()).collect();
-    let tasks = board.tasks.iter();
     tasks
+        .iter()
         .filter(|task| !done.contains(task.swimlane_id.as_str()))
         .count()
 }

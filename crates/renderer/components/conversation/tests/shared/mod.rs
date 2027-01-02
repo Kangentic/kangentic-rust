@@ -201,6 +201,7 @@ impl FakeLayout {
             },
             terminal_panel: TerminalPanelPage {
                 window: window.clone(),
+                board: stores.board.store().clone(),
                 sessions: session_state.clone(),
                 config: configs.store().clone(),
                 timers: page.timers.clone(),
@@ -214,6 +215,7 @@ impl FakeLayout {
                 sessions: session_state.clone(),
                 projects: project_state.clone(),
                 pop_outs: pop_outs.store().clone(),
+                board: stores.board.store().clone(),
                 overlays: Rc::new(OverlayGate::default()),
             },
             focused_sessions: FocusedSessionsPage {

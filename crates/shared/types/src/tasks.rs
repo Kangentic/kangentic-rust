@@ -894,7 +894,7 @@ pub struct ArchivedTasksPreview {
     pub tasks: Vec<Task>,
 }
 
-/// Result of `tasks.listArchivedPreview(limit)`: the newest `limit` archived tasks.
+/// Result of `tasks.listArchivedPreview(limit)`: the newest `limit` archived tasks of each board.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BoardArchivedPreview {
@@ -903,6 +903,9 @@ pub struct BoardArchivedPreview {
     /// How many archived tasks NOT in `tasks` carry each label, so the board can list and count
     /// every label without loading those tasks.
     pub older_label_counts: Vec<(String, Number)>,
+    /// How many of those tasks each board has. A board whose every task is in `tasks` is absent.
+    #[serde(default)]
+    pub older_count_by_board: IndexMap<String, Number>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

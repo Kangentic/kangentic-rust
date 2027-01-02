@@ -243,6 +243,12 @@ impl BoardWindow for Quiet {
         true
     }
 
+    fn saved_open_board(&self, _: &str) -> Option<String> {
+        None
+    }
+
+    fn save_open_board(&self, _: &str, _: &str) {}
+
     fn ensure_icons(&self, _: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {
         None
     }
@@ -395,6 +401,7 @@ impl ProjectWindow for Quiet {
         fn set_project_model(&str, Option<&str>) -> No<Option<Project>>;
         fn set_project_effort(&str, Option<&str>) -> No<Option<Project>>;
         fn paused_tasks() -> No<PausedTasksByProject>;
+        fn list_boards() -> No<BoardsByProject>;
         fn list_groups() -> No<Vec<ProjectGroup>>;
         fn create_group(&ProjectGroupCreateInput) -> No<ProjectGroup>;
         fn update_group(&str, &str) -> No<ProjectGroup>;

@@ -41,13 +41,19 @@ const TAG: &str = "$js";
 
 /// Keys that came after 0.74.0, which is where the recordings outside of `newer/` come from. Where such a recording lacks
 /// one, the port may have it. What these keys hold is proven by the recordings in `newer/`, and nothing is left out there.
-const LATER_KEYS: [&str; 4] = [
+const LATER_KEYS: [&str; 8] = [
     // A column says which board of its project it is on, and so does a paused card.
     "board_id",
     "boardId",
     // The board each project was left on, and the projects folded away in the sidebar.
     "openBoardByProject",
     "foldedProjects",
+    // The board on the screen, and how many of each board's tasks in Done are not loaded.
+    "openBoardId",
+    "olderCountByBoard",
+    // The task whose board a click asks for, and the boards of every project.
+    "taskBoardRequest",
+    "boardsByProject",
 ];
 
 /// One call of the original: what went in, and what came out.

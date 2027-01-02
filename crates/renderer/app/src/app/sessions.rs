@@ -238,6 +238,8 @@ fn owned_sessions(state: &SessionState) -> IndexSet<String> {
         dialog_session_ids: &state.dialog_session_ids,
         remote_detail_task_ids: &state.remote_detail_task_ids,
         mobile_terminal_streamed_session_ids: &state.mobile_terminal_streamed_session_ids,
+        // It changes which sessions have a tab, and not which ones are owned.
+        other_board_task_ids: None,
     })
     .owned;
     owned.into_iter().map(str::to_owned).collect()
@@ -269,9 +271,17 @@ fn receive_activity(app: &MainWindow, push: sessions::OnActivity) {
 
     // The bottom panel goes to the agent that waits.
     let config = &stores.configs.get().config;
+    let mut sessions = state.sessions.iter();
+    let idle = sessions.find(|session| session.id == session_id);
+    // A session of another board has no tab to go to.
+    let has_panel_tab = || {
+        let other_boards = stores.board.get().other_board_task_ids();
+        idle.is_none_or(|session| !other_boards.contains(&session.task_id))
+    };
     if shows_here(app, push.project_id.as_deref())
         && config.auto_focus_idle_session
         && !ends_own_call
+        && has_panel_tab()
     {
         let of_project = state
             .sessions

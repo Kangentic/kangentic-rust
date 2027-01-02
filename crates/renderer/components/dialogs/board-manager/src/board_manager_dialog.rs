@@ -77,13 +77,40 @@ fn refusal_toast(refusal: RemovalRefusal) -> NewToast {
     error_toast(refusal.title, refusal.message)
 }
 
+/// The board whose columns the dialog shows: the one of the column asked for, else the open one. It stays the same
+/// while the dialog is open. Another board can open under it, by an agent's move or a click on a notification, and
+/// the columns with the user's changes must not go away then.
+fn use_managed_board(app: &SidebarApp, initial_column_id: Option<&str>) -> Option<String> {
+    use_hook(|| {
+        let board = app.board.get();
+        let asked_for = board
+            .swimlanes
+            .iter()
+            .find(|lane| Some(lane.id.as_str()) == initial_column_id);
+        let board_id = asked_for.map_or_else(|| board.open_board(), |lane| Some(&lane.board_id));
+        board_id.map(str::to_owned)
+    })
+}
+
+/// The columns of that board.
+fn lanes_of(swimlanes: &[Shared<Swimlane>], board_id: Option<&str>) -> Vec<Shared<Swimlane>> {
+    let on_board = swimlanes
+        .iter()
+        .filter(|lane| Some(lane.board_id.as_str()) == board_id);
+    on_board.cloned().collect()
+}
+
 /// What the dialog holds, in step with the board for as long as it is open.
-fn use_manager(app: &SidebarApp, initial_column_id: Option<&str>) -> Signal<ManagerState> {
+fn use_manager(
+    app: &SidebarApp,
+    initial_column_id: Option<&str>,
+    board_id: Option<&str>,
+) -> Signal<ManagerState> {
     let manager = use_signal(|| {
         let board = app.board.get();
         ManagerState::new(
             initial_column_id,
-            &board.swimlanes,
+            &lanes_of(&board.swimlanes, board_id),
             &board.board_profiles,
             &board.automations,
         )
@@ -91,6 +118,7 @@ fn use_manager(app: &SidebarApp, initial_column_id: Option<&str>) -> Signal<Mana
     use_hook(|| {
         let screens = Screens::here();
         let board = app.board.get();
+        let board_id = board_id.map(str::to_owned);
         let followed = RefCell::new((
             board.swimlanes.clone(),
             board.board_profiles.clone(),
@@ -105,7 +133,8 @@ fn use_manager(app: &SidebarApp, initial_column_id: Option<&str>) -> Signal<Mana
             ));
             let mut manager = manager;
             if swimlanes != board.swimlanes {
-                manager.write().follow_columns(&board.swimlanes);
+                let lanes = lanes_of(&board.swimlanes, board_id.as_deref());
+                manager.write().follow_columns(&lanes);
             }
             if profiles != board.board_profiles {
                 manager.write().follow_profiles(&board.board_profiles);
@@ -129,7 +158,8 @@ pub fn BoardManagerDialog(
     let screens = use_hook(Screens::here);
     let life = use_hook(Life::default);
     use_hook(|| Rc::new(life.clone().end_on_drop()));
-    let mut manager = use_manager(&app, initial_column_id.as_deref());
+    let board_id = use_managed_board(&app, initial_column_id.as_deref());
+    let mut manager = use_manager(&app, initial_column_id.as_deref(), board_id.as_deref());
     let mut overlays = Overlays {
         picker: use_signal(|| None),
         edited_row: use_signal(|| None),
@@ -405,9 +435,9 @@ pub fn BoardManagerDialog(
         let board = app.board.clone();
         move |()| {
             let created_at = js::to_iso_string(jiff::Timestamp::now());
-            manager
-                .write()
-                .add_column(&board.get().swimlanes, created_at);
+            let lanes = lanes_of(&board.get().swimlanes, board_id.as_deref());
+            let board_id = board_id.clone().unwrap_or_default();
+            manager.write().add_column(&lanes, board_id, created_at);
         }
     });
     rsx! {

@@ -164,10 +164,10 @@ fn DeleteProgress(completed: Number, total: Number, failures: usize) -> Element 
 #[component]
 pub fn CompletedTasksDialog(onclose: EventHandler<()>) -> Element {
     let page = use_board_page();
-    let archived_tasks = use_shown(&BOARD, (), |state, ()| state.archived_tasks.clone());
-    let archived_total_count = use_shown(&BOARD, (), |state, ()| state.archived_total_count);
+    let archived_tasks = use_shown(&BOARD, (), |state, ()| state.open_archived_tasks());
+    let archived_total_count = use_shown(&BOARD, (), |state, ()| state.open_archived_count());
     let archived_fully_loaded = use_shown(&BOARD, (), |state, ()| state.archived_fully_loaded);
-    let swimlanes = use_shown(&BOARD, (), |state, ()| state.swimlanes.clone());
+    let swimlanes = use_shown(&BOARD, (), |state, ()| state.open_lanes());
     let progress = use_shown(&BOARD, (), |state, ()| state.bulk_delete_progress.clone());
     let current_project_id = use_store(page.projects.store(), |state| {
         state.current_id().map(str::to_owned)

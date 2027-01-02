@@ -295,6 +295,7 @@ fn the_panel_keeps_its_height_and_its_terminal() {
         config.set(|config| config.config_loaded = start.loaded);
         let page = TerminalPanelPage {
             window: Rc::clone(&host) as _,
+            board: Store::default(),
             sessions: sessions.clone(),
             config: config.clone(),
             timers: Rc::clone(&window) as _,
@@ -576,6 +577,7 @@ fn the_hooks_of_a_terminal_are_drawn() {
             window: Rc::clone(&window),
             claim: RefCell::default(),
         }),
+        board: Store::default(),
         sessions: Store::default(),
         config: Store::default(),
         timers: Rc::clone(&window) as _,

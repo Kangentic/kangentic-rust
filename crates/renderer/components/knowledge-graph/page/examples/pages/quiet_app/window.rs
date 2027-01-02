@@ -264,6 +264,7 @@ impl ProjectWindow for Quiet {
         fn set_project_model(&str, Option<&str>) -> Answer<Option<Project>>;
         fn set_project_effort(&str, Option<&str>) -> Answer<Option<Project>>;
         fn paused_tasks() -> Answer<PausedTasksByProject>;
+        fn list_boards() -> Answer<BoardsByProject>;
         fn list_groups() -> Answer<Vec<ProjectGroup>>;
         fn create_group(&ProjectGroupCreateInput) -> Answer<ProjectGroup>;
         fn update_group(&str, &str) -> Answer<ProjectGroup>;

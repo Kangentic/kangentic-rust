@@ -64,11 +64,17 @@ interface World {
   open: string | null;
   sessions: Session[];
 }
-const [A1, A2, B1] = [agent('a', 'one'), agent('a', 'two'), agent('b', 'one')];
-const world = (change: Partial<World> = {}): World => ({ projects: [project('a'), project('b')], groups: [], open: 'a', sessions: [A1, A2, terminal('a', 1), B1, terminal('b', 1)], ...change });
+export const [A1, A2, B1] = [agent('a', 'one'), agent('a', 'two'), agent('b', 'one')];
+export const world = (change: Partial<World> = {}): World => ({ projects: [project('a'), project('b')], groups: [], open: 'a', sessions: [A1, A2, terminal('a', 1), B1, terminal('b', 1)], ...change });
 
-const playCycle = (start: World, steps: Step[]) => play(steps, ({ note, send }) => {
+export const playCycle = (start: World, steps: Step[]) => play(steps, ({ note, send }) => {
   reset();
+  let boardOf: Record<string, string> = {};
+  const showBoardOfTask = (taskId: string) => {
+    if (boardOf[taskId] === undefined) return;
+    note('board of', taskId);
+    useBoardStore.setState({ openBoardId: boardOf[taskId] } as never);
+  };
   Object.assign(globalThis, { Element: FakeElement });
   Object.assign(page, {
     activeElement: null,
@@ -79,7 +85,7 @@ const playCycle = (start: World, steps: Step[]) => play(steps, ({ note, send }) 
   const { electronAPI } = globalThis as unknown as { electronAPI: { projects: { open: (id: string) => Promise<never> } } };
   useProjectStore.setState({ projects: start.projects, groups: start.groups, hydrated: true, openProject: (id: string) => electronAPI.projects.open(id) } as never);
   open(start.open);
-  useBoardStore.setState({ activeView: 'board', setActiveView: (activeView: string) => { note('view', activeView); useBoardStore.setState({ activeView } as never); } } as never);
+  useBoardStore.setState({ activeView: 'board', showBoardOfTask, setActiveView: (activeView: string) => { note('view', activeView); useBoardStore.setState({ activeView } as never); } } as never);
   state({
     sessions: start.sessions,
     selectActiveSession: (id: string) => { note('tab', id); state({ activeSessionId: id }); },
@@ -134,6 +140,8 @@ const playCycle = (start: World, steps: Step[]) => play(steps, ({ note, send }) 
     visible,
     view: (activeView: string) => useBoardStore.setState({ activeView } as never),
     popped: popOut,
+    /** The project's boards, the first one open, and the board of each task. */
+    boards: (boards: string[], of: Record<string, string>) => { boardOf = of; useBoardStore.setState({ swimlanes: boards.map((id) => ({ id: `lane-${id}`, board_id: id })), openBoardId: boards[0] } as never); },
     state,
     unmount: () => mounted.unmount(),
   };
@@ -141,8 +149,8 @@ const playCycle = (start: World, steps: Step[]) => play(steps, ({ note, send }) 
 
 const OPEN = 'projects.open';
 /** Up to the frame that settles a step. */
-const frame: Step = ['wait', 16];
-const task = (id: string, of: Session, more: Partial<FakeWindow> = {}): FakeWindow => ({ id, anchor: of.taskId, ...more });
+export const frame: Step = ['wait', 16];
+export const task = (id: string, of: Session, more: Partial<FakeWindow> = {}): FakeWindow => ({ id, anchor: of.taskId, ...more });
 const slot = (id: string, number: number): FakeWindow => ({ id, anchor: `slot-${number}` });
 const groups = [{ id: 'g2', name: 'Two', position: 1, is_collapsed: true }, { id: 'g1', name: 'One', position: 0, is_collapsed: false }];
 const inGroups = [project('a'), project('b', { group_id: 'g2' }), project('c', { group_id: 'g1', position: 1 }), project('d', { group_id: 'g1', position: 0 }), project('e', { group_id: 'gone' })];

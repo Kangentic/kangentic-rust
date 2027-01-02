@@ -75,6 +75,7 @@ impl FakeLayout {
                 projects.hydrated => "projectsHydrated";
             }
             put! { state => projects.projects => "projects"; }
+            put! { state => projects.boards_by_project => "boardsByProject"; }
         });
         app.board.set(|board| {
             put! { state => board.tasks => "tasks"; }
@@ -82,6 +83,7 @@ impl FakeLayout {
             put! { state => board.swimlanes => "swimlanes"; }
             put! { state =>
                 board.active_view => "activeView";
+                board.open_board_id => "openBoardId";
                 board.board_manager_open => "boardManagerOpen";
             }
         });

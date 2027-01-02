@@ -191,6 +191,21 @@ fn tasks() {
 }
 
 #[test]
+fn each_board_keeps_its_own_newest_tasks_in_done() {
+    replay(
+        "newer/archived-of-boards",
+        Project,
+        |world, method, values| {
+            let tasks = TaskRepository::new(&world.connection, &world.stamps);
+            match method {
+                "listArchivedPreview" => answer(tasks.list_archived_preview(values.get(0))),
+                other => panic!("{other}"),
+            }
+        },
+    );
+}
+
+#[test]
 fn profile_exclusivity() {
     for case in load(CRATE, "profile-exclusivity") {
         let requested: Map<String, Value> = case.argument(1);

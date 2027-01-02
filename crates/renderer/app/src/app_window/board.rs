@@ -263,6 +263,16 @@ impl BoardWindow for AppWindow {
         self.run_unhandled(self.stores().configs.update_config(patch));
     }
 
+    fn saved_open_board(&self, project_id: &str) -> Option<String> {
+        let configs = self.stores().configs.get();
+        let boards = configs.global_config.open_board_by_project.as_ref()?;
+        boards.get(project_id).cloned()
+    }
+
+    fn save_open_board(&self, project_id: &str, board_id: &str) {
+        self.stores().configs.set_open_board(project_id, board_id);
+    }
+
     fn ensure_icons(&self, names: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {
         self.parts.icons.ensure(names.iter().map(Option::as_deref))
     }

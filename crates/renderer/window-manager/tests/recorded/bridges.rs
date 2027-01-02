@@ -15,7 +15,7 @@ use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastStay};
-use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
+use kangentic_ui_stores_board::sessions::{BrowserOpenOptions, TaskRequest};
 use kangentic_ui_stores_board::{
     BoardState, Ids, SessionState, Shared, State, Store, Subscription,
 };
@@ -327,6 +327,10 @@ impl WindowsHost for Stores {
         self.scene.note(json!(["open project", project_id]));
     }
 
+    fn show_board_of_task(&self, task_id: &str) {
+        self.scene.note(json!(["show board of", task_id]));
+    }
+
     fn load_archived_tasks(&self) -> LocalBoxFuture<'static, ()> {
         let (answer, stores) = (
             self.scene.call("tasks.listArchived", Vec::new()),
@@ -391,7 +395,7 @@ fn Bridges() -> Element {
 
 #[test]
 fn the_bridges_of_the_board() {
-    for case in cases("board-bridges") {
+    for case in cases("board-bridges").chain(cases("newer/board-bridges")) {
         let stores = Stores::new(case.argument(0));
         let _watches = stores.watch();
         let app = stores.app();
@@ -440,6 +444,10 @@ fn the_bridges_of_the_board() {
                 "detail" => set(&|state| {
                     state.detail_task_id = read(values, 0);
                     state.detail_task_initial_edit = values.get(1) == Some(&true.into());
+                }),
+                "board asked" => set(&|state| {
+                    let task_id = read(values, 0);
+                    state.task_board_request = Some(Shared::new(TaskRequest { task_id }));
                 }),
                 "conversation" => set(&|state| {
                     state.conversation_session_id = read(values, 0);

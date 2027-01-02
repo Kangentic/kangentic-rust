@@ -1,0 +1,12 @@
+{
+  "sources": ["src/shared/types.ts"],
+  "cases": [
+    {"input":["projects.onWorktreeFolderLeft"],"output":{"takes":[{"name":"folderLeft","optional":false,"type":"ProjectFolderLeft"}],"gives":null}},
+    {"input":["projectBoards.list"],"output":{"takes":[],"gives":"BoardsByProject"}},
+    {"input":["projectBoards.onChanged"],"output":{"takes":[{"name":"boards","optional":false,"type":"BoardsByProject"}],"gives":null}},
+    {"input":["projectBoards.create"],"output":{"takes":[{"name":"projectId","optional":false,"type":"string"},{"name":"input","optional":false,"type":{"inline":"{ name: string; sourceBoardId?: string }"}}],"gives":"CreatedProjectBoard"}},
+    {"input":["projectBoards.rename"],"output":{"takes":[{"name":"projectId","optional":false,"type":"string"},{"name":"boardId","optional":false,"type":"string"},{"name":"name","optional":false,"type":"string"}],"gives":{"inline":"{ board: ProjectBoard; notSavedReason: string | null }"}}},
+    {"input":["projectBoards.reorder"],"output":{"takes":[{"name":"projectId","optional":false,"type":"string"},{"name":"boardIds","optional":false,"type":{"list":"string"}}],"gives":{"inline":"{ notSavedReason: string | null }"}}},
+    {"input":["projectBoards.delete"],"output":{"takes":[{"name":"projectId","optional":false,"type":"string"},{"name":"boardId","optional":false,"type":"string"}],"gives":"ProjectBoardDeleteResult"}}
+  ]
+}

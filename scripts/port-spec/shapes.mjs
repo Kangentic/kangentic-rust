@@ -207,7 +207,9 @@ export function buildShapes(root, table) {
   };
   const answers = {};
   const takes = {};
-  for (const { method, waits } of Object.values(table.calls)) {
+  // The types here say nothing of a method that came later, so what is sent there stays as it is.
+  const isDeclared = (method) => !table.newer.includes(method);
+  for (const { method, waits } of Object.values(table.calls).filter((call) => isDeclared(call.method))) {
     takes[method] = parametersOf(signatureOf(method));
     if (!waits) continue;
     const given = checker.getAwaitedType(signatureOf(method).getReturnType());
@@ -217,7 +219,7 @@ export function buildShapes(root, table) {
   const pushes = {};
   // What a value of a push reads as when a spec sends none.
   const missing = {};
-  for (const method of Object.keys(table.pushes)) {
+  for (const method of Object.keys(table.pushes).filter(isDeclared)) {
     const listener = checker.getTypeOfSymbol(signatureOf(method).getParameters()[0]);
     const signature = listener.getCallSignatures()[0];
     pushes[method] = parametersOf(signature);

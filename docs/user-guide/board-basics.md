@@ -163,6 +163,12 @@ The selected project is the lit row, and a row's **...** button opens the same m
 
 If a project's folder is moved or renamed while Kangentic is closed, opening it shows a "Project Folder Not Found" dialog with a "Locate Folder..." button to re-point the project at its new location. To relocate proactively, Project Settings > General > **Move...** has Kangentic move the folder itself (see [Moving a project](settings.md#moving-a-project)). Because tasks and board history are keyed by project id, they are preserved across a relocation. Each agent's session data and per-project settings that live outside the project folder keyed by the old path (Claude transcripts, Codex/Gemini/Qwen trust and chats, OpenCode's session DB, Droid session dirs, Copilot workspaces) are migrated automatically, so suspended sessions still resume at the new location. See [Project relocation](../integrations/agents/project-relocation.md#project-relocation) for the per-agent details.
 
+### Several boards in a project
+
+A project can have several boards, each with its own columns, column settings and automations. The backlog, labels, priorities, Board Profiles and workflows belong to the project, so every board shares them. A board's columns and tasks are drawn alone: Done and its count, the terminal tabs under the board, the label filter and **Edit columns** are of the board on the screen.
+
+A project opens on the board you last had open, and the title bar names it after the project. Opening a task of another board, from a notification or a search, shows that board. A task moves within its own board, and Done keeps it there.
+
 ### Idle Badges
 
 Each project row counts its idle agents (waiting for input or stopped) and its working ones, so you notice when an agent needs attention in any project. A folded group adds up the counts of all its projects, the paused count below included.
@@ -213,7 +219,7 @@ The status bar runs along the bottom of the window, providing at-a-glance metric
 | Element | Description |
 |---------|-------------|
 | **Agents** | Count of actively running agent sessions (green when > 0), plus queued count if any |
-| **Tasks** | Count of active (non-done) tasks on the board |
+| **Tasks** | Count of active (non-done) tasks on the board that shows |
 | **Agent not found** | Named in red when the CLI of the project's agent is not on this computer |
 | **Version** | The app's version. A click opens the Updates page |
 

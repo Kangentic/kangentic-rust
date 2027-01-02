@@ -21,6 +21,7 @@ pub fn reload_lists(app: &App, screens: &Screens) {
     drop(stores.projects.load_projects());
     drop(stores.projects.load_groups());
     drop(stores.projects.load_paused_tasks());
+    drop(stores.projects.load_boards());
     drop(stores.pop_outs.load_open());
     drop(stores.updater.load_status());
     drop(stores.workflows.load_all_workflows());

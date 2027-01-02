@@ -63,7 +63,9 @@ pub fn ViewToggle(
 ) -> Element {
     let page = use_board_page();
     let active_view = use_shown(&BOARD, (), |state, ()| state.active_view);
-    let board_tasks = use_shown(&BOARD, (), |state, ()| state.tasks.clone());
+    let (board_tasks, open_tasks) = use_shown(&BOARD, (), |state, ()| {
+        (state.tasks.clone(), state.open_tasks())
+    });
     let board_search = use_shown(&BOARD, (), |state, ()| state.board_search_query.clone());
     let focus_nonce = use_shown(&BOARD, (), |state, ()| state.board_search_focus_nonce);
     let (board_priorities, board_label_filters) = use_shown(&BOARD, (), |state, ()| {
@@ -126,9 +128,14 @@ pub fn ViewToggle(
     let switcher_hidden = switcher_collapsed(step);
     let filters_hidden = filters_collapsed(step);
     let primary_hidden = primary_collapsed(step);
-    let board_labels = use_memo_with(board_tasks.clone(), |tasks| {
-        sorted_labels(tasks.iter().flat_map(|task| task.labels.iter()))
-    });
+    // A picked label stays in the list of a board where no card has it, or nobody could unpick it there.
+    let board_labels = use_memo_with(
+        (open_tasks, board_label_filters.clone()),
+        |(tasks, picked)| {
+            let of_tasks = tasks.iter().flat_map(|task| task.labels.iter());
+            sorted_labels(picked.iter().chain(of_tasks))
+        },
+    );
     let backlog_labels = use_memo_with((backlog_items.clone(), board_tasks), |(items, tasks)| {
         let of_items = items.iter().flat_map(|item| item.labels.iter());
         sorted_labels(of_items.chain(tasks.iter().flat_map(|task| task.labels.iter())))

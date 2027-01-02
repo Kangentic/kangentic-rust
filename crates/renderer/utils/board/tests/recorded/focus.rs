@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::prefer_session_for_task;
 use kangentic_shared_types::{ActivityState, Session};
@@ -92,7 +92,7 @@ impl Scene {
         }
     }
 
-    fn view(&self) -> TerminalView<'_> {
+    fn view<'a>(&'a self, other_board_task_ids: Option<&'a IndexSet<String>>) -> TerminalView<'a> {
         TerminalView {
             layers: TerminalWindowLayers {
                 board: self.layer("board"),
@@ -107,6 +107,7 @@ impl Scene {
             command_bar_visible: self.command_bar_visible,
             transient_sessions: &self.transient_sessions,
             current_project_id: self.project_id.as_deref(),
+            other_board_task_ids,
             find_session_for_task,
         }
     }
@@ -130,26 +131,47 @@ fn dictation_page(active: Option<&str>) -> FakePage {
 fn where_dictation_goes() {
     check("dictation-target", |case| {
         let scene: Scene = case.argument(0);
-        let view = scene.view();
-        let last_focused = LastFocusedTerminal::default();
-        last_focused.note_terminal_focus(Some(&case.argument::<String>(2)));
-        last_focused.note_terminal_focus(None);
-        last_focused.note_terminal_focus(Some(""));
-        let page = dictation_page(case.argument::<Option<String>>(1).as_deref());
-        let target = resolve_dictation_target(&page, &view, &last_focused, case.argument(3));
-        let target = target.map(|target| match target {
-            DictationTarget::Terminal { session_id } => json!(["terminal", session_id]),
-            DictationTarget::Input { element } => json!(["input", element.id()]),
-            DictationTarget::ContentEditable { element } => {
-                json!(["contenteditable", element.id()])
-            }
-            DictationTarget::Guest { webview } => json!(["guest", webview.id()]),
-            DictationTarget::RefusedPassword => json!(["refused", null]),
-        });
-        let window = resolve_focused_window_terminal(&view)
-            .map(|window| json!({ "sessionId": window.session_id }));
-        json!([target, window, last_focused.session_id()])
+        let active: Option<String> = case.argument(1);
+        let last: String = case.argument(2);
+        spoken(
+            &scene.view(None),
+            active.as_deref(),
+            &last,
+            case.argument(3),
+        )
     });
+}
+
+#[test]
+fn words_go_to_no_terminal_of_another_board() {
+    check("newer/dictation-target", |case| {
+        let scene: Scene = case.argument(0);
+        let others: Vec<String> = case.argument(1);
+        let others = others.iter().map(|id| format!("task-{id}")).collect();
+        spoken(&scene.view(Some(&others)), None, "gone", false)
+    });
+}
+
+/// Where the words go, the terminal of the window in front, and the last one that was typed in.
+fn spoken(view: &TerminalView<'_>, active: Option<&str>, last: &str, is_pop_out: bool) -> Value {
+    let last_focused = LastFocusedTerminal::default();
+    last_focused.note_terminal_focus(Some(last));
+    last_focused.note_terminal_focus(None);
+    last_focused.note_terminal_focus(Some(""));
+    let page = dictation_page(active);
+    let target = resolve_dictation_target(&page, view, &last_focused, is_pop_out);
+    let target = target.map(|target| match target {
+        DictationTarget::Terminal { session_id } => json!(["terminal", session_id]),
+        DictationTarget::Input { element } => json!(["input", element.id()]),
+        DictationTarget::ContentEditable { element } => {
+            json!(["contenteditable", element.id()])
+        }
+        DictationTarget::Guest { webview } => json!(["guest", webview.id()]),
+        DictationTarget::RefusedPassword => json!(["refused", null]),
+    });
+    let window = resolve_focused_window_terminal(view)
+        .map(|window| json!({ "sessionId": window.session_id }));
+    json!([target, window, last_focused.session_id()])
 }
 
 struct Main {
@@ -354,7 +376,7 @@ fn claims_and_grants_over_time() {
             match step[0].as_str().unwrap() {
                 "scene" => {
                     scene = serde_json::from_value(step[1].clone()).unwrap();
-                    json!(scene.view().layers.focus_fingerprint())
+                    json!(scene.view(None).layers.focus_fingerprint())
                 }
                 "focus" => {
                     page.set_active(id);
@@ -365,13 +387,15 @@ fn claims_and_grants_over_time() {
                     Value::Null
                 }
                 "claim" => {
-                    arrival.claim_arrival_focus(id, &scene.view().layers);
+                    arrival.claim_arrival_focus(id, &scene.view(None).layers);
                     Value::Null
                 }
-                "claimed" => json!(arrival.is_arrival_claimed(id.unwrap(), &scene.view().layers)),
+                "claimed" => {
+                    json!(arrival.is_arrival_claimed(id.unwrap(), &scene.view(None).layers))
+                }
                 _ => json!(arrival.may_take_arrival_focus(
                     &page,
-                    &scene.view(),
+                    &scene.view(None),
                     id,
                     arrival_site(step[2].as_str().unwrap()),
                     page.find(step[3].as_str()).as_ref(),
@@ -388,12 +412,12 @@ fn claims_and_grants_over_time() {
 fn development_logs_every_decision() {
     let (arrival, clock, trace) = arrivals(true);
     let scene: Scene = serde_json::from_value(calm_scene()).unwrap();
-    arrival.claim_arrival_focus(None, &scene.view().layers);
-    arrival.claim_arrival_focus(Some("a"), &scene.view().layers);
+    arrival.claim_arrival_focus(None, &scene.view(None).layers);
+    arrival.claim_arrival_focus(Some("a"), &scene.view(None).layers);
     clock.0.set(40);
     let page = dictation_page(None);
     let site = ArrivalFocusSite::MountReplay;
-    assert!(!arrival.may_take_arrival_focus(&page, &scene.view(), Some("b"), site, None));
+    assert!(!arrival.may_take_arrival_focus(&page, &scene.view(None), Some("b"), site, None));
     let fingerprint = "board:|cmd:|mon:|mem:|wf:";
     let events = serde_json::to_value(trace.read()).unwrap();
     assert_eq!(

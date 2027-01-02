@@ -1,5 +1,5 @@
-//! How many cards a column draws while a board fills: the first one of a page, the one of a project that opens, and one
-//! that comes back from the Backlog.
+//! How many cards a column draws while a board fills: the first one of a page, another one that
+//! opens, of this project or of another, and one that comes back from the Backlog.
 //!
 //! A board of 500 tasks shows some 60 of them. Drawing the rest first held up its first picture, and nobody could see
 //! them. So a board can start with the cards of one screen, and get the others in a few pieces, one in each frame. The

@@ -18,12 +18,13 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 /// What names a board since 0.77.0, and how it says that there is none. Those versions always write the key.
-const SINCE_0_77: [(&str, &str); 5] = [
+const SINCE_0_77: [(&str, &str); 6] = [
     ("boardId", "null"),
     ("board_id", "null"),
     ("boardName", "null"),
     ("boardNames", "{}"),
     ("homeBoardId", "null"),
+    ("olderCountByBoard", "{}"),
 ];
 
 fn check_shape<T: Debug + Serialize + DeserializeOwned>(case: &Case, name: &str) {

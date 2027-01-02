@@ -87,6 +87,12 @@ fn a_launch_loads_what_the_original_loads() {
     plays("app-launch");
 }
 
+/// They come from the desktop app after 0.74.0: the boards of every project, and a list of projects that brings its groups.
+#[test]
+fn the_boards_of_the_projects_load_and_are_followed() {
+    plays("newer/app-launch");
+}
+
 #[test]
 fn sessions_do_what_the_original_did() {
     plays("app-sessions");

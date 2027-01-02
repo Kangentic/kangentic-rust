@@ -10,9 +10,9 @@ use kangentic_shared_types::{
 use kangentic_ui_common::page::stop;
 use kangentic_ui_kit::drag::{DragItemOptions, MoveStyle, use_drag_item};
 use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
-use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_stores_board::window::{InProject, ToastVariant};
+use kangentic_ui_stores_board::{Shared, lanes_on_same_board};
 use kangentic_ui_utils_board::board::board_workflow::{BoardWorkflow, send_away_refusal};
 use kangentic_ui_utils_board::board::task_progress::{SessionDisplayKind, opens_on_edit_form};
 use kangentic_ui_utils_board::page::Spawn;
@@ -134,9 +134,8 @@ fn move_to(page: &BoardPage, task: &Shared<Task>, swimlane_id: String) {
 
 fn archive(page: &BoardPage, task: &Shared<Task>) {
     let done_id = {
-        let board = page.board.get();
-        let done = board
-            .swimlanes
+        let lanes = lanes_on_same_board(&page.board.get().swimlanes, &task.swimlane_id);
+        let done = lanes
             .iter()
             .find(|lane| lane_role(lane) == Some(SwimlaneRole::Done));
         done.map(|lane| lane.id.clone())
@@ -421,7 +420,7 @@ fn archived_menu(
         ArchivedTaskContextMenu {
             position,
             task: task.clone(),
-            swimlanes: page.board.get().swimlanes.clone(),
+            swimlanes: lanes_on_same_board(&page.board.get().swimlanes, &task.swimlane_id),
             onopen: act(|page, task_id| page.open_detail(task_id, false)),
             onviewconversation: act(|page, task_id| page.others.open_completed_task(task_id, CompletedTab::Conversation)),
             onshowchanges: act(|page, task_id| page.others.open_completed_task(task_id, CompletedTab::Changes)),
@@ -519,7 +518,7 @@ fn live_menu(
         TaskContextMenu {
             position,
             task: task.clone(),
-            swimlanes: page.board.get().swimlanes.clone(),
+            swimlanes: lanes_on_same_board(&page.board.get().swimlanes, &task.swimlane_id),
             navigation_item,
             ontoggleautomations,
             session_toggle,

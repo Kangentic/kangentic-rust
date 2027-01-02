@@ -33,10 +33,11 @@ pub fn say_why_there_is_none(why: String) {
     tracing::warn!(why, "the first board did not come in one message");
 }
 
-/// How many tasks each column has that has any.
+/// How many tasks each column of the open board has that has any.
 fn column_counts(board: &BoardState) -> Vec<usize> {
     let mut counts = HashMap::new();
-    for task in board.tasks.iter() {
+    let tasks = board.open_tasks();
+    for task in tasks.iter() {
         *counts.entry(task.swimlane_id.as_str()).or_insert(0) += 1;
     }
     counts.into_values().collect()
@@ -45,8 +46,8 @@ fn column_counts(board: &BoardState) -> Vec<usize> {
 /// Opens the gate once the first board is on the screen, or no project is open, or a person does something, or it takes
 /// too long. A board that could not be read counts as one. It lasts as long as what comes back is kept.
 ///
-/// That first board has the cards that fit on the screen, and the others follow. So has the board of each project that
-/// opens later, and one that comes back from the Backlog. Call it in the page's root.
+/// That first board has the cards that fit on the screen, and the others follow. So has each board that
+/// opens later, of this project or another, and one that comes back from the Backlog. Call it in the page's root.
 pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 2] {
     draw_the_screen_first();
     let ends = Rc::new(RefCell::new(Ends::default()));
@@ -95,8 +96,10 @@ pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 
         if !state.hydrated {
             return;
         }
-        let is_another = changed.contains(&BoardField::Swimlanes) && {
-            let columns = state.swimlanes.iter().map(|column| column.id.clone());
+        let may_be_another = [BoardField::Swimlanes, BoardField::OpenBoardId];
+        let is_another = may_be_another.iter().any(|field| changed.contains(field)) && {
+            let lanes = state.open_lanes();
+            let columns = lanes.iter().map(|column| column.id.clone());
             shown.change_to(columns.collect())
         };
         let comes_back =
@@ -107,7 +110,7 @@ pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 
         } else if !is_another && !comes_back {
             return;
         }
-        let turn = fill.begin(state.tasks.iter().count());
+        let turn = fill.begin(state.open_tasks().iter().count());
         let (fill, board) = (fill.clone(), board.clone());
         let drawn = move || {
             if let Some(open) = open {

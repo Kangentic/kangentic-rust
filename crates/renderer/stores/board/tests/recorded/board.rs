@@ -168,9 +168,60 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "dismissNewTask" => change(&BoardState::dismiss_new_task),
         "pinTaskLane" => change(&|state| state.pin_task_lane(first, with.at(1))),
         "dropTaskLanePin" => change(&|state| state.drop_task_lane_pin(first, second)),
+        "showBoard" => Gave::nothing(board.show_board(first)),
+        "showBoardOfTask" => Gave::nothing(board.show_board_of_task(first)),
+        "readOpenBoard" => Gave::now(read_open_board(stage)),
         "clearLanePins" => change(&BoardState::clear_lane_pins),
         _ => panic!("no action {name}"),
     }
+}
+
+/// What a screen of one board reads, which of it is the very list of the read before, and which is the store's own.
+fn read_open_board(stage: &Stage) -> Value {
+    fn ids_of<T: Serialize>(rows: &Rows<T>) -> Vec<Value> {
+        rows.iter().map(|row| json!(row)["id"].take()).collect()
+    }
+    let state = stage.board.get();
+    let lists = (
+        state.open_lanes(),
+        state.open_tasks(),
+        state.open_archived_tasks(),
+        state.other_board_task_ids(),
+    );
+    let (lanes, tasks, archived, others) = &lists;
+    let mut sorted: Vec<&String> = others.iter().collect();
+    sorted.sort();
+    let last = stage.read_last.borrow();
+    let same = last.as_ref().map_or([false; 4], |last| {
+        [
+            *lanes == last.0,
+            *tasks == last.1,
+            *archived == last.2,
+            *others == last.3,
+        ]
+    });
+    drop(last);
+    let shown = json!({
+        "board": state.open_board(),
+        "lanes": ids_of(lanes),
+        "tasks": ids_of(tasks),
+        "archived": ids_of(archived),
+        "others": sorted,
+        "count": state.open_archived_count(),
+        "same": same,
+        "whole": [
+            *lanes == state.swimlanes,
+            *tasks == state.tasks,
+            *archived == state.archived_tasks,
+        ],
+    });
+    stage.read_last.replace(Some(lists));
+    shown
+}
+
+#[test]
+fn a_board_of_several_shows_as_in_the_original() {
+    play_all(&cases("newer/open-board"), act);
 }
 
 #[test]

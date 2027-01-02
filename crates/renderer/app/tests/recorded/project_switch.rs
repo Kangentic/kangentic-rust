@@ -5,9 +5,9 @@ use std::cell::RefCell;
 use dioxus::prelude::*;
 use kangentic_ui_app::MainWindow;
 use kangentic_ui_app::hooks::use_project_switch_effect::use_project_switch_effect;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::app_stores::compare;
+use crate::app_stores::{Scene, compare};
 use crate::hooks::on_page;
 
 #[component]
@@ -19,7 +19,7 @@ fn Root() -> Element {
 #[test]
 fn a_switch_does_what_the_original_did() {
     let mounted = RefCell::new(Vec::new());
-    compare("project-switch", |scene, step, _| {
+    let act = |scene: &Scene, step: &str, _: &[Value]| {
         match step {
             "mount" => {
                 let dom = VirtualDom::new(Root).with_root_context(scene.app.clone());
@@ -37,5 +37,7 @@ fn a_switch_does_what_the_original_did() {
             _ => return false,
         }
         true
-    });
+    };
+    compare("project-switch", act);
+    compare("newer/project-switch", act);
 }

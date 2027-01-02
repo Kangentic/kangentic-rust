@@ -21,6 +21,7 @@ use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::{OpenProjectOutcome, ProjectsState};
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores::{Store, Subscription};
+use kangentic_ui_stores_board::board::BoardState;
 use kangentic_ui_stores_board::sessions::find_session_for_task;
 use kangentic_ui_utils_board::input::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::page::Spawn;
@@ -101,6 +102,8 @@ pub trait CycleHost: Spawn {
     fn is_board_view(&self) -> bool;
     /// `Board::set_active_view(BoardView::Board)`
     fn show_board(&self);
+    /// `Board::show_board_of_task`
+    fn show_board_of_task(&self, task_id: &str);
     /// `SessionReplica::select_active_session`
     fn select_active_session(&self, session_id: &str);
     /// `SessionReplica::set_detail_task_id`
@@ -192,6 +195,7 @@ pub struct CyclePage {
     pub sessions: Store<SessionState>,
     pub projects: Store<ProjectsState>,
     pub pop_outs: Store<PopOutState>,
+    pub board: Store<BoardState>,
     pub overlays: Rc<OverlayGate>,
 }
 
@@ -394,8 +398,11 @@ impl CycleShortcuts {
         let panel = self.options().panel;
         if panel.is_rendered
             && !panel.is_collapsed
-            && let Some(session_id) =
-                panel_arrival_session_id(&page.sessions.get(), self.open_project_id().as_deref())
+            && let Some(session_id) = panel_arrival_session_id(
+                &page.sessions.get(),
+                &page.board.get(),
+                self.open_project_id().as_deref(),
+            )
         {
             return Some(session_id);
         }
@@ -442,6 +449,16 @@ impl CycleShortcuts {
         if let Some(window) = task_window.as_ref().filter(|window| !window.is_dormant) {
             host.focus_board_window(&window.id);
             self.focus_and_settle(landing, window.id.clone());
+            return;
+        }
+        // The panel has tabs of the open board's agents alone, and what it shows is known once that board is drawn.
+        let board_before = page.board.get().open_board().map(str::to_owned);
+        host.show_board_of_task(task_id);
+        if page.board.get().open_board() != board_before.as_deref() {
+            let (session_id, task_id) = (session_id.to_owned(), task_id.to_owned());
+            self.on_next_frame(landing, move |this, landing| {
+                this.land_on_agent(landing, &session_id, &task_id, true);
+            });
             return;
         }
         let panel = options.panel;
