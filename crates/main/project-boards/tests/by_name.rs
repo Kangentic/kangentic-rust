@@ -34,6 +34,9 @@ async fn one_board_has_a_name_only_when_somebody_gave_it_one() {
     let only = "DELETE FROM boards WHERE is_home = 0; UPDATE boards SET name = 'Main'";
     database.execute_batch(only).unwrap();
     assert_eq!(names(&database), ["Main"]);
+    let no_home = format!("UPDATE boards SET is_home = 0; {TWO}");
+    database.execute_batch(&no_home).unwrap();
+    assert_eq!(names(&database), <[&str; 0]>::default());
     let old = "PRAGMA foreign_keys = OFF; DROP TABLE boards";
     database.execute_batch(old).unwrap();
     assert_eq!(names(&database), <[&str; 0]>::default());

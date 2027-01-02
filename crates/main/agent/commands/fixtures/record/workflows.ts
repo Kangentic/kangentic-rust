@@ -176,14 +176,14 @@ const PLAN: Values = { create: { revision: 1, draft: draft('one') }, save: { rev
 const asking = (...boards: unknown[]): Step[] => boards.flatMap((board) => [entry({ board }), add({ board })]);
 /** `newer/record.ts` plays these, with the boards of the other projects. */
 export const planning: Array<[World, Step[]]> = [
-  [{ ...BOARD, rows: { a: [...BOARD.rows!.a, ...second('card')] }, flow: PLAN }, [
+  [{ ...BOARD, rows: { a: [...BOARD.rows!.a, ...second('card'), 'PRAGMA foreign_keys = OFF', task('lost', 30, { swimlane_id: 'gone' })] }, flow: PLAN }, [
     ...asking(undefined, 'bugfix', ' Bugfix ', 'bug', 'BUG', 'Default', 'home-board', '', ' ', null, 5, 'Nowhere', 'Shop'),
     save({ tasks: [{ key: 'one', title: 'One', board: 'Bugfix' }, { key: 'two', title: 'Two', board: 'default' }, { key: 'three', title: 'Three' }] }),
     save({ workflow: 'w1', tasks: [{ key: 'one', title: 'One', board: 'Bugfix' }] }),
     // A card that is taken in is on the board it is on.
     entry({ existingTask: 'card' }), entry({ existingTask: 'card', board: 'Default' }), entry({ existingTask: 'card', board: 'Nowhere' }), entry({ existingTask: '' }),
     // The board of the agent's own task, as long as no project is named.
-    ...['card', 't1', 'gone', null].flatMap((taskId): Step[] => [entry({}, own(taskId)), add({}, own(taskId)), entry({ board: 'Default' }, own(taskId)), entry({ project: 'Shop' }, own(taskId)), add({ taskProject: 'Shop' }, own(taskId))]),
+    ...['card', 't1', 'lost', 'gone', null].flatMap((taskId): Step[] => [entry({}, own(taskId)), add({}, own(taskId)), entry({ board: 'Default' }, own(taskId)), entry({ project: 'Shop' }, own(taskId)), add({ taskProject: 'Shop' }, own(taskId))]),
     entry({}, { caller: { callerTaskId: 'card', via: 'phone' } }), add({}, { caller: { callerTaskId: 'card', via: 'phone' } }),
   ]],
   // The other project has the boards, and this one has one.

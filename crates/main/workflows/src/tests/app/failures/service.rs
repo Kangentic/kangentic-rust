@@ -599,6 +599,46 @@ fn the_plans_on_a_board_are_found_past_a_project_that_cannot_be_read() {
     });
 }
 
+/// A plan that is missed here lets a board go while somebody plans on it, and one too many keeps it for ever.
+#[test]
+fn only_the_plans_that_put_a_task_on_this_board_count() {
+    let plan = |id: &str, task: Value| {
+        let mut planned = json!({ "key": "one", "title": "One", "skipped_swimlane_ids": [], "wait_swimlane_ids": [] });
+        let members = task.as_object().unwrap().clone();
+        planned.as_object_mut().unwrap().extend(members);
+        let draft = json!({ "links": [], "tasks": [planned] });
+        format!(
+            "INSERT INTO workflows (id, title, state, created_at, draft_json) VALUES ('{id}', 'Plan {id}', 'draft', '{id}', '{draft}')"
+        )
+    };
+    let task = "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at) VALUES ('moved', 'Moved', 1, 'bugs-todo', 0, 't', 't')";
+    let world = json!({
+        "projects": [{ "id": "a" }, { "id": "b" }],
+        "rows": {
+            "a": [
+                BUGS, task,
+                plan("1-named", json!({ "board_id": "bugs" })),
+                plan("2-home", json!({})),
+                plan("3-elsewhere", json!({ "project_id": "b", "board_id": "bugs" })),
+                plan("4-gone", json!({ "board_id": "nothing" })),
+                // It was taken in on the home board, and moved since.
+                plan("5-moved", json!({ "board_id": "home-board", "existing_task_id": "moved" })),
+            ],
+            "b": [plan("6-here", json!({ "project_id": "a" })), plan("7-own", json!({}))],
+        },
+    });
+    with_world(world, |app| {
+        let on = |board: &str| app.workflows.drafts_planned_on_board("a", board).unwrap();
+        assert_eq!(on("bugs"), ["Plan 5-moved", "Plan 1-named"]);
+        let home: String = {
+            let database = app.fake.open("a");
+            let sql = "SELECT id FROM boards WHERE is_home = 1";
+            database.query_row(sql, [], |row| row.get(0)).unwrap()
+        };
+        assert_eq!(on(&home), ["Plan 2-home", "Plan 6-here"]);
+    });
+}
+
 #[test]
 fn boards_that_cannot_be_read_are_reported_and_their_tasks_shown_without_a_name() {
     let rows = [

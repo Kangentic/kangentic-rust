@@ -298,10 +298,11 @@ pub fn CompletedTasksDialog(onclose: EventHandler<()>) -> Element {
     let bulk_restore = use_callback({
         let board = page.board.clone();
         move |swimlane_id: String| {
-            // A selected task can have left the archive by itself.
+            // A selected task can have left the archive, or this board, by itself.
             let ids: Vec<String> = {
                 let (state, selected) = (board.get(), selected_ids.peek());
-                let archived = state.archived_tasks.iter().map(|task| task.id.as_str());
+                let listed = state.open_archived_tasks();
+                let archived = listed.iter().map(|task| task.id.as_str());
                 let archived: HashSet<&str> = archived.collect();
                 let is_archived = |id: &&String| archived.contains(id.as_str());
                 selected.iter().filter(is_archived).cloned().collect()

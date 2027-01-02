@@ -252,9 +252,11 @@ pub fn is_dirty(
     branch: &BranchChoice,
     before: &NewTaskDraft,
     branch_before: &BranchChoice,
+    board: &TaskBoard,
     is_workflow: bool,
 ) -> bool {
-    js::trim(&draft.title) != js::trim(&before.title)
+    board.is_changed()
+        || js::trim(&draft.title) != js::trim(&before.title)
         || js::trim(&draft.description) != js::trim(&before.description)
         || draft.labels.join("\n") != before.labels.join("\n")
         || draft.priority != before.priority
@@ -953,8 +955,14 @@ pub fn NewTaskDialog(
     );
     let has_branch_error = branch.branch_name_error.is_some();
     let is_held = has_branch_error || held_reason.is_some() || overage > 0;
-    let is_dirty =
-        is_dirty(&draft, &choice, &before, &branch_before, is_workflow) || board.is_changed();
+    let is_dirty = is_dirty(
+        &draft,
+        &choice,
+        &before,
+        &branch_before,
+        &board,
+        is_workflow,
+    );
 
     let title_field = use_element_ref();
     let form_element = use_element_ref();

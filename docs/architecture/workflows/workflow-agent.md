@@ -104,13 +104,15 @@ enabled turn-end rows on the board's order, since no task has a route yet:
 A board whose rows could not be read gets no Wait clause at all, rather than a wrong one.
 
 A task routes through its own board's columns, so `{{columns}}`
-(`columns_text`, used by `agent_first_message`) lists the home board's lines first, then each other board
-the workflow plans on (`crates/main/workflows/src/tasks.rs`: every board a planned or
-started task is on, and every project the agent was granted with `kangentic_request_project_access`)
-under `Columns on "<project>", for tasks on that board:`. A board whose project is gone or hidden,
+(`columns_text`, used by `agent_first_message`) lists the home project's lines first, then those of each other project
+the workflow plans in (`crates/main/workflows/src/tasks.rs`: every project a planned or
+started task is in, and every one the agent was granted with `kangentic_request_project_access`)
+under `Columns on "<project>", for tasks on that board:`. A project with several boards has the lines of each
+below `Board "<name>":`, in the order of the boards. A project that is gone or hidden,
 or whose database file is missing, is left out; the read never creates a database. The first message
-rides the command line, so past `INLINE_PROMPT_BUDGET` each other board becomes one line that points
-at `kangentic_list_columns` with its project. A new workflow has no other board yet when its first
+rides the command line, so past `INLINE_PROMPT_BUDGET` each other project, and each board of the home project but its
+home board, becomes one line that points
+at `kangentic_list_columns` with the project or the board to pass. A new workflow has no other project yet when its first
 message is built, so the prompt also tells the planner to read a board `<columns>` does not list
 with `kangentic_list_columns` before it routes a task onto it. Without this, a task on another
 project's board was routed with none of that board's purposes, and a task that drew nothing stopped

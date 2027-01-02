@@ -21,6 +21,7 @@ mod steps;
 const WORKFLOW: &str = "flow-abcdef";
 const TASK: &str = "task-0123456789";
 const TODO_A: &str = "00000000-0000-4000-8000-000000000001";
+const EXECUTING_A: &str = "00000000-0000-4000-8000-000000000003";
 const TODO_B: &str = "00000000-0000-4000-8000-000000000008";
 
 /// The lines this crate writes to the log.
@@ -380,6 +381,35 @@ fn a_task_whose_column_is_gone_by_then_is_not_started() {
         let is_said = |event: &Value| event[0] == "move" || event[0] == "report";
         assert!(!asked.iter().any(is_said), "{asked:?}");
     });
+}
+
+/// It went to the To Do of another board since the pass looked at it, and the start names a column of the first one.
+#[test]
+fn a_task_that_went_to_another_board_by_then_is_not_started() {
+    let rows = [
+        "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't'); \
+         INSERT INTO swimlanes (id, board_id, name, role, position, created_at) VALUES ('bugs-todo', 'bugs', 'To Do', 'todo', 0, 't')"
+            .to_owned(),
+        workflow("running"),
+        member(TODO_A),
+    ];
+    let started = |goes: bool| {
+        let mut moves = 0;
+        with_world(json!({ "rows": { "a": rows.clone() } }), |app| {
+            app.workflows.register_engine(app.window());
+            finds(app, &[start_in("a", EXECUTING_A)]);
+            if goes {
+                let sql = "UPDATE tasks SET swimlane_id = 'bugs-todo'";
+                app.fake.open("a").execute_batch(sql).unwrap();
+            }
+            pass(app);
+            let asked = events(app);
+            moves = asked.iter().filter(|event| event[0] == "move").count();
+        });
+        moves
+    };
+    assert_eq!(started(false), 1);
+    assert_eq!(started(true), 0);
 }
 
 /// Makes the engine try one start `attempts` times. At the seventh it has failed for half an hour and counts as stalled.

@@ -28,9 +28,9 @@ use kangentic_ui_pop_out::read_descriptor::read_pop_out_descriptor;
 use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
 use kangentic_ui_stores::workflows::summary_of;
 use kangentic_ui_stores::workflows_page::WorkflowsPageView;
-use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, use_effect_on, use_shown};
 use kangentic_ui_stores_board::window::ToastVariant;
+use kangentic_ui_stores_board::{BoardState, Shared};
 use kangentic_window_api::messages::tasks;
 use serde_json::{Map, Value, json};
 
@@ -285,7 +285,7 @@ fn keys_found(detail: &WorkflowDetail, find: &str) -> Option<Rc<HashSet<String>>
 }
 
 /// What the board that is open says about a workflow.
-#[derive(Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct OnBoard {
     todo_lane_id: Option<String>,
     done_color: Option<String>,
@@ -295,6 +295,39 @@ struct OnBoard {
 }
 
 /// `home_board_id` is the board Start makes the planned tasks on. Before a workflow is read, it is the first one.
+fn on_board(
+    state: &BoardState,
+    workflow_id: &Option<String>,
+    source_task_id: Option<&str>,
+    home_board_id: Option<&str>,
+) -> OnBoard {
+    let first_board_id = || state.swimlanes.first().map(|lane| lane.board_id.as_str());
+    let home_board_id = home_board_id.or_else(first_board_id);
+    let lane = |role| {
+        let mut lanes = state.swimlanes.iter();
+        lanes.find(|lane| {
+            Some(lane.board_id.as_str()) == home_board_id && lane_role(lane) == Some(role)
+        })
+    };
+    // The card it was made from can be on any board.
+    let is_to_do = |lane_id: &String| {
+        let mut lanes = state.swimlanes.iter();
+        lanes.any(|lane| lane.id == *lane_id && lane_role(lane) == Some(SwimlaneRole::Todo))
+    };
+    let source = source_task_id.filter(|id| !id.is_empty());
+    let source = source.and_then(|id| state.tasks.iter().find(|task| task.id == id));
+    let source = source.filter(|task| is_to_do(&task.swimlane_id));
+    OnBoard {
+        todo_lane_id: lane(SwimlaneRole::Todo).map(|lane| lane.id.clone()),
+        done_color: lane(SwimlaneRole::Done).map(|lane| lane.color.clone()),
+        has_task: state
+            .tasks
+            .iter()
+            .any(|task| task.workflow_id == *workflow_id),
+        source_task_label: source.map(|task| format!("#{}", task.display_id)),
+    }
+}
+
 fn use_on_board(
     workflow_id: Option<String>,
     source_task_id: Option<String>,
@@ -304,31 +337,12 @@ fn use_on_board(
         &BOARD,
         (workflow_id, source_task_id, home_board_id),
         |state, (workflow_id, source_task_id, home_board_id)| {
-            let first_board_id = state.swimlanes.first().map(|lane| &lane.board_id);
-            let home_board_id = home_board_id.as_ref().or(first_board_id);
-            let lane = |role| {
-                let mut lanes = state.swimlanes.iter();
-                lanes.find(|lane| {
-                    Some(&lane.board_id) == home_board_id && lane_role(lane) == Some(role)
-                })
-            };
-            let todo_lane_id = lane(SwimlaneRole::Todo).map(|lane| lane.id.clone());
-            let is_to_do = |lane_id: &String| {
-                let mut lanes = state.swimlanes.iter();
-                lanes.any(|lane| lane.id == *lane_id && lane_role(lane) == Some(SwimlaneRole::Todo))
-            };
-            let source = source_task_id.as_ref().filter(|id| !id.is_empty());
-            let source = source.and_then(|id| state.tasks.iter().find(|task| task.id == *id));
-            let source = source.filter(|task| is_to_do(&task.swimlane_id));
-            OnBoard {
-                source_task_label: source.map(|task| format!("#{}", task.display_id)),
-                done_color: lane(SwimlaneRole::Done).map(|lane| lane.color.clone()),
-                has_task: state
-                    .tasks
-                    .iter()
-                    .any(|task| task.workflow_id == *workflow_id),
-                todo_lane_id,
-            }
+            on_board(
+                state,
+                workflow_id,
+                source_task_id.as_deref(),
+                home_board_id.as_deref(),
+            )
         },
     )
 }
@@ -990,5 +1004,66 @@ fn OpenDialog(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_port_fixtures::load;
+    use kangentic_shared_types::Swimlane;
+    use kangentic_ui_stores_board::rows;
+
+    use super::*;
+    use crate::canvas::workflow_canvas_card::planned_as_task;
+
+    fn lane(board: &str, role: &str) -> Swimlane {
+        serde_json::from_value(json!({
+            "id": format!("{board}-{role}"), "board_id": board, "name": role, "description": null, "role": role,
+            "position": 0, "color": format!("{board} {role}"), "icon": null, "is_archived": false, "is_ghost": false,
+            "permission_mode": null, "auto_spawn": true, "auto_command": null, "auto_command_mode": "immediate",
+            "first_message_enabled": true, "first_message": null, "first_message_filter": null,
+            "first_message_condition": null, "plan_exit_target_id": null, "plan_approval": "ask",
+            "agent_override": null, "model_override": null, "effort_override": null, "handoff_context": false,
+            "session_target": "main", "session_spawn_strategy": "resume", "max_agents": null, "created_at": "",
+        }))
+        .unwrap()
+    }
+
+    /// The boards can be in any order, and the card a workflow was made from can be on any of them.
+    #[test]
+    fn a_plan_goes_to_the_home_board_and_its_source_is_found_on_every_board() {
+        let lanes = ["bugs", "home"].map(|board| [lane(board, "todo"), lane(board, "done")]);
+        let planned = &load(env!("CARGO_MANIFEST_DIR"), "planned-as-task")[0];
+        let mut source = planned_as_task(&planned.argument(0));
+        source.id = "source".to_owned();
+        source.display_id = 12.0.into();
+        source.swimlane_id = "bugs-todo".to_owned();
+        let mut state = BoardState {
+            swimlanes: rows(lanes.concat()).into(),
+            tasks: rows(vec![source.clone()]).into(),
+            ..BoardState::default()
+        };
+        let workflow = Some("w".to_owned());
+        let seen = on_board(&state, &workflow, Some("source"), Some("home"));
+        let expected = OnBoard {
+            todo_lane_id: Some("home-todo".to_owned()),
+            done_color: Some("home done".to_owned()),
+            has_task: false,
+            source_task_label: Some("#12".to_owned()),
+        };
+        assert_eq!(seen, expected);
+
+        // One that works has left To Do, and a workflow that is not read yet takes the first board.
+        source.swimlane_id = "bugs-done".to_owned();
+        source.workflow_id = workflow.clone();
+        state.tasks = rows(vec![source]).into();
+        let seen = on_board(&state, &workflow, Some("source"), None);
+        let expected = OnBoard {
+            todo_lane_id: Some("bugs-todo".to_owned()),
+            done_color: Some("bugs done".to_owned()),
+            has_task: true,
+            source_task_label: None,
+        };
+        assert_eq!(seen, expected);
     }
 }

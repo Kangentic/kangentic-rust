@@ -181,7 +181,7 @@ A project with one board shows no board rows. A board's columns and tasks are dr
 
 Opening a task of another board, from a notification or a search, shows that board.
 
-**Move to** in a card's menu, in its window and in the Agent Monitor lists the columns of the card's board, and then the project's other boards with theirs. The task keeps its number, worktree and conversation, and the column it lands in decides what runs. A toast names the column and the board. Dragging and the keys that move a task stay on the board, and a finished task goes back to a column of its own board.
+**Move to** in a card's menu, in its window and in the Agent Monitor lists the columns of the card's board, and then the project's other boards with theirs. The task keeps its number, worktree and conversation, and the column it lands in decides what runs. A move from the card or its window tells the column and the board in a toast. Dragging and the keys that move a task stay on the board, and a finished task goes back to a column of its own board.
 
 ### Idle Badges
 

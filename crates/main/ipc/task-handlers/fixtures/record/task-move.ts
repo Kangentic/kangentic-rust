@@ -372,7 +372,7 @@ function app(world: World, log: Log): Methods {
 }
 
 export const moveScenarios = (inputs: Array<[World, Call[]]>) => ({ ...scenarios(app, inputs), platform: 'linux' });
-const after = (milliseconds: number, value?: unknown) => ({ $after: milliseconds, $value: value });
+export const after = (milliseconds: number, value?: unknown) => ({ $after: milliseconds, $value: value });
 export const fails = (why: string) => ({ $throws: why });
 const now = (name: string, answer: unknown): Call => ['now', name, answer];
 const execute = (statement: string): Call => ['execute', 'p', statement];

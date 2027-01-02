@@ -129,6 +129,15 @@ const scenarios: Scenario[] = [
       { do: 'deleteArchivedTask', with: ['x1'] }, read, { fail: 'tasks.delete', message: 'Error: No' }, read,
     ],
   },
+  {
+    about: 'the board is read again while the whole archive is on the screen, which leaves no older ones to count',
+    board: { ...board, openBoardId: 'bugs' },
+    replies: quietReplies,
+    steps: [
+      { do: 'acquireArchiveView' }, { do: 'loadArchivedTasks' }, { answer: 'tasks.listArchived', value: archived }, { do: 'loadBoard' }, ...answers(tasks, lanes), read,
+      { do: 'releaseArchiveView' }, { do: 'loadBoard' }, ...answers(tasks, lanes), read,
+    ],
+  },
   { about: 'a deletion out of a part of the archive fails', board: { ...board, openBoardId: 'bugs' }, steps: [{ do: 'deleteArchivedTask', with: ['x1'] }, read, { fail: 'tasks.delete', message: 'Error: No' }, read] },
 ];
 

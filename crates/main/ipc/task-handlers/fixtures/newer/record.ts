@@ -3,7 +3,7 @@
 import '../../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../../../../agent/launch/fixtures/record/loading-starts';
 import { ENTERS, moved, paused, RESUME, resumeScenarios, world as pausedWorld } from '../record/resumes';
-import { busy, card, fails, HELD, lane, move, MOVES, moveScenarios, PLACE, RECORDS, running, world } from '../record/task-move';
+import { after, busy, card, fails, HELD, lane, move, MOVES, moveScenarios, PLACE, RECORDS, running, world } from '../record/task-move';
 import { refusedRepairs } from '../record/relocations';
 import '../../../../agent/launch/fixtures/record/loading-ends';
 import type { Call } from '../../../../automations/fixtures/record/steps';
@@ -54,6 +54,8 @@ const ROUTES: Array<[World, Call[]]> = [
   [both(world([card(ROUTED)], NO_CLI)), [move(BUGS_EXECUTING), PLACE, ROUTE]],
   [both(world([card(ROUTED)], { ...IN_WORKFLOW, worktree: fails('fatal: it exists already') })), [move(BUGS_EXECUTING), ROUTE]],
   [both(world([card(ROUTED)], NO_CLI)), [move(EXECUTING), ROUTE]],
+  // A newer move has the card by the time the first one ends, so nobody puts the old route back.
+  [both(world([card(ROUTED)], { ...IN_WORKFLOW, worktree: { $each: [after(50, fails('fatal: it exists already')), null] } })), [move(BUGS_EXECUTING), move(BUGS_TO_DO), ['tick', 50], PLACE, ROUTE]],
   [both(world([card({ ...ROUTED, agent: 'claude', model_override: 'big' }), lane("agent_override = 'codex'", BUGS_EXECUTING)], NO_CLI)), [move(BUGS_EXECUTING), PLACE, ROUTE]],
 ];
 

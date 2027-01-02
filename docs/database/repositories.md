@@ -69,18 +69,18 @@ Operates on a per-project DB.
 | `list_archived()` | All archived tasks ordered by `archived_at` DESC |
 | `list_archived_preview(limit)` | The newest `limit` archived tasks of each board, the total archived count, `olderCountByBoard` (how many each board has past its newest `limit`), and `olderLabelCounts`: how many of the archived tasks it left out carry each label, as `[label, count]` pairs. Cheap hydration for the Done column (full list loads lazily via `list_archived`), and what keeps a label that is only on older Done cards in the Labels popover and the suggestions |
 | `count_all()` | Bare `COUNT(*)` over every task, active and archived. For a caller that needs only the number: `list()` materializes every row plus the attachment-count join just to take `.length` |
-| `count_archived()` | Bare `COUNT(*)` over archived tasks, the `list_archived()` counterpart of `count_all()`. `kangentic_list_columns` and `kangentic_get_column_detail` call it to report the done column's completed count (`kangentic_board_summary` prints the same number from the `list_archived()` it already loads for its label tally). It counts the Done columns of every board, because `archive()` has a single caller, the move-to-Done branch in `crates/main/ipc/task-handlers/src/task_move.rs` |
+| `count_archived(board_id)` | Bare `COUNT(*)` over the archived tasks of one board, or of all with `None`. `kangentic_list_columns`, `kangentic_get_column_detail` and `kangentic_board_summary` call it for the completed count of each Done column. They name its board in a project that has several |
 | `delete(id, dev_ports, home_links)` | Hard delete with position shift in the owning swimlane. Deletes the task's `session_messages_sent` rows first, held ones included, in the same transaction, without relying on the cascade |
 
 ## BoardRepository
 
-Operates on a per-project DB. What makes, copies, renames and orders boards is `crates/main/project-boards/`.
+Operates on a per-project DB. What makes, copies, renames, orders and deletes boards is `crates/main/project-boards/`.
 
 | Method | Description |
 |--------|-------------|
 | `list()` | Every board, in order |
 | `get_by_id(id)` | Single board by ID |
-| `home()` | The home board, which every project has. A phone and a read that names no board get this one |
+| `home()` | The home board, which every project has. A phone, a plan that names no board, and the tools that write without a `board` get this one |
 | `create(name, id?)` | Add a board at the end |
 | `rename(id, name)` | Set the name |
 | `reorder(ids)` | Set the order. The ids must be every board of the project |

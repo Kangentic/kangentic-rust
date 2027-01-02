@@ -135,6 +135,19 @@ const BETWEEN_TO_DOS: BacklogScenario[] = [
   inToDo([null, 'renderer', TO_DO]),
   // All it has been in were To Dos.
   inToDo([BUGS_TO_DO, 'renderer', TO_DO]),
+  // While the one before it is reset, somebody makes a column and moves the task there and back. Nobody knew that column as the pass
+  // began, so it may have been a To Do.
+  {
+    sql: [
+      ...BUGS, stale('first', { position: 0 }), session('session-first', 'first'), stale('one', { position: 1, display_id: 6, session_id: null }), ...went('one', [BUGS_DONE, 'unarchive', TO_DO]),
+      `CREATE TRIGGER meanwhile AFTER DELETE ON sessions WHEN OLD.id = 'session-first' BEGIN
+        INSERT INTO swimlanes (id, name, position, created_at) VALUES ('made-late', 'Made late', 9, 't');
+        INSERT INTO task_moves (id, task_id, from_swimlane_id, to_swimlane_id, origin, at) VALUES
+          ('late-1', 'one', '${TO_DO}', 'made-late', 'renderer', '2026-12-01T01:00:00.000Z'), ('late-2', 'one', 'made-late', '${TO_DO}', 'renderer', '2026-12-01T01:01:00.000Z');
+      END`,
+    ],
+    branches: { ...branches, 'b-first': 'c'.repeat(40) },
+  },
 ];
 
 /** Tasks in the To Dos of two boards. Those of the other board come after the home board's, whatever their places are. */

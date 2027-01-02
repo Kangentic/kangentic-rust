@@ -117,7 +117,9 @@ impl Workflows {
             let existing = planned
                 .existing_task_id
                 .and_then(|task_id| self.taken_in_task(database, task_id));
-            Ok(match (existing, planned.board_id) {
+            // An empty name is none, as in the original.
+            let board_id = planned.board_id.filter(|id| !id.is_empty());
+            Ok(match (existing, board_id) {
                 (Some(existing), _) => only_board_of(columns.list_all()?, &existing.swimlane_id),
                 (None, Some(board_id)) => columns.list_for_board(board_id)?,
                 (None, None) => columns.list_home()?,
