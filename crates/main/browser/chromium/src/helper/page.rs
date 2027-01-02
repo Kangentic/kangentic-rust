@@ -79,6 +79,9 @@ pub(super) struct Own {
     /// It stays there.
     pub(super) origin: String,
     background: Option<[u8; 3]>,
+    /// Its program has called the app, which it does before it draws anything.
+    #[cfg(windows)]
+    has_begun: bool,
 }
 
 /// A file on its way to the path the app gave.
@@ -611,6 +614,8 @@ fn create(new: NewPage) {
         bridge: own.bridge,
         origin: origin.to_owned(),
         background: own.background,
+        #[cfg(windows)]
+        has_begun: false,
     });
     let page = Page {
         is_blank: !is_own,
@@ -757,6 +762,20 @@ fn ready(pane: PaneId) {
     say(ToApp::Created { pane });
     for (message, body) in early.unwrap_or_default() {
         act(pane, message, &body);
+    }
+}
+
+/// The app's own page called the app, or could not load.
+#[cfg(windows)]
+pub(super) fn begins(pane: PaneId) {
+    let had = with(pane, |page| {
+        let own = page.own.as_mut()?;
+        Some(std::mem::replace(&mut own.has_begun, true))
+    });
+    if had.flatten() == Some(false)
+        && let Some(host) = host(pane)
+    {
+        system::page_begins(host.window_handle());
     }
 }
 
@@ -1060,6 +1079,8 @@ mod tests {
             bridge: String::new(),
             origin: origin_of(url).to_owned(),
             background: None,
+            #[cfg(windows)]
+            has_begun: false,
         };
         assert!(!needs_cookies(Some(&own(&format!(
             "{OWN_ORIGIN}index.html"

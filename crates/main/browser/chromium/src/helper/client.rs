@@ -478,6 +478,8 @@ wrap_load_handler! {
             if frame.is_none_or(|frame| frame.is_main() == 0) {
                 return;
             }
+            #[cfg(windows)]
+            page::begins(self.pane);
             let error: NavigationError = navigation_error(sys::cef_errorcode_t::from(error_code) as i32);
             let events = with(self.pane, |page| page.loads.fail(&text(failed_url), error));
             for event in events.unwrap_or_default() {

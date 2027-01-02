@@ -57,8 +57,8 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
   second one would make the start longer. No Browser pane has it, and it keeps no cookies. In a preview the page has the profile `kng-app`, which keeps them, because the server of the preview learns
   from one which build the page runs. Cleaning up the jars of a project leaves both alone.
 - **The page's color before its first picture.** Windows shows the app's window before the page has a picture, and Chromium fills the page's window with white until then. So
-  `helper/ground.rs` paints the color of the page over that white (Windows). On a slow computer without a graphics card the white is still seen for a moment now and then: in 3 of 64
-  starts on GitHub, before in 21.
+  `helper/ground.rs` paints the window in the page's color, and Chromium hears nothing of it until the page's program calls the app for the first time (Windows). From then on Chromium paints
+  the window, and the color goes over its white right after it.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
 
 ## What is compiled before the page asks for it

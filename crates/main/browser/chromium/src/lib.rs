@@ -16,6 +16,8 @@
 mod app_side;
 #[cfg(any(feature = "engine", test))]
 mod compile_ahead;
+#[cfg(any(all(windows, feature = "engine"), test))]
+mod first_color;
 #[cfg(feature = "engine")]
 pub mod helper;
 #[cfg(any(all(target_os = "macos", feature = "engine"), test))]
