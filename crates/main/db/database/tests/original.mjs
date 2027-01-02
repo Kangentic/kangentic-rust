@@ -71,9 +71,11 @@ if (action === 'write') {
   });
   const fromPort = db.prepare("SELECT COUNT(*) AS count FROM backlog_tasks WHERE title = 'port'");
   const deadline = Date.now() + 30_000;
-  let written = 0;
-  // Go on until the port has written beside this, so the two really overlap.
-  while (written < 300 || fromPort.get().count < 50) {
+  write('app-0');
+  let written = 1;
+  // Go on until the port has written beside this, so the two really overlap. What it wrote before the first row here is no part of that.
+  const before = fromPort.get().count;
+  while (written < 300 || fromPort.get().count < before + 50) {
     if (Date.now() > deadline) throw new Error('the port wrote nothing for 30 seconds');
     write(`app-${written}`);
     written += 1;
