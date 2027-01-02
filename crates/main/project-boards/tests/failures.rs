@@ -50,9 +50,18 @@ async fn two_boards_made_at_once_cannot_have_one_name() {
         world.service.create("one", "Bugfix".to_owned()),
         world.service.create("one", "bugfix".to_owned()),
     );
-    assert_eq!(first.unwrap().board.name.as_deref(), Some("Bugfix"));
-    assert!(matches!(second, Err(ProjectBoardError::NameTaken(name)) if name == "Bugfix"));
-    assert_eq!(world.board_names("one"), json!(["Default", "Bugfix"]));
+    // Either call can reach the database first.
+    let (made, refusal, winner) = match (first, second) {
+        (Ok(made), Err(refusal)) => (made, refusal, "Bugfix"),
+        (Err(refusal), Ok(made)) => (made, refusal, "bugfix"),
+        both => panic!("one has to be made and the other refused: {both:?}"),
+    };
+    assert_eq!(made.board.name.as_deref(), Some(winner));
+    assert!(
+        matches!(&refusal, ProjectBoardError::NameTaken(name) if name == winner),
+        "{refusal:?}"
+    );
+    assert_eq!(world.board_names("one"), json!(["Default", winner]));
     assert_eq!(world.told.take().len(), 1, "a refusal is no change");
 }
 
