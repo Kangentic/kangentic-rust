@@ -112,7 +112,10 @@ export async function agentWorksOn({ holder, data: given, env, made, title, prog
   // The app compares whole paths, and a folder for temporary files can have a short name here.
   const data = fs.realpathSync.native(given);
   const agent = writeAgent(data);
-  const hosts = () => readProcesses().map(({ pid }) => ({ pid, file: executableOf(pid) })).filter(({ file }) => file?.toLowerCase().startsWith(path.join(data, 'terminal-host').toLowerCase() + path.sep));
+  const programs = () => readProcesses().map(({ pid }) => ({ pid, file: executableOf(pid) }));
+  const hosts = () => programs().filter(({ file }) => file?.toLowerCase().startsWith(path.join(data, 'terminal-host').toLowerCase() + path.sep));
+  /** From where the app and its host run, for a failure. */
+  const whatRuns = () => programs().filter(({ file }) => file && path.basename(file).toLowerCase() === path.basename(program).toLowerCase()).map(({ pid, file }) => `${pid} ${file}`).join(', ');
   const isAt = (when, pid) => {
     assert.deepEqual(agent.pids(), [pid], `${when}: an agent was started again`);
     assert.deepEqual(agent.beat(), { pid, isNow: true }, `${when}: the agent does not work`);
@@ -129,7 +132,7 @@ export async function agentWorksOn({ holder, data: given, env, made, title, prog
     await until('its session to run', () => statusNow() === 'running', LONGEST_START_MS);
     const session = newestSession(data, made);
     const before = hosts();
-    assert.equal(before.length, 1, 'the terminals run from a folder of their own');
+    assert.equal(before.length, 1, `the terminals do not run from a folder of their own, but: ${whatRuns()}`);
     const ask = toolsOf(data, session.id);
     assert.ok((await ask()).includes(title), 'the tool before the update');
 
