@@ -33,7 +33,7 @@ use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use kangentic_shared_types::BrowserPaneVisibility;
 use serde_json::{Map, Value, json};
 use tokio::sync::Notify;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 use crate::app_windows::FakeAppWindow;
 use crate::cases;
@@ -718,6 +718,65 @@ async fn tells_an_agent_once_that_the_page_was_let_go() {
     assert_eq!(busy.unwrap_err().kind, "pane-busy");
     sleep(Duration::from_secs(2)).await;
     assert_eq!(note_of(&world, Interact).await, Some(USERS_PAGE_NOTE));
+}
+
+/// The time limit can fire after the work has put the note into its answer, and nobody gets that answer. Two threads
+/// and the real clock, because the work is held up between its answer and its end.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_note_in_an_answer_that_came_too_late_stays_for_the_next_call() {
+    let (world, _, page) = world_with_users_pane();
+    // It lets go of the user's page at its end, so the next answer has the note.
+    assert_eq!(note_of(&world, DriveTier::Observe).await, None);
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let in_work = page.clone();
+    let short = DriveRequest {
+        lock_wait: Some(Duration::from_secs(2)),
+        ..request(DriveTier::Interact)
+    };
+    let late = world.driver.with_guest(short, move |_, _| async move {
+        // The work is done when the page is next looked at, and its answer is made.
+        in_work.change(|page| {
+            page.next_look = Some(Box::new(move || {
+                let limit = Duration::from_secs(30);
+                // The test releases it, or the limit does.
+                let _ = tokio::task::block_in_place(|| held.recv_timeout(limit));
+            }));
+        });
+        Ok(())
+    });
+    assert_eq!(late.await.unwrap_err().kind, "pane-busy");
+    release.send(()).unwrap();
+    assert_eq!(
+        note_of(&world, DriveTier::Interact).await,
+        Some(USERS_PAGE_NOTE)
+    );
+}
+
+/// Nobody waits for the call any more, so only its work can find that the page does not answer.
+#[tokio::test(start_paused = true)]
+async fn a_call_whose_caller_left_gives_up_on_a_page_that_does_not_answer() {
+    let (world, _, page) = world_with_pane();
+    page.answer("Page.enable", Answer::After(8000, Ok(json!({}))));
+    let short = DriveRequest {
+        lock_wait: Some(Duration::from_secs(1)),
+        ..request(DriveTier::Observe)
+    };
+    drive_lines();
+    let was_run = Arc::new(AtomicBool::new(false));
+    let runs = Arc::clone(&was_run);
+    let call = world.driver.with_guest(short, move |_, _| async move {
+        runs.store(true, Ordering::SeqCst);
+        Ok(())
+    });
+    assert!(timeout(Duration::from_millis(100), call).await.is_err());
+    sleep(Duration::from_secs(20)).await;
+    assert!(!was_run.load(Ordering::SeqCst));
+    let lines = drive_lines();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].ends_with("dur=1000ms outcome=page-not-answering"),
+        "{lines:?}"
+    );
 }
 
 /// A page whose own code runs on answers nothing, so the driver does not get ready.

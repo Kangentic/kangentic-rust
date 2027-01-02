@@ -78,6 +78,8 @@ pub struct PageState {
     /// How many are letting the page be left.
     pub unload_allowed: usize,
     pub asked_for_keyboard: usize,
+    /// Runs once, when somebody next asks whether the page is gone. It can hold that one up.
+    pub next_look: Option<Box<dyn FnOnce() + Send>>,
     events: Option<Arc<EventListener>>,
     connections: u64,
     connected: bool,
@@ -126,6 +128,7 @@ impl FakePage {
             load: Some((0, Ok(()))),
             unload_allowed: 0,
             asked_for_keyboard: 0,
+            next_look: None,
             events: None,
             connections: 0,
             connected: false,
@@ -268,6 +271,11 @@ impl DevTools for FakePage {
 
 impl Surface for FakePage {
     fn is_destroyed(&self) -> bool {
+        // Not under the lock, so a look that is held up holds up no other.
+        let look = self.lock().next_look.take();
+        if let Some(look) = look {
+            look();
+        }
         self.lock().is_destroyed
     }
     fn window(&self) -> Option<WindowState> {
