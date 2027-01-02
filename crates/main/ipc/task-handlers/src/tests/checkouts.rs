@@ -322,6 +322,40 @@ async fn what_is_only_here_is_told_apart_from_what_the_remote_has() {
 
 // runs-here: the only process is git, in a temp folder
 #[tokio::test]
+async fn a_branch_is_fetched_ahead_of_a_start_and_a_tag_or_a_commit_is_not() {
+    let folder = TempFolder::new();
+    let project = repository(&folder);
+    let bare = folder.at("origin.git");
+    git(&project, &["init", "-q", "--bare", "-b", "main", &bare]);
+    git(&project, &["remote", "add", "origin", &bare]);
+    git(&project, &["push", "-q", "origin", "main"]);
+    git(&project, &["tag", "v1"]);
+    let first = git(&project, &["rev-parse", "HEAD"]);
+    git(&project, &["commit", "-q", "--allow-empty", "-m", "next"]);
+    let next = git(&project, &["rev-parse", "HEAD"]);
+    git(&project, &["push", "-q", "origin", "main"]);
+    git(
+        &project,
+        &["update-ref", "refs/remotes/origin/main", &first],
+    );
+    let checkouts = checkouts(&folder);
+
+    // One fetch in 30 seconds for a project. So the one of `main` comes only when these two asked for none.
+    checkouts.fetch_ahead(&project, "v1").await;
+    checkouts.fetch_ahead(&project, &first).await;
+    checkouts.fetch_ahead(&project, "main").await;
+    let fetched = async {
+        while git(&project, &["rev-parse", "origin/main"]) != next {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_mins(1), fetched)
+        .await
+        .unwrap();
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
 async fn a_commit_is_linked_to_its_page_and_a_missing_sign_in_is_named() {
     let folder = TempFolder::new();
     let project = repository(&folder);

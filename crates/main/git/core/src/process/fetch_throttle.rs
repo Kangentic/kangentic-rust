@@ -696,6 +696,23 @@ mod tests {
         assert!(fake.git.has_fetched_lately("/p", "main"));
     }
 
+    #[tokio::test]
+    async fn a_start_that_asks_while_all_is_forgotten_ends_well() {
+        let fake = fake_git();
+        let start = start_on(&fake.git, None);
+        settle().await;
+        fake.git.clear_fetch_cache();
+        // Nobody asks any more, as far as is known, so this one begins.
+        fake.git.fetch_ahead("/p", "main");
+        settle().await;
+        let started = fake.processes.started();
+        assert_eq!(started.len(), 2);
+        for child in started {
+            child.exits(0);
+        }
+        assert_eq!(start.await.unwrap().outcome, FetchIfStaleOutcome::Fetched);
+    }
+
     /// The refresh of every remote, and the question which repository it is.
     #[tokio::test]
     async fn never_asks_for_a_password_when_it_refreshes_every_remote() {
