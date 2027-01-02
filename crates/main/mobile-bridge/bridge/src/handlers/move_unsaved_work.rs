@@ -9,7 +9,9 @@ use kangentic_git_worktrees::git::remote_worktree::worktree_owner_of;
 use kangentic_protocol::wire::messages::CapabilityErrorCode;
 use kangentic_protocol::wire::payloads::{MoveTaskRequest, UnsavedWorkRefusal};
 use kangentic_shared_domain::js::first_units;
-use kangentic_shared_types::{GitPendingChangesResult, Number, Swimlane, SwimlaneRole, Task};
+use kangentic_shared_types::{
+    GitPendingChangesResult, Number, OrUnknown, Swimlane, SwimlaneRole, Task,
+};
 use kangentic_workflows::list_of;
 use tokio::sync::oneshot;
 
@@ -35,10 +37,13 @@ enum Teardown {
     Done,
 }
 
-/// By role, so a renamed To Do counts.
-fn teardown_of(column: &Swimlane) -> Option<Teardown> {
-    match column.role.as_ref()?.known()? {
-        SwimlaneRole::Todo => Some(Teardown::ToDo),
+/// By role, so a renamed To Do counts. From one board's To Do to another's, a task loses nothing.
+fn teardown_of(column: &Swimlane, from: Option<&Swimlane>) -> Option<Teardown> {
+    let role = |column: &Swimlane| column.role.as_ref().and_then(OrUnknown::known);
+    match role(column)? {
+        SwimlaneRole::Todo => {
+            (from.and_then(role) != Some(SwimlaneRole::Todo)).then_some(Teardown::ToDo)
+        }
         SwimlaneRole::Done => Some(Teardown::Done),
     }
 }
@@ -64,8 +69,9 @@ pub async fn refuse_move_over_unsaved_work(
         return Ok(None);
     }
     let columns = app.boards.columns(project_id)?;
-    let column = columns.iter().find(|column| column.id == *target);
-    let Some(teardown) = column.and_then(teardown_of) else {
+    let column = |id: &str| columns.iter().find(|column| column.id == id);
+    let from = column(&task.swimlane_id);
+    let Some(teardown) = column(target).and_then(|column| teardown_of(column, from)) else {
         return Ok(None);
     };
     // The move says itself why the task's workflow does not allow it.

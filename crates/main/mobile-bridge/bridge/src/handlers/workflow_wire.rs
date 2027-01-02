@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 use kangentic_protocol::events::payloads::BoardTaskWorkflow;
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_domain::workflows::{Route, next_on_route, refusals, route_columns};
 use kangentic_shared_types::{SwimlaneRole, Task, Workflow, WorkflowState, WorkflowSummary};
 
@@ -73,9 +74,11 @@ pub fn workflow_wire_facts(
         let role = column.and_then(|column| column.role.as_ref());
         let is_done = role.is_some_and(|role| *role == SwimlaneRole::Done);
         let route = Route::from(task);
+        // Another board has columns of the same roles and order.
+        let own_board = board_of_column(&columns, Some(&task.swimlane_id));
         // A phone moves a stopped card only to the next column on its route.
         let gate = is_stopped
-            .then(|| next_on_route(&columns, route, &task.swimlane_id))
+            .then(|| next_on_route(&own_board, route, &task.swimlane_id))
             .flatten();
         let on_board = summary.and_then(|summary| summary.board_tasks.get(&task.id));
         let wire = BoardTaskWorkflow {
@@ -84,7 +87,7 @@ pub fn workflow_wire_facts(
             project_id: home_id.to_owned(),
             state: workflow.state.as_str().to_owned(),
             color_slot: workflow.color_slot.get(),
-            route: route_columns(&columns, route)
+            route: route_columns(&own_board, route)
                 .into_iter()
                 .map(|column| column.id.clone())
                 .collect(),

@@ -197,7 +197,7 @@ const readStreamResponse = {
   ptyDimensions: dimensions, sessionStatus: 'running', resuming: false, resumable: true, resumeOnOpenOffered: true,
 };
 const snapshot = {
-  projectId: 'p-1', columns: [requiredOnly.column], tasks: [requiredOnly.task], backlog: [backlogItem], projectColor: '#12abEF', showTicketNumbers: true, showTaskPriority: false,
+  projectId: 'p-1', columns: [requiredOnly.column], boards: [{ id: 'b-1', name: 'Default', columns: [requiredOnly.column] }], tasks: [requiredOnly.task], backlog: [backlogItem], projectColor: '#12abEF', showTicketNumbers: true, showTaskPriority: false,
   showTaskLabels: true, showTaskArtifacts: false, showTaskIssues: true, showTaskPullRequests: false, view: 'sessions', taskCountsByColumnId: { 'lane-1': 3 },
   commandTerminals: [terminal], commandTerminalsOffered: true, earlierConversationsOffered: false, resumeOnOpenOffered: true, attachmentsOffered: false,
   pullRequestChecksOffered: true, grantedCapabilities: ['read-board'], priorities: [{ label: 'Low', color: '#00ff00' }],
@@ -307,7 +307,8 @@ const singles: [parser: string, ...values: unknown[]][] = [
     { projectId: 'p-1', archivedTasks: [], archivedTotalCount: 1, summariesByTaskId: { a: summary, b: {}, c: null } },
     // What a list holds is read after other members are checked, and before some of them.
     { projectId: 'p-1', archivedTasks: [5] }, { projectId: 'p-1', archivedTasks: [5], archivedTotalCount: 1, summariesByTaskId: 5 },
-    { ...snapshot, columns: [5], priorities: 5 }, { ...snapshot, columns: [5], tasks: [5] }, { ...snapshot, tasks: [5], backlog: [5] }, { ...snapshot, backlog: [5], projectColor: 5 },
+    { ...snapshot, columns: [5], priorities: 5 }, { ...snapshot, columns: [5], tasks: [5] }, { ...snapshot, tasks: [5], backlog: [5] },
+    { ...snapshot, columns: [5], boards: 5 }, { ...snapshot, boards: 5, tasks: [5] }, { ...snapshot, boards: [snapshot.boards[0], null] }, { ...snapshot, boards: [] }, { ...snapshot, boards: null }, { ...snapshot, backlog: [5], projectColor: 5 },
     { ...snapshot, projectColor: 5, taskCountsByColumnId: 5 }, { ...snapshot, taskCountsByColumnId: 5, commandTerminals: [5] },
     { projects: [{ id: 'p', name: 'n' }, { id: 'q', name: 'n', color: 'red' }] }],
   ['parseReadDiffResponsePayload', { files: null, ...diffContent }],

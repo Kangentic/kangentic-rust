@@ -12,23 +12,26 @@ use kangentic_mobile_bridge_relay::push::registration_store::{
 };
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::events::event::{BoardChange, BoardEventPayload, BridgeEvent};
-use kangentic_protocol::events::payloads::{self as wire, Activity, BoardTask, CommandTerminal};
+use kangentic_protocol::events::payloads::{
+    self as wire, Activity, BoardColumn, BoardTask, CommandTerminal,
+};
 use kangentic_protocol::wire::payloads::{
     CapabilityRequestPayload, PriorityLevel, ReadBoardAction, ReadBoardArchived, ReadBoardProject,
-    ReadBoardProjectGroup, ReadBoardProjectList, ReadBoardSnapshot, ReadBoardView,
-    parse_capability_request_payload,
+    ReadBoardProjectBoard, ReadBoardProjectGroup, ReadBoardProjectList, ReadBoardSnapshot,
+    ReadBoardView, parse_capability_request_payload,
 };
 use kangentic_shared_domain::agent::agent_session_cap;
 use kangentic_shared_domain::command_terminal::{
     command_terminal_display_name, command_terminal_slot_number,
 };
+use kangentic_shared_domain::project_boards::board_name_of;
 use kangentic_shared_domain::sessions::{
     is_command_terminal_session, is_live_session_status, is_pause_offered, is_paused_task_session,
     is_resume_offered, queue_places_by_task_id, task_session_states_of,
 };
 use kangentic_shared_types::{
-    AppConfig, Number, OrUnknown, QueueSnapshot, Session, SessionStatus, StartBlockedReason,
-    Swimlane, SwimlaneRole, Task,
+    AppConfig, Number, OrUnknown, ProjectBoard, QueueSnapshot, Session, SessionStatus,
+    StartBlockedReason, Swimlane, SwimlaneRole, Task,
 };
 use serde_json::Value;
 
@@ -281,6 +284,29 @@ fn subscribe(
     });
 }
 
+/// The columns of the first board, and of each board when the project has several.
+fn columns_by_board(
+    boards: &[ProjectBoard],
+    columns: Vec<Swimlane>,
+) -> (Vec<BoardColumn>, Option<Vec<ReadBoardProjectBoard>>) {
+    if boards.len() < 2 {
+        return (columns.into_iter().map(board_column_wire).collect(), None);
+    }
+    let boards: Vec<_> = boards
+        .iter()
+        .map(|board| {
+            let on_it = columns.iter().filter(|column| column.board_id == board.id);
+            ReadBoardProjectBoard {
+                id: board.id.clone(),
+                name: board_name_of(board).to_owned(),
+                columns: on_it.cloned().map(board_column_wire).collect(),
+            }
+        })
+        .collect();
+    let first = boards.first().map(|board| board.columns.clone());
+    (first.unwrap_or_default(), Some(boards))
+}
+
 /// # Errors
 /// When the payload is bad or a database cannot be read.
 pub fn read_board(
@@ -306,6 +332,7 @@ pub fn read_board(
         return Ok(Answer::refused(format!("No such project: {project_id}")));
     };
     let columns = app.boards.columns(&project_id)?;
+    let boards = app.boards.boards(&project_id)?;
     let settings = app.boards.settings(&project.project_path);
     let facts = BoardFacts::read(app, &columns, &settings)?;
 
@@ -362,8 +389,12 @@ pub fn read_board(
         label: level.label.clone(),
         color: level.color.clone(),
     });
+    // The tasks are those of every board all the same. A phone takes one that is missing for closed, and drops the
+    // alert of an agent that waits on another board.
+    let (columns, boards) = columns_by_board(&boards, columns);
     let snapshot = ReadBoardSnapshot {
-        columns: columns.into_iter().map(board_column_wire).collect(),
+        columns,
+        boards,
         tasks,
         backlog: backlog.map(|items| items.into_iter().map(backlog_item_wire).collect()),
         project_color: Some(project_accent_color(&project_id).to_owned()),

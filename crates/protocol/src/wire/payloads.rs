@@ -350,6 +350,14 @@ pub struct ReadBoardProjectList {
     pub push_registered: Option<bool>,
 }
 
+/// One board of a project that has several. Two boards may have columns of one name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ReadBoardProjectBoard {
+    pub id: String,
+    pub name: String,
+    pub columns: Vec<BoardColumn>,
+}
+
 /// One priority of the board's scale.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PriorityLevel {
@@ -364,7 +372,14 @@ pub const PRIORITY_FALLBACK_COLOR: &str = "#6b7280";
 #[serde(rename_all = "camelCase")]
 pub struct ReadBoardSnapshot {
     pub project_id: String,
+    /// Those of the first board. A phone that does not read `boards` shows that one alone.
     pub columns: Vec<BoardColumn>,
+    /// Every board in the desktop's order, the first one included. Left out, the project has one board, and `columns`
+    /// is all of it. A task is on the board that has its column.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boards: Option<Vec<ReadBoardProjectBoard>>,
+    /// The tasks of every board, so one can be in a column that `columns` does not have. A phone takes a task that is
+    /// missing from the full view for closed.
     pub tasks: Vec<BoardTask>,
     /// Only an older desktop sends it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -469,6 +484,36 @@ fn project_group(value: &Value) -> Option<ReadBoardProjectGroup> {
         name: group.lenient("name", text)?,
         position: group.lenient("position", Value::as_f64)?,
     })
+}
+
+fn project_board((index, value): (usize, &Value)) -> Result<ReadBoardProjectBoard, PayloadError> {
+    let parts = || {
+        let board = value.as_object()?;
+        Some((
+            board.lenient("id", text)?,
+            board.lenient("name", text)?,
+            board.get("columns")?.as_array()?,
+        ))
+    };
+    let (id, name, columns) = parts()
+        .ok_or_else(|| PayloadError::new(format!("read-board board {index} is malformed")))?;
+    Ok(ReadBoardProjectBoard {
+        id,
+        name,
+        columns: list(columns, parse_board_column)?,
+    })
+}
+
+/// As strict as the columns beside it.
+fn project_boards(payload: &Record) -> Result<Option<Vec<ReadBoardProjectBoard>>, PayloadError> {
+    let boards = optional_list(
+        payload,
+        "boards",
+        "read-board response has a non-array \"boards\"",
+    )?;
+    boards
+        .map(|boards| boards.iter().enumerate().map(project_board).collect())
+        .transpose()
 }
 
 fn priority_level((index, value): (usize, &Value)) -> PriorityLevel {
@@ -583,6 +628,7 @@ fn parse_snapshot(payload: &Record) -> Result<ReadBoardSnapshot, PayloadError> {
     Ok(ReadBoardSnapshot {
         project_id,
         columns: list(columns, parse_board_column)?,
+        boards: project_boards(payload)?,
         tasks: list(tasks, parse_board_task)?,
         backlog: backlog
             .map(|items| list(items, parse_backlog_item))

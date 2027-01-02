@@ -28,8 +28,9 @@ use kangentic_retrieval_index::worker::calls::{
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput,
     GitDiffFilesResult, GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult,
-    Project, ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget, Session,
-    SessionSummary, SessionUsage, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
+    Project, ProjectBoard, ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget,
+    Session, SessionSummary, SessionUsage, Swimlane, Task, TaskMoveRecordOrigin, Workflow,
+    WorkflowSummary,
 };
 use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
 use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
@@ -437,6 +438,10 @@ impl PhoneBoards for World {
 
     fn project_groups(&self) -> Asked<Vec<ProjectGroup>> {
         self.list(&["groups"])
+    }
+
+    fn boards(&self, project_id: &str) -> Asked<Vec<ProjectBoard>> {
+        self.list(&["boards", project_id])
     }
 
     fn columns(&self, project_id: &str) -> Asked<Vec<Swimlane>> {

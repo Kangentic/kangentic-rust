@@ -13,7 +13,7 @@ use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_automations::app::ErrorFacts;
 use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_config::databases::LentGlobal;
-use kangentic_db_repositories::{BacklogRepository, ProjectGroupRepository};
+use kangentic_db_repositories::{BacklogRepository, BoardRepository, ProjectGroupRepository};
 use kangentic_git_core::Git;
 use kangentic_git_core::diff::diff_service::DiffService;
 use kangentic_git_core::diff::diff_watcher::DiffWatcher;
@@ -29,8 +29,9 @@ use kangentic_pr::linking::PrLinks;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult,
-    GitFileContentInput, GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectGroup,
-    QueueSnapshot, SessionSummary, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
+    GitFileContentInput, GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectBoard,
+    ProjectGroup, QueueSnapshot, SessionSummary, Swimlane, Task, TaskMoveRecordOrigin, Workflow,
+    WorkflowSummary,
 };
 use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
 use kangentic_usage_stats::merge_tool_breakdowns;
@@ -69,8 +70,13 @@ impl PhoneBoards for DesktopBoards {
         Ok(groups)
     }
 
+    fn boards(&self, project_id: &str) -> Asked<Vec<ProjectBoard>> {
+        let database = self.repos.databases.get(project_id)?;
+        Ok(BoardRepository::new(&database, &*self.repos.stamps).list()?)
+    }
+
     fn columns(&self, project_id: &str) -> Asked<Vec<Swimlane>> {
-        Ok(self.repos.of(Some(project_id))?.swimlanes().list_home()?)
+        Ok(self.repos.of(Some(project_id))?.swimlanes().list_all()?)
     }
 
     fn tasks(&self, project_id: &str, column_id: Option<&str>) -> Asked<Vec<Task>> {

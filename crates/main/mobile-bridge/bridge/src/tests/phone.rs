@@ -594,6 +594,26 @@ fn moves_that_would_lose_work() {
 }
 
 #[test]
+fn several_boards() {
+    play_scripts("newer/boards-read");
+}
+
+#[test]
+fn moves_between_boards() {
+    play_scripts("newer/boards-move");
+}
+
+#[test]
+fn work_that_a_move_between_boards_would_lose() {
+    play_scripts("newer/boards-unsaved-work");
+}
+
+#[test]
+fn a_route_stays_on_its_board() {
+    play_scripts("newer/boards-workflows");
+}
+
+#[test]
 fn starts() {
     play_scripts("start-session");
 }

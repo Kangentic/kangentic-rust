@@ -21,7 +21,8 @@ use kangentic_config::outside::{
 };
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
-    BacklogRepository, FailureLog, LocalAttachmentFiles, ProjectGroupRepository, SoftAccess,
+    BacklogRepository, BoardRepository, FailureLog, LocalAttachmentFiles, ProjectGroupRepository,
+    SoftAccess, SwimlanePlacement,
 };
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_task_lifecycle::app::{ColumnSlots, OpenProject, QueuedStart};
@@ -328,6 +329,43 @@ async fn a_phone_reads_the_board_of_the_project_it_names() {
     drop(database);
     assert_eq!(boards.backlog("one").unwrap()[0].title, "Later");
     assert!(boards.backlog("two").unwrap().is_empty());
+}
+
+/// A phone takes a task that is missing from the full view for closed, so the columns and tasks of all boards have to come.
+#[tokio::test]
+async fn a_phone_reads_every_board_of_a_project() {
+    let desk = desk();
+    let boards = &desk.boards;
+    let alone = boards.boards("one").unwrap();
+    assert_eq!(alone.len(), 1);
+    assert_eq!(alone[0].name, None);
+    let first = boards.columns("one").unwrap();
+
+    let database = boards.repos.databases.get("one").unwrap();
+    let repository = BoardRepository::new(&database, &SystemStamps);
+    let bugs = repository.create("Bugfix".to_owned(), None).unwrap();
+    drop(database);
+    let repos = boards.repos.of(Some("one")).unwrap();
+    let fixing = json!({ "name": "Fixing", "color": "#3b82f6", "board_id": bugs.id });
+    let fixing = repos
+        .swimlanes()
+        .create(read(&fixing), SwimlanePlacement::default())
+        .unwrap();
+    drop(repos);
+
+    let names: Vec<_> = (boards.boards("one").unwrap().into_iter())
+        .map(|board| (board.id, board.name))
+        .collect();
+    assert_eq!(names[0].0, alone[0].id);
+    assert_eq!(names[1], (bugs.id.clone(), Some("Bugfix".to_owned())));
+    let columns = boards.columns("one").unwrap();
+    assert_eq!(columns[..first.len()], first);
+    assert_eq!(columns.last().unwrap().id, fixing.id);
+    assert_eq!(columns.last().unwrap().board_id, bugs.id);
+
+    desk.task("one", &first[0].id, "On the first");
+    desk.task("one", &fixing.id, "On the second");
+    assert_eq!(boards.tasks("one", None).unwrap().len(), 2);
 }
 
 #[tokio::test]

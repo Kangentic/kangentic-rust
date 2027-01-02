@@ -7,11 +7,15 @@ import type {
 /** What cannot be read. */
 export type Gone = 'gone';
 
+export interface Board { id: string; name: string | null; position: number; is_home: boolean; created_at: string }
+
 export interface World {
   projects?: Project[] | Gone;
   groups?: ProjectGroup[];
   /** By project, here and below. */
   columns?: Record<string, Swimlane[] | Gone>;
+  /** 0.74.0 never asks for them. */
+  boards?: Record<string, Board[] | Gone>;
   tasks?: Record<string, Task[] | Gone>;
   backlog?: Record<string, BacklogTask[] | Gone>;
   /** By task. */

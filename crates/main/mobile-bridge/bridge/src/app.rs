@@ -10,8 +10,9 @@ use kangentic_automations::app::Failure;
 use kangentic_ipc_task_lifecycle::agents::column_run_groups::RunGroups;
 use kangentic_shared_types::{
     AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult,
-    GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult, ProjectGroup,
-    QueueSnapshot, SessionSummary, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
+    GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult, ProjectBoard,
+    ProjectGroup, QueueSnapshot, SessionSummary, Swimlane, Task, TaskMoveRecordOrigin, Workflow,
+    WorkflowSummary,
 };
 use kangentic_workflows::agent::agent_app::Background;
 use kangentic_workflows::app::Projects;
@@ -36,6 +37,10 @@ pub trait PhoneBoards {
 
     fn project_groups(&self) -> Asked<Vec<ProjectGroup>>;
 
+    /// In the desktop's order. The first one is what a phone shows that knows one board alone.
+    fn boards(&self, project_id: &str) -> Asked<Vec<ProjectBoard>>;
+
+    /// The columns of every board, board by board.
     fn columns(&self, project_id: &str) -> Asked<Vec<Swimlane>>;
 
     /// The tasks that are not archived, of one column or of all. An empty id counts as no column.
