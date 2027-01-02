@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
+use kangentic_config::config::BoardFileError;
+use kangentic_db_repositories::RepositoryError;
 use kangentic_port_fixtures::load;
 use kangentic_project_boards::{CopyTarget, ProjectBoardError, read_boards};
 use serde_json::{Map, Value, json};
@@ -30,6 +32,16 @@ fn changed(before: &State, after: State) -> Value {
         changed.insert((*name).to_owned(), now);
     }
     changed.into()
+}
+
+/// Whether the original throws a `RefusalError` for it, here or in one of the parts below.
+fn is_refusal(error: &ProjectBoardError) -> bool {
+    let is_refused_below = matches!(
+        error,
+        ProjectBoardError::File(BoardFileError::Unreadable(_))
+            | ProjectBoardError::Database(RepositoryError::Refused(_))
+    );
+    error.is_refusal() || is_refused_below
 }
 
 /// A step that prepares the next ones. False for one that is recorded.
@@ -97,8 +109,10 @@ async fn a_change_of_a_board_leaves_what_0_77_0_leaves() {
             let before = PROJECTS.map(|project| world.state(project));
             let answer = match call(&world, &step).await {
                 Ok(answer) => answer,
-                // Every one of the recording is told to the user and is no defect.
-                Err(error) => json!(["RefusalError", error.to_string()]),
+                Err(error) => {
+                    assert!(is_refusal(&error), "a defect: {error:?}");
+                    json!(["RefusalError", error.to_string()])
+                }
             };
             let told = world.told.take().into_iter().flat_map(|(project, ids)| {
                 [

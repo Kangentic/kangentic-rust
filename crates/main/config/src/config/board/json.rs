@@ -71,7 +71,8 @@ pub(super) fn json_equal(left: &Value, right: &Value) -> bool {
 }
 
 /// `String(value)`
-pub(super) fn string_of(value: &Value) -> String {
+#[must_use]
+pub fn string_of(value: &Value) -> String {
     match value {
         Value::Null => "null".to_owned(),
         Value::Bool(on) => on.to_string(),

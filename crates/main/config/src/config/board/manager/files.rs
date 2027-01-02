@@ -9,7 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kangentic_db_repositories::BoardRepository;
+use kangentic_db_repositories::{BoardRepository, RepositoryError};
 use kangentic_shared_domain::missing_file::is_not_found;
 
 use super::{BoardFile, Inner, Notice, REPORT_SOURCE, State, Turn};
@@ -73,9 +73,27 @@ pub(super) struct PendingWrite {
     hash_before: Option<Option<String>>,
     /// The project's id and what `applied_local` held for it, when that goes with the write.
     applied_before: Option<(String, Option<Values>)>,
-    /// The project's id, and the boards whose changes are in the text.
-    pub(super) boards: Option<(String, Vec<String>)>,
+    pub(super) boards: Option<BoardsInWrite>,
     writer: Writer,
+}
+
+/// The boards whose changes are in a text.
+pub(super) struct BoardsInWrite {
+    pub(super) project_id: String,
+    /// All that have a mark to clear once the text is there.
+    pub(super) ids: Vec<String>,
+    /// Those of them with a change that no file has. Another one is there only for its `unwritten_team_columns`.
+    pub(super) needing_write: Vec<String>,
+    /// [`State::write_back`] when the text was made.
+    pub(super) write_back: Option<u64>,
+}
+
+/// How the write of a text with boards ended.
+enum BoardWrite {
+    Landed,
+    /// It landed, and a change that was made since waits for a write of its own. That one clears the marks.
+    Outdated,
+    Failed,
 }
 
 fn same_error(error: &io::Error) -> io::Error {
@@ -100,6 +118,15 @@ impl State {
             .as_ref()
             .is_some_and(|active| active.project == project);
         is_active && self.team.is_some() && self.local.is_some()
+    }
+
+    /// Whether a change that came after the text with these boards waits for its own write.
+    fn has_newer_change(&self, project: &Path, boards: &BoardsInWrite) -> bool {
+        let is_active = self
+            .active
+            .as_ref()
+            .is_some_and(|active| active.project == project);
+        is_active && self.write_back.is_some() && self.write_back != boards.write_back
     }
 
     fn hash_of_file(&mut self, file: BoardFile) -> &mut Option<String> {
@@ -160,7 +187,6 @@ impl Inner {
     /// everything of it is taken back. Only the move of a dropped board's settings is a write of its own.
     pub(super) fn write_out(&self, writes: Vec<PendingWrite>) -> Option<BoardFileError> {
         let mut failed: Option<BoardFileError> = None;
-        // Each with whether its change is in the file.
         let mut boards_in_writes = Vec::new();
         for mut write in writes {
             // Until the state knows how it went, so that two writes of one file end in their order.
@@ -188,10 +214,18 @@ impl Inner {
             let Some(error) = error else {
                 // The newer text that overtook this one had the same changes in it, and more.
                 let boards = write.boards.take().filter(|_| !is_overtaken);
-                boards_in_writes.extend(boards.map(|boards| (boards, true)));
+                boards_in_writes.extend(boards.map(|boards| {
+                    let end = if state.has_newer_change(&write.project, &boards) {
+                        BoardWrite::Outdated
+                    } else {
+                        BoardWrite::Landed
+                    };
+                    (boards, end)
+                }));
                 continue;
             };
-            boards_in_writes.extend(write.boards.take().map(|boards| (boards, false)));
+            let boards = write.boards.take();
+            boards_in_writes.extend(boards.map(|boards| (boards, BoardWrite::Failed)));
             state.take_back(&write);
             if !is_first_failure {
                 continue;
@@ -213,8 +247,12 @@ impl Inner {
                 ),
             }
         }
-        for ((project_id, boards), is_written) in boards_in_writes {
-            self.note_boards(&project_id, &boards, is_written);
+        for (boards, end) in boards_in_writes {
+            match end {
+                BoardWrite::Landed => self.note_boards_written(&boards.project_id, &boards.ids),
+                BoardWrite::Outdated => {}
+                BoardWrite::Failed => self.note_boards_failed(&boards),
+            }
         }
         failed
     }
@@ -227,24 +265,31 @@ impl Inner {
         })
     }
 
-    /// The changes of these boards are in the file now, or did not get there. An apply may have taken the text on its way
-    /// for the file and cleared the marks, so a write that failed sets them again. Nobody asks for a project that
-    /// was deleted meanwhile.
-    pub(super) fn note_boards(&self, project_id: &str, boards: &[String], is_written: bool) {
+    /// The changes of these boards are in the file now.
+    pub(super) fn note_boards_written(&self, project_id: &str, ids: &[String]) {
+        self.note_boards(project_id, |repository| repository.note_written(ids));
+    }
+
+    /// An apply may have taken the text on its way for the file and cleared the marks, so they are set again.
+    fn note_boards_failed(&self, boards: &BoardsInWrite) {
+        self.note_boards(&boards.project_id, |repository| {
+            let mut ids = repository.ids_needing_write()?;
+            ids.extend_from_slice(&boards.needing_write);
+            repository.set_needing_write(&ids)
+        });
+    }
+
+    /// Nobody asks for a project that was deleted meanwhile.
+    fn note_boards(
+        &self,
+        project_id: &str,
+        note: impl FnOnce(&BoardRepository<'_>) -> Result<(), RepositoryError>,
+    ) {
         let databases = &self.outside.databases;
         let Some(connection) = databases.open_project(project_id) else {
             return;
         };
-        let repository = BoardRepository::new(&connection, databases.stamps());
-        let noted = if is_written {
-            repository.note_written(boards)
-        } else {
-            repository.ids_needing_write().and_then(|mut ids| {
-                ids.extend_from_slice(boards);
-                repository.set_needing_write(&ids)
-            })
-        };
-        if let Err(error) = noted {
+        if let Err(error) = note(&BoardRepository::new(&connection, databases.stamps())) {
             // The next write notes them again.
             tracing::warn!("[BOARD_CONFIG] Noting which boards are in the file failed: {error}");
         }

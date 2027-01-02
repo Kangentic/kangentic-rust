@@ -201,6 +201,8 @@ const lists: Step[][] = [
   // A project that is not open first takes in what a pull brought.
   ...([['create', 'one', 'Another'], ['duplicate', 'one', 'bugs', 'Another'], ['rename', 'one', 'bugs', 'Bugs'], ['reorder', 'one', ['pulled-board', 'bugs', 'home']], ['copy', 'one', 'pulled-board', 'two', 'Sent'], ['copy', 'two', 'two-home', 'one', 'Spike']] as Step[])
     .map((call): Step[] => [...start(two), ['sql', 'two', "UPDATE boards SET id = 'two-home'; UPDATE swimlanes SET board_id = 'two-home'"], ...pulled, call]),
+  // Board Profiles whose names somebody wrote as other values.
+  [...start({ ...two, profiles: [['A', null, 1], {}, null, true].map((name, index) => ({ id: `p${index}`, name, columns: { 'bugs-build': {} } })) }), ['copy', 'one', 'bugs', 'two', 'Sent']],
 ];
 
 /** What the sidebar is told of one database. */

@@ -329,4 +329,21 @@ mod tests {
         let why = Projects::get(projects, id).unwrap_err();
         assert_eq!(refused.to_string(), why.to_string());
     }
+
+    /// The monitor draws the track of a task from the columns of the task's own board.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn the_monitor_gets_the_columns_of_every_board() {
+        let gone = gone().await;
+        let (projects, id) = (&gone.shared.projects, gone.project.id.as_str());
+        let add = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't');
+            INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('triage', 'bugs', 'Triage', 0, 't')";
+        let home = MonitorProjects::columns(projects, id).unwrap().len();
+        let database = Databases::get(projects, id).unwrap();
+        database.execute_batch(add).unwrap();
+        drop(database);
+        let columns = MonitorProjects::columns(projects, id).unwrap();
+        assert_eq!(columns.len(), home + 1);
+        assert!(columns.iter().any(|column| column.board_id == "bugs"));
+    }
 }

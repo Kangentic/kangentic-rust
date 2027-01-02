@@ -69,7 +69,7 @@ Operates on a per-project DB.
 | `list_archived()` | All archived tasks ordered by `archived_at` DESC |
 | `list_archived_preview(limit)` | The newest `limit` archived tasks, the total archived count, and `olderLabelCounts`: how many of the archived tasks it left out carry each label, as `[label, count]` pairs. Cheap hydration for the Done column (full list loads lazily via `list_archived`), and what keeps a label that is only on older Done cards in the Labels popover and the suggestions |
 | `count_all()` | Bare `COUNT(*)` over every task, active and archived. For a caller that needs only the number: `list()` materializes every row plus the attachment-count join just to take `.length` |
-| `count_archived()` | Bare `COUNT(*)` over archived tasks, the `list_archived()` counterpart of `count_all()`. `kangentic_list_columns` and `kangentic_get_column_detail` call it to report the done column's completed count (`kangentic_board_summary` prints the same number from the `list_archived()` it already loads for its label tally). A project-wide count stands in for one lane's because `archive()` has a single caller, the move-to-Done branch in `crates/main/ipc/task-handlers/src/task_move.rs`, which runs only once the task's `swimlane_id` is the `role = 'done'` lane |
+| `count_archived()` | Bare `COUNT(*)` over archived tasks, the `list_archived()` counterpart of `count_all()`. `kangentic_list_columns` and `kangentic_get_column_detail` call it to report the done column's completed count (`kangentic_board_summary` prints the same number from the `list_archived()` it already loads for its label tally). It counts the Done columns of every board, because `archive()` has a single caller, the move-to-Done branch in `crates/main/ipc/task-handlers/src/task_move.rs` |
 | `delete(id, dev_ports, home_links)` | Hard delete with position shift in the owning swimlane. Deletes the task's `session_messages_sent` rows first, held ones included, in the same transaction, without relying on the cascade |
 
 ## BoardRepository
@@ -78,13 +78,21 @@ Operates on a per-project DB. What makes, copies, renames and orders boards is `
 
 | Method | Description |
 |--------|-------------|
-| `list()` | Every board, in order. The first is the one a phone and an unnamed read get |
+| `list()` | Every board, in order |
 | `get_by_id(id)` | Single board by ID |
-| `home()` | The home board, which every project has |
+| `home()` | The home board, which every project has. A phone and a read that names no board get this one |
 | `create(name, id?)` | Add a board at the end |
 | `rename(id, name)` | Set the name |
 | `reorder(ids)` | Set the order. The ids must be every board of the project |
-| `set_home(id)` | Make another board the home board, before the current one is deleted |
+| `set_home(id)` | Make a board the home board, in place of the one that is |
+| `take_file_identity(current_id, id, name)` | Give a board the id and name that `kangentic.json` has for it. Its columns and the plans saved for it follow the id |
+| `ids_needing_write()` | The boards with a change that is not in `kangentic.json` yet (`needs_write`) |
+| `set_needing_write(ids)` | Exactly these boards have such a change |
+| `set_unwritten_team_columns(id, columns)` | Keep a copied board's columns as the team should have them, until the file lists the board |
+| `unwritten_team_sections()` | Each board with such columns, in the form `boards` has in the team's file |
+| `ids_not_written()` | The boards that `note_written` has something to clear for |
+| `note_written(ids)` | The changes of these boards are in the file, so both marks are cleared |
+| `delete_if_empty(id)` | Remove a board that has no columns left. Returns whether it did |
 
 A change of a column or an automation of a board other than the home board sets that board's `needs_write`.
 

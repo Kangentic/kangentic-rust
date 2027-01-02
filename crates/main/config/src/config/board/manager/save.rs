@@ -13,7 +13,7 @@ use kangentic_shared_types::ShortcutConfig;
 use serde_json::{Value, json};
 
 use super::apply::unreadable_automations_reason;
-use super::files::{DROPPED_BOARD_NOT_MOVED, Writer};
+use super::files::{BoardsInWrite, DROPPED_BOARD_NOT_MOVED, Writer};
 use super::host_file::HostText;
 use super::load::ReadProblem;
 use super::{BoardFile, Turn, WRITE_BACK_AFTER, WRITE_BACK_RETRIES, WRITE_BACK_RETRY_AFTER};
@@ -393,30 +393,26 @@ impl Turn<'_> {
     /// without the list would else never get it.
     fn note_boards_stored(
         &mut self,
-        project_id: &str,
         project: &Path,
-        boards: Vec<String>,
-    ) -> Result<(), Box<dyn Error>> {
+        path: &Path,
+        boards: BoardsInWrite,
+    ) -> Result<(), RepositoryError> {
         if let Some(host_file) = self.host_file(project) {
             if host_file.pushes_in_flight > 0 || host_file.confirmed != host_file.content {
-                host_file.boards_sent = Some((project_id.to_owned(), boards));
+                host_file.boards_sent = Some((boards.project_id, boards.ids));
                 return Ok(());
             }
-        } else {
-            let path = self.path_of(project, BoardFile::Team)?;
-            if self.state.files.is_waiting(&path) {
-                // A write that an earlier turn decided on clears its own, and the next one what is left.
-                let mut own = self.writes.iter_mut().filter(|write| write.path == path);
-                if let Some(write) = own.next_back() {
-                    write.boards = Some((project_id.to_owned(), boards));
-                }
-                return Ok(());
+        } else if self.state.files.is_waiting(path) {
+            // A write that an earlier turn decided on clears its own, and the next one what is left.
+            let mut own = self.writes.iter_mut().filter(|write| write.path == path);
+            if let Some(write) = own.next_back() {
+                write.boards = Some(boards);
             }
+            return Ok(());
         }
         let databases = &self.inner.outside.databases;
-        let connection = databases.project(project_id)?;
-        BoardRepository::new(&connection, databases.stamps()).note_written(&boards)?;
-        Ok(())
+        let connection = databases.project(&boards.project_id)?;
+        BoardRepository::new(&connection, databases.stamps()).note_written(&boards.ids)
     }
 
     /// Whether the database has all that the local file says of columns. A project whose file this run did not apply
@@ -466,7 +462,7 @@ impl Turn<'_> {
             let applied = self.state.applied_local.get(project_id);
             applied.cloned().flatten()
         };
-        let (split, boards_not_written) = {
+        let (split, boards) = {
             let outside = &self.inner.outside;
             let connection = outside.databases.project(project_id)?;
             let levels = self.priority_levels(project_id);
@@ -483,7 +479,12 @@ impl Turn<'_> {
                 split_by.as_ref(),
                 &self.inner.fingerprint,
             );
-            let boards = repository.ids_not_written()?;
+            let boards = BoardsInWrite {
+                project_id: project_id.to_owned(),
+                ids: repository.ids_not_written()?,
+                needing_write: repository.ids_needing_write()?,
+                write_back: self.state.write_back,
+            };
             (split, boards)
         };
         if let Some(host_file) = self.host_file(project)
@@ -507,8 +508,9 @@ impl Turn<'_> {
             self.write(project, BoardFile::Team, &split.team, is_active)?;
         }
         self.mark_host_file_applied(project);
-        if split.team.contains_key("boards") && !boards_not_written.is_empty() {
-            self.note_boards_stored(project_id, project, boards_not_written)?;
+        if split.team.contains_key("boards") && !boards.ids.is_empty() {
+            let path = self.path_of(project, BoardFile::Team)?;
+            self.note_boards_stored(project, &path, boards)?;
         }
         let has_changed = split.local_columns.is_some() || split.local_boards.is_some();
         if let Some(local) = local.filter(|_| is_local_applied && has_changed) {

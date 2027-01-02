@@ -419,22 +419,24 @@ impl Apply<'_> {
         existing: &[Swimlane],
         dropped: &[String],
     ) -> Result<(), RepositoryError> {
-        let ids_of = |section: &'_ BoardSection| {
-            let ids = section.columns.iter().filter_map(|column| column.get("id"));
-            let ids = ids.filter(|id| is_truthy(Some(id))).cloned();
-            ids.collect::<Vec<Value>>()
-        };
-        let ids: Vec<Value> = sections.iter().flat_map(ids_of).collect();
+        let mut ids: HashSet<&str> = HashSet::new();
         // A board with no ids at all was written by hand, and removes nothing.
-        let says_all = |board_id: &String| {
-            let mut sections = sections.iter();
-            sections.any(|section| section.board_id == *board_id && !ids_of(section).is_empty())
-        };
+        let mut boards_with_ids: HashSet<&str> = HashSet::new();
+        for section in sections {
+            for id in section.columns.iter().filter_map(|column| column.get("id")) {
+                if is_truthy(Some(id)) {
+                    boards_with_ids.insert(&section.board_id);
+                    ids.extend(id.as_str());
+                }
+            }
+        }
         let removed = existing
             .iter()
             .filter(|lane| !lane.is_ghost)
-            .filter(|lane| dropped.contains(&lane.board_id) || says_all(&lane.board_id))
-            .filter(|lane| !ids.iter().any(|id| id.as_str() == Some(&lane.id)));
+            .filter(|lane| {
+                dropped.contains(&lane.board_id) || boards_with_ids.contains(&*lane.board_id)
+            })
+            .filter(|lane| !ids.contains(&*lane.id));
         for lane in removed {
             let sql = "SELECT COUNT(*) FROM tasks WHERE swimlane_id = ?";
             let connection = self.context.connection;
@@ -624,13 +626,18 @@ pub(super) fn create_column(
     Ok(created.id)
 }
 
+/// Whether the column is To Do or Done. A copy of a board brings whatever the file says, so the key alone says nothing.
+fn system_role(column: &Values) -> Option<SwimlaneRole> {
+    SwimlaneRole::normalize(column.get("role")?)
+}
+
 /// The column with each of its texts as the database stores it.
 pub(super) fn stored_texts(
     connection: &Connection,
     column: &Values,
     is_new: bool,
 ) -> Result<Values, RepositoryError> {
-    let is_custom = !column.contains_key("role");
+    let is_custom = system_role(column).is_none();
     let mut stored = column.clone();
     for (key, value) in &mut stored {
         let is_written = match key.as_str() {
@@ -699,7 +706,7 @@ pub(super) fn read_first_message(
     lane: Option<&Swimlane>,
     priority_levels: &[PriorityLevel],
 ) -> (FirstMessageFields, Option<FirstMessageConditionProblem>) {
-    if column.contains_key("role") {
+    if system_role(column).is_some() {
         return (FirstMessageFields::default(), None);
     }
     let automations = column.get("automations");
@@ -747,7 +754,7 @@ struct ColumnFields<'a> {
 
 impl ColumnFields<'_> {
     fn role(&self) -> Option<SwimlaneRole> {
-        SwimlaneRole::normalize(self.column.get("role")?)
+        system_role(self.column)
     }
 
     fn kept(&self, key: &str) -> Option<&Swimlane> {

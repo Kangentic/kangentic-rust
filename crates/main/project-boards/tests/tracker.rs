@@ -138,6 +138,23 @@ async fn boards_that_cannot_be_read_stay_and_are_reported_once() {
     assert_eq!(sidebar.failures.get(), 1);
 }
 
+#[tokio::test]
+async fn a_project_that_could_never_be_read_is_left_out_and_reported_once() {
+    let sidebar = Sidebar::new();
+    sidebar.behind_its_back("two", "ALTER TABLE swimlanes RENAME TO away");
+    for _ in 0..2 {
+        assert_eq!(sidebar.names().await, json!({ "one": [null] }));
+        assert_eq!(sidebar.failures.get(), 1);
+    }
+
+    sidebar.behind_its_back("two", "ALTER TABLE away RENAME TO swimlanes");
+    assert_eq!(sidebar.names().await, json!({ "one": [null] }));
+    sidebar.tracker.mark_changed("two");
+    let all = json!({ "one": [null], "two": [null, "Bugfix"] });
+    assert_eq!(sidebar.names().await, all);
+    assert_eq!(sidebar.failures.get(), 1);
+}
+
 /// Opening a project adds the table, and no write says so.
 #[tokio::test]
 async fn a_database_from_before_boards_is_left_out_until_its_project_is_open() {

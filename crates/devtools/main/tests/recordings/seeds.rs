@@ -942,6 +942,17 @@ fn a_demo_plan_fills_the_other_boards_of_a_project() {
 }
 
 #[test]
+fn a_demo_plan_names_the_first_board_of_a_project_with_no_other() {
+    let rig = Rig::new();
+    let mut named = planned(&rig, "named");
+    named["homeBoardName"] = json!("Features");
+    let seeded = rig.seeds.knowledge_graph_demo(&plan(&[named])).unwrap();
+    let id = &seeded.projects[0].project_id;
+    let names = "SELECT name, is_home FROM boards";
+    assert_eq!(rig.rows(id, names), json!([["Features", 1]]));
+}
+
+#[test]
 fn registers_the_projects_of_a_demo_plan() {
     let rig = Rig::with(true, None);
     let mut placed = planned(&rig, "placed");

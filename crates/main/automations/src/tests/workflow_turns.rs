@@ -375,6 +375,25 @@ fn a_held_turn_and_its_end_run_each_row_and_the_step_once() {
     assert!(again.steps().is_empty());
 }
 
+/// The held move names its column as the task's own board writes it.
+#[test]
+fn a_move_that_waits_names_the_column_of_the_tasks_own_board() {
+    let second = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugfix', 1, 0, 't');
+        UPDATE swimlanes SET board_id = 'bugs' WHERE name = 'Code Review';
+        INSERT INTO swimlanes (id, board_id, name, position, color, created_at)
+            VALUES ('bugs-testing', 'bugs', 'TESTING', 99, '#111111', 't')";
+    let replies = json!({ "run": [{ "value": { "heldMove": "on" } }] });
+    let flow = Flow::new(&[move_on(), second.to_owned()], &replies);
+    *flow.workflow().held_by.borrow_mut() = Some("Held".to_owned());
+    flow.end(&json!({}));
+    let held = flow.workflow().row_moves.take();
+    let names: Vec<_> = held
+        .iter()
+        .map(|held| held.target_name.as_deref())
+        .collect();
+    assert_eq!(names, [Some("TESTING")]);
+}
+
 #[test]
 fn a_rows_move_waits_for_background_work() {
     let why = "Held: the move waits until the agent's background command boeb2h7eo ends.";

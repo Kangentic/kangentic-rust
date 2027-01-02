@@ -153,6 +153,8 @@ const databaseLists: DatabaseStep[][] = [
   [two, split({ version: 7, later: 1, boards: [], board: { id: 'x' }, columns: 'text', shortcuts: [], serve: { command: 'a', url: 'b' } })],
   // The priorities and the order of the columns of two boards.
   [['levels', 'Low', 'High'], ['apply', file({ boards: [{ ...bugs, columns: withColumn(bugsColumns, 'bugs-build', { automations: { onEnter: [say('/x', { filter: { priorities: ['High'] } })] } }) }] })], ['sql', "UPDATE swimlanes SET position = 9 WHERE id = 'bugs-todo'"], split(file())],
+  // A section without an id has the name of a board that a later one names by its id.
+  [two, ['apply', file({ boards: [{ name: 'Bugfix', columns: own }, { ...bugs, name: 'Other' }] })]],
 ];
 
 // ---- Which board the top level is ----
@@ -187,6 +189,9 @@ const resolutions = [undefined, 'home', 'bugs', 'new'].flatMap((id) => [undefine
   return listed.map((boards) => ({ version: 7, ...board, columns, ...(boards ? { boards } : {}) }));
 })));
 
+/** Columns of both boards, of which the second has more. The first one in the file is of the first board. */
+const mostOfTheSecond = { version: 7, columns: [{ id: 'a', name: 'A' }, { id: 'b-todo', name: 'To Do' }, { id: 'b', name: 'B' }] };
+
 // ---- The columns of a new board ----
 
 /** Fills an empty board. Answers what could not go along, and the rows. */
@@ -220,6 +225,8 @@ const imports: [string[], Json][] = [
   // The first of two columns with one name, one that is not there, and none.
   [[], [toDo, { ...build, planExitTarget: 'Twice' }, { id: 'one', name: 'Twice', planExitTarget: 'Gone' }, { id: 'two', name: 'Twice', planExitTarget: '' }, { ...done, planExitTarget: 'Build' }]],
   [[], []],
+  // A role that is none, and names that are empty.
+  [[], [toDo, { ...build, role: null, permissionMode: 'plan', automations: { firstMessage: { message: 'Hi' } } }, { name: '' }, { ...review, planExitTarget: '' }, done]],
 ];
 
 // ---- The two files ----
@@ -394,6 +401,15 @@ const managerLists: Step[][] = [
   [['attach'], team(file()), ['call', 'applyConfigOnOpen'], ['call', 'exportFromDb'], ['wait', 1100], team(file({ boards: [] })), ['changed', 'team'], ['call', 'applyFileChange'], ['call', 'exportFromDb'], ['wait', 1100], local({ boards: [{ id: 'home', columns: [{ id: 'build', maxAgents: 3 }] }] }), ['changed', 'local'], ['wait', 1100]],
   // The text of a file that is not in a folder yet.
   [['call', 'applyConfigFromContent', text(file())]],
+
+  // What the local file set of a column of the other board, and does not any more. The team's file says nothing of either.
+  ...both(...start, ofBugs({ id: 'bugs-build', planExitTarget: 'Done', automations: { onEnter: [say('/mine')] } }), ...open, local({}), ...open),
+  // A null there clears what the team says.
+  ...both(teamSays, ...open, ofBugs({ id: 'bugs-build', description: null }), ...open),
+  // A column that moves to one that only this computer has. No entry of its own says so.
+  ...both(...start, ofBugs({ id: 'mine', name: 'Only here' }), ...open, ['sql', "UPDATE swimlanes SET plan_exit_target_id = 'mine' WHERE id = 'bugs-build'"], ...askTeam(bugsBoard)),
+  // A copied board without another change is not marked by a write that failed.
+  ...both(...start, ['sql', ...copiedRows, "UPDATE boards SET needs_write = 0 WHERE id = 'copy'"], ['full', true], save, ['full', false], save),
 ];
 
 const exportAll: Step = ['call', 'exportFromDb'];
@@ -410,6 +426,13 @@ const hostLists: Step[][] = [
   [...hostStart, ['hold', 'write'], exportAll, ['call', 'detach'], ['release'], poll],
   [...hostStart, ['call', 'setStopScript', 'stop'], poll, exportAll, poll],
   [...hostStart, exportAll, poll, ['sql', marked('bugs')], exportAll, poll],
+  // A board is copied before the host's file was read, while the host is away, and once it is known.
+  ...[[], [['answers', 'nothing'] as Step]].map((away): Step[] => [
+    ['remote'], ['host', text(file())], ...away, ['attach'], readable, copyable, ...askTeam(homeBoard), ['call', 'readyForReconcile'], readable, ...askTeam(homeBoard),
+    ['answers', 'yes'], poll, ['call', 'applyConfigOnOpen'], ofBugs(mineOnBugs), ['call', 'applyConfig'], readable, copyable, ...askTeam(homeBoard, bugsBoard), makeCopy, copyBugs, exportAll, poll, ...askTeam(copyBoard),
+  ]),
+  // Somebody deletes the home board in the file there.
+  [['remote'], ['host', text(file())], ['attach'], ['call', 'readyForReconcile'], ['call', 'applyConfigOnOpen'], local({ columns: [mineOnHome] }), ['call', 'applyConfig'], ['host', text(file({ board: { id: 'bugs', name: 'Bugfix' }, columns: bugsColumns, boards: [] }))], poll, ['call', 'applyFileChange'], exportAll, poll],
 ];
 
 /** Cards on two boards, whose columns both begin at 0, and one whose column is gone. */
@@ -437,7 +460,7 @@ export default {
   // A file of format 7 is no longer newer, and one of format 8 is.
   'board-column-automations': { ...boardFiles['board-column-automations'], inputs: [7, 8].map((version) => [{ name: 'Build', automations: { onEnter: [{ name: 'Run', type: 'run_script', script: 'npm ci', later: true }] } }, version]) },
   'board-database': { call: runDatabase, inputs: databaseLists.map((steps) => [steps]), now: NOW, files: {} },
-  'board-resolution': { call: resolve, inputs: [...resolutions.map((config) => [true, config]), ...resolutions.filter(({ boards }) => boards === undefined || boards.length === 0).map((config) => [false, config])], now: NOW, files: {} },
+  'board-resolution': { call: resolve, inputs: [...resolutions.map((config) => [true, config]), ...resolutions.filter(({ boards }) => boards === undefined || boards.length === 0).map((config) => [false, config]), [true, mostOfTheSecond], [true, { ...mostOfTheSecond, board: { id: 'new', name: 'New' } }]], now: NOW, files: {} },
   'board-import': { call: importColumns, inputs: imports, now: NOW, files: {} },
   'board-prune-columns': {
     call: (profiles: Json, columns: [string, string, string[]][]) => {

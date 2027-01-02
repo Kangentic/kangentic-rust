@@ -312,7 +312,8 @@ fn plain_tagged(tag: &str, value: Value) -> Value {
     }
 }
 
-/// Takes the lines of the [`LATER_KEYS`] out of a file, where the original's has none. Each holds its empty default.
+/// Takes the lines of the [`LATER_KEYS`] out of a file, where the original's has none. A key with more than one line of
+/// values leaves the rest of them behind, so only an empty list or map, or a single value, passes.
 fn leave_out_later_lines(recorded: &str, actual: &mut String) {
     for key in LATER_KEYS.map(|key| format!("\"{key}\": ")) {
         if actual.contains(&key) && !recorded.contains(&key) {

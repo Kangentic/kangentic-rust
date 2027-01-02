@@ -697,6 +697,32 @@ fn a_row_moves_its_task_to_the_column_it_names() {
     }
 }
 
+/// Both boards have a Testing, and only the home board has a Planning.
+#[test]
+fn a_row_moves_its_task_along_the_board_the_task_is_on() {
+    let second = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugfix', 1, 0, 't');
+        INSERT INTO swimlanes (id, board_id, name, position, role, color, created_at) VALUES
+            ('bugs-todo', 'bugs', 'To Do', 0, 'todo', '#111111', 't'), ('bugs-fixing', 'bugs', 'Fixing', 1, NULL, '#111111', 't'),
+            ('bugs-testing', 'bugs', 'Testing', 2, NULL, '#111111', 't'), ('bugs-done', 'bugs', 'Done', 3, 'done', '#111111', 't');
+        UPDATE tasks SET swimlane_id = 'bugs-fixing'";
+    for (request, name, id) in [
+        (json!({ "column": "Testing" }), "Testing", "bugs-testing"),
+        (json!({}), "Testing", "bugs-testing"),
+        (json!({ "column": "Done" }), "Done", "bugs-done"),
+    ] {
+        let (bench, app) = moving(&[second]);
+        assert_eq!(moved(&bench, &app, &request), Ok(name.to_owned()));
+        assert_eq!(app.task().swimlane_id, id);
+    }
+
+    let (bench, app) = moving(&[second]);
+    let refused =
+        "No column named \"Planning\" on this board. Columns: To Do, Fixing, Testing, Done.";
+    let request = json!({ "column": "Planning" });
+    assert_eq!(moved(&bench, &app, &request), Err(refused.to_owned()));
+    assert_eq!(app.task().swimlane_id, "bugs-fixing");
+}
+
 #[test]
 fn a_task_whose_route_ends_here_goes_to_done() {
     let review = "(SELECT id FROM swimlanes WHERE name = 'Code Review')";
