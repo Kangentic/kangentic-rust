@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use kangentic_mcp_server::schema::{SchemaExt, object, string};
 use kangentic_mcp_server::{
-    Caller, Definition, McpServer, NetworkConfig, StartError, ToolHost, ToolResult, Tools,
+    Caller, Definition, EarlierServer, McpServer, NetworkConfig, StartError, ToolHost, ToolResult,
+    Tools,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -436,6 +437,82 @@ async fn close_drops_every_connection_and_stops_listening() {
         .unwrap();
     assert_eq!(answered, None);
     assert!(TcpStream::connect(session.host()).await.is_err());
+}
+
+/// An agent that goes on while the app is replaced keeps the address and the token it was started with.
+#[tokio::test]
+async fn a_server_that_starts_again_answers_a_client_of_the_earlier_one() {
+    let mut session = Session::start("127.0.0.1").await;
+    let head = format!(
+        "Host: {}\r\nAccept: application/json, text/event-stream",
+        session.host()
+    );
+    let request = session.request(head.as_bytes(), &call("greet"));
+    let mut connection = session.send_bytes(&request).await;
+    let before = answer(&mut connection).await.unwrap();
+    let (base_url, token) = (
+        session.server.base_url().to_owned(),
+        session.server.token().to_owned(),
+    );
+    let earlier = EarlierServer::read(&base_url, &token).unwrap();
+    assert!(!format!("{earlier:?}").contains(&token));
+
+    // The connection of the earlier server is still open when that one goes.
+    session.server.close();
+    let ended = timeout(Duration::from_secs(20), answer(&mut connection)).await;
+    assert_eq!(ended.unwrap(), None);
+    let (sender, _said) = mpsc::unbounded_channel();
+    let host = Arc::new(SlowTool {
+        said: sender,
+        go_on: Arc::new(Notify::new()),
+    });
+    let started = timeout(Duration::from_secs(20), async {
+        loop {
+            // The earlier one lets go of its port a moment after it was closed.
+            let network = NetworkConfig::default();
+            let again = McpServer::start_again(host.clone(), &network, earlier.clone());
+            if let Ok(server) = again.await {
+                return server;
+            }
+            tokio::task::yield_now().await;
+        }
+    });
+    session.server = started.await.unwrap();
+
+    assert_eq!(session.server.base_url(), base_url);
+    assert_eq!(session.server.token(), token);
+    let mut connection = session.send_bytes(&request).await;
+    let after = timeout(Duration::from_secs(20), answer(&mut connection)).await;
+    assert_eq!(after.unwrap(), Some(before));
+}
+
+/// Then the agents that know it cannot be taken over, and the app has to hear of that.
+#[tokio::test]
+async fn a_server_does_not_start_again_on_a_port_that_is_taken() {
+    let session = Session::start("127.0.0.1").await;
+    let earlier = EarlierServer::read(session.server.base_url(), session.server.token()).unwrap();
+    let (sender, _said) = mpsc::unbounded_channel();
+    let host = SlowTool {
+        said: sender,
+        go_on: Arc::new(Notify::new()),
+    };
+    let again = McpServer::start_again(Arc::new(host), &NetworkConfig::default(), earlier).await;
+    assert!(matches!(again, Err(StartError::Listen { .. })), "{again:?}");
+    session.is_served().await;
+}
+
+#[test]
+fn an_earlier_server_has_a_port_and_a_token() {
+    assert!(EarlierServer::read("http://127.0.0.1:4000/mcp", "token").is_some());
+    for (base_url, token) in [
+        ("http://127.0.0.1:4000/mcp", ""),
+        ("http://127.0.0.1:0/mcp", "token"),
+        ("http://127.0.0.1/mcp", "token"),
+        ("http://192.0.2.1:4000/mcp", "token"),
+        ("", "token"),
+    ] {
+        assert_eq!(EarlierServer::read(base_url, token), None, "{base_url:?}");
+    }
 }
 
 /// An agent on this computer dials 127.0.0.1, also when the server listens on every IPv6 address.

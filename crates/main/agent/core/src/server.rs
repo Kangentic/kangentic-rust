@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use kangentic_agent_mcp_http::tools::session_send::SessionSends;
-use kangentic_mcp_server::{McpServer, NetworkConfig, StartError};
+use kangentic_mcp_server::{EarlierServer, McpServer, NetworkConfig, StartError};
 use tokio::runtime::Handle;
 
 pub mod connection_check;
@@ -26,7 +26,8 @@ use tools_of_caller::ToolsOfCaller;
 pub struct McpServerAddress {
     /// `http://127.0.0.1:<port>/mcp`
     pub base_url: String,
-    /// New at each start of the app. A client sends it as `X-Kangentic-Token`.
+    /// New at each start of the app, unless agents of the app before it work on. A client sends it as
+    /// `X-Kangentic-Token`.
     pub token: String,
 }
 
@@ -56,6 +57,21 @@ impl AgentServer {
     ) -> Result<Self, StartError> {
         let tools = Arc::new(ToolsOfCaller::new(parts, Handle::current()));
         let server = McpServer::start(Arc::clone(&tools) as _, network).await?;
+        Ok(Self { server, tools })
+    }
+
+    /// Listens where the server of an earlier app did, and takes its token. So an agent that worked on while the app was
+    /// replaced goes on with the address it has.
+    ///
+    /// # Errors
+    /// As [`Self::start`], and when another program has the port by now.
+    pub async fn start_again(
+        parts: AgentServerParts,
+        network: &NetworkConfig,
+        earlier: EarlierServer,
+    ) -> Result<Self, StartError> {
+        let tools = Arc::new(ToolsOfCaller::new(parts, Handle::current()));
+        let server = McpServer::start_again(Arc::clone(&tools) as _, network, earlier).await?;
         Ok(Self { server, tools })
     }
 

@@ -4,6 +4,7 @@ use std::convert::Infallible;
 use std::fmt::{self, Write as _};
 use std::io;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::num::NonZeroU16;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -76,6 +77,37 @@ pub enum StartError {
     Token(#[from] getrandom::Error),
 }
 
+/// The port and the token of a server that ran before.
+#[derive(Clone, PartialEq, Eq)]
+pub struct EarlierServer {
+    port: NonZeroU16,
+    token: String,
+}
+
+impl EarlierServer {
+    /// Reads them from what [`McpServer::base_url`] and [`McpServer::token`] said. `None` when that names no port,
+    /// or when there is no token, which would let in everybody who sends none.
+    #[must_use]
+    pub fn read(base_url: &str, token: &str) -> Option<Self> {
+        let address = base_url.strip_prefix("http://127.0.0.1:")?;
+        let port = address.strip_suffix("/mcp")?.parse().ok()?;
+        (!token.is_empty()).then(|| Self {
+            port,
+            token: token.to_owned(),
+        })
+    }
+}
+
+/// Without the token, so that it never ends up in a log.
+impl fmt::Debug for EarlierServer {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("EarlierServer")
+            .field("port", &self.port)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A running server. It ends when this is closed or dropped.
 pub struct McpServer {
     base_url: String,
@@ -103,7 +135,29 @@ impl McpServer {
         network: &NetworkConfig,
     ) -> Result<Self, StartError> {
         let token = random_token()?;
-        let (listener, port) = listen(&network.bind_address).await?;
+        Self::serve(host, network, 0, token).await
+    }
+
+    /// Listens where an earlier server did and takes the same token, so that an agent which has both goes on.
+    /// The earlier one has to be closed.
+    ///
+    /// # Errors
+    /// When the port is taken, or the address cannot be listened on.
+    pub async fn start_again(
+        host: Arc<dyn ToolHost>,
+        network: &NetworkConfig,
+        earlier: EarlierServer,
+    ) -> Result<Self, StartError> {
+        Self::serve(host, network, earlier.port.get(), earlier.token).await
+    }
+
+    async fn serve(
+        host: Arc<dyn ToolHost>,
+        network: &NetworkConfig,
+        port: u16,
+        token: String,
+    ) -> Result<Self, StartError> {
+        let (listener, port) = listen(&network.bind_address, port).await?;
         // Loopback whatever it listens on: every agent on this computer reaches it there. An address of
         // one other network card leaves loopback out, and then this names nothing, as in the original.
         let base_url = format!("http://127.0.0.1:{port}/mcp");
@@ -163,16 +217,18 @@ fn random_token() -> Result<String, getrandom::Error> {
         }))
 }
 
-async fn listen(bind_address: &str) -> Result<(TcpListener, u16), StartError> {
+/// Port 0 stands for a free one.
+async fn listen(bind_address: &str, port: u16) -> Result<(TcpListener, u16), StartError> {
     let failed = |source| StartError::Listen {
         address: bind_address.to_owned(),
         source,
     };
     let socket = if bind_address.is_empty() {
         // Every address, in Node too, which also takes IPv4 alone where IPv6 is off.
-        bind((Ipv6Addr::UNSPECIFIED, 0).into()).or_else(|_| bind((Ipv4Addr::UNSPECIFIED, 0).into()))
+        bind((Ipv6Addr::UNSPECIFIED, port).into())
+            .or_else(|_| bind((Ipv4Addr::UNSPECIFIED, port).into()))
     } else {
-        let mut addresses = lookup_host((bind_address, 0)).await.map_err(failed)?;
+        let mut addresses = lookup_host((bind_address, port)).await.map_err(failed)?;
         let address = addresses
             .next()
             .ok_or_else(|| StartError::UnknownAddress(bind_address.to_owned()))?;
@@ -190,6 +246,11 @@ fn bind(address: SocketAddr) -> io::Result<std::net::TcpListener> {
         // `::` takes IPv4 as well, as it does in Node. Windows leaves that off by itself.
         socket.set_only_v6(false)?;
     }
+    // The connections of a server hold its port for a minute after its end, unless it and the next one both say this. So
+    // the first one says it too, as in Node. On Windows they hold nothing, and there the option would let two programs
+    // listen on one port.
+    #[cfg(unix)]
+    socket.set_reuse_address(true)?;
     socket.bind(&address.into())?;
     socket.listen(511)?;
     socket.set_nonblocking(true)?;

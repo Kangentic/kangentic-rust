@@ -19,7 +19,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::config::{ConfigManager, Values, app_config};
 use kangentic_error_reporting::handled_error_copy::ErrorCode;
 use kangentic_ipc_task_lifecycle::app as app_services;
-use kangentic_mcp_server::{NetworkConfig, StartError};
+use kangentic_mcp_server::{EarlierServer, NetworkConfig, StartError};
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::McpRelayServer;
 use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_types::Secret;
@@ -126,8 +126,13 @@ impl Listening for AgentServer {
     }
 }
 
-type Start =
-    Box<dyn Fn(NetworkConfig) -> LocalBoxFuture<'static, Result<Rc<dyn Listening>, StartError>>>;
+/// Starts a server, in the place of an earlier one when there is one.
+type Start = Box<
+    dyn Fn(
+        NetworkConfig,
+        Option<EarlierServer>,
+    ) -> LocalBoxFuture<'static, Result<Rc<dyn Listening>, StartError>>,
+>;
 
 /// `mcpServerHandle`: the server for the agents' tools, while it runs. The app has one.
 pub struct AgentToolServer {
@@ -151,10 +156,13 @@ impl AgentToolServer {
         parts.projects = projects_when_served(parts.projects, registered.clone(), settings.clone());
         parts.live_app = live_app_when_registered(parts.live_app, registered.clone());
         parts.browser.config = browser_config(settings);
-        let start = move |network: NetworkConfig| {
+        let start = move |network: NetworkConfig, earlier: Option<EarlierServer>| {
             let parts = parts.clone();
             Box::pin(async move {
-                let server = AgentServer::start(parts, &network).await?;
+                let server = match earlier {
+                    Some(earlier) => AgentServer::start_again(parts, &network, earlier).await?,
+                    None => AgentServer::start(parts, &network).await?,
+                };
                 Ok(Rc::new(server) as Rc<dyn Listening>)
             }) as LocalBoxFuture<'static, _>
         };
@@ -180,10 +188,24 @@ impl AgentToolServer {
 
     /// Starts it without a [`Program`]. It fails when it cannot listen.
     pub fn start_at(&self, address: ToolServerAddress) -> Later<()> {
-        let starting = (self.start)(NetworkConfig {
+        self.start_in_place_of(None, address)
+    }
+
+    /// Starts it where the one of an earlier app was, for agents that worked on. It fails when that place is taken.
+    pub fn start_again(&self, earlier: EarlierServer, address: ToolServerAddress) -> Later<()> {
+        self.start_in_place_of(Some(earlier), address)
+    }
+
+    fn start_in_place_of(
+        &self,
+        earlier: Option<EarlierServer>,
+        address: ToolServerAddress,
+    ) -> Later<()> {
+        let network = NetworkConfig {
             bind_address: address.bind_address,
             callback_host: address.callback_host,
-        });
+        };
+        let starting = (self.start)(network, earlier);
         let running = self.running.clone();
         Box::pin(async move {
             let server = starting.await?;
@@ -381,7 +403,7 @@ mod tests {
         let server = Rc::new(Server::default());
         let listens = server.clone();
         let tools = AgentToolServer::with_start(
-            Box::new(move |network| {
+            Box::new(move |network, _| {
                 assert_eq!(network, NetworkConfig::default());
                 Box::pin(std::future::ready(Ok(listens.clone() as Rc<dyn Listening>)))
             }),
@@ -412,11 +434,36 @@ mod tests {
         );
     }
 
+    /// An agent that worked on knows only the old address and its token.
+    #[test]
+    fn it_starts_again_in_the_place_of_an_earlier_one() {
+        let asked = Rc::<RefCell<Vec<Option<EarlierServer>>>>::default();
+        let hears = asked.clone();
+        let tools = AgentToolServer::with_start(
+            Box::new(move |_, earlier| {
+                hears.borrow_mut().push(earlier);
+                let server = Rc::new(Server::default()) as Rc<dyn Listening>;
+                Box::pin(std::future::ready(Ok(server)))
+            }),
+            Arc::default(),
+        );
+        let network = NetworkConfig::default();
+        let address = ToolServerAddress {
+            bind_address: network.bind_address,
+            callback_host: network.callback_host,
+        };
+        let earlier = EarlierServer::read("http://127.0.0.1:4000/mcp", "token").unwrap();
+        let started = tools.start_again(earlier.clone(), address).now_or_never();
+        started.unwrap().unwrap();
+        assert!(tools.is_running());
+        assert_eq!(*asked.borrow(), [Some(earlier)]);
+    }
+
     #[test]
     fn a_start_that_failed_leaves_its_reason() {
         let failure = Arc::new(McpServerStartFailure::default());
         let tools = AgentToolServer::with_start(
-            Box::new(|network| {
+            Box::new(|network, _| {
                 let failed = StartError::UnknownAddress(network.bind_address);
                 Box::pin(std::future::ready(Err(failed)))
             }),
@@ -435,7 +482,7 @@ mod tests {
     #[test]
     fn the_program_starts_the_server_it_has() {
         let tools = AgentToolServer::with_start(
-            Box::new(|_| {
+            Box::new(|_, _| {
                 let server = Rc::new(Server::default()) as Rc<dyn Listening>;
                 Box::pin(std::future::ready(Ok(server)))
             }),
