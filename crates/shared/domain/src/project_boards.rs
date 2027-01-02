@@ -4,7 +4,9 @@
 use std::borrow::Cow;
 
 use kangentic_i18n::{Text, text};
-use kangentic_shared_types::{ProjectBoard, ProjectBoardDeleteBlock, Swimlane};
+use kangentic_shared_types::{
+    ProjectBoard, ProjectBoardDeleteBlock, ProjectBoardSummary, Swimlane,
+};
 
 use crate::js::trim;
 
@@ -12,10 +14,36 @@ use crate::js::trim;
 /// and in `kangentic.json`, so it is the same word in every language of the app, like the name of a new column.
 pub const FIRST_BOARD_NAME: &str = "Default";
 
+/// A board with its id and the name somebody gave it, in the form of the database or of the page.
+pub trait NamedBoard {
+    fn id(&self) -> &str;
+    fn given_name(&self) -> Option<&str>;
+}
+
+impl NamedBoard for ProjectBoard {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn given_name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+}
+
+impl NamedBoard for ProjectBoardSummary {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn given_name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+}
+
 /// A board's name, or the one it takes when the project gets a second board.
 #[must_use]
-pub fn board_name_of(board: &ProjectBoard) -> &str {
-    board_name_or_first(board.name.as_deref())
+pub fn board_name_of(board: &impl NamedBoard) -> &str {
+    board_name_or_first(board.given_name())
 }
 
 /// [`board_name_of`] for where only the name of a board is known.
@@ -32,14 +60,14 @@ pub fn is_same_board_name(left: &str, right: &str) -> bool {
 
 /// The board that already has this name. `except` is the one that is being renamed, which may keep its own.
 #[must_use]
-pub fn board_with_name<'a>(
-    boards: &'a [ProjectBoard],
+pub fn board_with_name<'a, Board: NamedBoard>(
+    boards: &'a [Board],
     name: &str,
     except: Option<&str>,
-) -> Option<&'a ProjectBoard> {
-    boards.iter().find(|board| {
-        Some(board.id.as_str()) != except && is_same_board_name(board_name_of(board), name)
-    })
+) -> Option<&'a Board> {
+    boards
+        .iter()
+        .find(|board| Some(board.id()) != except && is_same_board_name(board_name_of(*board), name))
 }
 
 /// What the dialog shows, and what an agent is refused with, for a name another board has.

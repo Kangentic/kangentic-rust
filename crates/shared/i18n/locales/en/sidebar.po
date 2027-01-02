@@ -59,6 +59,15 @@ msgstr "{projectName}: {label}"
 msgid "{thinkingCount} thinking"
 msgstr "{thinkingCount} thinking"
 
+#: src/renderer/components/sidebar/project-sidebar/AddBoardLabel.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+msgid "Add board"
+msgstr "Add board"
+
+#: src/renderer/components/sidebar/project-sidebar/AddBoardLabel.tsx
+msgid "Add board to <0>{projectName}</0>"
+msgstr "Add board to <0>{projectName}</0>"
+
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 msgid "Add group"
@@ -72,6 +81,10 @@ msgstr "Add project"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "Are you sure you want to delete <0>\"{projectName}\"</0>?"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Board name"
+msgstr "Board name"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "Cancel"
@@ -89,13 +102,37 @@ msgstr "Connected"
 msgid "Connecting…"
 msgstr "Connecting…"
 
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Copies the columns from {sourceName}."
+msgstr "Copies the columns from {sourceName}."
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+msgid "Couldn't create board"
+msgstr "Couldn't create board"
+
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Couldn't create group"
 msgstr "Couldn't create group"
 
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+msgid "Couldn't delete board"
+msgstr "Couldn't delete board"
+
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Couldn't delete project"
 msgstr "Couldn't delete project"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+msgid "Couldn't rename board"
+msgstr "Couldn't rename board"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+msgid "Couldn't reorder boards"
+msgstr "Couldn't reorder boards"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+msgid "Couldn't update kangentic.json"
+msgstr "Couldn't update kangentic.json"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "Create"
@@ -108,6 +145,18 @@ msgid "Delete"
 msgstr "Delete"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
+msgid "Delete <0>{boardName}</0> and its {taskCount, plural, one {# task} other {# tasks}}?"
+msgstr "Delete <0>{boardName}</0> and its {taskCount, plural, one {# task} other {# tasks}}?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+msgid "Delete <0>{boardName}</0>?"
+msgstr "Delete <0>{boardName}</0>?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+msgid "Delete board"
+msgstr "Delete board"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Delete Group"
 msgstr "Delete Group"
 
@@ -118,6 +167,12 @@ msgstr "Delete group <0>\"{groupName}\"</0>?"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Delete Project"
 msgstr "Delete Project"
+
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Duplicate board"
+msgstr "Duplicate board"
 
 #: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -161,6 +216,10 @@ msgid "Move up"
 msgstr "Move up"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "New board"
+msgstr "New board"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "New group"
 msgstr "New group"
 
@@ -172,9 +231,18 @@ msgstr "No projects match"
 msgid "No projects yet"
 msgstr "No projects yet"
 
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+msgid "Open a project first"
+msgstr "Open a project first"
+
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 msgid "Open in Explorer"
 msgstr "Open in Explorer"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectBoardList.tsx
+msgid "Open menu for {boardName}"
+msgstr "Open menu for {boardName}"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
 msgid "Open menu for {projectName}"
@@ -183,6 +251,10 @@ msgstr "Open menu for {projectName}"
 #: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
 msgid "Open menu for group {groupName}"
 msgstr "Open menu for group {groupName}"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+msgid "Open this project first"
+msgstr "Open this project first"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
 msgctxt "Agent status"
@@ -242,3 +314,11 @@ msgstr "Unreachable"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Use Add project below to open a folder"
 msgstr "Use Add project below to open a folder"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Your current board will be {firstBoardName}, and this copies its columns."
+msgstr "Your current board will be {firstBoardName}, and this copies its columns."
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+msgid "Your current board will be called {firstBoardName}."
+msgstr "Your current board will be called {firstBoardName}."

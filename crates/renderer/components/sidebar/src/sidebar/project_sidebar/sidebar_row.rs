@@ -1,4 +1,4 @@
-//! What a project's row, its picture under the pointer and the place it will drop into have in common.
+//! What a project's or a board's row, its picture under the pointer and the place it will drop into have in common.
 
 use dioxus::prelude::*;
 use dioxus::web::WebEventExt as _;
@@ -19,12 +19,27 @@ pub const fn project_row_indent(is_grouped: bool) -> &'static str {
     if is_grouped { "pl-[31px]" } else { "pl-[23px]" }
 }
 
+/// Where a board's name starts, one step in from its project's.
+#[must_use]
+pub const fn board_row_indent(is_grouped: bool) -> &'static str {
+    if is_grouped { "pl-[39px]" } else { "pl-[31px]" }
+}
+
 #[must_use]
 pub const fn project_name_class(is_selected: bool) -> &'static str {
     if is_selected {
         "font-semibold text-fg-secondary"
     } else {
         "font-medium text-fg-tertiary"
+    }
+}
+
+#[must_use]
+pub const fn board_name_class(is_selected: bool) -> &'static str {
+    if is_selected {
+        "font-semibold text-fg-secondary"
+    } else {
+        "font-normal"
     }
 }
 

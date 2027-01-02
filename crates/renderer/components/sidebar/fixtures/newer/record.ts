@@ -8,11 +8,12 @@ import { fill, startOver } from '../../examples/original/draws';
 import { markup, starts, startsOnAllColumns } from '../record/markup';
 import { lists, ordered, playDrag, rowsOf, scenes, sweep, usual, type List, type Step } from '../record/sidebar-drop';
 import { DndContext } from '@dnd-kit/core';
+import { BoardContextMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/BoardContextMenu';
 import { GroupContextMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/GroupContextMenu';
 import { GroupHeader } from '../../../../../../src/renderer/components/sidebar/project-sidebar/GroupHeader';
 import { ProjectContextMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/ProjectContextMenu';
 import { SidebarBackgroundMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu';
-import { GroupDragGhost, ProjectDragGhost } from '../../../../../../src/renderer/components/sidebar/project-sidebar/SidebarDragGhost';
+import { BoardDragGhost, GroupDragGhost, ProjectDragGhost } from '../../../../../../src/renderer/components/sidebar/project-sidebar/SidebarDragGhost';
 import {
   UNGROUPED_SPOT_ID, groupBlockAt, groupBlockId, groupOrderAfterDrop, isCrossContainerTarget, resolveSidebarDrop, sidebarContainers, sidebarDropWrites, spanAt,
 } from '../../../../../../src/renderer/components/sidebar/project-sidebar/sidebar-drop';
@@ -74,29 +75,50 @@ const PARTS: Record<string, [ComponentType<never>, Given]> = {
   groupMenu: [GroupContextMenu, { position, onRename: nothing, onAddProject: nothing, onMoveUp: nothing, onMoveDown: nothing, onDelete: nothing, onClose: nothing }],
   backgroundMenu: [SidebarBackgroundMenu, { position, openProjectName: null, onAddGroup: nothing, onAddProject: nothing, onAddBoard: nothing, onClose: nothing }],
   nameDialog: [SidebarNameDialog, { subject: { kind: 'group' }, boards: [], onCreate: async () => true, onClose: nothing }],
-  projectGhost: [ProjectDragGhost, {}], groupGhost: [GroupDragGhost, {}],
+  boardMenu: [BoardContextMenu, {
+    position, onRename: nothing, onEditColumns: nothing, onOpenInExplorer: nothing, onDuplicate: nothing, onMoveUp: nothing, onMoveDown: nothing, onDelete: nothing, onClose: nothing,
+  }],
+  projectGhost: [ProjectDragGhost, {}], groupGhost: [GroupDragGhost, {}], boardGhost: [BoardDragGhost, {}],
   groupHeader: [GroupHeader, {
     onToggleCollapsed: nothing, onRename: nothing, onContextMenu: nothing, onCancelRename: nothing, onOpenCommandTerminals: nothing, dragHandle: { ref: nothing, listeners: undefined },
   }],
 };
 
-const DIVIDER = '<div class="border-t border-edge my-1"></div>';
-/** A project has one board here until card 240 brings several. It then takes this away, and the menus get their entries of boards. */
-const withoutBoards = (html: string) => html
-  .replace(/<button (?:(?!<\/button>).)*?(?:Add board|Duplicate board)(?:(?!<\/button>).)*?<\/button>/g, '')
-  .replaceAll(DIVIDER + DIVIDER, DIVIDER);
-
 const part = (name: string, given: Given, state: State = {}): string[] => {
   startOver();
   fill(state);
   const [component, usual] = PARTS[name];
-  return pieces(withoutBoards(drawn(createElement(DndContext, null, createElement(component as ComponentType<Given>, { ...usual, ...given })))));
+  return pieces(drawn(createElement(DndContext, null, createElement(component as ComponentType<Given>, { ...usual, ...given }))));
 };
 const inGroup = { group: group('a'), isExpanded: true, isFirstRow: false, isRenaming: false, projects: [project('one', 'a'), project('two', 'a')] };
 const busy: State = {
   sessions: [session('s1', 'one'), session('s2', 'two'), session('s3', 'elsewhere'), terminal('t1', 'one'), terminal('t2', 'two')],
   activity: { s1: 'thinking', s2: 'idle', s3: 'idle', t1: 'idle', t2: 'thinking' }, paused: { one: [paused('p1')], two: [paused('p2'), paused('p3')], elsewhere: [paused('p4')] },
 };
+
+const board = (id: string, name: string | null, taskCount = 0) => ({ id, name, isHome: id === 'home', taskCount });
+/** Four agents of `one`: one on each board, one of a task that no board is known for, and one on a board of its own. */
+const several: State = {
+  ...busy,
+  boards: { one: { boards: [board('home', 'Work', 3), board('bugs', 'Bugs <b>', 1)], boardIdByTaskId: { 'task-s1': 'home', 'task-s4': 'bugs', 'task-s5': 'bugs', p1: 'bugs' } }, two: { boards: [board('home', null)], boardIdByTaskId: {} } },
+  sessions: [...busy.sessions as unknown[], session('s4', 'one'), session('s5', 'one', { status: 'suspended' }), session('s6', 'one')],
+  paused: { one: [{ ...paused('p1'), boardId: 'bugs' }, { ...paused('p5'), boardId: null }], two: [paused('p2')] },
+};
+/** The rows of the walks, which have all their fields. */
+const rowOf = (draw: string, name: string) => (starts((one) => one === draw).find(([, , state]) => (state[name] as unknown[] | undefined)?.length)?.[2][name] as object[])[0];
+const lane = (id: string, board_id: string) => ({ ...rowOf('boardManager', 'swimlanes'), id, board_id, name: id, role: null, position: 0 });
+const whole = (id: string, group_id: string | null = null) => ({ ...rowOf('sidebar', 'projects'), ...project(id, group_id) });
+const panel = (more: State): [string, Record<string, unknown>, State] => ['sidebar', {}, { ...several, projects: [whole('one', 'a'), whole('two', 'a'), whole('three')], groups: [group('a')], ...more }];
+const panels = [
+  // A project that is not open selects none of its boards.
+  panel({}), panel({ open: 'two' }),
+  // The open board by its columns, by what was saved, and the first one while neither is known.
+  panel({ open: 'one', swimlanes: [lane('todo', 'bugs'), lane('done', 'home')] }),
+  panel({ open: 'one', swimlanes: [lane('todo', 'of-another-project')], openBoards: { one: 'bugs' } }),
+  panel({ open: 'one', openBoards: { one: 'gone' } }),
+  panel({ open: 'one', folded: ['one'] }), panel({ folded: ['one', 'two'] }),
+  panel({ open: 'one', projects: [whole('one')], groups: [] }), panel({ projects: [whole('one')], groups: [], folded: ['one'] }),
+];
 
 interface Running { sessions: Session[]; sessionActivity: Record<string, ActivityState> }
 const running = {
@@ -151,7 +173,7 @@ export default {
     inputs: [[0, 0, 0], [1, 0, 0], [1, 2, 0], [0, 2, 1], [3, 0, 9], [1, 2, 1]],
   },
   'all-columns-markup': { call: markup, inputs: starts(startsOnAllColumns).map(onBoard), now: '2026-11-02T09:10:00.000Z' },
-  'sidebar-markup': { call: markup, inputs: starts((draw) => draw === 'sidebar'), now: '2026-11-02T09:10:00.000Z' },
+  'sidebar-markup': { call: markup, inputs: [...starts((draw) => draw === 'sidebar'), ...panels], now: '2026-11-02T09:10:00.000Z' },
   'sidebar-parts': {
     call: part,
     inputs: [
@@ -160,7 +182,14 @@ export default {
       ['projectMenu', { project: project('one', 'a'), groups: [group('a')], isFirst: true, isLast: false }],
       ['projectMenu', { project: project('one', 'a'), groups: [group('a'), group('b')], isFirst: false, isLast: false }],
       ['groupMenu', { isFirst: true, isLast: false }], ['groupMenu', { isFirst: false, isLast: true }],
-      ['backgroundMenu', {}], ['nameDialog', {}],
+      ['projectMenu', { project: project('one'), groups: [], isFirst: true, isLast: true, hasSeveralBoards: true }],
+      ['projectMenu', { project: project('one'), groups: [], isFirst: true, isLast: true, canDuplicateBoard: false }],
+      ['boardMenu', { isFirst: true, isLast: false }], ['boardMenu', { isFirst: false, isLast: true }],
+      ['backgroundMenu', {}], ['backgroundMenu', { openProjectName: 'Shop <0>two</0>' }], ['nameDialog', {}],
+      ...[[], [board('home', null)], [board('home', 'Work')], [board('home', null), board('bugs', 'Bugs')]].flatMap((boards): [string, Given][] => [
+        ['nameDialog', { subject: { kind: 'board', projectId: 'one' }, boards }],
+        ['nameDialog', { subject: { kind: 'duplicate', projectId: 'one', sourceBoardId: 'home' }, boards }],
+      ]),
       ['groupHeader', inGroup], ['groupHeader', { ...inGroup, isFirstRow: true, isRenaming: true }], ['groupHeader', { ...inGroup, isFirstRow: true }], ['groupHeader', { ...inGroup, isExpanded: false, projects: [] }],
       ['groupHeader', { ...inGroup, isExpanded: false }, busy], ['groupHeader', inGroup, busy],
       ['groupHeader', { ...inGroup, isExpanded: false }, { ...busy, sessions: (busy.sessions as unknown[]).slice(1) }],
@@ -168,6 +197,11 @@ export default {
         ['projectGhost', { project: project('one', 'a'), isActive: is, isGrouped: is }, busy], ['groupGhost', { group: group('a'), projects: inGroup.projects, isExpanded: is }, busy],
       ]),
       ['projectGhost', { project: project('one'), isActive: true, isGrouped: false }, busy],
+      ['projectGhost', { project: project('one'), isActive: true, isGrouped: false }, several],
+      ['projectGhost', { project: project('one'), isActive: true, isGrouped: false }, { ...several, folded: ['one'] }],
+      ...[true, false].flatMap((is): [string, Given, State][] => ['home', 'bugs'].map((id) => (
+        ['boardGhost', { projectId: 'one', board: board(id, id === 'home' ? null : 'Bugs'), isActive: is, isGrouped: is }, several]
+      ))),
     ] as [string, Given, State?][],
   },
 };

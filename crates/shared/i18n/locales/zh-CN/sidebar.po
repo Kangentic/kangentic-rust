@@ -62,6 +62,17 @@ msgstr "{projectName}：{label}"
 msgid "{thinkingCount} thinking"
 msgstr "{thinkingCount} 个思考中"
 
+#: src/renderer/components/sidebar/project-sidebar/AddBoardLabel.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Add board"
+msgstr "添加看板"
+
+#: src/renderer/components/sidebar/project-sidebar/AddBoardLabel.tsx
+#, fuzzy
+msgid "Add board to <0>{projectName}</0>"
+msgstr "将看板添加到 <0>{projectName}</0>"
+
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 #, fuzzy
@@ -76,6 +87,11 @@ msgstr "添加项目"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "确定要删除<0>「{projectName}」</0>吗？"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Board name"
+msgstr "看板名称"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "Cancel"
@@ -95,15 +111,45 @@ msgstr "已连接"
 msgid "Connecting…"
 msgstr "正在连接…"
 
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Copies the columns from {sourceName}."
+msgstr "复制 {sourceName} 中的列。"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't create board"
+msgstr "无法创建看板"
+
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
 msgid "Couldn't create group"
 msgstr "无法创建分组"
 
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't delete board"
+msgstr "无法删除看板"
+
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
 msgid "Couldn't delete project"
 msgstr "无法删除项目"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't rename board"
+msgstr "无法重命名看板"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't reorder boards"
+msgstr "无法重新排序看板"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't update kangentic.json"
+msgstr "无法更新 kangentic.json"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "Create"
@@ -116,6 +162,21 @@ msgid "Delete"
 msgstr "删除"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete <0>{boardName}</0> and its {taskCount, plural, one {# task} other {# tasks}}?"
+msgstr "{taskCount, plural, other {删除<0>{boardName}</0>及其 # 个任务？}}"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete <0>{boardName}</0>?"
+msgstr "删除<0>{boardName}</0>？"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete board"
+msgstr "删除看板"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Delete Group"
 msgstr "删除分组"
 
@@ -126,6 +187,13 @@ msgstr "删除分组<0>「{groupName}」</0>？"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Delete Project"
 msgstr "删除项目"
+
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Duplicate board"
+msgstr "复制看板"
 
 #: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -172,6 +240,11 @@ msgid "Move up"
 msgstr "上移"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "New board"
+msgstr "新建看板"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 msgid "New group"
 msgstr "新建分组"
 
@@ -183,9 +256,20 @@ msgstr "没有匹配的项目"
 msgid "No projects yet"
 msgstr "暂无项目"
 
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "Open a project first"
+msgstr "请先打开一个项目"
+
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 msgid "Open in Explorer"
 msgstr "在资源管理器中打开"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectBoardList.tsx
+#, fuzzy
+msgid "Open menu for {boardName}"
+msgstr "打开 {boardName} 的菜单"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
 msgid "Open menu for {projectName}"
@@ -194,6 +278,11 @@ msgstr "打开 {projectName} 的菜单"
 #: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
 msgid "Open menu for group {groupName}"
 msgstr "打开分组 {groupName} 的菜单"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Open this project first"
+msgstr "请先打开此项目"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
 #, fuzzy
@@ -259,3 +348,13 @@ msgstr "无法连接"
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 msgid "Use Add project below to open a folder"
 msgstr "使用下方的「添加项目」打开文件夹"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Your current board will be {firstBoardName}, and this copies its columns."
+msgstr "当前看板将命名为 {firstBoardName}，并复制其中的列。"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Your current board will be called {firstBoardName}."
+msgstr "当前看板将命名为 {firstBoardName}。"

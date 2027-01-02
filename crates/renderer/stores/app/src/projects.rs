@@ -12,10 +12,12 @@ use kangentic_shared_types::ipc::{
     PROJECT_BEING_DELETED_PREFIX, PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX,
 };
 use kangentic_shared_types::{
-    BoardName, BoardsByProject, PausedTasksByProject, Project, ProjectBoardSummary, ProjectBoards,
+    BoardName, BoardsByProject, CreatedProjectBoard, PausedTasksByProject, Project,
+    ProjectBoardCreateInput, ProjectBoardDeleteResult, ProjectBoardSummary, ProjectBoards,
     ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult, ProjectFolderLeft,
     ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
-    ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
+    ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult, RenamedProjectBoard,
+    ReorderedProjectBoards,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -72,6 +74,23 @@ pub trait ProjectWindow: Window {
     fn paused_tasks(&self) -> Answer<PausedTasksByProject>;
     /// `projectBoards.list`
     fn list_boards(&self) -> Answer<BoardsByProject>;
+    /// `projectBoards.create`
+    fn create_board(
+        &self,
+        project_id: &str,
+        input: &ProjectBoardCreateInput,
+    ) -> Answer<CreatedProjectBoard>;
+    /// `projectBoards.rename`
+    fn rename_board(
+        &self,
+        project_id: &str,
+        board_id: &str,
+        name: &str,
+    ) -> Answer<RenamedProjectBoard>;
+    /// `projectBoards.reorder`
+    fn reorder_boards(&self, project_id: &str, ids: &[String]) -> Answer<ReorderedProjectBoards>;
+    /// `projectBoards.delete`
+    fn delete_board(&self, project_id: &str, board_id: &str) -> Answer<ProjectBoardDeleteResult>;
     /// `projectGroups.list`
     fn list_groups(&self) -> Answer<Vec<ProjectGroup>>;
     /// `projectGroups.create`
@@ -684,6 +703,71 @@ impl Projects {
                 Err(error) => this.window().report_failure("projects", "boards", &error),
             }
         })
+    }
+
+    /// Waits for a change of a board, and then reads the boards. The core's own message comes only after a quiet
+    /// moment, and the board has to be there when whoever asked for it opens it.
+    fn change_boards<T: 'static>(&self, saved: Answer<T>) -> Running<Result<T, CaughtError>> {
+        let this = self.clone();
+        self.start(async move {
+            let changed = saved.await?;
+            this.load_boards().await;
+            Ok(changed)
+        })
+    }
+
+    /// Makes a board, or a copy of the board `input` names.
+    pub fn create_board(
+        &self,
+        project_id: &str,
+        input: &ProjectBoardCreateInput,
+    ) -> Running<Result<CreatedProjectBoard, CaughtError>> {
+        self.change_boards(self.window().create_board(project_id, input))
+    }
+
+    pub fn rename_board(
+        &self,
+        project_id: &str,
+        board_id: &str,
+        name: &str,
+    ) -> Running<Result<RenamedProjectBoard, CaughtError>> {
+        self.change_boards(self.window().rename_board(project_id, board_id, name))
+    }
+
+    /// Puts a project's boards in this order, on screen at once.
+    pub fn reorder_boards(
+        &self,
+        project_id: &str,
+        ids: &[String],
+    ) -> Running<Result<ReorderedProjectBoards, CaughtError>> {
+        self.set(|state| {
+            if let Some(kept) = state.boards_by_project.get(project_id) {
+                let board = |id: &String| kept.boards.iter().find(|board| board.id == *id).cloned();
+                let moved = ProjectBoards {
+                    boards: ids.iter().filter_map(board).collect(),
+                    ..ProjectBoards::clone(kept)
+                };
+                let project_id = project_id.to_owned();
+                state.boards_by_project.change(|boards| {
+                    boards.insert(project_id, Shared::new(moved));
+                });
+            }
+        });
+        let (this, saved) = (self.clone(), self.window().reorder_boards(project_id, ids));
+        self.start(async move {
+            let reordered = saved.await;
+            // After a failure too, which puts the order of before back.
+            this.load_boards().await;
+            reordered
+        })
+    }
+
+    pub fn delete_board(
+        &self,
+        project_id: &str,
+        board_id: &str,
+    ) -> Running<Result<ProjectBoardDeleteResult, CaughtError>> {
+        self.change_boards(self.window().delete_board(project_id, board_id))
     }
 
     pub fn load_groups(&self) -> Running<()> {

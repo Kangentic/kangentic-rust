@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Board basics
-description: "First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar with its groups, announcements, the status bar and the npx kangentic CLI."
+description: "First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar with its groups and boards, announcements, the status bar and the npx kangentic CLI."
 tags: [board, sidebar, search, columns]
 sources:
   - resource: crates/main/ipc/task-lifecycle/src/projects/project_setup.rs
@@ -17,6 +17,10 @@ sources:
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_footer_actions.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_counts.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/project_context_menu.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/board_context_menu.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/project_board_list.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_board_actions.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/use_sidebar_row_counts.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/group_context_menu.rs
   - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_name_dialog.rs
   - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
@@ -155,25 +159,33 @@ Monitor, Graph, Usage, Workflows, Update and News each open as a page beside the
 
 ### Multi-Project
 
-The sidebar shows all your projects. Click to switch between them. Each project has its own board, columns, and sessions. Drag projects to reorder them. A project dropped on a group's header goes to the top of that group. Dropped on a row in another group or among the ungrouped projects, it lands above or below that row, whichever half you hold it over, and a dimmed copy shows the spot before you let go. Ungrouped projects stay above the groups, so to take a project out of its group, drop it there, or drag it to the top of the list when every project is in a group. Drag a group by its header to move it with its projects, or use **Move up** and **Move down** in its menu, which also has Rename, Add project (into that group) and Delete. The order persists across app restarts. New projects appear at the top.
+The sidebar shows all your projects. Click one to switch to it. A project with several boards folds or unfolds on a click instead, and you open one of its boards. Each project has its own boards, columns, and sessions. Drag projects to reorder them. A project dropped on a group's header goes to the top of that group. Dropped on a row in another group or among the ungrouped projects, it lands above or below that row, whichever half you hold it over, and a dimmed copy shows the spot before you let go. Ungrouped projects stay above the groups, so to take a project out of its group, drop it there, or drag it to the top of the list when every project is in a group. Drag a group by its header to move it with its projects, or use **Move up** and **Move down** in its menu, which also has Rename, Add project (into that group) and Delete. The order persists across app restarts. New projects appear at the top.
 
-**Add project** is at the foot of the sidebar, and the caret beside it opens **Add group** and **Add project**. Right-clicking the list offers the same two. **Add group** asks for a name first. To hide the sidebar, click the panel icon at the right end of its header, click **Projects** on the app rail, or press `Mod+Shift+E`. Hidden, only the app rail shows, and Projects brings the sidebar back.
+**Add project** is at the foot of the sidebar, and the caret beside it opens **Add group**, **Add project** and **Add board**, which adds to the open project. Right-clicking the list offers the same three. A group and a board ask for a name first. To hide the sidebar, click the panel icon at the right end of its header, click **Projects** on the app rail, or press `Mod+Shift+E`. Hidden, only the app rail shows, and Projects brings the sidebar back.
 
-The selected project is the lit row, and a row's **...** button opens the same menu a right-click does. It has Rename, Edit columns, Project settings, Open in Explorer, Move up, Move down and Delete. Move to group is there too when there is another group, and Remove from group while the project is in one. Rename edits the name in place: Enter saves, Escape cancels.
+The selected project is the lit row, or its open board's row while its boards show. A row's **...** button opens the same menu a right-click does. A project's menu has Rename, Edit columns, Project settings, Open in Explorer, Add board, Duplicate board, Move up, Move down and Delete. Move to group is there too when there is another group, and Remove from group while the project is in one. Edit columns and Duplicate board are there while the project has one board. With several, each board has its own menu. Rename edits the name in place: Enter saves, Escape cancels.
 
 If a project's folder is moved or renamed while Kangentic is closed, opening it shows a "Project Folder Not Found" dialog with a "Locate Folder..." button to re-point the project at its new location. To relocate proactively, Project Settings > General > **Move...** has Kangentic move the folder itself (see [Moving a project](settings.md#moving-a-project)). Because tasks and board history are keyed by project id, they are preserved across a relocation. Each agent's session data and per-project settings that live outside the project folder keyed by the old path (Claude transcripts, Codex/Gemini/Qwen trust and chats, OpenCode's session DB, Droid session dirs, Copilot workspaces) are migrated automatically, so suspended sessions still resume at the new location. See [Project relocation](../integrations/agents/project-relocation.md#project-relocation) for the per-agent details.
 
 ### Several boards in a project
 
-A project can have several boards, each with its own columns, column settings and automations. The backlog, labels, priorities, Board Profiles and workflows belong to the project, so every board shares them. A board's columns and tasks are drawn alone: Done and its count, the terminal tabs under the board, the label filter and **Edit columns** are of the board on the screen.
+A project starts with one board. Add another when some of its tasks need different steps, such as a short board for bug fixes. Each board has its own columns, column settings and automations. The backlog, labels, priorities, Board Profiles and workflows belong to the project, so every board shares them.
 
-A project opens on the board you last had open, and the title bar names it after the project. Opening a task of another board, from a notification or a search, shows that board.
+- **Add one** with **Add board** in the project's menu. It asks for a name, and starts with To Do and Done. The board you already had is called Default from then on, and you can rename it.
+- **Duplicate board** copies a board's columns, settings and automations. It never copies tasks.
+- **The boards are listed under their project.** Click one to open it, drag to reorder, and click the project's row to fold them away, as on a group. A project opens on the board you last had open, and the title bar names it.
+- **A board's menu** has Rename, Edit columns, Open in Explorer, Duplicate board, Move up, Move down and Delete.
+- **Delete** asks first, with the number of tasks, and deletes them too, the ones in Done included. It is refused while an agent works on one of them or an unfinished workflow uses the board, and a project always keeps one board.
+
+A project with one board shows no board rows. A board's columns and tasks are drawn alone: Done and its count, the terminal tabs under the board, the label filter and **Edit columns** are of the board on the screen.
+
+Opening a task of another board, from a notification or a search, shows that board.
 
 **Move to** in a card's menu, in its window and in the Agent Monitor lists the columns of the card's board, and then the project's other boards with theirs. The task keeps its number, worktree and conversation, and the column it lands in decides what runs. A toast names the column and the board. Dragging and the keys that move a task stay on the board, and a finished task goes back to a column of its own board.
 
 ### Idle Badges
 
-Each project row counts its idle agents (waiting for input or stopped) and its working ones, so you notice when an agent needs attention in any project. A folded group adds up the counts of all its projects, the paused count below included.
+Each project row counts its idle agents (waiting for input or stopped) and its working ones, so you notice when an agent needs attention in any project. A project with its boards showing leaves these counts, and the paused count below, to each board's row. A folded project counts all its boards, and a folded group all its projects.
 
 ### Paused count
 

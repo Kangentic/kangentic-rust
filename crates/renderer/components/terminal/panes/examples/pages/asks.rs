@@ -285,6 +285,10 @@ impl ProjectWindow for Asks {
         fn set_project_effort(id: &str, effort: Option<&str>) "projects.setDefaultEffort" -> Option<Project>;
         fn paused_tasks() "projects.pausedTasks" -> PausedTasksByProject;
         fn list_boards() "projectBoards.list" -> BoardsByProject;
+        fn create_board(project_id: &str, input: &ProjectBoardCreateInput) "projectBoards.create" -> CreatedProjectBoard;
+        fn rename_board(project_id: &str, board_id: &str, name: &str) "projectBoards.rename" -> RenamedProjectBoard;
+        fn reorder_boards(project_id: &str, ids: &[String]) "projectBoards.reorder" -> ReorderedProjectBoards;
+        fn delete_board(project_id: &str, board_id: &str) "projectBoards.delete" -> ProjectBoardDeleteResult;
         fn list_groups() "projectGroups.list" -> Vec<ProjectGroup>;
         fn create_group(input: &ProjectGroupCreateInput) "projectGroups.create" -> ProjectGroup;
         fn update_group(id: &str, name: &str) "projectGroups.update" -> ProjectGroup;

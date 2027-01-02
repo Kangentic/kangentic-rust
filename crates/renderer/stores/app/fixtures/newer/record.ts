@@ -32,6 +32,43 @@ const boards: Scenario = {
   ],
 };
 
+const change = (name: string, ...given: unknown[]): Step => ({ do: `projects.${name}`, with: given });
+const read = (boards: Data): Step => ({ answer: 'projectBoards.list', value: boards });
+const made = { id: 'bugs', name: 'Bugs', position: 1, is_home: false, created_at: '2026-01-01T00:00:00.000Z' };
+const changes: Scenario = {
+  about: 'a board is made, renamed, moved and deleted, and the boards are read after each',
+  before: [...opened(), apply({ alpha: one, beta: one })],
+  steps: [
+    change('createBoard', 'alpha', { name: 'Bugs', sourceBoardId: 'home' }),
+    { answer: 'projectBoards.create', value: { board: made, namedFirstBoard: true, notes: [], notSavedReason: null } },
+    read({ alpha: two, beta: one }),
+    change('createBoard', 'alpha', { name: 'Bugs' }),
+    { fail: 'projectBoards.create', message: 'Error: A board named "Bugs" already exists.' },
+    change('renameBoard', 'alpha', 'bugs', 'Fixes'),
+    { answer: 'projectBoards.rename', value: { board: { ...made, name: 'Fixes' }, notSavedReason: 'The file is read-only.' } },
+    { fail: 'projectBoards.list', message: 'Error: database is locked' },
+    change('renameBoard', 'alpha', 'gone', 'Fixes'),
+    { fail: 'projectBoards.rename', message: 'Error: gone' },
+    change('reorderBoards', 'alpha', ['bugs', 'gone', 'work']),
+    { answer: 'projectBoards.reorder', value: { notSavedReason: null } },
+    read({ alpha: { ...two, boards: [...two.boards].reverse() }, beta: one }),
+    change('reorderBoards', 'alpha', ['work', 'bugs']),
+    { fail: 'projectBoards.reorder', message: 'Error: busy' },
+    read({ alpha: { ...two, boards: [...two.boards].reverse() }, beta: one }),
+    change('reorderBoards', 'gamma', ['home']),
+    { answer: 'projectBoards.reorder', value: { notSavedReason: null } },
+    { fail: 'projectBoards.list', message: 'Error: database is locked' },
+    change('deleteBoard', 'alpha', 'bugs'),
+    { answer: 'projectBoards.delete', value: { deleted: false, block: { kind: 'tasks-added' }, deletedTaskCount: 2 } },
+    read({ alpha: two, beta: one }),
+    change('deleteBoard', 'alpha', 'bugs'),
+    { answer: 'projectBoards.delete', value: { deleted: true, notSavedReason: null } },
+    read({ alpha: one, beta: one }),
+    change('deleteBoard', 'alpha', 'work'),
+    { fail: 'projectBoards.delete', message: 'Error: database is locked' },
+  ],
+};
+
 const kept: Scenario = {
   about: 'the board a project was left on and its fold are saved, and only when they change',
   steps: [
@@ -50,6 +87,7 @@ const kept: Scenario = {
 export default {
   'board-settings': { call: playOn(settingsStores), inputs: [[kept]] },
   'project-boards': { call: playOn(projectStores), inputs: [[boards]] },
+  'changed-boards': { call: playOn(projectStores), inputs: [[changes]] },
   'deleted-project': {
     call: playOn({ ...smallStores, ...settingsStores, ...projectStores }),
     inputs: settings.map((kept) => [{ ...deletion, about: 'a deleted project goes out of what is kept of its boards', settings: kept }]),

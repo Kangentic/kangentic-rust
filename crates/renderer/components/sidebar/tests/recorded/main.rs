@@ -12,6 +12,7 @@ mod markup;
 mod send;
 #[path = "../shared/mod.rs"]
 mod shared;
+mod sidebar_board_actions;
 mod sidebar_drop;
 mod sidebar_parts;
 

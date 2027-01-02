@@ -282,6 +282,7 @@ mod settings_shortcuts;
 mod settings_shown_before_saved_rust_only;
 mod settings_stay_awake;
 mod settings_tab_rail;
+mod sidebar_boards_rust_only;
 mod sidebar_command_terminals;
 mod sidebar_divider;
 mod sidebar_paused_count;
@@ -952,6 +953,7 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("settings_stay_awake", &settings_stay_awake::FILE),
     ("settings_tab_rail", &settings_tab_rail::FILE),
+    ("sidebar_boards_rust_only", &sidebar_boards_rust_only::FILE),
     (
         "sidebar_command_terminals",
         &sidebar_command_terminals::FILE,

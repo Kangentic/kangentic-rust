@@ -139,6 +139,57 @@ fn every_walk_of_the_sidebar_starts_as_in_the_original() {
     check_starts("newer/sidebar-markup");
 }
 
+/// Draws what waits for it, and says how often that was. Ends once nothing waits.
+fn draws_until_it_rests(page: &mut VirtualDom) -> usize {
+    let mut draws = 0;
+    while page.wait_for_work().now_or_never().is_some() {
+        page.render_immediate(&mut NoOpMutations);
+        draws += 1;
+        assert!(draws < 50, "the sidebar never comes to rest");
+    }
+    draws
+}
+
+/// The stores change with each word of an agent, and a sidebar can have a hundred rows.
+#[test]
+fn an_event_of_an_agent_that_changes_no_number_draws_no_row() {
+    let cases = load("newer/sidebar-markup");
+    let with_boards = cases
+        .iter()
+        .find(|case| case.argument::<Value>(2).get("boards").is_some());
+    let case = with_boards.expect("a recording with the rows of boards");
+    let app = FakeApp::new(Box::new(drop));
+    let state: Value = case.argument(2);
+    fill(&app, &state);
+    let given = Given {
+        name: "sidebar".to_owned(),
+        props: Rc::new(json!({})),
+        app: app.clone(),
+    };
+    let mut page = VirtualDom::new_with_props(Shows, ShowsProps { given });
+    page.rebuild_in_place();
+    draws_until_it_rests(&mut page);
+    let before = dioxus_ssr::render(&page);
+
+    // New lists with other rows in them, and the same numbers.
+    let mut pushed = json!({
+        "sessions": state["sessions"], "paused": state["paused"], "boards": state["boards"],
+    });
+    for session in pushed["sessions"].as_array_mut().unwrap() {
+        session["pid"] = json!(4343);
+    }
+    fill(&app, &pushed);
+    assert_eq!(draws_until_it_rests(&mut page), 0);
+
+    // An agent that ends is another number.
+    for session in pushed["sessions"].as_array_mut().unwrap() {
+        session["status"] = json!("exited");
+    }
+    fill(&app, &pushed);
+    assert!(draws_until_it_rests(&mut page) > 0);
+    assert_ne!(dioxus_ssr::render(&page), before);
+}
+
 /// An app that writes down when the icons outside the program's own few are asked for.
 struct Counted {
     app: FakeApp,

@@ -297,6 +297,10 @@ impl ProjectWindow for FakeWindow {
         fn set_project_effort(id: &str, effort: Option<&str>) -> Option<Project> = "projects.setDefaultEffort";
         fn paused_tasks() -> PausedTasksByProject = "projects.pausedTasks";
         fn list_boards() -> BoardsByProject = "projectBoards.list";
+        fn create_board(project_id: &str, input: &ProjectBoardCreateInput) -> CreatedProjectBoard = "projectBoards.create";
+        fn rename_board(project_id: &str, board_id: &str, name: &str) -> RenamedProjectBoard = "projectBoards.rename";
+        fn reorder_boards(project_id: &str, ids: &[String]) -> ReorderedProjectBoards = "projectBoards.reorder";
+        fn delete_board(project_id: &str, board_id: &str) -> ProjectBoardDeleteResult = "projectBoards.delete";
         fn list_groups() -> Vec<ProjectGroup> = "projectGroups.list";
         fn create_group(input: &ProjectGroupCreateInput) -> ProjectGroup = "projectGroups.create";
         fn update_group(id: &str, name: &str) -> ProjectGroup = "projectGroups.update";

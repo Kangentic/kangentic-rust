@@ -1,6 +1,7 @@
-//! The menu of the left panel, for its groups, its projects and its empty space. It opens at the pointer.
+//! The menu of the left panel, for its groups, its projects, their boards and its empty space. It opens at the pointer.
 
 use dioxus::prelude::*;
+use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::overlays::popover_position::{
     PopoverMode, PopoverOptions, use_popover_position,
 };
@@ -10,6 +11,7 @@ use kangentic_ui_common::page::{
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_RIGHT, IconData};
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_utils_text::look::tooltip::tip_label;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
@@ -117,11 +119,15 @@ pub fn SidebarMenu(
 #[component]
 pub fn SidebarMenuItem(
     icon: IconData,
-    #[props(into)] label: String,
+    #[props(into, default)] label: String,
     onselect: EventHandler<()>,
     #[props(default)] disabled: bool,
+    /// Its tip while it is disabled.
+    disabled_reason: Option<String>,
     #[props(default)] danger: bool,
     test_id: Option<&'static str>,
+    /// What it says when that is more than a `label`.
+    children: Element,
 ) -> Element {
     let (tone, icon_class) = if danger {
         (DANGER_TONE_CLASS, "flex-shrink-0")
@@ -129,15 +135,25 @@ pub fn SidebarMenuItem(
         (ITEM_TONE_CLASS, "flex-shrink-0 text-fg-faint")
     };
     rsx! {
-        button {
-            r#type: "button",
-            role: "menuitem",
-            disabled,
-            onclick: move |_| onselect.call(()),
-            class: "{ITEM_CLASS} {tone}",
-            "data-testid": test_id,
-            Icon { icon, size: 14.0, class: icon_class }
-            span { class: "min-w-0 truncate", {label} }
+        Tooltip {
+            label: tip_label(disabled, disabled_reason.as_deref(), None),
+            prefers_right: true,
+            draw: move |tip: Vec<Attribute>| rsx! {
+                button {
+                    r#type: "button",
+                    role: "menuitem",
+                    disabled,
+                    onclick: move |_| onselect.call(()),
+                    class: "{ITEM_CLASS} {tone}",
+                    "data-testid": test_id,
+                    ..tip,
+                    Icon { icon: icon.clone(), size: 14.0, class: icon_class }
+                    span { class: "min-w-0 truncate",
+                        {label.clone()}
+                        {children.clone()}
+                    }
+                }
+            },
         }
     }
 }

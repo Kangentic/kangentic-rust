@@ -97,6 +97,9 @@ pub fn fill(app: &FakeApp, state: &Value) {
         if has("paused") {
             projects.apply_paused_tasks(given(state, "paused"));
         }
+        if has("boards") {
+            projects.apply_boards(given(state, "boards"));
+        }
     });
     stores.sessions.set(|sessions| {
         if has("sessions") {
@@ -113,6 +116,12 @@ pub fn fill(app: &FakeApp, state: &Value) {
                 config["backlog"][name] = value.clone();
             }
             configs.config = Shared::new(serde_json::from_value(config).unwrap());
+        }
+        if has("folded") || has("openBoards") {
+            let mut config = (*configs.global_config).clone();
+            config.folded_projects = given(state, "folded");
+            config.open_board_by_project = given(state, "openBoards");
+            configs.global_config = Shared::new(config);
         }
         if has("agents") {
             configs.agent_list = Shared::new(given(state, "agents"));

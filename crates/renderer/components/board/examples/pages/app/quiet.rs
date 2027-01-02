@@ -402,6 +402,10 @@ impl ProjectWindow for Quiet {
         fn set_project_effort(&str, Option<&str>) -> No<Option<Project>>;
         fn paused_tasks() -> No<PausedTasksByProject>;
         fn list_boards() -> No<BoardsByProject>;
+        fn create_board(&str, &ProjectBoardCreateInput) -> No<CreatedProjectBoard>;
+        fn rename_board(&str, &str, &str) -> No<RenamedProjectBoard>;
+        fn reorder_boards(&str, &[String]) -> No<ReorderedProjectBoards>;
+        fn delete_board(&str, &str) -> No<ProjectBoardDeleteResult>;
         fn list_groups() -> No<Vec<ProjectGroup>>;
         fn create_group(&ProjectGroupCreateInput) -> No<ProjectGroup>;
         fn update_group(&str, &str) -> No<ProjectGroup>;
