@@ -58,11 +58,13 @@ const LATER_KEYS: [&str; 8] = [
 
 /// What a setting is when nobody chose it, where that is something else than in 0.74.0 on purpose: the key, what a recording
 /// has, and what the app has. Any other value still has to be the same.
-const OTHER_DEFAULTS: [(&str, u64, u64); 2] = [
+const OTHER_DEFAULTS: [(&str, u64, u64); 3] = [
     // 16 agents at once.
     ("maxConcurrentSessions", 8, 16),
     // The same number in the answer to a tool.
     ("cap", 8, 16),
+    // The same in a list of calls, as the name of the call and the number.
+    ("session-cap", 8, 16),
 ];
 
 /// The same in a text: what a recording says, and what the app says.
@@ -386,6 +388,13 @@ fn leave_out_what_came_later(recorded: &Value, actual: &mut Value) {
     }
 }
 
+fn is_other_default(name: &str, recorded: &Value, actual: &Value) -> bool {
+    let is = |value: &Value, number: u64| value.as_f64() == Some(number as f64);
+    OTHER_DEFAULTS
+        .iter()
+        .any(|(key, before, now)| *key == name && is(recorded, *before) && is(actual, *now))
+}
+
 /// Puts the number of the recording where the app has its own of [`OTHER_DEFAULTS`].
 fn read_as_old_default(recorded: &Value, actual: &mut Value) {
     match (recorded, actual) {
@@ -394,11 +403,7 @@ fn read_as_old_default(recorded: &Value, actual: &mut Value) {
                 let Some(recorded) = recorded.get(key) else {
                     continue;
                 };
-                let is_other = OTHER_DEFAULTS.iter().any(|(name, before, now)| {
-                    let is = |value: &Value, number: u64| value.as_f64() == Some(number as f64);
-                    name == key && is(recorded, *before) && is(member, *now)
-                });
-                if is_other {
+                if is_other_default(key, recorded, member) {
                     *member = recorded.clone();
                 } else {
                     read_as_old_default(recorded, member);
@@ -406,6 +411,14 @@ fn read_as_old_default(recorded: &Value, actual: &mut Value) {
             }
         }
         (Value::Array(recorded), Value::Array(actual)) => {
+            if let ([name, before], [call, now]) = (&recorded[..], &mut actual[..])
+                && name == call
+                && name
+                    .as_str()
+                    .is_some_and(|name| is_other_default(name, before, now))
+            {
+                *now = before.clone();
+            }
             for (recorded, actual) in recorded.iter().zip(actual) {
                 read_as_old_default(recorded, actual);
             }
@@ -568,6 +581,11 @@ mod tests {
         assert!(fails(&limit(7), &limit(16)));
         assert!(fails(&limit(16), &limit(8)));
         assert!(fails(&json!({ "other": 8 }), &json!({ "other": 16 })));
+        let call = |name: &str, number: u64| json!([[name, number]]);
+        assert!(!fails(&call("session-cap", 8), &call("session-cap", 16)));
+        assert!(fails(&call("session-cap", 8), &call("session-cap", 15)));
+        assert!(fails(&call("other", 8), &call("other", 16)));
+        assert!(fails(&call("other", 8), &call("session-cap", 16)));
         assert!(!fails(
             &json!("at once (default 8)."),
             &json!("at once (default 16).")
