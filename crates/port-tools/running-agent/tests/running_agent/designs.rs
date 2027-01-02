@@ -60,10 +60,13 @@ const ASKS_IN_BETWEEN: &str = r"if (process.argv.includes('--settings')) {
   };
 }";
 
-/// A profile that takes as long as the file `slow-shell` lies there. Only a terminal waits for it. The
-/// first line of what follows says so.
+/// A profile that takes as long as the file `slow-shell` lies there, in a terminal only. It waits for a
+/// pipe that nobody writes to, and starts no program for that: one below the shell counts as the agent.
 const SLOW_PROFILE: &str = r#"if [ -t 0 ] && [ -z "$BASH_EXECUTION_STRING" ]; then
-  while [ -e "$HOME/slow-shell" ]; do echo waits > "$HOME/shell-waits"; sleep 0.2; done
+  mkfifo "$HOME/never-$$"
+  exec 9<> "$HOME/never-$$"
+  while [ -e "$HOME/slow-shell" ]; do echo waits > "$HOME/shell-waits"; read -t 0.2 -u 9; done
+  exec 9>&-
 fi
 "#;
 
