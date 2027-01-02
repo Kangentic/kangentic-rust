@@ -119,6 +119,18 @@ async fn a_board_goes_with_its_tasks_unless_a_workflow_or_a_task_keeps_it() {
     };
     state("paused").await;
     assert_eq!(delete().await, in_workflow);
+    // Nobody knows whether a workflow that cannot be read has ended.
+    desktop
+        .sql("ALTER TABLE workflows RENAME TO elsewhere")
+        .await;
+    let asked = json!({ "projectId": project, "boardId": board });
+    let unread = desktop.send::<Delete>(asked).await.unwrap_err();
+    assert!(unread.message.contains("no such table"), "{unread:?}");
+    desktop
+        .sql("ALTER TABLE elsewhere RENAME TO workflows")
+        .await;
+    let boards = desktop.boards().await;
+    assert_eq!(boards, json!([["Default", 1], ["Bugs", 2]]));
     state("done").await;
 
     let sql = format!(

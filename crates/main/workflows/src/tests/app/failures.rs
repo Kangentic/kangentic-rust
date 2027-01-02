@@ -365,6 +365,23 @@ fn a_start_that_fails_on_a_board_that_is_gone_by_then_tells_nobody_about_a_task(
     });
 }
 
+#[test]
+fn a_task_whose_column_is_gone_by_then_is_not_started() {
+    let rows = [workflow("running"), member(TODO_A)];
+    with_world(json!({ "rows": { "a": rows } }), |app| {
+        app.workflows.register_engine(app.window());
+        finds(app, &[start_in("a", TODO_A)]);
+        app.fake
+            .open("a")
+            .execute_batch("PRAGMA foreign_keys = OFF; UPDATE tasks SET swimlane_id = 'gone'")
+            .unwrap();
+        pass(app);
+        let asked = events(app);
+        let is_said = |event: &Value| event[0] == "move" || event[0] == "report";
+        assert!(!asked.iter().any(is_said), "{asked:?}");
+    });
+}
+
 /// Makes the engine try one start `attempts` times. At the seventh it has failed for half an hour and counts as stalled.
 /// `before_the_stall` runs before that attempt.
 fn fail_for_half_an_hour(app: &TestApp, attempts: u32, before_the_stall: impl FnOnce()) {

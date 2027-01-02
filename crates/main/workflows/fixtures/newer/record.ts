@@ -99,6 +99,7 @@ const SCREENS: Array<[World, Call[]]> = [
   ]],
   // A card that moved to the other board since the plan took it in.
   [ready([taking('x', 't2', { route_start_swimlane_id: BUGS_EXECUTING, wait_swimlane_ids: [BUGS_CODE_REVIEW] })], [], [...BOARD, ...CARDS, `UPDATE tasks SET swimlane_id = '${TO_DO}' WHERE id = 't2'`]), [DETAIL, ['route', 'w', 'x', [EXECUTING]]]],
+  [ready([taking('x', 't2', { route_start_swimlane_id: BUGS_EXECUTING, wait_swimlane_ids: [BUGS_CODE_REVIEW] })], [], [...BOARD, ...CARDS, `UPDATE tasks SET swimlane_id = '${TO_DO}' WHERE id = 't2'`]), [['wait', 'w', 'x', [BUGS_TESTING]], ['wait', 'w', 'x', [TESTING]]]],
   [ready([taking('x', 't1', { wait_swimlane_ids: [CODE_REVIEW] })], [], [...BOARD, ...CARDS, WITHOUT_REVIEW, `UPDATE tasks SET swimlane_id = '${BUGS_TO_DO}' WHERE id = 't1'`]), [DETAIL]],
   [planned(WITHOUT_BOARD.slice(1)), [DETAIL]],
 ];
@@ -140,6 +141,10 @@ const LOCK: Array<[World, Call[]]> = [
   ...[[], [WITHOUT_REVIEW]].map((more): [World, Call[]] => [{ rows: { a: [...BOARD, ...ROUTES, ...more] } }, ['t1', 'tested', 'free'].flatMap((taskId) => toBugs.flatMap((to): Call[] => [
     ['checkMove', 'a', taskId, to, 'renderer', false], ['checkMoveForAgent', 'a', taskId, to, true],
   ]))]),
+  // To Do starts the route over, so every wait counts again. Only a paused workflow lets a task go back there.
+  ...[[], [WITHOUT_REVIEW]].map((more): [World, Call[]] => [{ rows: { a: [...BOARD, ...ROUTES, ...more, `UPDATE workflows SET state = 'paused'`] } }, ['t1', 'tested'].map((taskId): Call => ['checkMove', 'a', taskId, BUGS_TO_DO, 'renderer', false])]),
+  // The second run of a remap changes nothing, and a column with a role goes to the one with that role, whatever its name.
+  [{ rows: { a: [...BOARD, ...ROUTES, inWorkflow('t5', 5, { ...ROUTED, route_last_swimlane_id: DONE }), `UPDATE swimlanes SET name = 'Shipped' WHERE id = '${BUGS_DONE}'`] } }, [['remap', 't1', BUGS_PLANNING], ['remap', 't1', BUGS_PLANNING], ['remap', 't5', BUGS_PLANNING]]],
   // A finished workflow holds nobody.
   [{ rows: { a: [...BOARD, ...ROUTES, WITHOUT_REVIEW, `UPDATE workflows SET state = 'done'`] } }, [['checkMove', 'a', 't1', BUGS_PLANNING, 'renderer', false], ['checkMoveForAgent', 'a', 't1', BUGS_PLANNING, true]]],
   // What the agent on that board hears, and where its plan is approved.

@@ -523,6 +523,99 @@ fn a_start_tells_which_tasks_in_progress_it_sends_back_before_it_does_anything()
 }
 
 #[test]
+fn a_task_that_is_deleted_during_a_start_does_not_stop_the_ones_after_it() {
+    let rows = [
+        task("two", 2, &plain_column(0)),
+        task("three", 3, &plain_column(0)),
+    ];
+    let during = json!({ "move": [["sql", "a", "DELETE FROM tasks WHERE id = 'three'"]] });
+    let world = json!({ "rows": { "a": rows }, "during": during });
+    with_world(world, |app| {
+        let input = WorkflowCreateInput::default();
+        let id = app.workflows.create_workflow("a", &input).unwrap().id;
+        execute(
+            app,
+            "a",
+            "UPDATE tasks SET workflow_id = NULL, workflow_project_id = NULL",
+        );
+        let plan: PlanInput = serde_json::from_value(json!({
+            "tasks": [
+                { "key": "first", "title": "First" },
+                { "key": "second", "title": "Second", "existingTask": "2" },
+                { "key": "third", "title": "Third", "existingTask": "3" },
+            ],
+            "links": [{ "blocker": "first", "blocked": "second" }, { "blocker": "first", "blocked": "third" }],
+        }))
+        .unwrap();
+        app.workflows.save_plan("a", &id, &plan).unwrap();
+        events(app);
+
+        let resets = ["two".to_owned(), "three".to_owned()];
+        let started = app.run(app.workflows.start_workflow("a", &id, &resets));
+        // The second one is still asked to go to To Do. What the start says of it afterwards names the task.
+        let asked = events(app);
+        let moves: Vec<&Value> = asked.iter().filter(|event| event[0] == "move").collect();
+        let moved: Vec<&Value> = moves.iter().map(|event| &event[1]["taskId"]).collect();
+        assert_eq!(moved, ["two", "three"], "{asked:?}");
+        assert_eq!(moves[0][1]["to"], moves[1][1]["to"]);
+        let why = started.unwrap_err().to_string();
+        assert!(why.contains("#2"), "{why}");
+    });
+}
+
+/// A plan that names the second board of project `a`.
+fn plan_on_bugs(id: &str) -> String {
+    let draft = json!({ "links": [], "tasks": [{
+        "key": "one", "title": "One", "project_id": "a", "board_id": "bugs", "skipped_swimlane_ids": [], "wait_swimlane_ids": [],
+    }] });
+    format!(
+        "INSERT INTO workflows (id, title, state, created_at, draft_json) VALUES ('{id}', 'Plan {id}', 'draft', 't', '{draft}')"
+    )
+}
+
+const BUGS: &str = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't'); \
+     INSERT INTO swimlanes (id, board_id, name, role, position, created_at) VALUES ('bugs-todo', 'bugs', 'To Do', 'todo', 0, 't')";
+
+#[test]
+fn the_plans_on_a_board_are_found_past_a_project_that_cannot_be_read() {
+    let world = json!({
+        "projects": [{ "id": "a" }, { "id": "b" }, { "id": "c" }, { "id": "d" }],
+        "rows": {
+            "a": [BUGS, plan_on_bugs("near")],
+            "b": ["ALTER TABLE workflows RENAME TO elsewhere"],
+            "d": [plan_on_bugs("far")],
+        },
+    });
+    with_world(world, |app| {
+        app.fake.set(&json!({ "gone": ["c"] }));
+        let plans = || app.workflows.drafts_planned_on_board("a", "bugs");
+        assert_eq!(plans().unwrap(), ["Plan near", "Plan far"]);
+        assert_eq!(reports(&events(app), "drafts_read"), 1);
+
+        // Any other failure may hide a plan, so nobody hears that there is none.
+        app.fake.set(&json!({ "closed": ["d"] }));
+        let why = plans().unwrap_err().to_string();
+        assert_eq!(why, "The database connection is not open");
+    });
+}
+
+#[test]
+fn boards_that_cannot_be_read_are_reported_and_their_tasks_shown_without_a_name() {
+    let rows = [
+        BUGS.to_owned(),
+        workflow("running"),
+        member("bugs-todo"),
+        "ALTER TABLE boards RENAME TO elsewhere".to_owned(),
+    ];
+    with_world(json!({ "rows": { "a": rows } }), |app| {
+        let view = app.workflows.read_workflow("a", WORKFLOW).unwrap();
+        assert_eq!(view.tasks.len(), 1);
+        assert_eq!(view.tasks[0].board_name, None);
+        assert_eq!(reports(&events(app), "boards_read"), 1);
+    });
+}
+
+#[test]
 fn a_task_taken_in_from_a_board_that_is_gone_is_read_as_no_task_and_reports_nothing() {
     let rows = [
         task("two", 2, &todo_column()),
