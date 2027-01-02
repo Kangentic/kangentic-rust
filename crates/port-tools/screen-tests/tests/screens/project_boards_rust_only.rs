@@ -32,6 +32,10 @@ pub const FILE: File = File::free(&[
         manager_stays,
     ),
     (
+        "the Column Manager opened from a task window edits the board of that task",
+        manager_follows_the_task,
+    ),
+    (
         "a finished task stays with its own board",
         finished_stays_with_its_board,
     ),
@@ -288,6 +292,40 @@ fn manager_stays() {
     // As an agent's move or a notification does, since the dialog covers the rest.
     app.show(FEATURES);
     expect(&app.board_name()).to_have_text("Features");
+    app.expect_manager_of_bugfix();
+}
+
+/// Makes the task of Bugfix wait for its column's one agent, which another holds. Its window then says so, and leads to
+/// the column's settings.
+const WAITS: &str = "
+const inLine = (id, title, displayId) => ({
+  sessionId: `${id}-session`, taskId: id, projectId: 'project-storefront', projectName: 'storefront', title, displayId,
+});
+window.__mockQueueSnapshot = {
+  columns: [{
+    projectId: 'project-storefront', swimlaneId: 'board-bugfix-1', columnName: 'Reproduce', maxAgents: 1,
+    holders: [inLine('task-login', 'Fix login', 4)], waiting: [inLine('task-totals', 'Fix totals', 3)],
+  }],
+  global: [inLine('task-totals', 'Fix totals', 3)],
+};
+window.__mockPreConfigure((state) => {
+  Object.assign(state.sessions.find(({ id }) => id === 'task-totals-session'), { status: 'queued', pid: null });
+  delete state.activityCache['task-totals-session'];
+});
+";
+
+fn manager_follows_the_task() {
+    let app = App::open_with("{}", WAITS);
+    app.open_task("task-totals");
+    expect(&app.board_name()).to_have_text("Bugfix");
+    // The window stays as the other board is opened, and what it leads to is still of its own task.
+    app.show(FEATURES);
+    expect(&app.board_name()).to_have_text("Features");
+    let reason = app.0.get_by_test_id("queue-reason");
+    expect(&reason).to_contain_text("Reproduce runs one agent at a time");
+    reason.click();
+    expect(&app.0.get_by_test_id("board-manager-name")).to_have_value("Reproduce");
+    app.0.get_by_test_id("board-manager-tab-all").click();
     app.expect_manager_of_bugfix();
 }
 
