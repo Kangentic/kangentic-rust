@@ -80,7 +80,7 @@ use crate::git::NoUsage;
 use crate::outside::{LogUntilQuit, SilentTelemetry};
 use crate::place::DATA_DIR;
 use crate::reports;
-use crate::startup::update_proof::{hooks_stay, host_program};
+use crate::startup::update_proof::{hooks_stay, host_is_made_first, host_program};
 use kangentic_pty_session_access::typing::Later;
 
 /// What the sessions take of the rest of the core.
@@ -249,6 +249,7 @@ impl SessionSide {
             .unwrap_or_default();
         // Windows ends every program that runs from the app's folder before it replaces it. A host that waited was none.
         let host_stays = Arc::new(AtomicBool::new(waiting.is_some()));
+        let is_made_first = waiting.is_none() && host_is_made_first();
         let stays = Arc::clone(&host_stays);
         let launcher = LinkLauncher::new(LauncherParts {
             guard,
@@ -305,6 +306,10 @@ impl SessionSide {
         );
         // Before anything is asked of it.
         transport.count_from(last);
+        if is_made_first {
+            // `begin` starts it, which is a service.
+            transport.hold();
+        }
         if let Some(reports) = reports::here() {
             reports.follow_host(&transport);
         }

@@ -51,7 +51,7 @@ pub fn find(guard: &RunGuard) {
     let _ = HERE.set(copies);
 }
 
-/// Makes what is missing, which is once for each version. The services wait for it, so that the host starts from its copy.
+/// Makes what is missing, which is once for each version. The services wait for it, and the host is one of them.
 pub async fn make() {
     let Some(copies) = HERE.get() else {
         return;
@@ -75,6 +75,11 @@ pub fn hook_program() -> io::Result<PathBuf> {
 pub fn host_program() -> Option<PathBuf> {
     let host = HERE.get()?.host();
     host.is_file().then_some(host)
+}
+
+/// Whether [`make`] still has to copy the program of the host. Nothing may start one before.
+pub fn host_is_made_first() -> bool {
+    HERE.get().is_some_and(|copies| !copies.host().is_file())
 }
 
 /// Whether the hooks of this run's agents go on while the app is replaced.
