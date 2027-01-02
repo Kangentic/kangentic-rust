@@ -302,7 +302,7 @@ impl TurnEndWorkflow for NotReached {
         _: &RecoveryTarget,
         _: &WorkflowStepResult,
         _: Option<f64>,
-        _: SessionResumer,
+        _: Option<SessionResumer>,
     ) {
         unreachable!()
     }
@@ -320,6 +320,10 @@ impl TurnEndWorkflow for NotReached {
     }
 
     fn resume_recovery(&self, _: &RecoveryTarget, _: SessionResumer) {
+        unreachable!()
+    }
+
+    fn is_waiting_at_limit(&self, _: &str) -> bool {
         unreachable!()
     }
 

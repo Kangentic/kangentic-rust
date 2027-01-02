@@ -1,12 +1,15 @@
-// What the desktop app at d1b1d8652 does, which is newer than 0.74.0: with a task that comes back from Done when its project has two boards, and
-// with a list that git refuses. Record it with `--original <clone>`.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0: with a task that comes back from Done when its project has two boards,
+// with a list that git refuses, and with an idle session that waits at its usage limit. Record it with `--original <clone>`.
 import '../../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../../../../agent/launch/fixtures/record/loading-starts';
 import { A, answering, B, C, finished, on, PLACE, restore, restoreAll, type TaskWorld } from '../record/tasks';
 import { failedLists } from '../record/system';
+import { app, idling } from '../record/sessions';
 import '../../../../agent/launch/fixtures/record/loading-ends';
-import type { Call } from '../../../../automations/fixtures/record/steps';
+import { setLimitWaitLookup } from '../../../../../../src/main/accounts/limit-wait';
+import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { CODE_REVIEW, EXECUTING, PLANNING, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
+import { Fake, type World } from '../../../task-lifecycle/fixtures/record/world';
 import { BUGS, BUGS_DONE, BUGS_EXECUTING, BUGS_TO_DO } from '../../../../db/repositories/fixtures/record/second-board';
 
 const boards = (...statements: string[]): TaskWorld => ({ ...answering([...BUGS, ...statements], {}), hasBoards: true });
@@ -36,4 +39,15 @@ const archive: Array<[TaskWorld, Call[]]> = [
   [boards(finished(A, ROUTED), finished(B, ROUTED), finished(C, { ...ROUTED, workflow_id: null })), [restoreAll([A, B, C], BUGS_TO_DO), ROUTES]],
 ];
 
-export default { ...failedLists, 'task-archive-on-boards': on('linux', archive) };
+const atLimit = (world: World, log: Log) => {
+  const fake = new Fake(world, log);
+  setLimitWaitLookup((sessionId) => Boolean(fake.quiet('at-limit', sessionId)));
+  return app(world, log);
+};
+const IDLES: Array<[World, Call[]]> = [
+  idling({ 'at-limit': true }), idling({ 'at-limit': { $by: { other: true } } }),
+  // It meets the limit while the pause waits for the task.
+  idling({ 'at-limit': { $each: [false, true] } }),
+];
+
+export default { ...failedLists, 'task-archive-on-boards': on('linux', archive), 'session-idles-at-limit': scenarios(atLimit, IDLES) };

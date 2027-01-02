@@ -1072,16 +1072,25 @@ read at most once a minute.
 **A wait with no way on ends.** `recheck` drops a session waiting at its limit when Automatically
 switch is turned off, when its own account is removed, or when no other account is listed and its own
 is still full. Usage is read on a schedule only for an agent with two or more accounts, so nothing
-would notice the last one's reset. The session then stays where it is until someone prompts it. A
-waiting session that starts a tool or finishes a turn by itself, because someone prompted it after a
-reset, stops waiting and is not restarted (`note_answered`), even when a decision was already reading
-accounts for it. A subagent's tool does not count, since the provider may have answered it before the
-limit.
+would notice the last one's reset. The session then stays where it is until someone prompts it, and
+the idle timeout and workflow recovery treat it as any other.
+
+**A waiting session keeps running.** The idle timeout does not pause it, and workflow recovery sends
+it no step check and no nudge (`is_waiting_at_limit`). A pause would end the session, and nothing would
+resume it. The cost is that each waiting agent keeps its process and its place under
+`agent.maxConcurrentSessions` until an account frees, which for a weekly limit can be days. Pausing it
+by hand still works. A session waiting because its account was refused (below) is paused as usual,
+since no reset ends that wait. A waiting session that starts a tool or finishes a turn by itself,
+because someone prompted it after a reset, stops waiting and is not restarted (`note_answered`), even
+when a decision was already reading accounts for it. A subagent's tool does not count, since the
+provider may have answered it before the limit.
 
 **An account that still reads near full is decided at its next read.** The read at the limit can
 fail and leave a session's live 99 stored, or find a spent window at 99. The percentage alone still
 moves nothing. The session is remembered, and moves once a later read finds the account full. It is
-dropped when a read finds the account under 95%, the agent is answered, or the session ends.
+dropped when a read finds the account under 95%, the agent is answered, or the session ends. Until
+then nothing shows it is at its limit, so the idle timeout and workflow recovery treat it as any
+other session.
 
 With one account listed, no session moves or waits. A session at its limit stays there until someone
 prompts it.

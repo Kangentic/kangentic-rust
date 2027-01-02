@@ -659,7 +659,7 @@ impl TurnEndRunner {
                     StepOutcome::Dropped => {}
                     StepOutcome::Judged(result) => {
                         has_judged_held_turn = is_held;
-                        self.hand_on_verdict(turn, subject, &result, SessionResumer::User);
+                        self.hand_on_verdict(turn, subject, &result, None);
                     }
                 }
             }
@@ -760,10 +760,12 @@ impl TurnEndRunner {
             return Ok(());
         }
         let said_at = iso_text(said_at)?;
-        let is_judged = self.with_runs(&turn.project_id, |runs| {
-            runs.has_workflow_step_since(&task.id, &column.id, &said_at)
-        })?;
-        if is_judged {
+        // At its account's usage limit the reply is not judged now. Recovery waits the limit out, and judges it then.
+        let is_left_to_recovery = self.workflow().is_waiting_at_limit(&turn.session_id)
+            || self.with_runs(&turn.project_id, |runs| {
+                runs.has_workflow_step_since(&task.id, &column.id, &said_at)
+            })?;
+        if is_left_to_recovery {
             if let Some(target) = recovery_target(turn, &subject) {
                 self.workflow().resume_recovery(&target, resumed_by);
             }
@@ -779,7 +781,7 @@ impl TurnEndRunner {
             row_condition_answers: None,
         };
         if let StepOutcome::Judged(result) = self.workflow().run_step(step).await? {
-            self.hand_on_verdict(turn, &subject, &result, resumed_by);
+            self.hand_on_verdict(turn, &subject, &result, Some(resumed_by));
         }
         Ok(())
     }
@@ -793,13 +795,13 @@ impl TurnEndRunner {
             .await
     }
 
-    /// `handOnStepVerdict`
+    /// `handOnStepVerdict`. `resumed_by` only for a session that came back.
     fn hand_on_verdict(
         &self,
         turn: &EndedTaskTurn,
         subject: &Subject,
         result: &WorkflowStepResult,
-        resumed_by: SessionResumer,
+        resumed_by: Option<SessionResumer>,
     ) {
         if let Some(target) = recovery_target(turn, subject) {
             self.workflow()

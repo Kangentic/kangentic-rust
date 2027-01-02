@@ -43,12 +43,14 @@ pub(super) struct TestWorkflow {
     pub(super) during_step: RefCell<Option<Box<dyn FnOnce()>>>,
     /// The steps that were checked.
     pub(super) steps: Rc<RefCell<Vec<SeenStep>>>,
-    /// The results that were told of, with the start of their turn.
-    pub(super) results: RefCell<Vec<(WorkflowStepResult, Option<f64>, SessionResumer)>>,
+    /// The results that were told of.
+    pub(super) results: RefCell<Vec<ToldResult>>,
     pub(super) held_moves: RefCell<HashMap<String, HeldMove>>,
     pub(super) row_moves: RefCell<Vec<RowMove>>,
     pub(super) repeats_working: Cell<bool>,
     pub(super) has_recovery: Cell<bool>,
+    /// The session that waits at its usage limit.
+    pub(super) at_limit: RefCell<Option<String>>,
     /// The next attempt of recovery goes on until this is sent.
     pub(super) attempt: RefCell<Option<oneshot::Receiver<()>>>,
     pub(super) attempt_fails: Cell<bool>,
@@ -59,6 +61,9 @@ pub(super) struct TestWorkflow {
     /// What it was asked, by the call.
     pub(super) asked: RefCell<Vec<Value>>,
 }
+
+/// With the start of its turn, and who let the session go on.
+type ToldResult = (WorkflowStepResult, Option<f64>, Option<SessionResumer>);
 
 impl TestWorkflow {
     pub(super) fn run_for(&self, task_id: &str) {
@@ -122,9 +127,9 @@ impl TurnEndWorkflow for TestWorkflow {
         target: &RecoveryTarget,
         result: &WorkflowStepResult,
         turn_started_at: Option<f64>,
-        resumed_by: SessionResumer,
+        resumed_by: Option<SessionResumer>,
     ) {
-        self.aim("after_step", target, Some(resumed_by));
+        self.aim("after_step", target, resumed_by);
         let told = (result.clone(), turn_started_at, resumed_by);
         self.results.borrow_mut().push(told);
     }
@@ -157,6 +162,10 @@ impl TurnEndWorkflow for TestWorkflow {
     fn resume_recovery(&self, target: &RecoveryTarget, resumed_by: SessionResumer) {
         self.aim("resume_recovery", target, Some(resumed_by));
         self.tell(format!("resumed {}", target.place.task_id));
+    }
+
+    fn is_waiting_at_limit(&self, session_id: &str) -> bool {
+        self.at_limit.borrow().as_deref() == Some(session_id)
     }
 
     fn arm_recovery_on_idle(&self, session_id: &str) {

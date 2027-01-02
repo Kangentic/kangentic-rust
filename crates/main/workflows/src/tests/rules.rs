@@ -304,6 +304,7 @@ fn recovery_entry(task_id: &str, values: &Value) -> RecoveryEntry {
         started_at: 0.0,
         working_wait: false,
         hold_until: None,
+        limit_held_at: None,
         verdict: None,
         pending_nudge: None,
         last_turn_from_nudge: false,

@@ -436,6 +436,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             let ended = app.recaps.ended(&values.text(0), values.get(1));
             return soon(async move { Ok(ended.await) });
         }
+        "waits" => return said(Ok(app.messages.limit_wait()(&values.text(0)))),
         "stop" => app.messages.stop(),
         _ => unreachable!("{method}"),
     }
@@ -658,6 +659,12 @@ fn a_working_session_moves_between_two_tools() {
 #[test]
 fn a_session_at_its_limit_goes_on_elsewhere() {
     replay_accounts("newer/account-limits");
+}
+
+// runs-here: its terminals, CLIs and disk are fakes, and `call` shares its name with a function the scan suspects
+#[test]
+fn a_session_waits_at_its_limit_until_it_goes_on_or_the_app_ends() {
+    replay_accounts("newer/account-waits");
 }
 
 // runs-here: its terminals, CLIs and disk are fakes, and `call` shares its name with a function the scan suspects

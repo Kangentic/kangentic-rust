@@ -851,6 +851,10 @@ impl IdleTasks for Outside {
         self.is("recovering", task_id)
     }
 
+    fn is_waiting_at_limit(&self, session_id: &str) -> bool {
+        self.is("at-limit", session_id)
+    }
+
     fn cancel_typing(&self, task_id: &str) {
         self.tell("cancel-keys", json!([task_id]))
     }
@@ -1441,6 +1445,11 @@ fn counts_a_start_and_writes_it_down() {
 #[test]
 fn pauses_an_agent_that_idled_too_long() {
     replay("session-idles", app, call);
+}
+
+#[test]
+fn pauses_no_agent_that_waits_at_its_usage_limit() {
+    replay("newer/session-idles-at-limit", app, call);
 }
 
 #[test]

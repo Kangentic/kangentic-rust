@@ -557,8 +557,8 @@ const TOOL: Array<[World, Call[]]> = [
 ];
 
 const byText = (left: unknown, right: unknown) => (JSON.stringify(left) < JSON.stringify(right) ? -1 : 1);
-export function recorded(inputs: Array<[World, Call[]]>) {
-  const all = scenarios(app, inputs);
+export function recorded(inputs: Array<[World, Call[]]>, more: Methods = {}) {
+  const all = scenarios((world: World, log: Log) => ({ ...app(world, log), ...more }), inputs);
   const call = async (world: World, calls: Call[]) => {
     const steps = await all.call(world, calls) as unknown[][];
     return 'anyOrder' in world ? steps.map((events) => events.toSorted(byText)) : steps;

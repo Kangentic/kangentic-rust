@@ -56,7 +56,7 @@ const projectOf = (rows: unknown) => [...projectDbs].find(([, database]) => data
 /** The names a file keeps to itself. */
 const inside = (module: object) => module as unknown as Record<string, unknown>;
 
-function app(world: World, log: Log) {
+export function app(world: World, log: Log) {
   const fake = new Fake(world, log);
   openDatabases(world);
   (inside(sessions).sessionStartTimes as Map<string, number>).clear();
@@ -422,7 +422,7 @@ const STARTS: Array<[World, Call[]]> = [
 // A session that idles too long.
 const idle = (id: string, taskId = 't'): Call => tell('idle-timeout', id, taskId, 15);
 const IDLE = { ...OPEN, answers: { sessions: [live('s')], live: { $by: { t: live('s') } }, active: { s: 'idle' } } };
-const idling = (changes: Values): [World, Call[]] => [{ ...IDLE, answers: { ...IDLE.answers, ...changes } }, [idle('s'), idle('s'), ['tick', 5], idle('s'), ['tick', 5]]];
+export const idling = (changes: Values): [World, Call[]] => [{ ...IDLE, answers: { ...IDLE.answers, ...changes } }, [idle('s'), idle('s'), ['tick', 5], idle('s'), ['tick', 5]]];
 const IDLES: Array<[World, Call[]]> = [
   idling({}), idling({ pause: later(5) }), idling({ pause: failed('The rows are kept') }), idling({ pause: 'not-live' }), idling({ 'task-open': true }), idling({ active: { s: 'thinking' } }), idling({ active: {} }), idling({ active: { s: 'permission' } }),
   idling({ draft: ' \n' }), idling({ draft: ' x' }), idling({ shells: [{ id: '1' }] }), idling({ live: live('other') }), idling({ recovering: true }), idling({ recovering: { $each: [false, true] } }),

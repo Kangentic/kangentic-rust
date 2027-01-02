@@ -118,10 +118,10 @@ impl TurnEndWorkflow for AppWorkflow {
         target: &RecoveryTarget,
         result: &WorkflowStepResult,
         turn_started_at: Option<f64>,
-        resumed_by: SessionResumer,
+        resumed_by: Option<SessionResumer>,
     ) {
         self.0
-            .after_step(target, result, turn_started_at, Some(resumed_by));
+            .after_step(target, result, turn_started_at, resumed_by);
     }
 
     fn hold_row_move(&self, target: &RecoveryTarget, row_move: RowMove) {
@@ -144,6 +144,10 @@ impl TurnEndWorkflow for AppWorkflow {
 
     fn resume_recovery(&self, target: &RecoveryTarget, resumed_by: SessionResumer) {
         self.0.resume_recovery(target, Some(resumed_by));
+    }
+
+    fn is_waiting_at_limit(&self, session_id: &str) -> bool {
+        self.0.is_waiting_at_limit(session_id)
     }
 
     fn arm_recovery_on_idle(&self, session_id: &str) {

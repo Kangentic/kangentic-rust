@@ -1,4 +1,4 @@
-// What workflows do in a project with two boards, and the answers that name a task's board. The desktop app changed both after 0.74.0. Recorded
+// What workflows do in a project with two boards, for an agent at its usage limit, and the answers that name a task's board. The desktop app changed them after 0.74.0. Recorded
 // from a clone of its repo.
 import '../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../record/home-board-id';
@@ -16,6 +16,7 @@ import service, { AB, PROFILES, card, draftTask, inB, inWorkflow, methods as ser
 import screens, { methods as screenMethods } from '../record/screens';
 import { methods as engineMethods } from '../record/engine';
 import { changed } from '../record/changed';
+import atLimit from './at-limit';
 import {
   CODE_REVIEW, DONE, EXECUTING, PLANNING, TESTING, TO_DO, automation, link, liveSession, row, scenarios, workflow,
   type App, type Call, type Methods, type World,
@@ -208,4 +209,5 @@ export default {
   'moves-across-boards': scenarios(moves, LOCK),
   'engine-on-boards': scenarios(engineMethods, ENGINE),
   'steps-on-boards': scenarios(stepMethods, STEPS),
+  ...atLimit,
 };

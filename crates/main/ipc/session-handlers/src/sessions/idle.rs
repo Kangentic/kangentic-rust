@@ -52,6 +52,10 @@ impl AppSessions {
         if parts.idle_tasks.is_under_recovery(task_id) {
             return;
         }
+        // It goes on by itself once an account has room. A pause would end it, and nothing would resume it.
+        if parts.idle_tasks.is_waiting_at_limit(session_id) {
+            return;
+        }
         self.idle_pauses.borrow_mut().insert(session_id.to_owned());
         let request = PauseRequest {
             project_id: Some(project_id.clone()),
@@ -99,6 +103,7 @@ impl AppSessions {
             && js::trim(&draft).is_empty()
             && !sessions.has_background_shells(session_id)
             && !self.parts.idle_tasks.is_under_recovery(task_id)
+            && !self.parts.idle_tasks.is_waiting_at_limit(session_id)
     }
 
     fn announce_idle(

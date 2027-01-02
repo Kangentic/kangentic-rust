@@ -70,9 +70,13 @@ pub struct RecoveryEntry {
     pub counted_nudges: usize,
     pub counted_since_notice: usize,
     pub notice_sent: bool,
+    /// When the recovery began, or its session was last resumed. It ends a day later. A wait at a usage limit
+    /// moves it on, so that the wait does not count.
     pub started_at: f64,
     pub working_wait: bool,
     pub hold_until: Option<f64>,
+    /// When an attempt last found the agent at its account's usage limit.
+    pub limit_held_at: Option<f64>,
     pub verdict: Option<RecoveryVerdict>,
     pub pending_nudge: Option<PendingNudge>,
     pub last_turn_from_nudge: bool,

@@ -50,6 +50,8 @@ export interface Turns extends ServiceTurns, EngineTurns {
   output?: Record<string, number | null>;
   reasons?: BySession<unknown>;
   ownCalls?: string[];
+  /** Sessions at the usage limit of their account. */
+  waitsAtLimit?: string[];
   /** One for each time the judge is asked. */
   judge?: JudgeAnswer[];
   replies?: BySession<{ text: string; uuid: string; ts: number } | 'unreadable'>;

@@ -410,6 +410,9 @@ pub trait IdleTasks {
     /// `isUnderWorkflowRecovery`
     fn is_under_recovery(&self, task_id: &str) -> bool;
 
+    /// Whether the session waits at its account's usage limit.
+    fn is_waiting_at_limit(&self, session_id: &str) -> bool;
+
     /// `terminalSubmitScheduler.cancel`
     fn cancel_typing(&self, task_id: &str);
 

@@ -353,11 +353,46 @@ fn a_recovery_goes_on_after_a_restart() {
     replay("recovery-again", recover);
 }
 
+/// What only the newer recordings have: a session that waits at its limit, and in an entry since when it does.
+fn recover_at_limit(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+    if method == "limits" {
+        app.know_limit_waits();
+        return Ok(Value::Null);
+    }
+    let mut answer = recover(app, method, values)?;
+    if method == "entry"
+        && let Some(entry) = app.workflows.recovery().entry("t")
+    {
+        answer["entry"]["limitHeldAt"] = json!(number(entry.borrow().limit_held_at));
+    }
+    Ok(answer)
+}
+
+#[test]
+fn an_agent_at_its_usage_limit_is_left_alone_until_the_wait_ends() {
+    replay("newer/recovery-at-limit", recover_at_limit);
+}
+
+#[test]
+fn a_resume_starts_the_day_over_and_keeps_the_nudges() {
+    replay("newer/recovery-resumed", recover_at_limit);
+}
+
+#[test]
+fn an_agent_at_its_usage_limit_does_not_hang() {
+    replay_hangs("newer/hangs-at-limit");
+}
+
 #[test]
 pub(super) fn an_agent_that_hangs_is_interrupted() {
-    replay("hangs", |app, method, _| {
+    replay_hangs("hangs");
+}
+
+fn replay_hangs(fixture: &str) {
+    replay(fixture, |app, method, _| {
         let workflows = &app.workflows;
         match method {
+            "limits" => app.know_limit_waits(),
             "start" => workflows.start_hang_check(),
             "stop" => workflows.stop_hang_check(),
             "check" => app.run(workflows.check_for_hung_turns()),

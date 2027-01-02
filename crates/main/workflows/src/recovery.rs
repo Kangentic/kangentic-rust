@@ -288,12 +288,12 @@ impl Workflows {
                 }
             }
             Verdict::Working => {
-                let entry = self.ensure_entry(target)?;
+                let entry = self.ensure_entry(target, resumed_by)?;
                 take_verdict(&entry, result);
                 self.arm_working_wait(&entry);
             }
             Verdict::MoveHeld => {
-                let entry = self.ensure_entry(target)?;
+                let entry = self.ensure_entry(target, resumed_by)?;
                 take_verdict(&entry, result);
                 let kind = if result.held_no_changes {
                     HeldMoveKind::NoChanges
@@ -303,7 +303,7 @@ impl Workflows {
                 self.hold_move(&entry, target, kind, None, result.held_move_to.clone());
             }
             Verdict::Stopped | Verdict::CheckFailed | Verdict::MoveFailed => {
-                let entry = self.ensure_entry(target)?;
+                let entry = self.ensure_entry(target, resumed_by)?;
                 take_verdict(&entry, result);
                 entry.borrow_mut().working_wait = false;
                 if was_restarted {
@@ -403,7 +403,7 @@ impl Workflows {
     /// `holdRowMoveForBackgroundWork`: keeps a row's move until the agent's background work has ended.
     pub fn hold_row_move(&self, target: &RecoveryTarget, row_move: RowMove) {
         let hold = || -> Result<()> {
-            let entry = self.ensure_entry(target)?;
+            let entry = self.ensure_entry(target, None)?;
             entry.borrow_mut().verdict = Some(RecoveryVerdict {
                 work_serial: row_move.work_serial,
                 verdict: WorkflowStepVerdict::MoveHeld,
@@ -542,10 +542,10 @@ impl Workflows {
             }
             if resumed_by == Some(SessionResumer::Recovery) {
                 self.start_recovery_over(place, None, Some(RESTART_RECOVERY_DETAIL));
-                self.attempt_at_once_after_restart(&self.ensure_entry(target)?);
+                self.attempt_at_once_after_restart(&self.ensure_entry(target, None)?);
                 return Ok(());
             }
-            let entry = self.ensure_entry(target)?;
+            let entry = self.ensure_entry(target, resumed_by)?;
             let is_busy = {
                 let entry = entry.borrow();
                 entry.in_flight || entry.timer.is_some()
@@ -618,7 +618,7 @@ impl Workflows {
         {
             return Ok(());
         }
-        let entry = self.ensure_entry(&RecoveryTarget {
+        let target = RecoveryTarget {
             place: StepPlace {
                 project_id: project_id.clone(),
                 task_id: task.id.clone(),
@@ -626,7 +626,8 @@ impl Workflows {
                 workflow_id: workflow_id.to_owned(),
             },
             session_id: session_id.to_owned(),
-        })?;
+        };
+        let entry = self.ensure_entry(&target, None)?;
         let serial = sessions.current_work_serial(session_id);
         let was_judged = {
             let entry = entry.borrow();
@@ -647,6 +648,7 @@ impl Workflows {
     }
 
     fn notice_and_stop_if_spent(&self, entry: &SharedRecovery) -> bool {
+        self.credit_limit_hold(entry);
         self.notice_stall_if_due(entry);
         if !self.is_spent(entry) {
             return false;
@@ -659,6 +661,28 @@ impl Workflows {
         let entry = entry.borrow();
         entry.counted_nudges >= MAX_COUNTED_NUDGES
             || self.app.timers.now_ms() - entry.started_at >= RECOVERY_LIMIT_MS
+    }
+
+    /// Moves the recovery's start on by the time the agent waited at its usage limit.
+    fn credit_limit_hold(&self, entry: &SharedRecovery) {
+        let now = self.app.timers.now_ms();
+        let mut entry = entry.borrow_mut();
+        if let Some(held_at) = entry.limit_held_at.take() {
+            entry.started_at += (now - held_at).max(0.0);
+        }
+    }
+
+    /// Whether the agent waits at its account's usage limit. Then the attempt looks again a minute later, and counts
+    /// for nothing: a check is a paid call about a turn that no nudge can finish.
+    fn is_held_at_limit(&self, entry: &SharedRecovery, session_id: &str) -> bool {
+        self.credit_limit_hold(entry);
+        if !self.is_waiting_at_limit(session_id) {
+            return false;
+        }
+        self.arm(entry, HOLD_RECHECK_MS);
+        // After `arm`, which takes it away.
+        entry.borrow_mut().limit_held_at = Some(self.app.timers.now_ms());
+        true
     }
 
     fn forget_entry(&self, entry: &SharedRecovery) {
@@ -674,6 +698,7 @@ impl Workflows {
 
     /// Plans the next attempt, in place of the one that was planned.
     fn arm(&self, entry: &SharedRecovery, delay_ms: f64) {
+        self.credit_limit_hold(entry);
         let timers = &self.app.timers;
         let planned = {
             let mut entry = entry.borrow_mut();
@@ -716,7 +741,15 @@ impl Workflows {
     }
 
     /// The entry of a task in this column. A new one starts from what the log of runs says was tried.
-    fn ensure_entry(&self, target: &RecoveryTarget) -> Result<SharedRecovery> {
+    ///
+    /// A resume starts the day over and keeps the nudges that count. The log cannot tell a day of attempts from one that the
+    /// task sat paused or at its limit, and such a task would be given up with no nudge and no word to the user.
+    fn ensure_entry(
+        &self,
+        target: &RecoveryTarget,
+        resumed_by: Option<SessionResumer>,
+    ) -> Result<SharedRecovery> {
+        let now = self.app.timers.now_ms();
         let RecoveryTarget { place, session_id } = target;
         if let Some(existing) = self.recovery().entry(&place.task_id) {
             let is_same_place = {
@@ -724,6 +757,11 @@ impl Workflows {
                 existing.column_id == place.column_id && existing.project_id == place.project_id
             };
             if is_same_place {
+                if resumed_by.is_some() {
+                    let mut existing = existing.borrow_mut();
+                    existing.started_at = now;
+                    existing.limit_held_at = None;
+                }
                 bind_session(&existing, session_id);
                 return Ok(existing);
             }
@@ -750,9 +788,11 @@ impl Workflows {
             counted_since_notice: stall.map_or(0, |_| nudges),
             notice_sent: stall.is_some(),
             started_at: given(history.first_at.as_ref())
-                .map_or_else(|| self.app.timers.now_ms(), date_ms),
+                .filter(|_| resumed_by.is_none())
+                .map_or(now, date_ms),
             working_wait: false,
             hold_until: None,
+            limit_held_at: None,
             verdict: None,
             pending_nudge: None,
             last_turn_from_nudge: false,
@@ -835,6 +875,12 @@ impl Workflows {
     }
 
     async fn attempt(&self, entry: &SharedRecovery, signal: &CancellationToken) -> Result<()> {
+        // Before the task is read. While it starts on another account it has no session for a moment, and an entry that is
+        // dropped then would come back from the log with the whole wait counted.
+        let waiting = entry.borrow().session_id.clone();
+        if self.is_held_at_limit(entry, &waiting) {
+            return Ok(());
+        }
         let sessions = &self.app.sessions;
         let subject = self.read_subject(entry)?;
         let Some((subject, session_id)) = subject.and_then(|subject| {
@@ -850,6 +896,10 @@ impl Workflows {
             .is_some_and(|session| session.status == SessionStatus::Running);
         if !is_running || sessions.activity(&session_id) == Some(ActivityState::Permission) {
             self.forget_entry(entry);
+            return Ok(());
+        }
+        // Once more for a session that the entry got just now, and before the user would hear of a stall.
+        if self.is_held_at_limit(entry, &session_id) {
             return Ok(());
         }
         if !self.is_turn_settled(&session_id, true) {

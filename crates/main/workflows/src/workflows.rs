@@ -27,6 +27,9 @@ use crate::service::changed::ChangedPushes;
 /// Asks the engine for another look, and to try one workflow's failed starts again.
 pub type Wake = Rc<dyn Fn(Option<&str>)>;
 
+/// Whether a session is stopped at its account's usage limit and goes on by itself once an account has room.
+pub type LimitWait = Rc<dyn Fn(&str) -> bool>;
+
 /// The app's workflows. The app makes one, on the thread that owns its databases.
 pub struct Workflows {
     pub(crate) this: Weak<Self>,
@@ -40,6 +43,7 @@ pub struct Workflows {
     efforts: AgentEfforts,
     pub(crate) agent: AgentState,
     wake: RefCell<Option<Wake>>,
+    limit_wait: RefCell<Option<LimitWait>>,
     pub(crate) engine: RefCell<Option<Rc<WorkflowEngine>>>,
     pub(crate) catch_up: RefCell<Option<CatchUp>>,
     is_ready: Cell<bool>,
@@ -79,6 +83,7 @@ impl Workflows {
             efforts: AgentEfforts::default(),
             agent: AgentState::default(),
             wake: RefCell::default(),
+            limit_wait: RefCell::default(),
             engine: RefCell::default(),
             catch_up: RefCell::default(),
             is_ready: Cell::new(false),
@@ -125,6 +130,19 @@ impl Workflows {
     /// `setWorkflowWake`
     pub fn set_wake(&self, wake: Option<Wake>) {
         *self.wake.borrow_mut() = wake;
+    }
+
+    /// Who knows which sessions wait at a usage limit. Until then none does.
+    pub fn set_limit_wait(&self, limit_wait: Option<LimitWait>) {
+        *self.limit_wait.borrow_mut() = limit_wait;
+    }
+
+    /// Whether the session waits at its account's usage limit. It looks idle or hung, and is neither: a pause would end what
+    /// is about to go on, and a check or a nudge would only meet the same limit.
+    #[must_use]
+    pub fn is_waiting_at_limit(&self, session_id: &str) -> bool {
+        let limit_wait = self.limit_wait.borrow().clone();
+        limit_wait.is_some_and(|is_waiting| is_waiting(session_id))
     }
 
     /// `wakeWorkflowEngine`

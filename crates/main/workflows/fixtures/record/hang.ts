@@ -6,14 +6,14 @@ import type { Turns } from './turns';
 const MINUTE = 60_000;
 const start = Date.parse(NOW);
 
-const methods: Methods = {
+export const methods: Methods = {
   start: (app: App) => hang.startWorkflowHangCheck(app.context),
   stop: () => hang.stopWorkflowHangCheck(),
   check: (app: App) => hang.checkForHungTurns(app.context),
   checkTwice: async (app: App) => { await Promise.all([hang.checkForHungTurns(app.context), hang.checkForHungTurns(app.context)]); },
 };
 
-const world = (turns: Turns = {}, changes: World = {}, more: string[] = []): World => ({
+export const hanging = (turns: Turns = {}, changes: World = {}, more: string[] = []): World => ({
   sessions: [liveSession('s', 't', { agentSessionId: 'talk', cwd: '/a' })],
   sessionAgents: { s: 'planner' },
   activity: { s: 'thinking' },
@@ -23,7 +23,8 @@ const world = (turns: Turns = {}, changes: World = {}, more: string[] = []): Wor
   },
   rows: { a: [workflow('w'), task('t', { workflow_id: 'w', swimlane_id: EXECUTING, session_id: 's' }), ...more], ...changes.rows },
 });
-const check: Call = ['check'];
+const world = hanging;
+export const check: Call = ['check'];
 const minutes = (count: number): Call => ['tick', count * MINUTE];
 const session = (changes: Parameters<typeof liveSession>[2]): World => ({ sessions: [liveSession('s', 't', { agentSessionId: 'talk', ...changes })] });
 

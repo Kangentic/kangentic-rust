@@ -109,6 +109,11 @@ impl Workflows {
     }
 
     async fn check_session(&self, session: &Session) -> Result<()> {
+        // At its limit a session can show working and write nothing for hours.
+        if self.is_waiting_at_limit(&session.id) {
+            self.hang_check.forget(&session.id);
+            return Ok(());
+        }
         let sessions = &self.app.sessions;
         let interrupted = self.hang_check.interrupted(&session.id);
         if interrupted.is_none() && !self.is_busy_turn(session) {

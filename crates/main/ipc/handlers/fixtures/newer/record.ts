@@ -4,6 +4,7 @@ import '../../../../agent/launch/fixtures/record/loading-starts';
 import { by, DAY, event, FULL, later, limited, LIMITS, recorded, REFUSALS, week } from '../record/accounts';
 import { card, edit, given, model, now, onLinux, profile, recordOf, running, TASKS } from '../record/settings';
 import '../../../../agent/launch/fixtures/record/loading-ends';
+import { isWaitingAtLimit } from '../../../../../../src/main/accounts/limit-wait';
 import type { Call } from '../../../../automations/fixtures/record/steps';
 import { BUGS, BUGS_EXECUTING } from '../../../../db/repositories/fixtures/record/second-board';
 import type { World } from '../../../task-lifecycle/fixtures/record/world';
@@ -38,8 +39,16 @@ const LATER: Array<[World, Call[]]> = [
   [limited({ usage: FULL, sessions: [running('s', 't', { accountId: 'one', projectId: 'nowhere' })] }), [failed]],
 ];
 
+const waitsNow: Call = ['waits', 's'];
+const WAITS: Array<[World, Call[]]> = [
+  [limited({ usage: FULL }), [waitsNow, failed, waitsNow, ['waits', 'other'], ['turn-ended', 's'], waitsNow]],
+  // Nobody waits any more once the accounts are stopped.
+  [limited({ usage: FULL }), [failed, ['tick', 61_000], waitsNow, ['stop'], waitsNow]],
+];
+
 export default {
   'account-limits': recorded([...LIMITS, ...LATER]),
+  'account-waits': recorded(WAITS, { waits: isWaitingAtLimit }),
   'account-refusals': recorded(REFUSALS),
   'column-edits-on-boards': onLinux(EDITS),
 };

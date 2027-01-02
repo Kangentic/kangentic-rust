@@ -267,6 +267,18 @@ impl AccountMessages {
         (!self.is_stopped.get()).then(|| self.switcher.clone())
     }
 
+    /// Whether a session waits at its usage limit, for the parts that act on an agent that does nothing. None does once the
+    /// accounts are stopped. It does not keep them.
+    #[must_use]
+    pub fn limit_wait(&self) -> Rc<dyn Fn(&str) -> bool> {
+        let app = self.background.clone();
+        Rc::new(move |session_id| {
+            app.upgrade().is_some_and(|app| {
+                !app.is_stopped.get() && app.continuation.is_waiting_at_limit(session_id)
+            })
+        })
+    }
+
     /// `stopAccounts`: the app quits. Ends the timers, and any sign-in that is open.
     pub fn stop(&self) {
         self.usage.dispose();

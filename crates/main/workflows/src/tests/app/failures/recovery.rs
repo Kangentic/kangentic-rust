@@ -66,6 +66,43 @@ fn a_history_that_cannot_be_read_is_reported_with_the_task_it_stopped_the_help_f
 }
 
 #[test]
+fn a_wait_at_the_limit_that_the_computer_slept_through_does_not_count() {
+    let world = json!({
+        "sessions": [session()], "activity": { "s": "idle" }, "turns": { "workSerials": { "s": 1 }, "waitsAtLimit": ["s"] },
+        "rows": { "a": [
+            "INSERT INTO workflows (id, title, state, created_at) VALUES ('w', 'W', 'running', 't')",
+            "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at, workflow_id, session_id)
+             VALUES ('t', 'T', 1, '00000000-0000-4000-8000-000000000003', 0, 't', 't', 'w', 's')",
+        ] },
+    });
+    with_world(world, |app| {
+        app.know_limit_waits();
+        app.workflows
+            .after_step(&target(None), &stopped(), None, None);
+        app.tick(5.0 * 60_000.0);
+        app.settle();
+        let held = app.workflows.recovery().entry("t").unwrap();
+        let (began, held_at) = (held.borrow().started_at, held.borrow().limit_held_at);
+
+        // The clock moves and no timer runs. Then the turn of the agent ends first.
+        let slept = 30.0 * 60.0 * 60_000.0;
+        app.clock.0.set(app.clock.0.get() + slept);
+        app.fake.set(&json!({ "waitsAtLimit": [] }));
+        app.workflows
+            .after_step(&target(None), &stopped(), None, None);
+
+        let goes_on = app.workflows.recovery().entry("t").unwrap();
+        assert_eq!(held_at, Some(app.clock.0.get() - slept));
+        #[expect(clippy::float_cmp, reason = "whole milliseconds")]
+        {
+            assert_eq!(goes_on.borrow().started_at, began + slept);
+        }
+        assert_eq!(goes_on.borrow().limit_held_at, None);
+        assert!(!events(app).iter().any(|event| event[0] == "desktop"));
+    });
+}
+
+#[test]
 fn an_idle_agent_whose_task_cannot_be_read_is_reported_and_a_closed_project_is_not() {
     with_world(json!({ "sessions": [session()] }), |app| {
         app.fake.set(&json!({ "closed": ["a"] }));

@@ -364,6 +364,8 @@ impl PartsOfCore {
         let pages = (&board.serves, &diagnostics.details);
         let browser_messages = BrowserMessagesSide::new(desk, shared, &browsers, pages);
         let accounts = AccountSide::new(desk, shared, &sides, (starting, live), accounts_changed);
+        let limit_wait = accounts.messages.limit_wait();
+        workflows.workflows.set_limit_wait(Some(limit_wait));
         // The core makes them once.
         let _ = shared
             .agents

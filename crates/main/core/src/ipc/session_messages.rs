@@ -399,6 +399,11 @@ impl IdleTasks for Idling {
         WorkflowHolds::is_under_recovery(&self.workflows, task_id)
     }
 
+    fn is_waiting_at_limit(&self, session_id: &str) -> bool {
+        let workflows = self.workflows.made();
+        workflows.is_some_and(|workflows| workflows.is_waiting_at_limit(session_id))
+    }
+
     fn cancel_typing(&self, task_id: &str) {
         self.typing.cancel(task_id);
     }

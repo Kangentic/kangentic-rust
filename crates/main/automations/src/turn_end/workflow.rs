@@ -56,13 +56,13 @@ pub trait TurnEndWorkflow {
     /// `runWorkflowStep`
     fn run_step(&self, step: TurnStep) -> LocalBoxFuture<'static, Result<StepOutcome, Failure>>;
 
-    /// `afterWorkflowStep`
+    /// `afterWorkflowStep`. `resumed_by` only for a session that came back.
     fn after_step(
         &self,
         target: &RecoveryTarget,
         result: &WorkflowStepResult,
         turn_started_at: Option<f64>,
-        resumed_by: SessionResumer,
+        resumed_by: Option<SessionResumer>,
     );
 
     /// `holdRowMoveForBackgroundWork`
@@ -81,6 +81,9 @@ pub trait TurnEndWorkflow {
 
     /// `resumeWorkflowRecovery`
     fn resume_recovery(&self, target: &RecoveryTarget, resumed_by: SessionResumer);
+
+    /// Whether the session waits at its account's usage limit.
+    fn is_waiting_at_limit(&self, session_id: &str) -> bool;
 
     /// `armWorkflowRecoveryOnIdle`
     fn arm_recovery_on_idle(&self, session_id: &str);

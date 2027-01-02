@@ -304,6 +304,13 @@ impl TestApp {
         self.fake.fail_if_told(what)
     }
 
+    /// From here on the sessions of `waitsAtLimit` wait at their usage limit.
+    pub(crate) fn know_limit_waits(&self) {
+        let turns = self.fake.turns.clone();
+        let limit_wait = move |session_id: &str| turns.lists("waitsAtLimit", session_id);
+        self.workflows.set_limit_wait(Some(Rc::new(limit_wait)));
+    }
+
     /// An attempt that is asked for runs at once, as in the recording.
     pub(super) fn run_attempts(&self) {
         let (workflows, fake) = (Rc::downgrade(&self.workflows), self.fake.clone());

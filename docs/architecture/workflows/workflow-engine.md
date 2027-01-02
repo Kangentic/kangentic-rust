@@ -514,6 +514,16 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
     1.15 GB of commit on Windows), so the service coming back can move it on.
   - A `waiting` verdict is noticed at once and ends the recovery. A running workflow task's plain
     idle raises neither the desktop idle notice nor the phone's `turn-complete`.
+  - An agent waiting at its account's usage limit is neither judged nor nudged (`is_held_at_limit`,
+    `is_waiting_at_limit`). A check is a paid call, and a nudge would only meet the same limit. The
+    attempt looks again a minute on and spends nothing, no stall notice goes out, and the wait
+    does not count toward the 24 hours. The hang check (below) leaves such an agent alone too, since
+    one at its limit can show working and write nothing. A resume's catch-up skips its step check the
+    same way and leaves recovery armed. See
+    [Agent accounts](../../integrations/accounts.md#at-a-usage-limit).
+  - A resume starts the 24 hours again and keeps the nudges counted. The run log cannot tell a day of
+    attempts from a day the task sat paused or waited at its limit. A task resumed a day after its
+    first attempt would otherwise be dropped with no nudge and no notice.
   - It is armed by a turn end's verdict, by a resume whose reply was already judged (a restart; the
     engine's own boot pass runs before any session resumes, so it cannot see who is idle), by a
     commit to idle with nothing armed (a turn that failed with no Stop), and by sending a nudge.

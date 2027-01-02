@@ -14,7 +14,7 @@ type Target = Partial<recovery.RecoveryTarget>;
 const targetOf = (changes: Target = {}): recovery.RecoveryTarget => ({ projectId: 'a', taskId: 't', sessionId: 's', columnId: EXECUTING, workflowId: 'w', ...changes });
 interface Options { target?: Target; startedAt?: number; resumedBy?: SessionResumer }
 
-const methods: Methods = {
+export const methods: Methods = {
   verdict: (app: App, result: Partial<WorkflowStepResult>, { target, startedAt, resumedBy }: Options = {}) =>
     recovery.afterWorkflowStep(app.context, targetOf(target), { reason: null, workSerial: 3, ...result } as WorkflowStepResult, startedAt, { resumedBy }),
   holdRow: (app: App, targetName: string | null, target?: Target) => recovery.holdRowMoveForBackgroundWork(app.context, targetOf(target), { rowId: 'row', targetName, workSerial: 3 }),
@@ -48,20 +48,20 @@ const methods: Methods = {
   },
 };
 
-const world = (turns: Turns = {}, changes: World = {}, more: string[] = []): World => ({
+export const world = (turns: Turns = {}, changes: World = {}, more: string[] = []): World => ({
   sessions: [liveSession('s', 't', { agentSessionId: 'talk' })],
   activity: { s: 'idle' },
   ...changes,
   turns: { workSerials: { s: 3 }, ...turns },
   rows: { ...changes.rows, a: [workflow('w'), task('t', { workflow_id: 'w', swimlane_id: EXECUTING, session_id: 's', agent: 'planner' }), ...more] },
 });
-const stopped: Call = ['verdict', { verdict: 'stopped', reason: 'The tests were not run.' }];
-const minutes = (count: number): Call => ['tick', count * MINUTE];
-const entry: Call = ['entry'];
-const reply = (text = 'I am done.', ts = start) => ({ s: { text, uuid: 'u', ts } });
+export const stopped: Call = ['verdict', { verdict: 'stopped', reason: 'The tests were not run.' }];
+export const minutes = (count: number): Call => ['tick', count * MINUTE];
+export const entry: Call = ['entry'];
+export const reply = (text = 'I am done.', ts = start) => ({ s: { text, uuid: 'u', ts } });
 const shell = (id: string, since: number, command: string | null = null, expiresAt?: number) => ({ id, command, since, ...(expiresAt === undefined ? {} : { expiresAt }) });
 /** The agent's next turn, which ended as this result says. */
-const turn = (serial: number, result: Record<string, unknown> = { verdict: 'stopped', reason: 'Still not run.' }, options: Options = {}): Call[] => [
+export const turn = (serial: number, result: Record<string, unknown> = { verdict: 'stopped', reason: 'Still not run.' }, options: Options = {}): Call[] => [
   ['turnEnded', 's'], ['set', { workSerials: { s: serial } }], ['verdict', { workSerial: serial, ...result }, options],
 ];
 
@@ -201,7 +201,8 @@ const AGAIN: Array<[World, Call[]]> = [
   [world(), [['verdict', { verdict: 'working' }, { resumedBy: back }], entry]],
   [world(), [['verdict', { verdict: 'done' }, { resumedBy: back }], entry]],
   [world({ replies: reply(), judge: [NOT_DONE, NO_BLOCKERS] }), [['resume', 'recovery'], entry, ['tick', 1], entry]],
-  [world(), [stopped, minutes(4), ['resume', 'user'], entry]],
+  // By a person it starts the day over since then: `newer/at-limit.ts`.
+  [world(), [stopped, minutes(4), ['resume'], entry]],
   [world(), [['resume', 'user'], entry]],
   [world(), [['verdict', { verdict: 'waiting' }], ['resume'], ['resume', 'recovery'], entry, ['idle', 's'], entry]],
   // What was tried is read again.

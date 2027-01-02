@@ -6,7 +6,6 @@ use std::rc::Rc;
 use futures_util::future::ready;
 use kangentic_db_repositories::TaskMoveRepository;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
-use kangentic_shared_types::SessionResumer;
 use kangentic_workflows::{
     HeldMove, HeldMoveKind, ReleasedMove, StepOutcome, WorkflowStepVerdict, needs_owner_question,
 };
@@ -143,7 +142,7 @@ impl TurnEndRunner {
             }
             StepOutcome::Dropped => true,
             StepOutcome::Judged(result) => {
-                self.hand_on_verdict(turn, subject, &result, SessionResumer::User);
+                self.hand_on_verdict(turn, subject, &result, None);
                 result.verdict == WorkflowStepVerdict::MoveFailed
             }
         };

@@ -588,10 +588,7 @@ fn a_verdict_is_handed_on_with_the_start_of_its_turn() {
     let results = flow.workflow().results.take();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].0.verdict, WorkflowStepVerdict::Stopped);
-    assert_eq!(
-        (results[0].1, results[0].2),
-        (Some(VISIT + 1.0), SessionResumer::User)
-    );
+    assert_eq!((results[0].1, results[0].2), (Some(VISIT + 1.0), None));
 }
 
 #[test]
@@ -883,7 +880,7 @@ fn a_workflow_is_told_of_the_task_itself_and_who_let_it_go_on() {
     let flow = Flow::new(&[], &json!({ "reply": says(&[SAID]) }));
     flow.will([judged(WorkflowStepVerdict::Stopped)]);
     flow.end(&json!({}));
-    assert_eq!(flow.aimed(), [("after_step", Some(SessionResumer::User))]);
+    assert_eq!(flow.aimed(), [("after_step", None)]);
     let asked = flow.workflow().asked.take();
     assert!(
         asked.contains(&json!(["step_applies", "project"])),
@@ -895,12 +892,22 @@ fn a_workflow_is_told_of_the_task_itself_and_who_let_it_go_on() {
         flow.will([judged(WorkflowStepVerdict::Stopped)]);
         flow.resume_by(resumed_by);
         assert_eq!(flow.aimed(), [("after_step", Some(resumed_by))]);
-        assert_eq!(flow.workflow().results.take()[0].2, resumed_by);
+        assert_eq!(flow.workflow().results.take()[0].2, Some(resumed_by));
 
         let rows = [step_run("2026-12-23T09:01:00.000Z")];
         let flow = Flow::new(&rows, &json!({ "reply": says(&[SAID]) }));
         flow.resume_by(resumed_by);
         assert_eq!(flow.aimed(), [("resume_recovery", Some(resumed_by))]);
+
+        // At its usage limit a reply that nobody judged is left to recovery too, and another session's wait is none.
+        for (waiting, next) in [("session", "resume_recovery"), ("other", "after_step")] {
+            let flow = Flow::new(&[], &json!({ "reply": says(&[SAID]) }));
+            flow.will([judged(WorkflowStepVerdict::Stopped)]);
+            flow.workflow().at_limit.replace(Some(waiting.to_owned()));
+            flow.resume_by(resumed_by);
+            assert_eq!(flow.aimed(), [(next, Some(resumed_by))], "{waiting}");
+            assert_eq!(flow.steps().len(), usize::from(waiting == "other"));
+        }
     }
 
     let held = json!({ "activity": "thinking", "background": true });
