@@ -35,9 +35,10 @@ and back to names on read, and an unknown column name fails the call rather than
 dropped.
 
 A profile covers every board of its project. In a project with several boards, a listing that covers
-more than one keys each entry `Board > Column`. A write takes the home board's columns, by that
-label or by the name alone. The columns of the other boards cannot be named in a write yet, and
-`replaceColumns` replaces their entries too.
+more than one keys each entry `Board > Column`, and a write takes that label too. It also takes a
+column's name alone when one board has it, or when `board` or the caller's own task says which board is
+meant. A name on several boards is refused otherwise, and nothing is saved. `replaceColumns` with a
+`board` replaces that board's entries and keeps the others'. Without one it replaces them all.
 
 **Three states per setting**, and the difference is load-bearing:
 
@@ -87,6 +88,7 @@ Create a Board Profile. Names must be unique in the project.
 | `name` | string | Yes | Profile name, unique in the project (e.g. `"Heavy"`, `"Frugal"`), max 100 chars |
 | `description` | string | No | What this profile is for (max 500 chars) |
 | `columns` | object | No | Per-column settings keyed by column name, e.g. `{"Planning": {"modelOverride": "opus", "effortOverride": "xhigh"}}`. Sparse: list only the columns this profile changes. |
+| `board` | string | No | Name or id of the board, when the project has several ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)). |
 | `project` | string | No | Create it on another project's board |
 
 ## kangentic_update_board_profile
@@ -100,6 +102,7 @@ Rename a profile, change its description, or retune its per-column settings.
 | `description` | string | No | New description (max 500 chars). Pass an empty string to clear it. |
 | `columns` | object | No | Per-column settings keyed by column name |
 | `replaceColumns` | boolean | No | Replace the profile's entire column set instead of merging into it. Default `false`. |
+| `board` | string | No | Name or id of the board, when the project has several ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)). |
 | `project` | string | No | Update a profile on another project's board |
 
 `columns` **merges** by default, so retuning one column does not wipe the rest - which is what makes

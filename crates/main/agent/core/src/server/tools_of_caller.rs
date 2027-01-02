@@ -299,6 +299,7 @@ impl ToolsOfCaller {
         });
         let caller = resolve_mcp_caller(session, sessions.as_deref());
         let task = caller.task_id.as_deref();
+        resolver.set_caller_task(task);
         let owner = caller_browser_owner(&request.project_id, &caller);
         let design_role = running
             .as_ref()
@@ -331,7 +332,7 @@ impl ToolsOfCaller {
         session_tools::register(tools, resolver, task);
         let changes = &self.parts.project_changes;
         project_tools::register(tools, resolver, changes, session);
-        board_tools::register(tools, resolver, &changes.boards, task, session);
+        board_tools::register(tools, resolver, &changes.boards, session);
         group_tools::register(tools, resolver, &changes.registrations, session);
         self.add_reads(tools, resolver);
         let artifacts = ArtifactTools {

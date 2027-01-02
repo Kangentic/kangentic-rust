@@ -25,7 +25,6 @@ use crate::request::toolbox::{Answer, Toolbox};
 struct BoardTools {
     resolver: Arc<RequestResolver>,
     boards: Arc<dyn BoardChanges>,
-    caller_task_id: Option<String>,
     caller_session_id: Option<String>,
 }
 
@@ -34,13 +33,11 @@ pub fn register(
     tools: &mut Toolbox,
     resolver: &Arc<RequestResolver>,
     boards: &Arc<dyn BoardChanges>,
-    caller_task_id: Option<&str>,
     caller_session_id: Option<&str>,
 ) {
     let board_tools = BoardTools {
         resolver: Arc::clone(resolver),
         boards: Arc::clone(boards),
-        caller_task_id: caller_task_id.map(str::to_owned),
         caller_session_id: caller_session_id.map(str::to_owned),
     };
     let here = board_tools.clone();
@@ -160,11 +157,9 @@ fn answer(lines: impl IntoIterator<Item = String>) -> ToolResult {
 }
 
 impl BoardTools {
-    /// The board in the project that `project_selector` named.
     async fn board_in(
         &self,
         project: &ResolvedProject,
-        project_selector: Option<&str>,
         board: Option<&str>,
         consequence: &'static str,
     ) -> Result<ProjectBoard, ToolError> {
@@ -173,11 +168,10 @@ impl BoardTools {
             let words = format!("The board's name is blank. {consequence}");
             return Err(ToolError::refused(words));
         }
-        let names_no_project = trim(project_selector.unwrap_or_default()).is_empty();
         let asked = BoardAsked {
             project_id: project.project_id.clone(),
             board: board.map(str::to_owned),
-            own_task_id: self.caller_task_id.clone().filter(|_| names_no_project),
+            own_task_id: project.own_board_task_id.clone(),
             consequence,
         };
         self.boards.find(asked).await
@@ -185,20 +179,16 @@ impl BoardTools {
 
     async fn create(&self, call: &ToolCall) -> Answer {
         let given = |name| call.arguments.text(name);
-        let (target_name, source_board) = (given("project"), given("sourceBoard"));
-        let source_project = given("sourceProject");
-        let target = self.resolver.require_project(target_name)?;
+        let (source_board, source_project) = (given("sourceBoard"), given("sourceProject"));
+        let target = self.resolver.require_project(given("project"))?;
         let source = if source_board.is_none() && source_project.is_none() {
             None
         } else {
-            let (project, selector) = match source_project {
-                Some(_) => (
-                    self.resolver.require_project(source_project)?,
-                    source_project,
-                ),
-                None => (target.clone(), target_name),
+            let project = match source_project {
+                Some(_) => self.resolver.require_project(source_project)?,
+                None => target.clone(),
             };
-            let board = self.board_in(&project, selector, source_board, "No board was created.");
+            let board = self.board_in(&project, source_board, "No board was created.");
             Some((board.await?, project))
         };
         let place = source
@@ -249,10 +239,10 @@ impl BoardTools {
             let words = "Pass name, position, or both. The board was not changed.";
             return Err(ToolError::refused(words.to_owned()));
         }
-        let selector = call.arguments.text("project");
-        let project = self.resolver.require_project(selector)?;
+        let project = call.arguments.text("project");
+        let project = self.resolver.require_project(project)?;
         let named = call.arguments.text("board");
-        let board = self.board_in(&project, selector, named, "The board was not changed.");
+        let board = self.board_in(&project, named, "The board was not changed.");
         let board = board.await?;
         let updating = self.boards.update(place_of(&project, &board), update);
         let updated = self.resolver.change_places(updating).await?;
@@ -272,10 +262,10 @@ impl BoardTools {
     }
 
     async fn delete(&self, call: &ToolCall) -> Answer {
-        let selector = call.arguments.text("project");
-        let project = self.resolver.require_project(selector)?;
+        let project = call.arguments.text("project");
+        let project = self.resolver.require_project(project)?;
         let named = call.arguments.text("board");
-        let board = self.board_in(&project, selector, named, "No board was deleted.");
+        let board = self.board_in(&project, named, "No board was deleted.");
         let board = board.await?;
         let asked = BoardToDelete {
             place: place_of(&project, &board),

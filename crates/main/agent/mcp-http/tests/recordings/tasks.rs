@@ -30,10 +30,13 @@ pub fn task_tools_of(world: &World, task_id: Option<&str>, session_id: Option<&s
     }
 }
 
-/// The answer of one call, and what it did.
-async fn called(agent: &Agent, case: &Case) -> Value {
+/// The answer of one call, and what it did. 0.74.0 did not ask whose board is meant.
+async fn called(agent: &Agent, case: &Case, is_newer: bool) -> Value {
     let (name, arguments): (String, Value) = (case.argument(0), case.argument(1));
     let (world, request): (World, Value) = (World::new(case.argument(2)), case.argument(3));
+    if is_newer {
+        world.know_caller(request["taskId"].as_str());
+    }
     let log = world.log.clone();
     agent.give(move || {
         let mut app = task_tools_of(
@@ -61,9 +64,15 @@ async fn called(agent: &Agent, case: &Case) -> Value {
 #[tokio::test]
 async fn answers_about_tasks_as_the_original_does() {
     let agent = Agent::start().await;
-    for fixture in ["task-calls", "newer/task-relocations", "newer/task-routing"] {
+    for fixture in [
+        "task-calls",
+        "newer/task-relocations",
+        "newer/task-routing",
+        "newer/creates-on-boards",
+    ] {
+        let is_newer = fixture.starts_with("newer/");
         for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
-            case.assert_returns(&called(&agent, &case).await);
+            case.assert_returns(&called(&agent, &case, is_newer).await);
         }
     }
 }
@@ -166,7 +175,9 @@ async fn moves_task(world: Value) -> (Value, Vec<Value>) {
         task_tools::register(&mut tools, &world.resolver, &app);
         tools.finish().unwrap()
     });
-    let arguments = json!({ "taskId": "4", "targetProject": "website", "column": "Merge" });
+    let arguments = json!({
+        "taskId": "4", "targetProject": "website", "column": "Merge", "board": "Bugfix",
+    });
     let result = agent
         .call("kangentic_move_task_to_project", &arguments)
         .await;
@@ -176,6 +187,12 @@ async fn moves_task(world: Value) -> (Value, Vec<Value>) {
 fn look() -> Value {
     json!({
         "describe": "4", "from": ["Kangentic", null], "to": ["Website", null], "caller": "t9",
+    })
+}
+
+fn moved(may_end_work: bool) -> Value {
+    json!({
+        "move": "4", "column": "Merge", "board": "Bugfix", "mayEndWork": may_end_work,
     })
 }
 
@@ -195,7 +212,7 @@ async fn a_started_task_moves_only_after_the_owner_said_yes_to_what_it_loses() {
     }))
     .await;
     assert_eq!(answer["content"][0]["text"], "Moved.");
-    let moved = json!({ "move": "4", "column": "Merge", "mayEndWork": true });
+    let moved = moved(true);
     assert_eq!(asked, [look(), look(), ask("one"), look(), moved]);
 }
 
@@ -204,8 +221,7 @@ async fn a_started_task_moves_only_after_the_owner_said_yes_to_what_it_loses() {
 async fn a_task_that_was_never_started_moves_without_leave_to_end_work() {
     let (answer, asked) = moves_task(json!({ "moved": { "message": "Moved." } })).await;
     assert_eq!(answer["content"][0]["text"], "Moved.");
-    let moved = json!({ "move": "4", "column": "Merge", "mayEndWork": false });
-    assert_eq!(asked, [look(), moved]);
+    assert_eq!(asked, [look(), moved(false)]);
 }
 
 /// Reading the answer takes seconds, and the agent works on meanwhile.

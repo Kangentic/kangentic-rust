@@ -12,8 +12,10 @@ use kangentic_project_boards::{
 };
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_domain::project_boards::{board_name_of, board_with_name};
-use kangentic_shared_types::{Project, ProjectBoard, Swimlane};
+use kangentic_shared_types::{Project, ProjectBoard, Swimlane, Task};
 use kangentic_workflows::WorkflowError;
+use kangentic_workflows::app::Database;
+use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::context::CommandContext;
@@ -107,7 +109,7 @@ fn boards_named(requested: Option<&Value>, context: &CommandContext) -> Result<B
         (boards, columns)
     };
     let several = boards.len() > 1;
-    if let Some(named) = named_board(&boards, requested, context)? {
+    if let Some(named) = named_board(&boards, requested, context).map_err(NotNamed::told)? {
         boards = vec![named];
     }
     let mut board_names = HashMap::new();
@@ -146,53 +148,178 @@ pub fn require_board(
     asked: &BoardAsked<'_>,
     context: &CommandContext,
 ) -> Result<Option<ProjectBoard>> {
-    let consequence = asked.consequence;
-    let (mut boards, own_board) = {
-        let Some(database) = context.app.databases.existing(asked.project_id)? else {
-            return Ok(None);
-        };
-        let boards = BoardRepository::new(&database, &*context.app.stamps).list()?;
-        let own_task = match asked.own_task_id {
-            Some(task_id) if boards.len() > 1 => context.tasks(&database).get_by_id(task_id)?,
-            _ => None,
-        };
-        let own_board = match own_task {
-            Some(task) => {
-                let columns = context.swimlanes(&database).list_all()?;
-                let mut columns = columns.into_iter();
-                let column = columns.find(|column| column.id == task.swimlane_id);
-                // One whose column is gone counts for the home board.
-                let home = || boards.iter().find(|board| board.is_home);
-                column
-                    .map(|column| column.board_id)
-                    .or_else(|| home().map(|board| board.id.clone()))
-            }
-            None => None,
-        };
-        (boards, own_board)
+    let Some(database) = context.app.databases.existing(asked.project_id)? else {
+        return Ok(None);
     };
-    let named = named_board(&boards, asked.board, context).map_err(|error| match error {
+    let told = |error: NotNamed| with_consequence(error.told(), asked.consequence);
+    Ok(Some(one_board(database, asked, context, told)?.board))
+}
+
+/// The board of a write, and what its answer says of it.
+pub(crate) struct OnBoard {
+    pub(crate) board: ProjectBoard,
+    /// Whether the project has more than one.
+    several: bool,
+}
+
+impl OnBoard {
+    /// The board's name, when the project has several.
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.several.then(|| board_name_of(&self.board))
+    }
+
+    /// What an answer adds after the name of a column.
+    pub(crate) fn note(&self) -> String {
+        let name = self.name();
+        name.map_or_else(String::new, |name| format!(" on the \"{name}\" board"))
+    }
+}
+
+/// The one board of the command's own project that it changes. It takes the database for itself, as [`boards_to_read`].
+pub(crate) fn board_to_change(
+    board: Option<&Value>,
+    context: &CommandContext,
+    consequence: &str,
+) -> Result<OnBoard> {
+    let told = |error: NotNamed| with_consequence(error.told(), consequence);
+    own_board(board, context, consequence, told)
+}
+
+/// The same for a task that goes to another board. A board that only other projects have takes another tool.
+pub(crate) fn board_to_move_to(board: &Value, context: &CommandContext) -> Result<OnBoard> {
+    const CONSEQUENCE: &str = "The task did not move.";
+    own_board(Some(board), context, CONSEQUENCE, |error| match error {
+        NotNamed::Elsewhere(_, boards) => CommandError::declined(format!(
+            "{CONSEQUENCE} {}",
+            board_of_another_project(&boards)
+        )),
+        other => with_consequence(other.told(), CONSEQUENCE),
+    })
+}
+
+fn own_board(
+    board: Option<&Value>,
+    context: &CommandContext,
+    consequence: &str,
+    told: impl FnOnce(NotNamed) -> CommandError,
+) -> Result<OnBoard> {
+    let asked = BoardAsked {
+        project_id: &context.project_id,
+        board,
+        own_task_id: context.caller.own_board_task_id.as_deref(),
+        consequence,
+    };
+    one_board(context.database()?, &asked, context, told)
+}
+
+/// What to call instead, for a move to a board that only other projects have.
+fn board_of_another_project(boards: &[BoardElsewhere]) -> String {
+    let is_name_enough = matches!(boards, [only] if !only.is_project_name_shared);
+    let calls: Vec<String> = boards
+        .iter()
+        .map(|board| {
+            let (name, id, on) = (&board.project_name, &board.project_id, &board.board_name);
+            if is_name_enough {
+                format!("targetProject: \"{name}\" and board: \"{on}\"")
+            } else {
+                format!("targetProject: \"{id}\" and board: \"{on}\" ({name})")
+            }
+        })
+        .collect();
+    format!(
+        "This project has no board of that name. To move it to another project, use kangentic_move_task_to_project with {}.",
+        calls.join(", or ")
+    )
+}
+
+/// The board an existing task is on, and the home board for a task whose column is gone.
+pub(crate) fn board_id_of_task(
+    task: &Task,
+    context: &CommandContext,
+    database: &Connection,
+) -> Result<String> {
+    let column = context.swimlanes(database).get_by_id(&task.swimlane_id)?;
+    Ok(match column {
+        Some(column) => column.board_id,
+        None => {
+            BoardRepository::new(database, &*context.app.stamps)
+                .home()?
+                .id
+        }
+    })
+}
+
+fn with_consequence(error: CommandError, consequence: &str) -> CommandError {
+    match error {
         CommandError::Declined(refusal) => {
             CommandError::declined(format!("{refusal} {consequence}"))
         }
         other => other,
-    })?;
-    if named.is_some() {
-        return Ok(named);
     }
-    if boards.len() == 1 || context.caller.is_phone {
-        return Ok(Some(boards.swap_remove(0)));
+}
+
+fn one_board(
+    database: Database,
+    asked: &BoardAsked<'_>,
+    context: &CommandContext,
+    told: impl FnOnce(NotNamed) -> CommandError,
+) -> Result<OnBoard> {
+    let mut boards = BoardRepository::new(&database, &*context.app.stamps).list()?;
+    let several = boards.len() > 1;
+    let own_task = match asked.own_task_id {
+        Some(task_id) if several => context.tasks(&database).get_by_id(task_id)?,
+        _ => None,
+    };
+    let own_board = match &own_task {
+        Some(task) => Some(board_id_of_task(task, context, &database)?),
+        None => None,
+    };
+    drop(database);
+    if let Some(board) = named_board(&boards, asked.board, context).map_err(told)? {
+        return Ok(OnBoard { board, several });
     }
-    let own = boards
-        .iter()
-        .find(|board| Some(&board.id) == own_board.as_ref());
-    if let Some(own) = own {
-        return Ok(Some(own.clone()));
+    let meant = if several && !context.caller.is_phone {
+        let mut boards = boards.iter();
+        boards.position(|board| Some(&board.id) == own_board.as_ref())
+    } else {
+        Some(0)
+    };
+    match meant {
+        Some(place) => Ok(OnBoard {
+            board: boards.swap_remove(place),
+            several,
+        }),
+        None => decline(format!(
+            "This project has several boards: {}. Pass `board` with the one the user means, or ask them which. {}",
+            quoted_names(&boards),
+            asked.consequence
+        )),
     }
-    decline(format!(
-        "This project has several boards: {}. Pass `board` with the one the user means, or ask them which. {consequence}",
-        quoted_names(&boards)
-    ))
+}
+
+/// Why a board was not found.
+enum NotNamed {
+    /// Only other projects have one of this name.
+    Elsewhere(String, Vec<BoardElsewhere>),
+    Other(CommandError),
+}
+
+impl NotNamed {
+    fn told(self) -> CommandError {
+        match self {
+            Self::Elsewhere(name, boards) => CommandError::declined(format!(
+                "This project has no board named \"{name}\". {}",
+                boards_elsewhere_hint(&boards)
+            )),
+            Self::Other(error) => error,
+        }
+    }
+}
+
+impl From<CommandError> for NotNamed {
+    fn from(error: CommandError) -> Self {
+        Self::Other(error)
+    }
 }
 
 fn quoted_names(boards: &[ProjectBoard]) -> String {
@@ -208,13 +335,14 @@ fn named_board(
     boards: &[ProjectBoard],
     requested: Option<&Value>,
     context: &CommandContext,
-) -> Result<Option<ProjectBoard>> {
+) -> std::result::Result<Option<ProjectBoard>, NotNamed> {
+    let refused = |refusal: String| Err(CommandError::declined(refusal).into());
     let Some(requested) = requested else {
         return Ok(None);
     };
     // A phone passes arguments that no schema has checked.
     let Some(name) = requested.as_str().map(trim) else {
-        return decline("board must be the name or id of a board.");
+        return refused("board must be the name or id of a board.".to_owned());
     };
     if name.is_empty() {
         return Ok(None);
@@ -225,17 +353,14 @@ fn named_board(
     }
     let elsewhere = boards_elsewhere(name, context)?;
     if !elsewhere.is_empty() {
-        return decline(format!(
-            "This project has no board named \"{name}\". {}",
-            boards_elsewhere_hint(&elsewhere)
-        ));
+        return Err(NotNamed::Elsewhere(name.to_owned(), elsewhere));
     }
     if boards.len() == 1 {
-        return decline(format!(
+        return refused(format!(
             "No board named \"{name}\". This project has one board, so leave `board` out."
         ));
     }
-    decline(format!(
+    refused(format!(
         "No board named \"{name}\". This project's boards: {}.",
         quoted_names(boards)
     ))

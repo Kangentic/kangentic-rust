@@ -7,8 +7,8 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::{App, CommandReports, DeliveredPicture, PictureFolder};
 use kangentic_agent_commands::{
-    BoardAsked as AskedOfCommands, Caller, CapturedKit, CommandContext, CommandError, PictureType,
-    ProjectInMove, describe_project_move, move_task_to_project, require_board, run,
+    AskedMove, BoardAsked as AskedOfCommands, Caller, CapturedKit, CommandContext, CommandError,
+    PictureType, ProjectInMove, describe_project_move, move_task_to_project, require_board, run,
 };
 use kangentic_agent_launch::running_work::ApprovalDeed;
 use kangentic_agent_mcp_http::error::ToolError;
@@ -120,8 +120,7 @@ impl ToolCommands for AppCommands {
                 context: &target,
                 shown: &asker.target,
             };
-            let column = asked.column.as_deref();
-            let described = describe_project_move(&asked.task, column, source, target).await;
+            let described = describe_project_move(asked_move(&asked), source, target).await;
             described.map_err(|error| tool_error(&error))
         })
     }
@@ -137,8 +136,7 @@ impl ToolCommands for AppCommands {
         let target = self.context(target, Caller::default());
         Box::pin(async move {
             answered(move_task_to_project(
-                &asked.task,
-                asked.column.as_deref(),
+                asked_move(&asked),
                 may_end_work,
                 &source,
                 &target,
@@ -163,6 +161,14 @@ impl ToolCommands for AppCommands {
             let found = require_board(&asked, &context).map_err(|error| tool_error(&error))?;
             found.ok_or_else(|| ToolError::new("The project's database was not read."))
         })
+    }
+}
+
+fn asked_move(asked: &ProjectMove) -> AskedMove<'_> {
+    AskedMove {
+        task_id: &asked.task,
+        column: asked.column.as_deref(),
+        board: asked.board.as_deref(),
     }
 }
 

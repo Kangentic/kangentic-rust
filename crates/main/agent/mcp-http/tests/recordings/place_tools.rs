@@ -145,6 +145,7 @@ struct Place {
 impl Place {
     async fn new(setup: Value, who: Who) -> Self {
         let world = World::new(setup);
+        world.know_caller(who.task_id.as_deref());
         let app = world.app.clone();
         let agent = Agent::start().await;
         agent.give(move || {

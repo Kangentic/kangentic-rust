@@ -28,22 +28,14 @@ const sessions: Extend = (world, note) => {
   return { hasLiveOrStartingSession: (taskId: string) => world.live?.includes(taskId) === true };
 };
 
-/** A project with several boards comes with a change of its own. Until the port has it, the key of a question does not name the board. */
-const withoutBoard = (key: string): string => {
-  const lines = key.split('\n');
-  if (lines.length < 4) throw new Error(`no board in ${key}`);
-  return lines.filter((_, index) => index !== 2).join('\n');
-};
 commandHandlers.describe_project_move = async (params, context) => {
   const { world, note } = noted;
   const named = (projectName: string, folder: unknown) => ({ projectName, ...(folder ? { folderIfNameShared: String(folder) } : {}) });
-  const described = await describeProjectMove(
+  return await describeProjectMove(
     params as unknown as Parameters<typeof describeProjectMove>[0],
     { context, ...named('Shop', params.sourceFolder) }, { context: contextOf(world, note, [sessions], 'b'), ...named('Mobile', params.targetFolder) },
     world.caller?.callerTaskId ?? null,
-  );
-  const answer = 'deed' in described && described.deed ? { deed: { ...described.deed, key: withoutBoard(described.deed.key) } } : described;
-  return answer as never;
+  ) as never;
 };
 
 const DRAWN = JSON.stringify([{ id: 'a1b2c3d4e5f6', name: 'X', kind: 'canvas', latestVersion: 1, originalKind: null, originalUrl: null, published: null, createdAt: 't', updatedAt: 't' }]);
@@ -125,6 +117,93 @@ const reads = (...boards: unknown[]): Step[] => boards.flatMap((named) => {
 const naming: Step[] = ['', ' ', ' bugfix ', 'inv', 'invoices', 'Nowhere', 7, null].map((named) => ['list_tasks', { board: named }]);
 const ONE_BOARD: World = { rows: { b: INVOICES, a: [LOOSE, task('h1', 1, { title: 'Login page' }), task('h2', 2, { title: 'Login form', swimlane_id: PLANNING }), task('h3', 3, { title: 'Login shipped', swimlane_id: DONE, archived_at: '2026-01-02' }), task('g2', 4, { title: 'Login gone', swimlane_id: 'gone', archived_at: '2026-01-01' })] } };
 
+// The commands that write, in a project with several boards.
+const agentOf = (taskId: string | null, more: Values = {}): World => ({ caller: { callerKind: 'agent', callerTaskId: taskId, ...more } });
+const onBoardOf = (taskId: string): World => ({ caller: { ownBoardTaskId: taskId } });
+const PHONE: World = { caller: { via: 'phone' } };
+const NOBODY: World = { caller: {} };
+const writes = (command: string, ...calls: Array<[Values, World?]>): Step[] => calls.map(([params, changes]) => [command, params, changes]);
+const RUNS = work(true, { readable: true, branch: 'task/a', baseBranch: 'main', commitsNotOnBase: 1, uncommittedFiles: 0 });
+const unknownBoards: unknown[] = ['Nowhere', 'invoices', 7, ' '];
+
+const makeTasks: Step[] = writes('create_task',
+  [{ title: 'None named' }], [{ title: 'None named', description: 'x'.repeat(100_001) }], [{ title: 'Later', column: 'Backlog' }],
+  [{ title: 'To Do there', board: 'bugfix' }], [{ title: 'By id', board: 'bug', column: 'triage' }], [{ title: 'First', board: 'Default', column: 'Planning' }],
+  [{ title: 'Elsewhere', board: 'Default', column: 'Triage' }], [{ title: 'Two have it', board: 'Bugfix', column: 'Executing' }], [{ title: 'Done', board: 'Bugfix', column: 'Done' }], [{ title: 'Old', board: 'Default', column: 'Old' }],
+  ...unknownBoards.map((named): [Values] => [{ title: 'Unknown', board: named }]),
+  [{ title: 'Own', column: 'Triage' }, onBoardOf('b1')], [{ title: 'Own, in Done' }, onBoardOf('h3')], [{ title: 'Column is gone' }, onBoardOf('g1')], [{ title: 'Task is gone' }, onBoardOf('nope')], [{ title: 'Named all the same', board: 'Default' }, onBoardOf('b1')],
+  [{ title: 'Phone' }, PHONE], [{ title: 'Phone, named', board: 'Bugfix' }, PHONE],
+);
+const moveTasks: Step[] = writes('move_task',
+  // By a name that two boards have, which means the board of the task.
+  [{ taskId: 'b2', column: 'Planning' }], [{ taskId: 'h1', column: 'Planning' }], [{ taskId: 'b1', column: 'next' }], [{ taskId: 'h2', column: 'next' }], [{ taskId: 'b2', column: 'next' }], [{ taskId: 'h1', column: 'Triage' }], [{ taskId: 'g1', column: 'Planning' }], [{ taskId: 'g1', column: 'next' }],
+  // To the other board, by a column and by the one that stands for the task's own.
+  [{ taskId: 'h2', board: 'Bugfix' }], [{ taskId: 'h2', board: 'bug', column: 'Triage', position: 0, message: 'Look' }], [{ taskId: 'h1', board: 'Bugfix' }], [{ taskId: 'h3', board: 'Bugfix' }], [{ taskId: 'b2', board: 'Default' }], [{ taskId: 'g1', board: 'Bugfix' }],
+  [{ taskId: 'h2', board: 'Bugfix', column: 'next' }], [{ taskId: 'h2', board: 'Bugfix', column: 'Executing' }], [{ taskId: 'h2', board: 'Bugfix', column: 'Done' }], [{ taskId: 'b1', board: 'Default', column: 'Code Review' }],
+  // Its own board, which changes nothing.
+  [{ taskId: 'b2', board: 'Bugfix' }], [{ taskId: 'b2', board: 'Bugfix', column: 'Triage' }], [{ taskId: 'b2', board: 'Bugfix', column: 'Planning' }], [{ taskId: 'b2', board: '', column: 'Planning' }], [{ taskId: 'b2', board: '' }], [{ taskId: 'b2' }],
+  ...unknownBoards.map((named): [Values] => [{ taskId: 'h1', board: named, column: 'Planning' }]), [{ taskId: 'h1', board: 'Invoices' }], [{ taskId: 'h1', board: ' ', column: 'Triage' }, onBoardOf('b1')],
+  // Another board's To Do resets nothing for a task that is in one. From a column of work it does.
+  [{ taskId: 'h1', board: 'Bugfix' }, { ...agentOf('x'), work: { h1: RUNS, h2: RUNS, b1: RUNS } }], [{ taskId: 'h2', board: 'Bugfix', column: 'To Do' }], [{ taskId: 'h2', board: 'Bugfix', column: 'Done' }], [{ taskId: 'h2', board: 'Bugfix' }], [{ taskId: 'b1', column: 'To Do' }],
+);
+const INBOX: World = { ...TWO_BOARDS, rows: { ...TWO_BOARDS.rows, a: [...TWO_BOARDS.rows?.a ?? [], `UPDATE swimlanes SET name = 'Inbox' WHERE id = '${TO_DO}'`, "UPDATE swimlanes SET name = 'Shipped' WHERE id = 'bug-d'"] } };
+const turn = Date.parse('2026-12-24T09:00:00.000Z');
+/** The task came from the first board while its agent worked, so "next" there is another column by now. */
+const CAME_OVER: World = {
+  rows: { a: [LOOSE, ...BUGFIX, task('w1', 1, { swimlane_id: 'bug-p' }), row('task_moves', { id: 'm1', task_id: 'w1', to_swimlane_id: EXECUTING, origin: 'user', at: '2026-12-24T08:00:00.000Z' }), row('task_moves', { id: 'm2', task_id: 'w1', to_swimlane_id: 'bug-p', origin: 'user', at: '2026-12-24T09:05:00.000Z' })] },
+  turns: { s1: turn }, ...agentOf('w1', { callerSessionId: 's1' }),
+};
+const TWICE: World = { rows: { a: [LOOSE, task('h1', 1)], b: [...INVOICES, board('inv2', 'INVOICES', 2)] } };
+
+const orderTasks: Step[] = writes('reorder_tasks',
+  [{ column: 'Planning', taskIds: ['b1'] }], [{ column: 'Planning', taskIds: ['h2'] }], [{ column: 'Triage', taskIds: ['h1'] }], [{ column: 'Triage', taskIds: ['nope'] }], [{ column: 'Planning', taskIds: ['b1', 'h2'] }],
+  [{ column: 'Planning', taskIds: ['b1'], board: 'Default' }], [{ column: 'Planning', taskIds: ['b1'], board: 'Bugfix' }], [{ column: 'Planning', taskIds: ['g1'] }], ...unknownBoards.map((named): [Values] => [{ column: 'Planning', taskIds: ['b1'], board: named }]),
+);
+const changeColumns: Step[] = [
+  ...writes('update_column',
+    [{ column: 'Triage', color: '#ffffff' }], [{ column: 'Triage', color: '#ffffff', board: 'Bugfix' }], [{ column: 'Planning', color: '#ffffff' }, onBoardOf('b1')], [{ column: 'Planning', color: '#eeeeee', board: 'Default' }], [{ column: 'Triage', color: '#ffffff', board: 'Default' }],
+    [{ column: 'Planning', board: 'Bugfix', planExitTargetColumn: 'Executing' }], [{ column: 'Planning', board: 'Bugfix', planExitTargetColumn: 'Triage' }], [{ column: 'Planning', color: '#dddddd' }, PHONE], ...unknownBoards.map((named): [Values, World] => [{ column: 'Planning', color: '#cccccc', board: named }, NOBODY]),
+  ),
+  ...writes('create_column',
+    [{ name: 'Executing' }], [{ name: 'Executing', board: 'Bugfix' }], [{ name: 'TRIAGE', board: 'Bugfix' }], [{ name: 'Triage', board: 'Default', position: 1 }], [{ name: 'First', board: 'Bugfix', position: 1, planExitTargetColumn: 'Merge' }], [{ name: 'First', board: 'Bugfix', position: 1, planExitTargetColumn: 'Triage', autoCommand: 'Go' }], [{ name: 'Nowhere', board: 'Nowhere' }], [{ name: 'Own' }, onBoardOf('b1')], [{ board: 'Nowhere' }, NOBODY],
+  ),
+  ...writes('delete_column',
+    [{ column: 'Executing' }], [{ column: 'Executing', board: 'Bugfix' }], [{ column: 'Planning', board: 'Bugfix' }], [{ column: 'Done', board: 'Bugfix' }], [{ column: 'Testing', board: 'Bugfix' }], [{ column: 'Testing', board: 'Default' }], [{ column: 'Nowhere', board: 'Nowhere' }],
+  ),
+];
+const ROW = { id: 'r9', name: 'Say', type: 'send_message', trigger: 'enter', config: { message: 'Hi' } };
+const setRows: Step[] = [
+  ...writes('set_automations', [{ column: 'Planning', automations: [ROW] }], [{ column: 'Planning', automations: [ROW], board: 'Bugfix' }], [{ column: 'Planning', automations: [] }, onBoardOf('h1')], [{ column: 'Executing', automations: [], board: 'Bugfix' }], [{ column: 'Planning', automations: [], board: 'Nowhere' }], [{ column: 'Planning' }, NOBODY]),
+];
+const RAN = { ok: true, runId: 'run-9', automationName: 'Row r2', columnName: 'Planning', status: 'succeeded', detail: null };
+const runRows: Step[] = writes('run_automation',
+  [{ column: 'Planning', automation: 'Row r2', task: '#5' }, { run: RAN } as unknown as World], [{ column: 'Planning', automation: 'Row r2', task: 'h2' }], [{ column: 'Planning', automation: 'Row r2', task: 'h2', board: 'Bugfix' }], [{ column: 'Planning', automation: 'Row r2', task: 'nope' }], [{ column: 'Planning', automation: 'Row r2' }], [{ column: 'Planning', automation: 'Row r2' }, onBoardOf('b1')], [{ column: 'Triage', automation: 'Row r2', task: 'h2' }], [{ column: 'Planning', automation: 'Row r2', task: 'b1', board: 'Nowhere' }],
+  // The row of the second board ends in its own Done, which an agent may not do to a task with work.
+  [{ column: 'Planning', automation: 'Row r4', task: 'b1' }, { ...agentOf('x'), work: { b1: RUNS } }], [{ column: 'Planning', automation: 'Row r2', task: 'b1' }],
+);
+const BIG = { modelOverride: 'big' };
+const setProfiles: Step[] = [
+  ...writes('create_board_profile',
+    [{ name: 'One', columns: { Planning: BIG } }], [{ name: 'One', columns: { Triage: BIG, 'bugfix > planning': BIG, 'Default > Planning': { effortOverride: 'high' } } }], [{ name: 'Two', columns: { Planning: BIG }, board: 'Bugfix' }], [{ name: 'Three', columns: { Executing: BIG }, board: 'Bugfix' }], [{ name: 'Three', columns: { 'Bugfix > Planning': BIG }, board: 'Bugfix' }], [{ name: 'Three', board: 'Nowhere' }], [{ name: 'Three', columns: { Nowhere: BIG } }],
+    [{ name: 'Four', columns: { planning: BIG } }, onBoardOf('b1')], [{ name: 'Five', columns: { planning: BIG } }, PHONE],
+  ),
+  ...writes('update_board_profile',
+    [{ profile: 'Heavy', columns: { Planning: { modelOverride: 'large' } } }, NOBODY], [{ profile: 'Heavy', columns: { Planning: { modelOverride: 'large' } }, board: 'Default' }], [{ profile: 'Heavy', columns: { Triage: BIG }, board: 'Bugfix', replaceColumns: true }], [{ profile: 'Heavy', columns: {}, board: 'Nowhere' }], [{ profile: 'Heavy', name: 'Heavier', board: 'Nowhere' }], [{ profile: 'Heavier', columns: { Executing: BIG }, replaceColumns: true }],
+  ),
+];
+/** Two boards have a column that the caller's own has not. */
+const THREE_BOARDS: World = { rows: { a: [...BUGFIX, board('ideas', 'Ideas', 2), column('ideas-t', 'ideas', 'To Do', 0, { role: 'todo' }), column('ideas-a', 'ideas', 'Triage', 1), task('h1', 1)] }, ...onBoardOf('h1') };
+const promote = (...calls: Array<[Values, World?]>): Step[] => writes('promote_backlog', ...calls.map(([params, changes]): [Values, World?] => [{ itemIds: ['i1'], ...params }, changes]));
+const ONE_NAMED: Step[] = [
+  ['create_task', { title: 'One', board: 'Default' }], ['create_task', { title: 'None', board: 'Second' }], ['move_task', { taskId: 'h2', column: 'Executing', board: 'default' }], ['move_task', { taskId: 'h2', board: 'default' }], ['move_task', { taskId: 'h2', board: 'Second' }], ['promote_backlog', { itemIds: ['i1'], board: 'Second' }],
+];
+const STAYS = task('t1', 1, { title: 'Go there', swimlane_id: EXECUTING });
+const SEVERAL_THERE: World = { rows: { b: [...INVOICES, column('inv-w', 'inv', 'Work', 1)], a: [LOOSE, STAYS, session('s1', 't1'), task('t2', 2), task('t3', 3)] }, live: ['t1'], work: { t1: RUNS } };
+const intoBoards: Step[] = [
+  ...[{}, { board: 'Invoices' }, { board: 'inv', column: 'Work' }, { board: 'Default', column: 'Work' }, { board: 'Nowhere' }, { board: 'Bugfix' }].map((params): Step => describe({ taskId: 't1', ...params })), describe({ taskId: 't1', board: 'Invoices', targetFolder: '/b' }), describe({ taskId: 't2' }), describe({ taskId: 't2', board: 'Invoices' }),
+  relocate({ taskId: 't2' }), relocate({ taskId: 't2', board: 'Invoices' }), relocate({ taskId: 't3', board: 'default', column: 'Work' }), relocate({ taskId: 't3', board: 'default' }), agreed({ taskId: 't1', board: 'inv', column: 'work' }),
+];
+
 export default {
   ...designGuide,
   ...pictures,
@@ -143,4 +222,16 @@ export default {
     [TWO_BOARDS, [['update_board_profile', { profile: 'Heavy', columns: { 'Default > Planning': { modelOverride: 'large' } } }], ['update_board_profile', { profile: 'Heavy', columns: { ' default > executing ': { effortOverride: 'high' } } }], ['list_board_profiles']]],
     [ONE_BOARD, [...reads(undefined), ...naming, ['list_tasks', { board: 'default' }], ['find_task', { title: 'login' }], ['get_current_task', { taskId: 'h2' }]]],
   ], otherProjects),
+  'boards-tasks': scenarios([
+    [TWO_BOARDS, makeTasks], [TWO_BOARDS, moveTasks], [INBOX, writes('move_task', [{ taskId: 'h1', board: 'Bugfix' }], [{ taskId: 'b4', board: 'Default' }], [{ taskId: 'h3', board: 'Bugfix' }])],
+    [CAME_OVER, writes('move_task', [{ taskId: 'w1', column: 'next' }], [{ taskId: 'w1', column: 'next' }, agentOf('w1', { callerSessionId: 's2' })])],
+    [TWICE, writes('move_task', [{ taskId: 'h1', board: 'Invoices' }])], [TWO_BOARDS, orderTasks], [ONE_BOARD, ONE_NAMED],
+    [TWO_BOARDS, promote([{}], [{ board: 'Bugfix', column: 'Executing' }], [{ board: 'Bugfix', column: 'Done' }], [{ board: 'Nowhere' }], [{ board: 'Bugfix', column: 'Triage' }])], [TWO_BOARDS, promote([{}, onBoardOf('b1')])], [TWO_BOARDS, promote([{ column: 'Planning' }, PHONE])],
+  ], otherProjects),
+  'boards-columns': scenarios([
+    [TWO_BOARDS, changeColumns], [TWO_BOARDS, setRows],
+    [{ ...TWO_BOARDS, rows: { ...TWO_BOARDS.rows, a: [...TWO_BOARDS.rows?.a ?? [], automation('r4', 'bug-p', { position: 2, config_json: '{"targetColumn":"Done"}' })] } }, runRows],
+    [TWO_BOARDS, setProfiles], [THREE_BOARDS, writes('create_board_profile', [{ name: 'One', columns: { Triage: BIG } }], [{ name: 'One', columns: { Triage: BIG } }, onBoardOf('nope')])],
+  ], otherProjects),
+  'boards-to-project': scenarios([[SEVERAL_THERE, intoBoards]], sessions),
 };

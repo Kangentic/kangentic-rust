@@ -8,7 +8,8 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
-use crate::columns::column_resolver::{ColumnChoice, resolve_column};
+use crate::board_resolver::board_to_change;
+use crate::columns::column_resolver::ColumnChoice;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{count, cut, rewritten, to_text};
@@ -304,10 +305,13 @@ pub(crate) fn promote_backlog(
         refuse_done: Some("a backlog item cannot be promoted straight there"),
         ..ColumnChoice::default()
     };
-    let database = context.database()?;
-    let column =
-        resolve_column(&context.swimlanes(&database), params.text("column"), choice)?.swimlane;
-    drop(database);
+    let on_board = board_to_change(params.value("board"), context, "Nothing left the backlog.")?;
+    let column = {
+        let database = context.database()?;
+        let board_id = &on_board.board.id;
+        let found = context.column(&database, board_id, params.text("column"), choice)?;
+        found.swimlane
+    };
     let mut promoted: Vec<Task> = Vec::new();
     let mut not_found: Vec<Value> = Vec::new();
     for id in ids {
@@ -343,9 +347,10 @@ pub(crate) fn promote_backlog(
         .map(|task| format!("- \"{}\" (task id: {})", task.title, task.id));
     let lines: Vec<String> = lines.collect();
     let mut message = format!(
-        "Moved {} item(s) to {}:\n{}",
+        "Moved {} item(s) to {}{}:\n{}",
         promoted.len(),
         column.name,
+        on_board.note(),
         lines.join("\n")
     );
     if !not_found.is_empty() {

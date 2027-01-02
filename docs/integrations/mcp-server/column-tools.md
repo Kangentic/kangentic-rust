@@ -128,6 +128,7 @@ The role columns (To Do, Done) are editable here like any other: rename, describ
 | `sessionSpawnStrategy` | string | No | `create_or_resume` or `always_spawn_new`. What the column does with that session on entry. Not nullable; pass `"create_or_resume"` to go back to the default. |
 | `planExitTargetColumn` | string \| null | No | Column to auto-move the task to when an agent in plan mode exits planning. `null` disables. |
 | `planApproval` | string | No | `automatic` or `manual`. Who approves a plan when the agent in this column finishes planning; only matters while `permissionMode` is `plan`. `manual` waits for the user in the agent's terminal; `automatic` has Kangentic approve it, so the task moves on to `planExitTargetColumn` by itself. A question the agent asks the user still waits. A workflow task can override it for itself (`planApproval` on the task), and a task with its automations disabled always waits for the user. Not nullable; pass `"manual"` to go back to the default. |
+| `board` | string | No | Name or id of the board, when the project has several ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)). |
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 At least one updatable field is required.
@@ -165,7 +166,7 @@ ends with "The change is on the board but was not saved to kangentic.json:" and 
 
 ## kangentic_create_column
 
-Add a new swimlane (column) to the home board. Column names must be unique (case-insensitive) across
+Add a new swimlane (column) to a board. Column names must be unique (case-insensitive) across
 every lane of that board, including the archived Done lane.
 
 | Parameter | Type | Required | Description |
@@ -192,6 +193,7 @@ every lane of that board, including the archived Done lane.
 | `planExitTargetColumn` | string | No | Column to auto-move the task to when an agent in plan mode exits planning |
 | `planApproval` | string | No | `automatic` or `manual` (default). Who approves a plan when the agent in this column finishes planning; only matters while `permissionMode` is `plan`. See [kangentic_update_column](#kangentic_update_column). |
 | `position` | number | No | Zero-based ordinal slot among the board's columns (not a raw stored `position`); later columns shift right. Clamped between the role columns: a value below the lowest legal slot lands immediately after To Do (so `position: 0` does not come first), and a value at or past Done lands immediately before Done, never after it. Omit for the default placement just before Done. |
+| `board` | string | No | Name or id of the board, when the project has several ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)). |
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 Roles are structural and cannot be set: every board already has its To Do and Done columns.
@@ -233,6 +235,7 @@ database on project open, so a delete that left the file alone would be undone o
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `column` | string | Yes | Column name to delete (case-insensitive) |
+| `board` | string | No | Name or id of the board, when the project has several ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)). |
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 This cannot be undone.

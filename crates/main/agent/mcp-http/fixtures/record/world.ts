@@ -44,6 +44,8 @@ export interface World {
   /** What is found before a task goes to another project, one answer for each look, and what the move answers. Only the port's app reads these, because the original's own code runs here. */
   described?: ({ error: string } | { throws: string } | { deed: string } | null)[];
   moved?: Partial<CommandResponse>;
+  /** Why no board is found. Only the port's app reads it, as above. */
+  boardRefusal?: string;
   /** `artifact_picture` saves a picture of these bytes. */
   savesPicture?: string;
 }
@@ -98,6 +100,11 @@ export function projectRow(project: Partial<Project>): Project {
 }
 
 /** The parts a tool adds to a context for one call. */
+/** The server tells the resolver whose agent calls. 0.74.0 does not. */
+export function knowCaller(resolver: unknown, taskId: string | null | undefined): void {
+  (resolver as { setCallerTask?(taskId: string | null): void }).setCallerTask?.(taskId ?? null);
+}
+
 function factsOf(context: CommandContext): Record<string, unknown> {
   const { callerKind, callerTaskId, callerSessionId, designRole, capturedOriginal, capturedKit, savePicture } = context;
   const { ownBoardTaskId } = context as { ownBoardTaskId?: string | null };

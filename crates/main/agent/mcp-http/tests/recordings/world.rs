@@ -12,6 +12,7 @@ use kangentic_agent_common::platform::Platform;
 use kangentic_agent_launch::running_work::{
     ApprovalDeed, DeedVerb, NamedInQuestion, OwnerApproval, ProjectInQuestion,
 };
+use kangentic_agent_mcp_http::request::board_changes::BoardAsked;
 use kangentic_agent_mcp_http::request::context::{
     Answering, Picture, ProjectMove, ProjectMoveAsker,
 };
@@ -23,14 +24,17 @@ use kangentic_agent_mcp_http::{
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_database::{SystemStamps, project_in_memory};
-use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{
+    BoardRepository, RepositoryError, SwimlaneRepository, TaskRepository,
+};
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_project_boards::{NamedBoard, named_boards};
 use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_retrieval_index::types::Embedder;
+use kangentic_shared_domain::project_boards::board_with_name;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfig, Number, OrUnknown, Project, ProjectGroup, Swimlane,
-    SwimlaneRole, Task,
+    AgentDetectionInfo, AppConfig, Number, OrUnknown, Project, ProjectBoard, ProjectGroup,
+    Swimlane, SwimlaneRole, Task,
 };
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
@@ -448,10 +452,43 @@ impl CommandContext for FakeContext {
         self.app.with_project_database(&self.project.id, work)
     }
 
-    fn column(&self, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
+    fn board(&self, asked: BoardAsked) -> BoxFuture<'static, Result<ProjectBoard, ToolError>> {
+        assert_eq!(asked.project_id, self.project.id);
+        self.app.move_log.push(json!({
+            "board": asked.board, "ownTask": asked.own_task_id, "consequence": asked.consequence,
+        }));
+        let refusal = self.app.world["boardRefusal"].as_str().map(str::to_owned);
+        let wanted = asked.board.unwrap_or_default();
+        let mut found = Ok(None);
+        let read = self.with_database(&mut |connection| {
+            let boards = BoardRepository::new(connection, &SystemStamps);
+            found = boards.list().map(|boards| {
+                let home = boards.first().cloned();
+                if wanted.is_empty() {
+                    return home;
+                }
+                let by_id = boards.iter().find(|board| board.id == wanted);
+                by_id.or(board_with_name(&boards, &wanted, None)).cloned()
+            });
+        });
+        if matches!(found, Ok(None)) {
+            // It may be one of another project.
+            self.app.log.push(json!({ "read": "projects" }));
+        }
+        async {
+            read?;
+            match refusal {
+                Some(refusal) => Err(ToolError::refused(refusal)),
+                None => Ok(found?.unwrap()),
+            }
+        }
+        .boxed()
+    }
+
+    fn column(&self, board_id: &str, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
         let mut columns = Ok(Vec::new());
         self.with_database(&mut |connection| {
-            columns = SwimlaneRepository::new(connection, &SystemStamps).list_home();
+            columns = SwimlaneRepository::new(connection, &SystemStamps).list_for_board(board_id);
         })?;
         let wanted = name.map(str::to_lowercase);
         let is_wanted = |column: &Swimlane| match &wanted {
@@ -514,7 +551,8 @@ impl CommandContext for FakeContext {
     fn move_task_to_project(&self, asked: &ProjectMove, may_end_work: bool) -> Answering {
         assert_ne!(asked.target_project_id, self.project.id);
         self.app.move_log.push(json!({
-            "move": asked.task, "column": asked.column, "mayEndWork": may_end_work,
+            "move": asked.task, "column": asked.column, "board": asked.board,
+            "mayEndWork": may_end_work,
         }));
         let answer = response(&self.app.world["moved"]);
         async { Ok(answer) }.boxed()
@@ -574,6 +612,11 @@ impl World {
             reports,
             log,
         }
+    }
+
+    /// As the server tells the resolver whose agent calls.
+    pub fn know_caller(&self, task_id: Option<&str>) {
+        self.resolver.set_caller_task(task_id);
     }
 }
 

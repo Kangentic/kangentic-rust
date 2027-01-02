@@ -72,7 +72,7 @@ use crate::app::{
     TaskRunningWork, TaskWorktreeRead,
 };
 use crate::{
-    Caller, CommandContext, CommandError, ProjectInMove, Values, describe_project_move,
+    AskedMove, Caller, CommandContext, CommandError, ProjectInMove, Values, describe_project_move,
     local_artifacts_move_refusal, move_task_to_project, run,
 };
 
@@ -283,7 +283,9 @@ impl World {
             });
             serde_json::from_value(project).unwrap()
         };
-        vec![project("a", "Shop"), project("b", "Mobile")]
+        let other = self.part::<Option<String>>("otherName");
+        let other = other.as_deref().unwrap_or("Mobile");
+        vec![project("a", "Shop"), project("b", other)]
     }
 
     fn tables(&self) -> BTreeMap<String, Tables> {
@@ -770,6 +772,15 @@ struct TestApp {
     other: Rc<App>,
 }
 
+fn asked_move(params: &Map<String, Value>) -> AskedMove<'_> {
+    let text = |name: &str| params.get(name).and_then(Value::as_str);
+    AskedMove {
+        task_id: text("taskId").unwrap_or_default(),
+        column: text("column"),
+        board: text("board"),
+    }
+}
+
 impl TestApp {
     fn new(state: Map<String, Value>) -> Self {
         let stamps = Rc::new(TestStamps::default());
@@ -925,8 +936,7 @@ impl TestApp {
             context: &target,
             shown: &shown("Mobile", "targetFolder"),
         };
-        let task_id = text("taskId").unwrap_or_default();
-        match describe_project_move(task_id, text("column"), source, target).await {
+        match describe_project_move(asked_move(params), source, target).await {
             Ok(None) => Ok(json!({ "deed": null })),
             Ok(Some(deed)) => {
                 let names = std::iter::once(&deed.done_to).chain(&deed.also_named);
@@ -949,10 +959,9 @@ impl TestApp {
             let refusal = local_artifacts_move_refusal(task, &self.context()).await;
             refusal.map(|refusal| json!(refusal))
         } else if command == "move_task_to_project" {
-            let task_id = text("taskId").unwrap_or_default();
             let (source, target) = (self.context(), self.other_context());
             let may_end_work = params.get("mayEndWork") == Some(&json!(true));
-            move_task_to_project(task_id, text("column"), may_end_work, &source, &target)
+            move_task_to_project(asked_move(params), may_end_work, &source, &target)
                 .map(|answer| json!(answer))
         } else if command == "describe_project_move" {
             self.describe_move(params).await

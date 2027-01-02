@@ -1,7 +1,10 @@
 //! Which column a name means: `column-resolver.ts`.
 
-use kangentic_db_repositories::{RepositoryError, SwimlaneRepository};
+use kangentic_database::Stamps;
+use kangentic_db_repositories::{BoardRepository, RepositoryError, SwimlaneRepository};
+use kangentic_shared_domain::project_boards::board_name_of;
 use kangentic_shared_types::{Swimlane, SwimlaneRole};
+use rusqlite::Connection;
 
 use crate::board_resolver::BoardsRead;
 use crate::error::{CommandError, decline};
@@ -128,23 +131,56 @@ pub(crate) fn names_of(columns: &[Swimlane]) -> String {
     names.join(", ")
 }
 
-/// `resolveColumn`: the column of the home board with this name, or the one of the default role when there is no name.
-/// What makes or changes something takes its column from here. A read takes [`columns_named`].
+/// Which other board has the column, when one does. `columns` are those of every board.
+fn other_boards_hint(
+    database: &Connection,
+    stamps: &dyn Stamps,
+    columns: &[Swimlane],
+    name: &str,
+) -> Result<String, CommandError> {
+    let named = columns_with_name(columns, name);
+    if named.is_empty() {
+        return Ok(String::new());
+    }
+    let mut boards = BoardRepository::new(database, stamps).list()?;
+    boards.retain(|board| named.iter().any(|column| column.board_id == board.id));
+    let choices: Vec<String> = boards
+        .iter()
+        .map(|board| format!("board: \"{}\"", board_name_of(board)))
+        .collect();
+    Ok(format!(
+        " Another board has a column of that name: pass {} for it.",
+        choices.join(" or ")
+    ))
+}
+
+/// The column of one board with this name, or the one of the default role when there is no name. What makes or changes
+/// something takes its column from here. A read takes [`columns_named`].
+///
+/// Two boards can each have a column of the same name. So a caller with a task or a column that exists passes the board
+/// it is on, and any other asks `board_to_change`.
 ///
 /// # Errors
 /// [`CommandError::Declined`] when there is no such column, or it is the Done column and that is refused.
 pub fn resolve_column(
-    swimlanes: &SwimlaneRepository<'_>,
+    database: &Connection,
+    stamps: &dyn Stamps,
+    board_id: &str,
     column_name: Option<&str>,
     choice: ColumnChoice<'_>,
 ) -> Result<ColumnResolution, CommandError> {
     let column_name = column_name.filter(|name| !name.is_empty());
     let include_done = choice.include_archived_done || choice.refuse_done.is_some();
-    let all_swimlanes = resolvable(swimlanes.list_home()?, include_done);
+    let every_boards = SwimlaneRepository::new(database, stamps).list_all()?;
+    let (all_swimlanes, others): (Vec<_>, Vec<_>) = resolvable(every_boards, include_done)
+        .into_iter()
+        .partition(|column| column.board_id == board_id);
     let found = match column_name {
         Some(name) => {
             let Some(matched) = column_named(&all_swimlanes, name) else {
-                return decline(column_not_found(name, &names_of(&all_swimlanes)));
+                let hint = other_boards_hint(database, stamps, &others, name)?;
+                let refusal = column_not_found(name, &names_of(&all_swimlanes));
+                return decline(format!("{refusal}{hint}"));
             };
             Some(matched)
         }

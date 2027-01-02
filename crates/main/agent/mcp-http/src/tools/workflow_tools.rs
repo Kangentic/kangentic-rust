@@ -246,10 +246,6 @@ pub fn register(
         session_id: session_id.map(str::to_owned),
         ..CallFacts::default()
     };
-    let on_own_board = CallFacts {
-        own_board_task_id: task_id.map(str::to_owned),
-        ..CallFacts::default()
-    };
     let as_agent = CallFacts {
         is_agent: true,
         ..caller.clone()
@@ -382,8 +378,7 @@ pub fn register(
             .pass(["tasks"])
             .or("links", json!([]))
             .or_null(["revision"])
-            .pass(["planApproval"])
-            .by(&on_own_board),
+            .pass(["planApproval"]),
     );
     tools.forward(
         resolver,
@@ -538,8 +533,7 @@ pub fn register(
                 "effortOverride",
                 "permissionMode",
                 "planApproval",
-            ])
-            .by(&on_own_board),
+            ]),
     );
     tools.forward(
         resolver,

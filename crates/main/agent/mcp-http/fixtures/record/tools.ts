@@ -16,7 +16,7 @@ import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/tas
 import { registerUsageTools } from '../../../../../../src/main/agent/mcp-http/usage-tools';
 import { registerWorkflowTools } from '../../../../../../src/main/agent/mcp-http/workflow-tools';
 import { commandHandlers } from '../../../../../../src/main/agent/commands';
-import { callTool, collect, listTools, open, OWN, type Answer, type World } from './world';
+import { callTool, collect, knowCaller, listTools, open, OWN, type Answer, type World } from './world';
 import { isNewer, PLANNING_TOOLS } from './newer-tools';
 
 interface Caller { taskId: string | null; sessionId: string | null }
@@ -86,13 +86,14 @@ function sample(shape: Shape, want: Want, name = ''): unknown {
 }
 
 const toolsOf = (set: string): string[] => [...collect((server) => SETS[set](server, nothing(), NOBODY)).keys()];
-function argumentsOf(set: string, name: string, want: Want): Record<string, unknown> {
+export function argumentsOf(set: string, name: string, want: Want): Record<string, unknown> {
   const schema = collect((server) => SETS[set](server, nothing(), NOBODY)).get(name)?.config.inputSchema;
   return sample(z.toJSONSchema(schema as unknown as z.ZodType, { io: 'input', target: 'draft-7' }) as Shape, want) as Record<string, unknown>;
 }
 
 export async function called(set: string, name: string, args: Record<string, unknown>, world: World, caller: Caller): Promise<unknown> {
   const { resolver, log } = open(world);
+  knowCaller(resolver, caller.taskId);
   const result = await callTool(collect((server) => SETS[set](server, resolver, caller)), name, args);
   return { result, log };
 }

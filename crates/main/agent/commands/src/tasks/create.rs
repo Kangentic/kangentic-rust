@@ -15,7 +15,8 @@ use crate::artifacts::artifact_params::parse_artifact_inputs;
 use crate::board::backlog::{
     BACKLOG_DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, create_backlog_task, cut_text,
 };
-use crate::columns::column_resolver::{ColumnChoice, resolve_column};
+use crate::board_resolver::board_to_change;
+use crate::columns::column_resolver::ColumnChoice;
 use crate::columns::profiles::resolve_profile_selector;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -87,6 +88,8 @@ pub(crate) async fn create_task(
         }
         return create_backlog_task(params, context).await;
     }
+    // First, before anything is compared with a column or asked of a host.
+    let on_board = board_to_change(params.value("board"), context, "No task was created.")?;
     if let Some(refusal) = task_description_refusal(&description, None) {
         return decline(refusal);
     }
@@ -110,7 +113,9 @@ pub(crate) async fn create_task(
     };
     let column = {
         let database = context.database()?;
-        resolve_column(&context.swimlanes(&database), column_name, choice)?.swimlane
+        let board_id = &on_board.board.id;
+        let found = context.column(&database, board_id, column_name, choice)?;
+        found.swimlane
     };
     let prepared = attachments_of_call(params.given("attachments"), context).await;
 
@@ -177,11 +182,18 @@ pub(crate) async fn create_task(
         "displayId": task.display_id,
         "title": task.title,
         "column": column.name,
-        "automationsDisabled": task.automations_disabled,
     });
+    if let Some(board) = on_board.name() {
+        data["board"] = json!(board);
+    }
+    data["automationsDisabled"] = json!(task.automations_disabled);
     let mut message = format!(
-        "Created task \"{}\" in {} column (#{}, id: {})",
-        task.title, column.name, task.display_id, task.id
+        "Created task \"{}\" in {} column{} (#{}, id: {})",
+        task.title,
+        column.name,
+        on_board.note(),
+        task.display_id,
+        task.id
     );
     if task.automations_disabled {
         message += ". Its column automations are paused.";

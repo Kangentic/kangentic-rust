@@ -1,7 +1,7 @@
 //! `project-resolver.ts`: the projects one request can work on, by name or id.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::platform::Platform;
@@ -92,6 +92,8 @@ pub struct ResolvedProject {
     pub project_name: String,
     /// Whether it is the project of the caller's own address.
     pub is_default: bool,
+    /// The caller's task, when the call names no project. Such a call means the board that task is on.
+    pub own_board_task_id: Option<String>,
     pub(crate) reports: Arc<ToolReports>,
 }
 
@@ -160,6 +162,7 @@ pub struct RequestResolver {
     default_context: Arc<dyn CommandContext>,
     default_project_id: String,
     default_project_name: String,
+    caller_task_id: Mutex<Option<String>>,
     projects: Mutex<Option<Arc<Vec<Project>>>>,
     tasks_by_project: Mutex<HashMap<String, Arc<Vec<Task>>>>,
 }
@@ -195,9 +198,21 @@ impl RequestResolver {
             default_context,
             default_project_id: default_project_id.to_owned(),
             default_project_name: default_project_name.to_owned(),
+            caller_task_id: Mutex::new(None),
             projects: Mutex::new(None),
             tasks_by_project: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// The task whose agent makes this request, which is known only after the resolver is made. A Command Terminal has
+    /// none.
+    pub fn set_caller_task(&self, task_id: Option<&str>) {
+        *self.caller_task() = task_id.map(str::to_owned);
+    }
+
+    fn caller_task(&self) -> MutexGuard<'_, Option<String>> {
+        let guard = self.caller_task_id.lock();
+        guard.unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The project a call names, or the caller's own when it names none.
@@ -207,7 +222,10 @@ impl RequestResolver {
     pub fn resolve_project(&self, selector: Option<&str>) -> Result<ResolvedProject, Unresolved> {
         let selector = trim(selector.unwrap_or_default());
         if selector.is_empty() {
-            return Ok(self.default_project());
+            return Ok(ResolvedProject {
+                own_board_task_id: self.caller_task().clone(),
+                ..self.default_project()
+            });
         }
         let projects = self.load_projects()?;
         let lower = selector.to_lowercase();
@@ -357,6 +375,7 @@ impl RequestResolver {
             project_id: project.id.clone(),
             project_name: project.name.clone(),
             is_default: false,
+            own_board_task_id: None,
             reports: Arc::clone(&self.reports),
         })
     }
@@ -369,6 +388,7 @@ impl RequestResolver {
             project_id: self.default_project_id.clone(),
             project_name: self.default_project_name.clone(),
             is_default: true,
+            own_board_task_id: None,
             reports: Arc::clone(&self.reports),
         }
     }

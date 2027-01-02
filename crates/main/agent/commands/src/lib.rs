@@ -50,7 +50,7 @@ pub use tasks::attachments::StagedAttachment;
 pub use tasks::task_edit_note::{agent_can_run, column_with_agent_state};
 pub use tasks::task_report::to_task_report_wire;
 pub use tasks::task_resolver::resolve_task;
-pub use tasks::{ProjectInMove, describe_project_move, move_task_to_project};
+pub use tasks::{AskedMove, ProjectInMove, describe_project_move, move_task_to_project};
 
 /// How long a message that goes with a move, or is sent to an agent, may be.
 pub const MOVE_MESSAGE_MAX_CHARS: usize = 20_000;

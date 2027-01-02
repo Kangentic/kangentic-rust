@@ -8,8 +8,8 @@
 
 // The made-up app names these as the crate does.
 use kangentic_agent_commands::{
-    Caller, CapturedKit, CommandContext, CommandError, ConversationReader, ParsedTranscript,
-    ProjectInMove, SavedConversation, SavedFrom, StagedAttachment, Values, app,
+    AskedMove, Caller, CapturedKit, CommandContext, CommandError, ConversationReader,
+    ParsedTranscript, ProjectInMove, SavedConversation, SavedFrom, StagedAttachment, Values, app,
     describe_project_move, local_artifacts_move_refusal, move_task_to_project,
     render_structured_transcript, retrieval, run,
 };

@@ -5,12 +5,13 @@
 
 use indexmap::IndexMap;
 use kangentic_shared_domain::js::{in_property_order, trim};
+use kangentic_shared_domain::project_boards::board_name_of;
 use kangentic_shared_types::{BoardProfile, Swimlane};
 use serde_json::{Map, Value, json};
 
-use crate::board_resolver::{boards_to_read, every_board};
+use crate::board_resolver::{BoardsRead, board_to_change, boards_to_read};
 use crate::columns::column_enums::{enum_words, parse_enum_param};
-use crate::columns::column_resolver::{list_active_swimlanes, resolvable};
+use crate::columns::column_resolver::list_active_swimlanes;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{entries, is_truthy, rewritten, to_text};
@@ -107,42 +108,90 @@ pub(crate) fn resolve_profile_selector(context: &CommandContext, selector: &str)
     }
 }
 
-/// The columns of the home board, which is the one an agent changes, by name.
-struct ColumnMaps {
-    id_by_name: IndexMap<String, String>,
-    names: Vec<String>,
+/// The columns that a call about a profile can name. A profile covers every board of the project, so with several boards
+/// and none named, a column reads as "Bugfix > Review".
+struct ProfileColumns {
+    read: BoardsRead,
+    columns: Vec<Swimlane>,
 }
 
-fn column_maps(context: &CommandContext) -> Result<ColumnMaps> {
-    let read = every_board(context)?;
-    let columns = context.swimlanes(&*context.database()?).list_home()?;
-    let columns = resolvable(columns, false);
-    let named = |column: &Swimlane, name: &str| (trim(name).to_lowercase(), column.id.clone());
-    // Also by the name that a list of several boards gives it, so that what was read can be written back.
-    let labeled = columns
-        .iter()
-        .map(|column| named(column, &read.column_label(&column.id, &column.name)));
-    Ok(ColumnMaps {
-        id_by_name: columns
+impl ProfileColumns {
+    fn of_call(params: Params<'_>, context: &CommandContext) -> Result<Self> {
+        let read = boards_to_read(params, context)?;
+        let mut columns = list_active_swimlanes(&context.swimlanes(&*context.database()?))?;
+        columns.retain(|column| read.covers(&column.id));
+        Ok(Self { read, columns })
+    }
+
+    /// The same for a call that saves something.
+    fn to_change(params: Params<'_>, context: &CommandContext) -> Result<Self> {
+        Self::of_call(params, context).map_err(|error| match error {
+            CommandError::Declined(refusal) => {
+                CommandError::declined(format!("{refusal} Nothing was saved."))
+            }
+            other => other,
+        })
+    }
+
+    fn label(&self, column: &Swimlane) -> String {
+        self.read.column_label(&column.id, &column.name)
+    }
+
+    /// The column an entry names: as a list shows it, or by its own name when only one board has it.
+    fn of_entry(&self, column_name: &str, context: &CommandContext) -> Result<&Swimlane> {
+        let wanted = trim(column_name).to_lowercase();
+        let is_wanted = |name: &str| trim(name).to_lowercase() == wanted;
+        let mut columns = self.columns.iter();
+        if let Some(labeled) = columns.find(|column| is_wanted(&self.label(column))) {
+            return Ok(labeled);
+        }
+        let named: Vec<&Swimlane> = self
+            .columns
             .iter()
-            .map(|column| named(column, &column.name))
-            .chain(labeled)
-            .collect(),
-        names: columns.into_iter().map(|column| column.name).collect(),
-    })
+            .filter(|column| is_wanted(&column.name))
+            .collect();
+        match named.as_slice() {
+            [only] => return Ok(only),
+            [] => {
+                return decline(format!(
+                    "Unknown column \"{column_name}\". This board's columns are: {}. Profile entries are keyed by column name; nothing was saved.",
+                    self.read.labels_of(&self.columns)
+                ));
+            }
+            _ => {}
+        }
+        let own = board_to_change(None, context, "Nothing was saved.");
+        let own = own.map_err(|error| match error {
+            CommandError::Declined(refusal) => CommandError::declined(format!(
+                "Several boards have a \"{column_name}\" column. {refusal}"
+            )),
+            other => other,
+        })?;
+        let mut on_own = named.iter();
+        if let Some(column) = on_own.find(|column| column.board_id == own.board.id) {
+            return Ok(column);
+        }
+        let choices: Vec<String> = named
+            .iter()
+            .map(|column| format!("\"{}\"", self.label(column)))
+            .collect();
+        decline(format!(
+            "Several boards have a \"{column_name}\" column, and the \"{}\" board has none. Name the one you mean: {}. Nothing was saved.",
+            board_name_of(&own.board),
+            choices.join(", ")
+        ))
+    }
 }
 
-/// `translateColumnsToIds`: the settings an agent keys by a column's name, keyed by its id.
-fn translate_columns_to_ids(raw_columns: &Values, context: &CommandContext) -> Result<Values> {
-    let maps = column_maps(context)?;
+/// The settings an agent keys by a column's name, keyed by its id.
+fn translate_columns_to_ids(
+    raw_columns: &Values,
+    named: &ProfileColumns,
+    context: &CommandContext,
+) -> Result<Values> {
     let mut columns = Map::new();
     for (column_name, raw_entry) in in_property_order(raw_columns) {
-        let Some(column_id) = maps.id_by_name.get(&trim(column_name).to_lowercase()) else {
-            return decline(format!(
-                "Unknown column \"{column_name}\". This board's columns are: {}. Profile entries are keyed by column name; nothing was saved.",
-                maps.names.join(", ")
-            ));
-        };
+        let column = named.of_entry(column_name, context)?;
         if raw_entry.is_null() {
             return Err(type_error("Cannot convert undefined or null to object"));
         }
@@ -169,7 +218,7 @@ fn translate_columns_to_ids(raw_columns: &Values, context: &CommandContext) -> R
             entry.insert(field.to_owned(), value.clone());
         }
         if !entry.is_empty() {
-            columns.insert(column_id.clone(), Value::Object(entry));
+            columns.insert(column.id.clone(), Value::Object(entry));
         }
     }
     Ok(columns)
@@ -209,18 +258,11 @@ pub(crate) fn list_board_profiles(
     params: Params<'_>,
     context: &CommandContext,
 ) -> Result<CommandResponse> {
-    let read = boards_to_read(params, context)?;
-    let columns = list_active_swimlanes(&context.swimlanes(&*context.database()?))?;
-    // A profile covers every board of the project.
-    let name_by_id = columns
+    let named = ProfileColumns::of_call(params, context)?;
+    let name_by_id = named
+        .columns
         .iter()
-        .filter(|column| read.covers(&column.id))
-        .map(|column| {
-            (
-                column.id.clone(),
-                read.column_label(&column.id, &column.name),
-            )
-        })
+        .map(|column| (column.id.clone(), named.label(column)))
         .collect();
     let profiles = context.app.settings.board_profiles();
     let rendered = profiles
@@ -256,7 +298,8 @@ pub(crate) fn create_board_profile(
         return name_taken(&name);
     }
     let raw_columns = params.value("columns").map(entries).unwrap_or_default();
-    let columns = translate_columns_to_ids(&raw_columns, context)?;
+    let named = ProfileColumns::to_change(params, context)?;
+    let columns = translate_columns_to_ids(&raw_columns, &named, context)?;
     let mut created = Map::new();
     // The board's settings give it an id.
     created.insert("id".to_owned(), json!(""));
@@ -315,14 +358,16 @@ pub(crate) fn update_board_profile(
     }
     let mut columns = columns_of(&target);
     if let Some(raw_columns) = params.given("columns").filter(|columns| is_truthy(columns)) {
-        let translated = translate_columns_to_ids(&entries(raw_columns), context)?;
-        columns = if params.given("replaceColumns") == Some(&Value::Bool(true)) {
-            Value::Object(translated)
-        } else {
-            let mut merged = entries(&columns);
-            merged.extend(translated);
-            Value::Object(merged)
-        };
+        let named = ProfileColumns::to_change(params, context)?;
+        let translated = translate_columns_to_ids(&entries(raw_columns), &named, context)?;
+        let mut kept = entries(&columns);
+        if params.given("replaceColumns") == Some(&Value::Bool(true)) {
+            // A board that is named with it loses its own entries, and every other board keeps its.
+            let read = &named.read;
+            kept.retain(|column_id, _| read.is_one_of_several() && !read.covers(column_id));
+        }
+        kept.extend(translated);
+        columns = Value::Object(kept);
     }
     let mut updated = target.clone();
     if let Some(new_name) = new_name {

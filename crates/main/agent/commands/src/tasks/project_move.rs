@@ -8,17 +8,31 @@ use kangentic_agent_launch::running_work::{
 };
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task};
 use kangentic_workflows::list_of;
+use serde_json::Value;
 
 use super::running_work_guard::{RunningWorkTeardown, work_at_risk};
 use super::task_named;
 use crate::artifacts::local_artifacts_move_refusal;
-use crate::columns::column_resolver::{ColumnChoice, has_role, resolve_column};
+use crate::board_resolver::{OnBoard, board_to_change};
+use crate::columns::column_resolver::{ColumnChoice, has_role};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
+
+/// A task that is to go to another project.
+#[derive(Debug, Clone, Copy)]
+pub struct AskedMove<'a> {
+    /// Its number or its id.
+    pub task_id: &'a str,
+    /// The column it lands in. To Do without one.
+    pub column: Option<&'a str>,
+    /// The board of the other project, by name or id.
+    pub board: Option<&'a str>,
+}
 
 /// Where a task would land.
 pub(super) struct PlannedMove {
     pub(super) task: Task,
+    pub(super) on_board: OnBoard,
     pub(super) column: Swimlane,
     /// It has an agent, a worktree or a conversation, which do not go with it.
     pub(super) is_started: bool,
@@ -26,11 +40,11 @@ pub(super) struct PlannedMove {
 
 /// Where the task would land. Declined when it may not go. Only reads.
 pub(super) fn plan_project_move(
-    task_id: &str,
-    column: Option<&str>,
+    asked: AskedMove<'_>,
     source: &CommandContext,
     target: &CommandContext,
 ) -> Result<PlannedMove> {
+    let task_id = asked.task_id;
     if task_id.is_empty() {
         return decline("taskId is required");
     }
@@ -46,13 +60,17 @@ pub(super) fn plan_project_move(
         column.is_some_and(|column| has_role(column, role))
     };
     check_can_move(&task, is_in(SwimlaneRole::Done), source)?;
+    let board = asked.board.map(Value::from);
+    let on_board = board_to_change(board.as_ref(), target, "The task did not move.")?;
     let column = {
         let database = target.database()?;
         let choice = ColumnChoice {
             refuse_done: Some("a relocated task cannot land there"),
             ..ColumnChoice::default()
         };
-        resolve_column(&target.swimlanes(&database), column, choice)?.swimlane
+        let board_id = &on_board.board.id;
+        let found = target.column(&database, board_id, asked.column, choice)?;
+        found.swimlane
     };
     let has_worktree = || {
         let path = filled(task.worktree_path.as_deref());
@@ -64,6 +82,7 @@ pub(super) fn plan_project_move(
         || (has_sessions && !is_in(SwimlaneRole::Todo));
     Ok(PlannedMove {
         task,
+        on_board,
         column,
         is_started,
     })
@@ -116,16 +135,16 @@ pub struct ProjectInMove<'a> {
 /// # Errors
 /// [`CommandError::Declined`] when the task may not go at all. Any other when that, or its running work, cannot be read.
 pub async fn describe_project_move(
-    task_id: &str,
-    column: Option<&str>,
+    asked: AskedMove<'_>,
     source: ProjectInMove<'_>,
     target: ProjectInMove<'_>,
 ) -> std::result::Result<Option<ApprovalDeed>, CommandError> {
     let PlannedMove {
         task,
+        on_board,
         column,
         is_started,
-    } = plan_project_move(task_id, column, source.context, target.context)?;
+    } = plan_project_move(asked, source.context, target.context)?;
     // The folder is asked too, because the list in the row can be older.
     if let Some(refusal) = local_artifacts_move_refusal(&task.id, source.context).await? {
         return decline(refusal);
@@ -153,20 +172,28 @@ pub async fn describe_project_move(
     let mut key = vec![
         subject.clone(),
         target.context.project_id.clone(),
+        on_board.board.id.clone(),
         column.id,
     ];
     key.extend(lost);
+    let mut also_named = [source.shown.names(), target.shown.names()].concat();
+    let mut place = target.shown.in_words();
+    if let Some(board) = on_board.name() {
+        place = format!("the board \"{board}\" in {place}");
+        also_named.push(NamedInQuestion::Board {
+            name: board.to_owned(),
+        });
+    }
     Ok(Some(ApprovalDeed {
         verb: DeedVerb::Move,
         subject,
         key: key.join("\n"),
         done_to: NamedInQuestion::Task { display_id: number },
-        also_named: [source.shown.names(), target.shown.names()].concat(),
+        also_named,
         question: format!(
-            "This moves task #{number} \"{}\" from {} to {}. It becomes a new task there. Its conversation and worktree do not go with it.{}{would_be_lost}\nDo you want to move it?",
+            "This moves task #{number} \"{}\" from {} to {place}. It becomes a new task there. Its conversation and worktree do not go with it.{}{would_be_lost}\nDo you want to move it?",
             task.title,
             source.shown.in_words(),
-            target.shown.in_words(),
             pull_request_stays_note(&task),
         ),
     }))

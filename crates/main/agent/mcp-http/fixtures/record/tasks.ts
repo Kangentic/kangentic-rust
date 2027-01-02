@@ -4,12 +4,13 @@ import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handl
 import { validateSpawnOverrides, type SpawnOverrideValidationInput } from '../../../../../../src/main/agent/mcp-http/spawn-override-validation';
 import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/task-tools';
 import { createToolArgumentNotices, logMcpToolArguments } from '../../../../../../src/main/agent/mcp-http/tool-call-logging';
-import { callTool, collect, open, OTHER, OWN, type AgentFacts, type World } from './world';
+import { callTool, collect, knowCaller, open, OTHER, OWN, type AgentFacts, type World } from './world';
 
 export interface Request { taskId?: string; sessionId?: string; limit?: number; raw?: boolean }
 
 export async function called(name: string, args: Record<string, unknown>, world: World, request: Request): Promise<unknown> {
   const { resolver, log } = open(world);
+  knowCaller(resolver, request.taskId);
   const notices = request.raw ? createToolArgumentNotices() : undefined;
   if (notices) {
     const real = { log: console.log, warn: console.warn };

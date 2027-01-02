@@ -32,7 +32,7 @@ pub(crate) use delete::{delete_task, remove_attachment};
 pub(crate) use links::{link_issue, link_pr};
 pub(crate) use moves::{move_task, reorder_tasks};
 pub use other_project::move_task_to_project;
-pub use project_move::{ProjectInMove, describe_project_move};
+pub use project_move::{AskedMove, ProjectInMove, describe_project_move};
 pub(crate) use update::update_task;
 
 /// A task with a title, a description and a column, and nothing else chosen.

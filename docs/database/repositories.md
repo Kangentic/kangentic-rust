@@ -80,7 +80,7 @@ Operates on a per-project DB. What makes, copies, renames, orders and deletes bo
 |--------|-------------|
 | `list()` | Every board, in order |
 | `get_by_id(id)` | Single board by ID |
-| `home()` | The home board, which every project has. A phone, a plan that names no board, and the tools that write without a `board` get this one |
+| `home()` | The home board, which every project has. A phone and a plan that names no board get this one |
 | `create(name, id?)` | Add a board at the end |
 | `rename(id, name)` | Set the name |
 | `reorder(ids)` | Set the order. The ids must be every board of the project |

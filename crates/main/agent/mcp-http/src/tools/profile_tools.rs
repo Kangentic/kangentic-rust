@@ -169,6 +169,7 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
                             .optional()
                             .describe(COLUMNS_DESCRIPTION),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
@@ -176,6 +177,7 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
             .pass(["name"])
             .or_null(["description"])
             .or("columns", json!({}))
+            .pass(["board"])
             .always_annotated(),
     );
     let update = Arc::new(
@@ -185,6 +187,7 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
             .pass(["description"])
             .or_null(["columns"])
             .or("replaceColumns", false)
+            .pass(["board"])
             .always_annotated(),
     );
     let of_request = Arc::clone(resolver);
@@ -235,6 +238,7 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
                             into it. Default false (merge).",
                         ),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),

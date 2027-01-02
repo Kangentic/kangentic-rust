@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::delete::delete_sessions;
 use super::new_task;
-use super::project_move::{PlannedMove, plan_project_move, pull_request_stays_note};
+use super::project_move::{AskedMove, PlannedMove, plan_project_move, pull_request_stays_note};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::response::CommandResponse;
@@ -18,13 +18,12 @@ use crate::response::CommandResponse;
 /// # Errors
 /// When a database fails. A move that cannot be done answers with `success: false` instead.
 pub fn move_task_to_project(
-    task_id: &str,
-    column: Option<&str>,
+    asked: AskedMove<'_>,
     may_end_work: bool,
     source: &CommandContext,
     target: &CommandContext,
 ) -> std::result::Result<CommandResponse, CommandError> {
-    match move_to(task_id, column, may_end_work, source, target) {
+    match move_to(asked, may_end_work, source, target) {
         Err(CommandError::Declined(message)) => Ok(CommandResponse::declined(message)),
         answer => answer,
     }
@@ -77,17 +76,17 @@ fn copy_attachments(
 }
 
 fn move_to(
-    task_id: &str,
-    column: Option<&str>,
+    asked: AskedMove<'_>,
     may_end_work: bool,
     source: &CommandContext,
     target: &CommandContext,
 ) -> Result<CommandResponse> {
     let PlannedMove {
         task,
+        on_board,
         column,
         is_started,
-    } = plan_project_move(task_id, column, source, target)?;
+    } = plan_project_move(asked, source, target)?;
     if is_started && !may_end_work {
         return decline(format!(
             "Task #{} was started meanwhile, so it was not moved. Make the same call again.",
@@ -141,10 +140,11 @@ fn move_to(
         .created(&new, &column.name, &column.id);
     Ok(CommandResponse::told(
         format!(
-            "Moved \"{}\" (was #{}) to the {} column (now #{}, id: {}).{}",
+            "Moved \"{}\" (was #{}) to the {} column{} (now #{}, id: {}).{}",
             task.title,
             task.display_id,
             column.name,
+            on_board.note(),
             new.display_id,
             new.id,
             pull_request_stays_note(&task)

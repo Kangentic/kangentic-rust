@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use kangentic_mcp_server::schema::{Schema, SchemaExt, string};
 use kangentic_mcp_server::{Definition, ToolCall, ToolResult};
-use kangentic_shared_domain::js::{stringify_pretty, trim};
+use kangentic_shared_domain::js::stringify_pretty;
 use serde_json::{Map, Value};
 
 use crate::js::Arguments;
@@ -132,14 +132,7 @@ impl Forward {
     }
 
     async fn answer(&self, call: ToolCall, project: &ResolvedProject) -> ToolResult {
-        let mut facts = self.facts.clone();
-        if call
-            .arguments
-            .text("project")
-            .is_some_and(|project| !trim(project).is_empty())
-        {
-            facts.own_board_task_id = None;
-        }
+        let facts = self.facts.clone();
         let params = self.params_of(call.arguments);
         match self.reply {
             Reply::Message(fallback) => project.call(self.command, params, facts, fallback).await,

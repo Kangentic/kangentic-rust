@@ -13,6 +13,7 @@ use kangentic_agent_commands::{
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalDeed, OwnerApproval};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::request::board_changes::BoardAsked;
 use kangentic_agent_mcp_http::request::context::{
     Answering, CallFacts, CommandContext, ProjectMove, ProjectMoveAsker,
 };
@@ -20,9 +21,9 @@ use kangentic_app_traits::Projects;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{RepositoryError, TaskRepository};
 use kangentic_remote_hosts::files::host_paths::AgentPaths;
-use kangentic_shared_types::{Project, Swimlane, Task};
+use kangentic_shared_types::{Project, ProjectBoard, Swimlane, Task};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
@@ -120,10 +121,18 @@ impl CommandContext for ToolContext {
         })
     }
 
-    fn column(&self, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
+    fn board(&self, asked: BoardAsked) -> BoxFuture<'static, Result<ProjectBoard, ToolError>> {
+        let project = self.project.clone();
+        self.contexts.thread.ask(move |app| {
+            let project = ProjectContext::of_project(app.clone(), project);
+            app.commands.find_board(project, asked)
+        })
+    }
+
+    fn column(&self, board_id: &str, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
         self.read(|database| {
-            let columns = SwimlaneRepository::new(database, &SystemStamps);
-            match resolve_column(&columns, name, ColumnChoice::default()) {
+            let choice = ColumnChoice::default();
+            match resolve_column(database, &SystemStamps, board_id, name, choice) {
                 Ok(found) => Ok(Some(found.swimlane)),
                 Err(CommandError::Declined(_)) => Ok(None),
                 Err(error) => Err(tool_error(&error)),

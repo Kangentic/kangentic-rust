@@ -37,7 +37,7 @@ fn cases(fixture: &str) -> Vec<Case> {
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Who {
-    task_id: Option<String>,
+    pub task_id: Option<String>,
     session_id: Option<String>,
 }
 
@@ -76,7 +76,7 @@ pub fn add_set(tools: &mut Toolbox, set: &str, world: &World, who: &Who) {
         }
         "board" => {
             let boards = project_changes(world, None).boards;
-            board_tools::register(tools, resolver, &boards, task, session);
+            board_tools::register(tools, resolver, &boards, session);
         }
         "group" => {
             let registrations = project_changes(world, None).registrations;
@@ -141,7 +141,7 @@ pub fn newer_tools() -> Vec<Value> {
         recorded["cases"][0]["output"].clone()
     };
     let mut tools = vec![recorded("move-tool")];
-    for list in ["read-tools", "workflow-tools", "place-tools"] {
+    for list in ["read-tools", "write-tools", "workflow-tools", "place-tools"] {
         tools.extend(recorded(list).as_array().unwrap().iter().cloned());
     }
     tools
@@ -164,15 +164,19 @@ async fn a_read_hands_over_its_board() {
 #[tokio::test]
 async fn hands_a_call_to_its_command() {
     let agent = Agent::start().await;
-    let recorded = cases("tool-calls").into_iter();
-    // The tools that plan hand over a board, and whose board is meant without one.
-    for case in recorded.chain(cases("newer/workflow-calls")) {
-        let (set, name): (String, String) = (case.argument(0), case.argument(1));
-        let (world, who): (World, Who) = (World::new(case.argument(3)), case.argument(4));
-        let log = world.log.clone();
-        agent.give(move || tools_of(&set, &world, &who));
-        let result = agent.call(&name, &case.argument(2)).await;
-        case.assert_returns(&json!({ "result": result, "log": log.take() }));
+    // The tools that write and plan hand over a board, and whose board is meant without one.
+    for fixture in ["tool-calls", "newer/write-calls", "newer/workflow-calls"] {
+        for case in cases(fixture) {
+            let (set, name): (String, String) = (case.argument(0), case.argument(1));
+            let (world, who): (World, Who) = (World::new(case.argument(3)), case.argument(4));
+            if fixture != "tool-calls" {
+                world.know_caller(who.task_id.as_deref());
+            }
+            let log = world.log.clone();
+            agent.give(move || tools_of(&set, &world, &who));
+            let result = agent.call(&name, &case.argument(2)).await;
+            case.assert_returns(&json!({ "result": result, "log": log.take() }));
+        }
     }
 }
 

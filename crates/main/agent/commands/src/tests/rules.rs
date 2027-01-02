@@ -7,7 +7,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::shared::priority_scale::priority_scale_from;
 use kangentic_database::{Stamps, project_in_memory};
-use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{BoardRepository, SwimlaneRepository, TaskRepository};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{AppConfigBacklogPriority, Number, SwimlaneRole, Task};
 use rusqlite::Connection;
@@ -102,18 +102,21 @@ fn a_column_is_named_whatever_the_case_of_its_letters() {
             refuse_done: options["refuseDone"].as_str(),
         };
         let name: Option<String> = case.argument(1);
-        let swimlanes = SwimlaneRepository::new(&board, &NoStamps);
-        case.assert_returns(&match resolve_column(&swimlanes, name.as_deref(), choice) {
-            Ok(found) => {
-                let names = found
-                    .all_swimlanes
-                    .iter()
-                    .map(|column| column.name.as_str());
-                json!([found.swimlane.name, names.collect::<Vec<_>>()])
-            }
-            Err(CommandError::Declined(error)) => json!({ "error": error }),
-            Err(other) => panic!("{other}"),
-        });
+        let home = BoardRepository::new(&board, &NoStamps).home().unwrap().id;
+        let name = name.as_deref();
+        case.assert_returns(
+            &match resolve_column(&board, &NoStamps, &home, name, choice) {
+                Ok(found) => {
+                    let names = found
+                        .all_swimlanes
+                        .iter()
+                        .map(|column| column.name.as_str());
+                    json!([found.swimlane.name, names.collect::<Vec<_>>()])
+                }
+                Err(CommandError::Declined(error)) => json!({ "error": error }),
+                Err(other) => panic!("{other}"),
+            },
+        );
     }
 }
 

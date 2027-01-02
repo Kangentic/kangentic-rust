@@ -25,7 +25,7 @@ use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::SwimlaneRepository;
+use kangentic_db_repositories::{BoardRepository, SwimlaneRepository};
 use kangentic_shared_types::{Number, Project, ProjectBoard};
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
@@ -115,16 +115,18 @@ impl ToolCommands for Echo {
             target.project_path(),
             asked.task,
             asked.column,
+            asked.board,
             may_end_work
         ]))
     }
 
     fn find_board(
         &self,
-        _: ProjectContext,
-        _: BoardAsked,
+        project: ProjectContext,
+        asked: BoardAsked,
     ) -> LocalBoxFuture<'static, Result<ProjectBoard, ToolError>> {
-        unreachable!("no test here looks for a board")
+        let told = format!("{} {asked:?}", project.project_path());
+        Box::pin(async move { Err(ToolError::refused(told)) })
     }
 }
 
@@ -145,6 +147,7 @@ fn move_to(target_project_id: &str, column: Option<&str>) -> ProjectMove {
     ProjectMove {
         task: "#4".to_owned(),
         column: column.map(str::to_owned),
+        board: Some("Bugfix".to_owned()),
         target_project_id: target_project_id.to_owned(),
     }
 }
@@ -261,7 +264,7 @@ async fn a_command_runs_on_the_thread_of_the_app() {
     let moved = context.move_task_to_project(&move_to("p2", Some("Review")), true);
     assert_eq!(
         in_time(moved).await.unwrap().data,
-        json!(["/work/p1", "/work/p2", "#4", "Review", true])
+        json!(["/work/p1", "/work/p2", "#4", "Review", "Bugfix", true])
     );
     let gone = in_time(context.move_task_to_project(&move_to("p9", None), false)).await;
     assert!(gone.unwrap_err().to_string().contains("p9"));
@@ -377,6 +380,41 @@ async fn an_app_that_ends_answers_every_call_with_an_error() {
     }
 }
 
+/// Which board is meant is settled where the sessions are, as it is for every command.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_board_is_looked_for_on_the_apps_thread_in_the_contexts_own_project() {
+    let Setup {
+        context,
+        commands,
+        work,
+        ..
+    } = setup();
+    let (stop, app) = serve_on_a_thread(work, &commands);
+    let asked = BoardAsked {
+        project_id: "p1".to_owned(),
+        board: Some("Bugfix".to_owned()),
+        own_task_id: None,
+        consequence: "No task was created.",
+    };
+    let answer = in_time(context.board(asked.clone())).await;
+    let told = format!("{} {asked:?}", context.agent_paths().shell_folder);
+    assert_eq!(answer.unwrap_err().to_string(), told);
+    stop.send(()).unwrap();
+    app.join().unwrap();
+}
+
+fn home_board(context: &dyn CommandContext) -> String {
+    let mut id = None;
+    let read = context.with_database(&mut |database| {
+        let boards = BoardRepository::new(database, &SystemStamps)
+            .list()
+            .unwrap();
+        id = boards.into_iter().next().map(|board| board.id);
+    });
+    read.unwrap();
+    id.unwrap()
+}
+
 /// Nothing serves the app's thread here, so an answer that went through it would never come.
 #[test]
 fn what_answers_at_once_never_waits_for_the_app() {
@@ -397,10 +435,18 @@ fn what_answers_at_once_never_waits_for_the_app() {
                 .collect();
         })
         .unwrap();
-    let to_do = context.column(None).unwrap().unwrap();
+    let home = home_board(&*context);
+    let to_do = context.column(&home, None).unwrap().unwrap();
     assert_eq!(Some(&to_do.name), names.first());
-    assert_eq!(context.column(Some("to do")).unwrap().unwrap().id, to_do.id);
-    assert!(context.column(Some("Nowhere")).unwrap().is_none());
+    let named = context.column(&home, Some("to do")).unwrap().unwrap();
+    assert_eq!(named.id, to_do.id);
+    assert!(context.column(&home, Some("Nowhere")).unwrap().is_none());
+    assert!(
+        context
+            .column("another-board", Some("to do"))
+            .unwrap()
+            .is_none()
+    );
     assert!(context.task("#4").unwrap().is_none());
     // As `column_with_agent_state` of the commands puts each.
     for (state, shown) in [
@@ -424,7 +470,8 @@ fn a_board_that_cannot_be_read_is_an_error_and_not_a_missing_column_or_task() {
     let projects = World::new(&json!({}), Log::default());
     let (contexts, _work, _root) = contexts_of(Arc::new(projects));
     let context = contexts.of("p1").unwrap().unwrap();
-    assert!(context.column(Some("Nowhere")).unwrap().is_none());
+    let home = home_board(&*context);
+    assert!(context.column(&home, Some("Nowhere")).unwrap().is_none());
     assert!(context.task("#1").unwrap().is_none());
 
     let database = contexts.databases.project("p1").unwrap();
@@ -435,7 +482,7 @@ fn a_board_that_cannot_be_read_is_an_error_and_not_a_missing_column_or_task() {
         .unwrap();
     drop(database);
 
-    assert!(context.column(Some("Nowhere")).is_err());
+    assert!(context.column(&home, Some("Nowhere")).is_err());
     assert!(context.task("#1").is_err());
 }
 

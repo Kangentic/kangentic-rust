@@ -12,7 +12,7 @@ use kangentic_automations::{
 };
 use kangentic_config::config::PriorityLevel;
 use kangentic_database::write_transaction;
-use kangentic_db_repositories::{BoardRepository, SwimlanePlacement};
+use kangentic_db_repositories::SwimlanePlacement;
 use kangentic_shared_content::automations::filter::{
     task_filter_from_board, task_filter_read_problem, task_filter_to_board,
 };
@@ -34,10 +34,9 @@ use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
 use crate::board::backlog::cut_text;
+use crate::board_resolver::board_to_change;
 use crate::columns::column_enums::{enum_words, parse_enum_param};
-use crate::columns::column_resolver::{
-    ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of,
-};
+use crate::columns::column_resolver::{ANY_COLUMN, has_role, list_active_swimlanes, role_of};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{cut, is_truthy, number_of, to_text};
@@ -89,14 +88,15 @@ fn max_agents_param(params: Params<'_>) -> Result<Option<Option<Number>>> {
     }
 }
 
-/// The column that `planExitTargetColumn` names.
+/// The column of this board that `planExitTargetColumn` names.
 fn plan_exit_target(
     target: &Value,
+    board_id: &str,
     context: &CommandContext,
     database: &Connection,
 ) -> Result<String> {
-    let swimlanes = context.swimlanes(database);
-    match resolve_column(&swimlanes, Some(&to_text(Some(target))), ANY_COLUMN) {
+    let name = to_text(Some(target));
+    match context.column(database, board_id, Some(&name), ANY_COLUMN) {
         Ok(found) => Ok(found.swimlane.id),
         Err(CommandError::Declined(error)) => decline(format!("planExitTargetColumn: {error}")),
         Err(other) => Err(other),
@@ -284,9 +284,12 @@ pub(crate) fn update_column(
     let Some(column_name) = params.filled("column") else {
         return decline("column is required");
     };
+    let on_board = board_to_change(params.value("board"), context, "No column was changed.")?;
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
-    let column = resolve_column(&swimlanes, Some(column_name), ANY_COLUMN)?.swimlane;
+    let board_id = &on_board.board.id;
+    let found = context.column(&database, board_id, Some(column_name), ANY_COLUMN)?;
+    let column = found.swimlane;
     let mut updates = SwimlaneUpdateInput::no_change(&column.id);
     let mut changed = Vec::new();
 
@@ -370,7 +373,7 @@ pub(crate) fn update_column(
         updates.plan_exit_target_id = Some(if target.is_null() {
             None
         } else {
-            Some(plan_exit_target(target, context, &database)?)
+            Some(plan_exit_target(target, board_id, context, &database)?)
         });
         changed.push("planExitTargetColumn");
     }
@@ -422,9 +425,10 @@ pub(crate) fn update_column(
     let not_saved = context.app.columns.updated(&updated, Some(&column));
     Ok(CommandResponse::told(
         format!(
-            "Updated {} for column \"{}\".{message_note}{}",
+            "Updated {} for column \"{}\"{}.{message_note}{}",
             changed.join(", "),
             updated.name,
+            on_board.note(),
             board_file_note(not_saved.as_deref())
         ),
         Value::Object(shown(&updated, &levels, context)?),
@@ -469,9 +473,11 @@ pub(crate) fn create_column(
         return decline("name is required");
     }
     let name = cut(raw_name, NAME_MAX);
+    let on_board = board_to_change(params.value("board"), context, "No column was created.")?;
+    let board_id = &on_board.board.id;
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
-    let existing = swimlanes.list_home()?;
+    let existing = swimlanes.list_for_board(board_id)?;
     let wanted = name.to_lowercase();
     let taken = existing
         .iter()
@@ -509,12 +515,14 @@ pub(crate) fn create_column(
     }
     let plan_exit_target_id = match params.value("planExitTargetColumn") {
         None => None,
-        Some(target) => Some(Some(plan_exit_target(target, context, &database)?)),
+        Some(target) => Some(Some(plan_exit_target(
+            target, board_id, context, &database,
+        )?)),
     };
     let plan_approval = word(params, "planApproval")?;
     let position = position_param(params, &existing)?;
     let input = SwimlaneCreateInput {
-        board_id: None,
+        board_id: Some(board_id.clone()),
         name,
         description: text("description", DESCRIPTION_MAX).map(Some),
         color: text("color", usize::MAX),
@@ -541,10 +549,9 @@ pub(crate) fn create_column(
 
     let created = write_transaction(&database, |connection| {
         if let Some(position) = position {
-            let home = BoardRepository::new(connection, &*context.app.stamps).home()?;
             context
                 .swimlanes(connection)
-                .open_slot(&home.id, position)?;
+                .open_slot(board_id, position)?;
         }
         let placement = SwimlanePlacement {
             position,
@@ -572,8 +579,9 @@ pub(crate) fn create_column(
     data.shift_insert(6, "position".to_owned(), json!(created.position));
     Ok(CommandResponse::told(
         format!(
-            "Created column \"{}\" at position {}.{message_note}{}",
+            "Created column \"{}\"{} at position {}.{message_note}{}",
             created.name,
+            on_board.note(),
             created.position,
             board_file_note(not_saved.as_deref())
         ),
@@ -589,9 +597,12 @@ pub(crate) fn delete_column(
     let Some(column_name) = params.filled("column") else {
         return decline("column is required");
     };
+    let on_board = board_to_change(params.value("board"), context, "No column was deleted.")?;
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
-    let column = resolve_column(&swimlanes, Some(column_name), ANY_COLUMN)?.swimlane;
+    let board_id = &on_board.board.id;
+    let found = context.column(&database, board_id, Some(column_name), ANY_COLUMN)?;
+    let column = found.swimlane;
     let name = &column.name;
     if let Some(role) = &column.role {
         return decline(format!(
@@ -618,8 +629,8 @@ pub(crate) fn delete_column(
         .len();
     let plan_exits =
         count("SELECT COUNT(*) as count FROM swimlanes WHERE plan_exit_target_id = ?")?;
-    let on_board = swimlanes.list_for_board(&column.board_id)?;
-    let deleted = DeletedColumn::new(&column.id, name, &on_board);
+    let on_its_board = swimlanes.list_for_board(&column.board_id)?;
+    let deleted = DeletedColumn::new(&column.id, name, &on_its_board);
     swimlanes.delete(&column.id)?;
     drop(database);
     let pruned = context.app.settings.prune_deleted_column(&deleted);
@@ -655,7 +666,8 @@ pub(crate) fn delete_column(
         .collect();
     Ok(CommandResponse::told(
         format!(
-            "Deleted column \"{name}\".{also}{}",
+            "Deleted column \"{name}\"{}.{also}{}",
+            on_board.note(),
             board_file_note(not_saved.as_deref())
         ),
         json!({

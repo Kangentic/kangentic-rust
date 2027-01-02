@@ -22,6 +22,7 @@ use serde_json::{Map, Value, json};
 
 use crate::error::ToolError;
 use crate::js::{Arguments, cut, filled, limit};
+use crate::request::board_changes::BoardAsked;
 use crate::request::context::{
     CallFacts, CommandContext, ProjectMove, ProjectMoveAsker, in_database,
 };
@@ -191,15 +192,20 @@ fn is_backlog(column: Option<&str>) -> bool {
     column.is_some_and(|column| trim(column).to_lowercase() == "backlog")
 }
 
-/// A column that cannot be read counts as To Do. The command itself says what is wrong.
-fn destination_of(context: &dyn CommandContext, column: Option<&str>) -> Destination {
-    if is_backlog(column) {
+/// Without a board it goes to the backlog. A column that cannot be read counts as To Do. The command itself says what is
+/// wrong.
+fn destination_of(
+    context: &dyn CommandContext,
+    board_id: Option<&str>,
+    column: Option<&str>,
+) -> Destination {
+    let Some(board_id) = board_id else {
         return Destination::Backlog;
-    }
+    };
     let Some(name) = column.filter(|name| !name.is_empty()) else {
         return Destination::ToDo;
     };
-    match context.column(Some(name)) {
+    match context.column(board_id, Some(name)) {
         Ok(Some(column)) if column.role != Some(OrUnknown::Known(SwimlaneRole::Todo)) => {
             Destination::Column(column.name)
         }
@@ -418,6 +424,24 @@ impl TaskTools {
             ));
         }
         let column = given.text("column");
+        // First, before anything is compared with a column or counted.
+        let board_id = if is_backlog(column) {
+            None
+        } else {
+            let asked = BoardAsked {
+                project_id: project.project_id.clone(),
+                board: given.text("board").map(str::to_owned),
+                own_task_id: project.own_board_task_id.clone(),
+                consequence: "No task was created.",
+            };
+            match project.context.board(asked).await {
+                Ok(board) => Some(board.id),
+                Err(error) if error.is_refusal() => {
+                    return Ok(ToolResult::error(error.to_string()));
+                }
+                Err(error) => return Err(error),
+            }
+        };
         let title = given.text("title").unwrap_or_default();
         let description = given.text("description").unwrap_or_default();
         let mut misrouted = None;
@@ -427,7 +451,7 @@ impl TaskTools {
                 misrouted = Some(Misrouted {
                     active: project.project_name.clone(),
                     mentions,
-                    destination: destination_of(&*project.context, column),
+                    destination: destination_of(&*project.context, board_id.as_deref(), column),
                 });
             }
         }
@@ -440,8 +464,11 @@ impl TaskTools {
         let model = cleared_or(given.text("modelOverride"), resolve_spaced_model_name).flatten();
         let effort = cleared_or(given.text("effortOverride"), resolve_effort_selector).flatten();
         let is_set = |text: &Option<String>| text.as_ref().is_some_and(|text| !text.is_empty());
-        if (agent.is_some() || is_set(&model) || is_set(&effort)) && !is_backlog(column) {
-            let lane = project.context.column(filled(column)).ok().flatten();
+        if let Some(board_id) = &board_id
+            && (agent.is_some() || is_set(&model) || is_set(&effort))
+        {
+            let lane = project.context.column(board_id, filled(column));
+            let lane = lane.ok().flatten();
             let project_agent = resolver.project_default_agent(&project.project_id)?;
             let overrides = SpawnOverrides {
                 agent,
@@ -499,6 +526,9 @@ impl TaskTools {
                 name => given.get(name).cloned().unwrap_or_default(),
             };
             params.insert(name.to_owned(), value);
+            if name == "column" {
+                params.extend(board_param(&call));
+            }
         }
         let result = project
             .call(
@@ -908,12 +938,13 @@ async fn move_to_project(
     if source.project_id == target.project_id {
         return Ok(ToolResult::error(
             "Source and target are the same project. Use kangentic_move_task to move a task between \
-            columns within a project.",
+            columns or boards within a project.",
         ));
     }
     let asked = ProjectMove {
         task: given.text("taskId").unwrap_or_default().to_owned(),
         column: given.text("column").map(str::to_owned),
+        board: given.text("board").map(str::to_owned),
         target_project_id: target.project_id.clone(),
     };
     let moved = async {
@@ -924,7 +955,7 @@ async fn move_to_project(
         };
         let describe = || source.context.describe_project_move(&asked, asker.clone());
         let is_started = describe().await?.is_some();
-        if is_started {
+        let response = if is_started {
             let caller = DeedCaller {
                 context: &*source.context,
                 session_id: caller_session.as_deref(),
@@ -935,10 +966,14 @@ async fn move_to_project(
                 ToolError::refused(words.to_owned())
             };
             let still_started = || async { describe().await?.ok_or_else(changed) };
-            owners_yes(caller, still_started).await?;
-        }
-        let moving = source.context.move_task_to_project(&asked, is_started);
-        let response = moving.await?;
+            let moving = async {
+                owners_yes(caller, still_started).await?;
+                source.context.move_task_to_project(&asked, true).await
+            };
+            resolver.change_places(moving).await?
+        } else {
+            source.context.move_task_to_project(&asked, false).await?
+        };
         if !response.success {
             let error = response.error;
             return Ok(ToolResult::error(
@@ -1184,6 +1219,7 @@ fn add_reads(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskToo
                         "automationsDisabled",
                         boolean().optional().describe(AUTOMATIONS_DISABLED_DESCRIPTION),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
@@ -1941,11 +1977,12 @@ fn add_changes(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskT
                     )
                     .field(
                         "column",
-                        string().describe(
+                        string().optional().describe(
                             "Target column name (case-insensitive, e.g. \"Review\", \"In Progress\", \
                             \"Done\"), or \"next\" for the column after the task's current one \
                             (refused to the task's own agent once the task has left the column its \
-                            current turn began in).",
+                            current turn began in). Required unless `board` names another board, where \
+                            omitting it means the column there with the same name.",
                         ),
                     )
                     .field(
@@ -1971,11 +2008,18 @@ fn add_changes(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskT
                             task.",
                         ),
                     )
+                    .field(
+                        "board",
+                        string().optional().describe(
+                            "Move the task to this board of its project (name or id). Its id, number, \
+                            worktree and conversation stay. Omit to stay on its board.",
+                        ),
+                    )
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
         Forward::to("move_task", "Failed to move task")
-            .pass(["taskId", "column"])
+            .pass(["taskId", "column", "board"])
             .or_null(["position", "message"])
             .by(&as_agent),
     );
@@ -2008,24 +2052,27 @@ fn add_changes(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskT
                             that column.",
                         ),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
-        Forward::to("reorder_tasks", "Failed to reorder tasks").pass(["column", "taskIds"]),
+        Forward::to("reorder_tasks", "Failed to reorder tasks")
+            .pass(["column", "taskIds", "board"]),
     );
     let own_resolver = Arc::clone(resolver);
     let caller = (app.task_id.clone(), app.session_id.clone());
     tools.add(
         Definition::new("kangentic_move_task_to_project")
             .description(
-                "Move a task to a different project. To move it between columns of one project, use \
+                "Move a task to a different project. To move it between boards or columns of one project, use \
                 kangentic_move_task. It becomes a new task there, with a new ID and number, and the old one \
                 is deleted. Title, description, labels, priority, creation time, attachments and links go \
                 with it. An agent, its conversation and a worktree do not, so for a task that was started \
                 the user has to say yes first: the first call changes nothing and returns the question to \
                 ask them, and the same call after their yes moves it. Refused for a Done task, a workflow \
                 task, and the task you are working on. Lands in the target board's To Do column by default, \
-                or pass `column` to land in a different target column. `targetProject` is required - use kangentic_list_projects to find \
+                or pass `column` to land in a different target column. Pass `board` when the target \
+                project has several. `targetProject` is required - use kangentic_list_projects to find \
                 valid names. `project` optionally selects the source project (defaults to the active one) \
                 the same way it does on other tools.",
             )
@@ -2055,6 +2102,12 @@ fn add_changes(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskT
                         string().optional().describe(
                             "Target column on the destination board (case-insensitive). Defaults to \
                             the destination board's To Do column.",
+                        ),
+                    )
+                    .field(
+                        "board",
+                        string().optional().describe(
+                            "Destination board (name or id), when the target project has several.",
                         ),
                     )
                     .field("project", project_selector()),
@@ -2228,11 +2281,12 @@ fn add_columns(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
                         "planApproval",
                         plan_approval().optional().describe(PLAN_APPROVAL_DESCRIPTION),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
         Forward::to("update_column", "Failed to update column")
-            .pass(["column", "name"])
+            .pass(["column", "board", "name"])
             .pass(COLUMN_SETTINGS),
     );
     tools.forward(
@@ -2394,13 +2448,14 @@ fn add_columns(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
                             for the default placement just before Done.",
                         ),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
         Forward::to("create_column", "Failed to create column")
             .pass(["name"])
             .pass(COLUMN_SETTINGS)
-            .pass(["position"])
+            .pass(["position", "board"])
             .always_annotated(),
     );
     tools.forward(
@@ -2420,11 +2475,12 @@ fn add_columns(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
                         "column",
                         string().describe("Column name to delete (case-insensitive, e.g. \"Brand Review\")."),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
         Forward::to("delete_column", "Failed to delete column")
-            .pass(["column"])
+            .pass(["column", "board"])
             .always_annotated(),
     );
 }

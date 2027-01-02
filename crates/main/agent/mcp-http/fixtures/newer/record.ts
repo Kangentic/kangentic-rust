@@ -12,10 +12,9 @@ import { resolve } from '../record/basics';
 import { registerProjectTools } from '../../../../../../src/main/agent/mcp-http/project-tools';
 import { registerBoardTools } from '../../../../../../src/main/agent/mcp-http/board-tools';
 import { registerGroupTools } from '../../../../../../src/main/agent/mcp-http/group-tools';
-import { PLACE_TOOLS, READ_TOOLS, WORKFLOW_TOOLS } from '../record/newer-tools';
-import { called as calledWith, LISTED, marked, NOBODY, nothing, PLANNING_CALLS, type Input as ToolInput, type Marks } from '../record/tools';
+import { PLACE_TOOLS, READ_TOOLS, WORKFLOW_TOOLS, WRITE_TOOLS } from '../record/newer-tools';
+import { argumentsOf, called as calledWith, LISTED, marked, NOBODY, nothing, PLANNING_CALLS, type Input as ToolInput, type Marks } from '../record/tools';
 import { callTool, collect, listTools, open, OTHER, OWN, type Answer, type World } from '../record/world';
-import { withoutBoards } from './without-boards';
 
 takeAwayDisk();
 
@@ -24,24 +23,17 @@ takeAwayDisk();
 interface Panes { taskId: string; projectId: string | null; url: string | null; alive: boolean }
 function instructions(world: World, browser: { owner?: string; panes?: Panes[] } | null, role: DesignRole, canStartWorkflows: boolean): string {
   browserPaneRegistry.list = () => (browser?.panes ?? []) as unknown as ReturnType<typeof browserPaneRegistry.list>;
-  return withoutBoards(buildServerInstructions(open(world).resolver, { browserAutomationEnabled: browser !== null, designRole: role, browserOwner: browser?.owner, canStartWorkflows }));
+  return buildServerInstructions(open(world).resolver, { browserAutomationEnabled: browser !== null, designRole: role, browserOwner: browser?.owner, canStartWorkflows });
 }
 const pane = (taskId: string, url: string | null, projectId: string | null = OWN, alive = true): Panes => ({ taskId, url, projectId, alive });
 const many = (count: number, name: (index: number) => string): World => ({
   projects: Array.from({ length: count }, (_, index) => ({ id: index === 1 ? OWN : `id-${index}`, name: name(index) })),
 });
 
-/** One tool as an agent reads it. What it says about several boards of a project comes with a change of its own. */
+/** One tool as an agent reads it. */
 async function moveTool(): Promise<unknown> {
-  const tools = await listTools((server) => registerTaskTools(server, {} as never, makeTaskCounter(), undefined, null, null)) as { name: string; description: string; inputSchema: { properties: Record<string, unknown> } }[];
-  const tool = tools.find(({ name }) => name === 'kangentic_move_task_to_project');
-  if (!tool?.inputSchema.properties.board) throw new Error('no board');
-  delete tool.inputSchema.properties.board;
-  for (const [from, to] of [['between boards or columns of one project', 'between columns of one project'], [' Pass `board` when the target project has several.', '']]) {
-    if (tool.description.split(from).length !== 2) throw new Error(`not there once: ${from}`);
-    tool.description = tool.description.replace(from, to);
-  }
-  return tool;
+  const tools = await listTools((server) => registerTaskTools(server, {} as never, makeTaskCounter(), undefined, null, null)) as { name: string }[];
+  return tools.find(({ name }) => name === 'kangentic_move_task_to_project');
 }
 
 const moving = (args: Record<string, unknown>, world: World = {}, request: Request = {}): Input => ['kangentic_move_task_to_project', { taskId: '1', targetProject: 'website', ...args }, world, request];
@@ -69,10 +61,10 @@ const ROUTED: Input[] = [
   create({ title: 'design-kit-2', description: 'orbit-api and in the Website board', column: 'Merge' }, ORBIT), create({ title: 'orbit-api', column: 'Mer]ge\n2' }, { ...ORBIT, ...board(`UPDATE swimlanes SET name = 'Mer]ge\n2' WHERE name = 'Merge'`) }),
 ];
 
-/** A new task's id is another one each time. The boards of one project come with a change of their own. */
+/** A new task's id is another one each time. */
 async function moved(...input: Input): Promise<unknown> {
   const text = JSON.stringify(await called(...input));
-  return JSON.parse(text.replace(/(now #\d+, id: )[0-9a-f-]{36}/, '$1ID').replace('between columns or boards within', 'between columns within'));
+  return JSON.parse(text.replace(/(now #\d+, id: )[0-9a-f-]{36}/, '$1ID'));
 }
 
 // A project with several boards: what the tools that read say of them, and what names a board or a group and no project.
@@ -107,12 +99,6 @@ const BOARD_READS: Called[] = [
   ['profile', 'kangentic_list_board_profiles', { board: 'Bugfix' }, answering('list_board_profiles', { data: [] })],
 ];
 
-/** A tool that plans, called by an agent that the server knows. Without a project its task's board is meant. */
-async function planned(...[set, name, args, world, caller]: ToolInput): Promise<unknown> {
-  const { resolver, log } = open(world);
-  (resolver as unknown as { setCallerTask(taskId: string | null): void }).setCallerTask(caller.taskId);
-  return { result: await callTool(collect((server) => LISTED[set](server, resolver, caller)), name, args), log };
-}
 const AGENT = { taskId: 'task-1', sessionId: 'session-1' };
 const PLANNED: ToolInput[] = [
   ...PLANNING_CALLS,
@@ -123,6 +109,43 @@ const PLANNED: ToolInput[] = [
 
 const SECOND = (id: string, name: string): string => `INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('${id}', '${name}', 1, 0, 't')`;
 const group = (id: string, name: string, position: number): NonNullable<World['groups']>[number] => ({ id, name, position, is_collapsed: false });
+// The tools that write say which board they mean. Without a board and a project it is the one of the caller's task.
+
+async function writeTools(): Promise<unknown> {
+  const sets = await Promise.all(['task', 'automation', 'profile', 'session'].map((set) => listTools((server) => LISTED[set](server, nothing(), NOBODY)) as Promise<{ name: string }[]>));
+  return sets.flat().filter(({ name }) => WRITE_TOOLS.includes(name));
+}
+const setOf = (name: string): string => (/automation/.test(name) ? 'automation' : /profile/.test(name) ? 'profile' : /backlog/.test(name) ? 'session' : 'task');
+const WRITES: ToolInput[] = WRITE_TOOLS.filter((name) => name !== 'kangentic_create_task').flatMap((name) => {
+  const set = setOf(name);
+  // A profile's update needs something to change.
+  const least = { ...argumentsOf(set, name, 'least'), ...(name === 'kangentic_update_board_profile' ? { name: 'n' } : {}) };
+  return [
+    { ...argumentsOf(set, name, 'all'), project: '' }, least, { ...least, board: 'Bugfix' }, { ...least, board: '', project: ' ' }, { ...least, project: 'Kangentic' }, { ...least, board: 'Bugfix', project: 'website' },
+  ].map((args): ToolInput => [set, name, args, {}, AGENT]);
+});
+
+const SEVERAL = [
+  SECOND('bug', 'Bugfix'),
+  ...([['bug-z', 'To Do', "'todo'", 'NULL'], ['bug-t', 'Triage', 'NULL', "'codex'"]]).map(([id, name, role, agent], position) => `INSERT INTO swimlanes (id, board_id, name, role, position, color, icon, agent_override, created_at) VALUES ('${id}', 'bug', '${name}', ${role}, ${position}, '#123456', 'circle', ${agent}, 't')`),
+];
+const TWO = board(...SEVERAL);
+const BY_TASK: Request = { taskId: 'task-1', sessionId: 'session-1' };
+const refusing = (boardRefusal: string, world: World = TWO): World => ({ ...world, boardRefusal });
+const WHICH = 'This project has several boards: "Default", "Bugfix". Pass `board` with the one the user means, or ask them which. No task was created.';
+const NO_SUCH = 'No board named "nope". This project\'s boards: "Default", "Bugfix". No task was created.';
+/** Which board a new task goes to is asked before its column and its agent are looked up, because both are of that board. */
+const CREATED: Input[] = [
+  create({}, {}, BY_TASK), create({ board: 'Default', description: 'D', column: 'Merge', priority: 1 }, {}, BY_TASK), create({ board: 'bugfix', column: 'Triage' }, TWO), create({ board: 'bug', project: 'Kangentic' }, TWO, BY_TASK),
+  create({}, refusing(WHICH)), create({ project: 'Kangentic' }, refusing(WHICH), BY_TASK), create({ board: 'nope' }, refusing(NO_SUCH)), create({ board: 'nope', column: 'Triage', effortOverride: 'nope' }, refusing(NO_SUCH)),
+  create({ column: 'backlog' }, TWO), create({ column: 'Backlog', board: 'nope' }, TWO), create({ column: 'backlog', agentOverride: 'nobody', board: 'Bugfix' }, TWO),
+  create({ agentOverride: 'nobody', board: 'nope' }, refusing(NO_SUCH)), create({ runMode: 'agent_override', profile: 'p', board: 'nope' }, refusing(NO_SUCH)),
+  // A column that starts an agent, on this board and not on the other.
+  create({ title: 'orbit-api: fix', column: 'Triage', board: 'Bugfix' }, { ...ORBIT, ...TWO }), create({ title: 'orbit-api: fix', column: 'Triage', board: 'Default' }, { ...ORBIT, ...TWO }), create({ title: 'orbit-api: fix', column: 'Merge', board: 'Bugfix' }, { ...ORBIT, ...TWO }),
+  create({ effortOverride: 'xhigh', column: 'Triage', board: 'Bugfix' }, TWO), create({ effortOverride: 'xhigh', column: 'Triage', board: 'Default' }, TWO),
+  create({}, board('DROP TABLE boards')),
+];
+
 const PLACES: World = {
   projects: [{ id: OWN, name: 'Kangentic' }, { id: 'b1', name: 'billing', group_id: 'g1' }, { id: 'b2', name: 'Billing', group_id: 'g1' }, { id: 's', name: 'storefront', group_id: 'g2' }, { id: 'x', name: 'lost', group_id: 'gone' }],
   groups: [group('g2', ' Client work ', 0), group('g1', 'Money', 1), group('g3', 'Empty', 2)],
@@ -143,8 +166,11 @@ export default {
   'read-tools': { call: readTools, inputs: [[]] },
   'read-calls': { call: (set: string, name: string, args: Record<string, unknown>, world: World) => calledWith(set, name, args, world, NOBODY), inputs: BOARD_READS },
   'place-tools': { call: placeTools, inputs: [[]] },
+  'write-tools': { call: writeTools, inputs: [[]] },
+  'write-calls': { call: calledWith, inputs: WRITES },
+  'creates-on-boards': { call: called, inputs: CREATED },
   'workflow-tools': { call: async () => (await listTools((server) => LISTED.workflow(server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => WORKFLOW_TOOLS.includes(name)), inputs: [[]] },
-  'workflow-calls': { call: planned, inputs: PLANNED },
+  'workflow-calls': { call: calledWith, inputs: PLANNED },
   'places-named': { call: resolve, inputs: [...SELECTORS.map((selector) => [PLACES, selector]), [UNREADABLE, 'Refunds'], [UNREADABLE, 'Money']] },
   'places-listed': { call: listedPlaces, inputs: [[PLACES], [{ groups: [group('g1', 'Alone', 0)] }], [UNREADABLE]] },
   ...artifacts,

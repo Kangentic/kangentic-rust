@@ -84,6 +84,11 @@ async fn each_caller_gets_what_the_original_gives_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_call_of_a_tasks_agent_means_the_board_of_that_task() {
+    plays("newer/calls-of-callers", |_| json!("told")).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn each_caller_is_told_about_the_tools_it_has() {
     plays("newer/server-instructions-of-callers", Value::clone).await;
 }
@@ -111,6 +116,12 @@ async fn plays(recording: &str, words: fn(&Value) -> Value) {
             }
             let mut log = served.log.take();
             log.retain(|entry| entry.get("read").is_none());
+            if recording == "server-callers" {
+                // 0.74.0 had one board for each project. The newer recording of these calls has it.
+                for facts in log.iter_mut().filter_map(|entry| entry.get_mut("facts")) {
+                    facts.as_object_mut().unwrap().remove("ownBoardTaskId");
+                }
+            }
             answer["log"] = json!(log);
             answers.push(answer);
         }

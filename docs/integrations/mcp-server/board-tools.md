@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Board tools
-description: "A project's boards over MCP: creating and duplicating a board (into another project too), renaming, reordering and deleting one, and the user's yes a delete needs."
+description: "A project's boards over MCP: which board a tool acts on when a project has several, creating and duplicating a board (into another project too), renaming, reordering and deleting one, and the user's yes a delete needs."
 tags: [mcp, boards, projects]
 sources:
   - resource: crates/main/agent/mcp-http/src/tools/board_tools.rs
@@ -22,8 +22,19 @@ hold projects ([Group tools](group-tools.md)).
 These tools call the same service as the left panel. An agent's change never moves the user to
 another board. A paired phone cannot call them.
 
-[Which board a read covers](project-tools.md#which-board-a-read-covers) says what the other tools do in
-a project with several boards. The ones here find a board the same way: by a name in any case, or an id.
+## Which board a tool acts on
+
+The task, column, automation, profile, promote and search tools take an optional `board`, a name in any
+case or an id. In a project with one board it is never needed. With several:
+
+- A task's own agent that names no `project` acts on the board its task is on.
+- Any other create or column change without `board` is refused. The refusal changes nothing, lists
+  the boards, and tells the agent to pass one or ask the user. The board on screen is never assumed.
+- A read covers every board and names the board of each result
+  ([Which board a read covers](project-tools.md#which-board-a-read-covers)).
+- A call about an existing task finds the board from the task, so `next`, Done and column names mean
+  that board's.
+- A board found only in another project is refused with the `project` and `board` to pass.
 
 ## kangentic_create_board
 

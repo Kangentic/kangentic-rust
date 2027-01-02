@@ -9,11 +9,12 @@ use kangentic_artifacts::originals::brought::OriginalInput;
 use kangentic_artifacts::originals::pane::PaneKit;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_remote_hosts::files::host_paths::AgentPaths;
-use kangentic_shared_types::{Swimlane, Task};
+use kangentic_shared_types::{ProjectBoard, Swimlane, Task};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
 use crate::error::ToolError;
+use crate::request::board_changes::BoardAsked;
 use crate::tools::browser_capture_file::DeliveredCapture;
 
 /// What a command answers.
@@ -46,8 +47,8 @@ pub struct CallFacts {
     pub is_agent: bool,
     /// The task whose agent calls.
     pub task_id: Option<String>,
-    /// The same task, for a command that writes to a board and is not told which. Only a call that names no project
-    /// keeps it.
+    /// The same task, for a command that writes to a board and is not told which. The resolved project fills it, and
+    /// only for a call that names no project.
     pub own_board_task_id: Option<String>,
     /// The session that calls.
     pub session_id: Option<String>,
@@ -70,6 +71,8 @@ pub struct ProjectMove {
     pub task: String,
     /// The column it lands in. To Do without one.
     pub column: Option<String>,
+    /// The board of the other project, by name or id.
+    pub board: Option<String>,
     pub target_project_id: String,
 }
 
@@ -94,11 +97,17 @@ pub trait CommandContext: Send + Sync {
     /// When the database does not open.
     fn with_database(&self, work: &mut dyn FnMut(&Connection)) -> Result<(), ToolError>;
 
-    /// `resolveColumn`: the column of this name, or To Do without one. `None` when there is no such column.
+    /// The one board of this project that a call means.
+    ///
+    /// # Errors
+    /// When the name fits none, when several are there and none is named, or when they cannot be read.
+    fn board(&self, asked: BoardAsked) -> BoxFuture<'static, Result<ProjectBoard, ToolError>>;
+
+    /// `resolveColumn`: the board's column of this name, or its To Do without one. `None` when it has no such column.
     ///
     /// # Errors
     /// When the board cannot be read.
-    fn column(&self, name: Option<&str>) -> Result<Option<Swimlane>, ToolError>;
+    fn column(&self, board_id: &str, name: Option<&str>) -> Result<Option<Swimlane>, ToolError>;
 
     /// `resolveTask`: the task with this number or id.
     ///

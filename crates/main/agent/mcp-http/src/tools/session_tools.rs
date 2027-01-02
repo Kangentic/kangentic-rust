@@ -8,7 +8,7 @@ use kangentic_shared_types::ValueLocation;
 
 use crate::js::pick;
 use crate::request::context::CallFacts;
-use crate::request::forward::{Forward, project_selector};
+use crate::request::forward::{Forward, board_selector, project_selector};
 use crate::request::handler_helpers::{Annotate, append_notice_line};
 use crate::request::project_resolver::RequestResolver;
 use crate::request::toolbox::Toolbox;
@@ -126,12 +126,14 @@ pub fn register(
                             .optional()
                             .describe("Target column name. Defaults to the To Do column."),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
         Forward::to("promote_backlog", "Failed to move backlog tasks")
             .pass(["itemIds"])
-            .or_null(["column"]),
+            .or_null(["column"])
+            .pass(["board"]),
     );
     tools.forward(
         resolver,

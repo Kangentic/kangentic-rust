@@ -66,8 +66,9 @@ impl ResolvedProject {
         &self,
         command: &str,
         params: Map<String, Value>,
-        facts: CallFacts,
+        mut facts: CallFacts,
     ) -> CommandResponse {
+        facts.own_board_task_id.clone_from(&self.own_board_task_id);
         let refused = |error: String| CommandResponse {
             error: Some(error),
             ..CommandResponse::default()

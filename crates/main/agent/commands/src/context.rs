@@ -14,6 +14,7 @@ use kangentic_workflows::app::Database;
 use rusqlite::Connection;
 
 use crate::app::{App, PictureFolder};
+use crate::columns::column_resolver::{ColumnChoice, ColumnResolution, resolve_column};
 use crate::error::Result;
 use crate::tasks::attachments::StagedAttachment;
 
@@ -102,6 +103,17 @@ impl CommandContext {
 
     pub(crate) fn swimlanes<'a>(&'a self, database: &'a Connection) -> SwimlaneRepository<'a> {
         SwimlaneRepository::new(database, &*self.app.stamps)
+    }
+
+    /// [`resolve_column`]
+    pub(crate) fn column(
+        &self,
+        database: &Connection,
+        board_id: &str,
+        name: Option<&str>,
+        choice: ColumnChoice<'_>,
+    ) -> Result<ColumnResolution> {
+        resolve_column(database, &*self.app.stamps, board_id, name, choice)
     }
 
     pub(crate) fn backlog<'a>(&'a self, database: &'a Connection) -> BacklogRepository<'a> {

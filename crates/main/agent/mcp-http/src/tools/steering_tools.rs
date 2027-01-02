@@ -16,7 +16,6 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     HeldMessageCaller, SentSessionMessageRepository, SessionRepository, TaskRepository,
 };
-use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_mcp_server::schema::{SchemaExt, boolean, number, object, one_of, string};
 use kangentic_mcp_server::{Access, Definition, ToolCall, ToolResult};
 use kangentic_shared_domain::js::{stringify_pretty, trim};
@@ -347,10 +346,6 @@ impl DesignRecord {
     }
 }
 
-fn is_refusal(error: &ToolError) -> bool {
-    error.caught().error().name.as_deref() == Some(RefusalError::NAME)
-}
-
 impl SteeringTools {
     pub(crate) fn caller_task_id(&self) -> Option<String> {
         resolve_caller_task_id(self.caller_session_id.as_deref(), Some(&*self.sessions))
@@ -461,7 +456,7 @@ impl SteeringTools {
                     Ok(ToolResult::text(design_send_reply(number, arrival)))
                 }
                 Ok(Err(error)) => Ok(ToolResult::error(error)),
-                Err(error) if is_refusal(&error) => Ok(ToolResult::error(format!(
+                Err(error) if error.is_refusal() => Ok(ToolResult::error(format!(
                     "Task #{number}'s Design agent did not take the message. {error}"
                 ))),
                 Err(error) => Err(error),
@@ -487,7 +482,7 @@ impl SteeringTools {
             };
             tracing::warn!("[DESIGN-AGENT] a message for task #{number} did not go in: {error}");
             record.write(SentSessionMessageStatus::Failed, Some(&error.to_string()));
-            if !is_refusal(&error) {
+            if !error.is_refusal() {
                 let reports = &record.project.reports;
                 reports.tool_stage_failed(SEND_TOOL, "design_start", error.caught());
             }

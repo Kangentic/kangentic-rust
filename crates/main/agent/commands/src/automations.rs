@@ -32,10 +32,10 @@ use kangentic_shared_types::{
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
-use crate::board_resolver::boards_to_read;
+use crate::board_resolver::{board_id_of_task, board_to_change, boards_to_read};
 use crate::columns::board_file_note;
 use crate::columns::column_resolver::{
-    ANY_COLUMN, columns_named, has_role, list_active_swimlanes, resolve_column, role_of,
+    ANY_COLUMN, columns_named, has_role, list_active_swimlanes, role_of,
 };
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
@@ -225,9 +225,11 @@ pub(crate) fn set_automations(
     let Some(column_name) = params.filled("column") else {
         return decline("column is required");
     };
+    let on_board = board_to_change(params.value("board"), context, "No automation was changed.")?;
     let database = context.database()?;
-    let column =
-        resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN)?.swimlane;
+    let board_id = &on_board.board.id;
+    let found = context.column(&database, board_id, Some(column_name), ANY_COLUMN)?;
+    let column = found.swimlane;
     let Some(raw_rows) = params.given("automations").and_then(Value::as_array) else {
         return decline(
             "automations is required and must be an array. Pass [] to remove every automation on this column.",
@@ -281,8 +283,9 @@ pub(crate) fn set_automations(
         .collect();
     Ok(CommandResponse::told(
         format!(
-            "Replaced \"{}\" automations: {}. {kept} kept their identity and run counts, {created} created.{}{heads_up}",
+            "Replaced \"{}\" automations{}: {}. {kept} kept their identity and run counts, {created} created.{}{heads_up}",
             column.name,
+            on_board.note(),
             counts.join(", "),
             board_file_note(not_saved.as_deref())
         ),
@@ -647,14 +650,38 @@ fn check_text_match(
 
 /// The task that a command names, by its id or its number, with or without a `#`.
 fn named_task(selector: &Value, context: &CommandContext, database: &Connection) -> Result<Task> {
-    let selector = to_text(Some(selector));
-    let name = selector.strip_prefix('#').unwrap_or(&selector);
-    match resolve_task(&context.tasks(database), name)? {
+    match task_of(selector, context, database)? {
         Some(task) => Ok(task),
         None => decline(format!(
-            "No task matches \"{selector}\". Pass a task id or its #number."
+            "No task matches \"{}\". Pass a task id or its #number.",
+            to_text(Some(selector))
         )),
     }
+}
+
+fn task_of(
+    selector: &Value,
+    context: &CommandContext,
+    database: &Connection,
+) -> Result<Option<Task>> {
+    let selector = to_text(Some(selector));
+    let name = selector.strip_prefix('#').unwrap_or(&selector);
+    Ok(resolve_task(&context.tasks(database), name)?)
+}
+
+/// The board of the task that is named, which says where the column is when no board is.
+fn board_of_named_task(
+    selector: Option<&Value>,
+    context: &CommandContext,
+) -> Result<Option<Value>> {
+    let Some(selector) = selector else {
+        return Ok(None);
+    };
+    let database = context.database()?;
+    let Some(task) = task_of(selector, context, &database)? else {
+        return Ok(None);
+    };
+    Ok(Some(board_id_of_task(&task, context, &database)?.into()))
 }
 
 /// `clampLimit`. The original rounds down after it looked for a limit above 0, so one below 1 reads no runs.
@@ -833,9 +860,15 @@ pub(crate) async fn run_automation(
             "column and automation are both required, naming the column and the automation on it.",
         );
     };
+    let board = match params.value("board") {
+        Some(board) => Some(board.clone()),
+        None => board_of_named_task(params.value("task"), context)?,
+    };
+    let on_board = board_to_change(board.as_ref(), context, "Nothing ran.")?;
     let database = context.database()?;
-    let swimlanes = context.swimlanes(&database);
-    let column = resolve_column(&swimlanes, Some(column_name), ANY_COLUMN)?.swimlane;
+    let board_id = &on_board.board.id;
+    let found = context.column(&database, board_id, Some(column_name), ANY_COLUMN)?;
+    let column = found.swimlane;
     let rows = context.automations(&database).list_for_column(&column.id)?;
     let key = |name: &str| trim(name).to_lowercase();
     let wanted = key(automation_name);
@@ -872,7 +905,7 @@ pub(crate) async fn run_automation(
                 task.display_id, task.title, column.name
             ));
         }
-        let columns = swimlanes.list_home()?;
+        let columns = context.swimlanes(&database).list_all()?;
         let requested = automation_move_target_name(mover, &automation.config);
         let target = resolve_move_target(&columns, &column.id, requested, route_of(&task));
         teardown = target

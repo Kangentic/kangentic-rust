@@ -28,8 +28,7 @@ const OPEN_THE_PANE: &str = "OPEN THE PANE. If none is open, call kangentic_brow
 const LET_THE_USER_ACT: &str = "LET THE USER ACT. After asking the user to act in the pane, call only tools that say they do not lock it until they finish.";
 
 const LEAD: &str = "Kangentic MCP server. Provides task, column, backlog, and session tools for one or more Kangentic projects on this machine.";
-const BOARDS_LINE: &str =
-    "A project can hold several boards, so \"the X board\" may mean a project or a board.";
+const BOARDS_LINE: &str = "A project can hold several boards, so \"the X board\" may mean a project or a board. A tool that needs one says so and lists them.";
 const LABELS_RULE: &str = "LABELS WITH A LONG DESCRIPTION: a create or update call with a description of about 1KB or more can lose its labels. Set them in a separate labels-only kangentic_update_task call. Pass `labels: []` for none.";
 const DESCRIPTION_RULE: &str = "EDITING A LONG DESCRIPTION: use kangentic_update_task's `descriptionEdits` (exact find/replace) or `appendDescription`, not the whole `description` again.";
 /// An agent that is shown only the names of tools, and has a workflow feature of its own, takes "put these in a workflow"

@@ -58,7 +58,7 @@ fn a_project_whose_boards_cannot_be_read_is_reported_and_left_out() {
 fn a_deleted_column_leaves_the_names_of_its_own_board_alone() {
     let second = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bug', 'Bugfix', 1, 0, 't'); \
         INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('bug-t', 'bug', 'Triage', 0, 't')";
-    let params = json!({ "column": "Code Review" });
+    let params = json!({ "column": "Code Review", "board": "Default" });
     let (answer, _) = told(
         json!({ "rows": { "a": [second] } }),
         "delete_column",
@@ -70,52 +70,27 @@ fn a_deleted_column_leaves_the_names_of_its_own_board_alone() {
     assert!(!left.contains(&json!("Triage")), "{left:?}");
 }
 
-/// A tool that writes takes no `board`. A change for a column of another board, or for the other one of two columns with
-/// one name, would be saved where nobody meant it.
+/// A project of that name is there twice, so a name alone would reach the wrong one.
 #[test]
-fn a_tool_that_writes_finds_its_column_on_the_home_board_alone() {
-    const PLANNING: &str = "00000000-0000-4000-8000-000000000002";
-    let second = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bug', 'Bugfix', 1, 0, 't'); \
-        INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('bug-p', 'bug', 'Planning', 0, 't'); \
-        INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('bug-t', 'bug', 'Triage', 1, 't')";
-    let entry = json!({ "modelOverride": "big" });
-    let steps = steps_in(
-        world(json!({ "rows": { "a": [second] } })),
-        &[
-            (
-                "create_board_profile",
-                json!({ "name": "Heavy", "columns": { "Planning": entry } }),
-            ),
-            (
-                "update_board_profile",
-                json!({ "profile": "Heavy", "columns": { "Triage": entry } }),
-            ),
-            (
-                "update_column",
-                json!({ "column": "Triage", "name": "Sorted" }),
-            ),
-            ("create_task", json!({ "title": "New", "column": "Triage" })),
-        ],
-    );
-
-    let (made, asked) = &steps[0];
-    assert_eq!(made["success"], json!(true), "{made}");
-    let saved = asked.iter().find(|event| event[0] == "profiles");
-    let saved = saved.unwrap_or_else(|| panic!("{asked:?}"));
-    let columns = saved[1][0]["columns"].as_object().unwrap();
-    assert_eq!(columns.keys().collect::<Vec<_>>(), [PLANNING]);
-
-    let refusals = [
-        "Unknown column \"Triage\"",
-        "Column \"Triage\" not found",
-        "Column \"Triage\" not found",
-    ];
-    for ((answer, _), words) in steps[1..].iter().zip(refusals) {
-        let error = answer["error"].as_str();
-        assert!(
-            error.is_some_and(|error| error.starts_with(words)),
-            "{answer}"
-        );
+fn a_move_to_a_board_of_a_project_whose_name_is_shared_names_its_id() {
+    let made =
+        "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
+        SELECT 't1', 'One', 1, id, 0, 't', 't' FROM swimlanes WHERE role = 'todo'";
+    for (name, call) in [
+        (
+            "Mobile",
+            "targetProject: \"Mobile\" and board: \"Invoices\".",
+        ),
+        (
+            "shop",
+            "targetProject: \"b\" and board: \"Invoices\" (shop).",
+        ),
+    ] {
+        let more = json!({ "otherName": name, "rows": { "a": [made], "b": [INVOICES] } });
+        let task = json!({ "taskId": "t1", "board": "Invoices", "column": "Planning" });
+        let (answer, _) = told(more, "move_task", task);
+        let error = answer["error"].as_str().unwrap();
+        assert!(error.ends_with(call), "{error}");
     }
 }
 

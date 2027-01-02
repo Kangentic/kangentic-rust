@@ -2,7 +2,6 @@
 import '../../../mcp-http/fixtures/record/no-builtin-modules';
 import '../http-listener';
 import { takeAwayDisk } from '../../../mcp-http/fixtures/record/empty-disk';
-import { withoutBoards } from '../../../mcp-http/fixtures/newer/without-boards';
 import { PLACE_TOOLS } from '../../../mcp-http/fixtures/record/newer-tools';
 import { claudeEvents, context, directive, hookEvent, long, one } from '../recordings/hooks';
 import { HELLO, LIST, SCENES, served, type Scene } from '../recordings/server';
@@ -16,6 +15,8 @@ async function placeTools(scene: Scene): Promise<unknown> {
   const { answers } = await served(scene, () => 'told') as { answers: { names: string[] }[] };
   return answers.map(({ names }) => names.filter((name) => PLACE_TOOLS.includes(name)));
 }
+/** What each caller's calls tell their commands: an agent's own task says which board is meant. */
+const calls = SCENES.filter((scene) => scene.posts.some(([, { params }]) => (params as { name?: string } | undefined)?.name === 'kangentic_run_automation'));
 const lists = SCENES.slice(0, 1).map((scene): Scene => ({ ...scene, posts: scene.posts.filter(([, message]) => message === LIST) }));
 
 const before = [
@@ -40,11 +41,11 @@ const realPath = 'C:\\Users\\dev\\AppData\\Local\\Temp\\claude\\d2de7f4d8522912b
 
 export default {
   'server-instructions-of-callers': {
-    call: (scene: Scene) => // An answer run is told nothing about projects.
-    served(scene, (text) => (text.includes('PROJECT ROUTING RULE') ? withoutBoards(text) : text)),
+    call: (scene: Scene) => served(scene, (text) => text),
     now: '2026-08-04T12:00:00.000Z',
     inputs: greetings.filter((scene) => scene.posts.length > 0).map((scene): [Scene] => [scene]),
   },
+  'calls-of-callers': { call: (scene: Scene) => served(scene, () => 'told'), now: '2026-08-04T12:00:00.000Z', inputs: calls.map((scene): [Scene] => [scene]) },
   'place-tools-of-callers': { call: placeTools, now: '2026-08-04T12:00:00.000Z', inputs: lists.map((scene): [Scene] => [scene]) },
   'hook-event': {
     call: hookEvent,

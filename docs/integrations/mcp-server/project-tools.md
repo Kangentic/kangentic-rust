@@ -46,7 +46,7 @@ A project can hold several boards, so "the X board" may name a project or a boar
 - A board nobody named is called `Default`.
 - A board found only in another project is refused with the `project` and `board` to pass.
 
-The tools that write tasks, columns, automations and Board Profiles have no `board` yet, so a column they name is one of the home board's. A task is still found by its number or id on any board. The two that plan a workflow's task, `kangentic_save_workflow` and `kangentic_add_workflow_task`, take one.
+The tools that write never guess: [Which board a tool acts on](board-tools.md#which-board-a-tool-acts-on).
 
 Use `kangentic_list_projects` (below) to discover valid selectors, and `kangentic_register_project` to add a folder as a new project.
 
@@ -129,11 +129,11 @@ When another program holds a file in `.kangentic/`, the project is deleted and t
 
 ### kangentic_move_task_to_project
 
-Move a task to a different project. It becomes a new task there, with a new ID and number, and the old one is deleted. To move a task between columns of one project, use [kangentic_move_task](task-tools.md#kangentic_move_task), which keeps the task, its worktree and its conversation. A same-project call is rejected with a pointer to it.
+Move a task to a different project. It becomes a new task there, with a new ID and number, and the old one is deleted. To move a task between boards or columns of one project, use [kangentic_move_task](task-tools.md#kangentic_move_task), which keeps the task, its worktree and its conversation. A same-project call is rejected with a pointer to it.
 
 Title, description, labels, priority, creation time, attachments, links, and whether its column automations are disabled go with it. The link to its pull request stays behind, because that belongs to the old project's repository, and the question and the answer say so. The task lands in the target board's To Do column by default. Landing in an `auto_spawn`-enabled `column` spawns an agent there, the same as `kangentic_create_task`.
 
-**A started task needs the user's yes.** An agent, a conversation and a worktree belong to the project they were made in, so they do not go along, as with a delete. For a task that has a session, a worktree on disk or an earlier conversation outside To Do, the first call changes nothing and returns the question to ask, naming the live agent, the commits not on the base branch and the uncommitted files. The answer is read as for [kangentic_delete_board](board-tools.md#kangentic_delete_board), and the question has to name the task and both projects. When the task does more work before the yes is used, the agent has to ask again. A task that was never started moves at once.
+**A started task needs the user's yes.** An agent, a conversation and a worktree belong to the project they were made in, so they do not go along, as with a delete. For a task that has a session, a worktree on disk or an earlier conversation outside To Do, the first call changes nothing and returns the question to ask, naming the live agent, the commits not on the base branch and the uncommitted files. The answer is read as for [kangentic_delete_board](board-tools.md#kangentic_delete_board), and the question has to name the task and both projects, and the board when the target project has several. When the task does more work before the yes is used, the agent has to ask again. A task that was never started moves at once.
 
 **What it refuses.** A Done task, the task the calling agent works on, and a task still in a workflow, naming [kangentic_remove_from_workflow](workflow-tools.md#kangentic_remove_from_workflow) as the way out. A task whose workflow was deleted is not in one, so it moves. It also refuses a task that has local artifacts, because they stay in this project's folder under this task's ID.
 
@@ -144,4 +144,5 @@ The new task and its attachments are made first and the old one is deleted last.
 | `taskId` | string | Yes | Task ID (numeric display ID or full UUID) in the source project |
 | `targetProject` | string | Yes | Destination project name (case-insensitive) or UUID. Must differ from the source project. |
 | `column` | string | No | Target column on the destination board (case-insensitive). Defaults to the destination board's To Do column. The destination's done-role column is refused, the same way [kangentic_create_task](task-tools.md#kangentic_create_task) refuses it. |
+| `board` | string | No | Name or id of the destination board. Needed when the target project has several. |
 | `project` | string | No | Source project name (case-insensitive) or UUID - not the destination. Omit to target the active project. |

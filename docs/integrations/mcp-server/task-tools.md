@@ -29,7 +29,7 @@ sources:
 
 ## kangentic_create_task
 
-Create a task on the board (default: the To Do column of the active project's home board) or in the backlog. This is the only task-creation tool. Pass `column: "Backlog"` (case-insensitive) to create a backlog item instead of a board task. With no `column`, the task always lands in that board's To Do column - never the backlog.
+Create a task on a board or in the backlog. This is the only task-creation tool. Pass `column: "Backlog"` (case-insensitive) to create a backlog item instead of a board task. With no `column`, the task lands in the board's To Do column, never the backlog. A project with several boards needs `board`, unless a task's own agent creates it on the board its task is on ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)).
 
 The done-role column is refused. A task created there would be archived off the board the moment it existed, so the error says that and points at [kangentic_move_task](#kangentic_move_task), rather than reporting the column as missing. [kangentic_promote_backlog](backlog-tools.md#kangentic_promote_backlog) and [kangentic_move_task_to_project](project-tools.md#kangentic_move_task_to_project) refuse it the same way, for the same reason.
 
@@ -55,6 +55,7 @@ The done-role column is refused. A task created there would be archived off the 
 | `prNumber` | number | No | Pull request number this task is about. This is the field the linker actually anchors on (Tier 1); it is derived from `prUrl` when omitted, so passing the URL alone is enough for a standard `/pull/<n>` URL. Board tasks only. |
 | `artifacts` | array | No | Links the task starts with as [artifacts](../artifacts.md): `[{ url: string, name?: string }]`, at most 50. Any http or https link is accepted; one that is not a link is refused and no task is created. Recorded as added by an agent. A recognised link in `description` is added too. Board tasks only. |
 | `automationsDisabled` | boolean | No | Create the task with its column automations paused: no On task enter, On agent turn end or On task exit automation runs for it, in any column, and Kangentic approves none of its plans, until resumed with `kangentic_update_task`. See [Disabling automations for one task](../../architecture/automations/triggers.md#disabling-automations-for-one-task). The response says so and `data.automationsDisabled` reports it. Board tasks only. |
+| `board` | string | No | Name or id of the board, when the project has several ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)). |
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 **Filing a review task:** `prUrl` / `prNumber` are how a task names the PR it is about, and they are what links it. Writing the URL into `description` instead does **not** link it - the linker's anchors are git state and the stored `pr_number` only, never authored prose (see [PR linking](../pull-requests/pr-linking.md#the-confidence-ladder)). Both are applied as a follow-up update immediately after the row is created, so `pr_state` starts null; a forced resolve fires right after the write and fills in the live PR state, so the card shows its PR pill without waiting for the background sweep.
@@ -211,14 +212,15 @@ Links a tracker issue to a task, or takes one off. The card and task detail show
 
 Move a task to a different column, optionally placing it at a chosen slot in that column. Triggers the same lifecycle as a UI drag: spawning/suspending agents, creating/cleaning up worktrees, and running the columns' automations. Moving to the Done column auto-archives the task, and moving OUT of Done un-archives it again so it returns to the board. Moving to To Do kills the session, removes its records and session folders, removes the worktree, and drops the PR link of a task that did its own work.
 
-In a project with several boards, `column` is looked up on the home board only. A task that is on another board and is moved by a column's name goes to the home board's column of that name, and `"next"` is refused for it. Move such a task on the screen.
+`column` is looked up on the task's own board. `board` moves the task to another board of its project.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `taskId` | string | Yes | Task ID (numeric display ID or full UUID) |
-| `column` | string | Yes | Target column name (case-insensitive, e.g. `"Review"`, `"Done"`), or `"next"` for the column after the task's current one. A column literally named "next" wins. |
+| `column` | string | Unless `board` names another board | Target column name (case-insensitive, e.g. `"Review"`, `"Done"`), or `"next"` for the column after the task's current one. A column literally named "next" wins. |
 | `position` | number | No | Zero-based ordinal slot among the column's tasks (not a raw stored position); the tasks at and below it shift down. Clamped to the column, so a value past the end lands last. Repositioning within the task's current column counts slots among the other tasks there, so 0 is the top. Omit to append to the end of the column, which is the default. It does nothing useful on a move into Done, which archives the task. |
 | `message` | string | No | A message for the agent in the destination column (up to 20,000 characters, line breaks kept). It is delivered once that agent's turn ends, after the column's own On task enter automations, so the move and its hand-off are one call: a separate `kangentic_send_session_message` cannot reach a session the move itself is suspending or starting. When no agent runs where the task lands (a column that starts none, a paused agent), the message is held for the task's next agent ([Held messages](../../architecture/sessions/held-messages.md)); a move into Done holds nothing and drops it. When the move resumes the task's main conversation after isolated column sessions, a message leaves those sessions' final messages out of the return recap, since it usually repeats the last one ([Resume](../../architecture/sessions/resume.md)). Refused on a move that stays in the task's column, except from the task's own agent (see below). |
+| `board` | string | No | Name or id of another board of the project to move the task to. Its id, number, worktree and conversation stay. Without `column` it lands in the column of the same name there, or else of the same role (To Do or Done). With neither, the move is refused and the reply lists that board's columns. |
 | `project` | string | No | Project selector to target a different project |
 
 Naming the task's **current** column together with `position` repositions it in place. That path
@@ -293,6 +295,7 @@ for sequencing a column by priority or execution order ("order To Do so the auth
 |-----------|------|----------|-------------|
 | `column` | string | Yes | Column name whose tasks are being reordered (case-insensitive) |
 | `taskIds` | string[] | Yes | Task IDs (numeric display IDs or full UUIDs), in the order they should appear from the top, at least one. Every ID must already be in that column. |
+| `board` | string | No | Name or id of the board, when the project has several ([which board a tool acts on](board-tools.md#which-board-a-tool-acts-on)). |
 | `project` | string | No | Project selector to target a different project |
 
 **Prefix semantics.** The listed tasks take the top slots in the order given; any task in the column

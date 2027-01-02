@@ -276,10 +276,12 @@ pub fn register(
                             "The column's complete new list, in run order. This REPLACES what is there.",
                         ),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
-        Forward::to("set_automations", "Failed to set automations").pass(["column", "automations"]),
+        Forward::to("set_automations", "Failed to set automations")
+            .pass(["column", "board", "automations"]),
     );
     tools.forward(
         resolver,
@@ -358,11 +360,12 @@ pub fn register(
                         ),
                     )
                     .field("task", string().describe("Task id or #number to run it against."))
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::Mutating),
         Forward::to("run_automation", "Failed to run the automation")
-            .pass(["column", "automation", "task"])
+            .pass(["column", "board", "automation", "task"])
             .by(&caller),
     );
 }

@@ -16,7 +16,10 @@ use serde_json::{Value, json};
 use super::{not_found, task_named};
 use crate::MOVE_MESSAGE_MAX_CHARS;
 use crate::app::TaskMoveOptions;
-use crate::columns::column_resolver::{ANY_COLUMN, has_role, is_done, resolve_column, role_of};
+use crate::board_resolver::{OnBoard, board_id_of_task, board_to_change, board_to_move_to};
+use crate::columns::column_resolver::{
+    ANY_COLUMN, column_named, has_role, is_done, names_of, resolvable, role_of,
+};
 use crate::columns::column_task_order::{column_tasks_in_order, run_groups_for_column};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
@@ -73,6 +76,8 @@ fn message_of(value: Option<&Value>) -> Result<Option<&str>> {
 struct Move<'a> {
     context: &'a CommandContext,
     column: Swimlane,
+    /// The board it goes to, for a move to another one.
+    to_board: Option<OnBoard>,
     slot: Option<f64>,
     message: Option<&'a str>,
     /// The task's own agent asks.
@@ -86,28 +91,53 @@ pub(crate) async fn move_task(
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");
     };
-    let Some(column_name) = params.filled("column") else {
+    let column_name = params.filled("column");
+    let board = params
+        .value("board")
+        .filter(|board| board.as_str() != Some(""));
+    if column_name.is_none() && board.is_none() {
         return decline("column is required");
-    };
+    }
     let slot = slot_of(params.value("position"))?;
     let message = message_of(params.value("message"))?;
-    let (task, is_own, column) = {
+    let (task, own_board_id) = {
         let database = context.database()?;
         let task = task_named(&context.tasks(&database), task_id)?;
-        let is_own = context.caller.task_id.as_ref() == Some(&task.id);
-        let column =
-            match resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN) {
-                Ok(resolution) => resolution.swimlane,
-                Err(CommandError::Declined(_)) if trim(column_name).to_lowercase() == "next" => {
-                    next_column(&task, is_own, context, &database)?
+        let own_board_id = board_id_of_task(&task, context, &database)?;
+        (task, own_board_id)
+    };
+    let is_own = context.caller.task_id.as_ref() == Some(&task.id);
+    // A column is one of the task's own board unless the call names another.
+    let to_board = match board {
+        None => None,
+        Some(board) => Some(board_to_move_to(board, context)?),
+    }
+    .filter(|to_board| to_board.board.id != own_board_id);
+    let column = {
+        let database = context.database()?;
+        match (column_name, &to_board) {
+            (Some(name), Some(to_board)) => {
+                column_on_another_board(name, &to_board.board.id, context, &database)?
+            }
+            (Some(name), None) => {
+                match context.column(&database, &own_board_id, Some(name), ANY_COLUMN) {
+                    Ok(resolution) => resolution.swimlane,
+                    Err(CommandError::Declined(_)) if is_next(name) => {
+                        next_column(&task, is_own, context, &database)?
+                    }
+                    Err(error) => return Err(error),
                 }
-                Err(error) => return Err(error),
-            };
-        (task, is_own, column)
+            }
+            (None, Some(to_board)) => {
+                counterpart_column(&task, &to_board.board.id, context, &database)?
+            }
+            (None, None) => return decline("column is required"),
+        }
     };
     let wanted = Move {
         context,
         column,
+        to_board,
         slot,
         message,
         is_own,
@@ -310,8 +340,13 @@ impl Move<'_> {
         };
         Ok(CommandResponse::told(
             format!(
-                "Moving \"{}\" (#{}) to {}{place}.{hand_off}{own_session_note}",
-                task.title, task.display_id, column.name
+                "Moving \"{}\" (#{}) to {}{}{place}.{hand_off}{own_session_note}",
+                task.title,
+                task.display_id,
+                column.name,
+                self.to_board
+                    .as_ref()
+                    .map_or_else(String::new, OnBoard::note)
             ),
             json!({
                 "id": task.id,
@@ -337,6 +372,54 @@ fn own_session_note(is_own_session: bool, column: &Swimlane) -> String {
     }
 }
 
+fn is_next(column_name: &str) -> bool {
+    trim(column_name).to_lowercase() == "next"
+}
+
+fn column_on_another_board(
+    name: &str,
+    board_id: &str,
+    context: &CommandContext,
+    database: &Connection,
+) -> Result<Swimlane> {
+    match context.column(database, board_id, Some(name), ANY_COLUMN) {
+        Ok(resolution) => Ok(resolution.swimlane),
+        Err(CommandError::Declined(refusal)) if is_next(name) => decline(format!(
+            "\"next\" is a column of the task's own board, and this names another. Pass the column's name. {refusal}"
+        )),
+        Err(error) => Err(error),
+    }
+}
+
+/// The column of another board that stands for the one a task is in: the same name, else the same role, because either
+/// board's To Do or Done may have another name. Never a default one, as a board's To Do would reset a started task.
+fn counterpart_column(
+    task: &Task,
+    board_id: &str,
+    context: &CommandContext,
+    database: &Connection,
+) -> Result<Swimlane> {
+    let swimlanes = context.swimlanes(database);
+    let current = swimlanes.get_by_id(&task.swimlane_id)?;
+    let columns = resolvable(swimlanes.list_for_board(board_id)?, true);
+    let found = current.as_ref().and_then(|current| {
+        let with_role = || {
+            let role = current.role.as_ref()?;
+            let mut columns = columns.iter();
+            columns.find(|column| column.role.as_ref() == Some(role))
+        };
+        column_named(&columns, &current.name).or_else(with_role)
+    });
+    match found {
+        Some(column) => Ok(column.clone()),
+        None => decline(format!(
+            "That board has no \"{}\" column, so say which one to use. Its columns: {}. The task did not move.",
+            current.map_or_else(|| "matching".to_owned(), |current| current.name),
+            names_of(&columns)
+        )),
+    }
+}
+
 /// The column after the task's own, on its route.
 fn next_column(
     task: &Task,
@@ -344,7 +427,8 @@ fn next_column(
     context: &CommandContext,
     database: &Connection,
 ) -> Result<Swimlane> {
-    let columns = context.swimlanes(database).list_home()?;
+    // A task that came from another board has been in a column of that one.
+    let columns = context.swimlanes(database).list_all()?;
     if is_own && let Some(refusal) = stale_next_refusal(task, &columns, context, database)? {
         return decline(refusal);
     }
@@ -431,11 +515,23 @@ pub(crate) fn reorder_tasks(
     let Some(requested) = requested.filter(|ids| !ids.is_empty()) else {
         return decline("taskIds is required and must list at least one task.");
     };
+    let board = {
+        let database = context.database()?;
+        let first = to_text(requested.first());
+        let first = task_named(&context.tasks(&database), &first)?;
+        match params.value("board") {
+            Some(board) => board.clone(),
+            // Two boards can have a column of this name, and the first task says which one is meant.
+            None => board_id_of_task(&first, context, &database)?.into(),
+        }
+    };
+    let on_board = board_to_change(Some(&board), context, "Nothing was reordered.")?;
     let (column, ordered) = {
         let database = context.database()?;
         let tasks = context.tasks(&database);
-        let column =
-            resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN)?.swimlane;
+        let board_id = &on_board.board.id;
+        let found = context.column(&database, board_id, Some(column_name), ANY_COLUMN)?;
+        let column = found.swimlane;
         let ids: Vec<String> = tasks
             .list(Some(&column.id))?
             .into_iter()

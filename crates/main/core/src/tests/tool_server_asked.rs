@@ -529,6 +529,20 @@ async fn an_agent_puts_the_left_panel_in_order_and_makes_boards() {
     for name in ["Home", "Copy"] {
         assert!(listed.contains(name), "{name}: {listed}");
     }
+
+    // With several boards a task goes to the one that is named, and to none by a guess.
+    let mut asked = json!({ "title": "Which?" });
+    let why = refuses("kangentic_create_task", asked.clone()).await;
+    assert!(
+        why.contains("This project has several boards: \"Copy\", \"Default\", \"Bugfix\"."),
+        "{why}"
+    );
+    asked["board"] = json!("bugfix");
+    let told = does("kangentic_create_task", asked).await;
+    assert!(told.contains("on the \"Bugfix\" board"), "{told}");
+    let asked = json!({ "taskId": "1", "board": "copy" });
+    let told = does("kangentic_move_task", asked).await;
+    assert!(told.contains("on the \"Copy\" board"), "{told}");
 }
 
 /// The cases of `mcp-closed-project-files.test.ts`. A change writes the database to the board's file, and the database of a

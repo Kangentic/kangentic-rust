@@ -5,6 +5,7 @@ use kangentic_app_traits::PartError;
 use kangentic_database::DatabaseError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_worktrees::state::search_core::SearchError;
 use kangentic_mcp_server::ToolFailure;
 use kangentic_retrieval_index::worker::calls::CallError;
@@ -36,6 +37,12 @@ impl ToolError {
     #[track_caller]
     pub fn refused(message: String) -> Self {
         PartError::Refused(message).into()
+    }
+
+    /// Whether the app said no, so that the text is an answer and no failure.
+    #[must_use]
+    pub(crate) fn is_refusal(&self) -> bool {
+        self.caught().error().name.as_deref() == Some(RefusalError::NAME)
     }
 
     #[must_use]

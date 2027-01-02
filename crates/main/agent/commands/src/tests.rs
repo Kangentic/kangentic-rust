@@ -52,6 +52,13 @@ fn a_read_says_which_board_it_means() {
 }
 
 #[test]
+fn a_write_goes_to_the_board_that_is_meant() {
+    world::replay("newer/boards-tasks");
+    world::replay("newer/boards-columns");
+    world::replay("newer/boards-to-project");
+}
+
+#[test]
 fn columns_are_changed_added_and_deleted() {
     world::replay("columns-update");
     world::replay("columns-create");
