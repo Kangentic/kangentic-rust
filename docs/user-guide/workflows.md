@@ -43,7 +43,7 @@ breadcrumb that reads where you came from, then Workflows, then the workflow's n
 crumb where the list's title sits. Opened from a board card, the first crumb is that board's project,
 and it takes you back to the board. Opened from a task window over the Agent Monitor, it is the Agent
 Monitor, and it reopens it. Opened from the list or the rail, it is the open project when the
-workflow has tasks on its board, otherwise the workflow's home project. The page forgets where you
+workflow has tasks in it, otherwise the workflow's home project. The page forgets where you
 came from once you step off the workflow. In a Workflows window of its own there is no project
 crumb. Workflows goes to the list, and so does Escape. A single tap of the mouse back button goes
 back to where you came from, or to the list when the page was opened from there. When the header runs
@@ -102,7 +102,7 @@ through the board's own task delete, and a task that has run stays. A task that 
 stays in To Do as an ordinary task, and a toast names it. Its tasks in Done stay in Done,
 and once the workflow is gone they are ordinary tasks, so Backlog, Move to and New workflow work on
 them as on any task. Deleting a project does to its workflows what deleting each of its tasks would.
-A workflow it was home to goes, and its tasks on other boards become ordinary tasks. A task
+A workflow it was home to goes, and its tasks in other projects become ordinary tasks. A task
 elsewhere that waited only on its tasks starts. A running or paused workflow left with no task is
 deleted; a finished one stays. A plan with a task on that board refuses to start until you save it
 again without that task. A workflow deleted somewhere else (its agent, an MCP call, the other
@@ -150,9 +150,9 @@ view, and ends when its workflow is deleted or finishes.
 the pointer says what a release would do, or why it cannot. In the inspector, the route list
 starts at To Do and ends at Done, both locked on, and its switches turn each column between them on
 or off for that task; the X on a link row removes the link, and Add blocker makes the task wait for
-another. Its menu lists the workflow's tasks first, then, under a divider, the tasks on the same
-board that are in no workflow and not in Done or the archive, and Find narrows both by title or
-number. When both lists are empty, the menu says "No task it can wait for." Picking one
+another. Its menu lists the workflow's tasks first, then, under a divider, the tasks of the same
+project, on any of its boards, that are in no workflow and not in Done or the archive, and Find
+narrows both by title or number. When both lists are empty, the menu says "No task it can wait for." Picking one
 of those takes it into the workflow where it is, in To Do or already started, so a task can wait on
 work already in flight; from then on the workflow drives it like any of its tasks. An agent can do
 the same for a task on any board over MCP. A control that would break a rule stays in place,

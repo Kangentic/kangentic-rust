@@ -126,8 +126,8 @@ automatically (a fired webhook and a half-run script are not safe to repeat blin
 
 ## kangentic_list_automations
 
-Read a column's automations, or the whole board's. This is the right first call for "what does this
-board do": a board-wide read answers it once instead of one call per column.
+Read a column's automations, or every column's. This is the right first call for "what does this
+board do": one read with no `column` answers it instead of one call per column.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

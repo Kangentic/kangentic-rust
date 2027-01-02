@@ -49,7 +49,7 @@ sources:
   task leaves no tab that would select an empty pane. The panel keeps every other tab live.
 - `resolve_terminal_force_collapse()` says which of three reasons holds the panel closed:
   - `every-session-detached` when no tab is left.
-  - `no-sessions` while the project has no session at all.
+  - `no-sessions` while the board on the screen has no session.
   - `detail-windows-restoring` while a project switch brings its task windows back.
 
   The first two take the panel to zero height (`takes_no_height()`), since it has nothing to draw.

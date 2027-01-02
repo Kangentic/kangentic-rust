@@ -27,7 +27,7 @@ sources:
 
 The bottom panel shows terminal output for running sessions.
 
-While the project has no session, the panel is hidden and the board takes its height. The first session that starts opens the panel at your saved height, or leaves it collapsed if you collapsed it.
+In a project with several boards the panel holds the sessions of the board on the screen alone. The others run on, and their tabs come back with their board. While the board on the screen has no session, the panel is hidden and the board takes its height. The first session that starts opens the panel at your saved height, or leaves it collapsed if you collapsed it.
 
 ### Session Tabs
 
@@ -48,7 +48,7 @@ The amber marks replace the previous auto-focus behavior (which switched the pan
 
 ### Activity Tab
 
-The leftmost tab shows an activity log - structured events from all sessions. This is a plain list (not a terminal) showing tool calls, idle events, and session state changes.
+The leftmost tab shows an activity log - structured events from all sessions that have a tab. This is a plain list (not a terminal) showing tool calls, idle events, and session state changes.
 
 ### Links
 

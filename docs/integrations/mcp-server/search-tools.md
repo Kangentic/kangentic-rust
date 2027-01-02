@@ -26,7 +26,7 @@ A query of the form `#<number>` (e.g. `#42`) is a ticket lookup instead of a tex
 | `query` | string | Yes | Search keyword (case-insensitive). Backlog hits also match on labels. A `#<number>` query (e.g. `#42`) is a ticket lookup: board tasks by display-ID prefix, no text/backlog match. |
 | `scope` | `'board' \| 'backlog' \| 'both'` | No | Which surface to search. Defaults to `"both"`. |
 | `status` | `'active' \| 'completed' \| 'all'` | No | Filter board hits. Defaults to `"all"`. Ignored for backlog hits. |
-| `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). |
+| `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). Ignored for backlog hits, since the backlog is the project's. |
 | `project` | string | No | Search another project (name or UUID). |
 
 Results are grouped under `Board (N):` and `Backlog (N):` sections so the agent can see at a glance which surface each hit came from. Board and backlog hits both render their labels as `[a, b]`, omitted when there are none. Note the asymmetry in *matching*: backlog items match on their labels, board tasks match on title and description only, so a board task is not found by searching for one of its labels.

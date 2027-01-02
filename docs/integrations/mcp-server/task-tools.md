@@ -29,7 +29,7 @@ sources:
 
 ## kangentic_create_task
 
-Create a task on the board (default: the To Do column on the active board) or in the backlog. This is the only task-creation tool. Pass `column: "Backlog"` (case-insensitive) to create a backlog item instead of a board task. With no `column`, the task always lands in the active board's To Do column - never the backlog.
+Create a task on the board (default: the To Do column of the active project's home board) or in the backlog. This is the only task-creation tool. Pass `column: "Backlog"` (case-insensitive) to create a backlog item instead of a board task. With no `column`, the task always lands in that board's To Do column - never the backlog.
 
 The done-role column is refused. A task created there would be archived off the board the moment it existed, so the error says that and points at [kangentic_move_task](#kangentic_move_task), rather than reporting the column as missing. [kangentic_promote_backlog](backlog-tools.md#kangentic_promote_backlog) and [kangentic_move_task_to_project](project-tools.md#kangentic_move_task_to_project) refuse it the same way, for the same reason.
 
@@ -210,6 +210,8 @@ Links a tracker issue to a task, or takes one off. The card and task detail show
 ## kangentic_move_task
 
 Move a task to a different column, optionally placing it at a chosen slot in that column. Triggers the same lifecycle as a UI drag: spawning/suspending agents, creating/cleaning up worktrees, and running the columns' automations. Moving to the Done column auto-archives the task, and moving OUT of Done un-archives it again so it returns to the board. Moving to To Do kills the session, removes its records and session folders, removes the worktree, and drops the PR link of a task that did its own work.
+
+In a project with several boards, `column` is looked up on the home board only. A task that is on another board and is moved by a column's name goes to the home board's column of that name, and `"next"` is refused for it. Move such a task on the screen.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

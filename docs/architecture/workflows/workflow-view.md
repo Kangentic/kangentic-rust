@@ -41,8 +41,8 @@ it, and so does the Projects rail item. It detaches as pop-out kind `'workflows'
 
 - **The list** reads `workflow:listAll` (`list_all_workflow_summaries`,
   `screen_read.rs`): every workflow on every project, finished ones included, each a
-  `WorkflowListEntry` with its home and `projectIds` (the home first, then each board a started or
-  planned task is on). A home whose database will not open lists none and is reported
+  `WorkflowListEntry` with its home and `projectIds` (the home first, then each project a started or
+  planned task is in). A home whose database will not open lists none and is reported
   (`view_list_all`), and so is a workflow that cannot be summarized, which alone is left out
   (`view_list_all_summary`). Each read is a full recompute in the core, so `load_all_workflows` runs one
   at a time: a call made meanwhile joins one trailing read, and its promise resolves after that
@@ -146,7 +146,7 @@ it, and so does the Projects rail item. It detaches as pop-out kind `'workflows'
     Knowledge Graph records the open project's board: the Graph is not an origin, so its crumb
     goes to that board.
   - **No origin** (the list, the rail, New workflow): the open project when the workflow has a
-    task on its board (the board store's tasks, else the list entry's `projectIds`), otherwise
+    task in it (the board store's tasks, else the list entry's `projectIds`), otherwise
     the home project.
   - **Detached**: none, so the window reads Workflows and the name.
 
@@ -271,9 +271,11 @@ crates/renderer/utils/
   longer change." Run off therefore adds no row and moves nothing below. There is no Plan
   approval section above the route any more, in the inspector or in task detail's panel.
 - A step name the row cuts short has a
-  Tooltip with the full name. When the workflow spans boards, the board name (a Folder icon,
-  `workflow-route-board`) sits on a line above the task's title in the inspector header, and above
-  the workflow row in task detail's Workflow panel.
+  Tooltip with the full name. When the workflow spans projects, or has a task in a project with
+  several boards, a line (a board icon, `workflow-route-board`) says where the task's columns are: the
+  board's name within one project, and across projects `project > board`, or the project's name alone
+  where it has one board. The line sits above the task's title in the inspector header, and above the
+  workflow row in task detail's Workflow panel.
 - **The lock on the board** is the core's own predicate (`crates/shared/domain/src/workflows/lock.rs`), asked by the
   drop and by `move_task` before the card moves, so a refused card never slides and snaps back.
   A card only its workflow moves (`is_locked_on_board`) is held to its column for the whole drag

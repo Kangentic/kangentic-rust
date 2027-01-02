@@ -27,9 +27,9 @@ Kangentic uses a two-database design:
 
 This separation keeps project data isolated. Deleting a project removes its database file. First it
 takes its tasks out of the workflows other databases hold (`detach_project` in
-`crates/main/workflows/src/service/project_removal.rs`): links in other homes that name its tasks go, tasks on
-other boards in a workflow it was home to become ordinary tasks, and a running or paused workflow
-homed elsewhere that is left with no task is deleted from its home database (only when every board
+`crates/main/workflows/src/service/project_removal.rs`): links in other homes that name its tasks go, tasks in
+other projects in a workflow it was home to become ordinary tasks, and a running or paused workflow
+homed elsewhere that is left with no task is deleted from its home database (only when every project
 could be read). Nothing else in another project's database changes.
 
 ## Database Locations

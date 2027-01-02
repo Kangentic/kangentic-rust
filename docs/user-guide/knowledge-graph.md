@@ -130,7 +130,7 @@ repaint the identical picture.
 
 **Filter** scopes the map by time (Any, 30 days, 90 days) and by status (Any, Done, Open), each a
 row of buttons so every choice shows and takes one click. Done is a task in the Done column (or
-archived, which only moving to Done does), and Open is every other task on the board. Both rows
+archived, which only moving to Done does), and Open is every other task. Both rows
 always show their three choices, lined up in columns, so changing the scope never moves the panel.
 A choice that cannot narrow this index is disabled, and its tooltip says why: both time windows
 when nothing is older than 30 days, a status no task has, and the one status every task has.

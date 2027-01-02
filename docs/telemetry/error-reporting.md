@@ -779,7 +779,9 @@ in one Sentry org, one triage surface.
     reports that read itself, with `command: get_task_report` and `stage: changes`.
     `kangentic_register_project` answers a failed read of a host's board file and a failed write of
     `kangentic.local.json` as warnings in its reply, so it reports both itself, with
-    `command: register_project` and `step` `host_board_read` or `local_board_write`.
+    `command: register_project` and `step` `host_board_read` or `local_board_write`. A project
+    whose boards cannot be read, while a tool call looks for a board by name or lists the projects,
+    is reported with `command: list_boards`, and the answer goes on without that project's boards.
   - `mcp_server_start`: the MCP HTTP server failed to start (`src/main/index.ts`). Every agent
     then runs with no Kangentic tools, and before this the failure only fed the Settings check.
   - `retrieval_call` (tag `method`, a fixed `RetrievalMethod`): a call the retrieval worker
@@ -1055,8 +1057,9 @@ in one Sentry org, one triage surface.
     `siblings_read` and `stall_notice`. The board reads every evaluation rests on: `unread`
     (reported once, inside `noteUnread`), `tasks_read`, `task_hold`, `lanes_read`,
     `membership_read`, `workflow_state_read`, `step_task_read`, `stalls_read`, `take_in_read`,
-    `never_started_read`, `view_read`, `open_workflows_read`, `hidden_project_read` and
-    `hidden_project_pause`. The lock: `lock_read` (which fails open), `lock_title_read` and
+    `never_started_read`, `view_read`, `open_workflows_read`, `hidden_project_read`,
+    `hidden_project_pause` and `boards_read`. A board delete reads the plans of the workflows that
+    have not started, in every project: `drafts_read`. The lock: `lock_read` (which fails open), `lock_title_read` and
     `hold_refusal_read`. A step: `step_applies_read`, `step_record` and `step_move`. Start,
     pause and delete: `start_done_move`, `start_undo`, `start_failure_notice`, `pause_member`,
     `delete_end_agent`, `project_delete_detach`, `project_delete_workflows` and
@@ -1182,7 +1185,9 @@ in one Sentry org, one triage surface.
       `links_cleared`: `no` when a worktree's link would not come out first or could not be looked for,
       or when a set-aside copy that stayed may hold one; DESKTOP-86),
       `shell_folder_remove`, `tool_breakdown_repair`,
-      `background_call_project_read`, `hide_suspend`
+      `background_call_project_read`, `hide_suspend`, `boards_read` (a warning: one project's
+      boards could not be read for the sidebar)
+    - `project_boards`: `delete_task` (a task of a board being deleted could not be deleted)
     - `relocate`: `terminal_kill`, `worktree_repair`, `adapter_relocate`
     - `search`: `answer`, `project_summaries_read`
     - `session_metrics`: `metrics_capture`, `workflow_usage_capture`, `pty_grid_write`,

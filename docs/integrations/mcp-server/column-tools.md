@@ -16,7 +16,7 @@ sources:
 
 ## kangentic_list_columns
 
-List every column on the board, in board order, with names, roles, and task counts.
+List every column of the project, in board order, with names, roles, and task counts.
 
 No parameters beyond the optional `project` selector and `board`, which narrows the list to one board of a project with several ([which board a read covers](project-tools.md#which-board-a-read-covers)). With several boards each board's columns come under a `Board "<name>":` line.
 
@@ -39,7 +39,7 @@ and moves the task on, but only where the task's agent can approve plans. A task
 still waits there, so the tag names the column's setting, not what every task will do. Only
 plan-mode columns carry the tag, because on any other permission mode the stored value decides
 nothing. This is the one read that answers "which of my columns will stop for a person" for a
-whole board. It matters most for a board ported from another board's `kangentic.json`, which
+whole board. It matters most for a board ported from another project's `kangentic.json`, which
 omits `planApproval` when it is Manual, so a missing key there reads the same as a default.
 
 A column with a description prints it on an indented `Purpose:` line below its own. The
@@ -91,11 +91,12 @@ this a complete read-before-write call for
 tasks and says how many were omitted; `data.taskOrder` always carries the whole column.
 
 The done-role column reports `Tasks: 0` and an empty `taskOrder`, because a task moved there is
-archived off the board. It adds a `Completed: N` line with the size of the archive, and a
+archived off the board. It adds a `Completed: N` line with the number of completed tasks, that
+board's alone in a project with several, and a
 `Status: archived` line, which is its normal persisted state rather than a warning. In `data`,
 `completedCount` carries that number and is `null` on every other column rather than absent.
 This tool resolves any column by name, including one a user archived; the `Available:` list on a
-miss names the board's columns plus the done column.
+miss names the columns of the boards it read, done columns among them.
 
 ## kangentic_update_column
 
@@ -145,7 +146,7 @@ resumes), pass `sessionTarget: "isolated"` and `sessionSpawnStrategy: "create_or
 This mirrors the Column Manager's "Which conversation this column uses" and On enter fields exactly; the rule is shared code
 (`snap_spawn_strategy_to_target` in `crates/shared/domain/src/sessions.rs`), not two implementations.
 
-**Cross-project edits write the setting but do not reconcile.** When you target another board with
+**Cross-project edits write the setting but do not reconcile.** When you target another project with
 `project`, the column is updated and persisted to that project's `kangentic.json`, but no session
 there is spawned, suspended, restarted, or injected. That is a blast-radius decision, not an
 assumption that the project is idle: a background project CAN have live sessions (the Agent Monitor
@@ -164,8 +165,8 @@ ends with "The change is on the board but was not saved to kangentic.json:" and 
 
 ## kangentic_create_column
 
-Add a new swimlane (column) to the board. Column names must be unique (case-insensitive) across
-every lane, including the archived Done lane.
+Add a new swimlane (column) to the home board. Column names must be unique (case-insensitive) across
+every lane of that board, including the archived Done lane.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

@@ -42,7 +42,7 @@ A project can hold several boards, so "the X board" may name a project or a boar
 - A board nobody named is called `Default`.
 - A board found only in another project is refused with the `project` and `board` to pass.
 
-The tools that write tasks, columns, automations and Board Profiles have no `board` yet. They reach the project's home board only. The two that plan a workflow's task, `kangentic_save_workflow` and `kangentic_add_workflow_task`, take one.
+The tools that write tasks, columns, automations and Board Profiles have no `board` yet, so a column they name is one of the home board's. A task is still found by its number or id on any board. The two that plan a workflow's task, `kangentic_save_workflow` and `kangentic_add_workflow_task`, take one.
 
 Use `kangentic_list_projects` (below) to discover valid selectors, and `kangentic_register_project` to add a folder as a new project.
 
