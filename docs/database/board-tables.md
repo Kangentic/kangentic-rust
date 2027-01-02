@@ -193,7 +193,7 @@ life.
 
 The nine workflow columns are NULL on an ordinary task. `workflow_id` names the task's workflow and
 `workflow_project_id` the project whose database holds it (the task's own project unless the
-workflow put it on another board). The route is `route_start_swimlane_id` (NULL: the first column
+workflow put it in another project). The route is `route_start_swimlane_id` (NULL: the first column
 after To Do), `route_last_swimlane_id` (NULL: the column before Done) and `skipped_swimlane_ids` (a
 JSON array, NULL for none), read through `crates/shared/domain/src/workflows/route.rs`. `wait_swimlane_ids` (a
 JSON array, NULL for none) is the task's Asked Waits (#1333): the route columns where the card
@@ -538,7 +538,7 @@ whose agent failed to start after its enter group ran, rather than run that grou
 launch, and the prune runs unawaited beside that reconcile.
 And it keeps every run of a task in a workflow still running or paused, or done for less than 24
 hours (`workflow_ids_keeping_runs`, task #952), so the night a workflow ran can still be read the
-morning after. A workflow homed on another board is read from that board's own database. When
+morning after. A workflow homed in another project is read from that project's own database. When
 the sweep cannot tell which workflows keep their runs, it prunes nothing that open.
 The sweep is required for honesty: a quit does not wait for a running automation, so a
 `running` row at boot is a known orphan, and without this "these always run" is false on every

@@ -34,6 +34,11 @@ that X has its own columns with their own ids. Every tool below translates names
 and back to names on read, and an unknown column name fails the call rather than being silently
 dropped.
 
+A profile covers every board of its project. In a project with several boards, a listing that covers
+more than one keys each entry `Board > Column`. A write takes the home board's columns, by that
+label or by the name alone. The columns of the other boards cannot be named in a write yet, and
+`replaceColumns` replaces their entries too.
+
 **Three states per setting**, and the difference is load-bearing:
 
 | Form | Meaning |
@@ -60,7 +65,7 @@ tools' parameters, so they are dropped without a word, as in 0.74.0. Use
 
 ## kangentic_list_board_profiles
 
-List the board's Board Profiles: id, name, description, and per-column settings keyed by column
+List the project's Board Profiles: id, name, description, and per-column settings keyed by column
 name (only the columns each profile overrides). Returns JSON, because the primary uses are diffing
 and copying, both of which need the exact structure back out - and because a `null` (clear) must
 stay visibly distinct from an absent key.
@@ -68,18 +73,18 @@ stay visibly distinct from an absent key.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). |
-| `project` | string | No | Read another project's profiles. Call twice to compare two boards. |
+| `project` | string | No | Read another project's profiles. Call twice to compare two projects. |
 
 Entries for columns that no longer exist are omitted, so the listing reflects what will actually
 apply.
 
 ## kangentic_create_board_profile
 
-Create a Board Profile. Names must be unique on the board.
+Create a Board Profile. Names must be unique in the project.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `name` | string | Yes | Profile name, unique on this board (e.g. `"Heavy"`, `"Frugal"`), max 100 chars |
+| `name` | string | Yes | Profile name, unique in the project (e.g. `"Heavy"`, `"Frugal"`), max 100 chars |
 | `description` | string | No | What this profile is for (max 500 chars) |
 | `columns` | object | No | Per-column settings keyed by column name, e.g. `{"Planning": {"modelOverride": "opus", "effortOverride": "xhigh"}}`. Sparse: list only the columns this profile changes. |
 | `project` | string | No | Create it on another project's board |
@@ -91,7 +96,7 @@ Rename a profile, change its description, or retune its per-column settings.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `profile` | string | Yes | Profile name (case-insensitive) or id |
-| `name` | string | No | New name. Must stay unique on the board. Max 100 chars. |
+| `name` | string | No | New name. Must stay unique in the project. Max 100 chars. |
 | `description` | string | No | New description (max 500 chars). Pass an empty string to clear it. |
 | `columns` | object | No | Per-column settings keyed by column name |
 | `replaceColumns` | boolean | No | Replace the profile's entire column set instead of merging into it. Default `false`. |

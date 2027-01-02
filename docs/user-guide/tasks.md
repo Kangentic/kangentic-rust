@@ -170,7 +170,7 @@ The agent keeps its conversation across these moves; the message is the only new
 
 Each **Send message to agent** row chooses when its message arrives with **Delivery**: **Run immediately** sends it on arrival and interrupts a turn in progress, while **Wait for current turn** holds it until the turn ends.
 
-A message for a column that runs no agent is held until the task's next agent starts, and it is dropped if the task moves to Done. A move to To Do clears what is held.
+A message for a column that runs no agent is held until the task's next agent starts, and it is dropped if the task moves to Done. A move to To Do clears what is held, except a move from one board's To Do to another's.
 
 **From the keyboard.** Tab to a card, press Space to pick it up, move it with the arrow keys, and press Space again to drop it; Escape puts it back. The pickup only arms from a Tab-placed focus: a card you clicked or dragged with the mouse stays put on Space and Enter, and a picked-up card is released the moment you click anywhere or focus lands in a terminal. The same keys reorder columns (from the grip in the column header), backlog rows, Column Manager rows, priorities, and shortcuts.
 

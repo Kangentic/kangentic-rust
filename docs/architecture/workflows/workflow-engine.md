@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Workflow engine
-description: "How the workflow engine runs linked tasks: the pure planning part and the engine around it, wake-ups coalesced to 150 ms with no polling, the boot probe that opens only boards a workflow touches, starts as a task move with origin workflow, step checks, Waits and the recovery of a step that did not finish, the memory gate its nudges wait in, the hung-turn check, the move lock, and project-delete cleanup."
+description: "How the workflow engine runs linked tasks: the pure planning part and the engine around it, wake-ups coalesced to 150 ms with no polling, the boot probe that opens only projects a workflow touches, starts as a task move with origin workflow, step checks, Waits and the recovery of a step that did not finish, the memory gate its nudges wait in, the hung-turn check, the move lock, and project-delete cleanup."
 tags: [workflows, engine, scheduling]
 sources:
   - resource: crates/main/workflows/
@@ -48,7 +48,7 @@ crates/main/workflows/src/
                            #   whether it is paused, and whether a To Do task never started
   changed.rs               # the coalesced workflow:changed push, to every window that shows a workflow
   prompt_facts.rs          # what {{workflow_xml}} tells a workflow task's agent
-  tasks.rs                 # every created task of a workflow, across projects, the other boards it plans on,
+  tasks.rs                 # every created task of a workflow, across projects, the other projects it plans on,
                            #   and whether a link's missing end is gone or still holds
   project_removal.rs       # what a project delete, or a removed SSH host, does to its workflows
   agent.rs, agent/         # the workflow's own agent: open, resume, pause, end, start over on a lost resume,
@@ -112,10 +112,10 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
   one for any id it is given. Those reads open only a file that exists (`existing`), which never
   creates one and reads a gone project as having nothing. A project delete first runs
   `detach_project` (`project_removal.rs`), which does to its workflows what deleting each of its tasks would.
-  A workflow homed in it goes, and that workflow's tasks on other boards become ordinary tasks.
+  A workflow homed in it goes, and that workflow's tasks in other projects become ordinary tasks.
   Links in other homes that name its tasks go. A running or paused workflow homed elsewhere that
-  is left with no task is deleted, but only when every board could be read. A finished one stays.
-  Start refuses a plan with a task on a board that is
+  is left with no task is deleted, but only when every project could be read. A finished one stays.
+  Start refuses a plan with a task in a project that is
   no longer registered. A membership whose workflow is gone (a deleted workflow's Done tasks keep
   theirs) is no membership to a check that protects a workflow (`is_in_workflow`): such a task can
   be demoted to the Backlog, moved to another project, or join another workflow, and its Workflow
@@ -126,42 +126,43 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
 - **The engine never polls.** The board bus (every move announces there), a freed agent slot
   (`session-removed`, `exit`), task deletes, and workflow writes wake it; a burst coalesces into
   one pass after 150 ms (`DEBOUNCE` in `engine.rs`). Its only other timers are one-shot retries on a backoff: of a start that
-  failed, and of a board it could not read (below). A pass with nothing running costs one indexed query per open project, and
+  failed, and of a project it could not read (below). A pass with nothing running costs one indexed query per open project, and
   each is timed (`WorkflowEngine::stats`, reported by the dev-only `kangentic_devtools_event_loop_lag`
-  as `workflowEngine`). While a workflow is running or paused, a pass also asks each open board which workflows it
-  holds tasks of (`workflow_ids_on_board`) and reads a workflow's tasks only on the
-  boards that answer with its id. Both per-board reads keep their statement per connection. Before, it ran
-  `list_by_workflow` on every open board for every running workflow, compiling it each time and
+  as `workflowEngine`). While a workflow is running or paused, a pass also asks each open project which workflows it
+  holds tasks of (`workflow_ids_on_board`) and reads a workflow's tasks only in the
+  projects that answer with its id. Both per-project reads keep their statement per connection. Before, it ran
+  `list_by_workflow` on every open project for every running workflow, compiling it each time and
   grouping the whole attachments table. Measured (2026-10-12, the same rig as below, one running
-  workflow on two boards, 40 passes): the median pass went from 6.45 to 1.8 ms with 50 boards
-  open and from 7.54 to 2.1 ms with 69. With only its two boards open it is 0.9 ms, and each
-  further open board adds about 0.02 ms (0.74.0). The planning part
+  workflow on two projects, 40 passes): the median pass went from 6.45 to 1.8 ms with 50 projects
+  open and from 7.54 to 2.1 ms with 69. With only its two projects open it is 0.9 ms, and each
+  further open project adds about 0.02 ms (0.74.0). The planning part
   (`workflow_engine_core.rs`) decides from a snapshot: it reads no database, sends nothing and sets
   no timer.
-- **The engine reads only open databases, and opens only what a workflow touches.** A registered
+- **The engine reads only open databases, and opens only what a workflow touches.** Each database is one
+  project's, with all of its boards. A registered
   project whose database the core has not opened is looked at once, one per event-loop turn (again on
   each pass while the look fails, see the retry below), through
   `probe_project` (`project_probe.rs`): a throwaway connection
   (`peek_project` of `crates/main/config/src/databases/open.rs`), no migrations, two indexed reads. It is opened only when it homes a running or
   paused workflow, or holds a task of one. After that, "open" stays complete with nothing stored:
-  every write that brings a board into a workflow (a start, an added task, a resume) goes through
+  every write that brings a project into a workflow (a start, an added task, a resume) goes through
   the core, which opens it, and the core closes a database only when its project is
-  deleted. A second instance sharing the config dir can write a board unseen, until activation
-  opens every registered board a few seconds after launch. A pass that cannot read a registered board completes no workflow, since that board may
+  deleted. A second instance sharing the config dir can write a project unseen, until activation
+  opens every registered project a few seconds after launch. A pass that cannot read a registered project completes no workflow, since that project may
   hold its unfinished tasks, and starts no task that waits on a task there. Only a SQLite failure
-  makes a board unread: a lock, or a corrupt or half-migrated file. Any other error is a bug, and it
-  ends the pass. The engine logs an unread board once a launch and shows the user nothing. While any
-  registered board stays unread it wakes itself on a backoff (5 s, 30 s, 1 m, 2 m, then every 5 m),
-  one timer at a time, because nothing else would. Activation opening the board, a lock clearing,
+  makes a project unread: a lock, or a corrupt or half-migrated file. Any other error is a bug, and it
+  ends the pass. The engine logs an unread project once a launch and shows the user nothing. While any
+  registered project stays unread it wakes itself on a backoff (5 s, 30 s, 1 m, 2 m, then every 5 m),
+  one timer at a time, because nothing else would. Activation opening the project, a lock clearing,
   or a repaired file announces nothing, and a finished workflow used to stay running until some unrelated board change. The first pass that
-  reads every registered board, including after the broken project is removed, stops the retries.
-  The timer is keyed on any unread board, not only on a running workflow the pass could see, since
-  the board that would not read may home one. A board that stays broken costs one pass every 5
+  reads every registered project, including after the broken project is removed, stops the retries.
+  The timer is keyed on any unread project, not only on a running workflow the pass could see, since
+  the project that would not read may home one. A project that stays broken costs one pass every 5
   minutes. `crates/main/workflows/src/tests/engine.rs` holds the engine against recordings of the original.
 
   Measured on 0.74.0 (2026-10-12, Windows, a test rig on copies of the 19 project databases registered on a
   developer's machine, the largest 2.3 GB, plus one registered project with no file; and 50
-  synthetic boards of 200 tasks, one homing a running workflow with a task on a second board). The
+  synthetic projects of 200 tasks, one homing a running workflow with a task in a second project). The
   first pass used to open and migrate every database in one synchronous block: 122 to 128 ms on the
   real set and 242 to 286 ms on the synthetic one, with every handle kept and an empty database
   created for the missing file. With the look, the longest main-thread block in the boot pass is at the

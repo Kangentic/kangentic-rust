@@ -18,6 +18,10 @@ Click **Column Manager** in the board toolbar, right after **Priorities** and **
 and **Add column** at the foot of its column list adds one. The button keeps only its icon once
 the toolbar runs short of room.
 
+In a project with several boards the Column Manager holds the columns of one board: the board of the
+column it was opened on, and otherwise the board on the screen. It keeps that board if another one
+opens behind it, and **Add column** adds to it.
+
 ## Edit a Column
 
 Click a column header, or open the menu at the right end of the header and click **Edit column**,

@@ -109,7 +109,7 @@ Both parameters are optional: with neither, or when neither matches, it answers 
 
 Get a high-level board overview: task counts per column, the board's label vocabulary with each label's color, the label palette, the project's priority scale, active sessions, this computer's agent slots, completed tasks, and aggregate cost/token metrics.
 
-Its parameters are the optional `project` selector and the optional `board`, which narrows the counts to one board of a project with several ([which board a read covers](project-tools.md#which-board-a-read-covers)).
+Its parameters are the optional `project` selector and the optional `board`, which narrows the counts to one board of a project with several ([which board a read covers](project-tools.md#which-board-a-read-covers)). The backlog belongs to the project, so its count and its labels stay in whichever board is named.
 
 The agent slots line follows `Active sessions:`. It reads `Agent slots (this computer, all
 projects): N of CAP running, Q queued. Set by Max concurrent sessions (default 8).`, or `N running,

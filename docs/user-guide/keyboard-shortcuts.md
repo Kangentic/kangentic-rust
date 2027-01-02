@@ -24,11 +24,11 @@ General:
 - **Mod+Shift+B** - Switch between Board and Backlog view
 - **Mod+Shift+L** - Open the Workflows page; pressed there, go to its list
 - **Mod+Shift+E** - Toggle the project sidebar
-- **Mod+Shift+J** - Toggle the bottom terminal panel. It does nothing while the project has no session
+- **Mod+Shift+J** - Toggle the bottom terminal panel. It does nothing while the board on the screen has no running session
 - **Mod+Shift+P** - Toggle the Command Terminal window; does nothing on the Monitor, Graph, Usage and Workflows pages
 - **Mod+Shift+B** inside the Command Terminal - Show or hide the focused terminal's Kangentic browser (a separate binding from the task window's, listed under General in Hotkeys, beside Toggle Command Terminal)
 - **Mod+Shift+T** inside the Command Terminal - Show or hide the focused terminal's shell pane, starting a shell the first time (a separate binding from the task window's)
-- **Ctrl+Tab** - Go to the next terminal in this project: each running agent in the order the bottom panel lists it, then each Command Terminal terminal. A workflow's own agent is skipped, so is an agent whose task window is in the detached Agent Monitor, and so is a project whose Command Terminal is popped out into its own window. From Backlog it switches to the board first. It lands on the agent's task window when one is open, and otherwise on its panel tab. With the panel hidden in Settings, or while a paired phone streams that agent, it opens the agent's window
+- **Ctrl+Tab** - Go to the next terminal in this project: each running agent in the order the bottom panel lists it, then each Command Terminal terminal. A workflow's own agent is skipped, so is an agent whose task window is in the detached Agent Monitor, and so is a project whose Command Terminal is popped out into its own window. From Backlog it switches to the board first. It lands on the agent's task window when one is open, and otherwise on its panel tab. In a project with several boards the agents of every board are steps, and one with no open window shows its board first. With the panel hidden in Settings, or while a paired phone streams that agent, it opens the agent's window
 - **Ctrl+Shift+Tab** - Go to the next terminal in any project, walking projects in sidebar order and switching project when the next terminal is in another
 - **Ctrl+\`** / **Ctrl+Shift+\`** - Open the next / previous project in sidebar order, collapsed groups included. The backtick key is matched by its position, so it is the same key on layouts where it types another character
 - Previous terminal in this project / in any project - Listed in Hotkeys as "Not set" for you to bind. Shift already picks the scope on the Tab keys, and Ctrl+Alt+Tab belongs to the Windows task switcher

@@ -191,8 +191,8 @@ task, and the links. Omit `workflow` to create one. Nothing reaches a board unti
 Each planned task takes `key` (unique in the plan), `title`, `description` (max 27500 chars: it
 rides the agent's command line), and optionally
 `project` (another project, by name), `board` (the board of that project it goes on, by name or id. Its
-route's columns are that board's), `existingTask` (a task on that board to take in instead of
-creating one, by number or id: in To Do or already started, not in Done, archived or another
+route's columns are that board's), `existingTask` (a task of that project to take in instead of
+creating one, by number or id, from any board of the project: in To Do or already started, not in Done, archived or another
 workflow; it joins where it is, so a plan can wait on work already in flight by linking to its key.
 A started one can also be a link's `blocked` end: Start resets it to To Do first, with the owner's
 approval. Its route then starts over, so it need not hold the column the task is in),
@@ -201,7 +201,7 @@ approval. Its route then starts over, so it need not hold the column the task is
 the user, see [Workflows](#workflows); a column that runs in plan mode here means `planApproval`
 `manual`; omit for none), `labels` (plain names or `{ name, color }`, as
 [kangentic_create_task](task-tools.md#kangentic_create_task) takes them) and `priority` (an index
-into the project's priority scale; a task on this board is checked against it). A Move to column
+into the project's priority scale; a task in this project is checked against it). A Move to column
 automation that names a column past `routeLast` moves the task to the next column on its route
 instead, which is Done from `routeLast` itself.
 
@@ -218,10 +218,10 @@ It also takes the run settings a task on the board has, which Start copies onto 
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `baseBranch` | string | The branch its worktree is cut from. Omitted is the board's base branch. |
+| `baseBranch` | string | The branch its worktree is cut from. Omitted is the project's base branch. |
 | `useWorktree` | boolean | `true` for its own worktree, `false` for the project folder. Omitted is the project's setting. |
 | `runMode` | string | `column_settings` (the default) or `agent_override`. A pin below implies `agent_override`. |
-| `profile` | string | A Board Profile on the task's own board, by name or id. Column Settings only. |
+| `profile` | string | A Board Profile of the task's project, by name or id. Column Settings only. |
 | `agentOverride` | string | A registered agent, pinned for the whole task. |
 | `modelOverride` | string | A model, checked against what that agent's CLI offers. |
 | `effortOverride` | string | An effort level, checked against that agent's levels. |
@@ -250,7 +250,7 @@ board, and how to take the column off: `Routes left at their default stop for th
 only a person moves a card out of: [api] and [ui] in Design. Its purpose: For work whose result a
 visitor looks at. If a task is not that work, put the column in its skip and save again before
 Start.` The purpose is printed unquoted, as `{{columns}}` prints it, with a period added when it
-has no closing punctuation of its own. A task on another board names it: `[site] in Design on "kangentic.com"`. A route that sets
+has no closing punctuation of its own. A task in another project names it: `[site] in Design on "kangentic.com"`, and one in a project with several boards names its board: `on the "Bugfix" board`. A route that sets
 `routeStart` or `skip` gets no such clause, and neither does a gate with no purpose, which the Waits
 clause already names. The reply quotes the board's own words and judges nothing: the caller decides
 whether the task is that work.
@@ -282,7 +282,7 @@ question. If one reset fails, Start stops and names the tasks already reset.
 The answer gives the task count and the links written. It names each take-in counted as
 finished: `Already in Done, counted as finished: #1310.` When a task's route has a plan column, it
 adds the same plan approval clause as the save: the counts, then each task whose plan waits
-for a person, named by number, plus the board for a task on another board. A task counted Automatic is named too
+for a person, named by number, plus the project for a task in another project. A task counted Automatic is named too
 when a plan column on its route runs an agent Kangentic cannot approve plans for, with that agent
 in place of the column. For example: `Plan approval: set per task. 1 task Manual, 4 Automatic. Wait
 for you after their plans: #12 (Planning) and "kangentic-mobile" #3 (Planning).
@@ -386,7 +386,7 @@ Add a task to a started workflow. It lands in To Do and starts once nothing it w
 | `project` | string | No | Project name or UUID. Omit for the active project. |
 
 The run settings go through the same checks and refusals as a save's: the wrong type, an unknown
-agent, model, effort or profile (the profile is looked up on the task's own board), a profile
+agent, model, effort or profile (the profile is looked up in the task's own project), a profile
 together with a pin, or `runMode: "column_settings"` with a pin. Each refusal names the task by its
 title, and nothing is written.
 
@@ -408,7 +408,7 @@ lifted, as joining any workflow does. A task in Done, archived, or in another wo
 (`#1208 is done. Only a task not yet in Done can join a workflow.`, `#1208 is already in a
 workflow.`). Every check runs before anything is written. The reply names what joined: `Linked: 1210
 now waits for 1208 to reach Done. #1208 joined "Release 0.63.1" where it is.` A number alone names a
-task on the workflow's own board; pass `blockerProject` for another board, or use the task's id.
+task in the workflow's own project; pass `blockerProject` or `blockedProject` for another project, or use the task's id.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -512,8 +512,8 @@ wipes a task's sessions and worktree, so its moves are what keep a task that ran
 deleted first, then each such task through the board's own task delete, checked again inside the
 task's lock, so a task a drag started meanwhile stays. The reply names the tasks kept and deleted
 (`#12 stays where it is, as an ordinary task. Deleted #14 and "API" #3, which never started.`),
-and a task whose delete failed, which stays in To Do. A task on another board is named with its
-board before its number, so in a list the board names that one task. `data` carries `kept`,
+and a task whose delete failed, which stays in To Do. A task in another project is named with its
+project before its number, so in a list the project names that one task. `data` carries `kept`,
 `deleted` and `failed`.
 
 | Parameter | Type | Required | Description |

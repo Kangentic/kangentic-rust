@@ -95,7 +95,7 @@ A project's boards. The main window's sidebar reads them for every project, clos
 | `task:delete` | invoke | Delete task and clean up session/worktree (`delete_task_with_cleanup`, which a workflow delete also runs for its tasks that never started) |
 | `task:move` | invoke | Move task between swimlanes (triggers transitions) |
 | `task:list-archived` | invoke | Fetch archived tasks |
-| `task:list-archived-preview` | invoke | Fetch the newest N archived tasks, the total archived count, and the label counts of the archived tasks left out (`BoardArchivedPreview`; cheap hydration payload, the full list loads lazily via `task:list-archived`) |
+| `task:list-archived-preview` | invoke | Fetch the newest N archived tasks of each board, the total archived count, how many each board has past its N, and the label counts of the archived tasks left out (`BoardArchivedPreview`; cheap hydration payload, the full list loads lazily via `task:list-archived`) |
 | `task:unarchive` | invoke | Restore archived task, last in the target column, or at an optional `position` inside it (the board passes the slot a card dragged out of Done opened) |
 | `task:bulk-delete` | invoke | Delete multiple archived tasks by ID array |
 | `task:bulk-delete-progress` | on | Event: progress payload during bulk task delete (completed/total/failures) |
@@ -304,11 +304,11 @@ The Workflows page and the board's workflow cards. Every call but `workflow:list
 
 ## Swimlanes (6 channels)
 
-The four column writes act on the open project. An optional `projectId` names the board the edit was made on, and the write is refused once another project is open.
+The four column writes act on the open project. An optional `projectId` names the project the edit was made in, and the write is refused once another project is open.
 
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
-| `swimlane:list` | invoke | Fetch all swimlanes. An optional `projectId` reads another registered project's board (a workflow's planned task on it) |
+| `swimlane:list` | invoke | Fetch all swimlanes, those of every board. An optional `projectId` reads another registered project's (a workflow's planned task there) |
 | `swimlane:create` | invoke | Create swimlane with name, color, icon, role |
 | `swimlane:update` | invoke | Update swimlane properties |
 | `swimlane:delete` | invoke | Delete swimlane (blocked if has tasks) |
@@ -337,8 +337,8 @@ Replaced the `action:*` and `transition:*` channels, which no screen called.
 | `boardConfig:changed` | on | Event: `kangentic.json` or `kangentic.local.json` changed on disk, or an SSH host's `kangentic.json` changed (polled, not watched) |
 | `boardConfig:warnings` | on | Event: the project-open reconcile's warnings for the board's warning banner, sent on every open (an empty list clears it) |
 | `boardConfig:getLastWarnings` | invoke | The warnings of a project's last apply. The page fetches them each time a project becomes current, for the push it drops when it lands first (a launch restore, an open by folder path) |
-| `boardConfig:getBoardProfiles` | invoke | Get the board's Board Profiles (see [Board config files](../../settings/board-config.md#board-profiles)). An optional `projectId` reads another registered project's board |
-| `boardConfig:setBoardProfiles` | invoke | Replace a board's whole list of Board Profiles (team-scoped). An optional `projectId` names the board the list was edited for, and an unknown one is refused; omitted, the open project's. A board that is not open gets the file write and a plan approval refresh, with no change to its live sessions. A failed write rejects |
+| `boardConfig:getBoardProfiles` | invoke | Get the project's Board Profiles (see [Board config files](../../settings/board-config.md#board-profiles)). An optional `projectId` reads another registered project's |
+| `boardConfig:setBoardProfiles` | invoke | Replace a project's whole list of Board Profiles (team-scoped). An optional `projectId` names the project the list was edited in, and an unknown one is refused; omitted, the open project's. A project that is not open gets the file write and a plan approval refresh, with no change to its live sessions. A failed write rejects |
 | `boardConfig:boardProfilesChanged` | on | Event: an agent (MCP) rewrote this project's Board Profiles |
 | `boardConfig:getShortcuts` | invoke | Get task detail dialog shortcuts |
 | `boardConfig:setShortcuts` | invoke | Update task detail dialog shortcuts |
