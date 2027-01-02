@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
@@ -62,14 +62,23 @@ pub(super) fn base_of(program: &Path) -> Option<Base> {
     let kind = PackageKind::read(fs::read_to_string(folder.join(KIND_FILE)).ok()?.trim())?;
     // A package that was removed while its version runs is none any more.
     let written = fs::metadata(program).ok()?.modified().ok()?;
-    let written = written.duration_since(UNIX_EPOCH).ok()?.as_millis();
+    let written = written.duration_since(UNIX_EPOCH).ok()?;
     Some(Base::new(
         program.to_str()?.to_owned(),
         manifest.version,
-        u64::try_from(written).ok()?,
+        node_milliseconds(written),
         kind,
         manifest.revision,
     ))
+}
+
+/// `mtimeMs` of Node, with its parts of a millisecond. The launcher compares the number, so it has to be the same to the last bit.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "seconds since 1970 are far below 2^53"
+)]
+fn node_milliseconds(time: Duration) -> f64 {
+    time.as_secs() as f64 * 1000.0 + f64::from(time.subsec_nanos()) / 1_000_000.0
 }
 
 #[cfg(test)]
@@ -95,6 +104,13 @@ mod tests {
         assert_eq!(base.kind, PackageKind::Rpm);
         assert_eq!(Some(&*base.program), program.to_str());
         assert!(base.is_same(&base_of(&program).unwrap()));
+        // What `fs.statSync` of Node says of this time. Windows keeps no finer one.
+        let written = UNIX_EPOCH + Duration::new(1_798_000_000, 123_456_700);
+        let file = fs::File::options().write(true).open(&program).unwrap();
+        file.set_modified(written).unwrap();
+        drop(file);
+        let written = serde_json::to_value(base_of(&program).unwrap().modified_ms).unwrap();
+        assert_eq!(written.to_string(), "1798000000123.4568");
         for (file, text) in [
             (&kind_file, "pacman"),
             (&manifest_file, "{}"),

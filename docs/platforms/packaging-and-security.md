@@ -134,8 +134,8 @@ somebody opens them, without `/S`. Then the window of the installer says "Updati
 Somebody may open the app while the installer of a quit still runs. The app then writes the empty file `reopen-after-update` beside the installer and ends. The installer
 deletes that file at its end and opens the new app. With `--force-run` it opens the app once, whether the file is there or not.
 
-**The way back is not another install on top.** The installer of 0.74.0 does not know this app and would leave it listed in Windows. So remove this app first and
-install 0.74.0 then. The data stays through both.
+**The way back is not another install on top.** The installer of the Electron app does not know this app and would leave it listed in Windows. So remove this app first and
+install the Electron app then. The data stays through both.
 
 The uninstaller has a box "Delete the application data", which comes with Tauri. The app keeps no data in the folders it deletes, so the data stays either way.
 `node scripts/port-moves/watched.mjs` plays all of this on a computer of GitHub ([The installers](../contributing/github-checks.md#the-installers)).
@@ -159,7 +159,7 @@ it starts the newest version that works, and is called the base here.
 
 - **Only a package with `resources/linux-base.json` is a base.** The file says by a revision number what the package can start. A checkout has none, so it never touches that folder.
 - **The base names its own `chrome-sandbox`** to the version in `CHROME_DEVEL_SANDBOX`. Ubuntu since 23.10 lets no program shut its pages in by itself, and a copy in the home folder cannot have a helper that runs
-  as root. No child of the app gets that variable (`crates/main/agent/common/src/shared/child_env.rs`).
+  as root. No agent, terminal or other program that the core starts gets that variable (`crates/main/agent/common/src/shared/child_env.rs`). What the system opens for a link or a file still gets it, as in the Electron app.
 - **A core that runs decides first.** It goes on with the agents after its window was closed, and a window of another version would end it. So the app opens with the version of that core.
 - **Else `state.json` decides.** The base writes each start down before it starts the version, and the version says when its board can be used. One that ends before that gives way to the one before it in the same
   start. After three starts without a board it is never tried again. With automatic updates off, only a version that has run or was chosen starts.

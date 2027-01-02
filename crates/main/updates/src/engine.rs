@@ -94,8 +94,8 @@ pub struct Engine {
     is_installing: Cell<bool>,
     /// Somebody asked for the restart while it was not ready.
     installs_when_ready: Cell<bool>,
-    /// Waits for macOS to have it unpacked.
-    once_unpacked: RefCell<Option<Box<dyn FnOnce()>>>,
+    /// Waits for the update that is on its way.
+    once_ready: RefCell<Option<Box<dyn FnOnce()>>>,
     questions: Cell<u64>,
 }
 
@@ -120,7 +120,7 @@ impl Engine {
             is_known_already: Cell::default(),
             is_installing: Cell::default(),
             installs_when_ready: Cell::default(),
-            once_unpacked: RefCell::default(),
+            once_ready: RefCell::default(),
             questions: Cell::default(),
         })
     }
@@ -154,13 +154,13 @@ impl Engine {
         self.for_the_end().is_some()
     }
 
-    /// The app was asked to end while macOS still unpacks what is to be installed then. `then` runs once that is there, and
-    /// never when it fails. Whoever asks last is the one that hears it. Nothing is kept when nothing is unpacked.
-    pub fn once_unpacked(&self, then: impl FnOnce() + 'static) {
-        let waits = self.downloaded.borrow();
-        let waits = waits.as_ref().is_some_and(|it| it.prepared.is_none());
-        if waits && self.download.borrow().is_some() && self.installs_on_quit.get() {
-            self.once_unpacked.replace(Some(Box::new(then)));
+    /// The app was asked to end while an update that is to be installed then still arrives, or macOS unpacks it. `then` runs once
+    /// it is there, and never when it fails. Whoever asks last is the one that hears it. Nothing is kept when nothing is on its way.
+    pub fn once_ready(&self, then: impl FnOnce() + 'static) {
+        let downloaded = self.downloaded.borrow();
+        let is_ready = downloaded.as_ref().is_some_and(|it| it.prepared.is_some());
+        if !is_ready && self.download.borrow().is_some() && self.installs_on_quit.get() {
+            self.once_ready.replace(Some(Box::new(then)));
         }
     }
 
@@ -256,17 +256,12 @@ impl Engine {
         let programs = Arc::clone(&self.parts.programs);
         let unpacking = move || own.installer.prepare(&*programs, &file);
         let unpacked = self.parts.runtime.spawn_blocking(unpacking).await;
-        let once_unpacked = self.once_unpacked.take();
         match stopped(unpacked) {
             Ok(prepared) => {
                 if let Some(downloaded) = &mut *self.downloaded.borrow_mut() {
                     downloaded.prepared = Some(prepared);
                 }
                 self.say(UpdateEvent::Unpacked);
-                // A restart that waits brings the app back, so it goes first.
-                if let Some(then) = once_unpacked.filter(|_| !self.installs_when_ready.get()) {
-                    then();
-                }
                 Ok(())
             }
             Err(fault) => Err(self.failed(&fault)),
@@ -361,11 +356,15 @@ impl UpdateEngine for Engine {
             let waited = this.installs_when_ready.get();
             let ended = Rc::clone(&this).download(found).await;
             this.download.take();
+            let once_ready = this.once_ready.take();
             if ended.is_err() {
                 // A click during this one ends with it, or the app would restart at some later hour.
                 this.installs_when_ready.set(waited);
             } else if this.installs_when_ready.take() {
+                // It brings the app back, so it goes before an end.
                 this.quit_and_install();
+            } else if let Some(then) = once_ready {
+                then();
             }
             ended
         });

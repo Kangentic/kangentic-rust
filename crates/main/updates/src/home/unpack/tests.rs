@@ -96,7 +96,7 @@ impl Computer {
         let base = Base::new(
             "/usr/lib/App/app".to_owned(),
             "1.0.0".to_owned(),
-            1,
+            1.0,
             PackageKind::Deb,
             REVISION,
         );
@@ -138,6 +138,38 @@ fn a_version_gets_its_name_when_all_of_it_is_there() {
     assert!(version.join("chromium").exists());
     assert!(!version.join("chromium").join("chrome-sandbox").exists());
     assert_eq!(computer.ran(), ["dpkg-deb", ANSWERS]);
+}
+
+/// Somebody put them there, and no later update would get past them.
+#[test]
+fn a_file_in_the_place_of_a_folder_goes_too() {
+    let computer = Computer::new();
+    fs::create_dir_all(&computer.root).unwrap();
+    for name in [".staging-1.1.0", ".staging-note", VERSION] {
+        fs::write(computer.root.join(name), "").unwrap();
+    }
+    assert_eq!(computer.unpack().unwrap(), Unpacked::Ready);
+    assert_eq!(computer.folders(), [VERSION.to_owned()].into());
+    assert!(computer.root.join(VERSION).join("app").is_file());
+}
+
+/// `exists` says no to a link that leads nowhere.
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_place_of_a_version_goes_and_what_it_leads_to_stays() {
+    for mine in ["mine", "nowhere"] {
+        let computer = Computer::new();
+        fs::create_dir_all(&computer.root).unwrap();
+        let target = computer.folder.path().join(mine);
+        if mine == "mine" {
+            fs::create_dir(&target).unwrap();
+            fs::write(target.join("inside"), "").unwrap();
+        }
+        std::os::unix::fs::symlink(&target, computer.root.join(VERSION)).unwrap();
+        assert_eq!(computer.unpack().unwrap(), Unpacked::Ready);
+        assert!(!computer.root.join(VERSION).is_symlink());
+        assert_eq!(target.join("inside").exists(), mine == "mine");
+    }
 }
 
 #[test]

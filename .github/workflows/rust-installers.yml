@@ -338,8 +338,8 @@ jobs:
 
   home-linux:
     name: Start from a home folder (Linux)
-    needs: [allowed, linux, old-app]
-    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.linux.result == 'success' && needs.old-app.result == 'success')) && inputs.starts == 'none' && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'linux') }}
+    needs: [allowed, linux]
+    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || needs.linux.result == 'success') && inputs.starts == 'none' && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'linux') }}
     permissions:
       actions: read
       contents: read

@@ -67,18 +67,14 @@ impl Base {
     pub(super) fn new(
         program: String,
         version: String,
-        modified_ms: u64,
+        modified_ms: f64,
         kind: PackageKind,
         revision: u64,
     ) -> Self {
         Self {
             program,
             version,
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "milliseconds since 1970 are far below 2^53"
-            )]
-            modified_ms: modified_ms as f64,
+            modified_ms,
             kind,
             revision,
             rest: Map::new(),
@@ -569,5 +565,17 @@ mod tests {
         assert_eq!(from_package, names(&["1.2.0", "1.5.0", "1.6.0"]));
         record.selected = Some("1.2.0".to_owned());
         assert_eq!(record.to_prune(&unpacked, None), names(&["1.5.0", "1.6.0"]));
+        // One that has run and is broken now is no way back, so the one before it stays.
+        record.change("1.1.0", |state| state.failed = true);
+        let from_copy = record.to_prune(&unpacked, Some("1.3.0"));
+        assert_eq!(from_copy, names(&["1.1.0", "1.2.0", "1.5.0", "1.6.0"]));
+    }
+
+    #[test]
+    fn a_start_that_was_never_counted_is_not_taken_back() {
+        let (_folder, mut record) = record(&json!({ "versions": { "1.1.0": {} } }));
+        record.note_ended("1.1.0");
+        let state = record.state("1.1.0").unwrap();
+        assert_eq!(state.unconfirmed_starts, Some(0));
     }
 }

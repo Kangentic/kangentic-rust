@@ -1379,9 +1379,9 @@ impl AppProgram {
                 this.app.end_for_the_update(After::Ends);
                 return;
             }
-            // The page tells of an update that macOS has not unpacked yet, and whoever quits then would wait for days.
+            // It may still be on its way, or macOS unpacks it. Nobody asks again, and it would wait for days.
             let waits = Rc::downgrade(&this);
-            this.app.news.engine.once_unpacked(move || {
+            this.app.news.engine.once_ready(move || {
                 if let Some(this) = waits.upgrade()
                     && this.app.window.borrow().is_none()
                     && this.app.may_end_for_an_update()

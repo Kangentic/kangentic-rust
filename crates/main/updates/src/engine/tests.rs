@@ -349,6 +349,15 @@ async fn an_rpm_system_takes_the_deb_for_the_home_folder_and_opens_again_without
                 engine.download_for_home(is_for_home);
                 updated(&engine).await.unwrap();
                 assert!(world.pending().join(name).is_file(), "{name}");
+                if !is_for_home {
+                    // The file beside the version still says deb, and dpkg would refuse the package.
+                    world.events();
+                    engine.quit_and_install();
+                    assert_eq!(world.ended().await, [After::StartsAgain]);
+                    let asked = world.programs.asked();
+                    assert_eq!(asked.len(), 1, "{asked:?}");
+                    assert!(asked[0].contains("zypper --non-interactive"), "{asked:?}");
+                }
             }
             let engine = world.engine();
             engine.start_again();
@@ -790,12 +799,12 @@ async fn an_end_that_came_too_early_on_macos_is_told_when_the_update_is_unpacked
                 let told = Rc::new(Cell::new(false));
                 let listens = |engine: &Engine| {
                     let told = Rc::clone(&told);
-                    engine.once_unpacked(move || told.set(true));
+                    engine.once_ready(move || told.set(true));
                 };
                 engine.check_for_updates().await.unwrap();
                 // Nothing is there yet.
                 listens(&engine);
-                assert!(engine.once_unpacked.borrow().is_none());
+                assert!(engine.once_ready.borrow().is_none());
                 let close = async {
                     while !world.events.borrow().iter().any(|event| event == GOT) {
                         tokio::task::yield_now().await;
@@ -812,7 +821,37 @@ async fn an_end_that_came_too_early_on_macos_is_told_when_the_update_is_unpacked
                 assert_eq!(engine.waits_for_the_end(), unpacks && !clicks);
                 // Later there is nothing to wait for.
                 listens(&engine);
-                assert!(engine.once_unpacked.borrow().is_none());
+                assert!(engine.once_ready.borrow().is_none());
+            }
+        })
+        .await;
+}
+
+/// The window was closed while the update was downloaded. The core goes on without it, and would keep the update for days.
+#[tokio::test]
+async fn an_end_that_came_during_the_download_is_told_when_the_update_is_there() {
+    LocalSet::new()
+        .run_until(async {
+            // Whether it arrives, whether the setting is turned off meanwhile, and whether the end is told.
+            for (arrives, is_automatic) in [(true, true), (true, false), (false, true)] {
+                for (world, _) in with_an_end() {
+                    let engine = world.engine();
+                    engine.check_for_updates().await.unwrap();
+                    if !arrives {
+                        world.server.files.lock().unwrap().clear();
+                    }
+                    world.is_automatic.set(Some(is_automatic));
+                    let (told, listens) = (Rc::new(Cell::new(false)), Rc::downgrade(&engine));
+                    let download = engine.download_update();
+                    let says = Rc::clone(&told);
+                    engine.once_ready(move || {
+                        says.set(listens.upgrade().unwrap().waits_for_the_end());
+                    });
+                    assert!(!told.get());
+                    assert_eq!(download.await.is_ok(), arrives);
+                    assert_eq!(told.get(), arrives && is_automatic);
+                    assert!(engine.once_ready.borrow().is_none());
+                }
             }
         })
         .await;

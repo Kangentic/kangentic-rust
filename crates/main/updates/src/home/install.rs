@@ -14,6 +14,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_domain::release::compare_versions;
 use kangentic_startup::updater::{
     HomeUpdates, InstallRecord as _, InstallRecordFile, Unpacked, UpdateInstallRecord,
@@ -342,16 +343,28 @@ impl HomeUpdates for HomeOfUpdater {
     }
 }
 
-/// One unpack runs at a time, so every such folder is one that was cut off.
+/// One unpack runs at a time, so all that has such a name was cut off.
 pub(super) fn remove_unfinished(root: &Path) -> io::Result<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
-        let name = entry.file_name();
-        if name.to_string_lossy().starts_with(UNFINISHED) && entry.file_type()?.is_dir() {
-            fs::remove_dir_all(entry.path())?;
+        if entry.file_name().to_string_lossy().starts_with(UNFINISHED) {
+            remove_whatever(&entry.path())?;
         }
     }
     Ok(())
+}
+
+/// Removes a folder with all in it, a file, or a link without what it leads to. Nothing there is fine too.
+pub(super) fn remove_whatever(place: &Path) -> io::Result<()> {
+    let removed = match fs::symlink_metadata(place) {
+        Ok(about) if about.is_dir() => fs::remove_dir_all(place),
+        Ok(_) => fs::remove_file(place),
+        Err(error) => Err(error),
+    };
+    match removed {
+        Err(error) if !is_not_found(&error) => Err(error),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]

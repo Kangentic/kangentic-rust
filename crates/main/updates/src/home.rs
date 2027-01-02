@@ -18,6 +18,9 @@ pub mod install;
 mod record;
 pub mod unpack;
 
+/// The browser's folder and the helper in it that shuts pages in, from the folder of the program.
+const HELPER: [&str; 2] = ["chromium", "chrome-sandbox"];
+
 /// Where the versions of the app with this command lie. Links are followed, because a program that runs knows itself by the path
 /// without any.
 #[must_use]

@@ -14,16 +14,13 @@ use std::time::Duration;
 
 use super::base::base_of;
 use super::record::{Base, DISCARD_NOTE, Record, RecordError, unpacked_versions};
-use super::version_of;
+use super::{HELPER, version_of};
 
 /// How often the package looks for the window of what it started.
 const LOOKS_EVERY: Duration = Duration::from_millis(100);
 
 /// After this it stops waiting. The version goes on, and its start still counts as one without a window.
 const WAITS_FOR: Duration = Duration::from_secs(120);
-
-/// The browser's folder and the helper in it, from the folder of the program.
-const HELPER: [&str; 2] = ["chromium", "chrome-sandbox"];
 
 /// A version to start.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,7 +83,15 @@ enum Went {
 /// Whether this program is a package that has started versions from the home folder, or may. Every other one opens itself.
 #[must_use]
 pub fn is_base(program: &Path, root: &Path) -> bool {
-    version_of(program, root).is_none() && root.exists() && base_of(program).is_some()
+    starting_base(program, root).is_some()
+}
+
+/// The package, when it is this program and somebody has updated into the home folder.
+fn starting_base(program: &Path, root: &Path) -> Option<Base> {
+    if version_of(program, root).is_some() || !root.exists() {
+        return None;
+    }
+    base_of(program)
 }
 
 /// Opens the right version. `program` is this one, `root` has the versions, and `core` is the program of the core that runs, when
@@ -101,7 +106,7 @@ pub fn open_newest(
     core: Option<&Path>,
     arguments: &[OsString],
 ) -> Next {
-    let base = base_of(program).filter(|_| is_base(program, root));
+    let base = starting_base(program, root);
     let Some((base, name)) = base.zip(program.file_name()) else {
         return Next::Opens;
     };

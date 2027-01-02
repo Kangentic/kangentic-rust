@@ -62,7 +62,7 @@ use super::git::folder_check::{LooksAhead, OfMessage};
 use super::ipc::first_board;
 use super::ipc::program_answers;
 use super::log::Records;
-use super::outside::Log;
+use super::outside::LogUntilQuit;
 use super::paths::{Allowed, check_paths};
 use super::projects::{NothingRuns, tools_file};
 use super::pty::live::LiveAgents;
@@ -882,7 +882,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         timers: Rc::clone(&desk.timers),
         tasks: Rc::new(DeskTasks),
         usage: Arc::new(NoUsage),
-        reports: Arc::new(Log),
+        reports: Arc::new(LogUntilQuit(Arc::clone(&desk.quitting))),
         record: Rc::new(installs),
         home: home_install::here(),
         data: desk.databases.paths().config_dir().into(),

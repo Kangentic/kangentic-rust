@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use kangentic_config::disk::Disk;
 use kangentic_config::outside::SafeWrite;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 /// Its name in the data folder.
@@ -48,8 +48,18 @@ pub struct UpdateTrigger {
     /// In milliseconds since 1970.
     pub started_at: serde_json::Number,
     /// The installer's process. It is known only for one that a start of the app began.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "process",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub installer_pid: Option<u32>,
+}
+
+/// What is no process counts as not there, and the rest of the trigger stays.
+fn process<'de, D: Deserializer<'de>>(from: D) -> Result<Option<u32>, D::Error> {
+    let value = Value::deserialize(from)?;
+    Ok(value.as_u64().and_then(|number| u32::try_from(number).ok()))
 }
 
 /// In a change, None leaves what is there.
