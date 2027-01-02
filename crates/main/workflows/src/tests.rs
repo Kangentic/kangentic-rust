@@ -2,6 +2,7 @@
 
 mod agent;
 mod app;
+mod boards;
 mod engine;
 mod format;
 mod landed;

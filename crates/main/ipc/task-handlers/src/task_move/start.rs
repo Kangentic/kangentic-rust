@@ -20,6 +20,7 @@ use kangentic_shared_types::{
     TaskUpdateInput, WorkflowState,
 };
 use kangentic_transition_engine::spawn::spawn_progress::{RunningJob, SpawnPhase};
+use kangentic_workflows::restore_route_after_rollback;
 
 use super::outside::{EarlyLaunch, MoveStart, StartTold};
 use super::{Move, filled, short};
@@ -345,6 +346,11 @@ impl Move {
                 owner_requested: None,
             };
             tasks.move_to(&back, &provenance)?;
+            let columns = repos.swimlanes().list_all()?;
+            // Kept from 0.77.0: a move that also cleared the model of another agent holds the row from after the move, so
+            // its route stays on the board it came back from.
+            let left = &self.asked.input.target_swimlane_id;
+            restore_route_after_rollback(&tasks, &plan.task, &columns, left)?;
         }
         Ok(())
     }

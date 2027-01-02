@@ -3,9 +3,10 @@
 use std::collections::HashSet;
 
 use indexmap::IndexSet;
-use kangentic_shared_types::{Project, Task, Workflow};
+use kangentic_shared_types::{Project, Task, Workflow, WorkflowDraftTask};
 
 use crate::error::Result;
+use crate::service::lanes::board_id_of;
 use crate::workflows::Workflows;
 
 /// A task with the project it is on.
@@ -15,12 +16,12 @@ pub struct WorkflowTask {
     pub task: Task,
 }
 
-/// A task on a board whose SSH host was removed.
+/// A task in a project whose SSH host was removed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HiddenWorkflowTask {
     pub project_id: String,
-    /// The board's name.
-    pub board: String,
+    /// The project's name.
+    pub project_name: String,
     pub task: Task,
 }
 
@@ -45,7 +46,10 @@ pub(crate) enum LinkEndState {
 /// `hiddenBoardsOf`: each board once.
 #[must_use]
 pub fn hidden_boards_of(hidden_tasks: &[HiddenWorkflowTask]) -> Vec<String> {
-    let boards: IndexSet<&String> = hidden_tasks.iter().map(|entry| &entry.board).collect();
+    let boards: IndexSet<&String> = hidden_tasks
+        .iter()
+        .map(|entry| &entry.project_name)
+        .collect();
     boards.into_iter().cloned().collect()
 }
 
@@ -84,7 +88,7 @@ impl Workflows {
                 read.unread_project_ids.insert(project.id.clone());
                 read.hidden_tasks.push(HiddenWorkflowTask {
                     project_id: project.id.clone(),
-                    board: project.name.clone(),
+                    project_name: project.name.clone(),
                     task,
                 });
             }
@@ -136,6 +140,42 @@ impl Workflows {
         project_ids.extend(workflow.agent_read_project_ids.iter().cloned());
         project_ids.shift_remove(home_project_id);
         Ok(project_ids.into_iter().collect())
+    }
+
+    /// `draftsPlannedOnBoard`: the titles of the workflows that have not started and plan a task on this board,
+    /// whichever project they belong to. Nothing on the board shows such a task.
+    ///
+    /// # Errors
+    /// When the projects cannot be listed, or something other than one project's database failed. A plan that is missed
+    /// because its database failed is not lost: its start refuses, and names what is gone.
+    pub fn drafts_planned_on_board(&self, project_id: &str, board_id: &str) -> Result<Vec<String>> {
+        let is_on_board = |planned: &WorkflowDraftTask| {
+            let columns = self.columns_of_planned(project_id, planned.into());
+            board_id_of(&columns) == Some(board_id)
+        };
+        let mut titles = Vec::new();
+        for project in self.app.projects.list()? {
+            let drafts = || -> Result<Vec<String>> {
+                let Some(database) = self.existing_database(&project.id)? else {
+                    return Ok(Vec::new());
+                };
+                let mut workflows = self.workflows_in(&database).list_open()?;
+                workflows.retain(|workflow| {
+                    let mut planned = workflow.draft.iter().flat_map(|draft| &draft.tasks);
+                    planned.any(|planned| {
+                        planned.project_id.as_deref().unwrap_or(&project.id) == project_id
+                            && is_on_board(planned)
+                    })
+                });
+                Ok(workflows.into_iter().map(|open| open.title).collect())
+            };
+            match drafts() {
+                Ok(drafts) => titles.extend(drafts),
+                Err(error) if error.is_sqlite() => self.report(&error, "drafts_read"),
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(titles)
     }
 
     /// `linkEndState`

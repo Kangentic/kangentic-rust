@@ -9,4 +9,7 @@ import small from './record/small';
 import tasks from './record/tasks';
 import workflows from './record/workflows';
 
-export default { ...board, ...files, ...globalDatabase, ...runs, ...sessionRows, ...sessions, ...small, ...tasks, ...workflows };
+// A stored plan names the board of each task since then, so `newer/` has what writes one.
+const { workflows: _newer, ...plans } = workflows;
+
+export default { ...board, ...files, ...globalDatabase, ...runs, ...sessionRows, ...sessions, ...small, ...tasks, ...plans };

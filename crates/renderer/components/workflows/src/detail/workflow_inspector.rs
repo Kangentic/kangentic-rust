@@ -47,8 +47,8 @@ use web_sys::HtmlInputElement;
 
 use crate::app::use_workflows_app;
 use crate::canvas::workflow_graph::{
-    add_blocker_refusal, blocker_candidates, find_task, other_board_done_color, remove_refusal,
-    run_order, step_refusal, toggled_route, unlink_refusal, workflow_color,
+    add_blocker_refusal, blocker_candidates, ends_of, find_task, other_board_done_color,
+    remove_refusal, run_order, step_refusal, toggled_route, unlink_refusal, workflow_color,
 };
 use crate::progress::plan_step_wait::{PlanStepWait, plan_step_wait, step_plan, wait_marker};
 use crate::progress::workflow_state_chip::WorkflowStateChip;
@@ -1323,8 +1323,8 @@ fn TaskPanel(
     let is_open_refused = open_refusal.is_some();
     let open_tip =
         tip_label(is_open_refused, open_refusal.as_deref(), Some(&open_label)).to_owned();
-    let done_color = other_board_done_color(&detail, &task.project_id).unwrap_or(done_column_color);
-    let ends = detail.board_ends.get(&task.project_id).cloned();
+    let done_color = other_board_done_color(&detail, &task).unwrap_or(done_column_color);
+    let ends = ends_of(&detail, &task).cloned();
     let blocker_count = blocked_by.len();
     let blocking_count = blocking.len();
     let add_key = add_refusal.clone().unwrap_or_else(|| "live".to_owned());

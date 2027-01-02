@@ -1219,6 +1219,11 @@ fn moves_a_card_to_another_board() {
 }
 
 #[test]
+fn a_route_goes_to_the_other_board_with_its_task_and_comes_back_when_the_move_fails() {
+    replay("newer/routes-between-boards", app, call);
+}
+
+#[test]
 fn answers_the_page() {
     replay("moves-from-pages", app, call);
 }

@@ -11,14 +11,16 @@ use kangentic_db_repositories::WorkflowCreateInput;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{has_run_settings, normalize_task_plan_approval};
 use kangentic_shared_types::{
-    Number, OrUnknown, PermissionMode, PlanApproval, Swimlane, TaskRunMode, Workflow,
+    Number, OrUnknown, PermissionMode, PlanApproval, Swimlane, Task, TaskRunMode, Workflow,
     WorkflowDraft, WorkflowDraftLink, WorkflowDraftTask, WorkflowState,
 };
+use rusqlite::Connection;
 
 use super::board::{
-    Board, TaskRoute, each_once, refuse_reversed_route, route_column_id, skipped_ids,
+    TaskRoute, each_once, refuse_reversed_route, route_column_id, skipped_ids,
     started_route_refusal,
 };
+use super::lanes::{PlannedPlace, board_id_of};
 use crate::error::{Result, WorkflowError};
 use crate::turn::wait::{BoardWaitReader, Refusing, resolve_wait_names, split_plan_step_waits};
 use crate::workflows::Workflows;
@@ -37,8 +39,11 @@ pub struct PlannedTaskInput {
     pub key: Option<String>,
     pub title: Option<String>,
     pub description: Option<String>,
-    /// The board it goes on, by id or name. `None` for the workflow's own.
+    /// The project it goes in, by id or name. `None` for the workflow's own.
     pub project: Option<String>,
+    /// The id of the board of that project it goes on. `None` for the home board. With `existing_task` it has to be the
+    /// board that task is on.
+    pub board_id: Option<String>,
     /// The number or id of a task on a board that the plan takes in.
     pub existing_task: Option<String>,
     /// The names of columns, here and below.
@@ -85,6 +90,14 @@ pub struct PlanInput {
     pub links: Option<Vec<PlanLinkInput>>,
     /// The revision the caller read.
     pub revision: Option<Number>,
+}
+
+/// Where a plan looks for a task to take in.
+struct TakeIn<'a> {
+    project_id: &'a str,
+    database: &'a Connection,
+    /// The board the plan names for it.
+    board_id: Option<&'a str>,
 }
 
 /// What the tasks of one plan share while they are read.
@@ -322,16 +335,31 @@ impl PlanReading<'_> {
         let workflows = self.workflows;
         let home_project_id = self.home_project_id;
         let project_id = workflows.resolve_project_id(home_project_id, entry.project.as_deref())?;
-        let board = workflows.board(&project_id)?;
-        let columns = &board.columns;
-        let existing = match entry
+        let database = workflows.board_database(&project_id)?;
+        let prefix = format!("{label}: ");
+        let board_id = entry.board_id.as_deref();
+        let selector = entry
             .existing_task
             .as_deref()
-            .filter(|task| !task.is_empty())
-        {
-            Some(selector) => Some(self.take_in(&project_id, &board, selector, &label)?),
-            None => None,
+            .filter(|task| !task.is_empty());
+        let (existing, board_id, columns) = if let Some(selector) = selector {
+            let on_board = TakeIn {
+                project_id: &project_id,
+                database: &database,
+                board_id: board_id.filter(|board_id| !board_id.is_empty()),
+            };
+            let (existing, columns) = self.take_in(on_board, selector, &label)?;
+            (Some(existing), None, columns)
+        } else {
+            let board_id = workflows.planned_board_id(&project_id, board_id, &prefix)?;
+            let place = PlannedPlace {
+                board_id: board_id.as_deref(),
+                existing_task_id: None,
+            };
+            let columns = workflows.columns_of_planned(&project_id, place);
+            (None, board_id, columns)
         };
+        let columns = &columns;
         let route = TaskRoute {
             start: route_column_id(columns, entry.route_start.as_deref(), "routeStart", &label)?,
             last: route_column_id(columns, entry.route_last.as_deref(), "routeLast", &label)?,
@@ -344,7 +372,6 @@ impl PlanReading<'_> {
         {
             return Err(refused(refusal));
         }
-        let prefix = format!("{label}: ");
         let refusing = Refusing {
             label: &format!("\"{key}\""),
             prefix: &prefix,
@@ -385,7 +412,7 @@ impl PlanReading<'_> {
             workflows.planned_plan_approval(home_project_id, &source, plan_approval, columns)?;
         Ok(WorkflowDraftTask {
             project_id: source.project_id.map(str::to_owned),
-            board_id: None,
+            board_id,
             title,
             description: entry.description.clone().unwrap_or_default(),
             existing_task_id: existing.map(|task| task.id),
@@ -410,20 +437,35 @@ impl PlanReading<'_> {
         })
     }
 
-    /// A task on a board that the plan takes in.
+    /// A task on a board that the plan takes in, with the columns of its board.
     fn take_in(
         &mut self,
-        project_id: &str,
-        board: &Board,
+        on_board: TakeIn<'_>,
         selector: &str,
         label: &str,
-    ) -> Result<kangentic_shared_types::Task> {
+    ) -> Result<(Task, Vec<Swimlane>)> {
+        let TakeIn {
+            project_id,
+            database,
+            board_id,
+        } = on_board;
         let refused = |reason: String| WorkflowError::request(format!("{label}: {reason}"));
         let workflows = self.workflows;
-        let tasks = workflows.tasks_in(&board.database);
+        let tasks = workflows.tasks_in(database);
         let task = workflows.app.selectors.task(&tasks, selector)?;
         let task = task.ok_or_else(|| refused(format!("no task \"{selector}\" on that board.")))?;
-        if let Some(refusal) = workflows.join_refusal(&task, &board.columns, project_id) {
+        let place = PlannedPlace {
+            board_id: None,
+            existing_task_id: Some(&task.id),
+        };
+        let columns = workflows.columns_of_planned(project_id, place);
+        if board_id.is_some() && board_id_of(&columns) != board_id {
+            return Err(refused(format!(
+                "#{} is on another board, and a task taken in stays where it is. Leave `board` out.",
+                task.display_id
+            )));
+        }
+        if let Some(refusal) = workflows.join_refusal(&task, &columns, project_id) {
             return Err(refused(refusal));
         }
         if !self.taken_in.insert(task.id.clone()) {
@@ -432,6 +474,6 @@ impl PlanReading<'_> {
                 task.display_id
             )));
         }
-        Ok(task)
+        Ok((task, columns))
     }
 }

@@ -878,6 +878,7 @@ impl TestApp {
             caller: Caller {
                 task_id: text("callerTaskId"),
                 session_id: text("callerSessionId"),
+                own_board_task_id: text("ownBoardTaskId"),
                 is_agent: caller["callerKind"] == json!("agent"),
                 is_phone: caller["via"] == json!("phone"),
                 staged_attachments: staged_attachments(&self.world),

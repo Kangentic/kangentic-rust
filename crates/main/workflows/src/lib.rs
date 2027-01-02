@@ -50,10 +50,11 @@ pub use recovery::{
     AttemptRunner, HOLD_RECHECK_MS, OUTAGE_RETRY_MS, PRESENCE_WINDOW_MS, RECOVERY_DELAYS_MS,
     RecoveryTarget, RowMove, StepPlace,
 };
+pub use service::board_remap::{remap_route_to_board, restore_route_after_rollback};
 pub use service::changed::{ChangedListener, ChangedWindow, ListenerId};
 pub use service::format::{
-    board_task_label, describe_plan_approval_for_reply, describe_routes_for_reply, describe_state,
-    describe_waits_for_reply, format_workflow, list_of,
+    describe_plan_approval_for_reply, describe_routes_for_reply, describe_state,
+    describe_waits_for_reply, format_workflow, list_of, project_task_label,
 };
 pub use service::lock_check::WorkflowMove;
 pub use service::project_probe::ProjectProbe;

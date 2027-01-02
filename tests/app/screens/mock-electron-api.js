@@ -9057,6 +9057,11 @@
         };
       }
 
+      // The board of a project's columns. A row that names none is on the project's one board.
+      function boardIdOf(projectId) {
+        var lanes = boardLanes(projectId);
+        return lanes.length === 0 ? null : lanes[0].board_id || projectId + '-board';
+      }
       function detail(entry) {
         var workflow = entry.workflow;
         var home = homeOf(entry);
@@ -9064,13 +9069,17 @@
         var boardEnds = {};
         var project = projects.find(function (candidate) { return candidate.id === home; });
         names[home] = project ? project.name : 'Project';
-        boardEnds[home] = boardEndsOf(home);
+        function noteBoard(projectId) {
+          var boardId = boardIdOf(projectId);
+          if (boardId !== null && !Object.prototype.hasOwnProperty.call(boardEnds, boardId)) boardEnds[boardId] = boardEndsOf(projectId);
+          return boardId;
+        }
+        var homeBoardId = noteBoard(home);
         function noteProject(taskProjectId) {
           if (!names[taskProjectId]) {
             var other = projects.find(function (candidate) { return candidate.id === taskProjectId; });
             names[taskProjectId] = other ? other.name : 'Another project';
           }
-          if (!Object.prototype.hasOwnProperty.call(boardEnds, taskProjectId)) boardEnds[taskProjectId] = boardEndsOf(taskProjectId);
         }
         if (workflow.state === 'draft') {
           var draft = workflow.draft || { tasks: [], links: [] };
@@ -9078,12 +9087,14 @@
             workflow: JSON.parse(JSON.stringify(workflow)),
             homeProjectId: home,
             projectNames: names,
+            boardNames: {},
+            homeBoardId: homeBoardId,
             boardEnds: boardEnds,
             tasks: draft.tasks.map(function (planned) {
               var taskProjectId = boardOf(entry, planned);
               noteProject(taskProjectId);
               return {
-                key: planned.key, projectId: taskProjectId, task: null, planned: Object.assign({}, planned),
+                key: planned.key, projectId: taskProjectId, boardId: noteBoard(taskProjectId), task: null, planned: Object.assign({}, planned),
                 title: planned.title, displayId: null, place: 'planned', swimlaneId: null,
                 steps: stepsOf(planned, 'planned', taskProjectId), canvasX: planned.canvas_x, canvasY: planned.canvas_y,
                 unnamedBlockerCount: 0,
@@ -9101,6 +9112,8 @@
           workflow: JSON.parse(JSON.stringify(workflow)),
           homeProjectId: home,
           projectNames: names,
+          boardNames: {},
+          homeBoardId: homeBoardId,
           boardEnds: boardEnds,
           startedWaiters: [],
           tasks: created.map(function (task) {
@@ -9108,7 +9121,7 @@
             var taskProjectId = boardOf(entry, task);
             noteProject(taskProjectId);
             return {
-              key: task.id, projectId: taskProjectId, task: withAttachmentCount(task), planned: null,
+              key: task.id, projectId: taskProjectId, boardId: noteBoard(taskProjectId), task: withAttachmentCount(task), planned: null,
               title: task.title, displayId: task.display_id, place: place, swimlaneId: task.swimlane_id,
               steps: stepsOf(task, place, taskProjectId), canvasX: task.canvas_x == null ? null : task.canvas_x, canvasY: task.canvas_y == null ? null : task.canvas_y,
               unnamedBlockerCount: links.filter(function (link) {

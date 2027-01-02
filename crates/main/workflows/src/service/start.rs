@@ -16,6 +16,7 @@ use kangentic_shared_types::{
 use rusqlite::Connection;
 
 use super::board::{Board, is_done, started_route_refusal};
+use super::lanes::only_board_of;
 use super::read::planned_run_settings;
 use super::run_settings::run_settings_create_input;
 use crate::error::{Result, WorkflowError};
@@ -40,6 +41,7 @@ pub struct StartResult {
 pub(crate) struct StartPlan {
     pub(crate) workflow: Workflow,
     pub(crate) draft: WorkflowDraft,
+    /// Each task as its board has it now, which for one it takes in may be another board than the plan knew.
     by_project: IndexMap<String, Vec<WorkflowDraftTask>>,
     finished_keys: HashSet<String>,
     pub(crate) counted_finished: Vec<WorkflowFinishedTakeIn>,
@@ -66,6 +68,13 @@ struct BoardWrite {
     project_id: String,
     created_task_ids: Vec<String>,
     taken_in_task_ids: Vec<String>,
+}
+
+/// A planned task with the project it goes in.
+#[derive(Clone, Copy)]
+struct PlannedOnBoard<'a> {
+    project_id: &'a str,
+    planned: &'a WorkflowDraftTask,
 }
 
 /// Where a planned task is now that it exists.
@@ -147,12 +156,14 @@ impl Workflows {
         };
         for planned in &plan.draft.tasks {
             let project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
-            if let Some(finished) = self.check_planned_start(project_id, planned, &plan.resets)? {
+            let (on_its_board, finished) =
+                self.check_planned_start(project_id, planned, &plan.resets)?;
+            if let Some(finished) = finished {
                 plan.finished_keys.insert(planned.key.clone());
                 plan.counted_finished.push(finished);
             }
-            let on_board = plan.by_project.entry(project_id.to_owned()).or_default();
-            on_board.push(planned.clone());
+            let in_project = plan.by_project.entry(project_id.to_owned()).or_default();
+            in_project.push(on_its_board);
         }
         if plan.finished_keys.len() == plan.draft.tasks.len() {
             return Err(WorkflowError::request(format!(
@@ -176,13 +187,14 @@ impl Workflows {
         Ok(self.check_start(home_project_id, workflow_id)?.resets)
     }
 
-    /// Whether one planned task can start. Answers with it when it is done already.
+    /// Whether one planned task can start. Answers with the task as its board has it now, and with what it takes in
+    /// when that is done already.
     fn check_planned_start(
         &self,
         project_id: &str,
         planned: &WorkflowDraftTask,
         resets: &[WorkflowStartedWaiter],
-    ) -> Result<Option<WorkflowFinishedTakeIn>> {
+    ) -> Result<(WorkflowDraftTask, Option<WorkflowFinishedTakeIn>)> {
         let refused =
             |reason: &str| WorkflowError::request(format!("\"{}\" {reason}", planned.title));
         if self.app.projects.get(project_id)?.is_none() {
@@ -190,25 +202,36 @@ impl Workflows {
                 "goes on a board that is no longer in Kangentic. Save the plan again without it.",
             ));
         }
-        let Board { database, columns } = self.board(project_id)?;
+        let database = self.board_database(project_id)?;
+        let columns = self.columns_of_planned(project_id, planned.into());
+        let (on_its_board, lost_waits) = self.planned_on_its_board(project_id, planned, &columns);
+        let on_its_board = on_its_board.into_owned();
+        if let Some(board_id) = given(planned.board_id.as_ref())
+            && self.boards_in(&database).get_by_id(board_id)?.is_none()
+        {
+            return Err(refused(
+                "goes on a board its project no longer has. Save the plan again with one it has.",
+            ));
+        }
         if todo_column(&columns).is_none() || done_column(&columns).is_none() {
             return Err(refused(
                 "goes on a board with no To Do or no Done column, which a workflow needs.",
             ));
         }
         let Some(existing_task_id) = given(planned.existing_task_id.as_ref()) else {
-            return Ok(None);
+            return Ok((on_its_board, None));
         };
         let existing = self.tasks_in(&database).get_by_id(existing_task_id)?;
         let existing = existing.ok_or_else(|| {
             refused("takes in a board task that is gone. Save the plan again without it.")
         })?;
         if self.is_finished_take_in(&existing, &columns, project_id) {
-            return Ok(Some(WorkflowFinishedTakeIn {
+            let finished = WorkflowFinishedTakeIn {
                 project_id: project_id.to_owned(),
                 display_id: existing.display_id,
                 task_id: existing.id,
-            }));
+            };
+            return Ok((on_its_board, Some(finished)));
         }
         let refusal = if is_done(&existing, &columns) {
             Some(refusals::in_another_workflow(&format!("#{}", existing.display_id)).english())
@@ -220,16 +243,22 @@ impl Workflows {
                 "takes in a board task that can no longer join: {refusal} Save the plan again without it."
             )));
         }
-        if resets.iter().any(|reset| reset.task_id == existing.id) {
-            return Ok(None);
-        }
-        match started_route_refusal(&existing, &columns, planned.into()) {
-            Some(refusal) => Err(WorkflowError::request(format!(
+        let is_reset = resets.iter().any(|reset| reset.task_id == existing.id);
+        if !is_reset
+            && let Some(refusal) =
+                started_route_refusal(&existing, &columns, (&on_its_board).into())
+        {
+            return Err(WorkflowError::request(format!(
                 "\"{}\": {refusal} Save the plan again with a route that does.",
                 planned.title
-            ))),
-            None => Ok(None),
+            )));
         }
+        if let Some(lost) = lost_waits.first() {
+            let label = refusals::workflow_task_label(Some(existing.display_id), &existing.title);
+            let refusal = refusals::wait_not_on_board(&label, &lost.name);
+            return Err(WorkflowError::request(refusal.english()));
+        }
+        Ok((on_its_board, None))
     }
 
     /// `startWorkflow`. `reset_task_ids` are the tasks in progress that the user agreed to send back to To Do.
@@ -274,7 +303,13 @@ impl Workflows {
     ) -> Result<StartResult> {
         for reset in &plan.resets {
             let project_id = &reset.project_id;
-            let columns = self.board(project_id)?.columns;
+            let columns = {
+                let Board { database, columns } = self.board(project_id)?;
+                match self.tasks_in(&database).get_by_id(&reset.task_id)? {
+                    Some(task) => only_board_of(columns, &task.swimlane_id),
+                    None => columns,
+                }
+            };
             let todo = todo_column(&columns).ok_or_else(|| {
                 WorkflowError::request(format!(
                     "#{}'s board has no To Do column.",
@@ -354,23 +389,20 @@ impl Workflows {
     ) -> Result<usize> {
         let mut by_key: HashMap<&str, Written> = HashMap::new();
         for (project_id, planned_tasks) in &plan.by_project {
-            let board = self.board(project_id)?;
-            let todo = todo_column(&board.columns)
-                .ok_or_else(|| WorkflowError::request("That board has no To Do column."))?;
+            let database = self.board_database(project_id)?;
             let mut write = BoardWrite {
                 project_id: project_id.clone(),
                 created_task_ids: Vec::new(),
                 taken_in_task_ids: Vec::new(),
             };
-            write_transaction(&board.database, |database| -> Result<()> {
+            write_transaction(&database, |database| -> Result<()> {
                 for planned in planned_tasks {
-                    let task_id = self.write_planned(
-                        database,
-                        home_project_id,
-                        &plan.workflow,
+                    let on_board = PlannedOnBoard {
+                        project_id,
                         planned,
-                        &todo.id,
-                    )?;
+                    };
+                    let task_id =
+                        self.write_planned(database, home_project_id, &plan.workflow, on_board)?;
                     let ids = if given(planned.existing_task_id.as_ref()).is_some() {
                         &mut write.taken_in_task_ids
                     } else {
@@ -426,8 +458,10 @@ impl Workflows {
         database: &Connection,
         home_project_id: &str,
         workflow: &Workflow,
-        planned: &WorkflowDraftTask,
-        todo_id: &str,
+        PlannedOnBoard {
+            project_id,
+            planned,
+        }: PlannedOnBoard<'_>,
     ) -> Result<String> {
         let tasks = self.tasks_in(database);
         let membership = TaskWorkflowMembership {
@@ -445,11 +479,14 @@ impl Workflows {
             tasks.set_workflow_membership(existing_task_id, Some(&membership))?;
             return Ok(existing_task_id.to_owned());
         }
+        let columns = self.columns_of_planned(project_id, planned.into());
+        let todo = todo_column(&columns)
+            .ok_or_else(|| WorkflowError::request("That board has no To Do column."))?;
         let mut input = run_settings_create_input(
             planned_run_settings(planned),
             planned.title.clone(),
             planned.description.clone(),
-            todo_id.to_owned(),
+            todo.id.clone(),
         );
         input.labels = Some(planned.labels.clone());
         input.priority = Some(planned.priority);
@@ -471,7 +508,7 @@ impl Workflows {
     }
 
     fn undo_board_write(&self, write: &BoardWrite) -> Result<()> {
-        let database = self.board(&write.project_id)?.database;
+        let database = self.board_database(&write.project_id)?;
         write_transaction(&database, |database| -> Result<()> {
             let tasks = self.tasks_in(database);
             for task_id in &write.taken_in_task_ids {
@@ -505,6 +542,7 @@ impl Workflows {
         if !column.is_some_and(|column| has_role(column, SwimlaneRole::Todo)) {
             return Ok(None);
         }
+        let columns = only_board_of(columns, &source.swimlane_id);
         let Some(done) = done_column(&columns) else {
             return Ok(None);
         };

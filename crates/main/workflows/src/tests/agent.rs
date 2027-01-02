@@ -20,7 +20,7 @@ fn workflow(app: &TestApp, values: &Values<'_>) -> Workflow {
         .unwrap()
 }
 
-fn told(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+pub(super) fn told(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     let workflows = &app.workflows;
     let home = values.get::<Option<String>>(0).unwrap_or_default();
     Ok(match method {
@@ -52,7 +52,7 @@ fn an_agent_is_told_what_it_plans() {
 
 #[test]
 fn a_workflow_reads_as_its_plan_and_its_tasks() {
-    replay("workflow-view", told);
+    replay("newer/workflow-view", told);
 }
 
 #[derive(Default, Deserialize)]

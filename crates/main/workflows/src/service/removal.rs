@@ -43,8 +43,8 @@ pub struct ReleasedWorkflowTask {
     pub project_id: String,
     pub task_id: String,
     pub display_id: Number,
-    /// `None` on the workflow's own board.
-    pub board: Option<String>,
+    /// Its project's name. `None` in the workflow's own.
+    pub other_project: Option<String>,
     pub never_started: bool,
 }
 
@@ -329,16 +329,16 @@ impl Workflows {
                 }
                 self.tasks_in(&*self.database(&project_id)?)
                     .set_workflow_membership(&task.id, None)?;
-                let board = if project_id == home_project_id {
+                let other_project = if project_id == home_project_id {
                     None
                 } else {
-                    Some(self.board_name(&project_id)?)
+                    Some(self.project_name_or_id(&project_id)?)
                 };
                 released.push(ReleasedWorkflowTask {
                     never_started: self.is_never_started(&project_id, &task, &columns),
                     task_id: task.id,
                     display_id: task.display_id,
-                    board,
+                    other_project,
                     project_id: project_id.clone(),
                 });
                 self.announce_board_change(&project_id);

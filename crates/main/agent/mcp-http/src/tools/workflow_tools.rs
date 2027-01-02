@@ -33,6 +33,8 @@ const WAIT_DESCRIPTION: &str = "Columns on this task's board where the card stop
     say a person moves cards out of it. Never ask the user, and never decide from a column's name. Columns \
     that only a person moves cards out of always wait; leave them out. A column that runs in plan mode in \
     this list means the user approves the plan there, the same as planApproval \"manual\".";
+const PLANNED_BOARD_DESCRIPTION: &str =
+    "The board of that project it goes on (name or id). Needed when the project has several.";
 /// What a task does that says nothing about where it starts.
 const ROUTE_START_DEFAULT: &str = "Omit to start in the first column after To Do, which keeps every column on its route unless skip or \
     routeLast leaves it out.";
@@ -155,6 +157,10 @@ fn planned_task() -> ObjectSchema {
                 ),
             )
             .field(
+                "board",
+                string().optional().describe(PLANNED_BOARD_DESCRIPTION),
+            )
+            .field(
                 "existingTask",
                 string().optional().describe(
                     "Take in a task already on that board (its number or id) instead of creating one: \
@@ -240,6 +246,10 @@ pub fn register(
         session_id: session_id.map(str::to_owned),
         ..CallFacts::default()
     };
+    let on_own_board = CallFacts {
+        own_board_task_id: task_id.map(str::to_owned),
+        ..CallFacts::default()
+    };
     let as_agent = CallFacts {
         is_agent: true,
         ..caller.clone()
@@ -272,7 +282,7 @@ pub fn register(
                 each task with its column, its board when that is another project's, route, where it waits \
                 for the user (its own wait list, and the columns that always wait), what it waits for, its \
                 plan approval and where that comes from, and, before Start, any settings that are not the \
-                default (project, base branch, worktree, profile, agent override or planApproval) in \
+                default (project, board, base branch, worktree, profile, agent override or planApproval) in \
                 kangentic_save_workflow's own names.",
             )
             .arguments(
@@ -372,7 +382,8 @@ pub fn register(
             .pass(["tasks"])
             .or("links", json!([]))
             .or_null(["revision"])
-            .pass(["planApproval"]),
+            .pass(["planApproval"])
+            .by(&on_own_board),
     );
     tools.forward(
         resolver,
@@ -477,6 +488,10 @@ pub fn register(
                             ),
                         )
                         .field(
+                            "board",
+                            string().optional().describe(PLANNED_BOARD_DESCRIPTION),
+                        )
+                        .field(
                             "routeStart",
                             string()
                                 .optional()
@@ -514,7 +529,8 @@ pub fn register(
             .access(Access::Mutating),
         Forward::to("add_workflow_task", "Failed to add the task")
             .pass(["workflow", "title"])
-            .or_null(["description", "taskProject", "routeStart", "routeLast"])
+            .or_null(["description", "taskProject", "board"])
+            .or_null(["routeStart", "routeLast"])
             .or_null(["skip", "wait", "waitsFor"])
             .pass(["baseBranch", "useWorktree", "runMode", "profile", "agentOverride"])
             .pass([
@@ -522,7 +538,8 @@ pub fn register(
                 "effortOverride",
                 "permissionMode",
                 "planApproval",
-            ]),
+            ])
+            .by(&on_own_board),
     );
     tools.forward(
         resolver,

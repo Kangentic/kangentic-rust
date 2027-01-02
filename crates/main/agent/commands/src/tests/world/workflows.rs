@@ -44,6 +44,7 @@ fn planned(task: &PlannedTaskInput) -> Value {
         "effortOverride": task.effort_override,
         "permissionMode": task.permission_mode,
         "planApproval": task.plan_approval,
+        "boardId": task.board_id,
     })
 }
 
@@ -82,7 +83,7 @@ fn released(value: &Value) -> ReleasedWorkflowTask {
         project_id: member(value, "projectId"),
         task_id: member(value, "taskId"),
         display_id: member(value, "displayId"),
-        board: member(value, "board"),
+        other_project: member(value, "otherProject"),
         never_started: member(value, "neverStarted"),
     }
 }
@@ -214,7 +215,7 @@ impl WorkflowCalls for World {
         })
     }
 
-    /// The recordings are of 0.74.0, which does not ask. So only a world that answers it writes it down.
+    /// Only a world that answers it writes it down, as in the recordings.
     fn automation_agent_for_reply<'a>(
         &'a self,
         project_ids: &'a [String],

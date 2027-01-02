@@ -40,11 +40,11 @@ const summary = (id: string, more: Data = {}): Data => ({
   boardTasks: { t1: { displayId: 1, waitingFor: ['#2'], hasLinks: true, stallReason: null } }, agent: null, stalledTasks: [], hiddenBoards: [], pausedTasks: [], ...more,
 });
 const task = (key: string, more: Data = {}): Data => ({
-  key, projectId: 'alpha', task: null, planned: null, title: `Task ${key}`, displayId: 1, place: 'todo', swimlaneId: null, steps: [], canvasX: null, canvasY: null,
+  key, projectId: 'alpha', boardId: null, task: null, planned: null, title: `Task ${key}`, displayId: 1, place: 'todo', swimlaneId: null, steps: [], canvasX: null, canvasY: null,
   unnamedBlockerCount: 0, stallReason: null, planApproval: null, ...more,
 });
 const detail = (id: string, more: Data = {}): Data => ({
-  workflow: workflow(id), homeProjectId: 'alpha', tasks: [task('a'), task('b')], links: [{ blockerKey: 'a', blockedKey: 'b' }], projectNames: { alpha: 'alpha' }, boardEnds: {}, startedWaiters: [], ...more,
+  workflow: workflow(id), homeProjectId: 'alpha', boardNames: {}, homeBoardId: null, tasks: [task('a'), task('b')], links: [{ blockerKey: 'a', blockedKey: 'b' }], projectNames: { alpha: 'alpha' }, boardEnds: {}, startedWaiters: [], ...more,
 });
 const entry = (homeProjectId: string, id: string, more: Data = {}): Data => ({ homeProjectId, projectIds: [homeProjectId], summary: summary(id, more) });
 const supersession = (sourceTaskId: string, title: string): Data => ({ sourceTaskId, workflowId: 'w1', title, colorSlot: 2 });
@@ -422,7 +422,7 @@ const workflows: Scenario[] = [
     about: 'any workflow changes from outside the page',
     steps: [
       run('listJoinCandidates', 'alpha', 'w1', 'beta'),
-      { answer: 'workflows.listJoinCandidates', value: [{ projectId: 'beta', taskId: 't1', displayId: 1, title: 'One', place: 'todo', column: { name: 'To Do', color: null, icon: null } }] },
+      { answer: 'workflows.listJoinCandidates', value: [{ projectId: 'beta', taskId: 't1', displayId: 1, title: 'One', place: 'todo', column: { name: 'To Do', color: null, icon: null }, boardName: null }] },
       run('listJoinCandidates', 'alpha', 'w1', 'beta'),
       { fail: 'workflows.listJoinCandidates', message: 'Error: no' },
       run('addCardBlockerIn', 'alpha', 'w1', 'b', { projectId: 'beta', taskId: 't1' }),

@@ -88,7 +88,10 @@ fn the_agent_pane_keeps_a_width_it_can_be_read_in() {
 
 #[test]
 fn a_workflow_says_what_its_tasks_can_do() {
-    for case in cases("workflow-graph") {
+    for case in cases("workflow-graph")
+        .into_iter()
+        .chain(cases("newer/workflow-graph-on-boards"))
+    {
         let detail: WorkflowDetail = case.argument(0);
         let tasks: Vec<Value> = detail
             .tasks
@@ -98,7 +101,7 @@ fn a_workflow_says_what_its_tasks_can_do() {
                 let steps = 0..task.steps.len();
                 json!({
                     "label": graph::task_label(task),
-                    "doneColor": graph::other_board_done_color(&detail, &task.project_id),
+                    "doneColor": graph::other_board_done_color(&detail, task),
                     "pending": keys(&graph::pending_blockers(&detail, &task.key)),
                     "waiting": waiting.map(|waiting| json!({ "label": waiting.label, "paused": waiting.paused })),
                     "canWait": graph::can_wait(task),

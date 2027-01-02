@@ -46,6 +46,9 @@ pub struct CallFacts {
     pub is_agent: bool,
     /// The task whose agent calls.
     pub task_id: Option<String>,
+    /// The same task, for a command that writes to a board and is not told which. Only a call that names no project
+    /// keeps it.
+    pub own_board_task_id: Option<String>,
     /// The session that calls.
     pub session_id: Option<String>,
     pub design_role: Option<DesignRole>,

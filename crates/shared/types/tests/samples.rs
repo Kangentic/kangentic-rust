@@ -17,6 +17,15 @@ use kangentic_shared_types::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+/// What names a board since 0.77.0, and how it says that there is none. Those versions always write the key.
+const SINCE_0_77: [(&str, &str); 5] = [
+    ("boardId", "null"),
+    ("board_id", "null"),
+    ("boardName", "null"),
+    ("boardNames", "{}"),
+    ("homeBoardId", "null"),
+];
+
 fn check_shape<T: Debug + Serialize + DeserializeOwned>(case: &Case, name: &str) {
     let texts: Vec<String> = case.argument(1);
     let written: Vec<String> = texts
@@ -31,11 +40,15 @@ fn check_shape<T: Debug + Serialize + DeserializeOwned>(case: &Case, name: &str)
                 "{name} fell back to Unknown: {text}\n{shown}"
             );
             let written = serde_json::to_string(&read).unwrap();
-            // A paused card names its board since 0.77.0, and says so too when it has none.
-            match text.contains("\"boardId\":") {
-                true => written,
-                false => written.replace("\"boardId\":null,", ""),
-            }
+            SINCE_0_77.iter().fold(written, |written, (key, empty)| {
+                let key = format!("\"{key}\":");
+                match text.contains(&key) {
+                    true => written,
+                    false => written
+                        .replace(&format!("{key}{empty},"), "")
+                        .replace(&format!(",{key}{empty}"), ""),
+                }
+            })
         })
         .collect();
     case.assert_returns(&written);

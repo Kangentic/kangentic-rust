@@ -373,7 +373,7 @@ function app(world: World, log: Log): Methods {
 
 export const moveScenarios = (inputs: Array<[World, Call[]]>) => ({ ...scenarios(app, inputs), platform: 'linux' });
 const after = (milliseconds: number, value?: unknown) => ({ $after: milliseconds, $value: value });
-const fails = (why: string) => ({ $throws: why });
+export const fails = (why: string) => ({ $throws: why });
 const now = (name: string, answer: unknown): Call => ['now', name, answer];
 const execute = (statement: string): Call => ['execute', 'p', statement];
 const tick = (milliseconds: number): Call => ['tick', milliseconds];
@@ -382,7 +382,7 @@ const CLOSE: Call = ['close', 'p'];
 export const card = (changes: object = {}) => task('t', { display_id: 7, title: 'One', swimlane_id: PLANNING, ...changes });
 const working = (changes: object = {}) => card({ session_id: 's', agent: 'claude', ...changes });
 export const running = (changes: object = {}) => record('s', 't', { status: 'running', agent_session_id: 'c', ...changes });
-const lane = (changes: string, id = EXECUTING) => `UPDATE swimlanes SET ${changes} WHERE id = '${id}'`;
+export const lane = (changes: string, id = EXECUTING) => `UPDATE swimlanes SET ${changes} WHERE id = '${id}'`;
 export const world = (sql: string[], answers: Record<string, unknown> = {}, more: Partial<World> = {}): World =>
   ({ open: { id: 'p', path: '/p' }, projects: [{ id: 'p', name: 'App', path: '/p' }], sql: { p: sql }, answers, ...more });
 /** One whose agent runs. */

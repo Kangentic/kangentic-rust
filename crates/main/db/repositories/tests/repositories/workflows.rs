@@ -21,7 +21,7 @@ struct SaveOptions {
 
 #[test]
 fn workflows() {
-    replay("workflows", Project, |world, method, values| {
+    replay("newer/workflows", Project, |world, method, values| {
         let workflows = WorkflowRepository::new(&world.connection, &world.stamps, &world.asked);
         let id = || values.text(0);
         let reopened = |index| values.get::<Option<Vec<WorkflowReopenedTask>>>(index);

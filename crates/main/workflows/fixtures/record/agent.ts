@@ -20,7 +20,7 @@ const read = (app: App, projectId: string, workflowId: string) => {
   return found;
 };
 
-const told: Methods = {
+export const told: Methods = {
   columns: (_app, projectId: string) => describeColumnsForPlanning(projectId),
   brief: (app, projectId: string, workflowId: string) => briefXmlOf(projectId, read(app, projectId, workflowId)),
   variables: () => WORKFLOW_AGENT_VARIABLE_NAMES,

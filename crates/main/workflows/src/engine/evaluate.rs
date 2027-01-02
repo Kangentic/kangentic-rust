@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
 use kangentic_db_repositories::TaskMoveRepository;
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_domain::workflows::start_column;
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task, Workflow, WorkflowState};
 
@@ -422,14 +423,14 @@ fn tasks_on_board(
     if tasks.is_empty() {
         return Ok(Vec::new());
     }
-    let columns = workflows.columns_in(&database).list_home()?;
+    let columns = workflows.columns_in(&database).list_all()?;
     Ok(tasks
         .iter()
         .map(|task| core_task(project_id, task, &columns))
         .collect())
 }
 
-/// `coreTask`
+/// `coreTask`. `columns` are those of every board of its project.
 fn core_task(project_id: &str, task: &Task, columns: &[Swimlane]) -> CoreTask {
     let column = columns.iter().find(|column| column.id == task.swimlane_id);
     let is_in = |role: SwimlaneRole| {
@@ -443,8 +444,9 @@ fn core_task(project_id: &str, task: &Task, columns: &[Swimlane]) -> CoreTask {
         CorePlace::Working
     };
     let route = TaskRoute::of(task);
+    let own = board_of_column(columns, Some(&task.swimlane_id));
     let start = (place == CorePlace::Todo)
-        .then(|| start_column(columns, route.as_route()))
+        .then(|| start_column(&own, route.as_route()))
         .flatten();
     CoreTask {
         project_id: project_id.to_owned(),

@@ -63,7 +63,7 @@ fn a_leftover_task_that_cannot_be_deleted_is_named_with_why() {
                 project_id: "a".to_owned(),
                 task_id: TASK.to_owned(),
                 display_id: 7.0.into(),
-                board: None,
+                other_project: None,
                 never_started: true,
             };
             let deletion = app.run(app.workflows.delete_never_started(vec![released]));

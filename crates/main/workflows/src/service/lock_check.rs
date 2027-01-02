@@ -10,6 +10,7 @@ use kangentic_shared_types::{
 };
 
 use crate::error::Result;
+use crate::service::board_remap::board_move_wait_refusal;
 use crate::service::first_eight;
 use crate::service::home::{given, is_archived};
 use crate::turn::step_condition::role_of;
@@ -85,18 +86,21 @@ impl Workflows {
             }
         };
         let database = self.database(project_id)?;
-        let columns = self.columns_in(&database).list_home()?;
+        let columns = self.columns_in(&database).list_all()?;
         let column = |id: &str| columns.iter().find(|column| column.id == id);
         let from = column(&task.swimlane_id);
         let task_stopped = by_a_person(asked.origin)
             && workflow.state == WorkflowState::Running
             && from.is_some_and(|from| self.is_task_stopped(task, from));
-        Ok(refusal(
-            asked,
-            &workflow,
-            from,
-            column(asked.to_swimlane_id),
-            task_stopped,
+        let to = column(asked.to_swimlane_id);
+        let refused = refusal(asked, &workflow, from, to, task_stopped);
+        if refused.is_some() || workflow.state == WorkflowState::Done {
+            return Ok(refused);
+        }
+        Ok(board_move_wait_refusal(
+            task,
+            &columns,
+            asked.to_swimlane_id,
         ))
     }
 
@@ -150,7 +154,12 @@ impl Workflows {
                 origin: WorkflowMoveOrigin::Agent,
                 mover_is_task_agent,
             };
-            Ok(refusal(asked, &workflow, from.as_ref(), to.as_ref(), false))
+            let refused = refusal(asked, &workflow, from.as_ref(), to.as_ref(), false);
+            if refused.is_some() || workflow.state == WorkflowState::Done {
+                return Ok(refused);
+            }
+            let columns = columns.list_all()?;
+            Ok(board_move_wait_refusal(task, &columns, to_swimlane_id))
         };
         // The move itself asks again, and says what failed.
         read().unwrap_or_default()

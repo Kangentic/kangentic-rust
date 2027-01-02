@@ -33,7 +33,7 @@ pub(super) struct EngineWorld {
 
 /// The `plan` events of a recording: by case, and by the calls that are in it.
 pub(super) fn recorded_plans(fixture: &str) -> Vec<Vec<VecDeque<Value>>> {
-    if !fixture.starts_with("engine-") {
+    if !fixture.contains("engine-") {
         return Vec::new();
     }
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))

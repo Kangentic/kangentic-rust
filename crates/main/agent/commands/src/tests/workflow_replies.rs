@@ -47,7 +47,7 @@ fn planned(key: &str, project_id: Option<&str>) -> Value {
 fn on_board(number: u32, project_id: &str, place: &str) -> Value {
     json!({
         "key": format!("#{number}"), "taskId": format!("t{number}"), "displayId": number, "projectId": project_id,
-        "board": null, "title": "A task", "column": "To Do", "place": place, "route": ["Planning", "Executing"],
+        "otherProject": null, "boardName": null, "title": "A task", "column": "To Do", "place": place, "route": ["Planning", "Executing"],
         "wait": [], "boardWait": ["Executing"], "planWait": [], "waitsFor": [], "profileName": null, "stalled": null,
         "planApproval": null, "ownPlanApproval": null,
         "runSettings": {

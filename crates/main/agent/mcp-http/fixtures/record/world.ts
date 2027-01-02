@@ -100,8 +100,10 @@ export function projectRow(project: Partial<Project>): Project {
 /** The parts a tool adds to a context for one call. */
 function factsOf(context: CommandContext): Record<string, unknown> {
   const { callerKind, callerTaskId, callerSessionId, designRole, capturedOriginal, capturedKit, savePicture } = context;
+  const { ownBoardTaskId } = context as { ownBoardTaskId?: string | null };
   return {
     callerKind: callerKind ?? null, callerTaskId: callerTaskId ?? null, callerSessionId: callerSessionId ?? null, designRole: designRole ?? null,
+    ...(ownBoardTaskId ? { ownBoardTaskId } : {}),
     ...(capturedOriginal ? { original: [capturedOriginal.name, capturedOriginal.kind, capturedOriginal.url] } : {}),
     ...(capturedKit ? { kit: capturedKit.ok ? { url: capturedKit.url } : { detail: capturedKit.detail } } : {}),
     ...(savePicture ? { savesPictures: true } : {}),

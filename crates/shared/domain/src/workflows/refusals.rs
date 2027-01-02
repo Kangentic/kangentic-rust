@@ -44,6 +44,7 @@ refusals! {
     to_do_needs_remove(label: label, workflow_title: workflowTitle) = "{label} is in {workflowTitle}. To send it back to To Do and keep its links, pause the workflow and call kangentic_send_workflow_task_to_todo.";
     pause_to_move() = "Pause the workflow to move tasks.";
     paused_for_agents(label: label, workflow_title: workflowTitle) = "{label} is in {workflowTitle}, which is paused. Resume it to move its tasks.";
+    wait_not_on_board(label: label, column_name: columnName) = "{label} waits in {columnName}, and that board has no {columnName} column. Remove the wait first.";
     hidden_board(workflow_title: workflowTitle, boards: boards) = "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it.";
     no_task_hold(label: label, workflow_title: workflowTitle) = "{label} is in {workflowTitle}, so its automations cannot be paused. To review its plan, set planApproval to manual. To wait on something outside, end a turn on the \"Needs owner:\" line. If it must never start on its own, leave it out of the workflow. To stop work, pause the workflow.";
     remove_first(label: label, workflow_title: workflowTitle) = "Remove {label} from {workflowTitle} first.";

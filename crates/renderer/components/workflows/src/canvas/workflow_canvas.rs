@@ -203,7 +203,7 @@ fn cards(of: &CardsOf, view_tasks: &[Shared<WorkflowViewTask>]) -> Vec<FlowNode<
     let ends: HashMap<&str, Rc<WorkflowBoardEnds>> = detail
         .board_ends
         .iter()
-        .map(|(project, ends)| (project.as_str(), Rc::new(ends.clone())))
+        .map(|(board, ends)| (board.as_str(), Rc::new(ends.clone())))
         .collect();
     let nodes = view_tasks.iter().map(|task| FlowNode {
         id: Rc::from(task.key.as_str()),
@@ -227,8 +227,12 @@ fn cards(of: &CardsOf, view_tasks: &[Shared<WorkflowViewTask>]) -> Vec<FlowNode<
                 .get(&task.project_id)
                 .cloned()
                 .unwrap_or_else(|| t!("Another project")),
-            done_color: other_board_done_color(detail, &task.project_id),
-            ends: ends.get(task.project_id.as_str()).cloned(),
+            done_color: other_board_done_color(detail, task),
+            ends: task
+                .board_id
+                .as_deref()
+                .and_then(|board| ends.get(board))
+                .cloned(),
         }),
         measured: None,
         dragging: false,

@@ -298,6 +298,8 @@ pub fn planned_task(
         labels: Some(draft.labels.clone()),
         priority: Some(priority_number(draft.priority)),
         project_id: when_shown(draft.project_id.clone()),
+        // The dialog has no list of boards yet, and without one the task goes to the home board.
+        board_id: None,
         base_branch: when_shown(non_empty(js::trim(&branch.base_branch))),
         use_worktree: has_run_settings.then(|| {
             branch

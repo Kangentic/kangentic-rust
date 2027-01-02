@@ -21,7 +21,7 @@ use crate::{ListenerId, TaskOnBoard, WorkflowError, WorkflowMove, hidden_boards_
 
 type Answer = Result<Value, WorkflowError>;
 
-fn home(app: &TestApp, method: &str, values: &Values<'_>) -> Option<Answer> {
+pub(super) fn home(app: &TestApp, method: &str, values: &Values<'_>) -> Option<Answer> {
     let workflows = &app.workflows;
     let project_id = values.get::<Option<String>>(0).unwrap_or_default();
     let second = || values.text(1);
@@ -96,8 +96,8 @@ fn a_workflow_finds_its_tasks_on_every_board() {
                     .iter()
                     .map(|entry| json!([entry.project_id, entry.task.id]));
                 let hidden = read.hidden_tasks.iter();
-                let hidden =
-                    hidden.map(|entry| json!([entry.project_id, entry.board, entry.task.id]));
+                let hidden = hidden
+                    .map(|entry| json!([entry.project_id, entry.project_name, entry.task.id]));
                 let mut unread: Vec<&String> = read.unread_project_ids.iter().collect();
                 unread.sort();
                 Ok(json!([
@@ -133,7 +133,7 @@ fn a_workflow_finds_its_tasks_on_every_board() {
     });
 }
 
-fn lock(app: &TestApp, method: &str, values: &Values<'_>) -> Option<Answer> {
+pub(super) fn lock(app: &TestApp, method: &str, values: &Values<'_>) -> Option<Answer> {
     let workflows = &app.workflows;
     let project_id = values.get::<Option<String>>(0).unwrap_or_default();
     let task = || app.task(&project_id, &values.text(1));
@@ -179,7 +179,7 @@ fn a_workflow_locks_its_tasks() {
     });
 }
 
-fn facts(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+pub(super) fn facts(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     assert_eq!(method, "promptFacts");
     let task = app.task(&values.text(0), &values.text(1));
     let project_id: Option<String> = values.get(2);
@@ -221,27 +221,29 @@ struct OnBoard {
     task_id: String,
 }
 
+pub(super) fn set_plan_approval(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+    assert_eq!(method, "setPlanApproval");
+    let OnBoard {
+        project_id,
+        task_id,
+    } = values.get(2);
+    let on_board = TaskOnBoard {
+        project_id: &project_id,
+        task_id: &task_id,
+    };
+    let requested: Option<PlanApproval> = values.get(3);
+    let task = app.workflows.set_task_plan_approval(
+        &values.text(0),
+        &values.text(1),
+        on_board,
+        requested,
+    )?;
+    Ok(json!(task))
+}
+
 #[test]
 fn a_task_sets_who_approves_its_plan() {
-    replay("task-plan-approval", |app, method, values| {
-        assert_eq!(method, "setPlanApproval");
-        let OnBoard {
-            project_id,
-            task_id,
-        } = values.get(2);
-        let on_board = TaskOnBoard {
-            project_id: &project_id,
-            task_id: &task_id,
-        };
-        let requested: Option<PlanApproval> = values.get(3);
-        let task = app.workflows.set_task_plan_approval(
-            &values.text(0),
-            &values.text(1),
-            on_board,
-            requested,
-        )?;
-        Ok(json!(task))
-    });
+    replay("task-plan-approval", set_plan_approval);
 }
 
 #[test]

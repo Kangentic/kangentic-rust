@@ -1,4 +1,5 @@
 // The commands about workflows. What each asks of the workflows is in the log, and what those answer is made up here.
+// Their answers name boards since 0.74.0, so `newer/record.ts` records them.
 import { EXECUTING, row, scenarios, session, task, type Step, type Values, type World } from './world';
 
 const flow = (id: string, title: string, values: Values = {}) => row('workflows', { id, title, state: 'draft', created_at: 'w', ...values });
@@ -6,7 +7,7 @@ const RUN_SETTINGS = { base_branch: null, use_worktree: null, run_mode: 'column_
 
 /** A task of a workflow as the original's `readWorkflow` gives it. */
 const view = (key: string, { defaultRouteGates, ...values }: Values = {}) => ({
-  key, taskId: null, displayId: null, projectId: 'a', board: null, title: `Task ${key}`, column: 'To Do', place: 'planned', route: ['Planning', 'Executing'],
+  key, taskId: null, displayId: null, projectId: 'a', otherProject: null, boardName: null, title: `Task ${key}`, column: 'To Do', place: 'planned', route: ['Planning', 'Executing'],
   wait: [], boardWait: [], planWait: [], ...(defaultRouteGates ? { defaultRouteGates } : {}), waitsFor: [], runSettings: RUN_SETTINGS, profileName: null, stalled: null, planApproval: null, ownPlanApproval: null, ...values,
 });
 const onBoard = (id: string, displayId: number, values: Values = {}) => view(`#${displayId}`, { taskId: id, displayId, place: 'todo', ...values });
@@ -42,7 +43,7 @@ const reading = scenarios([
   [{ rows: { a: [flow('w5', 'Old', { state: 'finished', finished_at: 'f' })] } }, [['list_workflows'], ['list_workflows', { includeFinished: true }], ['list_workflows', { includeFinished: 1 }]]],
   [{ ...BOARD, flow: {
     tasks: {
-      w1: [view('one', { planApproval: approval(), waitsFor: ['two'], defaultRouteGates: GATES }), view('two', { board: 'Site', projectId: 'b', wait: ['Executing'], boardWait: ['Code Review'], planWait: ['Planning'] })],
+      w1: [view('one', { planApproval: approval(), waitsFor: ['two'], defaultRouteGates: GATES }), view('two', { otherProject: 'Site', projectId: 'b', wait: ['Executing'], boardWait: ['Code Review'], planWait: ['Planning'] })],
       w2: [onBoard('t1', 4, { place: 'done', column: 'Done' }), onBoard('t2', 5, { place: 'working', column: 'Executing', stalled: 'It waits for its plan.' }), onBoard('t3', 6)],
     },
     summary: { w2: { inProgressCount: 1, pausedTasks: [{ taskId: 't2', displayId: 5, columnName: 'Executing', suspendedBy: 'user', pausedAt: null }] } },
@@ -79,7 +80,7 @@ const saving = scenarios([
     save({ tasks: [{ ...FULL, planApproval: 'automatic' }, { key: 'two', title: 'Two', planApproval: 'manual' }], links: [{ blocker: 'one', blocked: 'two' }] }), save({ tasks: [{ ...FULL, planApproval: 'manual', project: null, priority: 0 }] }),
   ]],
   [{ ...BOARD, flow: { create: { draft: draft('one', 'two') }, tasks: { w1: [
-    view('one', { planApproval: approval(), boardWait: ['Code Review', 'Merge'], wait: ['Executing'], defaultRouteGates: GATES }), view('two', { planApproval: approval({ value: 'auto', columnValue: 'auto' }), planWait: ['Planning'], board: 'Site', defaultRouteGates: GATES.slice(1) }),
+    view('one', { planApproval: approval(), boardWait: ['Code Review', 'Merge'], wait: ['Executing'], defaultRouteGates: GATES }), view('two', { planApproval: approval({ value: 'auto', columnValue: 'auto' }), planWait: ['Planning'], otherProject: 'Site', defaultRouteGates: GATES.slice(1) }),
   ] } } }, [
     save({ tasks: [{ key: ' one ', wait: [' code review ', 'MERGE', 'other'] }, { key: 'gone', wait: ['x'] }] }), save({ tasks: [{ key: 'one' }, { key: 'one', wait: ['Merge'] }] }), save({}, failed('read')), save({}, refused('read')),
     ...failing('save_workflow', { tasks: [] }, 'check-models', 'create'), ...failing('save_workflow', { tasks: [], workflow: 'w1' }, 'check-models', 'save'),
@@ -92,10 +93,10 @@ const saving = scenarios([
 
 const reset = (number: number) => ({ taskId: `t${number}`, displayId: number, projectId: 'a' });
 const lost = (number: number) => ({ projectId: 'a', taskId: `t${number}`, displayId: number });
-const released = (id: string, displayId: number, board: string | null = null) => ({ projectId: board ? 'b' : 'a', taskId: id, displayId, board, neverStarted: true });
+const released = (id: string, displayId: number, otherProject: string | null = null) => ({ projectId: otherProject ? 'b' : 'a', taskId: id, displayId, otherProject, neverStarted: true });
 const agent = (callerTaskId: string | null, callerSessionId: string | null = 's9'): World => ({ caller: { callerTaskId, callerSessionId, callerKind: 'agent' } });
 const start = (flowSays: Values, changes: World = {}): Step => ['start_workflow', { workflow: 'w2' }, { flow: flowSays, ...changes }];
-const STARTED = [onBoard('t1', 4, { planApproval: approval(), defaultRouteGates: GATES }), onBoard('t2', 5, { board: 'Site', wait: ['Executing'], boardWait: ['Merge'] })];
+const STARTED = [onBoard('t1', 4, { planApproval: approval(), defaultRouteGates: GATES }), onBoard('t2', 5, { otherProject: 'Site', wait: ['Executing'], boardWait: ['Merge'] })];
 const remove = (params: Values, flowSays: Values = {}): Step => ['delete_workflow', { workflow: 'w2', ...params }, { flow: flowSays }];
 const running = scenarios([
   [{ ...BOARD, flow: { start: {} } }, [
@@ -163,5 +164,37 @@ const members = scenarios([
   ]],
   [{ ...BOARD, path: 'C:\\Users\\dev\\far', remote: { hostId: 'host-1', path: '/home/dev/far' } as World['remote'] }, [access('now')]],
 ]);
+
+/** The second board of each project, and a card on the one of project a. */
+const second = (...taskIds: string[]) => [
+  row('boards', { id: 'bug', name: 'Bugfix', position: 1, is_home: 0, created_at: 't' }), row('swimlanes', { id: 'bug-todo', board_id: 'bug', name: 'To Do', role: 'todo', position: 0, color: '#123456', icon: 'circle', created_at: 't' }),
+  ...taskIds.map((taskId, index) => task(taskId, 20 + index, { swimlane_id: 'bug-todo' })),
+];
+const own = (ownBoardTaskId: string | null): World => ({ caller: { callerTaskId: 't1', callerKind: 'agent', ownBoardTaskId } });
+const PLAN: Values = { create: { revision: 1, draft: draft('one') }, save: { revision: 2, draft: draft('one') }, tasks: {} };
+/** A plan and a later task are asked for a board in the same way. */
+const asking = (...boards: unknown[]): Step[] => boards.flatMap((board) => [entry({ board }), add({ board })]);
+/** `newer/record.ts` plays these, with the boards of the other projects. */
+export const planning: Array<[World, Step[]]> = [
+  [{ ...BOARD, rows: { a: [...BOARD.rows!.a, ...second('card')] }, flow: PLAN }, [
+    ...asking(undefined, 'bugfix', ' Bugfix ', 'bug', 'BUG', 'Default', 'home-board', '', ' ', null, 5, 'Nowhere', 'Shop'),
+    save({ tasks: [{ key: 'one', title: 'One', board: 'Bugfix' }, { key: 'two', title: 'Two', board: 'default' }, { key: 'three', title: 'Three' }] }),
+    save({ workflow: 'w1', tasks: [{ key: 'one', title: 'One', board: 'Bugfix' }] }),
+    // A card that is taken in is on the board it is on.
+    entry({ existingTask: 'card' }), entry({ existingTask: 'card', board: 'Default' }), entry({ existingTask: 'card', board: 'Nowhere' }), entry({ existingTask: '' }),
+    // The board of the agent's own task, as long as no project is named.
+    ...['card', 't1', 'gone', null].flatMap((taskId): Step[] => [entry({}, own(taskId)), add({}, own(taskId)), entry({ board: 'Default' }, own(taskId)), entry({ project: 'Shop' }, own(taskId)), add({ taskProject: 'Shop' }, own(taskId))]),
+    entry({}, { caller: { callerTaskId: 'card', via: 'phone' } }), add({}, { caller: { callerTaskId: 'card', via: 'phone' } }),
+  ]],
+  // The other project has the boards, and this one has one.
+  [{ ...BOARD, rows: { a: BOARD.rows!.a, b: second() }, flow: { ...PLAN, project: 'b' } }, [
+    entry({ project: 'Site' }), entry({ project: 'Site', board: 'Bugfix' }), add({ taskProject: 'Site' }), add({ taskProject: 'Site', board: 'Bugfix' }), entry({ project: 'Site' }, own('t1')), entry({ board: 'Bugfix' }, { flow: { ...PLAN, project: 'a' } }), entry({}), add({ board: 'Default' }), add({}),
+  ]],
+  // A plan reads back with the names it can be saved with.
+  [{ ...BOARD, flow: { tasks: {
+    w1: [view('one', { boardName: 'Bugfix', waitsFor: ['two'] }), view('two', { boardName: 'Default', wait: ['Executing'] }), view('three', { boardName: 'Bugfix', otherProject: 'Site', projectId: 'b' })],
+    w2: [onBoard('t1', 4, { boardName: 'Bugfix' }), onBoard('t2', 5, { boardName: 'Default', place: 'working', column: 'Executing' })],
+  } } }, [['get_workflow', { workflow: 'w1' }], ['get_workflow', { workflow: 'w2' }], start({ start: {}, tasks: { w2: [onBoard('t1', 4, { boardName: 'Bugfix', planApproval: approval(), wait: ['Executing'] })] } })]],
+];
 
 export const workflows = { 'workflows-read': reading, 'workflows-save': saving, 'workflows-run': running, 'workflows-tasks': members };

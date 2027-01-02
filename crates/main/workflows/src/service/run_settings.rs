@@ -11,6 +11,7 @@ use kangentic_shared_types::{
 };
 use serde_json::{Map, Value};
 
+use super::lanes::PlannedPlace;
 use super::plan::PlannedTaskInput;
 use crate::error::{Result, WorkflowError};
 use crate::service::service_app::PlannedOverrides;
@@ -338,7 +339,14 @@ impl Workflows {
         let project_id = self.resolve_project_id(home_project_id, entry.project.as_deref())?;
         let settings = self.app.settings.global();
         let agent = setting_text(entry.agent_override.as_deref());
-        let columns = self.safe_columns(&project_id);
+        let place = PlannedPlace {
+            board_id: entry
+                .board_id
+                .as_deref()
+                .filter(|board_id| !board_id.is_empty()),
+            existing_task_id: None,
+        };
+        let columns = self.columns_of_planned(&project_id, place);
         let project = self.app.projects.get(&project_id)?;
         let rejection = self.app.planned_agents.rejection(PlannedOverrides {
             agent: agent.as_deref(),

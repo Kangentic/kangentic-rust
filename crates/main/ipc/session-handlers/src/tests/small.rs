@@ -144,7 +144,7 @@ fn released(answer: &Value) -> Vec<ReleasedWorkflowTask> {
         project_id: text(&task["projectId"]),
         task_id: text(&task["taskId"]),
         display_id: typed(task["displayId"].clone()),
-        board: typed(task["board"].clone()),
+        other_project: typed(task["board"].clone()),
         never_started: task["neverStarted"] == true,
     });
     tasks.collect()
@@ -213,7 +213,7 @@ impl WorkflowRequests for FakeApp {
         let tasks = released.into_iter().map(|task| {
             json!({
                 "projectId": task.project_id, "taskId": task.task_id, "displayId": task.display_id,
-                "board": task.board, "neverStarted": task.never_started,
+                "board": task.other_project, "neverStarted": task.never_started,
             })
         });
         let tasks: Value = tasks.collect();

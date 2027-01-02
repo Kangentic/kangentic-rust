@@ -173,6 +173,7 @@ fn caller_of(facts: CallFacts) -> Caller {
     let folder = |save| Rc::new(CallersFolder(save)) as Rc<dyn PictureFolder>;
     Caller {
         task_id: facts.task_id,
+        own_board_task_id: facts.own_board_task_id,
         session_id: facts.session_id,
         is_agent: facts.is_agent,
         is_phone: false,

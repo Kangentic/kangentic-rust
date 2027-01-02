@@ -390,6 +390,9 @@ impl CommandContext for FakeContext {
             "callerSessionId": facts.session_id,
             "designRole": facts.design_role,
         });
+        if let Some(task_id) = &facts.own_board_task_id {
+            given["ownBoardTaskId"] = json!(task_id);
+        }
         if let Some(original) = &facts.captured_original {
             assert!(original.captured);
             given["original"] = json!([original.name, original.kind, original.url]);

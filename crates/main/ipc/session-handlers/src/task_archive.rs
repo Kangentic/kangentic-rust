@@ -22,7 +22,7 @@ use kangentic_shared_types::{
 use kangentic_transition_engine::sessions::session_lifecycle::SessionRows;
 use kangentic_transition_engine::spawn::column_strategy::apply_profile_to_lane;
 use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
-use kangentic_workflows::{ReopenRecord, WorkflowMove};
+use kangentic_workflows::{ReopenRecord, WorkflowMove, remap_route_to_board};
 
 use crate::app::{
     Failure, HANDLER_STEP, KeptRepos, ProjectContext, ProjectRepos, Reports, Repos, SenderPage,
@@ -317,6 +317,9 @@ impl TaskArchiveMessages {
             restore.to_swimlane_id,
             in_lane.len().into(),
         )?;
+        if let Some(before) = &before {
+            remap_route_to_board(&tasks, before, &columns, restore.to_swimlane_id)?;
+        }
         let order = restored_lane_order(&in_lane, restore.task_id, restore.position);
         tasks.reorder_within_swimlane(restore.to_swimlane_id, &order)?;
         let read;

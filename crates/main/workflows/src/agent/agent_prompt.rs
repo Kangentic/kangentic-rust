@@ -11,10 +11,11 @@ use kangentic_agent_launch::prompt::{
 use kangentic_db_repositories::TaskMoveRepository;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::project_boards::board_name_of;
 use kangentic_shared_domain::workflows::{done_column, route_candidates};
 use kangentic_shared_types::{
-    AutomationTrigger, ColumnAutomation, Number, PermissionMode, PlanApproval, SessionTarget,
-    Swimlane, Workflow,
+    AutomationTrigger, ColumnAutomation, Number, PermissionMode, PlanApproval, ProjectBoard,
+    SessionTarget, Swimlane, Workflow,
 };
 use rusqlite::Connection;
 
@@ -39,6 +40,8 @@ pub const WORKFLOW_AGENT_VARIABLE_NAMES: [&str; 5] = [
 
 const TO_BUILD_ON: &str = "Build on it instead of planning again: saving replaces the whole plan, so keep every task you are not changing. Reply in one line that you have the plan, and ask what the user wants to change.";
 
+const SEVERAL_BOARDS: &str = "This project has several boards. Give each task the `board` it goes on. Its route uses that board's columns.";
+
 /// Why an agent starts on a workflow that may have a plan it does not know.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkflowAgentContinueReason {
@@ -62,8 +65,17 @@ struct OtherBoard {
 
 struct FirstMessageParts {
     variables: TemplateVars,
-    home_lines: String,
+    /// The short lines of the workflow's own project.
+    home_pointed: String,
     other_boards: Vec<OtherBoard>,
+}
+
+/// The lines for the columns of a project.
+#[derive(Default)]
+struct ColumnLines {
+    inlined: String,
+    /// With the columns of its home board alone, and how to read those of each other board.
+    pointed: String,
 }
 
 /// What a board's automations and its history say. What is read before a failure counts.
@@ -119,6 +131,9 @@ fn describe_run(column: &Swimlane) -> String {
     format!("{agent}{session}{command}.")
 }
 
+/// A board and its columns.
+type BoardColumns = (ProjectBoard, Vec<Swimlane>);
+
 impl Workflows {
     fn describe_wait(
         &self,
@@ -145,39 +160,76 @@ impl Workflows {
         }
     }
 
-    /// `describeColumnsForPlanning`: one line for each column a task can visit. Empty when the board cannot be
-    /// read.
+    /// `describeColumnsForPlanning`: one line for each column a task can visit, below the name of its board when the
+    /// project has several. Empty when it cannot be read.
     #[must_use]
     pub fn describe_columns_for_planning(&self, project_id: &str) -> String {
-        self.describe_columns(|| self.database(project_id).map(Some))
+        self.describe_project(|| self.database(project_id).map(Some))
+            .inlined
     }
 
-    fn describe_columns(&self, open: impl Fn() -> Result<Option<Database>>) -> String {
-        let read = || -> Result<Option<(Database, Vec<Swimlane>)>> {
+    fn describe_project(&self, open: impl Fn() -> Result<Option<Database>>) -> ColumnLines {
+        let read = || -> Result<Option<(Database, Vec<BoardColumns>)>> {
             let Some(database) = open()? else {
                 return Ok(None);
             };
-            let columns = self.columns_in(&database).list_home()?;
-            Ok(Some((database, columns)))
+            let columns = self.columns_in(&database);
+            let mut boards = Vec::new();
+            for board in self.boards_in(&database).list()? {
+                let columns = columns.list_for_board(&board.id)?;
+                boards.push((board, columns));
+            }
+            Ok(Some((database, boards)))
         };
-        let (database, columns) = match read() {
-            Ok(Some(board)) => board,
-            Ok(None) => return String::new(),
+        let (database, boards) = match read() {
+            Ok(Some(project)) => project,
+            Ok(None) => return ColumnLines::default(),
             Err(error) => {
                 self.report(&error, "columns_read");
-                return String::new();
+                return ColumnLines::default();
             }
         };
+        if let [(_, columns)] = &*boards {
+            let lines = self.describe_board(&database, columns);
+            return ColumnLines {
+                pointed: lines.clone(),
+                inlined: lines,
+            };
+        }
+        let mut inlined = vec![SEVERAL_BOARDS.to_owned()];
+        let mut pointed = inlined.clone();
+        for (board, columns) in &boards {
+            let name = escape_xml(board_name_of(board));
+            let lines = format!(
+                "Board \"{name}\":\n{}",
+                self.describe_board(&database, columns)
+            );
+            pointed.push(if board.is_home {
+                lines.clone()
+            } else {
+                format!(
+                    "Board \"{name}\": read its columns with kangentic_list_columns, passing board \"{name}\"."
+                )
+            });
+            inlined.push(lines);
+        }
+        ColumnLines {
+            inlined: inlined.join("\n"),
+            pointed: pointed.join("\n"),
+        }
+    }
+
+    fn describe_board(&self, database: &Connection, columns: &[Swimlane]) -> String {
         let mut history = BoardHistory::default();
-        if let Err(error) = self.read_board_history(&database, &columns, &mut history) {
+        if let Err(error) = self.read_board_history(database, columns, &mut history) {
             self.report(&error, "columns_history_read");
             tracing::warn!(
                 "[WORKFLOW-AGENT] Could not read the board history for {{{{columns}}}}: {error}"
             );
         }
-        let lines = route_candidates(&columns).into_iter().enumerate();
-        let lines = lines
-            .map(|(index, column)| self.describe_column(index + 1, column, &columns, &history));
+        let lines = route_candidates(columns).into_iter().enumerate();
+        let lines =
+            lines.map(|(index, column)| self.describe_column(index + 1, column, columns, &history));
         lines.collect::<Vec<_>>().join("\n")
     }
 
@@ -296,7 +348,9 @@ impl Workflows {
                 ));
                 continue;
             }
-            let lines = self.describe_columns(|| self.existing_database(project_id));
+            let lines = self
+                .describe_project(|| self.existing_database(project_id))
+                .inlined;
             if !lines.is_empty() {
                 sections.push(format!(
                     "Columns on \"{name}\", for tasks on that board:\n{lines}"
@@ -359,7 +413,7 @@ impl Workflows {
         let root = project
             .as_ref()
             .map_or("", |project| resolve_project_root(&project.path));
-        let home_lines = self.describe_columns_for_planning(home_project_id);
+        let home_lines = self.describe_project(|| self.database(home_project_id).map(Some));
         let other_boards = self.other_boards(home_project_id, workflow)?;
         let remote = project
             .as_ref()
@@ -373,13 +427,13 @@ impl Workflows {
             escape_xml(project.as_ref().map_or("", |project| &project.name)),
             escape_xml(remote.map_or(root, |remote| &remote.path)),
             escape_xml(&base_branch),
-            self.columns_text(&home_lines, &other_boards, true),
+            self.columns_text(&home_lines.inlined, &other_boards, true),
             self.brief_xml(home_project_id, workflow),
         ];
         let names = WORKFLOW_AGENT_VARIABLE_NAMES.map(str::to_owned);
         Ok(FirstMessageParts {
             variables: names.into_iter().zip(values).collect(),
-            home_lines,
+            home_pointed: home_lines.pointed,
             other_boards,
         })
     }
@@ -391,13 +445,11 @@ impl Workflows {
         reserved: usize,
     ) -> String {
         let message = interpolate_task_template(template, &parts.variables);
-        if parts.other_boards.is_empty()
-            || command_line_length(&message) + reserved <= INLINE_PROMPT_BUDGET
-        {
+        if command_line_length(&message) + reserved <= INLINE_PROMPT_BUDGET {
             return message;
         }
         let mut variables = parts.variables.clone();
-        let columns = self.columns_text(&parts.home_lines, &parts.other_boards, false);
+        let columns = self.columns_text(&parts.home_pointed, &parts.other_boards, false);
         variables.insert("columns".to_owned(), columns);
         interpolate_task_template(template, &variables)
     }

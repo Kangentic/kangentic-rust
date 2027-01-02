@@ -384,7 +384,8 @@ async fn start_task(
     moved
 }
 
-/// Whether it waits in To Do in its workflow, which runs.
+/// Whether it waits in To Do in its workflow, which runs. One that moved to another board since the pass read it is
+/// started there by the next pass.
 fn can_still_start(workflows: &Workflows, start: &StartIntent) -> Result<bool> {
     let database = workflows.database(&start.project_id)?;
     let Some(task) = workflows.tasks_in(&database).get_by_id(&start.task_id)? else {
@@ -395,10 +396,13 @@ fn can_still_start(workflows: &Workflows, start: &StartIntent) -> Result<bool> {
     {
         return Ok(false);
     }
-    let columns = workflows.columns_in(&database).list_home()?;
-    let column = columns.iter().find(|column| column.id == task.swimlane_id);
-    let role = column.and_then(|column| column.role.as_ref());
-    if !role.is_some_and(|role| *role == SwimlaneRole::Todo) {
+    let columns = workflows.columns_in(&database);
+    let Some(from) = columns.get_by_id(&task.swimlane_id)? else {
+        return Ok(false);
+    };
+    let to = columns.get_by_id(&start.to_swimlane_id)?;
+    let is_on_its_board = to.is_some_and(|to| to.board_id == from.board_id);
+    if !is_on_its_board || from.role.is_none_or(|role| role != SwimlaneRole::Todo) {
         return Ok(false);
     }
     is_in_state(workflows, start, WorkflowState::Running)

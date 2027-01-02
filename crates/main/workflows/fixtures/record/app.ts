@@ -24,6 +24,7 @@ import { workflowEngineReporter } from '../../../../../src/main/workflows/workfl
 import { setWorkflowRuntimeContext } from '../../../../../src/main/workflows/workflow-runtime';
 import { setWorkflowWake } from '../../../../../src/main/workflows/workflow-wake';
 import type { BoardProfile, Project, Session, Swimlane, Task } from '../../../../../src/shared/types';
+import { namingTheHomeBoard } from './home-board-id';
 import { endEngine, slotFacts, unopened } from './engine-app';
 import { endTurns, hangFacts, prepareTurns, sessionFacts, taskNotices, type Turns } from './turns';
 
@@ -456,7 +457,7 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     },
     emit: (event, ...values) => { (context.sessionManager as unknown as EventEmitter).emit(event, ...values); },
     task: (projectId, taskId) => found(new TaskRepository(db(projectId)).getById(taskId), `task ${taskId}`),
-    columns: (projectId) => new SwimlaneRepository(db(projectId)).list(),
+    columns: (projectId) => homeColumns(db(projectId)),
     session: (sessionId) => found(sessions.find((entry) => entry.id === sessionId), `session ${sessionId}`),
   };
   const withoutFolder = new Set((world.projects ?? []).filter((entry) => entry.noFolder).map((entry) => entry.id));
@@ -468,6 +469,12 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
 /** What `workflow-agent.ts` keeps between calls. */
 const AGENT_STATE = ['opening', 'openingProjects', 'userPaused', 'resumedSessions', 'grantedDirectories', 'pendingAccess', 'lastGrid', 'lastReplyAt', 'agentActivity', 'startedOverSessions'];
 
+/** The columns of the home board. The name of this read changed when a project could have more boards. */
+function homeColumns(db: Database.Database): Swimlane[] {
+  const columns = new SwimlaneRepository(db) as unknown as Partial<Record<'list' | 'listHome', () => Swimlane[]>>;
+  return (columns.listHome ?? columns.list)!.call(columns);
+}
+
 function prepare(world: World, app: App): void {
   projectDbs.clear();
   unopened.clear();
@@ -475,7 +482,7 @@ function prepare(world: World, app: App): void {
     if (at === 'gone') continue;
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
-    runProjectMigrations(db);
+    namingTheHomeBoard(() => runProjectMigrations(db));
     for (const statement of world.rows?.[projectId] ?? []) db.exec(statement);
     if (at === 'unopened') unopened.set(projectId, db);
     else projectDbs.set(projectId, at === 'closed' ? closedDatabase : at === 'shut' ? shutDatabase : db);

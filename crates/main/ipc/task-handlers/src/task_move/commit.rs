@@ -16,6 +16,7 @@ use kangentic_transition_engine::resume::held_pause::is_held_pause;
 use kangentic_transition_engine::spawn::column_strategy::{
     apply_profile_to_lane, is_move_between_agent_columns,
 };
+use kangentic_workflows::remap_route_to_board;
 
 use super::columns::EnterGroup;
 use super::start::StartPlan;
@@ -198,11 +199,13 @@ impl Move {
             reason: Some(self.asked.reason.clone()),
             owner_requested: is_asked_by_owner.then_some(true),
         };
-        parts
-            .repos
-            .of(Some(&project.id))?
-            .tasks()
-            .move_to(&self.asked.input, &provenance)?;
+        {
+            let repos = parts.repos.of(Some(&project.id))?;
+            let tasks = repos.tasks();
+            tasks.move_to(&self.asked.input, &provenance)?;
+            // At once, so that nobody reads the task on one board with the route of another.
+            remap_route_to_board(&tasks, &task, &repos.swimlanes().list_all()?, target)?;
+        }
         // The database refuses a column that is not there.
         let Some(target_lane) = target_lane else {
             return Ok(None);
