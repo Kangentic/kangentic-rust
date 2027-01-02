@@ -112,10 +112,14 @@ export async function agentWorksOn({ holder, data: given, env, made, title, prog
   // The app compares whole paths, and a folder for temporary files can have a short name here.
   const data = fs.realpathSync.native(given);
   const agent = writeAgent(data);
-  const programs = () => readProcesses().map(({ pid }) => ({ pid, file: executableOf(pid) }));
-  const hosts = () => programs().filter(({ file }) => file?.toLowerCase().startsWith(path.join(data, 'terminal-host').toLowerCase() + path.sep));
+  const programs = () => readProcesses().map(({ pid }) => ({ pid, file: executableOf(pid) })).filter(({ file }) => file);
+  const isOfTheApp = ({ file }) => path.basename(file).toLowerCase() === path.basename(program).toLowerCase();
+  const isInTheHostsFolder = ({ file }) => file.toLowerCase().startsWith(path.join(data, 'terminal-host').toLowerCase() + path.sep);
+  /** The host, and the console of each of its terminals. */
+  const ofTheHost = () => programs().filter(isInTheHostsFolder);
+  const hosts = () => ofTheHost().filter(isOfTheApp);
   /** From where the app and its host run, for a failure. */
-  const whatRuns = () => programs().filter(({ file }) => file && path.basename(file).toLowerCase() === path.basename(program).toLowerCase()).map(({ pid, file }) => `${pid} ${file}`).join(', ');
+  const whatRuns = () => programs().filter((one) => isOfTheApp(one) || isInTheHostsFolder(one)).map(({ pid, file }) => `${pid} ${file}`).join(', ');
   const isAt = (when, pid) => {
     assert.deepEqual(agent.pids(), [pid], `${when}: an agent was started again`);
     assert.deepEqual(agent.beat(), { pid, isNow: true }, `${when}: the agent does not work`);
@@ -132,7 +136,7 @@ export async function agentWorksOn({ holder, data: given, env, made, title, prog
     await until('its session to run', () => statusNow() === 'running', LONGEST_START_MS);
     const session = newestSession(data, made);
     const before = hosts();
-    assert.equal(before.length, 1, `the terminals do not run from a folder of their own, but: ${whatRuns()}`);
+    assert.equal(before.length, 1, `one host in a folder of its own, and there is: ${whatRuns()}`);
     const ask = toolsOf(data, session.id);
     assert.ok((await ask()).includes(title), 'the tool before the update');
 
@@ -152,7 +156,7 @@ export async function agentWorksOn({ holder, data: given, env, made, title, prog
     assert.ok((await ask()).includes(title), 'the tool after the update');
 
     await app.stop();
-    await until('the agent and its host to end', () => hosts().length === 0 && !agent.beat().isNow, LONGEST_START_MS);
+    await until('the agent and its host to end', () => ofTheHost().length === 0 && !agent.beat().isNow, LONGEST_START_MS);
     assert.deepEqual(agent.pids(), [pid]);
     assert.equal(statusNow(), 'suspended');
   } finally {
