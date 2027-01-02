@@ -7,8 +7,6 @@
 //! `SignedOut` can drop a report, so it is said only when it is proven. Two setups that work still read so: a
 //! `KIMI_MODEL_NAME` that is set in a distro or in a shell's profile alone, and a `KIMI_CODE_HOME` of such a profile
 //! while an old `~/.kimi-code` is still there.
-//!
-//! The original is `login-evidence.ts` of the desktop app at d1b1d8652, which is newer than 0.74.0.
 
 use std::io;
 
@@ -72,8 +70,14 @@ impl KimiHome {
 
     /// Whether `/login` left a credential. The login of an MCP server lies in a folder below and is none.
     pub(super) fn has_credential(&self, place: Option<&CliPlace>) -> io::Result<bool> {
+        let disk = &*self.machine.disk;
         let folder = self.credentials_directory(place);
-        let names = unless_missing(self.machine.disk.names_in(&folder))?.unwrap_or_default();
+        // A file in its place proves nothing. It is asked for here, because Windows calls the list of a file "not found".
+        let found = unless_missing(disk.stat(&folder))?;
+        if found.is_some_and(|found| found.kind != EntryKind::Directory) {
+            return Err(io::ErrorKind::NotADirectory.into());
+        }
+        let names = unless_missing(disk.names_in(&folder))?.unwrap_or_default();
         Ok(names.iter().any(|name| name.ends_with(".json")))
     }
 }

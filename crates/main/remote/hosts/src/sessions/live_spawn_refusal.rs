@@ -5,8 +5,6 @@
 //! not exit is ended, once it had its time. And one that nothing here knows is ended too, unless a record says that it
 //! runs, because that agent waits to be taken back. A terminal that a session uses is never ended, and a host or a
 //! record that cannot be read ends nothing.
-//!
-//! What ends terminals that were let go of is in the desktop app from `4d7af200c` on and not in 0.74.0.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
