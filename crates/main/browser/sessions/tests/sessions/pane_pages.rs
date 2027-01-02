@@ -1361,3 +1361,24 @@ async fn a_document_that_is_written_anew_can_tell_it_too() {
     assert_eq!(pane.sent("Runtime.evaluate"), [again]);
     assert!(!telling.is_finished());
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_press_is_heard_while_the_page_does_not_answer() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let hears = Arc::clone(&heard);
+    tokio::spawn(hear_page_input(page.pane(), move |input| {
+        hears.lock().unwrap().push(input);
+        true
+    }));
+    settle().await;
+    pane.hold("Page.createIsolatedWorld");
+    let opened = json!({ "frame": { "id": "2", "parentId": "1" } });
+    pane.emit("Page.documentOpened", &opened);
+    let pressed = json!({ "name": "tellSideButton", "payload": "input" });
+    pane.emit("Runtime.bindingCalled", &pressed);
+    settle().await;
+    assert_eq!(pane.sent("Page.createIsolatedWorld").len(), 1);
+    assert_eq!(*heard.lock().unwrap(), [PageInput::Any]);
+}

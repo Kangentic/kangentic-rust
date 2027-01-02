@@ -182,11 +182,11 @@ pub fn hear_page_input(
             {
                 give_function(&*pane);
             }
-            if &*event.method == "Page.documentOpened" {
-                let again = pane.upgrade().map(|pane| hear_again(&pane, &event.params));
-                if let Some(again) = again {
-                    again.await;
-                }
+            if &*event.method == "Page.documentOpened"
+                && let Some(pane) = pane.upgrade()
+            {
+                // On its own: a page that does not answer must not keep the next press from being heard.
+                tokio::spawn(hear_again(&pane, &event.params));
             }
             for input in held.hear(&event.method, &event.params) {
                 if !run(input) {

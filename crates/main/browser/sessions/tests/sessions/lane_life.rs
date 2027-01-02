@@ -333,6 +333,22 @@ async fn a_kept_page_ends_when_its_agent_ended_just_before() {
     assert_eq!(world.windows.count(), 0);
 }
 
+/// Somebody else had closed the page by then, and may have opened the agent its next one.
+#[tokio::test(start_paused = true)]
+async fn the_mark_stays_when_the_kept_page_was_gone_already() {
+    let (world, app) = handed_off();
+    app.ends_once_asked.store(true, Ordering::Relaxed);
+    let lanes = Arc::downgrade(&world.lanes);
+    let _listens = world.registry.on_membership_change(move || {
+        if let Some(lanes) = lanes.upgrade() {
+            lanes.destroy_for_owner("task-1", PaneUnregisterReason::LaneDestroyed);
+        }
+    });
+    let (_guest, _page, window) = keeps(&world, pane(0));
+    settle().await;
+    assert!(window.is_closed() && is_marked(&world));
+}
+
 // Not in the original, which loads the address again in a hidden window.
 #[tokio::test(start_paused = true)]
 async fn keeps_the_page_itself_and_gives_it_back() {
