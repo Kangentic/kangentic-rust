@@ -1093,11 +1093,13 @@ async fn nothing_starts_while_the_task_ends() {
 
 #[tokio::test]
 async fn hands_out_no_agent_when_the_task_ends_during_the_look() {
-    for has_left in [false, true] {
+    for (has_left, is_line_pending) in [(false, false), (true, false), (true, true)] {
         let rig = Rig::new();
         let task = rig.databases.add_task();
         rig.start(&task).await.unwrap();
         rig.sessions.calls.lock().unwrap().clear();
+        let line = &rig.sessions.is_line_pending;
+        line.store(is_line_pending, Ordering::Relaxed);
         let (answer, waits) = gate();
         rig.sessions.agent_left.once(waits);
         let send = rig.begin(&task);

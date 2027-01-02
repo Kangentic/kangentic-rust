@@ -598,7 +598,7 @@
     "file": "crates/main/agent/no-agents/src/no_design_agent.rs",
     "function": "*",
     "kind": "cannot-happen",
-    "most": 41,
+    "most": 44,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
@@ -6464,8 +6464,8 @@
     "file": "crates/main/activity-engine/tracking/src/background_shell/watcher.rs",
     "function": "BgShellWatcher::check_without_list",
     "kind": "cannot-happen",
-    "most": 1,
-    "reason": "The id was taken from the sessions just before. A session whose terminal has ended forgets itself and no other one."
+    "most": 2,
+    "reason": "The id was taken from the sessions just before. A session whose terminal has ended forgets itself and no other one, and check_host_sessions has taken out those on a host."
   },
   {
     "file": "crates/main/ipc/task-lifecycle/src/agents/agent_spawn/run.rs",
@@ -7523,5 +7523,40 @@
     "kind": "other-system",
     "most": 2,
     "reason": "Windows makes no such link, and nothing asks for one there. a_path_of_a_version_leads_to_the_next_one_and_back_to_the_package runs these lines on Linux."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::renderer_choice_source",
+    "kind": "container",
+    "most": 4,
+    "reason": "It hands the question on to the agent's own part, which has tests of it. Only the start of a Design agent asks it, and only a core that may start agents has one."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "DesignApp::is_launch_line_pending",
+    "kind": "container",
+    "most": 4,
+    "reason": "It hands the question on to the session manager, whose recordings hold the answers. Only a Design agent in a terminal is asked about, and only a core that may start agents has one."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "DesignApp::await_late_launch_line",
+    "kind": "container",
+    "most": 11,
+    "reason": "It waits at the session manager, whose recordings hold when that ends. Only the start of a Design agent in a shell that is slow to run its line gets here, and only a core that may start agents has one. No test in the container has such a slow shell yet."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_store.rs",
+    "function": "DesignApp::is_launch_line_pending",
+    "kind": "container",
+    "most": 3,
+    "reason": "It hands the question on to the session manager, whose recordings hold the answers. Only a message to a Design agent in a terminal asks it, and only a core that may start agents has one."
+  },
+  {
+    "file": "crates/main/remote/live/src/relay.rs",
+    "function": "LetGoAfar::settle_gone",
+    "kind": "container",
+    "most": 3,
+    "reason": "It hands the call on to the session manager, whose recordings hold what it does. A test here asks it once the sessions are gone. With sessions it needs a host that refuses a start because of a terminal the app let go of, and only a core that may start agents has one. No test in the container has such a host yet."
   }
 ]

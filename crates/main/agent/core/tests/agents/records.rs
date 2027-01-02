@@ -13,14 +13,14 @@ use kangentic_agent_common::agent::host_files::{
 };
 use kangentic_agent_core::adapter::{
     AgentAdapter, BackgroundSession, Conversation, ConversationProof, GoneConversation,
-    GoneConversationOnHost, RunTranscript, WindowRequest,
+    GoneConversationOnHost, RunTranscript, SpawnCommandOptions, WindowRequest,
 };
 use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
 };
 use kangentic_shared_types::{
-    AgentStartupScreen, ConversationGoneRefusal, TranscriptPageDirection,
-    TranscriptPageUnavailableReason,
+    AgentStartupScreen, ConversationGoneRefusal, PermissionMode, RendererChoiceSource,
+    TranscriptPageDirection, TranscriptPageUnavailableReason,
 };
 use serde_json::{Value, json};
 
@@ -463,6 +463,19 @@ async fn claude_takes_a_conversation_for_gone_only_when_no_project_has_it() {
     assert!(!running(agent.clone()).await);
     let gone = proof(&*agent, ID, &[&reported], &cwd).await;
     assert_eq!(gone, ConversationProof::Gone);
+}
+
+// runs-here: the adapter reads a temporary folder, and starting a program fails the test.
+#[test]
+fn claude_says_where_its_view_was_chosen() {
+    let computer = Computer::new();
+    let cwd = text(&computer.beside_home("project"));
+    let options = SpawnCommandOptions::new("/cli", "t1", &cwd, PermissionMode::Default);
+    let asked = || computer.made.claude.renderer_choice_source(&options);
+    assert_eq!(asked(), Some(RendererChoiceSource::Default));
+    let settings = computer.home().join(".claude").join("settings.json");
+    write(&settings, &json!({ "tui": "fullscreen" }).to_string());
+    assert_eq!(asked(), Some(RendererChoiceSource::Settings));
 }
 
 /// A host that answers each command with this, and keeps what was asked.

@@ -28,6 +28,11 @@ const HOST_STORIES: Step[][] = [
   // The next terminal of a session is at the other place.
   [...far('b1'), ...cycles(1), ['set', 'roots', { far: 10 }], ['set', 'processes', TERMINAL], ['registerSession', 'far'], ...cycles(1), ['set', 'roots', { far: null }], ['registerSession', 'far'], ['set', 'processes', []], ...cycles(2)],
   [...far('b1'), ['dispose'], ...cycles(1)],
+  // A session here comes back on a host while the list of processes is on its way.
+  [
+    ...watched([...TERMINAL, row(12, 11, 'cmd')]), ...cycles(1), ['set', 'held', true], ...cycles(1), ['set', 'roots', { one: null }], ['registerSession', 'one'], ['set', 'processes', []], ['set', 'held', false], ['release'],
+    ...cycles(3),
+  ],
 ];
 
 /** Two sessions on a host and one here, with what can happen to them in any order. */

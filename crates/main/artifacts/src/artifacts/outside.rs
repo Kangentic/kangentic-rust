@@ -273,9 +273,7 @@ pub trait DesignAdapter: ArtifactAgent {
     }
 
     /// Where the agent's renderer for this start was chosen. `None` for an agent that does not say.
-    fn renderer_choice_source(&self, _command: &DesignCommand) -> Option<RendererChoiceSource> {
-        None
-    }
+    fn renderer_choice_source(&self, command: &DesignCommand) -> Option<RendererChoiceSource>;
 
     /// `getExitSequence()`
     fn exit_sequence(&self) -> Option<Vec<ExitSequenceStep>> {

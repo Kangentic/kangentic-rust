@@ -533,7 +533,7 @@ const unrunLine: Story[] = [
     agent, answers: runs(printed), steps: [spawn(ONE, PROGRAM), ...(printed ? [host(seen(ONE))] : []), wait(119_999), pending, look(), wait(2), pending, look(), wait(119_998), pending, look(), wait(2), pending, look(), wait(60_000), look()],
   }))),
   // The line runs late, and its agent comes up, says nothing, or is gone.
-  ...[40_000, 125_000, 150_000, 200_000, 239_999].flatMap((after): Story[] => [[upAndRunning(ONE)], [ran()], [ran(), ['answers', 'listProcesses', [SHELL_ONLY]]] as Step[]].map((end) => ({
+  ...[40_000, 125_000, 150_000, 200_000, 239_999, 241_000].flatMap((after): Story[] => [[upAndRunning(ONE)], [ran()], [ran(), ['answers', 'listProcesses', [SHELL_ONLY]]] as Step[]].map((end) => ({
     agent: hooks, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(after), ...end, wait(1), look(), pending, call('mayRetryLaunch', ONE), wait(29_999), look(), wait(95_000), look(), pending],
   }))),
   // It ran and its output names the cause, or the shell ends while the line waits.
@@ -553,6 +553,8 @@ const unrunLine: Story[] = [
   }))),
   // The line runs while the processes are listed for the keys.
   { agent: { activity: 'hooks' }, answers: { ...runs(PRINTED.echoed), listProcesses: [{ ...IN_PROFILE, after: 500 }] }, steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(20_000), call('automatedKeysScreenBlocker', ONE), wait(100), ran(), wait(1_000), call('automatedKeysScreenBlocker', ONE), wait(1_000)] },
+  // The shell ends while the processes are listed for the keys.
+  { agent: { activity: 'hooks' }, answers: { ...runs(PRINTED.echoed, SHELL_ONLY), listProcesses: [{ ...IN_PROFILE, after: 500 }] }, steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(20_000), call('automatedKeysScreenBlocker', ONE), wait(100), exit(ONE, 1, 1), wait(1_000), look()] },
   // Its agent shows itself without that line: on the alternate screen, by its hooks, or by a stand-in of the app.
   ...[host(alt(ONE)), host(stream(ONE, [{ type: 'session_start' }])), host(made), host({ type: 'agentSessionId', sessionId: ONE, capturedId: 'agent-9' })].flatMap((sign): Story[] => [hooks, { activity: 'hooks' } as const].map((agent) => ({ agent, answers: runs(PRINTED.echoed), steps: [spawn(ONE, PROGRAM), host(seen(ONE)), wait(126_000), look(), sign, look(), pending, wait(6_000), look(), wait(120_000), look()] }))),
   // The profile prints early, which the app reads as the agent's first work. Nothing is ended for it, before its line ran and soon after.
@@ -972,10 +974,10 @@ const inputReady: Story[] = [
   }))),
 ];
 
-/** Background shells of an agent on a host, which only its conversation tells about. */
+/** Background shells of an agent whose conversation tells of their ends. On a host nothing else does. */
 const startsShells = (...ids: string[]): Step => host(stream(ONE, [{ type: 'prompt' }, ...ids.map((detail) => ({ type: 'background_shell_start', detail })), { type: 'idle' }]));
 const readsShells = { ...hooks, shellFile: '/gone', ended: ['shell-1'] };
-const shellsOnHost: Story[] = [
+const agentShells: Story[] = [
   // One ended and the other did not.
   { agent: readsShells, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), upAndRunning(ONE), startsShells('shell-1', 'shell-2'), look(), wait(2_500), look(), wait(60_000), look(), exit(ONE, 1), wait(3_000), look()] },
   // The last one ended, and the turn with it.
@@ -990,6 +992,14 @@ const shellsOnHost: Story[] = [
   },
   // A session of the host that the app takes back.
   { agent: readsShells, answers: { remote: [rejoined(ONE)] }, steps: [['relay', {}], kept(ONE), wait(300), upAndRunning(ONE), startsShells('shell-1', 'shell-2'), wait(2_500), look()] },
+  // One here, whose process starts during a tool call and ends before its conversation tells of it.
+  {
+    agent: { ...readsShells, ended: [] }, answers: { listProcesses: [WITH_AGENT] },
+    steps: [
+      spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'tool_start', tool: 'Bash', toolId: 't-1' }])), wait(5_000), ['answers', 'listProcesses', [{ value: [...WITH_AGENT.value, { pid: 5100, ppid: 5000, comm: 'bash' }] }]], wait(5_000), look(),
+      host(stream(ONE, [{ type: 'background_shell_start', detail: 'shell-1' }, { type: 'tool_end', tool: 'Bash', toolId: 't-1' }, { type: 'idle' }])), wait(5_000), look(), ['answers', 'listProcesses', [WITH_AGENT]], wait(10_000), look(),
+    ],
+  },
 ];
 
-export const STORIES = { shellsOnHost, inputReady, files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, unrunLine, starts, windows };
+export const STORIES = { agentShells, inputReady, files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, unrunLine, starts, windows };
