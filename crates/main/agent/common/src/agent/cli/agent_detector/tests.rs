@@ -748,15 +748,55 @@ mod update {
         assert_eq!((*lock(&told), bench.times_asked()), (1, 2));
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn asks_again_when_the_cache_is_invalidated_while_the_file_is_looked_at() {
-        let (bench, detector) = an_install(Platform::Windows, LONG).await;
-        bench.prints(SHIM, "2.0.0");
-        let mut live = Box::pin(detector.detect(None, LIVE));
-        // The look at the disk has only begun.
-        assert!((&mut live).now_or_never().is_none());
-        detector.invalidate_cache();
-        assert_eq!(*live.await, found(SHIM, "2.0.0"));
+    /// Keeps the only thread for work that blocks busy, so that a look at the disk waits. Comes back once it is.
+    async fn hold_the_disk() -> std::sync::mpsc::Sender<()> {
+        let (release, released) = std::sync::mpsc::channel();
+        let (begin, begun) = oneshot::channel();
+        tokio::task::spawn_blocking(move || {
+            begin.send(()).unwrap();
+            released.recv().unwrap();
+        });
+        begun.await.unwrap();
+        release
+    }
+
+    /// The CLI is looked at twice: whether it is being replaced, and whether it is still the same file.
+    fn is_asked_again_after_an_invalidation(in_the_second_look: bool) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .max_blocking_threads(1)
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let (bench, detector) = an_install(Platform::Windows, LONG).await;
+            bench.prints(SHIM, "2.0.0");
+            let mut held = hold_the_disk().await;
+            let mut live = Box::pin(detector.detect(None, LIVE));
+            assert!((&mut live).now_or_never().is_none());
+            if in_the_second_look {
+                let next = hold_the_disk();
+                let (next, ()) = tokio::join!(next, async { held.send(()).unwrap() });
+                held = next;
+                for _ in 0..50 {
+                    assert!((&mut live).now_or_never().is_none());
+                    tokio::task::yield_now().await;
+                }
+                assert!(lock(&detector.detector.state).looks.is_empty());
+            }
+            detector.invalidate_cache();
+            held.send(()).unwrap();
+            assert_eq!(*live.await, found(SHIM, "2.0.0"));
+        });
+    }
+
+    #[test]
+    fn asks_again_when_the_cache_is_invalidated_while_the_file_is_looked_at() {
+        is_asked_again_after_an_invalidation(false);
+    }
+
+    #[test]
+    fn asks_again_when_the_cache_is_invalidated_during_the_second_look() {
+        is_asked_again_after_an_invalidation(true);
     }
 }
 

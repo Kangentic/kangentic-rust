@@ -461,7 +461,11 @@ impl Detector {
                 let is_gone = cached.found_path().is_some_and(|path| !path.is_empty())
                     && (replaced || self.has_changed(&cached).await);
                 if !is_gone {
-                    return cached;
+                    if lock(&self.state).holds(key, &cached) {
+                        return cached;
+                    }
+                    // The cache was invalidated during the look at the disk, so this answer is an old one.
+                    continue;
                 }
                 if self.drop_replaced(key, &cached) {
                     replaced = false;
