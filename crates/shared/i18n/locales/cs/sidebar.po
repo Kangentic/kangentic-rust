@@ -72,6 +72,17 @@ msgstr "{projectName}: {label}"
 msgid "{thinkingCount} thinking"
 msgstr "Přemýšlí: {thinkingCount}"
 
+#: src/renderer/components/sidebar/project-sidebar/AddBoardLabel.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Add board"
+msgstr "Přidat nástěnku"
+
+#: src/renderer/components/sidebar/project-sidebar/AddBoardLabel.tsx
+#, fuzzy
+msgid "Add board to <0>{projectName}</0>"
+msgstr "Přidat nástěnku do projektu <0>{projectName}</0>"
+
 #: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
 #, fuzzy
@@ -88,6 +99,11 @@ msgstr "Přidat projekt"
 #, fuzzy
 msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
 msgstr "Opravdu chcete odstranit <0>„{projectName}“</0>?"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Board name"
+msgstr "Název nástěnky"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
@@ -109,15 +125,45 @@ msgstr "Připojeno"
 msgid "Connecting…"
 msgstr "Připojování…"
 
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Copies the columns from {sourceName}."
+msgstr "Zkopíruje sloupce z nástěnky {sourceName}."
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't create board"
+msgstr "Nástěnku se nepodařilo vytvořit"
+
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
 msgid "Couldn't create group"
 msgstr "Skupinu se nepodařilo vytvořit"
 
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't delete board"
+msgstr "Nástěnku se nepodařilo odstranit"
+
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
 msgid "Couldn't delete project"
 msgstr "Projekt se nepodařilo odstranit"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't rename board"
+msgstr "Nástěnku se nepodařilo přejmenovat"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't reorder boards"
+msgstr "Nástěnky se nepodařilo přeřadit"
+
+#: src/renderer/components/sidebar/project-sidebar/sidebar-board-actions.ts
+#, fuzzy
+msgid "Couldn't update kangentic.json"
+msgstr "Soubor kangentic.json se nepodařilo aktualizovat"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
@@ -133,6 +179,21 @@ msgstr "Odstranit"
 
 #: src/renderer/components/sidebar/ProjectSidebar.tsx
 #, fuzzy
+msgid "Delete <0>{boardName}</0> and its {taskCount, plural, one {# task} other {# tasks}}?"
+msgstr "{taskCount, plural, one {Odstranit <0>{boardName}</0> včetně # úkolu?} few {Odstranit <0>{boardName}</0> včetně # úkolů?} many {Odstranit <0>{boardName}</0> včetně # úkolu?} other {Odstranit <0>{boardName}</0> včetně # úkolů?}}"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete <0>{boardName}</0>?"
+msgstr "Odstranit <0>{boardName}</0>?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete board"
+msgstr "Odstranit nástěnku"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
 msgid "Delete Group"
 msgstr "Odstranit skupinu"
 
@@ -145,6 +206,13 @@ msgstr "Odstranit skupinu <0>„{groupName}“</0>?"
 #, fuzzy
 msgid "Delete Project"
 msgstr "Odstranit projekt"
+
+#: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Duplicate board"
+msgstr "Duplikovat nástěnku"
 
 #: src/renderer/components/sidebar/project-sidebar/BoardContextMenu.tsx
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
@@ -199,6 +267,11 @@ msgstr "Přesunout nahoru"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
 #, fuzzy
+msgid "New board"
+msgstr "Nová nástěnka"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
 msgid "New group"
 msgstr "Nová skupina"
 
@@ -212,10 +285,21 @@ msgstr "Žádné odpovídající projekty"
 msgid "No projects yet"
 msgstr "Zatím žádné projekty"
 
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "Open a project first"
+msgstr "Nejprve otevřete projekt"
+
 #: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
 #, fuzzy
 msgid "Open in Explorer"
 msgstr "Otevřít v Průzkumníkovi"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectBoardList.tsx
+#, fuzzy
+msgid "Open menu for {boardName}"
+msgstr "Otevřít nabídku pro {boardName}"
 
 #: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
 #, fuzzy
@@ -226,6 +310,11 @@ msgstr "Otevřít nabídku pro {projectName}"
 #, fuzzy
 msgid "Open menu for group {groupName}"
 msgstr "Otevřít nabídku skupiny {groupName}"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Open this project first"
+msgstr "Nejprve otevřete tento projekt"
 
 #: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
 #, fuzzy
@@ -299,3 +388,13 @@ msgstr "Nedostupné"
 #, fuzzy
 msgid "Use Add project below to open a folder"
 msgstr "Složku otevřete pomocí tlačítka Přidat projekt níže"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Your current board will be {firstBoardName}, and this copies its columns."
+msgstr "Aktuální nástěnka bude {firstBoardName} a zkopírují se její sloupce."
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarNameDialog.tsx
+#, fuzzy
+msgid "Your current board will be called {firstBoardName}."
+msgstr "Aktuální nástěnka se bude jmenovat {firstBoardName}."

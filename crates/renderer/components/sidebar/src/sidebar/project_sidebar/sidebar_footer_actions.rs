@@ -8,7 +8,10 @@ use kangentic_ui_common::overlays::popover_position::{
 };
 use kangentic_ui_common::page::{is_key, use_document_bubble, use_element_ref, use_outside_press};
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{CHEVRON_UP, FOLDER_PLUS, FOLDER_TREE, IconData};
+use kangentic_ui_kit::icon::{CHEVRON_UP, FOLDER_PLUS, FOLDER_TREE, IconData, SQUARE_KANBAN};
+use kangentic_ui_utils_text::look::tooltip::tip_label;
+
+use super::add_board_label::AddBoardLabel;
 
 const MENU_OPTIONS: PopoverOptions = PopoverOptions {
     prefer_vertical: PopoverVertical::Above,
@@ -21,6 +24,9 @@ const MENU_OPTIONS: PopoverOptions = PopoverOptions {
 pub fn SidebarFooterActions(
     onaddproject: EventHandler<()>,
     onaddgroup: EventHandler<()>,
+    onaddboard: EventHandler<()>,
+    /// The open project, which a new board goes to.
+    open_project_name: Option<String>,
 ) -> Element {
     let mut menu_open = use_signal(|| false);
     let container = use_element_ref();
@@ -102,6 +108,17 @@ pub fn SidebarFooterActions(
                         onaddproject.call(());
                     },
                 }
+                FooterMenuItem {
+                    icon: SQUARE_KANBAN,
+                    disabled: open_project_name.is_none(),
+                    disabled_reason: t!("Open a project first"),
+                    test_id: "sidebar-add-board-button",
+                    onselect: move |()| {
+                        menu_open.set(false);
+                        onaddboard.call(());
+                    },
+                    AddBoardLabel { project_name: open_project_name }
+                }
             }
         }
     }
@@ -110,20 +127,33 @@ pub fn SidebarFooterActions(
 #[component]
 fn FooterMenuItem(
     icon: IconData,
-    label: String,
+    #[props(default)] label: String,
     test_id: &'static str,
     onselect: EventHandler<()>,
+    #[props(default)] disabled: bool,
+    /// Its tip while it is disabled.
+    disabled_reason: Option<String>,
+    /// What it says when that is more than a `label`.
+    children: Element,
 ) -> Element {
     rsx! {
-        button {
-            r#type: "button",
-            role: "menuitem",
-            onmousedown: move |event| event.prevent_default(),
-            onclick: move |_| onselect.call(()),
-            class: "w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center gap-2 text-fg-tertiary enabled:hover:bg-surface-hover enabled:hover:text-fg disabled:opacity-40",
-            "data-testid": test_id,
-            Icon { icon, size: 14.0, class: "flex-shrink-0 text-fg-faint" }
-            span { class: "truncate", {label} }
+        Tooltip {
+            label: tip_label(disabled, disabled_reason.as_deref(), None),
+            prefers_right: true,
+            draw: move |tip: Vec<Attribute>| rsx! {
+                button {
+                    r#type: "button",
+                    role: "menuitem",
+                    disabled,
+                    onmousedown: move |event| event.prevent_default(),
+                    onclick: move |_| onselect.call(()),
+                    class: "w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center gap-2 text-fg-tertiary enabled:hover:bg-surface-hover enabled:hover:text-fg disabled:opacity-40",
+                    "data-testid": test_id,
+                    ..tip,
+                    Icon { icon: icon.clone(), size: 14.0, class: "flex-shrink-0 text-fg-faint" }
+                    span { class: "truncate", {label.clone()} {children.clone()} }
+                }
+            },
         }
     }
 }

@@ -6,11 +6,13 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    BoardsByProject, PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult,
-    ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
-    ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult, SshClearHostDataResult,
-    SshClientStatus, SshConfigHost, SshDetectClientOptions, SshDirectoryListing, SshHostAddInput,
-    SshHostKeyProbe, SshHostProgram, SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe,
+    BoardsByProject, CreatedProjectBoard, PausedTasksByProject, Project, ProjectBoardCreateInput,
+    ProjectBoardDeleteResult, ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult,
+    ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
+    ProjectRelocateOptions, ProjectRelocateResult, RenamedProjectBoard, ReorderedProjectBoards,
+    SshClearHostDataResult, SshClientStatus, SshConfigHost, SshDetectClientOptions,
+    SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram, SshHostStatus,
+    SshHostUpdateInput, SshRemoteFolderProbe,
 };
 use kangentic_ui_stores::projects::{
     OpenProjectOutcome, PausedTasks, ProjectWindow, ProjectsState, merge_by_project,
@@ -87,6 +89,15 @@ fn act_on_projects(Stage { projects, .. }: &Stage, name: &str, given: &Arguments
         "projects.applyProjectBoards" => {
             nothing(projects.set(|state| state.apply_boards(given.at(0))))
         }
+        "projects.createBoard" => or_error(projects.create_board(given.text(0), &given.at(1))),
+        "projects.renameBoard" => {
+            or_error(projects.rename_board(given.text(0), given.text(1), given.text(2)))
+        }
+        "projects.reorderBoards" => {
+            let ids: Vec<String> = given.at(1);
+            or_error(projects.reorder_boards(given.text(0), &ids))
+        }
+        "projects.deleteBoard" => or_error(projects.delete_board(given.text(0), given.text(1))),
         "projects.loadGroups" => later(projects.load_groups()),
         "projects.createGroup" => or_error(projects.create_group(&given.at(0))),
         "projects.updateGroup" => or_error(projects.update_group(given.text(0), given.text(1))),
@@ -141,6 +152,7 @@ recorded! {
     projects "projects",
     a_deleted_project_leaves_nothing_of_its_boards "newer/deleted-project",
     the_boards_of_every_project "newer/project-boards",
+    a_changed_board_is_read_again "newer/changed-boards",
     ssh "ssh",
 }
 
@@ -283,6 +295,38 @@ impl ProjectWindow for FakeWindow {
 
     fn list_boards(&self) -> Answer<BoardsByProject> {
         self.call("projectBoards.list", Vec::new())
+    }
+
+    fn create_board(
+        &self,
+        project_id: &str,
+        input: &ProjectBoardCreateInput,
+    ) -> Answer<CreatedProjectBoard> {
+        self.call(
+            "projectBoards.create",
+            vec![json!(project_id), json!(input)],
+        )
+    }
+
+    fn rename_board(
+        &self,
+        project_id: &str,
+        board_id: &str,
+        name: &str,
+    ) -> Answer<RenamedProjectBoard> {
+        let asked = vec![json!(project_id), json!(board_id), json!(name)];
+        self.call("projectBoards.rename", asked)
+    }
+
+    fn reorder_boards(&self, project_id: &str, ids: &[String]) -> Answer<ReorderedProjectBoards> {
+        self.call("projectBoards.reorder", vec![json!(project_id), json!(ids)])
+    }
+
+    fn delete_board(&self, project_id: &str, board_id: &str) -> Answer<ProjectBoardDeleteResult> {
+        self.call(
+            "projectBoards.delete",
+            vec![json!(project_id), json!(board_id)],
+        )
     }
 
     fn list_groups(&self) -> Answer<Vec<ProjectGroup>> {

@@ -8,15 +8,16 @@ use indexmap::IndexMap;
 use kangentic_shared_types::{
     AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult,
     AgentAccountSwitchResult, AgentAccountsList, AgentDetectionInfo, AnnouncementArchiveEntry,
-    AppConfig, BoardsByProject, ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult,
-    LeftoverStopOutcome, MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice,
-    MobileStartPairingResult, OrUnknown, PausedTasksByProject, Project, ProjectCreateInput,
-    ProjectDeleteResult, ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput,
-    ProjectOpenByPathOverrides, ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult,
-    ReleaseHistoryResult, SshClearHostDataResult, SshClientStatus, SshConfigHost,
-    SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram,
-    SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode, UpdateInstallAnswer,
-    UpdateStatus, UpdaterCheckForUpdateReason,
+    AppConfig, BoardsByProject, ConfigPatch, ConfigSetResult, CreatedProjectBoard, DesignGuideEdit,
+    GitDetectResult, LeftoverStopOutcome, MobileBridgeStatus, MobileCapabilityVerb,
+    MobilePairedDevice, MobileStartPairingResult, OrUnknown, PausedTasksByProject, Project,
+    ProjectBoardCreateInput, ProjectBoardDeleteResult, ProjectCreateInput, ProjectDeleteResult,
+    ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
+    ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult, ReleaseHistoryResult,
+    RenamedProjectBoard, ReorderedProjectBoards, SshClearHostDataResult, SshClientStatus,
+    SshConfigHost, SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe,
+    SshHostProgram, SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode,
+    UpdateInstallAnswer, UpdateStatus, UpdaterCheckForUpdateReason,
 };
 use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::announcements::AnnouncementsWindow;
@@ -370,6 +371,44 @@ impl ProjectWindow for AppWindow {
 
     fn list_boards(&self) -> Answer<BoardsByProject> {
         self.ask(project_boards::List {})
+    }
+
+    fn create_board(
+        &self,
+        project_id: &str,
+        input: &ProjectBoardCreateInput,
+    ) -> Answer<CreatedProjectBoard> {
+        self.ask(project_boards::Create {
+            project_id: project_id.to_owned(),
+            input: input.clone(),
+        })
+    }
+
+    fn rename_board(
+        &self,
+        project_id: &str,
+        board_id: &str,
+        name: &str,
+    ) -> Answer<RenamedProjectBoard> {
+        self.ask(project_boards::Rename {
+            project_id: project_id.to_owned(),
+            board_id: board_id.to_owned(),
+            name: name.to_owned(),
+        })
+    }
+
+    fn reorder_boards(&self, project_id: &str, ids: &[String]) -> Answer<ReorderedProjectBoards> {
+        self.ask(project_boards::Reorder {
+            project_id: project_id.to_owned(),
+            board_ids: ids.to_vec(),
+        })
+    }
+
+    fn delete_board(&self, project_id: &str, board_id: &str) -> Answer<ProjectBoardDeleteResult> {
+        self.ask(project_boards::Delete {
+            project_id: project_id.to_owned(),
+            board_id: board_id.to_owned(),
+        })
     }
 
     fn list_groups(&self) -> Answer<Vec<ProjectGroup>> {

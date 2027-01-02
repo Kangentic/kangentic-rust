@@ -4,8 +4,11 @@ use std::rc::Rc;
 
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
+use kangentic_shared_domain::project_boards::board_name_of;
+use kangentic_shared_types::ProjectBoardSummary;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::{CollisionInput, DragArea, provide_drag_help};
+use kangentic_ui_sidebar::sidebar::project_sidebar::board_context_menu::BoardContextMenu;
 use kangentic_ui_sidebar::sidebar::project_sidebar::group_context_menu::GroupContextMenu;
 use kangentic_ui_sidebar::sidebar::project_sidebar::group_header::GroupHeader;
 use kangentic_ui_sidebar::sidebar::project_sidebar::project_context_menu::ProjectContextMenu;
@@ -14,10 +17,12 @@ use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_counts::{
     AgentCounts, count_running_agents, paused_count_fits, roll_up_command_terminals,
 };
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_drag_ghost::{
-    GroupDragGhost, ProjectDragGhost,
+    BoardDragGhost, GroupDragGhost, ProjectDragGhost,
 };
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_menu::MenuPoint;
-use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_name_dialog::SidebarNameDialog;
+use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_name_dialog::{
+    SidebarNameDialog, SidebarNameSubject,
+};
 use kangentic_ui_stores::{Shared, start};
 use kangentic_ui_stores_board::SessionState;
 use serde::de::DeserializeOwned;
@@ -45,6 +50,21 @@ fn rows<Row: DeserializeOwned>(props: &Value, name: &str) -> Vec<Shared<Row>> {
     given::<Vec<Value>>(props, name).iter().map(row).collect()
 }
 
+/// What the dialog makes. A recording without one makes a group.
+fn subject(props: &Value) -> SidebarNameSubject {
+    let id = |name: &str| given::<String>(&props["subject"], name);
+    match props["subject"]["kind"].as_str() {
+        Some("board") => SidebarNameSubject::Board {
+            project_id: id("projectId"),
+        },
+        Some("duplicate") => SidebarNameSubject::Duplicate {
+            project_id: id("projectId"),
+            source_board_id: id("sourceBoardId"),
+        },
+        _ => SidebarNameSubject::Group,
+    }
+}
+
 #[component]
 fn Part() -> Element {
     let (app, name, props) = use_context::<(FakeApp, String, Value)>();
@@ -64,12 +84,16 @@ fn Part() -> Element {
                         position,
                         project: row(&props["project"]),
                         groups: rows(&props, "groups"),
+                        has_several_boards: is("hasSeveralBoards"),
+                        can_duplicate_board: given::<Option<bool>>(&props, "canDuplicateBoard").unwrap_or(true),
                         is_first: is("isFirst"),
                         is_last: is("isLast"),
                         onrename: |()| {},
                         oneditcolumns: |()| {},
                         onopensettings: |()| {},
                         onopeninexplorer: |()| {},
+                        onaddboard: |()| {},
+                        onduplicateboard: |()| {},
                         onmove: |_| {},
                         onmovetogroup: |_| {},
                         ondelete: |()| {},
@@ -88,9 +112,25 @@ fn Part() -> Element {
                         onclose: |()| {},
                     }
                 },
+                "boardMenu" => rsx! {
+                    BoardContextMenu {
+                        position,
+                        is_first: is("isFirst"),
+                        is_last: is("isLast"),
+                        onrename: |()| {},
+                        oneditcolumns: |()| {},
+                        onopeninexplorer: |()| {},
+                        onduplicate: |()| {},
+                        onmove: |_| {},
+                        ondelete: |()| {},
+                        onclose: |()| {},
+                    }
+                },
                 "backgroundMenu" => rsx! {
                     SidebarBackgroundMenu {
                         position,
+                        open_project_name: given::<Option<String>>(&props, "openProjectName"),
+                        onaddboard: |()| {},
                         onaddgroup: |()| {},
                         onaddproject: |()| {},
                         onclose: |()| {},
@@ -98,6 +138,8 @@ fn Part() -> Element {
                 },
                 "nameDialog" => rsx! {
                     SidebarNameDialog {
+                        subject: subject(&props),
+                        boards: given::<Vec<ProjectBoardSummary>>(&props, "boards"),
                         oncreate: |_: String| start(drop, async { true }),
                         onclose: |()| {},
                     }
@@ -124,6 +166,18 @@ fn Part() -> Element {
                         is_grouped: is("isGrouped"),
                     }
                 },
+                "boardGhost" => {
+                    let board: ProjectBoardSummary = serde_json::from_value(props["board"].clone()).unwrap();
+                    rsx! {
+                        BoardDragGhost {
+                            project_id: given::<String>(&props, "projectId"),
+                            name: board_name_of(&board),
+                            board_id: board.id,
+                            is_active: is("isActive"),
+                            is_grouped: is("isGrouped"),
+                        }
+                    }
+                }
                 "groupGhost" => rsx! {
                     GroupDragGhost {
                         group: row(&props["group"]),

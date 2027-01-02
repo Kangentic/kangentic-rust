@@ -1,14 +1,18 @@
 //! The list of projects beside the board.
 
+pub mod add_board_label;
+pub mod board_context_menu;
 pub mod command_terminal_summary_label;
 pub mod group_context_menu;
 pub mod group_header;
 pub mod host_chip;
 pub mod paused_task_list;
+pub mod project_board_list;
 pub mod project_context_menu;
 pub mod project_list_item;
 pub mod sidebar_activity_counts;
 pub mod sidebar_background_menu;
+pub mod sidebar_board_actions;
 pub mod sidebar_command_terminal_indicator;
 pub mod sidebar_counts;
 pub mod sidebar_drag_ghost;
@@ -26,6 +30,7 @@ pub mod sidebar_row_counts;
 pub mod sidebar_row_menu_button;
 pub mod ungrouped_drop_spot;
 pub mod use_sidebar_drag_drop;
+pub mod use_sidebar_row_counts;
 
 use std::rc::Rc;
 
@@ -33,7 +38,11 @@ use dioxus::prelude::*;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{Project, ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput};
+use kangentic_shared_domain::project_boards::board_name_of;
+use kangentic_shared_types::{
+    Number, Project, ProjectBoardCreateInput, ProjectBoardSummary, ProjectFolderLeft, ProjectGroup,
+    ProjectGroupCreateInput,
+};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::badges::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
@@ -58,17 +67,19 @@ use kangentic_window_api::messages::shell::{OpenPath, ShowItemInFolder};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
+use self::board_context_menu::BoardContextMenu;
 use self::group_context_menu::GroupContextMenu;
 use self::project_context_menu::ProjectContextMenu;
 use self::project_list_item::ProjectListItem;
 use self::sidebar_background_menu::SidebarBackgroundMenu;
+use self::sidebar_board_actions as board_actions;
 use self::sidebar_drag_ghost::{GroupDragGhost, ProjectDragGhost};
 use self::sidebar_drop::{DropSide, UNGROUPED_CONTAINER, group_block_id, group_id_of_block};
 use self::sidebar_drop_slot::SidebarDropSlot;
 use self::sidebar_footer_actions::SidebarFooterActions;
 use self::sidebar_group_block::SidebarGroupBlock;
 use self::sidebar_menu::MenuPoint;
-use self::sidebar_name_dialog::SidebarNameDialog;
+use self::sidebar_name_dialog::{SidebarNameDialog, SidebarNameSubject};
 use self::sidebar_project_order::{MoveStep, move_project_by_step, sibling_projects};
 use self::sidebar_row::SIDEBAR_ROW_LIST_CLASS;
 use self::ungrouped_drop_spot::UngroupedDropSpot;
@@ -131,25 +142,44 @@ fn show_deleted(
     }
 }
 
-/// Opens the column manager of a project, which is opened first unless it is the open one. Nothing opens when that
-/// failed, which the store has told, or when another project was opened meanwhile.
-async fn edit_columns(app: SidebarApp, project_id: String) {
-    let is_open = || app.projects.get().current_id() == Some(project_id.as_str());
-    if !is_open() {
-        let outcome = app.projects.open_project(&project_id).await;
-        if outcome != OpenProjectOutcome::Opened || !is_open() {
-            return;
-        }
+/// The place one step from `from` in a list of `len`, or `None` at its end.
+fn step_from(from: usize, step: MoveStep, len: usize) -> Option<usize> {
+    let to = match step {
+        MoveStep::Up => from.checked_sub(1)?,
+        MoveStep::Down => from + 1,
+    };
+    (to < len).then_some(to)
+}
+
+fn delete_question(board: &ProjectBoardSummary) -> String {
+    let name = board_name_of(board);
+    if board.task_count == Number::ZERO {
+        return t!("Delete <0>{boardName}</0>?", boardName = name);
     }
-    // A project opened just now may have no columns in the store yet.
-    app.board.load_board().await;
-    if is_open() {
-        app.board.set(|state| state.open_board_manager(None));
-    }
+    t!(
+        "Delete <0>{boardName}</0> and its {taskCount, plural, one {# task} other {# tasks}}?",
+        boardName = name,
+        taskCount = board.task_count.get()
+    )
 }
 
 /// A menu at the pointer, and the id of the row it is for.
 type MenuTarget = (MenuPoint, String);
+
+/// A board and the project it is in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BoardPlace {
+    project_id: String,
+    board_id: String,
+}
+
+/// The boards of the project that something open is about. They stay current while it is open.
+fn use_boards_of(app: &SidebarApp, project_id: Option<String>) -> Vec<ProjectBoardSummary> {
+    use_store(app.projects.store(), move |state| {
+        let boards = project_id.as_deref().and_then(|id| state.boards_of(id));
+        boards.unwrap_or_default().to_vec()
+    })
+}
 
 #[component]
 pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
@@ -161,15 +191,22 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
     let current_id = use_store(app.projects.store(), |state| {
         state.current_id().map(ToOwned::to_owned)
     });
+    let open_project_name = use_store(app.projects.store(), |state| {
+        let open = state.current_project.as_ref();
+        open.map(|project| project.name.clone())
+    });
 
     let mut project_to_delete = use_signal(|| None::<Shared<Project>>);
     let mut group_to_delete = use_signal(|| None::<Shared<ProjectGroup>>);
-    let mut is_naming_group = use_signal(|| false);
+    let mut board_to_delete = use_signal(|| None::<BoardPlace>);
+    let mut name_subject = use_signal(|| None::<SidebarNameSubject>);
     let mut project_menu = use_signal(|| None::<MenuTarget>);
     let mut group_menu = use_signal(|| None::<MenuTarget>);
+    let mut board_menu = use_signal(|| None::<(MenuPoint, BoardPlace)>);
     let mut background_menu = use_signal(|| None::<MenuPoint>);
     let mut renaming_project_id = use_signal(|| None::<String>);
     let mut renaming_group_id = use_signal(|| None::<String>);
+    let mut renaming_board = use_signal(|| None::<BoardPlace>);
     let mut search = use_signal(String::new);
     let search_field = use_element_ref();
 
@@ -219,7 +256,45 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             })
         })
     };
-    let add_group = use_callback(move |()| is_naming_group.set(true));
+    // The same for what the dialog asks for.
+    let create_named = {
+        let app = app.clone();
+        use_callback(move |(subject, name): (SidebarNameSubject, String)| {
+            let (project_id, source_board_id) = match subject {
+                SidebarNameSubject::Group => return create_group.call(name),
+                SidebarNameSubject::Board { project_id } => (project_id, None),
+                SidebarNameSubject::Duplicate {
+                    project_id,
+                    source_board_id,
+                } => (project_id, Some(source_board_id)),
+            };
+            let input = ProjectBoardCreateInput {
+                name,
+                source_board_id,
+            };
+            let (app, screens) = (app.clone(), Screens::here());
+            let shows = screens.clone();
+            start(move |rest| screens.spawn(rest), async move {
+                let created = board_actions::create_board(app.clone(), project_id.clone(), input);
+                let Some(board_id) = created.await else {
+                    return false;
+                };
+                // The dialog closes meanwhile.
+                shows.spawn(board_actions::show_new_board(app, project_id, board_id));
+                true
+            })
+        })
+    };
+    let add_group = use_callback(move |()| name_subject.set(Some(SidebarNameSubject::Group)));
+    let add_board = {
+        let app = app.clone();
+        use_callback(move |()| {
+            if let Some(id) = app.projects.get().current_id() {
+                let project_id = id.to_owned();
+                name_subject.set(Some(SidebarNameSubject::Board { project_id }));
+            }
+        })
+    };
     let start_add_project =
         use_callback(move |group_id: Option<String>| add_project.start_add_project(group_id));
     let add_to_no_group = use_callback(move |()| start_add_project.call(None));
@@ -253,7 +328,24 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             });
         }
     };
-    // At the end of its list a group or a project stays where it is.
+    let confirm_delete_board = {
+        let app = app.clone();
+        move |_: bool| {
+            if let Some(BoardPlace {
+                project_id,
+                board_id,
+            }) = board_to_delete.take()
+            {
+                // From the root, because its toast comes also when the sidebar is hidden meanwhile.
+                Screens::here().spawn(board_actions::delete_board(
+                    app.clone(),
+                    project_id,
+                    board_id,
+                ));
+            }
+        }
+    };
+    // At the end of its list a group, a project or a board stays where it is.
     let move_group = {
         let (app, sorted_groups) = (app.clone(), drag.grouping.sorted_groups.clone());
         use_callback(move |(group_id, step): (String, MoveStep)| {
@@ -261,12 +353,32 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             let Some(from) = ids.iter().position(|id| *id == group_id) else {
                 return;
             };
-            let to = match step {
-                MoveStep::Up => from.checked_sub(1),
-                MoveStep::Down => Some(from + 1),
-            };
-            if let Some(to) = to.filter(|to| *to < ids.len()) {
+            if let Some(to) = step_from(from, step, ids.len()) {
                 drop(app.projects.reorder_groups(array_move(&ids, from, to)));
+            }
+        })
+    };
+    let reorder_boards = {
+        let app = app.clone();
+        use_callback(move |(project_id, board_ids): (String, Vec<String>)| {
+            Screens::here().spawn(board_actions::reorder_boards(
+                app.clone(),
+                project_id,
+                board_ids,
+            ));
+        })
+    };
+    let move_board = {
+        let app = app.clone();
+        use_callback(move |(place, step): (BoardPlace, MoveStep)| {
+            let projects = app.projects.get();
+            let boards = projects.boards_of(&place.project_id).unwrap_or_default();
+            let ids: Vec<String> = boards.iter().map(|board| board.id.clone()).collect();
+            let Some(from) = ids.iter().position(|id| *id == place.board_id) else {
+                return;
+            };
+            if let Some(to) = step_from(from, step, ids.len()) {
+                reorder_boards.call((place.project_id, array_move(&ids, from, to)));
             }
         })
     };
@@ -309,6 +421,31 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
     let open_group_menu = use_callback(move |(event, group_id): (MouseEvent, String)| {
         group_menu.set(Some((MenuPoint::take(&event), group_id)));
     });
+    let open_board = {
+        let app = app.clone();
+        use_callback(move |(project_id, board_id): (String, String)| {
+            Screens::here().spawn(board_actions::open_board(app.clone(), project_id, board_id));
+        })
+    };
+    let open_board_menu = use_callback(
+        move |(event, project_id, board_id): (MouseEvent, String, String)| {
+            let place = BoardPlace {
+                project_id,
+                board_id,
+            };
+            board_menu.set(Some((MenuPoint::take(&event), place)));
+        },
+    );
+    let rename_board = {
+        let app = app.clone();
+        use_callback(
+            move |(project_id, board_id, name): (String, String, String)| {
+                renaming_board.set(None);
+                let renamed = board_actions::rename_board(app.clone(), project_id, board_id, name);
+                Screens::here().spawn(renamed);
+            },
+        )
+    };
     let rename_project = {
         let app = app.clone();
         use_callback(move |(id, name): (String, String)| {
@@ -328,7 +465,10 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             });
         })
     };
-    let cancel_rename = use_callback(move |()| renaming_project_id.set(None));
+    let cancel_rename = use_callback(move |()| {
+        renaming_project_id.set(None);
+        renaming_board.set(None);
+    });
     let cancel_group_rename = use_callback(move |()| renaming_group_id.set(None));
     let toggle_collapsed = {
         let app = app.clone();
@@ -352,6 +492,12 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
     };
     let rows_of = |container: &str, container_projects: &[Shared<Project>]| -> Element {
         let is_grouped = container != UNGROUPED_CONTAINER;
+        let renaming_board_of = |project: &Project| {
+            let renaming = renaming_board.read();
+            let renaming = renaming.as_ref();
+            let renaming = renaming.filter(|place| place.project_id == project.id);
+            renaming.map(|place| place.board_id.clone())
+        };
         let slot_row = |project: &Project, side: DropSide| {
             slot_in(container, &|slot| {
                 slot.anchor_id == project.id && slot.side == side
@@ -372,11 +518,16 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                                 is_active: current_id.as_ref() == Some(&project.id),
                                 is_renaming: renaming_project_id.read().as_ref() == Some(&project.id),
                                 is_grouped,
+                                renaming_board_id: renaming_board_of(project),
                                 onselect: open_project,
                                 onmenu: open_menu,
                                 onrename: rename_project,
                                 oncancelrename: cancel_rename,
                                 onopencommandterminals: open_command_terminals,
+                                onselectboard: open_board,
+                                onboardmenu: open_board_menu,
+                                onrenameboard: rename_board,
+                                onreorderboards: reorder_boards,
                             }
                             {slot_row(project, DropSide::After)}
                         }
@@ -423,7 +574,20 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             }
         }
     });
+    // Nobody hears of a failure, as in the original. The core has reported it.
+    let open_folder = {
+        let core = core.clone();
+        use_callback(move |dir_path: String| {
+            let screens = Screens::here();
+            drop(ask(
+                &core,
+                |rest| screens.spawn(rest),
+                OpenPath { dir_path },
+            ));
+        })
+    };
     // The menus look their row up as they are drawn: its place and its group can change while one is open.
+    let menu_boards = use_boards_of(&app, project_menu().map(|(_, id)| id));
     let project_menu_shown = project_menu().and_then(|(position, id)| {
         let project = projects.iter().find(|project| project.id == id)?.clone();
         let siblings = sibling_projects(&drag.grouping, &id);
@@ -431,27 +595,38 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
         let is_last = siblings.last().is_some_and(|last| last.id == id);
         let (renamed, edited, moved, deleted) =
             (id.clone(), id.clone(), id.clone(), project.clone());
-        let (settings, opened, core) = (project.clone(), project.clone(), core.clone());
+        let (settings, opened) = (project.clone(), project.clone());
+        let (gets_board, copies_board) = (id.clone(), id.clone());
+        let first_board_id = menu_boards.first().map(|board| board.id.clone());
         let (edits, configs, joins) = (app.clone(), app.configs.clone(), app.projects.clone());
         Some(rsx! {
             ProjectContextMenu {
                 position,
                 project,
                 groups: drag.grouping.sorted_groups.clone(),
+                has_several_boards: menu_boards.len() > 1,
+                can_duplicate_board: first_board_id.is_some(),
                 is_first,
                 is_last,
                 onrename: move |()| renaming_project_id.set(Some(renamed.clone())),
                 oneditcolumns: move |()| {
-                    Screens::here().spawn(edit_columns(edits.clone(), edited.clone()));
+                    let edits = board_actions::edit_board_columns(edits.clone(), edited.clone(), None);
+                    Screens::here().spawn(edits);
                 },
                 onopensettings: move |()| {
                     configs.open_project_settings(&settings.path, &settings.name, None);
                 },
-                // Nobody hears of a failure, as in the original. The core has reported it.
-                onopeninexplorer: move |()| {
-                    let screens = Screens::here();
-                    let dir_path = opened.path.clone();
-                    drop(ask(&core, |rest| screens.spawn(rest), OpenPath { dir_path }));
+                onopeninexplorer: move |()| open_folder.call(opened.path.clone()),
+                onaddboard: move |()| {
+                    let project_id = gets_board.clone();
+                    name_subject.set(Some(SidebarNameSubject::Board { project_id }));
+                },
+                onduplicateboard: move |()| {
+                    if let Some(source_board_id) = first_board_id.clone() {
+                        let project_id = copies_board.clone();
+                        name_subject
+                            .set(Some(SidebarNameSubject::Duplicate { project_id, source_board_id }));
+                    }
                 },
                 onmove: move |step| move_project.call((moved.clone(), step)),
                 onmovetogroup: move |group_id: Option<String>| {
@@ -459,6 +634,36 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                 },
                 ondelete: move |()| project_to_delete.set(Some(deleted.clone())),
                 onclose: move |()| project_menu.set(None),
+            }
+        })
+    });
+    let menu_boards = use_boards_of(&app, board_menu().map(|(_, place)| place.project_id));
+    let board_menu_shown = board_menu().and_then(|(position, place)| {
+        let board_id = &place.board_id;
+        menu_boards.iter().find(|board| board.id == *board_id)?;
+        let project = projects.iter().find(|project| project.id == place.project_id)?;
+        let path = project.path.clone();
+        let (renamed, edited, copied) = (place.clone(), place.clone(), place.clone());
+        let (moved, deleted, edits) = (place.clone(), place.clone(), app.clone());
+        Some(rsx! {
+            BoardContextMenu {
+                position,
+                is_first: menu_boards.first().is_some_and(|first| first.id == *board_id),
+                is_last: menu_boards.last().is_some_and(|last| last.id == *board_id),
+                onrename: move |()| renaming_board.set(Some(renamed.clone())),
+                oneditcolumns: move |()| {
+                    let BoardPlace { project_id, board_id } = edited.clone();
+                    let edits = board_actions::edit_board_columns(edits.clone(), project_id, Some(board_id));
+                    Screens::here().spawn(edits);
+                },
+                onopeninexplorer: move |()| open_folder.call(path.clone()),
+                onduplicate: move |()| {
+                    let BoardPlace { project_id, board_id: source_board_id } = copied.clone();
+                    name_subject.set(Some(SidebarNameSubject::Duplicate { project_id, source_board_id }));
+                },
+                onmove: move |step| move_board.call((moved.clone(), step)),
+                ondelete: move |()| board_to_delete.set(Some(deleted.clone())),
+                onclose: move |()| board_menu.set(None),
             }
         })
     });
@@ -478,6 +683,16 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                 onclose: move |()| group_menu.set(None),
             }
         })
+    });
+    let naming = name_subject();
+    let naming_project = naming.as_ref().and_then(SidebarNameSubject::project_id);
+    let naming_boards = use_boards_of(&app, naming_project.map(str::to_owned));
+    let deletes_from = board_to_delete().map(|place| place.project_id);
+    // Read while the question shows, so that its number follows a task that comes or goes meanwhile.
+    let delete_boards = use_boards_of(&app, deletes_from);
+    let deleted_board = board_to_delete().and_then(|place| {
+        let mut boards = delete_boards.into_iter();
+        boards.find(|board| board.id == place.board_id)
     });
     let held = {
         let (projects, current_id, shown) = (projects.clone(), current_id.clone(), shown.clone());
@@ -634,21 +849,43 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                     }
                 }
             }
-            SidebarFooterActions { onaddproject: add_to_no_group, onaddgroup: add_group }
+            SidebarFooterActions {
+                onaddproject: add_to_no_group,
+                onaddgroup: add_group,
+                onaddboard: add_board,
+                open_project_name: open_project_name.clone(),
+            }
             if let Some(position) = background_menu() {
                 SidebarBackgroundMenu {
                     position,
+                    open_project_name,
                     onaddgroup: add_group,
                     onaddproject: add_to_no_group,
+                    onaddboard: add_board,
                     onclose: move |()| background_menu.set(None),
                 }
             }
             {project_menu_shown}
+            {board_menu_shown}
             {group_menu_shown}
-            if is_naming_group() {
+            if let Some(subject) = naming {
                 SidebarNameDialog {
-                    oncreate: create_group,
-                    onclose: move |()| is_naming_group.set(false),
+                    subject: subject.clone(),
+                    boards: naming_boards,
+                    oncreate: move |name| create_named.call((subject.clone(), name)),
+                    onclose: move |()| name_subject.set(None),
+                }
+            }
+            if let Some(board) = deleted_board {
+                ConfirmDialog {
+                    title: t!("Delete board"),
+                    message: rsx! {
+                        p { {with_strong(&delete_question(&board))} }
+                    },
+                    confirm_label: t!("Delete"),
+                    variant: ConfirmVariant::Danger,
+                    onconfirm: confirm_delete_board,
+                    oncancel: move |()| board_to_delete.set(None),
                 }
             }
             if let Some(project) = project_to_delete() {

@@ -2,7 +2,8 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{Project, ProjectGroup};
 use kangentic_ui_kit::icon::{
-    ARROW_DOWN, ARROW_UP, FOLDER, FOLDER_OPEN, FOLDER_TREE, PENCIL, SETTINGS, SETTINGS_2, TRASH_2,
+    ARROW_DOWN, ARROW_UP, COPY_PLUS, FOLDER, FOLDER_OPEN, FOLDER_TREE, PENCIL, SETTINGS,
+    SETTINGS_2, SQUARE_KANBAN, TRASH_2,
 };
 use kangentic_ui_stores::Shared;
 
@@ -17,12 +18,18 @@ pub fn ProjectContextMenu(
     position: MenuPoint,
     project: Shared<Project>,
     groups: Vec<Shared<ProjectGroup>>,
+    /// Then the menu of each board has Edit columns and Duplicate board.
+    has_several_boards: bool,
+    /// False while nobody knows the project's boards: its database is from before boards, and was not opened since.
+    can_duplicate_board: bool,
     is_first: bool,
     is_last: bool,
     onrename: EventHandler<()>,
     oneditcolumns: EventHandler<()>,
     onopensettings: EventHandler<()>,
     onopeninexplorer: EventHandler<()>,
+    onaddboard: EventHandler<()>,
+    onduplicateboard: EventHandler<()>,
     onmove: EventHandler<MoveStep>,
     /// Gets the group's id. `None` takes the project out of its group.
     onmovetogroup: EventHandler<Option<String>>,
@@ -54,9 +61,23 @@ pub fn ProjectContextMenu(
     rsx! {
         SidebarMenu { position, onclose, test_id: "project-context-menu",
             SidebarMenuItem { icon: PENCIL, label: t!("Rename"), onselect: close_then(onrename) }
-            SidebarMenuItem { icon: SETTINGS_2, label: t!("Edit columns"), onselect: close_then(oneditcolumns) }
+            if !has_several_boards {
+                SidebarMenuItem { icon: SETTINGS_2, label: t!("Edit columns"), onselect: close_then(oneditcolumns) }
+            }
             SidebarMenuItem { icon: SETTINGS, label: t!("Project settings"), onselect: close_then(onopensettings) }
             SidebarMenuItem { icon: FOLDER_OPEN, label: t!("Open in Explorer"), onselect: close_then(onopeninexplorer) }
+            SidebarMenuDivider {}
+            SidebarMenuItem { icon: SQUARE_KANBAN, label: t!("Add board"), onselect: close_then(onaddboard) }
+            if !has_several_boards {
+                SidebarMenuItem {
+                    icon: COPY_PLUS,
+                    label: t!("Duplicate board"),
+                    disabled: !can_duplicate_board,
+                    disabled_reason: t!("Open this project first"),
+                    onselect: close_then(onduplicateboard),
+                    test_id: "project-duplicate-board",
+                }
+            }
             SidebarMenuDivider {}
             SidebarMenuItem {
                 icon: ARROW_UP,

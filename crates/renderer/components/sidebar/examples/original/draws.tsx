@@ -35,6 +35,10 @@ export function fill(state: State) {
   if (has('groups')) useProjectStore.setState({ groups: state.groups as never });
   if (has('open')) useProjectStore.setState(({ projects }) => ({ currentProject: projects.find(({ id }) => id === state.open) ?? null }));
   if (has('paused')) useProjectStore.getState().applyPausedTasks(state.paused as never);
+  // The next three came with the versions after 0.74.0, which draw them.
+  if (has('boards')) useProjectStore.setState({ boardsByProject: state.boards } as never);
+  if (has('folded')) useConfigStore.setState(({ globalConfig }) => ({ globalConfig: { ...globalConfig, foldedProjects: state.folded } }) as never);
+  if (has('openBoards')) useConfigStore.setState(({ globalConfig }) => ({ globalConfig: { ...globalConfig, openBoardByProject: state.openBoards } }) as never);
   if (has('sessions')) useSessionStore.setState({ sessions: state.sessions as never });
   if (has('activity')) useSessionStore.setState({ sessionActivity: state.activity as never });
   if (has('backlog')) useConfigStore.setState(({ config }) => ({ config: { ...config, backlog: { ...config.backlog, ...state.backlog as object } } }));

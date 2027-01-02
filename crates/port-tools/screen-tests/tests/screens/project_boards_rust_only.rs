@@ -53,15 +53,16 @@ pub const FILE: File = File::free(&[
     ),
 ]);
 
-const FEATURES: &str = "board-features";
-const BUGFIX: &str = "board-bugfix";
+pub(super) const FEATURES: &str = "board-features";
+pub(super) const BUGFIX: &str = "board-bugfix";
 
-struct App(Page);
+/// The app with a project of two boards, and one of one.
+pub(super) struct App(pub(super) Page);
 
 impl App {
     /// `open_board` is what the settings know of each project, as JavaScript writes it.
     #[track_caller]
-    fn open(open_board: &str) -> Self {
+    pub(super) fn open(open_board: &str) -> Self {
         set_timeout(60_000);
         let how = Open {
             size: Some((1600, 900)),
@@ -103,11 +104,11 @@ impl App {
             .click();
     }
 
-    fn board_name(&self) -> Locator {
+    pub(super) fn board_name(&self) -> Locator {
         self.0.get_by_test_id("titlebar-board-name")
     }
 
-    fn column(&self, name: &str) -> Locator {
+    pub(super) fn column(&self, name: &str) -> Locator {
         self.0.locator(&format!(r#"[data-swimlane-name="{name}"]"#))
     }
 
@@ -117,7 +118,7 @@ impl App {
             .first()
     }
 
-    fn tab(&self, task: &str) -> Locator {
+    pub(super) fn tab(&self, task: &str) -> Locator {
         self.0.locator(&format!(
             r#"[data-testid="terminal-session-tab"][data-session-id="{task}-session"]"#
         ))
@@ -173,7 +174,7 @@ impl App {
 
     /// The rows of the Column Manager are those of Bugfix.
     #[track_caller]
-    fn expect_manager_of_bugfix(&self) {
+    pub(super) fn expect_manager_of_bugfix(&self) {
         let rows = self.0.get_by_test_id("board-manager-overview-row");
         expect(&rows.having_text("Reproduce")).to_have_count(1);
         expect(&rows.having_text("Planning")).to_have_count(0);
@@ -220,7 +221,9 @@ fn task_shows_its_board() {
     expect(&title).to_have_text("Fix totals");
     app.open_project("blog");
     expect(&app.board_name()).to_have_count(0);
-    app.open_project("storefront");
+    app.0
+        .get_by_test_id(&format!("board-row-{FEATURES}"))
+        .click();
     expect(&title).to_have_text("Fix totals");
     expect(&app.board_name()).to_have_text("Features");
 
