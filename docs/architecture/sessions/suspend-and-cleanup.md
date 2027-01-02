@@ -258,7 +258,7 @@ coalesce them on exactly the slow path where the later read matters most.
 
 | Constant | Value | Purpose |
 |----------|-------|---------|
-| MAX_SCROLLBACK | 512 KB | Terminal history per session |
+| MAX_SCROLLBACK | 2 MB | Terminal history per session |
 | MAX_EVENTS_PER_SESSION | 500 | Activity log cap per session |
 | Flush interval | 16 ms | Output batching (~60fps) |
 | Repaint-settle max wait | 400 ms | Ceiling for the post-resize repaint wait before sampling scrollback |

@@ -312,6 +312,9 @@ host_requests! {
         settle: bool,
         renderer_id: u64,
         request_id: u64,
+        /// All that is kept, and not only its end. A host of an older version does not know it and gives what it has.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        whole: bool,
     },
     /// Answers `true` when all that waited is written.
     DrainWrites = "drainWrites" { pty_id: u64 },

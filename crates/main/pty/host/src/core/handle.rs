@@ -51,6 +51,7 @@ enum Call {
     Snapshot {
         session_id: String,
         settle: bool,
+        whole: bool,
         reply: oneshot::Sender<TerminalSnapshot>,
     },
     LiveChildCount(std::sync::mpsc::Sender<usize>),
@@ -128,12 +129,13 @@ fn answer_call<G: Grid + 'static>(
         Call::Snapshot {
             session_id,
             settle,
+            whole,
             reply,
         } => {
             let core = Rc::clone(core);
             tokio::task::spawn_local(async move {
                 // A window that is gone needs none.
-                let _ = reply.send(core.snapshot(&session_id, settle).await);
+                let _ = reply.send(core.snapshot(&session_id, settle, whole).await);
             });
         }
         Call::LiveChildCount(reply) => drop(reply.send(core.live_child_count())),
@@ -237,15 +239,19 @@ impl PtyHostCore {
     ///
     /// With `settle` it waits for the redraw after a resize. The resize goes through the app, so a window asks once
     /// the app has had an answer from the host that it sent for after the resize, such as to a `ping`.
+    ///
+    /// Without `whole` a long scrollback comes as its end alone.
     pub fn snapshot(
         &self,
         session_id: &str,
         settle: bool,
+        whole: bool,
     ) -> impl Future<Output = Option<TerminalSnapshot>> + Send + use<> {
         let (reply, answered) = oneshot::channel();
         self.call(Call::Snapshot {
             session_id: session_id.to_owned(),
             settle,
+            whole,
             reply,
         });
         async move { answered.await.ok() }

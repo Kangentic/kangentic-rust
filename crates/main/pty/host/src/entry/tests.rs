@@ -316,6 +316,7 @@ pub(super) async fn snapshot(window: &Window) -> TerminalSnapshot {
     let question = SnapshotOf {
         session_id: "session-1".to_owned(),
         settle: false,
+        whole: false,
     };
     soon(window.request(&question)).await.unwrap()
 }
@@ -712,6 +713,7 @@ async fn windows_are_told_of_the_terminals_of_a_core_once_there_is_one() {
     let question = SnapshotOf {
         session_id: "session-1".to_owned(),
         settle: false,
+        whole: false,
     };
     let early = soon(window.request(&question)).await;
     let Err(LinkError::Failed(early)) = early else {

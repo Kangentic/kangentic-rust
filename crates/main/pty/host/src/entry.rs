@@ -143,9 +143,7 @@ pub async fn run_host<G: Grid + 'static>(
     let mut services = Services::new();
     answer_app(&mut services, &host)?;
     let of_host = Arc::clone(&host);
-    answer_snapshots(&mut services, move |session_id, settle| {
-        of_host.snapshot(session_id, settle)
-    })?;
+    answer_snapshots(&mut services, move |asked| of_host.snapshot(asked))?;
     let mut end = HostEnd::Quit;
     claim
         .serve(services, async { end = host.until_over().await })
@@ -219,18 +217,19 @@ pub fn answer_windows(
     services: &mut Services,
     core: impl Fn() -> Option<PtyHostCore> + Send + Sync + 'static,
 ) -> Result<(), LinkError> {
-    answer_snapshots(services, move |session_id, settle| {
-        Some(snapshot_of(&core()?, session_id, settle))
-    })
+    answer_snapshots(services, move |asked| Some(snapshot_of(&core()?, asked)))
 }
 
 /// `ask` asks in the call, so that a window's questions keep their order. It gives `None` before there is a core.
 fn answer_snapshots(
     services: &mut Services,
-    ask: impl Fn(&str, bool) -> Option<Later<Result<TerminalSnapshot, Failure>>> + Send + Sync + 'static,
+    ask: impl Fn(&SnapshotOf) -> Option<Later<Result<TerminalSnapshot, Failure>>>
+    + Send
+    + Sync
+    + 'static,
 ) -> Result<(), LinkError> {
-    services.answer(move |_, SnapshotOf { session_id, settle }| {
-        let snapshot = ask(&session_id, settle);
+    services.answer(move |_, asked: SnapshotOf| {
+        let snapshot = ask(&asked);
         async move {
             snapshot
                 .ok_or_else(|| Failure::new("Error", NOT_INITIALIZED))?
@@ -239,12 +238,8 @@ fn answer_snapshots(
     })
 }
 
-fn snapshot_of(
-    core: &PtyHostCore,
-    session_id: &str,
-    settle: bool,
-) -> Later<Result<TerminalSnapshot, Failure>> {
-    let snapshot = core.snapshot(session_id, settle);
+fn snapshot_of(core: &PtyHostCore, asked: &SnapshotOf) -> Later<Result<TerminalSnapshot, Failure>> {
+    let snapshot = core.snapshot(&asked.session_id, asked.settle, asked.whole);
     Box::pin(async move {
         let ended = || Failure::new("Error", "The pty host core has ended");
         snapshot.await.ok_or_else(ended)
@@ -272,14 +267,10 @@ struct Host<G> {
 }
 
 impl<G: Grid + 'static> Host<G> {
-    fn snapshot(
-        &self,
-        session_id: &str,
-        settle: bool,
-    ) -> Option<Later<Result<TerminalSnapshot, Failure>>> {
+    fn snapshot(&self, asked: &SnapshotOf) -> Option<Later<Result<TerminalSnapshot, Failure>>> {
         let Running { core, screens, .. } = self.running.get()?;
-        let on_a_host = screens.snapshot(session_id, settle);
-        Some(on_a_host.unwrap_or_else(|| snapshot_of(core, session_id, settle)))
+        let on_a_host = screens.snapshot(asked);
+        Some(on_a_host.unwrap_or_else(|| snapshot_of(core, asked)))
     }
 
     /// The app is whoever speaks as the app first. Nobody else may drive the terminals.

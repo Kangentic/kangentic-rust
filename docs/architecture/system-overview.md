@@ -274,7 +274,7 @@ everything a terminal does.
 All of it runs in the terminal host.
 
 - **Batches:** what a terminal prints goes out every 16 ms, to each window that shows the session, on that window's own connection. Output that answers a key press goes at once. The core gets the bytes only for a session a phone streams. For every other session it hears that there was output, which the activity engine and the Monitor read. See [Output streaming](sessions/output-streaming.md#input-and-echo-path).
-- **Scrollback:** 512 KB per session, which restores a terminal that comes on the screen. A session on the alternate screen, or whose text spans a change of size, is restored from the parsed screen. See [Output streaming](sessions/output-streaming.md#scrollback-replay).
+- **Scrollback:** 2 MB per session, which restores a terminal that comes on the screen. Its last 512 KB come first, and the rest when the user scrolls up to it or searches. A session on the alternate screen, or whose text spans a change of size, is restored from the parsed screen. See [Output streaming](sessions/output-streaming.md#scrollback-replay).
 
 ### File Watchers
 
@@ -320,7 +320,7 @@ What each shell needs:
 
 | Constant | Value | Purpose |
 |----------|-------|---------|
-| `MAX_SCROLLBACK` | 512 KB | Terminal history per session |
+| `MAX_SCROLLBACK` | 2 MB | Terminal history per session |
 | `MAX_EVENTS_PER_SESSION` | 500 | Activity log cap per session |
 | `FLUSH_INTERVAL_MS` | 16 ms | Batches of output |
 | Wait for a repaint | 400 ms | The longest wait for the agent's repaint after a resize, before the scrollback is read |

@@ -141,13 +141,19 @@ impl<G: Grid + 'static> Core<G> {
     }
 
     /// `getScrollbackForRenderer(params)`, without a port: the scrollback and where to join.
-    pub(crate) async fn snapshot(&self, session_id: &str, settle: bool) -> TerminalSnapshot {
-        let data = self.scrollback(session_id, settle).await;
+    pub(crate) async fn snapshot(
+        &self,
+        session_id: &str,
+        settle: bool,
+        whole: bool,
+    ) -> TerminalSnapshot {
+        let replay = self.replay_for_window(session_id, settle, whole).await;
         // Nothing else runs between the two, so they are of the same moment.
         let session = self.session(session_id);
         let shown = session.as_ref().and_then(|session| session.shown.as_ref());
         TerminalSnapshot {
-            data,
+            data: replay.text,
+            is_cut: replay.is_cut,
             place: shown.map(ShownTerminal::place),
         }
     }

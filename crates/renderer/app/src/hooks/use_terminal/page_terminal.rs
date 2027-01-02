@@ -48,7 +48,21 @@ pub struct BufferPlace {
     pub cursor_y: usize,
 }
 
+/// So many lines before the oldest one the rest is asked for, so that it is there when the user gets to it.
+const LINES_AHEAD: usize = 200;
+
 impl BufferPlace {
+    #[must_use]
+    pub const fn lines_above_end(self) -> usize {
+        self.base_y.saturating_sub(self.viewport_y)
+    }
+
+    /// Whether the user has scrolled up, and nearly to the oldest line.
+    #[must_use]
+    pub const fn is_near_oldest(self) -> bool {
+        !self.is_at_bottom() && self.viewport_y < LINES_AHEAD
+    }
+
     #[must_use]
     pub const fn is_at_bottom(self) -> bool {
         self.viewport_y >= self.base_y

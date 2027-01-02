@@ -12,7 +12,7 @@ static COUNTED: Counted = Counted;
 
 const COLUMNS: usize = 154;
 const ROWS: usize = 37;
-/// `TERMINAL_SCROLLBACK_LINES`
+/// `TERMINAL_SCROLLBACK_LINES` of 0.74.0, so that both sides do the same work.
 const SCROLLBACK: usize = 5000;
 
 fn started() -> Terminal {

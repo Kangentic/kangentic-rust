@@ -198,7 +198,11 @@ impl PtyCore for FarEnd {
         self.0.post(if self.0.fails.load(Ordering::SeqCst) {
             json!({ "type": "scrollbackFailed", "requestId": params["requestId"], "message": "no screen" })
         } else {
-            json!({ "type": "scrollback", "requestId": params["requestId"], "data": "the screen" })
+            let is_whole = params["whole"] == true;
+            json!({
+                "type": "scrollback", "requestId": params["requestId"],
+                "data": if is_whole { "all and the screen" } else { "the screen" }, "isCut": !is_whole,
+            })
         });
         Box::pin(ready(Ok(Some(json!({ "sentToPort": true })))))
     }
@@ -262,7 +266,16 @@ async fn far() -> Far {
 
 impl Far {
     async fn ask(&self) -> Result<TerminalSnapshot, Failure> {
-        self.screens.snapshot("session-1", false).unwrap().await
+        self.screens.snapshot(&end_of("session-1")).unwrap().await
+    }
+}
+
+/// The question of a window that opens.
+fn end_of(session_id: &str) -> SnapshotOf {
+    SnapshotOf {
+        session_id: session_id.to_owned(),
+        settle: false,
+        whole: false,
     }
 }
 
@@ -297,7 +310,23 @@ async fn a_host_hears_what_is_shown_before_it_is_asked_and_what_was_drawn_after(
         (first.place.unwrap().terminal, 4)
     );
     assert_eq!(far.core.told(), ["a question"]);
-    assert!(far.screens.snapshot("of-this-computer", false).is_none());
+    assert!(far.screens.snapshot(&end_of("of-this-computer")).is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_gives_the_end_of_a_long_output_first_and_all_of_it_when_it_is_asked() {
+    let far = far().await;
+    let end = far.ask().await.unwrap();
+    assert_eq!((end.data.as_str(), end.is_cut), ("the screen", true));
+    let asked = SnapshotOf {
+        whole: true,
+        ..end_of("session-1")
+    };
+    let whole = far.screens.snapshot(&asked).unwrap().await.unwrap();
+    assert_eq!(
+        (whole.data.as_str(), whole.is_cut),
+        ("all and the screen", false)
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -390,7 +419,7 @@ async fn a_replay_that_fails_or_whose_session_is_over_leaves_nothing_behind() {
     let far = far().await;
     far.core.fails.store(true, Ordering::SeqCst);
     assert_eq!(far.ask().await.unwrap_err().message, "no screen");
-    let first = far.screens.snapshot("session-1", false).unwrap();
+    let first = far.screens.snapshot(&end_of("session-1")).unwrap();
     assert_eq!(first.await.unwrap_err().message, "no screen");
     far.core.fails.store(false, Ordering::SeqCst);
     let before = far.ask().await.unwrap().place.unwrap();
@@ -402,7 +431,7 @@ async fn a_replay_that_fails_or_whose_session_is_over_leaves_nothing_behind() {
         .post(&serde_json::from_value(remove).unwrap())
         .unwrap();
     far.screens.session_ended("session-1");
-    assert!(far.screens.snapshot("session-1", false).is_none());
+    assert!(far.screens.snapshot(&end_of("session-1")).is_none());
     let mut params = spawn_params("echo");
     params["hostId"] = "host".into();
     far.hub.request("spawn", params, None).await.unwrap();
@@ -451,8 +480,8 @@ async fn a_host_that_does_not_hear_what_is_shown_is_noted() {
     let log = Log::default();
     let _guard = log.hear();
     let unheard = "a host did not hear which terminals are shown";
-    let _first = far.screens.snapshot(&names[0], false).unwrap();
+    let _first = far.screens.snapshot(&end_of(&names[0])).unwrap();
     assert_eq!(log.about(unheard).len(), 0);
-    let _second = far.screens.snapshot(&names[1], false).unwrap();
+    let _second = far.screens.snapshot(&end_of(&names[1])).unwrap();
     assert_eq!(log.about(unheard).len(), 1);
 }

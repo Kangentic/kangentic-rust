@@ -63,22 +63,44 @@ pub trait SessionLine {
     fn ack(&self, session_id: &str, length: usize);
     /// Hears what every session prints, as the session's id and the text, until what comes back is dropped.
     fn on_data(&self, hear: HearOutput) -> Subscription;
-    /// Asks for what the session printed before. It is asked by the call, not by the first poll.
-    fn get_scrollback(
-        &self,
-        session_id: &str,
-    ) -> LocalBoxFuture<'static, Result<String, CaughtError>>;
+    /// Asks for what the session printed before. It is asked by the call, not by the first poll. Without `is_whole` a
+    /// long one may come as its end alone.
+    fn get_scrollback(&self, session_id: &str, is_whole: bool) -> Scrollback;
     /// Asks for a new size, and for what the session printed before once it has that size. Both are asked by the call, so
     /// the second does not wait for this page. `None` from a line that cannot: then the page asks one after the other.
-    fn resize_and_get_scrollback(&self, _size: &Resize) -> Option<ResizeThenScrollback> {
+    fn resize_and_get_scrollback(
+        &self,
+        _size: &Resize,
+        _is_whole: bool,
+    ) -> Option<ResizeThenScrollback> {
         None
     }
 }
 
+/// What a session printed before.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EarlierOutput {
+    pub text: String,
+    /// Whether there is more of it than `text`.
+    pub is_cut: bool,
+}
+
+impl From<String> for EarlierOutput {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            is_cut: false,
+        }
+    }
+}
+
+/// What a session printed before, when it is there.
+pub type Scrollback = LocalBoxFuture<'static, Result<EarlierOutput, CaughtError>>;
+
 /// The two answers of [`SessionLine::resize_and_get_scrollback`]. The first comes before the second.
 pub struct ResizeThenScrollback {
     pub resized: LocalBoxFuture<'static, Result<SessionResizeResult, CaughtError>>,
-    pub scrollback: LocalBoxFuture<'static, Result<String, CaughtError>>,
+    pub scrollback: Scrollback,
 }
 
 impl<Port: PtyPort + 'static> SessionLine for PtyPortClient<Port> {
@@ -98,10 +120,7 @@ impl<Port: PtyPort + 'static> SessionLine for PtyPortClient<Port> {
         Subscription::new(move || drop(hears))
     }
 
-    fn get_scrollback(
-        &self,
-        session_id: &str,
-    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(&self, session_id: &str, _is_whole: bool) -> Scrollback {
         let (answer, answered) = oneshot::channel();
         Self::get_scrollback(self, session_id, move |scrollback| {
             // Nobody may be waiting any more.
@@ -109,7 +128,9 @@ impl<Port: PtyPort + 'static> SessionLine for PtyPortClient<Port> {
         });
         Box::pin(async move {
             match answered.await {
-                Ok(scrollback) => scrollback.map_err(|error| failed(error.to_string())),
+                Ok(scrollback) => scrollback
+                    .map(EarlierOutput::from)
+                    .map_err(|error| failed(error.to_string())),
                 // The line went with the window.
                 Err(_) => std::future::pending().await,
             }
@@ -125,21 +146,38 @@ pub(crate) fn failed(message: String) -> CaughtError {
     }
 }
 
-/// Where the user had scrolled to in a terminal that went away, by session, as the first line in view.
+/// Where the user had scrolled to, as the first line in view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SavedPlace {
+    /// Counted from the oldest line of all that is kept.
+    FromOldest(usize),
+    /// This many lines above the end, in a terminal that had only the end of the output.
+    AboveEnd(usize),
+}
+
+/// Where the user had scrolled to in a terminal that went away, by session.
 #[derive(Default)]
-pub struct SavedPlaces(RefCell<HashMap<String, usize>>);
+pub struct SavedPlaces(RefCell<HashMap<String, SavedPlace>>);
 
 impl SavedPlaces {
-    pub(crate) fn save(&self, session_id: &str, line: Option<usize>) {
+    pub(crate) fn save(&self, session_id: &str, place: Option<SavedPlace>) {
         let mut places = self.0.borrow_mut();
-        match line {
-            Some(line) => places.insert(session_id.to_owned(), line),
+        match place {
+            Some(place) => places.insert(session_id.to_owned(), place),
             None => places.remove(session_id),
         };
     }
 
-    pub(crate) fn take(&self, session_id: &str) -> Option<usize> {
+    pub(crate) fn take(&self, session_id: &str) -> Option<SavedPlace> {
         self.0.borrow_mut().remove(session_id)
+    }
+
+    /// Whether only a terminal with all that is kept can go back to the session's place.
+    pub(crate) fn needs_whole(&self, session_id: &str) -> bool {
+        matches!(
+            self.0.borrow().get(session_id),
+            Some(SavedPlace::FromOldest(_))
+        )
     }
 }
 

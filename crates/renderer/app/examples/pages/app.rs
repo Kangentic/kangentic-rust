@@ -20,7 +20,7 @@ use kangentic_ui_app::browser_page::{BrowserPage, ScreenWork};
 use kangentic_ui_app::hooks::use_project_switch_effect::ShownProject;
 use kangentic_ui_app::main_window::{BrowserMainPage, MainWindowOutside};
 use kangentic_ui_app::terminal_page::{
-    AgentInterrupts, HearOutput, PageClipboard, SavedPlaces, SessionLine,
+    AgentInterrupts, HearOutput, PageClipboard, SavedPlaces, Scrollback, SessionLine,
 };
 use kangentic_ui_app::{Frame, MainWindow, MainWindowParts, TerminalPage, TerminalPageParts};
 use kangentic_ui_common::faults::Faults;
@@ -239,14 +239,11 @@ impl SessionLine for Around {
         Subscription::new(move || main.output.borrow_mut().retain(|(of, _)| *of != number))
     }
 
-    fn get_scrollback(
-        &self,
-        session_id: &str,
-    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(&self, session_id: &str, _is_whole: bool) -> Scrollback {
         let answer = self.0.asked("sessions.getScrollback", json!([session_id]));
         async move {
             match answer.await {
-                Ok(text) => Ok(text.as_str().unwrap_or_default().to_owned()),
+                Ok(text) => Ok(text.as_str().unwrap_or_default().to_owned().into()),
                 Err(message) => Err(CaughtError {
                     name: Some("Error".to_owned()),
                     message,

@@ -601,10 +601,10 @@ fn counts_only_the_conversation() {
     searched.expect_count("1 of 3");
 }
 
-/// A terminal keeps 5000 lines. While a conversation is written out it keeps all.
+/// A terminal keeps 20,000 lines. While a conversation is written out it keeps all.
 fn keeps_a_long_conversation_whole() {
     let searched = Searched::with_output("");
-    let between = other_lines(6_000);
+    let between = other_lines(21_000);
     let conversation = format!("needle-first\r\n{between}needle-last\r\n");
     searched.can_write_out(&conversation, AGENT_SCREEN, &json!({}));
     searched.enter_screen(AGENT_SCREEN);

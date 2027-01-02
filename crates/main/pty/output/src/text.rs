@@ -12,8 +12,8 @@ pub fn pattern(source: &str) -> Regex {
     Regex::new(source).expect("a pattern in the source is valid")
 }
 
-/// A text longer than this grows by an eighth, and no longer to twice what it has. The ring of a terminal grows to three
-/// quarters of a megabyte and stays there, so doubling would leave it half empty for good.
+/// A text longer than this grows by an eighth, and no longer to twice what it has. The ring of a terminal grows to some
+/// two megabytes and stays there, so doubling would leave it half empty for good.
 const LARGE: usize = 256 * 1024;
 
 /// A text that grows by pieces and knows its length in UTF-16 units.

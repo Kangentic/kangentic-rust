@@ -12,7 +12,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
-use kangentic_core_link::{Failure, TerminalOutput, Terminals};
+use kangentic_core_link::{Failure, SnapshotOf, TerminalOutput, Terminals};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::link_hub::LinkHub;
@@ -187,10 +187,18 @@ impl RendererPort for WindowsPort {
                     self.acknowledge(&session_id, js::length(&data));
                 }
             }
-            FromPtyHostPortMessage::Scrollback { request_id, data } => {
+            FromPtyHostPortMessage::Scrollback {
+                request_id,
+                data,
+                is_cut,
+            } => {
                 if let Some(question) = self.question(request_id) {
                     let place = self.place(&question.session_id);
-                    let _ = question.answer.send(Ok(TerminalSnapshot { data, place }));
+                    let _ = question.answer.send(Ok(TerminalSnapshot {
+                        data,
+                        is_cut,
+                        place,
+                    }));
                 }
             }
             FromPtyHostPortMessage::ScrollbackFailed {
@@ -234,11 +242,8 @@ impl RemoteScreens {
     /// The scrollback of a session on a host, and where to join it. `None` for a session of this computer.
     ///
     /// The question goes out in this call.
-    pub(super) fn snapshot(
-        self: &Arc<Self>,
-        session_id: &str,
-        settle: bool,
-    ) -> Option<Later<Answered>> {
+    pub(super) fn snapshot(self: &Arc<Self>, asked: &SnapshotOf) -> Option<Later<Answered>> {
+        let session_id = asked.session_id.as_str();
         let request_id = {
             let mut state = lock(&self.port.state);
             state.last_request += 1;
@@ -246,9 +251,10 @@ impl RemoteScreens {
         };
         let request = HostRequest::GetScrollbackForRenderer {
             session_id: session_id.to_owned(),
-            settle,
+            settle: asked.settle,
             renderer_id: ALL_WINDOWS,
             request_id,
+            whole: asked.whole,
         };
         let (method, params) = (request.method().as_str(), request.params());
         if !self.hub.owns_request(method, &params) {
@@ -282,6 +288,7 @@ impl RemoteScreens {
             lock(&port.state).asked.remove(&request_id);
             Ok(TerminalSnapshot {
                 data: data?,
+                is_cut: false,
                 place: port.place(&session_id),
             })
         }))
