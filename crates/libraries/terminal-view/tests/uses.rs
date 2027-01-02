@@ -161,6 +161,21 @@ fn a_line_is_empty_only_without_columns() {
     assert!(!Line::new(1, &Attributes::default(), false).is_empty());
 }
 
+/// The lines are a ring of slots. After 5 lines in 4 slots the first line is in the second slot, so one slot is above it.
+#[test]
+fn a_line_above_the_first_is_there_only_as_far_as_the_first_slot() {
+    let mut terminal = open([6, 4], 0);
+    let text = |terminal: &kangentic_terminal_view::model::Terminal, row: i32| {
+        let line = terminal.content().buffer().line_at(row);
+        line.map(|line| line.text(true, 0, None))
+    };
+    assert_eq!(text(&terminal, -1), None);
+    terminal.write(FIVE);
+    assert_eq!(text(&terminal, 0).as_deref(), Some("2"));
+    assert_eq!(text(&terminal, -1).as_deref(), Some("5"));
+    assert_eq!(text(&terminal, -2), None);
+}
+
 /// xterm adds a mark for every one it is asked for. A row that holds more than that already gets none.
 #[test]
 fn a_row_full_of_marks_takes_no_repeated_ones() {

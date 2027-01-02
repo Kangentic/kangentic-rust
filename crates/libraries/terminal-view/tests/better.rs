@@ -86,14 +86,25 @@ fn a_link_that_fills_every_row_ends_with_the_last() {
     assert_eq!(found(5, 12), "enter http://a.test 1,1 to 6,9");
 }
 
+/// However many rows went before, also where the ring of lines starts over in the middle of the screen.
 #[test]
 fn a_word_whose_start_left_the_screen_begins_with_the_first_row() {
     let press = json!({
         "mouse": "mousedown", "at": [24, 5], "button": 0, "buttons": 1, "clicks": 2, "held": "", "time": 0,
         "outside": false,
     });
-    let answers = play([6, 4], 0, &[json!({ "write": "x".repeat(6 * 8) }), press]);
-    assert_eq!(answers[1]["text"], "x".repeat(6 * 4));
+    for rows in 5..=12 {
+        let text: Vec<String> = ('a'..)
+            .take(rows)
+            .map(|letter| letter.to_string().repeat(6))
+            .collect();
+        let answers = play(
+            [6, 4],
+            0,
+            &[json!({ "write": text.concat() }), press.clone()],
+        );
+        assert_eq!(answers[1]["text"], text[rows - 4..].concat(), "{rows} rows");
+    }
 }
 
 /// A click opens the link under the mouse, also when another follows it without a gap.

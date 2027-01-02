@@ -96,8 +96,8 @@ fn goes_on(content: &Content, row: i32) -> bool {
 
 /// The word at a cell. It can start before column 0 or run past the last one, when its line is wrapped.
 ///
-/// xterm goes round its ring of lines, so a word that fills every line has no end there. Here a word has at most as many
-/// lines as there are.
+/// xterm goes round its ring of lines, so a word that fills every line has no end there. Here it begins with the first line
+/// at the latest, and has at most as many lines as there are.
 fn word_at(content: &Content, at: Point, allows_blank: bool) -> Option<Word> {
     let columns = content.columns() as i32;
     let mut word = word_on_line(content, at, allows_blank)?;
@@ -106,7 +106,7 @@ fn word_at(content: &Content, at: Point, allows_blank: bool) -> Option<Word> {
 
     let (x, mut y) = (columns - 1, at.y);
     while start == 0
-        && more_lines > 0
+        && y > 0
         && goes_on(content, y)
         && let Some(part) = word_on_line(content, Point { x, y: y - 1 }, false)
     {
