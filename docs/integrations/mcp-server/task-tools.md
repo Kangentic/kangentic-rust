@@ -278,6 +278,7 @@ the agent: "Your session ends when this turn does." for Done or a column with no
 [A call that ends the caller's own session](../../architecture/sessions/suspend-and-cleanup.md#a-call-that-ends-the-callers-own-session).
 
 An agent's move of another task into To Do or Done answers to the [running-work guard](#running-work-guard).
+A move from one board's To Do to another's resets nothing, so the guard lets it pass.
 
 To re-sequence several tasks at once, use [kangentic_reorder_tasks](#kangentic_reorder_tasks).
 
@@ -338,7 +339,7 @@ Running work is any of these, read at the call from the session registry and git
 | Call | Refused for |
 |------|-------------|
 | `kangentic_delete_task` | All four |
-| `kangentic_move_task` to the To Do role column, renamed or not | All four, until [the owner approves it](#approving-a-reset) |
+| `kangentic_move_task` to the To Do role column, renamed or not, from a column that is not a To Do | All four, until [the owner approves it](#approving-a-reset) |
 | [kangentic_send_workflow_task_to_todo](workflow-tools.md#kangentic_send_workflow_task_to_todo) | The same as a move to To Do |
 | [kangentic_start_workflow](workflow-tools.md#kangentic_start_workflow), when a started task in it waits for another | Any such task, until the owner approves it |
 | `kangentic_move_task` to Done | A live agent, uncommitted files, a worktree git cannot read. Not commits, counted or not: Done keeps the branch and the conversation, and moving the task back resumes it. |
