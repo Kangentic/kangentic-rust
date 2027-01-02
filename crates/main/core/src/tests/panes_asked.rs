@@ -980,6 +980,28 @@ async fn a_page_that_an_agent_drove_shows_the_box_once_the_person_presses_in_it(
     app.end().await;
 }
 
+/// A window can be behind about the project when it makes a pane. What the pane registers with is right.
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_belongs_to_the_project_it_registers_with() {
+    let app = App::start().await;
+    let agent = Agent::at(app.project_path().await).await;
+    let project = app.project_id().await;
+    let jar = browser_partition_for_owner(Some(&project), Some(TASK));
+    let asked = of_task(1, "the-project-before", &jar);
+    let opened = app.window.request(&asked).await.unwrap();
+    registers(&app.window, opened, &project, "showing").await;
+    let page = app.browser.pane(0);
+    let popup = app.popup_shows().await;
+    assert!(may_show_box(&page));
+    app.while_agent_types(&agent, &page, &popup).await;
+    assert!(
+        !may_show_box(&page),
+        "the agent's mark is under the project"
+    );
+    app.end().await;
+}
+
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test(flavor = "multi_thread")]
 async fn no_box_for_a_certificate_shows_where_no_person_looks() {

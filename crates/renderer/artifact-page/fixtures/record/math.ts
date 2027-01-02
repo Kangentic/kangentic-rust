@@ -84,7 +84,7 @@ export const mathRecordings = {
   'zoom-floor': { call: math.zoomFloor, inputs: fits },
   'fit-board': {
     call: math.fitBoard,
-    inputs: cross(cross([[0, 0], [1280, 800], [300, 200], [60, 40], [390, 844], [400, 600], [700, 5000], [90, 3000], [3200, 90000], [6400, 800], [800, 800], [30, 40]], viewports), cross(insets, [0, 34]))
+    inputs: cross(cross([[0, 0], [1280, 800], [300, 200], [60, 40], [390, 844], [400, 600], [700, 5000], [90, 3000], [3200, 90000], [6400, 800], [800, 800], [30, 40], [0, 800], [800, 0]], viewports), cross(insets, [0, 34]))
       .map(([[[width, height], [viewportWidth, viewportHeight]], [inset, tabWidth]], index) => [{ frame: { left: 48 + (index % 4) * 31.5, top: 84 + (index % 5) * 977, width, height }, viewportWidth, viewportHeight, insets: inset, tabWidth }]),
   },
   'top-under-controls': { call: math.topUnderControls, inputs: cross(cross([48, 700.5], [0.05, 1 / 3, 0.6, 1, 2]), insets).map(([[top, zoom], inset]) => [top, zoom, inset]) },

@@ -221,14 +221,18 @@ fn tool_goes_off(page: &Page, from: From) {
 /// A waiting mark with nothing typed goes with the tool, and a typed note goes first.
 fn mark_goes_with_the_tool(page: &Page, from: From) {
     let note = page.get_by_test_id(MARK_FIELD);
-    light(page, DRAW);
-    stroke(page);
-    expect(&note).to_be_focused();
-    note.blur();
-    press(page, from);
-    expect_pressed(page, DRAW, false);
-    expect_gone(page, MARK_FIELD);
-    expect_waiting_marks(page, 0);
+    // Blanks are no note.
+    for typed in ["", "   "] {
+        light(page, DRAW);
+        stroke(page);
+        expect(&note).to_be_focused();
+        note.fill(typed);
+        note.blur();
+        press(page, from);
+        expect_pressed(page, DRAW, false);
+        expect_gone(page, MARK_FIELD);
+        expect_waiting_marks(page, 0);
+    }
 
     light(page, DRAW);
     stroke(page);
@@ -349,9 +353,28 @@ fn others_keep_their_escape(page: &Page) {
         expect_gone(page, VERSION);
         expect_pressed(page, DRAW, true);
     }
+    // So does one from the page of a live board.
+    click(page, CHIP);
+    expect(&page.get_by_test_id(VERSION).first()).to_be_visible();
+    push(page, &json!({ "type": "escape", "fromBoard": true }));
+    expect_gone(page, VERSION);
+    expect_pressed(page, DRAW, true);
 
     click(page, SHOW_TIMELINE);
     expect_shown(page, TIMELINE);
+    page.press("Escape");
+    expect_gone(page, TIMELINE);
+    expect_pressed(page, DRAW, true);
+
+    // No tool is at hand while the Timeline shows, so the canvas's own Escape ends the live board.
+    live(page, Some(0));
+    light(page, DRAW);
+    click(page, SHOW_TIMELINE);
+    expect_shown(page, TIMELINE);
+    pointer_away(page);
+    let before = ended_live(page);
+    press_on_canvas(page);
+    expect_ended_live(page, before + 1);
     page.press("Escape");
     expect_gone(page, TIMELINE);
     expect_pressed(page, DRAW, true);
@@ -404,6 +427,7 @@ fn tool_and_board_before_the_window(page: &Page) {
     let before = ended_live(page);
     press_on_canvas(page);
     expect_ended_live(page, before + 1);
+    settle_frames(page, 2);
     assert_eq!(closes(), 1);
     press_on_canvas(page);
     poll(closes).to_be(json!(2));

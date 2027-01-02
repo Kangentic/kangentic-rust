@@ -255,6 +255,9 @@ const links = [
   'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s',
   'https://www.youtube.com/playlist?list=PLFgquLnL59a',
   'https://www.youtube.com/watch?list=PLFgquLnL59a&v=dQw4w9WgXcQ',
+  'https://drive.google.com/open?id=1x_R-4&usp=sharing',
+  'https://www.youtube.com/watch?t=10s&v=dQ_4w-WgXcQ',
+  'https://www.youtube.com/playlist?si=x&list=PL_gquL-L59a',
 ];
 
 // A Drive folder's id ends its link, so an underscore can be the last character of the id.
@@ -392,6 +395,14 @@ const texts = [
   ...['\u00e9', '\u{1d504}', '\u{1f600}', '\u0661', '\u0903', '\u24d0', '-', '/', '(', '"', '\u00a0', '='].flatMap((beside) => [`${beside}_see ${FOLDER}`, `_see this_${beside} ${FOLDER}`]),
   `\u{1f600}\u{1f600} _see [Assets \u{1f600}](${MIRO}) and ${FOLDER} \u{1f600} [Named](${FOLDER})`,
   `_see \`a_\` [Assets](${FOLDER}) and ${FOLDER}`,
+  // An underscore that can both open and close opens, and one with a space on its inner side does neither.
+  `(_) ${FOLDER}`,
+  `x _ ${FOLDER}`,
+  `_see a _ b ${FOLDER}`,
+  ...['.', '&', '?', '#', '%', '+'].map((beside) => `${beside}_see ${FOLDER}`),
+  // An id can have both signs, also at its end.
+  `${PLAIN}-_`,
+  `_see ${PLAIN}-_`,
 ];
 
 const hosts = [

@@ -36,12 +36,19 @@ const URL: &str = "http://localhost:4200";
 #[derive(Default)]
 struct FakeApp {
     live: Mutex<Vec<&'static str>>,
+    /// The agent ends right after it was asked for.
+    ends_once_asked: AtomicBool,
     is_closing: AtomicBool,
 }
 
 impl HandoffHost for FakeApp {
     fn has_live_session(&self, owner: &str) -> bool {
-        self.live.lock().unwrap().contains(&owner)
+        let mut live = self.live.lock().unwrap();
+        let is_live = live.contains(&owner);
+        if self.ends_once_asked.load(Ordering::Relaxed) {
+            live.clear();
+        }
+        is_live
     }
     fn is_shutting_down(&self) -> bool {
         self.is_closing.load(Ordering::Relaxed)
@@ -312,6 +319,18 @@ async fn a_lane_that_is_closed_while_its_page_is_kept_gets_no_successor() {
     settle().await;
     assert!(window.is_closed());
     assert_eq!((world.registry.len(), world.windows.count()), (0, 0));
+}
+
+/// Nothing else would close it, and the owner's next page is the user's.
+#[tokio::test(start_paused = true)]
+async fn a_kept_page_ends_when_its_agent_ended_just_before() {
+    let (world, app) = handed_off();
+    app.ends_once_asked.store(true, Ordering::Relaxed);
+    let (_guest, _page, window) = keeps(&world, pane(0));
+    settle().await;
+    assert!(window.is_closed());
+    assert!(!world.lanes.has_lane_for("task-1") && !is_marked(&world));
+    assert_eq!(world.windows.count(), 0);
 }
 
 // Not in the original, which loads the address again in a hidden window.

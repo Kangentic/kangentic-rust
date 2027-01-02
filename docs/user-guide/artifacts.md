@@ -274,8 +274,8 @@ and asks you to sign in at that address in the task's Browser pane, then tries a
 The guide learns from your notes. A note about how the canvas is presented, such as "put the boards top
 to bottom" or "always put the recommended option first", becomes a rule for every later design. The agent
 that draws rewrites it as a general rule, without asking you, and changes an older rule that says
-otherwise. A notification says what changed, also in the task's own window when it is popped out. Click it to
-see the rule in Settings. A pick, a note about the app being designed, and a request for this one design
+otherwise. A notification says what changed. For a rule from a note on a design it also shows in the task's
+own window when that is popped out. Click it to see the rule in Settings. A pick, a note about the app being designed, and a request for this one design
 make no rule, and neither does a note the task's agent passes on for you. "Add this to the design guide"
 always works, in a note or in a Command Terminal.
 

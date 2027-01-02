@@ -21,6 +21,7 @@ use kangentic_agent_mcp_http::tools::browser_tools::{
 };
 use kangentic_agent_mcp_http::{ToolReports, Toolbox};
 use kangentic_browser_cdp::{FileReason, ImageFormat, Screenshot, ScreenshotImage, ShotFiles};
+use kangentic_browser_sessions::drive::agent_input::AGENT_INPUT_BURST_QUIET;
 use kangentic_browser_sessions::drive::engine::browser_engine;
 use kangentic_browser_sessions::drive::pane_driver::USERS_PAGE_NOTE;
 use kangentic_browser_sessions::drive::throttle::Throttles;
@@ -961,7 +962,8 @@ async fn says_beside_any_answer_that_the_page_was_let_go() {
     // A window of its own is sized by a call on its page.
     assert_eq!(note_of(&call("pop_out", json!({})).await), None);
     let guest = as_users_page(&desk);
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    // A press during the agent's burst gives nothing back, and the server answers in real time.
+    tokio::time::sleep(AGENT_INPUT_BURST_QUIET + Duration::from_millis(200)).await;
     desk.passkeys.release_agent_control(&guest);
     let sized = call("pop_out", json!({ "width": 800, "height": 600 })).await;
     assert_eq!(text_of(&sized)["moved"], false);

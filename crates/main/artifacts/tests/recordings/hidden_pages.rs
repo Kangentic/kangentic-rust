@@ -26,7 +26,9 @@ use kangentic_browser_sessions::cookies::{Cookie, CookieDetails, CookieJar, JarR
 use kangentic_browser_sessions::drive::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::drive::drive_failures::FailureSources;
 use kangentic_browser_sessions::drive::drive_queue::GuestDriveQueues;
-use kangentic_browser_sessions::drive::pane_driver::{DriveTier, PaneDriver, PaneDriverParts};
+use kangentic_browser_sessions::drive::pane_driver::{
+    DriveTier, PaneDriver, PaneDriverParts, USERS_PAGE_NOTE,
+};
 use kangentic_browser_sessions::drive::passkeys::{PasskeyGuard, PasskeyGuardParts};
 use kangentic_browser_sessions::host::display_server::DisplayServer;
 use kangentic_browser_sessions::host::machine_state::WakeClock;
@@ -45,7 +47,9 @@ use kangentic_browser_sessions::pane::pop_out::{PopOutOwner, PopOutWindow, PopOu
 use kangentic_browser_sessions::registry::guest_stores::{
     GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides, ViewportSize,
 };
-use kangentic_browser_sessions::registry::guests::{GuestKind, GuestPage, Guests, LoadReply};
+use kangentic_browser_sessions::registry::guests::{
+    GuestKind, GuestOwner, GuestPage, Guests, LoadReply,
+};
 use kangentic_browser_sessions::registry::state_files::{BrowserUrlStore, StateFiles};
 use kangentic_browser_sessions::registry::{PaneRegistry, RegisterSurface};
 use kangentic_shared_domain::browser::design_agent_browser_owner;
@@ -473,6 +477,7 @@ impl Browser {
         let guest = self
             .guests
             .add(GuestKind::Pane, "jar", Arc::new(self.page.clone()));
+        guest.bind_owner(GuestOwner::new("project-1", task_id));
         self.registry.register(RegisterSurface {
             owner_session_id: None,
             task_id: task_id.to_owned(),
@@ -643,6 +648,10 @@ async fn an_agents_own_pane_is_read_at_the_tier_that_leaves_it_to_the_user() {
     assert_eq!(answer.url, ADDRESS);
     let fetched = answer.files.fetch("http://localhost:3000/a.css").await;
     assert!(fetched.unwrap().ok);
+    // The user has this page, so each look lets go of it, and the next one says so.
+    assert_eq!(answer.note, None);
+    let again = agent.read("document.title".to_owned()).await.unwrap();
+    assert_eq!(again.note, Some(USERS_PAGE_NOTE));
     // Opening a page navigates, whatever the caller came with.
     let refused = agent.open().await.unwrap_err();
     assert_eq!(refused.kind, "navigation-disabled");

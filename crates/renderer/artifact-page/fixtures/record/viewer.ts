@@ -293,6 +293,9 @@ const later: Scenario[] = [
     ...opened, call('setTool', 'select'), call('setLive', 0), ...click('board-shield', 300, 200), pressed(1, { id: 1, found: true }), pressed('stranger', { id: 1, found: true }), pressed(0, { id: 'x' }), pressed(0, { id: 9, found: false }), pressed(0, { id: 1, found: true }), advance(1300),
     ...click('board-shield', 310, 210), pressed(0, { id: 2, found: true, field: true }), advance(1000), pressed(0, { id: 2, found: true, field: true }), advance(1300), ...click('board-shield', 320, 220), pressed(0, { id: 3, found: false }), advance(1300),
     ...click('board-shield', 330, 230), advance(1249), advance(1), ...click('board-shield', 340, 240, 2), advance(1250), page,
+    // A field that was found, and then no answer to the press that follows, or one that finds nothing.
+    ...click('board-shield', 300, 200), advance(900), pressed(0, { id: 6, found: true, field: true }), advance(1249), page, advance(1), page,
+    ...click('board-shield', 310, 210), pressed(0, { id: 7, found: true, field: true }), pressed(0, { id: 7, found: false }), page,
   ] },
   { query: QUERY, steps: [
     ...opened, call('setLive', 0), ...click('board-shield', 300, 200), pressed(0, { id: 1, found: false }), ...drag('board-shield', [[300, 200], [380, 280]]), ...click('canvas', 4, 4), call('setLive', 1), call('setTool', 'select'), ...click('board-shield', 300, 600, 1, 1), press('Escape'), pressed(1, { id: 2, found: false }), ...click('board-shield', 300, 600, 1, 1), ...click('board-shield', 300, 600, 2, 1), pointer('dblclick', 'board-shield', 300, 600, { nth: 1 }), pressed(1, { id: 3, found: false }), pressed(1, { id: 4 }),
