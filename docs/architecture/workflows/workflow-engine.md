@@ -40,6 +40,9 @@ crates/main/workflows/src/
   hang_check.rs            # a turn shown working that has written nothing past its agent's limit: interrupt, or tell
   service.rs, service/     # create, save the plan, start, pause, resume, link, route, remove, send back, delete,
                            #   and the screens' read model and edits (screen_read.rs, screen_edit.rs)
+  service/lanes.rs         # a project's columns, and the one board a task or a planned task is on
+  service/board_remap.rs   # a task's route and Asked Waits on the board it moves to, and the refusal of a move
+                           #   that would drop a Wait still ahead of it
   reopen.rs                # a person's move out of Done: the pause around it, its undo, and the resume once it is back
   home.rs                  # the workflow a task is in, read in its home, never creating a gone home's database,
                            #   whether it is paused, and whether a To Do task never started
@@ -57,6 +60,13 @@ crates/main/workflows/src/
   agent_effort.rs          # the effort it started at, for its Stats rows when the status line reports none
   catch_up.rs              # Resume's ask that the turn-end runner judge a live agent's last reply, as a resume does
 ```
+
+A project can have several boards, and a workflow's tasks can be on any of them. Each To Do, Done, next column and
+last column of a task is one of its own board, and so are the columns a route may name (`lanes.rs`). A planned task
+without a board goes to the project's home board, as every plan saved by 0.76.0 or earlier does. Start refuses a plan
+with a task on a board that is gone, and creates nothing. When a task moves to another board, its route and its Asked
+Waits go to the columns of the same names there (`board_remap.rs`). A Wait that is still ahead of the task and has no
+such column refuses the move. When the move fails later, the task gets its old route back.
 
 What the crate asks of the rest of the app is a trait for each part (`app.rs` and the `*_app.rs`
 files). The core connects them in `crates/main/core/src/workflows.rs`.
@@ -233,7 +243,8 @@ files). The core connects them in `crates/main/core/src/workflows.rs`.
     through `board_wait_column_ids` (`wait.rs`), on the board's order since there is no route
     yet, and prints "Only a person moves a card out of it." and "Wait: on." on that column's
     `{{columns}}` line, so a route through it is a stop the planner chose. `{{columns}}` covers the
-    columns of every board the workflow's tasks are on or its agent was granted, not only its own. The default planning
+    columns of every project the workflow's tasks are on or its agent was granted, not only its own. A
+    project with several boards lists each board's columns under its name. The default planning
     prompt has it choose each route from the columns' purposes (the "Its purpose:" on a line)
     before the visit counts. That rule is `WORKFLOW_ROUTE_RULE` (`crates/shared/domain/src/workflows/prompt.rs`),
     which the `skip` field of `kangentic_save_workflow` and `kangentic_add_workflow_task` also

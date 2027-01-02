@@ -22,8 +22,12 @@ pub struct WorkflowTaskView {
     pub task_id: Option<String>,
     pub display_id: Option<Number>,
     pub project_id: String,
-    /// The name of its board, when that is not the workflow's own.
-    pub board: Option<String>,
+    /// The name of its project, when that is not the workflow's own. Each project counts its tasks for itself, so two can
+    /// have a #7.
+    pub other_project: Option<String>,
+    /// The name of its board, when its project has more than one.
+    #[serde(default)]
+    pub board_name: Option<String>,
     pub title: String,
     pub column: String,
     pub place: WorkflowTaskPlace,

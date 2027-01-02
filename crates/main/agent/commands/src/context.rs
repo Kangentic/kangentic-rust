@@ -31,6 +31,8 @@ pub struct CommandContext {
 pub struct Caller {
     /// The task of the agent that calls.
     pub task_id: Option<String>,
+    /// The same task when the call names no project. A write that names no board then means the board this task is on.
+    pub own_board_task_id: Option<String>,
     /// The session that calls.
     pub session_id: Option<String>,
     /// `callerKind: 'agent'`: an agent asks for something that can end another agent's work.

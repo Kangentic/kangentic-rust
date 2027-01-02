@@ -17,6 +17,7 @@ use kangentic_shared_types::{
 use super::board::{
     Board, ResolvedTask, TaskRoute, each_once, refuse_reversed_route, route_column_id, skipped_ids,
 };
+use super::lanes::{PlannedPlace, only_board_of};
 use super::plan::PlannedTaskInput;
 use super::run_settings::run_settings_create_input;
 use crate::error::{Result, WorkflowError};
@@ -110,8 +111,8 @@ impl Workflows {
         }
         Ok(ResolvedTask {
             project_id,
+            columns: only_board_of(columns, &task.swimlane_id),
             task,
-            columns,
         })
     }
 
@@ -132,6 +133,7 @@ impl Workflows {
                 .into_iter();
             if let Some(member) = members.find(|member| member.task.id == selector.task) {
                 let columns = self.board(&member.project_id)?.columns;
+                let columns = only_board_of(columns, &member.task.swimlane_id);
                 return Ok(LinkEnd {
                     on_board: ResolvedTask {
                         project_id: member.project_id,
@@ -175,8 +177,8 @@ impl Workflows {
         {
             return Ok(Some(ResolvedTask {
                 project_id,
+                columns: only_board_of(columns, &task.swimlane_id),
                 task,
-                columns,
             }));
         }
         if project.is_some() {
@@ -188,7 +190,7 @@ impl Workflows {
             }
             if let Some(task) = self.board_task(&candidate.id, js::trim(selector)) {
                 return Ok(Some(ResolvedTask {
-                    columns: self.safe_columns(&candidate.id),
+                    columns: self.columns_of_task(&candidate.id, &task),
                     project_id: candidate.id,
                     task,
                 }));
@@ -558,7 +560,13 @@ impl Workflows {
         let title = title.filter(|title| !title.is_empty());
         let title = title.ok_or_else(|| WorkflowError::request("The task needs a title."))?;
         let project_id = self.resolve_project_id(home_project_id, entry.project.as_deref())?;
-        let Board { database, columns } = self.board(&project_id)?;
+        let database = self.board_database(&project_id)?;
+        let board_id = self.planned_board_id(&project_id, entry.board_id.as_deref(), "")?;
+        let place = PlannedPlace {
+            board_id: board_id.as_deref(),
+            existing_task_id: None,
+        };
+        let columns = self.columns_of_planned(&project_id, place);
         let todo = todo_column(&columns)
             .ok_or_else(|| WorkflowError::request("That board has no To Do column."))?;
         let label = format!("\"{title}\"");

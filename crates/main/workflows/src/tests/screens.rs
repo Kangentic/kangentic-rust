@@ -6,7 +6,11 @@ use serde_json::{Value, json};
 use super::app::{TestApp, Values, replay};
 use crate::{TaskOnBoard, WorkflowError};
 
-fn answer(app: &TestApp, method: &str, values: &Values<'_>) -> Result<Value, WorkflowError> {
+pub(super) fn answer(
+    app: &TestApp,
+    method: &str,
+    values: &Values<'_>,
+) -> Result<Value, WorkflowError> {
     let workflows = &app.workflows;
     let id = || values.text(0);
     let key = || values.text(1);
@@ -62,7 +66,7 @@ fn answer(app: &TestApp, method: &str, values: &Values<'_>) -> Result<Value, Wor
 
 #[test]
 fn a_workflow_shows_its_tasks_their_steps_and_links() {
-    replay("screen-details", answer);
+    replay("newer/screen-details", answer);
 }
 
 #[test]
@@ -77,10 +81,10 @@ fn a_person_adds_changes_and_removes_tasks() {
 
 #[test]
 fn a_person_links_tasks_and_takes_cards_in() {
-    replay("screen-links", answer);
+    replay("newer/screen-links", answer);
 }
 
 #[test]
 fn a_person_chooses_the_steps_waits_and_places_of_a_task() {
-    replay("screen-steps", answer);
+    replay("newer/screen-steps", answer);
 }

@@ -13,6 +13,7 @@ use kangentic_shared_types::{
 use kangentic_workflows::{LinkEndSelector, LinkedTasksInput, PlanLinkInput, PlannedTaskInput};
 use serde_json::{Map, Value};
 
+use crate::board_resolver::{BoardAsked, require_board};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::params::Params;
@@ -262,6 +263,41 @@ fn is_on_home_board(context: &CommandContext, project: Option<&str>) -> Result<b
     Ok(checks.project_id(&context.project_id, project)? == context.project_id)
 }
 
+/// `plannedBoardParam`: the board a task goes on, by its id. `None` for a task that is taken in without naming one, because
+/// it is on the board it is on, and for a project that is gone, which the plan's own checks say.
+pub(super) fn planned_board(
+    entry: Params<'_>,
+    context: &CommandContext,
+    task: &PlannedTaskInput,
+    label: &str,
+) -> Result<Option<String>> {
+    let given = |text: &Option<String>| text.as_deref().is_some_and(|text| !text.is_empty());
+    let board = entry_text(entry, "board", label)?;
+    if given(&task.existing_task) && board.is_none_or(|board| trim(board).is_empty()) {
+        return Ok(None);
+    }
+    let project_id = match task.project.as_deref() {
+        Some(project) if !trim(project).is_empty() => {
+            let checks = &context.app.workflow_checks;
+            checks.project_id(&context.project_id, project)?
+        }
+        _ => context.project_id.clone(),
+    };
+    let names_project = given(&task.project);
+    let own_task_id = context.caller.own_board_task_id.as_deref();
+    let asked = BoardAsked {
+        project_id: &project_id,
+        board: entry.value("board"),
+        own_task_id: own_task_id.filter(|_| !names_project),
+        consequence: "Nothing was saved.",
+    };
+    let board = require_board(&asked, context).map_err(|error| match error {
+        CommandError::Declined(refusal) => CommandError::declined(format!("{label}: {refusal}")),
+        other => other,
+    })?;
+    Ok(board.map(|board| board.id))
+}
+
 fn planned_task(
     entry: Params<'_>,
     label: &str,
@@ -289,6 +325,7 @@ fn planned_task(
     {
         return decline(format!("{label}: {refusal}"));
     }
+    let existing_task = named("existingTask")?;
     let labels = labels_of(entry, label)?;
     let text = |name| Some(entry.text(name).unwrap_or_default().to_owned());
     let task = PlannedTaskInput {
@@ -296,14 +333,19 @@ fn planned_task(
         title: text("title"),
         description: named("description")?,
         project,
-        existing_task: named("existingTask")?,
+        existing_task,
+        ..PlannedTaskInput::default()
+    };
+    let board_id = planned_board(entry, context, &task, label)?;
+    let task = PlannedTaskInput {
+        board_id,
         route_start: named("routeStart")?,
         route_last: named("routeLast")?,
         skip: names("skip")?,
         wait: names("wait")?,
         labels: labels.names,
         priority: priority.map(|(_, priority)| priority),
-        ..PlannedTaskInput::default()
+        ..task
     };
     let mut task = run_settings(entry, label, task)?;
     task.plan_approval = plan_approval_of(entry, label)?;

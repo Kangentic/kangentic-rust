@@ -672,7 +672,7 @@ mod tests {
             project_id: "project".to_owned(),
             task_id: task_id.to_owned(),
             display_id: Number::new(f64::from(display_id)),
-            board: None,
+            other_project: None,
             never_started: true,
         }
     }

@@ -57,7 +57,7 @@ impl Workflows {
                 workflow.title
             )));
         }
-        let columns = self.columns_in(&database).list_home()?;
+        let columns = self.columns_beside(&database, &task.swimlane_id)?;
         let column = columns.iter().find(|column| column.id == task.swimlane_id);
         if is_archived(&task) || column.is_some_and(|column| has_role(column, SwimlaneRole::Done)) {
             return Err(WorkflowError::request(

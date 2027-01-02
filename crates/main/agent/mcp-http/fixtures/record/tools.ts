@@ -17,7 +17,7 @@ import { registerUsageTools } from '../../../../../../src/main/agent/mcp-http/us
 import { registerWorkflowTools } from '../../../../../../src/main/agent/mcp-http/workflow-tools';
 import { commandHandlers } from '../../../../../../src/main/agent/commands';
 import { callTool, collect, listTools, open, OWN, type Answer, type World } from './world';
-import { isNewer } from './newer-tools';
+import { isNewer, PLANNING_TOOLS } from './newer-tools';
 
 interface Caller { taskId: string | null; sessionId: string | null }
 type Register = (server: never, resolver: RequestResolver, caller: Caller) => void;
@@ -101,7 +101,7 @@ const every = (answer: Answer): World => ({ answers: Object.fromEntries(Object.k
 /** These commands always answer with data. */
 const USUAL: World = { answers: { list_board_profiles: { data: [{ name: 'Night', columns: {} }] }, get_session_files: { data: { 'events.jsonl': { path: '/e', exists: true } } }, get_session_events: { data: [] }, get_activity_intervals: { data: { intervals: [], total: 1.5 } } } };
 const REMOTE: World = { projects: [{ id: OWN, name: 'Remote', path: 'C:\\shell\\r', remote: { hostId: 'h1', path: '/srv/r' } }] };
-type Input = [string, string, Record<string, unknown>, World, Caller];
+export type Input = [string, string, Record<string, unknown>, World, Caller];
 const CALLS: Input[] = Object.keys(SETS).flatMap((set) => toolsOf(set).filter((name) => !READERS.includes(name)).flatMap((name): Input[] => {
   const least = argumentsOf(set, name, 'least');
   return [
@@ -123,6 +123,9 @@ const MORE: Input[] = [
   ['profile', 'kangentic_update_board_profile', { profile: 'p', name: 'n' }, every({ success: false }), NOBODY], ['profile', 'kangentic_update_board_profile', { profile: 'p', columns: {} }, USUAL, NOBODY],
   ['profile', 'kangentic_update_board_profile', { profile: 'p', name: 'n', project: 'nope' }, {}, NOBODY],
 ];
+
+/** The calls of the tools that plan, which hand over a board since 0.74.0. */
+export const PLANNING_CALLS = [...CALLS, ...MORE].filter(([, name]) => PLANNING_TOOLS.includes(name));
 
 interface Pane { found?: boolean; raw?: string; fails?: string }
 async function shellOutput(caller: McpCaller, pane: Pane, args: Record<string, unknown>): Promise<unknown> {
@@ -149,7 +152,7 @@ const ESC = '\u001b';
 export default {
   // Without the ones that changed since 0.74.0. `newer/record.ts` has them.
   'tool-lists': { call: async (set: string) => (await listTools((server) => LISTED[set](server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => !isNewer(name)), inputs: Object.keys(LISTED).map((set) => [set]) },
-  'tool-calls': { call: called, inputs: [...CALLS, ...MORE] },
+  'tool-calls': { call: called, inputs: [...CALLS, ...MORE].filter(([, name]) => !PLANNING_TOOLS.includes(name)) },
   'shell-owners': {
     call: (caller: McpCaller) => shellOwnerOfCaller(caller),
     inputs: [[{}], [{ taskId: 't' }], [{ commandTerminalSlot: 's' }], [{ taskId: 't', commandTerminalSlot: 's' }], [{ designAgentFor: 't' }]],

@@ -16,15 +16,15 @@ use kangentic_shared_types::{
 use kangentic_workflows::{
     AddedTaskInput, NeverStartedDeletion, PlanInput, PlannedTaskInput, ProjectAccessWhen,
     ReleasedWorkflowTask, TaskRouteInput, WorkflowError, WorkflowRemoval, WorkflowTaskView,
-    WorkflowView, board_task_label, describe_plan_approval_for_reply, describe_routes_for_reply,
-    describe_state, describe_waits_for_reply, format_workflow, list_of, workflow_title_key,
+    WorkflowView, describe_plan_approval_for_reply, describe_routes_for_reply, describe_state,
+    describe_waits_for_reply, format_workflow, list_of, project_task_label, workflow_title_key,
 };
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use self::input::{
-    clearable, link_input, links_of, names_given, needed, plan_approval_of, planned_tasks,
-    revision_of, run_settings, selector, text, waits_for,
+    clearable, link_input, links_of, names_given, needed, plan_approval_of, planned_board,
+    planned_tasks, revision_of, run_settings, selector, text, waits_for,
 };
 use crate::commands::COMMANDS;
 use crate::context::CommandContext;
@@ -333,8 +333,8 @@ async fn start_workflow(params: Params<'_>, context: &CommandContext) -> Result<
             .tasks
             .iter()
             .find(|task| task.task_id.as_ref() == Some(&finished.task_id));
-        board_task_label(
-            task.and_then(|task| task.board.as_deref()),
+        project_task_label(
+            task.and_then(|task| task.other_project.as_deref()),
             finished.display_id,
         )
     });
@@ -505,11 +505,15 @@ async fn add_workflow_task(
         title: Some(title.to_owned()),
         description: named("description")?,
         project: named("taskProject")?,
+        ..PlannedTaskInput::default()
+    };
+    let planned = PlannedTaskInput {
+        board_id: planned_board(params, context, &planned, &label)?,
         route_start: named("routeStart")?,
         route_last: named("routeLast")?,
         skip: names_given(params, "skip")?.unwrap_or_default(),
         wait: names_given(params, "wait")?.unwrap_or_default(),
-        ..PlannedTaskInput::default()
+        ..planned
     };
     let waits_for = waits_for(params)?;
     let mut task = run_settings(params, &label, planned)?;
@@ -755,7 +759,7 @@ fn request_project_access(params: Params<'_>, context: &CommandContext) -> Resul
 }
 
 fn released_label(task: &ReleasedWorkflowTask) -> String {
-    board_task_label(task.board.as_deref(), task.display_id)
+    project_task_label(task.other_project.as_deref(), task.display_id)
 }
 
 fn released_ref(task: &ReleasedWorkflowTask) -> Value {
@@ -763,7 +767,7 @@ fn released_ref(task: &ReleasedWorkflowTask) -> Value {
         "taskId": task.task_id,
         "displayId": task.display_id,
         "projectId": task.project_id,
-        "board": task.board,
+        "otherProject": task.other_project,
     })
 }
 

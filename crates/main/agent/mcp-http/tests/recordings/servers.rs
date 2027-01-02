@@ -109,14 +109,29 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
         };
         assert_eq!(names(&listed), names(expected));
         // As text, because two objects are equal whatever the order of their keys.
-        for (tool, expected) in listed.iter().zip(expected) {
+        for (tool, this) in listed.iter().zip(expected) {
+            let expected = this;
             if tool["name"] == "kangentic_design_guide" {
                 // Its words came after 0.74.0, and `newer/` has them for each caller.
                 assert!(guide_tools.contains(&tool.to_string()), "{tool}");
                 continue;
             }
             let mut newer = newer.iter().filter(|tool| tool["name"] == expected["name"]);
-            let expected = newer.next().unwrap_or(expected);
+            let mut expected = newer.next().unwrap_or(expected).clone();
+            // The agent that plans a workflow names neither it nor a project, and only that is its own.
+            let own = &this["inputSchema"]["properties"]["workflow"];
+            if case["input"][0] == "workflow" && !own.is_null() {
+                expected["inputSchema"]["properties"]["workflow"] = own.clone();
+                let schema = expected["inputSchema"].as_object_mut().unwrap();
+                match this["inputSchema"].get("required") {
+                    Some(required) => schema["required"] = required.clone(),
+                    None => drop(schema.shift_remove("required")),
+                }
+                if this["inputSchema"]["properties"]["project"].is_null() {
+                    let properties = schema["properties"].as_object_mut().unwrap();
+                    properties.shift_remove("project");
+                }
+            }
             assert_eq!(tool.to_string(), expected.to_string());
         }
         counts.push(listed.len());

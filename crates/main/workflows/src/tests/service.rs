@@ -98,7 +98,7 @@ fn dependents_json(dependents: &[RemovalDependent]) -> Value {
 fn released_json(released: &ReleasedWorkflowTask) -> Value {
     json!({
         "projectId": released.project_id, "taskId": released.task_id, "displayId": released.display_id,
-        "board": released.board, "neverStarted": released.never_started,
+        "otherProject": released.other_project, "neverStarted": released.never_started,
     })
 }
 
@@ -113,7 +113,7 @@ struct RecordedPause {
     reopened_tasks: Vec<WorkflowReopenedTask>,
 }
 
-fn plans(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+pub(super) fn plans(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     let workflows = &app.workflows;
     let settings =
         |input: Value| workflows.parse_run_settings(&serde_json::from_value(input).unwrap());
@@ -192,7 +192,7 @@ fn plans(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     })
 }
 
-fn starts(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+pub(super) fn starts(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     let workflow_id = values.text(0);
     if method == "resets" {
         return Ok(json!(app.workflows.check_start("a", &workflow_id)?.resets));
@@ -237,7 +237,7 @@ fn pauses(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     }))
 }
 
-fn members(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+pub(super) fn members(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     let workflows = &app.workflows;
     let workflow_id = values.text(0);
     let ids = || (values.text(1), values.text(2));
@@ -424,7 +424,7 @@ fn a_task_leaves_its_workflow_or_goes_back() {
 
 #[test]
 fn a_deleted_workflow_leaves_its_tasks_on_their_boards() {
-    replay("service-deletes", members);
+    replay("newer/service-deletes", members);
 }
 
 #[test]

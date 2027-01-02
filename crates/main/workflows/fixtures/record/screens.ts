@@ -7,7 +7,7 @@ import {
 } from './app';
 import { CHAIN, PINNED, PROFILES, card, draftTask, inB, inWorkflow, members, outside, ready, running, taking, waits, workflowOf } from './service';
 
-const methods: Methods = {
+export const methods: Methods = {
   detail: (app: App, id: string) => view.readWorkflowDetail(app.context, 'a', id),
   summaries: (app: App, home: string) => view.listWorkflowSummaries(app.context, home),
   all: (app: App) => view.listAllWorkflowSummaries(app.context),

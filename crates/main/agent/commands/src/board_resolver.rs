@@ -17,7 +17,7 @@ use kangentic_workflows::WorkflowError;
 use serde_json::Value;
 
 use crate::context::CommandContext;
-use crate::error::{Result, decline};
+use crate::error::{CommandError, Result, decline};
 use crate::params::Params;
 
 /// The boards a read covers: the one named, or every board of the project.
@@ -123,6 +123,79 @@ fn boards_named(requested: Option<&Value>, context: &CommandContext) -> Result<B
     })
 }
 
+/// What a command that writes to one board knows of its call.
+pub(crate) struct BoardAsked<'a> {
+    /// The project it writes to. Another one than the caller's own for a task planned there.
+    pub(crate) project_id: &'a str,
+    /// The argument `board`.
+    pub(crate) board: Option<&'a Value>,
+    /// The caller's task when the call names no project. It stands for the board it is on.
+    pub(crate) own_task_id: Option<&'a str>,
+    /// A sentence that says what did not happen, for a refusal.
+    pub(crate) consequence: &'a str,
+}
+
+/// The one board a write goes to. `None` when the project has no database.
+///
+/// Several boards and none named is a refusal, never a guess: nothing tells which one the user has in mind, and the
+/// board on the screen may be another. A phone shows the home board, so there it means that one.
+pub(crate) fn require_board(
+    asked: &BoardAsked<'_>,
+    context: &CommandContext,
+) -> Result<Option<ProjectBoard>> {
+    let consequence = asked.consequence;
+    let (mut boards, own_board) = {
+        let Some(database) = context.app.databases.existing(asked.project_id)? else {
+            return Ok(None);
+        };
+        let boards = BoardRepository::new(&database, &*context.app.stamps).list()?;
+        let own_task = match asked.own_task_id {
+            Some(task_id) if boards.len() > 1 => context.tasks(&database).get_by_id(task_id)?,
+            _ => None,
+        };
+        let own_board = match own_task {
+            Some(task) => {
+                let columns = context.swimlanes(&database).list_all()?;
+                let mut columns = columns.into_iter();
+                let column = columns.find(|column| column.id == task.swimlane_id);
+                column.map(|column| column.board_id)
+            }
+            None => None,
+        };
+        (boards, own_board)
+    };
+    let named = named_board(&boards, asked.board, context).map_err(|error| match error {
+        CommandError::Declined(refusal) => {
+            CommandError::declined(format!("{refusal} {consequence}"))
+        }
+        other => other,
+    })?;
+    if named.is_some() {
+        return Ok(named);
+    }
+    if boards.len() == 1 || context.caller.is_phone {
+        return Ok(Some(boards.swap_remove(0)));
+    }
+    let own = boards
+        .iter()
+        .find(|board| Some(&board.id) == own_board.as_ref());
+    if let Some(own) = own {
+        return Ok(Some(own.clone()));
+    }
+    decline(format!(
+        "This project has several boards: {}. Pass `board` with the one the user means, or ask them which. {consequence}",
+        quoted_names(&boards)
+    ))
+}
+
+fn quoted_names(boards: &[ProjectBoard]) -> String {
+    let names: Vec<String> = boards
+        .iter()
+        .map(|board| format!("\"{}\"", board_name_of(board)))
+        .collect();
+    names.join(", ")
+}
+
 /// The board the caller asked for, or `None` when it named none.
 fn named_board(
     boards: &[ProjectBoard],
@@ -155,13 +228,9 @@ fn named_board(
             "No board named \"{name}\". This project has one board, so leave `board` out."
         ));
     }
-    let names: Vec<String> = boards
-        .iter()
-        .map(|board| format!("\"{}\"", board_name_of(board)))
-        .collect();
     decline(format!(
         "No board named \"{name}\". This project's boards: {}.",
-        names.join(", ")
+        quoted_names(boards)
     ))
 }
 

@@ -167,7 +167,7 @@ export const placed = (key: string, displayId: number | null, place: WorkflowTas
   viewTask(key, displayId, place, { title, projectId: HOME, steps: place === 'working' ? underway : ahead, planApproval: approval(), ...more })
 );
 export const around = {
-  homeProjectId: HOME, projectNames: { [HOME]: 'sample', mobile: 'mobile' },
+  homeProjectId: HOME, homeBoardId: HOME, projectNames: { [HOME]: 'sample', mobile: 'mobile' },
   boardEnds: { [HOME]: ends, mobile: { todo: null, done: { swimlaneId: 'm-done', name: 'Shipped', color: '#f59e0b', icon: 'flag' } } },
 };
 export const onBoard = task({ workflow_id: 'w', workflow_project_id: HOME });

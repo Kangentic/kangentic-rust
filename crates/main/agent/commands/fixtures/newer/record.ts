@@ -10,13 +10,14 @@ import { pictures } from '../record/artifacts';
 import { designGuide } from '../record/design-guide';
 import { summary } from '../record/sessions';
 import { FIGMA, LOOSE, taskFile, work } from '../record/tasks';
+import { planning, workflows } from '../record/workflows';
 import { automation, B_EXECUTING, B_TO_DO, CODE_REVIEW, contextOf, DONE, EXECUTING, issueLink, PLANNING, row, scenarios, session, task, TO_DO, type Extend, type Step, type Values, type World } from '../record/world';
 
 // A project has a board of its own since then. It gets an id that is not one of the counted ones, so the columns keep theirs.
 const run = Database.prototype.exec;
 Database.prototype.exec = function exec(sql) {
   const done = run.call(this, sql);
-  if (sql.includes('idx_boards_home')) run.call(this, "INSERT OR IGNORE INTO boards (id, position, is_home, created_at) VALUES ('home', 0, 1, 't')");
+  if (sql.includes('idx_boards_home')) run.call(this, "INSERT OR IGNORE INTO boards (id, position, is_home, created_at) VALUES ('home-board', 0, 1, 't')");
   return done;
 };
 
@@ -127,6 +128,8 @@ const ONE_BOARD: World = { rows: { b: INVOICES, a: [LOOSE, task('h1', 1, { title
 export default {
   ...designGuide,
   ...pictures,
+  ...workflows,
+  'workflows-on-boards': scenarios(planning, otherProjects),
   'tasks-to-project': scenarios([[RELOCATED, relocateSteps], [{ rows: { a: [task('t1', 1, { pr_url: PR })], b: [`UPDATE swimlanes SET name = 'Later' WHERE id = '${B_EXECUTING}'`] } }, [relocate({ taskId: 't1', column: 'later' })]],
     // The other project takes no task.
     [{ rows: { a: [task('t1', 1, { swimlane_id: EXECUTING }), session('s1', 't1')], b: ["CREATE TRIGGER takes_none BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END"] } }, [agreed({ taskId: 't1' })]],

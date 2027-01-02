@@ -1101,6 +1101,15 @@ impl TestApp {
         task.unwrap_or_else(|| panic!("no task {task_id}"))
     }
 
+    pub(super) fn with_tasks<T>(
+        &self,
+        project_id: &str,
+        work: impl FnOnce(&kangentic_db_repositories::TaskRepository<'_>) -> T,
+    ) -> T {
+        let database = self.fake.open(project_id);
+        work(&self.workflows.tasks_in(&database))
+    }
+
     pub(super) fn columns(&self, project_id: &str) -> Vec<Swimlane> {
         let database = self.fake.open(project_id);
         self.workflows.columns_in(&database).list_home().unwrap()

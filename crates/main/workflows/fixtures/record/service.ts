@@ -17,7 +17,7 @@ const taskOf = ({ id, title, display_id, swimlane_id, workflow_id }: Task) => ({
 
 type Plan = service.PlanInput;
 type Selected = { task: string; project?: string | null };
-const methods: Methods = {
+export const methods: Methods = {
   create: (_app: App, home: string, input: Parameters<typeof service.createWorkflow>[1]) => workflowOf(service.createWorkflow(home, input)),
   save: (app: App, id: string, input: Plan) => workflowOf(service.savePlan(app.context, 'a', id, input)),
   createPlan: (app: App, { brief, ...input }: Plan & { brief?: string }) => workflowOf(service.createWorkflowWithPlan(app.context, 'a', { brief }, input)),

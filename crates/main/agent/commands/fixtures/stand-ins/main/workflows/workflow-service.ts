@@ -11,8 +11,8 @@ interface Planned extends Values { skip?: string[] | null; wait?: string[] | nul
 const calls = new Proxy({} as typeof globalThis.recordedCalls, { get: (_target, name) => (globalThis.recordedCalls as unknown as Values)[name as string] });
 
 /** What a call leaves out is `null`, and a list it leaves out is empty: the original takes them for the same. */
-const planned = ({ key, title, description, project, existingTask, routeStart, routeLast, skip, wait, labels, priority, baseBranch, useWorktree, runMode, profile, agentOverride, modelOverride, effortOverride, permissionMode, planApproval }: Planned) => ({
-  key, title, description, project, existingTask: existingTask ?? null, routeStart, routeLast, skip: skip ?? [], wait: wait ?? [], labels: labels ?? [], priority: priority ?? null, baseBranch, useWorktree, runMode, profile, agentOverride, modelOverride, effortOverride, permissionMode, planApproval,
+const planned = ({ key, title, description, project, existingTask, routeStart, routeLast, skip, wait, labels, priority, baseBranch, useWorktree, runMode, profile, agentOverride, modelOverride, effortOverride, permissionMode, planApproval, boardId }: Planned) => ({
+  key, title, description, project, existingTask: existingTask ?? null, routeStart, routeLast, skip: skip ?? [], wait: wait ?? [], labels: labels ?? [], priority: priority ?? null, baseBranch, useWorktree, runMode, profile, agentOverride, modelOverride, effortOverride, permissionMode, planApproval, boardId,
 });
 const plan = ({ title, tasks, links, revision }: { title: string | null; tasks: Planned[]; links: unknown[]; revision: number | null }) => ({ title, tasks: tasks.map(planned), links, revision });
 const end = (selector: End) => (typeof selector === 'string' ? [selector, null] : [selector.task, selector.project ?? null]);
@@ -31,7 +31,8 @@ export const readWorkflow = (_context: unknown, home: string, workflowId: string
   calls.flow('read');
   return { workflow: calls.workflowNow(workflowId), homeProjectId: home, tasks: globalThis.recordedWorld.flow?.tasks?.[workflowId] ?? [], hiddenBoards: [] };
 };
-export const resolveProjectId = (_context: unknown, home: string, selector: string) => calls.flow('project', home, selector) ?? 'a';
+/** A name that is blank is the project itself, and nobody is asked. */
+export const resolveProjectId = (_context: unknown, home: string, selector: string | null) => (selector?.trim() ? calls.flow('project', home, selector) ?? 'a' : home);
 export const checkPlannedModels = async (_context: unknown, home: string, tasks: Planned[]) => { calls.flow('check-models', home, tasks.map(planned)); };
 export const checkPlannedModel = async (_context: unknown, home: string, task: Planned, label: string) => { calls.flow('check-model', home, planned(task), label); };
 export const savePlan = (_context: unknown, home: string, workflowId: string, input: never) => calls.workflowNow(workflowId, calls.flow('save', home, workflowId, plan(input)));

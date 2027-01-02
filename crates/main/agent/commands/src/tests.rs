@@ -100,22 +100,27 @@ fn the_files_of_a_session_are_named_and_read() {
 
 #[test]
 fn workflows_are_listed_and_shown() {
-    world::replay("workflows-read");
+    world::replay("newer/workflows-read");
 }
 
 #[test]
 fn the_plan_of_a_workflow_is_saved() {
-    world::replay("workflows-save");
+    world::replay("newer/workflows-save");
+}
+
+#[test]
+fn a_planned_task_names_its_board_in_a_project_with_several() {
+    world::replay("newer/workflows-on-boards");
 }
 
 #[test]
 fn workflows_are_started_paused_and_deleted() {
-    world::replay("workflows-run");
+    world::replay("newer/workflows-run");
 }
 
 #[test]
 fn the_tasks_of_a_workflow_are_changed() {
-    world::replay("workflows-tasks");
+    world::replay("newer/workflows-tasks");
 }
 
 #[test]

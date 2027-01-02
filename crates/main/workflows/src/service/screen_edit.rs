@@ -2,6 +2,7 @@
 //!
 //! A task has a key. Before Start that is its key in the plan, and after it the id of its card.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use kangentic_agent_launch::plan_approval::{
@@ -21,6 +22,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::board::{TaskRoute, each_once};
+use super::lanes::{BoardNames, PlannedPlace, board_id_of, only_board_of};
 use super::members::{AddedTaskInput, LinkEndSelector, LinkedTasksInput};
 use super::plan::{MAX_WORKFLOW_TASKS, PlannedTaskInput};
 use super::read::planned_run_settings;
@@ -49,9 +51,12 @@ pub struct ViewTaskInput {
     /// 0 for what is no number.
     #[serde(deserialize_with = "number")]
     pub priority: Option<Number>,
-    /// An inner `None` for the workflow's own board.
+    /// An inner `None` for the workflow's own project.
     #[serde(deserialize_with = "sent")]
     pub project_id: Option<Option<String>>,
+    /// An inner `None` for the home board of the project.
+    #[serde(deserialize_with = "sent")]
+    pub board_id: Option<Option<String>>,
     /// The run settings as they came. [`Workflows::parse_run_settings`] checks them.
     #[serde(flatten)]
     pub run_settings: Map<String, Value>,
@@ -318,6 +323,7 @@ impl Workflows {
                     labels,
                     priority: Some(priority),
                     project: Some(project_id),
+                    board_id: input.board_id.flatten(),
                     ..PlannedTaskInput::default()
                 },
                 waits_for: Vec::new(),
@@ -327,6 +333,8 @@ impl Workflows {
                 .add_workflow_task(home_project_id, workflow_id, added)?
                 .id);
         }
+        let board_id = input.board_id.flatten();
+        let board_id = self.planned_board_id(&project_id, board_id.as_deref(), "")?;
         let mut key = String::new();
         self.edit_draft(home_project_id, workflow_id, |draft| {
             refuse_full_plan(draft)?;
@@ -334,6 +342,7 @@ impl Workflows {
             draft.tasks.push(WorkflowDraftTask {
                 description,
                 project_id: Some(project_id).filter(|project_id| project_id != home_project_id),
+                board_id,
                 labels,
                 priority,
                 ..planned_task(key.clone(), title, run_settings)
@@ -343,7 +352,8 @@ impl Workflows {
         Ok(key)
     }
 
-    /// `updatePlannedTask`
+    /// `updatePlannedTask`. Another project or board gives the task a route through every column there. Another project
+    /// also takes its base branch and profile, which name the old one's, unless the same change sets them.
     ///
     /// # Errors
     /// See [`add_view_task`](Self::add_view_task).
@@ -354,7 +364,7 @@ impl Workflows {
         key: &str,
         input: ViewTaskInput,
     ) -> Result<()> {
-        let next_project_id = match &input.project_id {
+        let requested_project_id = match &input.project_id {
             Some(selector) => Some(self.resolve_project_id(home_project_id, selector.as_deref())?),
             None => None,
         };
@@ -379,22 +389,43 @@ impl Workflows {
             }
             let takes_in = given(planned.existing_task_id.as_ref()).is_some();
             let mut current = planned_run_settings(planned);
-            if let Some(next_project_id) = next_project_id {
-                let stored = Some(next_project_id).filter(|project_id| project_id != home_project_id);
-                if stored != planned.project_id {
+            if requested_project_id.is_some() || input.board_id.is_some() {
+                let current_project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
+                let next_project_id = requested_project_id
+                    .unwrap_or_else(|| current_project_id.to_owned());
+                let before = self.columns_of_planned(current_project_id, (&*planned).into());
+                let before = board_id_of(&before);
+                let stored = Some(next_project_id.clone())
+                    .filter(|project_id| project_id != home_project_id);
+                let project_changes = stored != planned.project_id;
+                // Without columns its board was deleted. It goes to the home board then, as the form showed it.
+                let keeps_board = input.board_id.is_none() && !project_changes && before.is_some();
+                let board_id = if keeps_board {
+                    planned.board_id.clone()
+                } else {
+                    let requested = input.board_id.flatten();
+                    self.planned_board_id(&next_project_id, requested.as_deref(), "")?
+                };
+                let place = PlannedPlace {
+                    board_id: board_id.as_deref(),
+                    existing_task_id: None,
+                };
+                let after = self.columns_of_planned(&next_project_id, place);
+                if project_changes || board_id_of(&after) != before {
                     if takes_in {
                         return refused("A task already on a board stays on its board.");
                     }
                     planned.project_id = stored;
-                    // A board belongs to one project, and a plan that names one of another is refused at its start.
-                    planned.board_id = None;
+                    planned.board_id = board_id;
                     planned.route_start_swimlane_id = None;
                     planned.route_last_swimlane_id = None;
                     planned.skipped_swimlane_ids.clear();
                     planned.wait_swimlane_ids.clear();
                     planned.plan_approval = None;
-                    current.base_branch = None;
-                    current.profile_id = None;
+                    if project_changes {
+                        current.base_branch = None;
+                        current.profile_id = None;
+                    }
                 }
             }
             let profile_id = requested.profile_id.clone().flatten();
@@ -520,6 +551,7 @@ impl Workflows {
                 && self.join_refusal(task, &columns, &project_id).is_none()
         });
         tasks.sort_by(|first, second| second.display_id.get().total_cmp(&first.display_id.get()));
+        let board_names = BoardNames::new(self);
         let candidates = tasks.into_iter().map(|task| {
             let column = columns.iter().find(|column| column.id == task.swimlane_id);
             let is_waiting = column.is_some_and(|column| has_role(column, SwimlaneRole::Todo));
@@ -538,6 +570,8 @@ impl Workflows {
                     color: column.map(|column| column.color.clone()),
                     icon: column.and_then(|column| column.icon.clone()),
                 },
+                board_name: board_names
+                    .name(&project_id, column.map(|column| column.board_id.as_str())),
             }
         });
         Ok(candidates.collect())
@@ -567,6 +601,7 @@ impl Workflows {
         if let Some(refusal) = self.join_refusal(&card, &columns, &project_id) {
             return refused(refusal);
         }
+        let columns = only_board_of(columns, &card.swimlane_id);
         if workflow.state != WorkflowState::Draft {
             let blocked =
                 selector(self.require_created(home_project_id, workflow_id, blocked_key)?);
@@ -637,11 +672,16 @@ impl Workflows {
         if workflow.state == WorkflowState::Draft {
             return self.edit_draft(home_project_id, workflow_id, |draft| {
                 let planned = require_planned(draft, key)?;
-                let columns =
-                    self.safe_columns(planned.project_id.as_deref().unwrap_or(home_project_id));
+                let project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
+                let columns = self.columns_of_planned(project_id, (&*planned).into());
+                let (on_its_board, lost_waits) =
+                    self.planned_on_its_board(project_id, planned, &columns);
                 let route = chosen_route(&columns, column_ids)?;
-                planned.wait_swimlane_ids =
-                    waits_on_route(&columns, route.as_route(), &planned.wait_swimlane_ids);
+                let kept = &on_its_board.wait_swimlane_ids;
+                let mut waits = waits_on_route(&columns, route.as_route(), kept);
+                // One that the card's new board has no column for is kept, so that the start still names it.
+                waits.extend(lost_waits.into_iter().map(|column| column.id));
+                planned.wait_swimlane_ids = waits;
                 planned.route_start_swimlane_id = route.start;
                 planned.route_last_swimlane_id = route.last;
                 planned.skipped_swimlane_ids = route.skipped;
@@ -650,7 +690,7 @@ impl Workflows {
         }
         let WorkflowTask { project_id, task } =
             self.require_created(home_project_id, workflow_id, key)?;
-        let route = chosen_route(&self.safe_columns(&project_id), column_ids)?;
+        let route = chosen_route(&self.columns_of_task(&project_id, &task), column_ids)?;
         let on_board = TaskOnBoard {
             project_id: &project_id,
             task_id: &task.id,
@@ -697,8 +737,13 @@ impl Workflows {
         planned: &mut WorkflowDraftTask,
         waits: Vec<String>,
     ) -> Result<()> {
-        let project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
-        let columns = self.safe_columns(project_id);
+        let project_id = planned.project_id.clone();
+        let project_id = project_id.as_deref().unwrap_or(home_project_id);
+        let columns = self.columns_of_planned(project_id, (&*planned).into());
+        let (on_its_board, _) = self.planned_on_its_board(project_id, planned, &columns);
+        if let Cow::Owned(on_its_board) = on_its_board {
+            *planned = on_its_board;
+        }
         let label = format!("\"{}\"", planned.title);
         let refusing = Refusing {
             label: &label,
@@ -741,8 +786,8 @@ impl Workflows {
         if workflow.state == WorkflowState::Draft {
             return self.edit_draft(home_project_id, workflow_id, |draft| {
                 let planned = require_planned(draft, key)?;
-                let columns =
-                    self.safe_columns(planned.project_id.as_deref().unwrap_or(home_project_id));
+                let project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
+                let columns = self.columns_of_planned(project_id, (&*planned).into());
                 let source = (&*planned).into();
                 let requested = plan_approval.map(Into::into);
                 planned.plan_approval =

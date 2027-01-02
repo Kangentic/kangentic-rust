@@ -6,7 +6,11 @@ use serde_json::{Value, json};
 use super::app::{TestApp, Values, replay};
 use crate::WorkflowError;
 
-fn answer(app: &TestApp, method: &str, values: &Values<'_>) -> Result<Value, WorkflowError> {
+pub(super) fn answer(
+    app: &TestApp,
+    method: &str,
+    values: &Values<'_>,
+) -> Result<Value, WorkflowError> {
     let workflows = &app.workflows;
     let engine = || workflows.engine().expect("an engine");
     match method {

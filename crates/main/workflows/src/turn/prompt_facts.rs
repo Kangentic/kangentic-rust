@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_agent_launch::prompt::{WorkflowBlocker, WorkflowDependent, WorkflowXmlInput};
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_domain::workflows::{done_column, next_on_route, route_columns};
 use kangentic_shared_types::{PermissionMode, Swimlane, Task};
 use rusqlite::Connection;
@@ -13,7 +14,7 @@ use crate::error::Result;
 use crate::service::home::{given, is_archived};
 use crate::workflows::Workflows;
 
-/// The columns of the boards that were read, by project.
+/// The columns of every board of the projects that were read.
 type Boards = RefCell<HashMap<String, Rc<[Swimlane]>>>;
 
 impl Workflows {
@@ -42,12 +43,13 @@ impl Workflows {
         let Some(workflow) = self.workflows_in(&home).get_by_id(workflow_id)? else {
             return Ok(None);
         };
-        let columns: Rc<[Swimlane]> = self
+        let all: Rc<[Swimlane]> = self
             .columns_in(&*self.database(project_id)?)
-            .list_home()?
+            .list_all()?
             .into();
-        let boards = Boards::new(HashMap::from([(project_id.to_owned(), columns.clone())]));
+        let boards = Boards::new(HashMap::from([(project_id.to_owned(), all.clone())]));
         let (waits_for, blocks) = self.linked_tasks(&home, task, &boards)?;
+        let columns = board_of_column(&all, Some(&task.swimlane_id));
 
         let own = columns.iter().find(|column| column.id == task.swimlane_id);
         let as_run = |column: &Swimlane| self.as_task_runs_it(column, task, project_id, &columns);
@@ -139,13 +141,14 @@ impl Workflows {
             let columns: Rc<[Swimlane]> = match known {
                 Some(columns) => columns,
                 None => {
-                    let columns: Rc<[Swimlane]> = self.columns_in(&database).list_home()?.into();
+                    let columns: Rc<[Swimlane]> = self.columns_in(&database).list_all()?.into();
                     boards
                         .borrow_mut()
                         .insert(project_id.to_owned(), columns.clone());
                     columns
                 }
             };
+            // Kept from 0.77.0: a column that is gone is on no board, so this is the Done of the project's first one.
             let column = columns
                 .iter()
                 .find(|column| column.id == task.swimlane_id)

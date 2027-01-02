@@ -3,11 +3,11 @@
 import '../../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../../../../agent/launch/fixtures/record/loading-starts';
 import { ENTERS, moved, paused, RESUME, resumeScenarios, world as pausedWorld } from '../record/resumes';
-import { busy, card, HELD, move, MOVES, moveScenarios, PLACE, RECORDS, running, world } from '../record/task-move';
+import { busy, card, fails, HELD, lane, move, MOVES, moveScenarios, PLACE, RECORDS, running, world } from '../record/task-move';
 import { refusedRepairs } from '../record/relocations';
 import '../../../../agent/launch/fixtures/record/loading-ends';
 import type { Call } from '../../../../automations/fixtures/record/steps';
-import { DONE, EXECUTING, PLANNING, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
+import { CODE_REVIEW, DONE, EXECUTING, PLANNING, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { BUGS, BUGS_DONE, BUGS_EXECUTING, BUGS_TO_DO } from '../../../../db/repositories/fixtures/record/second-board';
 import type { World } from '../../../task-lifecycle/fixtures/record/world';
 
@@ -39,6 +39,24 @@ const MOVED: Array<[World, Call[]]> = [
   [both(busy({}, { card: { ...LINKED, swimlane_id: EXECUTING } })), [move(BUGS_EXECUTING), PLACE, WORK, RECORDS, move(PLANNING), PLACE]],
 ];
 
+/** A route names columns, and a column belongs to one board. */
+const ROUTED = { workflow_id: 'w', route_start_swimlane_id: PLANNING, route_last_swimlane_id: EXECUTING, skipped_swimlane_ids: JSON.stringify([CODE_REVIEW, EXECUTING]), wait_swimlane_ids: JSON.stringify([EXECUTING]) };
+const ROUTE: Call = ['rows', 'p', 'SELECT swimlane_id, route_start_swimlane_id, route_last_swimlane_id, skipped_swimlane_ids, wait_swimlane_ids FROM tasks'];
+const IN_WORKFLOW = { precheck: true, 'workflow-state': 'paused' };
+const NO_CLI = { ...IN_WORKFLOW, start: { fails: 'No CLI' } };
+const ROUTES: Array<[World, Call[]]> = [
+  // To each place of the other board, and back again.
+  ...[BUGS_TO_DO, BUGS_EXECUTING, BUGS_DONE].map((to): [World, Call[]] => [both(world([card(ROUTED)], IN_WORKFLOW)), [move(to), ROUTE, move(EXECUTING), ROUTE]]),
+  // On its own board, out of Done, and without a workflow.
+  [both(world([card(ROUTED)], IN_WORKFLOW)), [move(EXECUTING), ROUTE, move(DONE), ROUTE, move(BUGS_EXECUTING), ROUTE]],
+  [both(world([card({ ...ROUTED, workflow_id: null })])), [move(BUGS_EXECUTING), ROUTE]],
+  // A move that fails puts the route back with the card.
+  [both(world([card(ROUTED)], NO_CLI)), [move(BUGS_EXECUTING), PLACE, ROUTE]],
+  [both(world([card(ROUTED)], { ...IN_WORKFLOW, worktree: fails('fatal: it exists already') })), [move(BUGS_EXECUTING), ROUTE]],
+  [both(world([card(ROUTED)], NO_CLI)), [move(EXECUTING), ROUTE]],
+  [both(world([card({ ...ROUTED, agent: 'claude', model_override: 'big' }), lane("agent_override = 'codex'", BUGS_EXECUTING)], NO_CLI)), [move(BUGS_EXECUTING), PLACE, ROUTE]],
+];
+
 /** A task that was paused, and then came into a column that starts agents. */
 const entered = (from: string, to: string): [World, Call[]] => [
   both(pausedWorld([card({ swimlane_id: to }), paused(), moved(from, undefined, to)], ENTERS)), [RESUME],
@@ -50,4 +68,9 @@ const ENTERED: Array<[World, Call[]]> = [
   entered(PLANNING, BUGS_EXECUTING), entered(BUGS_EXECUTING, EXECUTING),
 ];
 
-export default { ...refusedRepairs, 'moves-between-boards': moveScenarios(MOVED), 'resume-entries-on-boards': resumeScenarios(ENTERED) };
+export default {
+  ...refusedRepairs,
+  'moves-between-boards': moveScenarios(MOVED),
+  'routes-between-boards': moveScenarios(ROUTES),
+  'resume-entries-on-boards': resumeScenarios(ENTERED),
+};

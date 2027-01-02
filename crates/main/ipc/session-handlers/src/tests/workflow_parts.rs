@@ -89,7 +89,7 @@ fn deleting_the_tasks_that_never_started_counts_those_that_are_gone() {
         project_id: "a".to_owned(),
         task_id: task_id.to_owned(),
         display_id: Number::new(7.0),
-        board: None,
+        other_project: None,
         never_started,
     };
     let tasks = vec![released("t-1", true), released("t-2", false)];

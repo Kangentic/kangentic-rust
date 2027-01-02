@@ -31,7 +31,7 @@ interface Options {
   rows?: Record<string, { met: boolean; reason: string | null }>;
 }
 
-const methods: Methods = {
+export const methods: Methods = {
   step: async (app: App, options: Options = {}) => {
     app.controller = new AbortController();
     return resultOf(await steps.runWorkflowStep(app.context, {
@@ -54,14 +54,14 @@ const methods: Methods = {
 };
 
 /** A task of a running workflow whose agent has just ended its turn. */
-const world = (turns: Turns = {}, fields: Record<string, unknown> = {}, changes: World = {}, more: string[] = []): World => ({
+export const world = (turns: Turns = {}, fields: Record<string, unknown> = {}, changes: World = {}, more: string[] = []): World => ({
   sessions: [liveSession('s', 't')],
   activity: { s: 'idle' },
   ...changes,
   turns: { workSerials: { s: 3 }, ...turns },
   rows: { a: [workflow('w'), task('t', { workflow_id: 'w', swimlane_id: EXECUTING, session_id: 's', ...fields }), ...more], ...changes.rows },
 });
-const asks = (judge: JudgeAnswer[], fields: Record<string, unknown> = {}, changes: World = {}, more: string[] = []) => world({ judge }, fields, changes, more);
+export const asks = (judge: JudgeAnswer[], fields: Record<string, unknown> = {}, changes: World = {}, more: string[] = []) => world({ judge }, fields, changes, more);
 const shell = (id: string, command: string | null = null) => ({ id, command, since: 1000 });
 const long = `npm run\n\t  test ${'é🚀 --flag '.repeat(20)}`;
 export const visit = (at: string, column = EXECUTING) => row('task_moves', { id: `visit-${at}`, task_id: 't', from_swimlane_id: TO_DO, to_swimlane_id: column, origin: 'workflow', at });

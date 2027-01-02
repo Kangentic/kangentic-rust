@@ -20,32 +20,43 @@ use kangentic_shared_types::{
     WorkflowViewLink, WorkflowViewTask,
 };
 
+use super::lanes::{BoardNames, PlannedPlace, board_id_of};
 use super::read::StallReader;
 use crate::error::Result;
 use crate::tasks::{LinkEndState, WorkflowTask, WorkflowTasksRead, hidden_boards_of};
 use crate::turn::wait::BoardWaitReader;
 use crate::workflows::Workflows;
 
-/// The boards of one workflow as its view shows them.
+/// The projects and boards of one workflow as its view shows them.
 struct Boards<'a> {
     workflows: &'a Workflows,
+    project_names: IndexMap<String, String>,
+    /// By board, here and below.
     names: IndexMap<String, String>,
     ends: IndexMap<String, WorkflowBoardEnds>,
+    name_of: BoardNames<'a>,
     waits: BoardWaitReader<'a>,
 }
 
 impl Boards<'_> {
-    /// Notes a board the view did not have yet, and reads its columns.
-    fn columns(&mut self, project_id: &str) -> Result<Vec<Swimlane>> {
-        if !self.names.contains_key(project_id) {
+    fn note_project(&mut self, project_id: &str) -> Result<()> {
+        if !self.project_names.contains_key(project_id) {
             let name = self.workflows.shown_project_name(project_id)?;
-            self.names.insert(project_id.to_owned(), name);
+            self.project_names.insert(project_id.to_owned(), name);
         }
-        if !self.ends.contains_key(project_id) {
-            let ends = board_ends(&self.workflows.safe_columns(project_id));
-            self.ends.insert(project_id.to_owned(), ends);
+        Ok(())
+    }
+
+    /// Notes the board that these columns are on. Answers its id, or `None` without columns.
+    fn note_board(&mut self, project_id: &str, columns: &[Swimlane]) -> Option<String> {
+        let board_id = board_id_of(columns)?;
+        if !self.ends.contains_key(board_id) {
+            self.ends.insert(board_id.to_owned(), board_ends(columns));
+            if let Some(name) = self.name_of.name(project_id, Some(board_id)) {
+                self.names.insert(board_id.to_owned(), name);
+            }
         }
-        Ok(self.workflows.safe_columns(project_id))
+        Some(board_id.to_owned())
     }
 
     fn waits(&self, project_id: &str, columns: &[Swimlane], route: Route<'_>) -> HashSet<String> {
@@ -161,13 +172,15 @@ impl Workflows {
         let home = home_project_id.to_owned();
         let mut boards = Boards {
             workflows: self,
-            names: IndexMap::from([(home.clone(), self.shown_project_name(home_project_id)?)]),
-            ends: IndexMap::from([(
-                home.clone(),
-                board_ends(&self.safe_columns(home_project_id)),
-            )]),
+            project_names: IndexMap::new(),
+            names: IndexMap::new(),
+            ends: IndexMap::new(),
+            name_of: BoardNames::new(self),
             waits: self.board_wait_reader(),
         };
+        boards.note_project(home_project_id)?;
+        let home_columns = self.columns_of_planned(home_project_id, PlannedPlace::default());
+        let home_board_id = boards.note_board(home_project_id, &home_columns);
         let (tasks, links, started_waiters) = if workflow.state == WorkflowState::Draft {
             let none = WorkflowDraft {
                 tasks: Vec::new(),
@@ -193,7 +206,9 @@ impl Workflows {
         };
         Ok(WorkflowDetail {
             home_project_id: home,
-            project_names: boards.names,
+            project_names: boards.project_names,
+            board_names: boards.names,
+            home_board_id,
             board_ends: boards.ends,
             workflow,
             tasks,
@@ -206,11 +221,14 @@ impl Workflows {
         &self,
         workflow: &Workflow,
         home_project_id: &str,
-        planned: &WorkflowDraftTask,
+        stored: &WorkflowDraftTask,
         boards: &mut Boards<'_>,
     ) -> Result<WorkflowViewTask> {
-        let project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
-        let columns = boards.columns(project_id)?;
+        let project_id = stored.project_id.as_deref().unwrap_or(home_project_id);
+        boards.note_project(project_id)?;
+        let columns = self.columns_of_planned(project_id, stored.into());
+        let (planned, _) = self.planned_on_its_board(project_id, stored, &columns);
+        let planned = &*planned;
         let legacy = workflow.plan_approval.as_ref();
         let on = self.plan_boards(project_id)?;
         let plan = read_planned_task_plan(on, home_project_id, &planned.into(), legacy, &columns);
@@ -218,6 +236,7 @@ impl Workflows {
         Ok(WorkflowViewTask {
             key: planned.key.clone(),
             project_id: project_id.to_owned(),
+            board_id: boards.note_board(project_id, &columns),
             task: None,
             planned: Some(planned.clone()),
             title: planned.title.clone(),
@@ -260,7 +279,8 @@ impl Workflows {
         let stalls = StallReader::new(self, workflow);
         let mut tasks = Vec::with_capacity(read.tasks.len());
         for WorkflowTask { project_id, task } in &read.tasks {
-            let columns = boards.columns(project_id)?;
+            boards.note_project(project_id)?;
+            let columns = self.columns_of_task(project_id, task);
             let place = task_place(&columns, task);
             let legacy = workflow.plan_approval.as_ref();
             let plan = read_task_plan(
@@ -285,6 +305,7 @@ impl Workflows {
             tasks.push(WorkflowViewTask {
                 key: task.id.clone(),
                 project_id: project_id.clone(),
+                board_id: boards.note_board(project_id, &columns),
                 task: Some(task.clone()),
                 planned: None,
                 title: task.title.clone(),

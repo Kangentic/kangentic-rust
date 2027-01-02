@@ -15,7 +15,8 @@ export function step(name: string, state: WorkflowRouteStep['state'], more: Part
 
 export function viewTask(key: string, displayId: number | null, place: WorkflowTaskPlace, more: Partial<WorkflowViewTask> = {}): WorkflowViewTask {
   return {
-    key, projectId: 'p', task: null, planned: null, title: `Task ${key}`, displayId, place, swimlaneId: null, steps: [],
+    // The first board of a project goes by the project's own id here. 0.74.0 knows no board, and finds the ends by that id.
+    key, projectId: 'p', boardId: more.projectId ?? 'p', task: null, planned: null, title: `Task ${key}`, displayId, place, swimlaneId: null, steps: [],
     canvasX: null, canvasY: null, unnamedBlockerCount: 0, stallReason: null, planApproval: null, ...more,
   } as WorkflowViewTask;
 }
@@ -30,7 +31,7 @@ export function workflow(state: WorkflowState, more: object = {}): WorkflowDetai
 
 export function detail(state: WorkflowState, tasks: WorkflowViewTask[], links: [string, string][], more: Partial<WorkflowDetail> = {}): WorkflowDetail {
   return {
-    workflow: workflow(state), homeProjectId: 'p', tasks, links: links.map(([blockerKey, blockedKey]) => ({ blockerKey, blockedKey })),
+    workflow: workflow(state), homeProjectId: 'p', homeBoardId: 'p', boardNames: {}, tasks, links: links.map(([blockerKey, blockedKey]) => ({ blockerKey, blockedKey })),
     projectNames: { p: 'kangentic', q: 'mobile' },
     boardEnds: {
       p: { todo: { swimlaneId: 'p-todo', name: 'To Do', color: '#64748b', icon: null }, done: { swimlaneId: 'p-done', name: 'Done', color: '#10b981', icon: null } },

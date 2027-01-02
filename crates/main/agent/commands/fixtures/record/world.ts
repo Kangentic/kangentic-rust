@@ -115,7 +115,7 @@ export interface World {
   promoted?: { sql: string } | { error: string };
   /** Statements that run once, while a command waits for something else. */
   during?: string[];
-  caller?: { callerTaskId?: string | null; callerSessionId?: string | null; callerKind?: 'agent'; via?: 'phone'; designRole?: 'drawer' | 'task_agent' | 'outside' | 'unset' };
+  caller?: { callerTaskId?: string | null; callerSessionId?: string | null; callerKind?: 'agent'; via?: 'phone'; ownBoardTaskId?: string | null; designRole?: 'drawer' | 'task_agent' | 'outside' | 'unset' };
   /** What each call about workflows answers, and the tasks and the summary of each workflow by its id. */
   flow?: Values & { tasks?: Record<string, unknown[]>; summary?: Record<string, Values> };
   /** Why a call about workflows fails: a refusal, or a text for any other failure. */

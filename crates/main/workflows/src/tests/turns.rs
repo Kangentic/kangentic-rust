@@ -66,7 +66,7 @@ fn present<'de, D: serde::Deserializer<'de>>(
     Deserialize::deserialize(deserializer).map(Some)
 }
 
-fn step(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
+pub(super) fn step(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     let workflows = &app.workflows;
     match method {
         "applies" => {

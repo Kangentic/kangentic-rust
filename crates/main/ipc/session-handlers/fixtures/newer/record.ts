@@ -6,12 +6,15 @@ import { A, answering, B, C, finished, on, PLACE, restore, restoreAll, type Task
 import { failedLists } from '../record/system';
 import '../../../../agent/launch/fixtures/record/loading-ends';
 import type { Call } from '../../../../automations/fixtures/record/steps';
-import { EXECUTING, PLANNING, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
+import { CODE_REVIEW, EXECUTING, PLANNING, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { BUGS, BUGS_DONE, BUGS_EXECUTING, BUGS_TO_DO } from '../../../../db/repositories/fixtures/record/second-board';
 
 const boards = (...statements: string[]): TaskWorld => ({ ...answering([...BUGS, ...statements], {}), hasBoards: true });
 const there = (taskId: string, values: object = {}) => finished(taskId, { swimlane_id: BUGS_DONE, ...values });
 const withoutTheirDone = `UPDATE swimlanes SET role = NULL WHERE id = '${BUGS_DONE}'`;
+/** In a workflow, whose route names columns of the board it is on. */
+const ROUTED = { workflow_id: 'w', route_start_swimlane_id: PLANNING, route_last_swimlane_id: EXECUTING, skipped_swimlane_ids: JSON.stringify([CODE_REVIEW]), wait_swimlane_ids: JSON.stringify([EXECUTING, PLANNING]) };
+const ROUTES: Call = ['rows', 'SELECT id, swimlane_id, route_start_swimlane_id, route_last_swimlane_id, skipped_swimlane_ids, wait_swimlane_ids FROM tasks ORDER BY id'];
 
 const archive: Array<[TaskWorld, Call[]]> = [
   // The start hears which Done the task left, on its own board and on the other one.
@@ -27,6 +30,10 @@ const archive: Array<[TaskWorld, Call[]]> = [
   [boards(withoutTheirDone, finished(A)), [restore({ targetSwimlaneId: BUGS_EXECUTING })]],
   // Into a To Do.
   [boards(there(A), finished(B)), [restore({ targetSwimlaneId: TO_DO }), restoreAll([B], BUGS_TO_DO), PLACE]],
+  // The route goes to the other board with its task, and stays as it is on its own.
+  [boards(finished(A, ROUTED)), [restore({ targetSwimlaneId: BUGS_EXECUTING }), ROUTES]],
+  [boards(finished(A, ROUTED)), [restore({ targetSwimlaneId: EXECUTING }), ROUTES]],
+  [boards(finished(A, ROUTED), finished(B, ROUTED), finished(C, { ...ROUTED, workflow_id: null })), [restoreAll([A, B, C], BUGS_TO_DO), ROUTES]],
 ];
 
 export default { ...failedLists, 'task-archive-on-boards': on('linux', archive) };

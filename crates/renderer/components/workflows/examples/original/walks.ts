@@ -14,7 +14,7 @@ const ends = {
   done: { swimlaneId: 'lane-done', name: 'Done', color: '#10b981', icon: 'circle-check-big' },
 };
 const around = {
-  homeProjectId: HOME, projectNames: { [HOME]: 'sample', mobile: 'mobile' },
+  homeProjectId: HOME, homeBoardId: HOME, projectNames: { [HOME]: 'sample', mobile: 'mobile' },
   boardEnds: { [HOME]: ends, mobile: { todo: null, done: { swimlaneId: 'm-done', name: 'Shipped', color: '#f59e0b', icon: 'flag' } } },
 };
 const route = [step('Executing', 'done', { icon: 'code' }), step('Code Review', 'current', { color: '#f59e0b' }), step('Merge', 'ahead', { color: null })];

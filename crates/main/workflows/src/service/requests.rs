@@ -1,7 +1,7 @@
-//! What every request about a workflow asks first: `workflow-requests.ts` and `workflow-lanes.ts`.
+//! What every request about a workflow asks first: `workflow-requests.ts`.
 
 use kangentic_shared_domain::workflows::refusals;
-use kangentic_shared_types::{Swimlane, Workflow, WorkflowState};
+use kangentic_shared_types::{Workflow, WorkflowState};
 
 use crate::error::{Result, WorkflowError};
 use crate::workflows::Workflows;
@@ -36,20 +36,6 @@ impl Workflows {
                 "{} List them with kangentic_list_workflows.",
                 refusals::not_found(workflow_id).english()
             ))
-        })
-    }
-
-    /// `safeLanes`: the columns of a board, or none when it cannot be read.
-    pub(crate) fn safe_columns(&self, project_id: &str) -> Vec<Swimlane> {
-        let read = || -> Result<Vec<Swimlane>> {
-            let Some(database) = self.existing_database(project_id)? else {
-                return Ok(Vec::new());
-            };
-            Ok(self.columns_in(&database).list_home()?)
-        };
-        read().unwrap_or_else(|error| {
-            self.report(&error, "lanes_read");
-            Vec::new()
         })
     }
 }

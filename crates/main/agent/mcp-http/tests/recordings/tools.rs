@@ -115,7 +115,9 @@ pub fn newer_tools() -> Vec<Value> {
         recorded["cases"][0]["output"].clone()
     };
     let mut tools = vec![recorded("move-tool")];
-    tools.extend(recorded("read-tools").as_array().unwrap().iter().cloned());
+    for list in ["read-tools", "workflow-tools"] {
+        tools.extend(recorded(list).as_array().unwrap().iter().cloned());
+    }
     tools
 }
 
@@ -136,7 +138,9 @@ async fn a_read_hands_over_its_board() {
 #[tokio::test]
 async fn hands_a_call_to_its_command() {
     let agent = Agent::start().await;
-    for case in cases("tool-calls") {
+    let recorded = cases("tool-calls").into_iter();
+    // The tools that plan hand over a board, and whose board is meant without one.
+    for case in recorded.chain(cases("newer/workflow-calls")) {
         let (set, name): (String, String) = (case.argument(0), case.argument(1));
         let (world, who): (World, Who) = (World::new(case.argument(3)), case.argument(4));
         let log = world.log.clone();

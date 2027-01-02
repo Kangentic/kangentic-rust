@@ -5,6 +5,7 @@ import { BoardRepository } from '../../../../../../src/main/db/repositories/boar
 import { SwimlaneRepository, deleteSwimlaneRowWithReferences } from '../../../../../../src/main/db/repositories/swimlane-repository';
 import { parseDraft } from '../../../../../../src/main/db/repositories/workflow-repository';
 import { automation, automationRow, filter } from '../record/board';
+import workflows from '../record/workflows';
 import { type Call, DONE, EXECUTING, PLANNING, TESTS, TO_DO, id, projectCalls, row, task, withMethods } from '../record/harness';
 
 /** A new project's home board. It is made after the seven columns. */
@@ -41,6 +42,7 @@ const SECOND_BOARD: Call = ['sql',
   laneRow('second-own', 'second', 2, { name: 'Own' }), laneRow('second-done', 'second', 3, { name: 'Done', role: 'done' })];
 
 export default {
+  workflows: workflows.workflows,
   swimlanes: projectCalls(swimlanes, [
     [
       ['listAll'], ['getById', PLANNING], ['getById', 'gone'], ['create', { name: 'New é🚀' }], ['create', { name: 'Full', ...everySetting }],

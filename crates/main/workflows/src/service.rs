@@ -2,9 +2,11 @@
 
 pub(super) mod announce;
 mod board;
+pub(super) mod board_remap;
 pub(super) mod changed;
 pub(super) mod format;
 pub(super) mod home;
+pub(super) mod lanes;
 pub(super) mod lock_check;
 mod members;
 mod pause;

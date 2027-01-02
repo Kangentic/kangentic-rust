@@ -45,10 +45,10 @@ mod tests {
             "run-automation",
             "tasks-update",
             "usage-stats",
-            "workflows-read",
-            "workflows-run",
-            "workflows-save",
-            "workflows-tasks",
+            "newer/workflows-read",
+            "newer/workflows-run",
+            "newer/workflows-save",
+            "newer/workflows-tasks",
         ] {
             world::replay(recording);
         }

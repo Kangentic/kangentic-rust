@@ -1,7 +1,8 @@
-//! A board as the service reads it, and what it says about the route of a task.
+//! The boards of a project as the service reads them, and what they say about the route of a task.
 
 use crate::app::Database;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::project_boards::board_of_column;
 use kangentic_shared_domain::workflows::{
     Route, done_column, refusals, route_candidates, route_columns, task_place, todo_column,
 };
@@ -12,7 +13,7 @@ use crate::service::home::given;
 use crate::turn::step_condition::has_role;
 use crate::workflows::Workflows;
 
-/// `projectRepos`
+/// `projectRepos`: a project's database, and the columns of every board of it.
 pub(crate) struct Board {
     pub(crate) database: Database,
     pub(crate) columns: Vec<Swimlane>,
@@ -44,7 +45,7 @@ impl TaskRoute {
     }
 }
 
-/// A task of a workflow, or one that is about to join.
+/// A task of a workflow, or one that is about to join, with the columns of its own board.
 #[derive(Debug, Clone)]
 pub(crate) struct ResolvedTask {
     pub(crate) project_id: String,
@@ -68,7 +69,7 @@ pub(super) fn is_done(task: &Task, columns: &[Swimlane]) -> bool {
     task_place(columns, task) == WorkflowTaskPlace::Done
 }
 
-/// `startedRouteRefusal`: a task in progress needs its column on its route.
+/// `startedRouteRefusal`: a task in progress needs its column on its route. `columns` are those of every board.
 pub(super) fn started_route_refusal(
     task: &Task,
     columns: &[Swimlane],
@@ -78,7 +79,8 @@ pub(super) fn started_route_refusal(
         .iter()
         .find(|column| column.id == task.swimlane_id)?;
     let is_an_end = has_role(column, SwimlaneRole::Todo) || has_role(column, SwimlaneRole::Done);
-    let on_route = route_columns(columns, route);
+    let own = board_of_column(columns, Some(&column.id));
+    let on_route = route_columns(&own, route);
     if is_an_end || on_route.iter().any(|visited| visited.id == column.id) {
         return None;
     }
@@ -162,14 +164,41 @@ pub(super) fn each_once(ids: &[String]) -> Vec<String> {
 
 impl Workflows {
     pub(crate) fn board(&self, project_id: &str) -> Result<Board> {
-        let database = self
-            .existing_database(project_id)?
-            .ok_or_else(|| WorkflowError::request("That board is no longer in Kangentic."))?;
-        let columns = self.columns_in(&database).list_home()?;
+        let database = self.board_database(project_id)?;
+        let columns = self.columns_in(&database).list_all()?;
         Ok(Board { database, columns })
     }
 
-    /// `joinRefusal`: why a task cannot join a workflow.
+    /// A plan may outlive the project it names, so this never makes its database again.
+    pub(super) fn board_database(&self, project_id: &str) -> Result<Database> {
+        self.existing_database(project_id)?
+            .ok_or_else(|| WorkflowError::request("That board is no longer in Kangentic."))
+    }
+
+    /// `plannedBoardId`: the board a planned task is stored with. `None` in a project with one board, so that its plans
+    /// stay as they were.
+    pub(super) fn planned_board_id(
+        &self,
+        project_id: &str,
+        board_id: Option<&str>,
+        prefix: &str,
+    ) -> Result<Option<String>> {
+        let boards = self.boards_in(&*self.board_database(project_id)?).list()?;
+        let is_known = |id: &str| id.is_empty() || boards.iter().any(|board| board.id == id);
+        if board_id.is_some_and(|board_id| !is_known(board_id)) {
+            return Err(WorkflowError::request(format!(
+                "{prefix}That board is no longer in the project."
+            )));
+        }
+        if boards.len() == 1 {
+            return Ok(None);
+        }
+        let home = boards.into_iter().find(|board| board.is_home);
+        Ok(board_id.map(str::to_owned).or_else(|| Some(home?.id)))
+    }
+
+    /// `joinRefusal`: why a task cannot join a workflow. `columns` are those of every board of its project, or of its
+    /// own.
     pub(crate) fn join_refusal(
         &self,
         task: &Task,
@@ -183,7 +212,8 @@ impl Workflows {
         if self.is_in_workflow(task, project_id) {
             return Some(refusals::in_another_workflow(&label).english());
         }
-        if todo_column(columns).is_none() || done_column(columns).is_none() {
+        let own = board_of_column(columns, Some(&task.swimlane_id));
+        if todo_column(&own).is_none() || done_column(&own).is_none() {
             return Some(format!(
                 "{label} is on a board with no To Do or no Done column, which a workflow needs."
             ));

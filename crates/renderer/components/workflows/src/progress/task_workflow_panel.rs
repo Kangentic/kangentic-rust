@@ -212,7 +212,8 @@ pub fn TaskWorkflowPanel(
     });
     let done_column_color = open_board_color
         .or_else(|| {
-            let ends = detail.as_ref()?.board_ends.get(home_project_id.as_ref()?)?;
+            let detail = detail.as_ref()?;
+            let ends = detail.board_ends.get(detail.home_board_id.as_ref()?)?;
             ends.done.as_ref()?.color.clone()
         })
         .unwrap_or_else(|| DONE_COLOR_FALLBACK.to_owned());

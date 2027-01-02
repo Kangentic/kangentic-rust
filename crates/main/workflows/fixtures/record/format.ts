@@ -8,7 +8,7 @@ const allSettings = { base_branch: 'main', use_worktree: 1, run_mode: 'agent_ove
 const approval = (values: object = {}) => ({ set: null, value: 'manual', columnValue: 'manual', canApprove: true, column: { name: 'Planning', boardName: 'home' }, agentName: 'Claude Code', waitingAgentName: null, passed: false, ...values });
 
 const task = (key: string, values: object = {}) => ({
-  key, taskId: null, displayId: null, projectId: 'home', board: null, title: `Task ${key}`, column: 'To Do', place: 'todo', route: ['Planning', 'Executing', 'Testing'], wait: [], boardWait: [], planWait: [], waitsFor: [], runSettings: settings, profileName: null, stalled: null, planApproval: null, ownPlanApproval: null, ...values,
+  key, taskId: null, displayId: null, projectId: 'home', boardName: null, otherProject: null, title: `Task ${key}`, column: 'To Do', place: 'todo', route: ['Planning', 'Executing', 'Testing'], wait: [], boardWait: [], planWait: [], waitsFor: [], runSettings: settings, profileName: null, stalled: null, planApproval: null, ownPlanApproval: null, ...values,
 }) as unknown as WorkflowTaskView;
 
 const workflow = (values: object = {}) => ({
@@ -18,11 +18,13 @@ const workflow = (values: object = {}) => ({
 const gate = (column: string, purpose: string) => ({ column, purpose });
 const taskLists: WorkflowTaskView[][] = [
   [],
-  [task('#12', { taskId: 'a', displayId: 12 }), task('#3', { taskId: 'b', displayId: 3, board: 'mobile', place: 'done', column: 'Done', waitsFor: ['#12', '#4 on "x"'], route: [] }), task('#9', { taskId: 'c', displayId: 9, stalled: 'it stopped.', wait: ['Testing'], boardWait: ['Executing'], planWait: ['Planning'] })],
-  [task('api', { runSettings: allSettings, board: 'mobile', taskId: 'a', profileName: 'Fast', ownPlanApproval: 'manual', wait: ['Testing', 'Executing'], planApproval: approval() }), task('ui', { runSettings: { ...settings, use_worktree: 0, base_branch: '' }, board: '', planApproval: approval({ value: 'automatic', set: 'automatic' }) }), task('x', { planApproval: approval({ value: 'automatic', canApprove: false, waitingAgentName: 'Example Agent' }) })],
+  [task('#12', { taskId: 'a', displayId: 12 }), task('#3', { taskId: 'b', displayId: 3, otherProject: 'mobile', place: 'done', column: 'Done', waitsFor: ['#12', '#4 on "x"'], route: [] }), task('#9', { taskId: 'c', displayId: 9, stalled: 'it stopped.', wait: ['Testing'], boardWait: ['Executing'], planWait: ['Planning'] })],
+  [task('api', { runSettings: allSettings, otherProject: 'mobile', taskId: 'a', profileName: 'Fast', ownPlanApproval: 'manual', wait: ['Testing', 'Executing'], planApproval: approval() }), task('ui', { runSettings: { ...settings, use_worktree: 0, base_branch: '' }, otherProject: '', planApproval: approval({ value: 'automatic', set: 'automatic' }) }), task('x', { planApproval: approval({ value: 'automatic', canApprove: false, waitingAgentName: 'Example Agent' }) })],
   [task('one', { displayId: 1, planApproval: approval({ passed: true }), boardWait: ['Planning'], planWait: ['Planning'], wait: ['Planning'] })],
   [task('one', { displayId: 1, planApproval: approval({ value: 'automatic' }) })],
-  [task('a', { displayId: 1, defaultRouteGates: [gate('Testing', 'A person tests it'), gate('Merge', 'Ready?')] }), task('b', { displayId: 2, defaultRouteGates: [gate('Testing', 'A person tests it')], wait: ['Executing'] }), task('c', { displayId: 3, board: 'mobile', defaultRouteGates: [gate('Testing', 'A person tests it')] }), task('d', { defaultRouteGates: [gate('Testing', 'Other!\n')] })],
+  // On a named board of this project, and of another one.
+  [task('one', { displayId: 1, taskId: 'a', boardName: 'Bugfix' }), task('two', { displayId: 2, boardName: 'Bugfix', otherProject: 'mobile' }), task('three', { boardName: 'Bugfix', otherProject: 'mobile', planApproval: approval() })],
+  [task('a', { displayId: 1, defaultRouteGates: [gate('Testing', 'A person tests it'), gate('Merge', 'Ready?')] }), task('b', { displayId: 2, defaultRouteGates: [gate('Testing', 'A person tests it')], wait: ['Executing'] }), task('c', { displayId: 3, otherProject: 'mobile', defaultRouteGates: [gate('Testing', 'A person tests it')] }), task('d', { defaultRouteGates: [gate('Testing', 'Other!\n')] })],
 ];
 const reopened = (...ids: string[]) => ids.map((taskId) => ({ taskId, reopenedAt: 't' }));
 const views: Array<[object, string[]]> = [

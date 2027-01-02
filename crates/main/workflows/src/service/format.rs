@@ -6,6 +6,7 @@ use kangentic_shared_types::{
     Number, PlanApproval, TaskPlanApproval, TaskRunMode, Workflow, WorkflowState, WorkflowTaskPlace,
 };
 
+use crate::service::home::given;
 use crate::service::view::{WorkflowTaskView, WorkflowView};
 use crate::turn::step_condition::join_names;
 
@@ -121,9 +122,14 @@ fn task_line(task: &WorkflowTaskView, is_draft: bool) -> String {
     } else {
         String::new()
     };
-    let board = match &task.board {
-        Some(board) if !is_draft => format!(" on board \"{board}\""),
-        _ => String::new(),
+    let board = if is_draft {
+        String::new()
+    } else {
+        on_board(
+            task.other_project.as_deref(),
+            task.board_name.as_deref(),
+            " on board",
+        )
     };
     let stalled = match task.stalled.as_deref() {
         Some(stalled) if !stalled.is_empty() => format!(" Stalled: {stalled}"),
@@ -136,6 +142,16 @@ fn task_line(task: &WorkflowTaskView, is_draft: bool) -> String {
         describe_user_waits(task),
         task_plan_approval_sentence(task.plan_approval.as_ref()),
     )
+}
+
+/// Where a task's column is, after its name. A project that is named alone has one board.
+fn on_board(project: Option<&str>, board_name: Option<&str>, project_words: &str) -> String {
+    match (board_name.filter(|name| !name.is_empty()), project) {
+        (None, None) => String::new(),
+        (None, Some(project)) => format!("{project_words} \"{project}\""),
+        (Some(board), None) => format!(" on the \"{board}\" board"),
+        (Some(board), Some(project)) => format!(" on the \"{board}\" board of \"{project}\""),
+    }
 }
 
 const ASKED_WAIT: &str = "asked";
@@ -197,12 +213,27 @@ pub fn describe_waits_for_reply(
     parts.join(" ")
 }
 
+/// A column that a person moves the card out of. Two boards may each have one of that name, with another purpose.
+#[derive(PartialEq, Eq, Hash)]
+struct Gate<'a> {
+    project: Option<&'a str>,
+    board_name: Option<&'a str>,
+    column: &'a str,
+    purpose: &'a str,
+}
+
 fn describe_default_route_gates(tasks: &[WorkflowTaskView], is_draft: bool) -> String {
-    let mut groups: IndexMap<(Option<&str>, &str, &str), Vec<String>> = IndexMap::new();
+    let mut groups: IndexMap<Gate<'_>, Vec<String>> = IndexMap::new();
     for task in tasks {
         for gate in task.default_route_gates.iter().flatten() {
+            let gate = Gate {
+                project: task.other_project.as_deref(),
+                board_name: task.board_name.as_deref(),
+                column: &gate.column,
+                purpose: &gate.purpose,
+            };
             groups
-                .entry((task.board.as_deref(), &gate.column, &gate.purpose))
+                .entry(gate)
                 .or_default()
                 .push(reply_task_name(task, is_draft));
         }
@@ -212,18 +243,18 @@ fn describe_default_route_gates(tasks: &[WorkflowTaskView], is_draft: bool) -> S
     }
     let stops: Vec<String> = groups
         .into_iter()
-        .map(|((board, column, purpose), names)| {
-            let place = board.map_or_else(
-                || column.to_owned(),
-                |board| format!("{column} on \"{board}\""),
-            );
+        .map(|(gate, names)| {
+            let Gate {
+                column, purpose, ..
+            } = gate;
+            let board = on_board(gate.project, gate.board_name, " on");
             let end = if purpose.ends_with(['.', '!', '?']) {
                 ""
             } else {
                 "."
             };
             format!(
-                "{} in {place}. Its purpose: {purpose}{end}",
+                "{} in {column}{board}. Its purpose: {purpose}{end}",
                 list_of(&names)
             )
         })
@@ -256,7 +287,9 @@ pub fn describe_routes_for_reply(
 
 fn reply_task_name(task: &WorkflowTaskView, is_draft: bool) -> String {
     match task.display_id {
-        Some(display_id) if !is_draft => board_task_label(task.board.as_deref(), display_id),
+        Some(display_id) if !is_draft => {
+            project_task_label(task.other_project.as_deref(), display_id)
+        }
         _ => format!("[{}]", task.key),
     }
 }
@@ -267,12 +300,12 @@ pub fn list_of(labels: &[String]) -> String {
     join_names(labels)
 }
 
-/// `#12`, or `"Website" #12` for a task of another board.
+/// `#12`, or `"Website" #12` for a task of another project.
 #[must_use]
-pub fn board_task_label(board: Option<&str>, display_id: Number) -> String {
-    board.map_or_else(
+pub fn project_task_label(other_project: Option<&str>, display_id: Number) -> String {
+    other_project.map_or_else(
         || format!("#{display_id}"),
-        |board| format!("\"{board}\" #{display_id}"),
+        |project| format!("\"{project}\" #{display_id}"),
     )
 }
 
@@ -358,10 +391,13 @@ fn describe_run_settings(task: &WorkflowTaskView) -> String {
     let permission_mode = settings.permission_mode.as_ref().map(|mode| mode.as_str());
     let plan_approval = task.own_plan_approval.as_ref().map(|value| value.as_str());
     let parts: Vec<String> = [
-        // A board is named even when its name is empty.
-        task.board
+        // A project is named even when its name is empty.
+        task.other_project
             .as_ref()
-            .map(|board| format!("project \"{board}\"")),
+            .map(|project| format!("project \"{project}\"")),
+        // A task that is taken in is on the board it is on.
+        quoted("board", task.board_name.as_deref())
+            .filter(|_| given(task.task_id.as_ref()).is_none()),
         quoted("existingTask", task.task_id.as_deref()),
         wait,
         quoted("baseBranch", settings.base_branch.as_deref()),

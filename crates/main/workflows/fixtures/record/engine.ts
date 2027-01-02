@@ -11,7 +11,7 @@ import { card, inWorkflow } from './service';
 type Listener = (event: { projectId: string; change: string }) => void;
 const listeners = new WeakMap<App, Listener[]>();
 
-const methods: Methods = {
+export const methods: Methods = {
   register: (app: App) => {
     const list: Listener[] = [];
     listeners.set(app, list);

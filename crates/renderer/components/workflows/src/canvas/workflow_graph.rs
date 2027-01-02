@@ -7,8 +7,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::refusals::{self, workflow_task_label};
 use kangentic_shared_domain::workflows::{UNNAMED_BLOCKER_LABEL, waiting_label};
 use kangentic_shared_types::{
-    Number, WorkflowDetail, WorkflowRouteStep, WorkflowRouteStepState, WorkflowState,
-    WorkflowTaskPlace, WorkflowViewTask,
+    Number, WorkflowBoardEnds, WorkflowDetail, WorkflowRouteStep, WorkflowRouteStepState,
+    WorkflowState, WorkflowTaskPlace, WorkflowViewTask,
 };
 
 use crate::canvas::workflow_canvas_card::WorkflowWaiting;
@@ -32,14 +32,23 @@ pub fn workflow_color(slot: Number) -> String {
 
 pub const DONE_COLOR_FALLBACK: &str = "var(--color-active)";
 
-/// The Done color of a card from another board than the workflow's own. `None` for a card of its own board.
+/// The ends of the board a task is on. `None` when its columns could not be read.
 #[must_use]
-pub fn other_board_done_color(detail: &WorkflowDetail, project_id: &str) -> Option<String> {
-    if project_id == detail.home_project_id {
+pub fn ends_of<'a>(
+    detail: &'a WorkflowDetail,
+    task: &WorkflowViewTask,
+) -> Option<&'a WorkflowBoardEnds> {
+    detail.board_ends.get(task.board_id.as_ref()?)
+}
+
+/// The Done color of a card on another board than the workflow's home board, in its project or another. `None` for a
+/// card of the home board, which the caller draws in the color that board has now.
+#[must_use]
+pub fn other_board_done_color(detail: &WorkflowDetail, task: &WorkflowViewTask) -> Option<String> {
+    if task.board_id.is_some() && task.board_id == detail.home_board_id {
         return None;
     }
-    let ends = detail.board_ends.get(project_id);
-    let color = ends.and_then(|ends| ends.done.as_ref()?.color.clone());
+    let color = ends_of(detail, task).and_then(|ends| ends.done.as_ref()?.color.clone());
     Some(color.unwrap_or_else(|| DONE_COLOR_FALLBACK.to_owned()))
 }
 

@@ -16,6 +16,7 @@ use kangentic_shared_types::{
 
 use crate::error::Result;
 use crate::service::home::{given, is_archived};
+use crate::service::lanes::{BoardNames, board_id_of};
 use crate::service::view::{DefaultRouteGate, WorkflowTaskView, WorkflowView};
 use crate::tasks::{LinkEndState, WorkflowTask, WorkflowTasksRead, hidden_boards_of};
 use crate::turn::step_condition::has_role;
@@ -69,7 +70,8 @@ impl<'a> StallReader<'a> {
 struct Reading<'a> {
     workflows: &'a Workflows,
     home_project_id: &'a str,
-    board_names: RefCell<HashMap<String, String>>,
+    project_names: RefCell<HashMap<String, String>>,
+    board_names: BoardNames<'a>,
     board_waits: BoardWaitReader<'a>,
 }
 
@@ -92,7 +94,8 @@ impl Workflows {
         let reading = Reading {
             workflows: self,
             home_project_id,
-            board_names: RefCell::default(),
+            project_names: RefCell::default(),
+            board_names: BoardNames::new(self),
             board_waits: self.board_wait_reader(),
         };
         if workflow.state == WorkflowState::Draft {
@@ -140,8 +143,8 @@ impl Workflows {
         })
     }
 
-    /// `boardNameOf`
-    pub(crate) fn board_name(&self, project_id: &str) -> Result<String> {
+    /// `projectNameOrId`
+    pub(crate) fn project_name_or_id(&self, project_id: &str) -> Result<String> {
         let project = self.app.projects.get(project_id)?;
         Ok(project.map_or_else(|| project_id.to_owned(), |project| project.name))
     }
@@ -185,16 +188,16 @@ impl Workflows {
 }
 
 impl Reading<'_> {
-    /// The name of a task's board. `None` for the workflow's own.
-    fn board(&self, project_id: &str) -> Result<Option<String>> {
+    /// The name of a task's project. `None` for the workflow's own.
+    fn other_project(&self, project_id: &str) -> Result<Option<String>> {
         if project_id == self.home_project_id {
             return Ok(None);
         }
-        if let Some(name) = self.board_names.borrow().get(project_id) {
+        if let Some(name) = self.project_names.borrow().get(project_id) {
             return Ok(Some(name.clone()));
         }
-        let name = self.workflows.board_name(project_id)?;
-        self.board_names
+        let name = self.workflows.project_name_or_id(project_id)?;
+        self.project_names
             .borrow_mut()
             .insert(project_id.to_owned(), name.clone());
         Ok(Some(name))
@@ -204,13 +207,14 @@ impl Reading<'_> {
         &self,
         workflow: &Workflow,
         draft: &WorkflowDraft,
-        planned: &WorkflowDraftTask,
+        stored: &WorkflowDraftTask,
     ) -> Result<WorkflowTaskView> {
-        let project_id = planned
-            .project_id
-            .as_deref()
-            .unwrap_or(self.home_project_id);
-        let columns = self.workflows.safe_columns(project_id);
+        let project_id = stored.project_id.as_deref().unwrap_or(self.home_project_id);
+        let columns = self.workflows.columns_of_planned(project_id, stored.into());
+        let (planned, _) = self
+            .workflows
+            .planned_on_its_board(project_id, stored, &columns);
+        let planned = &*planned;
         let existing = given(planned.existing_task_id.as_ref());
         let taken_in = existing.and_then(|task_id| self.workflows.board_task(project_id, task_id));
         let taken_in_column = taken_in
@@ -247,7 +251,8 @@ impl Reading<'_> {
             key: planned.key.clone(),
             task_id: planned.existing_task_id.clone(),
             display_id: taken_in.as_ref().map(|task| task.display_id),
-            board: self.board(project_id)?,
+            other_project: self.other_project(project_id)?,
+            board_name: self.board_names.name(project_id, board_id_of(&columns)),
             title: planned.title.clone(),
             column,
             place: WorkflowTaskPlace::Planned,
@@ -279,7 +284,7 @@ impl Reading<'_> {
         stalls: &StallReader<'_>,
     ) -> Result<WorkflowTaskView> {
         let WorkflowTask { project_id, task } = entry;
-        let columns = self.workflows.safe_columns(project_id);
+        let columns = self.workflows.columns_of_task(project_id, task);
         let column = columns.iter().find(|column| column.id == task.swimlane_id);
         let is_in = |role| column.is_some_and(|column| has_role(column, role));
         let place = if is_archived(task) || is_in(SwimlaneRole::Done) {
@@ -306,7 +311,8 @@ impl Reading<'_> {
             task_id: Some(task.id.clone()),
             display_id: Some(task.display_id),
             project_id: project_id.clone(),
-            board: self.board(project_id)?,
+            other_project: self.other_project(project_id)?,
+            board_name: self.board_names.name(project_id, board_id_of(&columns)),
             title: task.title.clone(),
             column: column
                 .map_or("an unknown column", |column| &column.name)
@@ -345,8 +351,8 @@ impl Reading<'_> {
             .iter()
             .find(|entry| entry.task.id == link.blocker_task_id);
         if let Some(WorkflowTask { project_id, task }) = blocker {
-            return Ok(Some(match self.board(project_id)? {
-                Some(board) => format!("#{} on \"{board}\"", task.display_id),
+            return Ok(Some(match self.other_project(project_id)? {
+                Some(project) => format!("#{} on \"{project}\"", task.display_id),
                 None => format!("#{}", task.display_id),
             }));
         }
@@ -363,13 +369,13 @@ impl Reading<'_> {
         }
         let mut hidden = read.hidden_tasks.iter();
         let hidden = hidden.find(|task| task.project_id == *project_id);
-        let board = self.board(project_id)?;
-        let board = board
+        let project = self.other_project(project_id)?;
+        let project = project
             .as_deref()
-            .or(hidden.map(|task| task.board.as_str()))
+            .or(hidden.map(|task| task.project_name.as_str()))
             .unwrap_or("this board");
         Ok(Some(format!(
-            "a task on \"{board}\" that could not be read"
+            "a task on \"{project}\" that could not be read"
         )))
     }
 

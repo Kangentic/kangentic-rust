@@ -62,7 +62,7 @@ pub struct WorkflowDraftTask {
     pub project_id: Option<String>,
     /// The board of that project the task is created on. Without one it is the home board, as in every plan
     /// saved before a project could have several.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub board_id: Option<String>,
     /// A task already on the board that the workflow takes in at Start, instead of creating one.
     #[serde(deserialize_with = "required")]
@@ -406,6 +406,9 @@ pub struct WorkflowJoinCandidate {
     pub place: WorkflowJoinCandidatePlace,
     /// The column it is in.
     pub column: WorkflowJoinCandidateColumn,
+    /// The name of the board it is on. None in a project with one board.
+    #[serde(default)]
+    pub board_name: Option<String>,
 }
 
 /// One task of a workflow as the Workflows view reads it.
@@ -414,6 +417,9 @@ pub struct WorkflowJoinCandidate {
 pub struct WorkflowViewTask {
     pub key: String,
     pub project_id: String,
+    /// The board it is on, or will be on once created. None when the columns of its project cannot be read.
+    #[serde(default)]
+    pub board_id: Option<String>,
     /// The board task, once created.
     #[serde(deserialize_with = "required")]
     pub task: Option<Task>,
@@ -510,7 +516,14 @@ pub struct WorkflowDetail {
     pub links: Vec<WorkflowViewLink>,
     /// Each project a task is on, by id; more than one is a workflow across boards.
     pub project_names: IndexMap<String, String>,
-    /// Each of those projects' boards' To Do and Done columns, by id: the two ends a card's step
+    /// The name of each board a task is on, by board id. Only boards of a project that has several.
+    #[serde(default)]
+    pub board_names: IndexMap<String, String>,
+    /// The home board of the home project, where a planned task that names no board goes. None when its columns
+    /// cannot be read.
+    #[serde(default)]
+    pub home_board_id: Option<String>,
+    /// The To Do and Done columns of each board a task is on, by board id: the two ends a card's step
     /// track draws, and the Done color a Done card wears (its own board's, not the open board's).
     pub board_ends: IndexMap<String, WorkflowBoardEnds>,
     /// The started tasks Start would reset to To Do.
@@ -735,7 +748,7 @@ pub struct WorkflowTaskInput {
     pub labels: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub priority: Option<Number>,
-    /// The board it goes on; omitted is the workflow's home project.
+    /// The project it goes to; omitted is the workflow's home project.
     #[serde(
         rename = "projectId",
         default,
@@ -743,6 +756,14 @@ pub struct WorkflowTaskInput {
         skip_serializing_if = "Option::is_none"
     )]
     pub project_id: Option<Option<String>>,
+    /// The board of that project; omitted is its home board. Another one for a planned task starts its route over.
+    #[serde(
+        rename = "boardId",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub board_id: Option<Option<String>>,
 }
 
 /// A card's place on the canvas, by `WorkflowViewTask.key`.

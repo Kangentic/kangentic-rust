@@ -33,7 +33,7 @@ type Place = [projectId: string, taskId: string];
 const refreshes = new WeakMap<App, EventEmitter>();
 const listeners = new Map<string, () => void>();
 
-const methods: Methods = {
+export const methods: Methods = {
   // workflow-home.ts, workflow-never-started.ts, workflow-requests.ts, workflow-lanes.ts, workflow-runtime.ts
   home: (app, ...[projectId, taskId]: Place) => {
     const member = app.task(projectId, taskId);
