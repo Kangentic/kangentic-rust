@@ -91,6 +91,14 @@ mod waiting;
 #[cfg(webkit)]
 pub mod webkit;
 
+/// Where the versions of this app in the home folder lie.
+#[cfg(target_os = "linux")]
+pub fn home_versions() -> Option<PathBuf> {
+    kangentic_updates::home::versions_root(kangentic_program::identity::COMMAND, |name| {
+        std::env::var_os(name).map(PathBuf::from)
+    })
+}
+
 /// What the window shows.
 pub enum Shows {
     /// The screens inside the program.
