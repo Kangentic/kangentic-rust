@@ -953,12 +953,15 @@ async fn a_note_never_goes_into_the_shell_that_the_tasks_agent_left() {
 #[ignore = "needs the VM"]
 async fn a_design_agent_in_a_slow_shell_gets_its_first_note_once_it_runs() {
     let test_box = TestBox::here().unwrap();
+    // It also answers what it reads, long enough for the app to take that for a sign.
     let write = |folder: &Path, read: &Path| {
         let agent = write_slow_cursor(folder, read);
         let text = fs::read_to_string(&agent).unwrap();
         let (first, rest) = text.split_once('\n').unwrap();
         let reads = format!(
-            "process.stdin.on('data', (data) => require('node:fs').appendFileSync({}, data));",
+            "if (process.stdin.isTTY) process.stdin.on('data', (data) => {{ \
+             require('node:fs').appendFileSync({}, data); \
+             console.log('The agent has read this and draws it. '.repeat(3)); }});",
             json!(read)
         );
         fs::write(&agent, format!("{first}\n{reads}\n{rest}")).unwrap();
