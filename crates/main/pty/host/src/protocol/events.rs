@@ -184,6 +184,41 @@ pub enum HostEvent {
 }
 
 impl HostEvent {
+    /// The session it is about. `None` for one about a program or a host.
+    #[must_use]
+    pub fn session_id(&self) -> Option<&str> {
+        match self {
+            Self::Exit { session_id, .. }
+            | Self::PromptDraft { session_id, .. }
+            | Self::UserInput { session_id, .. }
+            | Self::Tap { session_id, .. }
+            | Self::FirstOutput { session_id, .. }
+            | Self::AgentOutput { session_id }
+            | Self::AltScreen { session_id, .. }
+            | Self::PasteMode { session_id, .. }
+            | Self::OutputSeen { session_id, .. }
+            | Self::PtyIdle { session_id }
+            | Self::PtyData { session_id }
+            | Self::AgentSessionId { session_id, .. }
+            | Self::StreamTelemetry { session_id, .. }
+            | Self::ProgramStatus { session_id, .. }
+            | Self::Trace { session_id, .. }
+            | Self::HookFile { session_id, .. }
+            | Self::FileChunk { session_id, .. } => Some(session_id),
+            Self::RawData { .. }
+            | Self::RawExit { .. }
+            | Self::CliSpawned { .. }
+            | Self::CliData { .. }
+            | Self::CliError { .. }
+            | Self::CliExit { .. }
+            | Self::CliClose { .. }
+            | Self::RemoteLink { .. }
+            | Self::RemoteSessions { .. }
+            | Self::HandledError { .. }
+            | Self::AppNapState { .. } => None,
+        }
+    }
+
     /// `None` for an event of a newer host.
     #[must_use]
     pub fn read(event: PtyEvent) -> Option<Self> {

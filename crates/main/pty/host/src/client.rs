@@ -37,7 +37,7 @@ use kangentic_remote_link::link::host_request_unanswered::{
 use kangentic_remote_link::protocol::messages::{RemoteHostRequest, RemoteSessionRoute};
 use kangentic_shared_domain::pty::{PTY_HOST_LOST_EXIT_CODE, ScrollbackInvokeResult};
 use kangentic_shared_types::{HistoryViewOpenResult, Number};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{mpsc, oneshot};
 
 use self::programs::{HostPrograms, stop_lost_tree};
@@ -47,11 +47,14 @@ use self::transport::{
     read_answer,
 };
 use crate::core::handle::message_of;
+use crate::host_link::handover::LastNumbers;
 use crate::protocol::{self, HostCommand, HostEvent, HostRequest, SeedFrame, SpawnAnswer};
 use crate::request_errors::{HostRequestError, LateAnswer, LateOutcome, TimeoutFacts};
 
 /// `SPAWN_REQUEST_TIMEOUT_MS`: how long a terminal on this computer may take to start.
 pub const SPAWN_REQUEST_TIMEOUT: Duration = Duration::from_millis(15_000);
+/// How long the host may take to say its last word to this app.
+const HANDOVER_BEGINS_WITHIN: Duration = Duration::from_secs(2);
 /// How long the app waits for a session on an SSH host.
 const REMOTE_REQUEST_TIMEOUT: Duration = LINK_REQUEST_TIMEOUT.saturating_add(REMOTE_ANSWER_GRACE);
 /// `LATE_SPAWN_ANSWER_BOUND_MS`: how long an answer that comes too late is still waited for, for the report.
@@ -71,7 +74,15 @@ pub trait SessionsLifecycle {
 /// What came from the transport, in the order it came.
 enum News {
     Event(HostEvent),
-    Spawned { pty_id: u64, answer: HostAnswer },
+    Spawned {
+        pty_id: u64,
+        answer: HostAnswer,
+    },
+    /// The answer to [`PtyHostClient::begin_handover`]. Nothing comes after it.
+    HeardAll(
+        Result<(), HostRequestError>,
+        oneshot::Sender<Result<(), HostRequestError>>,
+    ),
     HostDown,
     HostRestarted,
 }
@@ -106,6 +117,22 @@ pub struct AdoptedSession {
     pub rows: u32,
 }
 
+/// A terminal on this computer that the host kept running while no app was there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptTerminal {
+    pub pty_id: u64,
+    pub session_id: String,
+    pub pid: u32,
+    pub columns: u32,
+    pub rows: u32,
+}
+
+struct HeldTerminal {
+    pty: Rc<RemotePty>,
+    /// What the host has told of it since, for the session once it is there.
+    told: Vec<HostEvent>,
+}
+
 /// `PtyHostClient`
 pub struct PtyHostClient {
     transport: Arc<dyn HostTransport>,
@@ -121,6 +148,8 @@ pub struct PtyHostClient {
     /// Terminals that ended before anybody could wait for it. A program can end before the code that started it
     /// goes on, which the original's event loop does not let happen.
     unheard_exits: RefCell<HashMap<u64, (Weak<RemotePty>, PtyExit)>>,
+    /// Terminals of another app that no session has taken over yet, by session.
+    held: RefCell<IndexMap<String, HeldTerminal>>,
     event_handler: RefCell<Option<EventHandler>>,
     lifecycle_handler: RefCell<Option<Rc<dyn SessionsLifecycle>>>,
 }
@@ -172,6 +201,7 @@ impl PtyHostClient {
             exit_listeners: Rc::default(),
             exit_listeners_set: Cell::new(0),
             unheard_exits: RefCell::default(),
+            held: RefCell::default(),
             event_handler: RefCell::default(),
             lifecycle_handler: RefCell::default(),
         });
@@ -318,6 +348,59 @@ impl PtyHostClient {
         self.add(new, None)
     }
 
+    /// Knows the terminals that the host kept for another app. Each is held until its session is taken over, also when it
+    /// ends before. Call it before the host tells anything of them.
+    pub fn hold_kept(&self, last: LastNumbers, terminals: Vec<KeptTerminal>) {
+        self.programs.count_from(last);
+        for terminal in terminals {
+            let new = NewPty {
+                pty_id: terminal.pty_id,
+                session_id: terminal.session_id.clone(),
+                host_id: None,
+                columns: terminal.columns,
+                rows: terminal.rows,
+            };
+            let held = HeldTerminal {
+                pty: self.add(new, Some(terminal.pid)),
+                told: Vec::new(),
+            };
+            self.held.borrow_mut().insert(terminal.session_id, held);
+        }
+    }
+
+    /// The terminal that is held for this session.
+    #[must_use]
+    pub fn held_terminal(&self, session_id: &str) -> Option<Rc<RemotePty>> {
+        let held = self.held.borrow();
+        held.get(session_id).map(|held| Rc::clone(&held.pty))
+    }
+
+    /// The session has its terminal now. Gives what the host told of it meanwhile, in order.
+    pub fn release_held(&self, session_id: &str) -> Vec<HostEvent> {
+        let held = self.held.borrow_mut().shift_remove(session_id);
+        held.map(|held| held.told).unwrap_or_default()
+    }
+
+    /// Keeps an event of a terminal that is held, and gives back any other.
+    fn keep_for_held(&self, event: HostEvent) -> Option<HostEvent> {
+        let mut held = self.held.borrow_mut();
+        let Some(terminal) = event.session_id().and_then(|id| held.get_mut(id)) else {
+            return Some(event);
+        };
+        // A busy terminal tells these all the time, and only the last one counts.
+        if matches!(
+            event,
+            HostEvent::OutputSeen { .. } | HostEvent::PtyData { .. }
+        ) {
+            let kind = std::mem::discriminant(&event);
+            terminal
+                .told
+                .retain(|told| std::mem::discriminant(told) != kind);
+        }
+        terminal.told.push(event);
+        None
+    }
+
     fn add(&self, new: NewPty, pid: Option<u32>) -> Rc<RemotePty> {
         let pty_id = new.pty_id;
         let pty = Rc::new(RemotePty::new(
@@ -391,6 +474,27 @@ impl PtyHostClient {
         };
         self.transport.request(request, options, Box::new(take));
         Box::pin(async move { started.await.unwrap_or_else(|_| Err(client_gone())) })
+    }
+
+    /// `beginHandover`: done once this app has heard all that the host will ever tell it.
+    #[must_use]
+    pub fn begin_handover(&self) -> LocalBoxFuture<'static, Result<(), HostRequestError>> {
+        let (done, heard_all) = oneshot::channel();
+        let news = self.news.clone();
+        let take = move |answer: HostAnswer| {
+            // It cannot be sent once the client is gone.
+            let _ = news.send(News::HeardAll(answer.map(|_| ()), done));
+        };
+        self.transport.request(
+            HostRequest::BeginHandover {},
+            RequestOptions::within(HANDOVER_BEGINS_WITHIN),
+            Box::new(take),
+        );
+        Box::pin(async move {
+            heard_all
+                .await
+                .unwrap_or_else(|_| Err(HostRequestError::exited()))
+        })
     }
 
     fn on_spawned(&self, pty_id: u64, answer: HostAnswer) {
@@ -612,6 +716,10 @@ impl PtyHostClient {
     fn hear(&self, news: News) {
         match news {
             News::Spawned { pty_id, answer } => self.on_spawned(pty_id, answer),
+            News::HeardAll(answer, done) => {
+                // It cannot be sent once nobody waits any more.
+                let _ = done.send(answer);
+            }
             News::HostDown => self.on_host_lost(),
             News::HostRestarted => {
                 if let Some(handler) = self.lifecycle() {
@@ -635,6 +743,9 @@ impl PtyHostClient {
                 if let HostEvent::RemoteSessions { lost, .. } = &event {
                     self.end_lost_remote_sessions(lost);
                 }
+                let Some(event) = self.keep_for_held(event) else {
+                    return;
+                };
                 let handler = self.event_handler.borrow().clone();
                 if let Some(handler) = handler {
                     handler(event);

@@ -6,6 +6,7 @@ use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Duration;
 
@@ -58,6 +59,7 @@ enum Call {
     RemoteSessionEnded(String),
     FinalizeTranscripts(std::sync::mpsc::Sender<()>),
     WaitToExit(Duration, oneshot::Sender<()>),
+    KeepOnly(Vec<u64>),
 }
 
 /// `PtyHostCore`, which runs on a thread of its own. Clones speak to the same one. It ends with the last of
@@ -155,6 +157,7 @@ fn answer_call<G: Grid + 'static>(
                 let _ = done.send(());
             });
         }
+        Call::KeepOnly(pty_ids) => core.keep_only(&pty_ids),
         Call::WaitToExit(wait, done) => {
             let core = Rc::clone(core);
             tokio::task::spawn_local(async move {
@@ -278,6 +281,16 @@ impl PtyHostCore {
         if is_done.recv_timeout(TRANSCRIPTS_WAIT).is_err() {
             tracing::warn!("[pty-host] the transcripts were not all written when the app quit");
         }
+    }
+
+    /// Ends every terminal and program but these terminals, which go on while the app is replaced.
+    pub fn keep_only(&self, pty_ids: Vec<u64>) {
+        self.call(Call::KeepOnly(pty_ids));
+    }
+
+    /// Another app has the terminals now. Nothing here ends its process.
+    pub fn belongs_to(&self, app: u32) {
+        self.mirror.next_app.store(app, Ordering::Relaxed);
     }
 
     /// After a [`HostCommand::Shutdown`]: done once every terminal and program has ended and the transcripts are

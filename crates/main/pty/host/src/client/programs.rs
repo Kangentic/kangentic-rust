@@ -24,6 +24,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::SPAWN_REQUEST_TIMEOUT;
 use super::transport::{HostTransport, RequestOptions, read_answer};
+use crate::host_link::handover::LastNumbers;
 use crate::lock;
 use crate::protocol::{
     CliSpawnParams, CliStdio, CliStream, ExecAnswer, ExecRequest, ExecRequestOptions, HostCommand,
@@ -101,6 +102,14 @@ impl HostPrograms {
     /// The number of a new terminal, with a session or without. No number is used twice.
     pub(super) fn new_pty_id(&self) -> u64 {
         self.next_pty_id.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// The host has terminals and programs from another app, up to these numbers.
+    pub(super) fn count_from(&self, last: LastNumbers) {
+        self.next_pty_id
+            .fetch_max(last.pty_id + 1, Ordering::Relaxed);
+        self.next_process_id
+            .fetch_max(last.process_id + 1, Ordering::Relaxed);
     }
 
     /// `spawnCli(command, args, options)`: gives the program before the host has started it.

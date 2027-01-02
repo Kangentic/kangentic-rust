@@ -16,6 +16,8 @@ use crate::protocol::{FromHost, HandledErrorCode, HostEvent, LogLevel};
 const BATCH_BYTES: usize = 16 * 1024 * 1024;
 /// `core-link` sends nothing over 64 MiB. This leaves room for what goes around an item.
 const LARGEST_ITEM_BYTES: usize = 60 * 1024 * 1024;
+/// How much is kept for an app that is not there yet. Agents that print without a pause say about 1 MB in a minute.
+const MOST_KEPT_FOR_THE_NEXT: usize = 64 * 1024 * 1024;
 
 /// One thing the host said.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -33,6 +35,10 @@ struct Kept {
     taken: u64,
     /// The items after those, in order.
     items: VecDeque<Box<RawValue>>,
+    /// The app of now gets no more than this many items. The others are for the app after it.
+    ends_at: Option<u64>,
+    /// How much was said since then.
+    bytes_for_the_next: usize,
     has_crashed: bool,
     is_closed: bool,
 }
@@ -43,6 +49,18 @@ pub struct Outbox {
     /// Tells of every change to what is kept.
     changed: Notify,
     largest_item: usize,
+    most_kept: usize,
+}
+
+impl Kept {
+    /// How many of the items the app of now may have.
+    fn for_this_app(&self) -> usize {
+        let all = self.items.len();
+        self.ends_at.map_or(all, |ends_at| {
+            let count = ends_at.saturating_sub(self.taken);
+            usize::try_from(count).unwrap_or(all).min(all)
+        })
+    }
 }
 
 impl Default for Outbox {
@@ -66,19 +84,20 @@ impl Outbox {
             kept: Mutex::default(),
             changed: Notify::new(),
             largest_item,
+            most_kept: MOST_KEPT_FOR_THE_NEXT,
         }
     }
 
     pub fn post(&self, message: FromHost) {
-        self.add(&OutboxItem::Message(message));
+        self.add(&OutboxItem::Message(message), false);
     }
 
     /// Writes a line to what stands for the stderr of the host.
     pub fn write_stderr(&self, line: &str) {
-        self.add(&OutboxItem::Stderr(format!("{line}\n")));
+        self.add(&OutboxItem::Stderr(format!("{line}\n")), false);
     }
 
-    fn add(&self, item: &OutboxItem) {
+    fn add(&self, item: &OutboxItem, is_last: bool) {
         let json = packed(item, self.largest_item).or_else(|why| {
             // One item must not cost the app its host, and whoever asked still gets an answer.
             let instead = match item {
@@ -93,7 +112,20 @@ impl Outbox {
             packed(&instead, usize::MAX)
         });
         if let Ok(json) = json {
-            lock(&self.kept).items.push_back(json);
+            let mut kept = lock(&self.kept);
+            if kept.ends_at.is_some() {
+                // The app that asked is leaving, and the next one never asked.
+                if matches!(item, OutboxItem::Message(FromHost::Reply { .. })) {
+                    return;
+                }
+                kept.bytes_for_the_next += json.get().len();
+            }
+            kept.items.push_back(json);
+            if is_last {
+                kept.ends_at = Some(kept.taken + kept.items.len() as u64);
+                kept.bytes_for_the_next = 0;
+            }
+            drop(kept);
             self.changed.notify_waiters();
         }
     }
@@ -127,7 +159,8 @@ impl Outbox {
         }
         self.wait_for(|kept| {
             let mut bytes = 0;
-            let batch = kept.items.iter().take_while(|item| {
+            let for_this_app = kept.for_this_app();
+            let batch = kept.items.iter().take(for_this_app).take_while(|item| {
                 let is_first = bytes == 0;
                 bytes += item.get().len();
                 is_first || bytes <= BATCH_BYTES
@@ -140,7 +173,33 @@ impl Outbox {
 
     /// Waits until the app has everything.
     pub async fn emptied(&self) {
-        self.wait_for(|kept| kept.items.is_empty().then_some(()))
+        self.wait_for(|kept| (kept.for_this_app() == 0).then_some(()))
+            .await;
+    }
+
+    /// Says the last thing that this app hears. All that is said after it waits for the next one.
+    pub(crate) fn post_last(&self, message: FromHost) {
+        self.add(&OutboxItem::Message(message), true);
+    }
+
+    /// Whether the app of now has heard its last word, or is about to.
+    pub(crate) fn has_last_word(&self) -> bool {
+        lock(&self.kept).ends_at.is_some()
+    }
+
+    /// Goes on with everything, and gives the number of items that were for the app before. Whoever goes on is a new app,
+    /// or the old one that stays.
+    pub(crate) fn go_on(&self) -> u64 {
+        let mut kept = lock(&self.kept);
+        let ends_at = kept.ends_at.take().unwrap_or(kept.taken);
+        drop(kept);
+        self.changed.notify_waiters();
+        ends_at
+    }
+
+    /// Waits until more is kept for the next app than may be.
+    pub(crate) async fn overfull(&self) {
+        self.wait_for(|kept| (kept.bytes_for_the_next > self.most_kept).then_some(()))
             .await;
     }
 
@@ -166,6 +225,13 @@ impl Outbox {
     /// Waits for a [`Self::crash`].
     pub async fn crashed(&self) {
         self.wait_for(|kept| kept.has_crashed.then_some(())).await;
+    }
+
+    /// Whether something with this text waits to be read.
+    #[cfg(test)]
+    pub(crate) fn has_unread(&self, text: &str) -> bool {
+        let kept = lock(&self.kept);
+        kept.items.iter().any(|item| item.get().contains(text))
     }
 
     /// Nobody waits for more.
@@ -237,6 +303,58 @@ mod tests {
         assert!(outbox.emptied().now_or_never().is_some());
         outbox.close();
         assert!(waiting.await.is_empty());
+    }
+
+    /// Nothing is lost between two apps, and nothing is told to both.
+    #[tokio::test]
+    async fn what_is_said_after_the_last_word_to_an_app_is_for_the_next_one() {
+        let outbox = Outbox::default();
+        outbox.post(slow_span(1));
+        outbox.post_last(slow_span(2));
+        outbox.post(slow_span(3));
+        let said = |ms| OutboxItem::Message(slow_span(ms));
+        assert_eq!(read(&outbox.next(0).await), [said(1), said(2)]);
+        let mut waiting = Box::pin(outbox.next(2));
+        assert!(waiting.as_mut().now_or_never().is_none());
+        assert!(outbox.emptied().now_or_never().is_some());
+        drop(waiting);
+        outbox.post(slow_span(4));
+        // The answer to a question of the first app is for nobody.
+        outbox.post(FromHost::Reply {
+            id: 9,
+            answer: Ok(None),
+        });
+        let from = outbox.go_on();
+        assert_eq!(from, 2);
+        assert_eq!(read(&outbox.next(from).await), [said(3), said(4)]);
+    }
+
+    /// The app before may have ended without a word that it has read the last items.
+    #[tokio::test]
+    async fn the_next_app_begins_after_what_the_one_before_it_was_given() {
+        let outbox = Outbox::default();
+        outbox.post_last(slow_span(1));
+        outbox.post(slow_span(2));
+        let from = outbox.go_on();
+        assert_eq!(
+            read(&outbox.next(from).await),
+            [OutboxItem::Message(slow_span(2))]
+        );
+    }
+
+    #[tokio::test]
+    async fn only_what_waits_for_the_next_app_can_be_too_much() {
+        let outbox = Outbox {
+            most_kept: 200,
+            ..Outbox::default()
+        };
+        outbox.write_stderr(&"x".repeat(300));
+        outbox.post_last(FromHost::Ready);
+        assert!(outbox.overfull().now_or_never().is_none());
+        outbox.write_stderr(&"y".repeat(100));
+        assert!(outbox.overfull().now_or_never().is_none());
+        outbox.write_stderr(&"z".repeat(100));
+        assert!(outbox.overfull().now_or_never().is_some());
     }
 
     #[tokio::test]

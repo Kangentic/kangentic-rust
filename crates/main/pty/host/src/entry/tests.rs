@@ -1,5 +1,7 @@
 //! A whole host in this process, with the real link and made-up terminals.
 
+mod handover;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io;
@@ -179,6 +181,29 @@ pub(super) fn start_with(connect_to: ConnectTo, flooded: Arc<AtomicU64>) -> Rig 
     })
 }
 
+fn launcher(guard: &RunGuard) -> LinkLauncher {
+    LinkLauncher::new(LauncherParts {
+        guard: guard.clone(),
+        runtime: Handle::current(),
+        start: Box::new(|| Ok(std::process::id())),
+        is_alive: Arc::new(|_| true),
+        exit_code: Arc::new(|_| Some(7)),
+    })
+}
+
+type Reached = (
+    Arc<dyn HostProcess>,
+    mpsc::UnboundedReceiver<HostNews>,
+    StderrTail,
+);
+
+fn reach(launcher: &LinkLauncher) -> Reached {
+    let stderr = StderrTail::new("", Platform::Linux);
+    let (sender, news) = mpsc::unbounded_channel();
+    let hear = Box::new(move |news| drop(sender.send(news)));
+    (launcher.start(&stderr, hear).unwrap(), news, stderr)
+}
+
 fn start_making<G: Grid + 'static>(
     connect_to: ConnectTo,
     flooded: Arc<AtomicU64>,
@@ -199,17 +224,7 @@ fn start_making<G: Grid + 'static>(
         let (guard, outbox) = (guard.clone(), Arc::clone(&outbox));
         async move { run_host(&guard, outbox, parts).await }
     });
-    let launcher = LinkLauncher::new(LauncherParts {
-        guard: guard.clone(),
-        runtime: Handle::current(),
-        start: Box::new(|| Ok(std::process::id())),
-        is_alive: Arc::new(|_| true),
-        exit_code: Arc::new(|_| Some(7)),
-    });
-    let stderr = StderrTail::new("", Platform::Linux);
-    let (sender, news) = mpsc::unbounded_channel();
-    let hear = Box::new(move |news| drop(sender.send(news)));
-    let host = launcher.start(&stderr, hear).unwrap();
+    let (host, news, stderr) = reach(&launcher(&guard));
     Rig {
         host,
         news,

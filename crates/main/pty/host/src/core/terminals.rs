@@ -559,6 +559,21 @@ impl<G: Grid + 'static> Core<G> {
         });
     }
 
+    /// The app is being replaced, and only these terminals go on. It has ended the others itself, but for one that was
+    /// just being started.
+    pub(super) fn keep_only(self: &Rc<Self>, kept: &[u64]) {
+        let others = |ids: Vec<u64>| ids.into_iter().filter(|id| !kept.contains(id));
+        let pty_ids = self.ptys.borrow().keys().copied().collect();
+        for pty_id in others(pty_ids) {
+            self.kill(pty_id);
+        }
+        let raw_ids = self.raw_ptys.borrow().keys().copied().collect();
+        for pty_id in others(raw_ids) {
+            self.kill_raw(pty_id);
+        }
+        self.deps.programs.stop_all_cli();
+    }
+
     fn kill_now(&self, pty: &SessionPty) {
         if pty.root.has_exited.get() {
             return;

@@ -7,6 +7,7 @@
 //!
 //! A window asks for a [`SnapshotOf`] a session and joins its terminal on its own.
 
+pub mod handover;
 mod launcher;
 mod outbox;
 

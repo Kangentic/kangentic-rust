@@ -1569,3 +1569,51 @@ async fn a_start_whose_client_goes_ends_with_a_failure() {
     })
     .await;
 }
+
+fn kept(pty_id: u64, session_id: &str) -> KeptTerminal {
+    KeptTerminal {
+        pty_id,
+        session_id: session_id.to_owned(),
+        pid: 77,
+        columns: 120,
+        rows: 30,
+    }
+}
+
+/// The app was replaced, and the host kept its terminals.
+#[tokio::test]
+async fn a_kept_terminal_is_held_with_its_news_until_its_session_is_there() {
+    on_local_set(async {
+        let rig = starting(4321);
+        let heard = Rc::<RefCell<Vec<HostEvent>>>::default();
+        let hears = Rc::clone(&heard);
+        rig.client
+            .set_event_handler(move |event| hears.borrow_mut().push(event));
+        let last = LastNumbers {
+            pty_id: 7,
+            ..LastNumbers::default()
+        };
+        rig.client.hold_kept(last, vec![kept(7, "kept-1")]);
+        let pty = rig.client.held_terminal("kept-1").unwrap();
+        assert_eq!((pty.pty_id(), pty.pid()), (PtyId(7), Some(77)));
+        assert_eq!((pty.columns(), pty.rows()), (120, 30));
+        assert!(rig.client.held_terminal("other").is_none());
+
+        // A number that is used twice would type into the wrong terminal.
+        assert_eq!(rig.start("new-1", None).await.pty_id(), PtyId(8));
+
+        rig.emit(exit_event(&pty, 3)).await;
+        assert!(heard.borrow().is_empty(), "nobody knows the session yet");
+        let (exits, _stop) = rig.await_exit(&pty);
+        settle().await;
+        assert_eq!(
+            *exits.borrow(),
+            [exit(3)],
+            "its end is told to who comes late"
+        );
+        rig.client.release_held("kept-1");
+        assert!(rig.client.held_terminal("kept-1").is_none());
+        assert!(rig.client.release_held("kept-1").is_empty());
+    })
+    .await;
+}

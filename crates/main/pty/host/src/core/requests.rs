@@ -155,6 +155,8 @@ impl<G: Grid + 'static> Core<G> {
             }
             HostRequest::GetDiagnostics {} => reply(answer(&self.diagnostics())),
             HostRequest::Ping {} => reply(answer(&"pong")),
+            // The host has answered this one before it comes here.
+            HostRequest::BeginHandover {} => reply(Ok(None)),
             HostRequest::CloseProject { project_id } => {
                 let transcripts = self.deps.transcripts.as_ref();
                 let closed = transcripts.map(|transcripts| transcripts.close_project(&project_id));

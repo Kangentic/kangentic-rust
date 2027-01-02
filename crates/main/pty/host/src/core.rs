@@ -38,6 +38,7 @@ pub mod windows;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -190,6 +191,8 @@ type Sessions = Rc<RefCell<HashMap<String, Rc<Session>>>>;
 pub(crate) struct Mirror {
     pub live_roots: Mutex<Vec<CensusLiveRoot>>,
     pub in_alt_screen: Mutex<HashSet<String>>,
+    /// The app that took the host over. 0 while it has the one that started it.
+    pub next_app: AtomicU32,
 }
 
 /// `PtyHostCore`. Lives on a tokio `LocalSet`.
@@ -407,7 +410,9 @@ impl<G: Grid + 'static> Core<G> {
     /// What no search may touch: this program's own processes and every open terminal.
     fn protected_pids(&self) -> ProtectedPids {
         let own = self.deps.own_pids.iter().copied();
-        own.chain(self.live_roots().into_iter().map(|root| root.pid))
+        let next_app = Some(self.mirror.next_app.load(Ordering::Relaxed)).filter(|pid| *pid > 0);
+        own.chain(next_app)
+            .chain(self.live_roots().into_iter().map(|root| root.pid))
             .collect()
     }
 

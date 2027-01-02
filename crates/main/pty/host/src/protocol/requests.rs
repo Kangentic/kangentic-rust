@@ -343,6 +343,8 @@ host_requests! {
     GetDiagnostics = "getDiagnostics" {},
     /// Answers `"pong"`.
     Ping = "ping" {},
+    /// Answers nothing. It is the last thing that the host says to this app, see `host_link/handover.rs`.
+    BeginHandover = "beginHandover" {},
     /// Answers what the operation gives.
     Remote = "remote" (Box<RemoteHostRequest>),
     /// Answers `true`.

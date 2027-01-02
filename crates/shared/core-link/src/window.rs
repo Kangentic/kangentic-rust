@@ -814,11 +814,20 @@ mod tests {
         drop((lock, listener));
 
         let core = claim(&guard, Role::Core).unwrap();
-        tokio::spawn(core.serve(Services::new(), std::future::pending()));
+        let mut services = Services::new();
+        let refusals = Arc::<AtomicU64>::default();
+        let count = Arc::clone(&refusals);
+        services.on_other_protocol(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        });
+        tokio::spawn(core.serve(services, std::future::pending()));
         let mut old_window = endpoint::connect(&guard, Role::Core).await.unwrap();
         old_window.write_all(&other).await.unwrap();
         let answer = FrameReader::new(old_window).next().await.unwrap().unwrap();
         let AnyVersion { protocol } = serde_json::from_slice(&answer.body).unwrap();
         assert_eq!(protocol, u64::from(PROTOCOL_VERSION));
+        // The core hears of it, and not of a window of its own version.
+        assert!(Window::connect(&guard, Role::Core).await.is_ok());
+        assert_eq!(refusals.load(Ordering::Relaxed), 1);
     }
 }

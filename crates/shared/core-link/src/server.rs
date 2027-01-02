@@ -55,6 +55,7 @@ pub struct Services {
     requests: HashMap<&'static str, Handler>,
     states: HashMap<&'static str, Arc<dyn AnyState>>,
     window_gone: Option<Box<dyn Fn(WindowId) + Send + Sync>>,
+    other_protocol: Option<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl Services {
@@ -113,6 +114,11 @@ impl Services {
     /// Called once when a window has gone, crashed ones included.
     pub fn on_window_gone(&mut self, call: impl Fn(WindowId) + Send + Sync + 'static) {
         self.window_gone = Some(Box::new(call));
+    }
+
+    /// Called when a program of another version of the app wants to speak and cannot be understood.
+    pub fn on_other_protocol(&mut self, call: impl Fn() + Send + Sync + 'static) {
+        self.other_protocol = Some(Box::new(call));
     }
 }
 
@@ -274,6 +280,9 @@ impl Shared {
             return;
         };
         if protocol != u64::from(PROTOCOL_VERSION) {
+            if let Some(call) = &self.services.other_protocol {
+                call();
+            }
             return self.refuse(reader, writer, Outcome::OtherProtocol).await;
         }
         let Ok(hello) = serde_json::from_slice::<Hello>(&hello.body) else {

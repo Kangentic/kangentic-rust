@@ -2,7 +2,7 @@
 
 use std::io;
 use std::mem;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::utility_process::stderr_tail::StderrTail;
@@ -10,12 +10,14 @@ use kangentic_core_link::{LinkError, Role, Window};
 use kangentic_remote_link::error::RemoteError;
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep, timeout_at};
 
+use super::handover::{LeaveHost, WaitingHost};
 use super::{HostPid, NextNews, OutboxItem, TellHost};
-use crate::host_transport::{HearHost, HostLauncher, HostNews, HostProcess};
+use crate::host_transport::{HearHost, HostLauncher, HostNews, HostProcess, Leaving};
+use crate::lock;
 use crate::protocol::{FromHost, ToHost};
 
 /// How long a host may take until it can be reached. It ends by itself when the app never reaches it.
@@ -39,6 +41,14 @@ pub struct LauncherParts {
 /// Starts hosts, each a process that the app reaches through `core-link`.
 pub struct LinkLauncher {
     parts: Arc<LauncherParts>,
+    /// The first host, when an earlier app left one.
+    waiting: Mutex<Option<WaitingHost>>,
+}
+
+/// What goes to the host, in order.
+enum Outgoing {
+    Message(ToHost),
+    Leave(LeaveHost, oneshot::Sender<Result<(), LinkError>>),
 }
 
 impl LinkLauncher {
@@ -46,20 +56,34 @@ impl LinkLauncher {
     pub fn new(parts: LauncherParts) -> Self {
         Self {
             parts: Arc::new(parts),
+            waiting: Mutex::default(),
+        }
+    }
+
+    /// Goes on with the host that an earlier app left, and starts one only when that one has ended.
+    #[must_use]
+    pub fn going_on_with(self, waiting: Option<WaitingHost>) -> Self {
+        Self {
+            waiting: Mutex::new(waiting),
+            ..self
         }
     }
 }
 
 impl HostLauncher for LinkLauncher {
     fn start(&self, stderr: &StderrTail, hear: HearHost) -> io::Result<Arc<dyn HostProcess>> {
-        let pid = (self.parts.start)()?;
+        let waiting = lock(&self.waiting).take();
+        let pid = match &waiting {
+            Some(host) => host.pid,
+            None => (self.parts.start)()?,
+        };
         stderr.mark_stream_open();
         let (messages, queue) = mpsc::unbounded_channel();
         let (wanted, mut is_wanted) = watch::channel(true);
         let (parts, stderr) = (Arc::clone(&self.parts), stderr.clone());
         self.parts.runtime.spawn(async move {
             let is_lost = tokio::select! {
-                () = converse(&parts, pid, queue, &stderr, &hear) => true,
+                () = converse(&parts, (pid, waiting), queue, &stderr, &hear) => true,
                 // An error means that the app let go of the host.
                 _ = is_wanted.wait_for(|is_wanted| !is_wanted) => false,
             };
@@ -83,7 +107,7 @@ impl HostLauncher for LinkLauncher {
 
 struct LinkedHost {
     pid: u32,
-    messages: mpsc::UnboundedSender<ToHost>,
+    messages: mpsc::UnboundedSender<Outgoing>,
     wanted: watch::Sender<bool>,
 }
 
@@ -94,7 +118,14 @@ impl HostProcess for LinkedHost {
 
     fn post(&self, message: ToHost) -> io::Result<()> {
         let gone = |_| io::Error::new(io::ErrorKind::BrokenPipe, "the pty host is gone");
-        self.messages.send(message).map_err(gone)
+        self.messages.send(Outgoing::Message(message)).map_err(gone)
+    }
+
+    fn leave(&self, left: LeaveHost) -> Leaving {
+        let (answer, answered) = oneshot::channel();
+        // One that is gone drops the answer.
+        let _ = self.messages.send(Outgoing::Leave(left, answer));
+        Box::pin(async move { answered.await.unwrap_or(Err(LinkError::ConnectionLost)) })
     }
 
     /// Hangs up. The host ends when the app is gone, see [`run_host`](crate::entry::run_host).
@@ -106,16 +137,20 @@ impl HostProcess for LinkedHost {
 /// Talks with the host until it is gone.
 async fn converse(
     parts: &LauncherParts,
-    pid: u32,
-    queue: mpsc::UnboundedReceiver<ToHost>,
+    (pid, waiting): (u32, Option<WaitingHost>),
+    queue: mpsc::UnboundedReceiver<Outgoing>,
     stderr: &StderrTail,
     hear: &HearHost,
 ) {
-    let Some(window) = reach(parts, pid).await else {
-        return;
+    let (window, news_from) = match waiting {
+        Some(host) => (host.window, host.news_from),
+        None => match reach(parts, pid).await {
+            Some(window) => (window, 0),
+            None => return,
+        },
     };
     let told = tokio::select! {
-        error = hear_news(&window, stderr, hear) => error,
+        error = hear_news(&window, news_from, stderr, hear) => error,
         error = tell(&window, queue, hear) => error,
     };
     if !matches!(told, LinkError::ConnectionLost) {
@@ -146,9 +181,13 @@ async fn reach(parts: &LauncherParts, pid: u32) -> Option<Window> {
     }
 }
 
-/// Passes on what the host says. Returns when it can say no more.
-async fn hear_news(window: &Window, stderr: &StderrTail, hear: &HearHost) -> LinkError {
-    let mut after = 0;
+/// Passes on what the host says after the first `after` items. Returns when it can say no more.
+async fn hear_news(
+    window: &Window,
+    mut after: u64,
+    stderr: &StderrTail,
+    hear: &HearHost,
+) -> LinkError {
     loop {
         let news = match window.request(&NextNews { after }).await {
             Ok(news) => news,
@@ -170,11 +209,31 @@ async fn hear_news(window: &Window, stderr: &StderrTail, hear: &HearHost) -> Lin
 /// Tells the host what the app says. Returns when the host refuses to hear it.
 async fn tell(
     window: &Window,
-    mut queue: mpsc::UnboundedReceiver<ToHost>,
+    mut queue: mpsc::UnboundedReceiver<Outgoing>,
     hear: &HearHost,
 ) -> LinkError {
-    let mut messages = Vec::new();
-    while queue.recv_many(&mut messages, MOST_TOLD).await > 0 {
+    let (mut outgoing, mut messages) = (Vec::new(), Vec::new());
+    while queue.recv_many(&mut outgoing, MOST_TOLD).await > 0 {
+        // The app says nothing more while it leaves, so this is the last of them.
+        let mut leaving = None;
+        for item in outgoing.drain(..) {
+            match item {
+                Outgoing::Message(message) => messages.push(message),
+                Outgoing::Leave(left, answer) => leaving = Some((left, answer)),
+            }
+        }
+        if let Some((left, answer)) = leaving {
+            let told = TellHost(mem::take(&mut messages));
+            let heard = async {
+                if !told.0.is_empty() {
+                    window.request(&told).await?;
+                }
+                window.request(&left).await
+            };
+            // The app may have waited long enough.
+            let _ = answer.send(heard.await);
+            continue;
+        }
         let told = TellHost(mem::take(&mut messages));
         let outcome = match window.request(&told).await {
             Err(LinkError::TooLarge { .. }) => tell_each(window, told.0, hear).await,

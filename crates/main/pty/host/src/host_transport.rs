@@ -25,8 +25,10 @@ use kangentic_agent_common::utility_process::restart_policy::{
     UtilityRestartPolicy, UtilityRestartPolicyOptions,
 };
 use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail};
+use kangentic_core_link::LinkError;
 use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::memory::descriptor_table::DescriptorTable;
+use kangentic_remote_link::Later;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::remote_link::Answer;
 use tokio::runtime::Handle;
@@ -38,6 +40,7 @@ use self::heartbeat::{Beat, EndedStall, Holds, seconds};
 use crate::client::transport::{
     HearEvent, HostLifecycle, HostTransport, LateEnd, OnLate, RequestOptions, TakeAnswer,
 };
+use crate::host_link::handover::{LastNumbers, LeaveHost};
 use crate::lock;
 use crate::protocol::{
     FromHost, HostCommand, HostEvent, HostInit, HostMethod, HostRequest, LogLevel, ToHost,
@@ -85,7 +88,16 @@ pub trait HostProcess: Send + Sync {
     fn post(&self, message: ToHost) -> io::Result<()>;
 
     fn kill(&self);
+
+    /// Leaves the agents to the next app. Said after all that was posted before, and nothing is posted until it is
+    /// answered. A host that cannot wait answers with an error.
+    fn leave(&self, _left: LeaveHost) -> Leaving {
+        Box::pin(async { Err(LinkError::ConnectionLost) })
+    }
 }
+
+/// The answer to [`HostProcess::leave`].
+pub type Leaving = Later<Result<(), LinkError>>;
 
 /// Puts the terminals into the app itself.
 pub type StartFallback = Box<dyn Fn() -> io::Result<Arc<dyn HostTransport>> + Send + Sync>;
@@ -173,6 +185,8 @@ struct State {
     lifecycle: Option<Arc<dyn HostLifecycle>>,
     fallback: Option<Arc<dyn HostTransport>>,
     is_shutting_down: bool,
+    /// The host is asked to keep the agents for the next app. Until it has answered, nothing else is said to it.
+    is_leaving: bool,
     had_host: bool,
     lost_since_ready: bool,
     /// How many hosts ended that should have run on.
@@ -229,6 +243,11 @@ impl UtilityHostTransport {
         })
     }
 
+    /// Goes on with the numbers of the app before this one. Call it before anything is asked.
+    pub fn count_from(&self, last: LastNumbers) {
+        lock(&self.state).requests = last.request_id;
+    }
+
     /// `start()`
     pub fn start(&self) {
         self.change(|state| {
@@ -271,7 +290,8 @@ impl UtilityHostTransport {
     /// `send(message)`
     fn send(&self, state: &mut State, message: ToHost) {
         self.ensure_child(state);
-        match &state.child {
+        let child = state.child.as_ref().filter(|_| !state.is_leaving);
+        match child {
             // A host that takes no messages any more is about to be heard to have ended.
             Some(child) => drop(child.process.post(message)),
             None => state.queued.push(message),
@@ -659,6 +679,44 @@ impl UtilityHostTransport {
         }
         state.fallback = Some(fallback);
         self.tell_host_up(state, true);
+    }
+}
+
+/// How long the host may take to answer that it keeps the agents.
+const LEAVES_WITHIN: Duration = Duration::from_secs(2);
+
+impl UtilityHostTransport {
+    /// Leaves the host to the next app. After that this app has none, and starts none. When it fails, all is as before.
+    ///
+    /// # Errors
+    /// When there is no host, or it does not keep the agents.
+    pub async fn leave(&self, left: LeaveHost) -> Result<(), LinkError> {
+        let leaving = self.change(|state| {
+            let process = Arc::clone(&state.child.as_ref()?.process);
+            state.is_leaving = true;
+            Some(process.leave(left))
+        });
+        let Some(leaving) = leaving else {
+            return Err(LinkError::ConnectionLost);
+        };
+        let answer = tokio::time::timeout(LEAVES_WITHIN, leaving).await;
+        let answer = answer.unwrap_or(Err(LinkError::ConnectionLost));
+        self.change(|state| {
+            state.is_leaving = false;
+            if answer.is_ok() {
+                state.is_shutting_down = true;
+                state.heartbeat = None;
+                state.restart = None;
+                // Hangs up. What was said meanwhile was about terminals that the next app has.
+                state.child = None;
+                state.queued.clear();
+                return;
+            }
+            for message in std::mem::take(&mut state.queued) {
+                self.send(state, message);
+            }
+        });
+        answer
     }
 }
 

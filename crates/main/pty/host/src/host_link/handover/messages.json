@@ -1,0 +1,38 @@
+{
+  "number": 1,
+  "messages": {
+    "pty-host:number": {
+      "asks": null,
+      "answers": { "number": 7, "pid": 4100, "waits": true }
+    },
+    "pty-host:end": { "asks": null, "answers": true },
+    "pty-host:leave": {
+      "asks": {
+        "note": { "any": "thing" },
+        "ends": [
+          {
+            "ptyId": 3,
+            "exitSequence": ["\u0003", { "delayMs": 50 }, "/exit\r"],
+            "consoleCloseIsGraceful": false
+          }
+        ],
+        "waitMs": 180000
+      },
+      "answers": null
+    },
+    "pty-host:take-over": {
+      "asks": { "pid": 4200 },
+      "answers": {
+        "note": { "any": "thing" },
+        "newsFrom": 12,
+        "last": { "requestId": 9, "ptyId": 3, "processId": 2 }
+      }
+    },
+    "pty-host:tell": {
+      "asks": [{ "kind": "request", "body": { "id": 9, "request": { "method": "beginHandover", "params": {} } } }],
+      "answers": null
+    },
+    "pty-host:news": { "asks": { "after": 12 }, "answers": [{ "message": { "kind": "ready" } }] },
+    "pty-host:pid": { "asks": null, "answers": 4100 }
+  }
+}
