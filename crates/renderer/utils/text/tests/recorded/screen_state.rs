@@ -29,7 +29,9 @@ use kangentic_ui_utils_text::minute_clock::MinuteClock;
 use kangentic_ui_utils_text::on_idle::on_idle;
 use kangentic_ui_utils_text::open::{OpeningToast, OpeningToasts};
 use kangentic_ui_utils_text::page::{IdleCallbacks, Timers};
-use kangentic_ui_utils_text::projects::project_folder_toast::toast_project_folder_left;
+use kangentic_ui_utils_text::projects::project_folder_toast::{
+    toast_project_folder_left, toast_worktree_folder_left,
+};
 use kangentic_ui_utils_text::projects::project_probe::{ProjectPaths, ProjectProbes};
 use kangentic_ui_utils_text::registration::Registration;
 use kangentic_ui_utils_text::shared_resize_observer::{ResizeObserver, SharedResizeObserver};
@@ -569,6 +571,21 @@ fn says_that_a_project_folder_is_left() {
             &toasts,
             Rc::new(move |path| shown.add(format!("show {path}"))),
         );
+        case.assert_returns(&toasts.take(&log, &FakeSpawn::default()));
+    }
+}
+
+#[test]
+fn names_what_keeps_a_folder_there() {
+    for case in cases("newer/folder-left") {
+        let (log, toasts) = (Log::default(), SeenToasts::default());
+        let (of, left): (String, ProjectFolderLeft) = (case.argument(0), case.argument(1));
+        let shown = log.clone();
+        let show = Rc::new(move |path: &str| shown.add(format!("show {path}")));
+        match of.as_str() {
+            "project" => toast_project_folder_left(&left, &toasts, show),
+            _ => toast_worktree_folder_left(&left, &toasts, show),
+        }
         case.assert_returns(&toasts.take(&log, &FakeSpawn::default()));
     }
 }

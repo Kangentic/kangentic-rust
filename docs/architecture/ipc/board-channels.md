@@ -32,17 +32,19 @@ sources:
     title: What pushes project:listChanged
   - resource: crates/main/ipc/task-handlers/src/local_artifacts.rs
     title: The local artifact channels
+  - resource: crates/main/window/src/pushes.rs
+    title: Holds worktree:folderLeft until a window can show it
   - resource: crates/main/artifacts/src/delivery/answer_turns.rs
     title: Which turn end answers a send, behind artifacts:buildEnded
 ---
 # Board IPC channels
 
-## Projects (22 channels)
+## Projects (23 channels)
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
 | `project:list` | invoke | Fetch all projects (ordered by position) |
 | `project:create` | invoke | Create new project (inserted at position 0) |
-| `project:delete` | invoke | Delete project, close its task windows, reap its tasks' leftover processes, and clean up resources. Answers `{ folderLeft }`: null, or `{ path, reported }` for a folder that stayed on disk after 30 seconds of retries, where `reported` says the failure went to error reporting. The folder is the project's `.kangentic`, or, for an SSH project, Kangentic's own shell folder on this computer. Nothing on the host is touched. A second one for the same project waits for the first and gets its answer |
+| `project:delete` | invoke | Delete project, close its task windows, reap its tasks' leftover processes, and clean up resources. Answers `{ folderLeft }`: null, or `{ path, reported, blockedPath? }` for a folder that stayed on disk after 30 seconds of retries, where `reported` says the failure went to error reporting and `blockedPath` is the entry inside it that would not go, when it is known (`ProjectFolderLeft`). The folder is the project's `.kangentic`, or, for an SSH project, Kangentic's own shell folder on this computer. Nothing on the host is touched. A second one for the same project waits for the first and gets its answer |
 | `project:open` | invoke | Open project (init DB, recover sessions). Refused with `PROJECT_BEING_DELETED_PREFIX` while the project is being deleted and its row is still there, because opening it would make its database again. The page says so in a toast. Once the row is gone, it is refused as a project that is not there |
 | `project:getCurrent` | invoke | Get currently loaded project |
 | `project:openByPath` | invoke | Open project by filesystem path |
@@ -59,6 +61,7 @@ sources:
 | `project:moveProgress` | on | Event: progress during a one-step project move (`phase`: `moving`/`copying`, `copiedEntries`, `totalEntries`) |
 | `project:autoOpened` | on | Event: project auto-opened on launch |
 | `project:pathMissing` | on | Event: a registered project path no longer exists on disk |
+| `worktree:folderLeft` | on | Event, main window only: a Done task's worktree folder stays on disk because access to something in it is still refused 30 seconds after the first try. Carries the folder, the entry that would not go when it is known (`blockedPath`), and whether the failure went to error reporting (`ProjectFolderLeft`). At most once per folder in an app run, and held until a window can show it ([Worktree lifecycle](../worktrees/worktree-lifecycle.md)) |
 | `project:listChanged` | on | Event: the project list changed server-side (a stale project pruned, a recovered global DB, the projects of an SSH host hidden, deleted or shown again, or a project an agent registered with `kangentic_register_project`); tells the page to refetch `project:list` and `project:getCurrent` |
 | `project:pausedTasks` | invoke | Every project's paused cards (`PausedTasksByProject`) for the sidebar's paused count: each card whose latest session is suspended with no `startBlockedReason`, not archived, in board order |
 | `project:pausedTasksChanged` | on | Event: the whole paused-cards map again, pushed 250ms after a session event or a board write changed it, and only when it differs from the last one sent |

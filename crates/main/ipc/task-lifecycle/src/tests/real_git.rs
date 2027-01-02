@@ -52,7 +52,7 @@ use kangentic_git_worktrees::worktree_manager::{
     CreationOptions, EnsureWorktreeResult, WorktreeGitConfig, WorktreeSkip,
 };
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
-use kangentic_shared_types::{PRState, Task, WorktreeSkipReason};
+use kangentic_shared_types::{PRState, ProjectFolderLeft, Task, WorktreeSkipReason};
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -945,9 +945,12 @@ fn folders_of(project: &Project) -> WorktreeFolders {
     }
 }
 
-/// Removes `.kangentic` of the project as the app does, and passes over the 30 seconds of tries. Whether the folder was
+/// Removes `.kangentic` of the project as the app does, and passes over the 30 seconds of tries. The folder when it was
 /// left, and what was reported. No paths: the worktrees could not be listed.
-fn remove_kangentic(project: &Project, worktree_paths: Option<Vec<String>>) -> (bool, Vec<Value>) {
+fn remove_kangentic(
+    project: &Project,
+    worktree_paths: Option<Vec<String>>,
+) -> (Option<ProjectFolderLeft>, Vec<Value>) {
     let bench = Bench::new();
     let fake = FakeApp::new(&bench, serde_json::from_value(json!({})).unwrap());
     let remover = ProjectFolderRemover {
@@ -969,7 +972,7 @@ fn remove_kangentic(project: &Project, worktree_paths: Option<Vec<String>>) -> (
         .build()
         .unwrap();
     let left = runtime.block_on(remover.remove(&removal, None));
-    (left.is_some(), bench.events())
+    (left, bench.events())
 }
 
 fn names_in(folder: &str) -> Vec<String> {
@@ -1006,9 +1009,11 @@ fn a_denied_folder_of_a_removed_project_keeps_nothing_beside_it() {
         return;
     }
 
-    let (is_left, events) = remove_kangentic(&project, Some(vec![at("worktrees/43")]));
+    let (left, events) = remove_kangentic(&project, Some(vec![at("worktrees/43")]));
 
-    assert!(is_left);
+    let left = left.unwrap();
+    assert_eq!(left.path, kangentic);
+    assert_eq!(left.blocked_path, Some(at(&format!("{copy}/cache"))));
     assert_eq!(names_in(&kangentic), ["removed-worktrees"]);
     assert_eq!(names_in(&at("removed-worktrees")), ["42-mabc123-0a1b2c"]);
     assert_eq!(names_in(&at(copy)), ["cache"]);
@@ -1040,9 +1045,9 @@ fn a_link_left_in_a_removed_project_is_not_gone_through() {
         .make_link(&at("node_modules"), &link, LinkKind::Junction)
         .unwrap();
 
-    let (is_left, events) = remove_kangentic(&project, None);
+    let (left, events) = remove_kangentic(&project, None);
 
-    assert!(!is_left, "{events:?}");
+    assert!(left.is_none(), "{events:?}");
     assert!(!SystemFiles.exists(&at(".kangentic")));
     assert_eq!(std::fs::read_to_string(&package).unwrap(), "mine");
 }
@@ -1074,9 +1079,10 @@ fn a_held_folder_of_a_removed_project_is_left_empty() {
         .open(&kangentic)
         .unwrap();
 
-    let (is_left, events) = remove_kangentic(&project, Some(Vec::new()));
+    let (left, events) = remove_kangentic(&project, Some(Vec::new()));
 
-    assert!(is_left);
+    // The folder itself was held, and the user hears of that one already.
+    assert_eq!(left.unwrap().blocked_path, None);
     drop(held);
     assert_eq!(names_in(&kangentic), [""; 0]);
     assert_eq!(events[0][4]["blocked_by"], "held");

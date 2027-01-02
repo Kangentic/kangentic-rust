@@ -15,7 +15,7 @@ use kangentic_analytics::analytics::handled_report::ran_for_bucket;
 use kangentic_git_core::process::zombie_reaper::ZombieReaper;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::error::WorktreeError;
-use kangentic_git_worktrees::removal::removal_block::RemovalBlock;
+use kangentic_git_worktrees::removal::removal_block::{RemovalBlock, blocked_path_inside};
 use kangentic_git_worktrees::removal::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_git_worktrees::removal::worktree_removal::holder_tree_of;
 use kangentic_shared_types::{ProjectDeleteResult, ProjectFolderLeft};
@@ -198,7 +198,10 @@ impl ProjectFolderRemover {
             ],
         );
         tracing::error!("[PROJECT_DELETE] Failed to remove {folder}: {error}");
+        let failure = error.downcast_ref::<WorktreeError>();
         Some(ProjectFolderLeft {
+            blocked_path: failure
+                .and_then(|failure| blocked_path_inside(&folder, failure, self.platform)),
             path: folder,
             reported: is_reported,
         })

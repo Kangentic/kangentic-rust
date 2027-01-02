@@ -73,7 +73,7 @@ export const push = (method: string, ...values: unknown[]): Step => ['push', met
 export const answer = (name: string, value: unknown): Step => ['answer', name, value];
 const fail = (name: string, message: string): Step => ['fail', name, message];
 const wait = (milliseconds: number): Step => ['wait', milliseconds];
-const card: Step = ['click', 'card'];
+export const card: Step = ['click', 'card'];
 const button: Step = ['click', 'button'];
 
 // ---- What a window loads ----

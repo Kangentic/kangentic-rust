@@ -26,7 +26,8 @@ check of a pull request.
 One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 15, with 48
 computers, and up to 25 when over fifty crates changed. So take the part for a file when others need the computers, and the whole check when they do not.
 
-`crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. More than 10 crates take `-f parts=3`, and more
+`crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. `-f system=macos` takes a Mac alone, for what only
+macOS shows. It has no cache, and the account has five Macs at once, so name the one or two crates that need it. More than 10 crates take `-f parts=3`, and more
 than 30 `-f parts=6`: so many Windows computers share them, because one needs 39 minutes for 57.
 
 `window` on Linux takes one computer: under 45 minutes for two or three parts, and about 75 for `package`. The head of `scripts/port-box/window.mjs` has the parts. Its pictures

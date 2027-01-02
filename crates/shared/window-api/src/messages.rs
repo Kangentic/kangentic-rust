@@ -222,15 +222,10 @@ mod tests {
         by_method
     }
 
-    /// The messages of a later version of the original that are not here yet.
-    const NOT_HERE_YET: [&str; 1] = ["projects.onWorktreeFolderLeft"];
-
     /// [`recorded_of`] 0.74.0, and then what only a later version of the original has.
     fn recorded(name: &str) -> Vec<(String, Value)> {
-        let mut newer = recorded_of(&format!("newer/{name}"));
-        newer.retain(|(method, _)| !NOT_HERE_YET.contains(&method.as_str()));
         let mut all = recorded_of(name);
-        all.extend(newer);
+        all.extend(recorded_of(&format!("newer/{name}")));
         all
     }
 

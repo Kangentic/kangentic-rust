@@ -8,6 +8,8 @@ sources:
   - resource: crates/main/git/worktrees/src/create/spare_worktree/tests.rs
   - resource: crates/main/git/worktrees/src/removal/worktree_removal/tests.rs
   - resource: crates/main/git/worktrees/src/removal/removed_worktrees.rs
+  - resource: crates/main/git/worktrees/src/removal/removed_worktrees/refused_tests.rs
+  - resource: crates/main/git/worktrees/src/removal/removed_worktrees/real_rules_tests.rs
   - resource: crates/main/git/worktrees/src/git/git_queue.rs
   - resource: crates/main/git/worktrees/src/git/git_fetch_scheduler.rs
   - resource: crates/main/git/core/src/history/base_branch.rs
@@ -141,6 +143,21 @@ In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
 - `a_panic_in_one_copy_ends_the_delete_of_no_other`, `a_panic_in_one_copy_of_a_project_that_goes_keeps_no_other`,
   `a_stop_after_a_failure_is_still_a_stop`
 - `tries_a_folder_again_that_is_held_for_a_moment`, `clears_the_mark_of_a_read_only_file`
+
+**A copy that access is refused to** (`removed_worktrees/refused_tests.rs`):
+
+- `tells_of_a_refused_copy_once_after_a_second_look`, `the_wait_starts_over_for_another_entry`,
+  `says_nothing_when_the_refusal_ends_before_the_second_look`,
+  `says_nothing_of_a_copy_that_is_held_or_failed_otherwise_or_is_old`
+- `a_stop_calls_the_second_look_off`, `no_second_look_comes_while_the_app_ends`,
+  `tells_of_a_second_copy_that_is_refused_while_the_first_one_waits`
+- With the command of macOS faked, `clears_the_access_rules_of_what_is_left_once_and_the_copy_goes`,
+  `tells_once_of_a_folder_that_stays_though_the_rules_were_cleared_or_would_not_go` and
+  `runs_nothing_on_another_system_or_for_another_refusal`
+- On a Mac alone, with real rules (`real_rules_tests.rs`),
+  `a_rule_refuses_the_delete_whatever_the_mode_of_the_folder_around_it`,
+  `a_copy_full_of_rules_goes_and_what_a_link_points_at_keeps_its_own` and
+  `a_file_with_a_second_name_outside_keeps_its_rule`. A pull request only compiles there. The nightly run plays them
 
 `crates/main/transition-engine/engine/tests/recordings/cleanup.rs` covers the clean-up at a project
 open (`worktrees_of_finished_tasks_are_removed_again`, `orphaned_worktrees_are_told_apart`,

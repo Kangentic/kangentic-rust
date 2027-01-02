@@ -344,6 +344,45 @@ fn delete_answers() {
         .to_be(json!(["/mock/projects/HeldProject/.kangentic"]));
     expect(&toasts).that_stays().to_have_count(0);
 
+    // One entry kept the folder, so the toast names it, and a click shows it.
+    create_project(&page, "DeniedProject");
+    page.evaluate(
+        "() => {
+          const path = '/mock/projects/DeniedProject/.kangentic';
+          window.__mockShowItemInFolderCalls = [];
+          window.__mockProjectFolderLeft = {
+            path, blockedPath: path + '/worktrees/42/cache', reported: true,
+          };
+        }",
+    );
+    delete(&page, "DeniedProject");
+    expect(&toasts.get_by_test_id("toast-title")).to_have_text("Couldn't delete project folder");
+    expect(&toast_body(&toasts)).to_have_text("cache inside it can't be deleted.");
+    toast_body(&toasts).click();
+    poll(|| page.evaluate("() => window.__mockShowItemInFolderCalls")).to_be(json!([
+        "/mock/projects/DeniedProject/.kangentic/worktrees/42/cache"
+    ]));
+    expect(&toasts).that_stays().to_have_count(0);
+
+    // The worktree of a finished task stayed, and nobody asked for it: the core says so by itself. On Windows too the
+    // name of the entry stands alone.
+    page.evaluate(
+        r"() => {
+          const path = 'C:\\Users\\dev\\project\\.kangentic\\removed-worktrees\\42';
+          window.__mockShowItemInFolderCalls = [];
+          window.__mockFireWorktreeFolderLeft({
+            path, blockedPath: path + '\\out\\locked', reported: true,
+          });
+        }",
+    );
+    expect(&toasts.get_by_test_id("toast-title")).to_have_text("Couldn't delete worktree folder");
+    expect(&toast_body(&toasts)).to_have_text("locked inside it can't be deleted.");
+    toast_body(&toasts).click();
+    poll(|| page.evaluate("() => window.__mockShowItemInFolderCalls")).to_be(json!([
+        r"C:\Users\dev\project\.kangentic\removed-worktrees\42\out\locked"
+    ]));
+    expect(&toasts).that_stays().to_have_count(0);
+
     // A delete that fails brings its project back.
     create_project(&page, "LockedProject");
     page.evaluate("() => { window.__mockProjectDeleteThrow = 'database is locked'; }");

@@ -33,6 +33,7 @@ use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_core::process::remote_git::RemoteGitResolver;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::git::remote_worktree::RemoteWorktreeResolver;
+use kangentic_git_worktrees::removal::removal_block::blocked_path_inside;
 use kangentic_git_worktrees::worktrees::DirectoryMoves as _;
 use kangentic_ipc_handlers::register_all::answers::connect_hosts;
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
@@ -70,7 +71,9 @@ use kangentic_remote_hosts::hosting::remote_hosting::{
 };
 use kangentic_remote_hosts::report::RemoteReporters;
 use kangentic_remote_hosts::ssh::ssh_client::default_ssh_client_paths;
-use kangentic_remote_hosts::ssh::ssh_host_admin::{SshHostAdmin, SshHostAdminDeps};
+use kangentic_remote_hosts::ssh::ssh_host_admin::{
+    ShellFolderStays, SshHostAdmin, SshHostAdminDeps,
+};
 use kangentic_remote_hosts::ssh::ssh_setup::{SshSetup, run_program, system_user_name};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::system_clock;
@@ -632,7 +635,10 @@ impl HostSide {
                 let (worktrees, folder) = (removing.clone(), folder.to_owned());
                 Box::pin(async move {
                     let removed = worktrees.remove_folder_within_budget(&folder, None).await;
-                    removed.map_err(|error| HostError::new(error.to_string()))
+                    removed.map_err(|error| ShellFolderStays {
+                        blocked_path: blocked_path_inside(&folder, &error, platform),
+                        error: HostError::new(error.to_string()),
+                    })
                 })
             }),
             remote_projects_root: remote_projects_root(paths),

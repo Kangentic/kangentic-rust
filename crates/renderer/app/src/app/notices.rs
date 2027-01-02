@@ -1,6 +1,8 @@
 //! What the main process tells about the computer, artifacts, agents and accounts, and a click on a notice of the
 //! desktop.
 
+use std::rc::Rc;
+
 use crate::app::account_toasts::{
     describe_account_refused_waiting, describe_account_switched, describe_accounts_all_full,
     describe_accounts_following,
@@ -13,8 +15,9 @@ use kangentic_ui_hooks::window::HooksWindow as _;
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastActionIcon, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_utils_text::projects::project_folder_toast::toast_worktree_folder_left;
 use kangentic_window_api::messages::{
-    accounts, agents, config, leftover_processes, local_artifacts, notifications,
+    accounts, agents, config, leftover_processes, local_artifacts, notifications, projects, shell,
 };
 
 use super::toasts::{REASON_MS, lasting, opening, saying};
@@ -60,6 +63,21 @@ pub(super) fn follow_notifications(app: &MainWindow) -> Vec<Subscription> {
         }),
         app.hear(receive_click),
     ]
+}
+
+/// A finished task's worktree that something inside keeps on this computer, whichever project is open.
+fn receive_folder_left(app: &MainWindow, push: projects::OnWorktreeFolderLeft) {
+    let window = app.clone();
+    let show = move |path: &str| {
+        let full_path = path.to_owned();
+        window.run_unhandled(
+            window
+                .stores
+                .window
+                .ask(shell::ShowItemInFolder { full_path }),
+        );
+    };
+    toast_worktree_folder_left(&push.folder_left, &app.stores, Rc::new(show));
 }
 
 /// What a task left running. Its toast opens the list.
@@ -181,6 +199,7 @@ pub(super) fn follow(app: &MainWindow) -> Vec<Subscription> {
             let toast = NewToast::timed(ToastVariant::Error, title, push.message);
             app.toast(lasting(toast, REASON_MS));
         }),
+        app.hear(receive_folder_left),
         app.hear(receive_leftovers),
         // The main process gave up on a Stop that ended well after all.
         app.hear(|app, push: leftover_processes::OnStopSettled| {

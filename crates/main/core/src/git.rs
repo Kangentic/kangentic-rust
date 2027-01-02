@@ -78,6 +78,7 @@ use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_run_guard::TestBox;
 use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::ipc;
+use kangentic_window_api::messages::projects::OnWorktreeFolderLeft;
 use serde_json::{Value, json};
 
 use super::agent::may_start::MayStart;
@@ -233,6 +234,12 @@ impl GitSide {
                 watcher.release_under(&path);
             }
             Box::pin(ready(Ok(())))
+        })));
+        let (pushes, quitting) = (desk.pushes.clone(), Arc::clone(&desk.quitting));
+        worktrees.set_removed_worktree_left_listener(Some(Arc::new(move |folder_left| {
+            if !quitting.is_set() {
+                pushes.send_once_seen(&OnWorktreeFolderLeft { folder_left });
+            }
         })));
 
         let http = Arc::new(SystemHttp::new().map_err(io::Error::other)?);

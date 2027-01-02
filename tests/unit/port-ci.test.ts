@@ -253,7 +253,7 @@ describe('the workflow file', () => {
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
-    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-pages', 'proof-app', 'proof-program', 'proof-parts', 'proof']);
+    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'macos', 'window-page', 'window-windows', 'proof-pages', 'proof-app', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
     expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux', 'home-linux', 'moves-windows', 'moves-macos', 'starts-seed', 'starts-windows']);
   });
@@ -697,6 +697,17 @@ describe('what a person asks for', () => {
   it.each(['crates', 'screens'])('says of %s that it needs a name', (what) => {
     expect(/description: '(Crates or files.*)'/.exec(partWorkflow)![1]).toContain('Crates and screens need at least one');
     expect(chosenCommands({ RUN: what })[0]).toHaveLength(what === 'crates' ? 3 : 2);
+  });
+
+  it('plays each choice of a system on that system alone, and says so when a Mac is asked for anything but crates', () => {
+    const asked = /system:[\s\S]*?options: \[(.*)\]/.exec(partWorkflow)![1].split(', ');
+    const conditionOf = (id: string): string => jobsIn(partWorkflow).find((job) => job.id === id)!.condition;
+    const starts = (id: string, run: string, system: string): boolean =>
+      new Function('inputs', `return ${conditionOf(id)}`)({ run, system, names: 'one' }) as boolean;
+    const started = (run: string) => Object.fromEntries(asked.map((system) => [system, ['linux', 'windows', 'macos', 'window', 'window-page'].filter((id) => starts(id, run, system))]));
+    expect(started('crates')).toEqual({ both: ['linux', 'windows'], linux: ['linux'], windows: ['windows'], macos: ['macos'] });
+    expect(started('window')).toEqual({ both: ['window', 'window-page'], linux: ['window'], windows: ['window-page'], macos: ['macos'] });
+    expect(jobsIn(partWorkflow).find(({ id }) => id === 'macos')!.body).toMatch(/if: inputs\.run != 'crates'\n {8}run: \|\n {10}echo "::error::.*\n {10}exit 1\n/);
   });
 
   it('plays each named crate in one part, whatever the number of parts', () => {

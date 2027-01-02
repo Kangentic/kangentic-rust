@@ -429,7 +429,7 @@ fn input_output(call: &str) -> HostError {
 struct Rig {
     fake: Fake,
     disk: Arc<MemoryDisk>,
-    /// The renames and the removals of a project's folder that fail.
+    /// The renames and the removals of a project's folder that fail. `inside <folder>` names an entry in it.
     refused: Arc<Mutex<HashSet<String>>>,
     admin: Arc<SshHostAdmin>,
 }
@@ -538,7 +538,12 @@ fn rig(setting: &AdminSetting, files: &BTreeMap<String, String>, platform: Platf
         remove_folder: Arc::new(move |folder| {
             let is_refused = lock(&removals).contains(&format!("unlink {folder}"));
             let removed = if is_refused {
-                Err(input_output("unlink"))
+                Err(ShellFolderStays {
+                    error: input_output("unlink"),
+                    blocked_path: lock(&removals)
+                        .contains(&format!("inside {folder}"))
+                        .then(|| format!("{folder}/.kangentic/locked")),
+                })
             } else {
                 removed.remove_tree(folder).unwrap();
                 Ok(())
@@ -657,6 +662,24 @@ fn does_what_the_original_does() {
             run_in_order(replay(&case, platform));
         }
     }
+}
+
+/// The user hears of the one entry that keeps it, and not only of the whole folder.
+#[test]
+fn names_the_entry_inside_a_shell_folder_that_the_removal_stopped_at() {
+    run_in_order(async {
+        let setting = AdminSetting::default();
+        let rig = rig(&setting, &BTreeMap::new(), Platform::Linux);
+        let shell = format!("{}/shell-a", place(Platform::Linux, "remote-projects"));
+        lock(&rig.refused).extend([format!("unlink {shell}"), format!("inside {shell}")]);
+        let left = rig.admin.remove_shell_folder(&shell).await.unwrap();
+        assert_eq!(left.path, shell);
+        assert_eq!(
+            left.blocked_path,
+            Some(format!("{shell}/.kangentic/locked"))
+        );
+        rig.fake.0.status.dispose();
+    });
 }
 
 /// Two saves at once could else each trust the new address's key and write their own row.

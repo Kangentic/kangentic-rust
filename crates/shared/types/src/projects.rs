@@ -97,12 +97,16 @@ string_enum! {
     }
 }
 
-/// A deleted project's folder that is still on this computer.
+/// A folder Kangentic was deleting that is still on this computer: a deleted project's, or a Done task's worktree.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectFolderLeft {
     pub path: String,
     /// Main sent the failure to error reporting in this run.
     pub reported: bool,
+    /// The entry inside `path` that would not go. `None` when that is not known, or is `path` itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

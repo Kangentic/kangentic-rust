@@ -516,6 +516,7 @@ impl DeskThread {
         window: WindowId,
     ) -> impl Future<Output = std::result::Result<FirstBoard, Failure>> + Send + use<> {
         let page = self.page_of(window);
+        self.pushes.page_loads();
         self.begin("the first board", None, move |desk, handlers| {
             // First, so that a change after it shows.
             let pushes = desk.pushes.count();

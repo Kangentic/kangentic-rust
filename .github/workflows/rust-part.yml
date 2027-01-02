@@ -15,9 +15,9 @@ on:
         type: string
         default: ''
       system:
-        description: 'For crates and the window: where'
+        description: 'For crates and the window: where. A Mac plays crates only, and only when it is asked for'
         type: choice
-        options: [both, linux, windows]
+        options: [both, linux, windows, macos]
         default: both
       parts:
         description: 'For crates: on how many Windows computers. Six of them take two on Linux'
@@ -47,7 +47,7 @@ jobs:
   # The names come in as variables and never as text of a command.
   linux:
     name: Chosen part (Linux ${{ matrix.part }})
-    if: inputs.run != 'proof' && inputs.run != 'window' && (inputs.run != 'crates' || inputs.system != 'windows')
+    if: inputs.run != 'proof' && inputs.run != 'window' && (inputs.run != 'crates' || inputs.system == 'both' || inputs.system == 'linux')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -82,7 +82,7 @@ jobs:
   # and installs and opens each on the systems it is for. `window-windows` below is the window on Windows.
   window:
     name: Chosen part (Linux window)
-    if: inputs.run == 'window' && inputs.system != 'windows'
+    if: inputs.run == 'window' && (inputs.system == 'both' || inputs.system == 'linux')
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
@@ -128,7 +128,7 @@ jobs:
 
   windows:
     name: Chosen part (Windows ${{ matrix.part }})
-    if: inputs.run == 'crates' && inputs.system != 'linux'
+    if: inputs.run == 'crates' && (inputs.system == 'both' || inputs.system == 'windows')
     runs-on: windows-2025
     timeout-minutes: 60
     strategy:
@@ -149,11 +149,34 @@ jobs:
           ours: windows-2025
       - run: node scripts/port-ci.mjs chosen
 
+  # Nothing is kept for a Mac, so it compiles all libraries first. The account has five Macs at once, for all its repositories.
+  macos:
+    name: Chosen part (macOS)
+    if: inputs.system == 'macos'
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      PART: 1/1
+      RUN: ${{ inputs.run }}
+      NAMES: ${{ inputs.names }}
+    steps:
+      # Else a run that was asked for it would play nothing and be green.
+      - name: A Mac plays crates only
+        if: inputs.run != 'crates'
+        run: |
+          echo "::error::Only crates are played on a Mac. Take 'linux', 'windows' or 'both' as the system"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+      - run: node scripts/port-ci.mjs chosen
+
   # The same window on Windows, on the desktop of the computer itself. The page is the same on every system, and what builds it is
   # fetched for Linux only.
   window-page:
     name: Page of the window
-    if: inputs.run == 'window' && inputs.system != 'linux' && (inputs.names != 'package' || inputs.system == 'windows')
+    if: inputs.run == 'window' && (inputs.system == 'both' || inputs.system == 'windows') && (inputs.names != 'package' || inputs.system == 'windows')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -23,6 +23,8 @@ sources:
   - resource: crates/main/agent/common/src/shared/git_file_pointer.rs
   - resource: crates/main/ipc/task-lifecycle/src/cleanup/session_folders.rs
   - resource: crates/main/git/worktrees/src/removal/removed_worktrees.rs
+  - resource: crates/main/git/worktrees/src/removal/refused_copies.rs
+  - resource: crates/main/git/worktrees/src/removal/access_rules.rs
   - resource: crates/main/git/worktrees/src/removal/removal_block.rs
   - resource: crates/main/git/worktrees/src/create/node_modules_link.rs
   - resource: crates/main/git/worktrees/src/removal/remove_folder_within_budget.rs
@@ -616,7 +618,8 @@ call a junction a folder, an entry counts as a folder only when `readlink` answe
 link). On any other error it is not entered and not deleted. On macOS and Linux it makes a
 read-only parent writable before it removes an entry, except for the folder the delete was asked
 for: that folder's parent is outside the tree (a project delete's is the user's own project
-folder), so its mode is never changed. Measured on Windows over 6,239 entries, 0.74.0's walk
+folder), so its mode is never changed. On macOS it also clears access rules, for its own copies only
+([below](#a-folder-a-macos-access-rule-protects)). Measured on Windows over 6,239 entries, 0.74.0's walk
 took about 1.5 times as long as Node's recursive delete, and nothing waits on it.
 
 An entry that will not go keeps only itself and its parents. The walk notes it, removes everything
@@ -644,9 +647,49 @@ What each call answers, measured on Windows 11 in the Electron app:
 | A process's working directory | ok | `EINVAL` | ok | `EBUSY` | `EBUSY` |
 
 A folder that is about to go answers exactly like one that never will. So no removal gives up early
-on a denied folder, and a project delete keeps its 30 seconds of retries for one. The deleter retries a
-copy that stayed at each project open and after a later Done move, with a line in the log only. There is no backoff, since what is
-left of such a copy is a few folders.
+on a denied folder, and a project delete keeps its 30 seconds of retries for one. The deleter waits
+the same 30 seconds before it says anything. When access to a copy set aside in this run is refused, it
+looks again after that (`plan_second_look`). If the same entry is still refused, it reports it, and the user
+gets one toast that stays and names the entry (`set_removed_worktree_left_listener`, the
+`worktree:folderLeft` push). With no window open, as on macOS after the last one closes, the push waits for
+the next window that can show it (`send_once_seen`, `crates/main/window/src/pushes.rs`). A quit drops what
+still waits, and a later run retries that folder with a line in the log only. So does this run for a copy
+another program holds, and for one set aside in an earlier run: both are retried at each project open and
+after a later Done move. There is no backoff, since what is left of such a copy is a few folders.
+
+#### A folder a macOS access rule protects
+
+macOS folders can carry an access control list beside their mode. A rule that denies deleting keeps a
+folder on disk, and `chmod` with a mode leaves the rule in place, so a set-aside copy stayed and the
+user was told about it (DESKTOP-8B).
+
+What each step answers, measured on macOS 26.7.3 in the Electron app, as a user who owns everything in the
+table. Files answer as folders do, with `unlink` for `rmdir`:
+
+| What protects the folder | `rmdir` | After `chmod 0700` on its parent | After `chmod -h -N` on both |
+|---|---|---|---|
+| A rule on it that denies `delete` | `EACCES` | `EACCES` | ok |
+| A rule on its parent that denies `delete_child` | `EACCES` | `EACCES` | ok |
+| The `uchg` flag on it or on its parent | `EPERM` | `EPERM` | `EPERM` |
+| A read-only parent (`0555`) | `EACCES` | ok | |
+
+So when any entry of a copy answers `EACCES` on macOS, `delete_removed_worktree` clears the rules on what
+is left of that copy and walks it once more. It does so also when the walk ends with another entry's
+`EPERM`, which no clear ends. The first walk removed everything that would go, so this is one command and
+one more walk a pass, however many folders carry a rule. The command (`clear_access_rules`) changes nothing
+outside the copy:
+
+- `find` enters no link and stays on the volume. `chmod -h` acts on a link itself. Without `-h`,
+  `chmod -N` on a link cleared the rule on the folder it points at.
+- A rule belongs to the file, not to its name, and pnpm hard-links files from its store. So only
+  files with one name are cleared. A file with another name elsewhere that carries its own rule stays,
+  and the user is told.
+
+Only the copies in `removed-worktrees/` get this, from the deleter and from a project delete. The
+walker never does it for its other callers (artifacts, uploads, `set-aside/`, the `.kangentic/`
+removal). A worktree whose own folder denies `delete` never gets here. macOS refuses to rename it, so
+the Done move falls back to the in-place removal, which clears no rules. A rule that denies listing a
+folder also stays, since `chmod` has to open it.
 
 A rename fails when something still holds the directory (Windows refuses to rename a folder with a
 file open in it). Then the worktree is removed in place as before, with the scheduled retries
@@ -655,7 +698,8 @@ next project open sweeps the folder. Project relocation stops it before the fold
 project delete runs it to the end, without the gate, before it removes `.kangentic/`. A Done move
 that lands while the deleter is stopping starts no new one inside that folder; the next open
 deletes its copy. A copy that fails to delete, or whose delete ends in a panic, is
-skipped until the deleter has ended, and retried at the next Done move or the next open.
+skipped until the deleter has ended, and retried at the next Done move, the next open or the second look
+above. Stopping the deleter calls that second look off.
 
 A link that will not come out refuses the removal. When a `node_modules` junction or symlink, or a
 linked folder the record names, cannot be removed, when Windows refuses to say whether
@@ -699,7 +743,7 @@ With no valid marker (every project before this shipped, a copied folder, a move
 
 - **Hook removal** -- Removes all Kangentic hooks from `.claude/settings.local.json`. Backs up the file before modification, restores on error. Removes empty settings files and `.claude/` directories if they only contained our hooks.
 - **The project cleanup** (`projects/delete.rs` of the task handlers) -- Kills all PTYs, closes each task's pop-out windows and offscreen browser lane (`task_windows.rs`, all of the project's when the task list cannot be read), reaps their leftover processes (`reap_task_leftovers`), detaches worktrees, strips hooks, removes the DB files, removes Kangentic's block from `.git/info/exclude` (never the tracked `.gitignore`), and removes `kangentic.json` only when git does not track it. It returns the last step, removing `.kangentic/`, which the caller runs once the project's row is gone. A project that is itself a worktree has no such step.
-- **The folder removal** (`crates/main/ipc/task-lifecycle/src/projects/project_folder_removal.rs`) is that step. It deletes the worktrees a Done move set aside (`delete_removed_worktrees_now`, without the init-script gate), clears each worktree's links, then removes `.kangentic/` with the walker that never enters a link (`remove_folder_within_budget`). A folder another program holds is retried for 30 seconds without blocking the core (DESKTOP-86). `project:delete` answers with a folder that stayed, and the page, which took the row away at once, names it in a toast. A link that would not come out first, or worktree folders that could not be listed, keep nothing else: the walker removes a link as a link and never enters an entry it cannot identify. The report's `links_cleared` reads `no` then, and when a set-aside copy that stayed may hold a link. Adding a project at the same path, or relocating one there, ends the retries first (`settle`), or they would delete the new project's files. A quit does not wait, so a folder still held then stays with no word.
+- **The folder removal** (`crates/main/ipc/task-lifecycle/src/projects/project_folder_removal.rs`) is that step. It deletes the worktrees a Done move set aside (`delete_removed_worktrees_now`, without the init-script gate), clears each worktree's links, then removes `.kangentic/` with the walker that never enters a link (`remove_folder_within_budget`). A folder another program holds is retried for 30 seconds without blocking the core (DESKTOP-86). `project:delete` answers with a folder that stayed and the entry inside that kept it (`blockedPath`), and the page, which took the row away at once, names that entry in a toast. A click on the toast shows the entry. A link that would not come out first, or worktree folders that could not be listed, keep nothing else: the walker removes a link as a link and never enters an entry it cannot identify. The report's `links_cleared` reads `no` then, and when a set-aside copy that stayed may hold a link. Adding a project at the same path, or relocating one there, ends the retries first (`settle`), or they would delete the new project's files. A quit does not wait, so a folder still held then stays with no word.
 - **The workflow detach** runs first in the project cleanup, before any PTY is killed and whether or not the folder still exists. It takes the project's tasks out of every workflow, drops links in other homes that name them, and releases the tasks in other projects of a workflow the project was home to. A running or paused workflow homed elsewhere that is left with no task is deleted, but only when every project could be read. The cleanup ends the project's workflow agents on both paths, before the project's database closes.
 
 ### On Task Delete

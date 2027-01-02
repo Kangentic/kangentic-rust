@@ -1097,10 +1097,12 @@ in one Sentry org, one triage surface.
     `link_record`, `link_create`, `link_remove` (a `node_modules` link that stayed, or on Windows a
     `node_modules` that could not be read to tell) and `link_precheck`. The set-aside folder:
     `removed_deleter` (the background deleter stopped, so `removed-worktrees/` grows without
-    bound; a panic in the delete of one copy ends only that one, and the hook for panics reports it)
+    bound; a panic in the delete of one copy ends only that one, and the hook for panics reports it),
+    `removed_drain` (a set-aside copy that access is still refused to 30 seconds after the first try,
+    which the user is told about once)
     and `removed_delete` (a project delete's first pass over a
     set-aside copy, at `warning`, since `delete_kangentic_folder` tries the same files again and
-    reports what stays; adds `blocked_by`, described under `worktree_removal` below). Spares: `spare_discard` and `spare_check`. `reap_walk` (the
+    reports what stays). The last two add `blocked_by`, described under `worktree_removal` below. Spares: `spare_discard` and `spare_check`. `reap_walk` (the
     removal-failure reap's own walk threw). The Changes panel: `diff_watch`,
     `changes_commits_in_clone`, `changes_branch_log` and `changes_commit_files`, plus
     `untracked_count` and `untracked_count_worker`: an untracked file whose lines could not be
@@ -3767,6 +3769,11 @@ this".
     ([measured](../architecture/worktrees/worktree-lifecycle.md#a-folder-windows-denies-access-to)),
     so this word never means the folder will stay for good.
   - `no_delete`: it can be read and not deleted. Its rights say so, or a program is running from it.
+  - `no_delete_cleared`: the same on macOS, after the access rules on a set-aside copy were cleared, so
+    no rule the clear reaches was the cause. It leaves three alone: one on a file hard-linked from
+    outside the copy, one on a link itself, and one on the folder the copy is in. Only `removed_drain`
+    and `removed_delete` send it. On macOS a plain `no_delete` with `EACCES` from those two stages
+    means the clear itself failed (DESKTOP-8B).
   - `held`: another program has it open (`EBUSY`).
   - `other`: any other error, or an entry that was gone by the time it was looked at.
 

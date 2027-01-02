@@ -328,7 +328,8 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 `/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
 `rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container`, `end-to-end`, `proof` or `window`), `names` for the
-crates or files, and for crates `system` and `parts`. `parts` cuts many crates by measured seconds over three or six Windows computers. A word in `id` names the run, and runs of one branch with different words go side by side. `crates`, `screens` and `proof` need at least one name, and for the others no name means all. The last job of
+crates or files, and for crates `system` and `parts`. `system=macos` plays crates on a Mac, where a pull request only compiles, and nothing
+else can be played there. `parts` cuts many crates by measured seconds over three or six Windows computers. A word in `id` names the run, and runs of one branch with different words go side by side. `crates`, `screens` and `proof` need at least one name, and for the others no name means all. The last job of
 the whole check is called `Result` then, and a part has no such job. So neither can pass for the check of a pull request.
 
 `window` opens the app's real window, with the ready-made Chromium that draws it, and plays the parts that `names` has. `system=linux` does it in the test container, and

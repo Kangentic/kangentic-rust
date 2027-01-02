@@ -326,6 +326,7 @@ impl ProjectMessages {
                 Some(ProjectFolderLeft {
                     reported: reports.report_and_tell(HANDLER_STEP, &error, &tags, &[]),
                     path: project.path.clone(),
+                    blocked_path: None,
                 })
             }
         }

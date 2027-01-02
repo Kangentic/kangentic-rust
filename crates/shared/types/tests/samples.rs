@@ -176,11 +176,17 @@ fn the_newer_types_are_the_original_s() {
     let cases = load(env!("CARGO_MANIFEST_DIR"), "newer/samples");
     assert_eq!(
         names(&cases),
-        ["SpawnSessionInput", "SessionsSpawnInput", "SessionEvent"]
+        [
+            "SpawnSessionInput",
+            "SessionsSpawnInput",
+            "SessionEvent",
+            "ProjectFolderLeft"
+        ]
     );
     check_shape::<SpawnSessionInput>(&cases[0], "SpawnSessionInput");
     check_shape::<SessionsSpawnInput>(&cases[1], "SessionsSpawnInput");
     check_shape::<SessionEvent>(&cases[2], "SessionEvent");
+    check_shape::<ProjectFolderLeft>(&cases[3], "ProjectFolderLeft");
 
     let cases = load(env!("CARGO_MANIFEST_DIR"), "newer/values");
     assert_eq!(

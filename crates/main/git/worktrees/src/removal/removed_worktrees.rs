@@ -11,7 +11,7 @@
 use std::collections::{HashMap, HashSet};
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
-use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -22,6 +22,7 @@ use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics::analytics::handled_report::ReportLevel;
 use kangentic_diagnostics::logs::project_log::carry_project_log;
 use kangentic_mobile_bridge_relay::uploads::sweep::{DeletingTree, SweepOutside, TreeDeletion};
+use kangentic_shared_types::ProjectFolderLeft;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
@@ -29,7 +30,10 @@ use crate::create::worktree_creation_registry::path_key;
 use crate::disk::{DiskError, DiskResult, WorktreeDisk};
 use crate::error::WorktreeError;
 use crate::removal::link_check::is_link_entry;
-use crate::removal::removal_block::is_access_refusal;
+use crate::removal::refused_copies::{
+    FolderLeftListener, Refusal, RefusedCopies, SECOND_LOOK_AFTER,
+};
+use crate::removal::removal_block::{RemovalBlock, blocked_path_inside, is_access_refusal};
 use crate::worktrees::{Worktrees, lock, random_hex};
 
 /// `REMOVED_WORKTREES_FOLDER`
@@ -203,6 +207,29 @@ pub(crate) trait DeletionWatch: Send + Sync {
     fn before_batch(&self) -> BoxFuture<'_, bool>;
 
     fn on_removed(&self) {}
+
+    /// Told the code of each entry that stays, not only of the one the delete fails with.
+    fn on_kept(&self, _code: &str) {}
+}
+
+/// Passes all on, and notes whether an entry answered `EACCES`, which is what an access rule of macOS gives.
+struct NotingRules<'a> {
+    watch: &'a dyn DeletionWatch,
+    is_denied: AtomicBool,
+}
+
+impl DeletionWatch for NotingRules<'_> {
+    fn before_batch(&self) -> BoxFuture<'_, bool> {
+        self.watch.before_batch()
+    }
+
+    fn on_removed(&self) {
+        self.watch.on_removed();
+    }
+
+    fn on_kept(&self, code: &str) {
+        self.is_denied.fetch_or(code == "EACCES", Ordering::Relaxed);
+    }
 }
 
 /// Goes on until this says so.
@@ -226,6 +253,7 @@ impl Walk<'_> {
     /// `recordFailure`: notes an entry that stays, and the rest still goes. The first one that is refused counts, or else
     /// the first. A program lets go of what it holds, and a refusal does not end by itself.
     fn record(&self, error: DiskError) {
+        self.watch.on_kept(error.code());
         let mut failure = lock(&self.failure);
         let counts_more = failure.as_ref().is_none_or(|known| {
             !is_access_refusal(known.code()) && is_access_refusal(error.code())
@@ -266,6 +294,9 @@ struct Progress {
     removed_entries: usize,
     /// More was set aside meanwhile, so the folder has to be listed again.
     rerun: bool,
+    /// What would not go. A rerun does not walk it again. The next open of the project does, and so does a second look,
+    /// which clears this.
+    failed: HashSet<String>,
 }
 
 /// The delete that runs for one project.
@@ -276,22 +307,29 @@ struct Drain {
     done: CancellationToken,
 }
 
-/// Those of every project.
+/// The deletes of every project. They and the second looks are under one lock, so that no second look starts a delete
+/// while the project is told to stop.
 #[derive(Default)]
-pub(crate) struct Drains(Mutex<HashMap<String, Arc<Drain>>>);
-
-impl Drains {
-    fn forget(&self, key: &str, drain: &Arc<Drain>) {
-        forget(&mut lock(&self.0), key, drain);
-    }
+pub(crate) struct Drains {
+    running: Mutex<RunningDrains>,
+    left_listener: Mutex<Option<FolderLeftListener>>,
 }
 
-fn forget(drains: &mut HashMap<String, Arc<Drain>>, key: &str, drain: &Arc<Drain>) {
-    if drains
-        .get(key)
-        .is_some_and(|known| Arc::ptr_eq(known, drain))
-    {
-        drains.remove(key);
+#[derive(Default)]
+struct RunningDrains {
+    by_project: HashMap<String, Arc<Drain>>,
+    refused: RefusedCopies,
+}
+
+impl RunningDrains {
+    fn forget(&mut self, key: &str, drain: &Arc<Drain>) {
+        if self
+            .by_project
+            .get(key)
+            .is_some_and(|known| Arc::ptr_eq(known, drain))
+        {
+            self.by_project.remove(key);
+        }
     }
 }
 
@@ -305,7 +343,7 @@ struct RunningDrain {
 impl Drop for RunningDrain {
     fn drop(&mut self) {
         lock(&self.drain.progress).phase = Phase::Idle;
-        self.worktrees.drains().forget(&self.key, &self.drain);
+        lock(&self.worktrees.drains().running).forget(&self.key, &self.drain);
         self.drain.done.cancel();
     }
 }
@@ -318,32 +356,31 @@ impl RunningDrain {
     async fn run(&self) {
         let platform = self.worktrees.platform();
         let root = removed_worktrees_root_for(&self.drain.project_path, platform);
-        // A rerun does not walk what failed again. The next open of the project does.
-        let mut failed = HashSet::new();
         loop {
             lock(&self.drain.progress).rerun = false;
             for name in self.worktrees.list_removed_worktrees(&root).await {
                 if self.should_stop() {
                     return;
                 }
-                if !failed.contains(&name) && !self.delete(&root, &name).await {
-                    failed.insert(name);
+                let has_failed = lock(&self.drain.progress).failed.contains(&name);
+                if !has_failed {
+                    self.delete(&root, &name).await;
                 }
             }
             if self.should_stop() {
                 return;
             }
             // A schedule holds the same lock. So it is seen here, or it finds no drain and starts one.
-            let mut drains = lock(&self.worktrees.drains().0);
+            let mut drains = lock(&self.worktrees.drains().running);
             if !lock(&self.drain.progress).rerun {
-                forget(&mut drains, &self.key, &self.drain);
+                drains.forget(&self.key, &self.drain);
                 return;
             }
         }
     }
 
-    /// `deleteOneEntry(drain, entryPath, name)`: false when it failed.
-    async fn delete(&self, root: &str, name: &str) -> bool {
+    /// `deleteOneEntry(drain, entryPath, name)`
+    async fn delete(&self, root: &str, name: &str) {
         let platform = self.worktrees.platform();
         let entry_path = platform.join(&[root, name]);
         let started_at = self.worktrees.now_ms();
@@ -363,19 +400,71 @@ impl RunningDrain {
             .await
             .unwrap_or_else(|_| Err(WorktreeError::plain("The delete ended in a panic")));
         match &outcome {
-            Ok(TreeDeletion::Deleted) => tracing::info!(
-                "[REMOVED-WORKTREES] Deleted {name}: {} entries in {}ms (waited {}ms for init scripts)",
-                lock(&self.drain.progress).removed_entries - removed_before,
-                self.worktrees.now_ms() - started_at,
-                watch.waited_ms.load(Ordering::Relaxed)
-            ),
+            Ok(TreeDeletion::Deleted) => {
+                let mut drains = lock(&self.worktrees.drains().running);
+                drains.refused.forget(&entry_path);
+                drop(drains);
+                tracing::info!(
+                    "[REMOVED-WORKTREES] Deleted {name}: {} entries in {}ms (waited {}ms for init scripts)",
+                    lock(&self.drain.progress).removed_entries - removed_before,
+                    self.worktrees.now_ms() - started_at,
+                    watch.waited_ms.load(Ordering::Relaxed)
+                );
+            }
             Ok(TreeDeletion::Stopped) => {}
-            Err(error) => tracing::warn!(
-                "[REMOVED-WORKTREES] Could not delete {name} (code={}), will try again later: {error}",
-                error.disk_code()
-            ),
+            Err(error) => {
+                lock(&self.drain.progress).failed.insert(name.to_owned());
+                tracing::warn!(
+                    "[REMOVED-WORKTREES] Could not delete {name} (code={}), will try again later: {error}",
+                    error.disk_code()
+                );
+                self.note_refused_copy(&entry_path, name, error).await;
+            }
         }
-        outcome.is_ok()
+    }
+
+    /// `noteRefusedCopy`: plans a second look at a copy that access is refused to, and after that one reports it and
+    /// tells the user, once. A copy of an earlier run is tried again in silence: the user was told then, or not at all.
+    async fn note_refused_copy(&self, entry_path: &str, name: &str, error: &WorktreeError) {
+        let worktrees = &self.worktrees;
+        if aside_time_of(name).is_none_or(|set_aside| set_aside < worktrees.started_at()) {
+            return;
+        }
+        let blocked_by = worktrees.removal_block_of(error).await;
+        if matches!(blocked_by, RemovalBlock::Held | RemovalBlock::Other) {
+            return;
+        }
+        let blocked_path = blocked_path_inside(entry_path, error, worktrees.platform());
+        {
+            let mut drains = lock(&worktrees.drains().running);
+            if self.should_stop() {
+                return;
+            }
+            let now = worktrees.now_ms();
+            match drains.refused.note(entry_path, blocked_path.clone(), now) {
+                Refusal::Lasting => {}
+                Refusal::Told => return,
+                Refusal::TooEarly => {
+                    worktrees.plan_second_look(&mut drains, &self.key, &self.drain.project_path);
+                    return;
+                }
+            }
+        }
+        let is_reported = crate::error::report(
+            worktrees.git().worktree_reporter(),
+            error,
+            &[("stage", "removed_drain")],
+            &[("blocked_by", blocked_by.as_str())],
+            ReportLevel::Error,
+        );
+        let listener = lock(&worktrees.drains().left_listener).clone();
+        if let Some(listener) = listener {
+            listener(ProjectFolderLeft {
+                path: entry_path.to_owned(),
+                reported: is_reported,
+                blocked_path,
+            });
+        }
     }
 }
 
@@ -633,8 +722,71 @@ impl Worktrees {
         watch: &dyn DeletionWatch,
     ) -> Result<TreeDeletion, WorktreeError> {
         assert_removed_worktree_entry(project_path, entry_path, self.platform())?;
-        let deletion = self.delete_tree_without_following_links(entry_path, watch);
-        Ok(deletion.await?)
+        let noting = NotingRules {
+            watch,
+            is_denied: AtomicBool::new(false),
+        };
+        let first = self
+            .delete_tree_without_following_links(entry_path, &noting)
+            .await;
+        let error = match first {
+            Ok(deletion) => return Ok(deletion),
+            Err(error) => error,
+        };
+        // A refusal to remove the folder itself ends the delete, so it is in the error alone.
+        noting.on_kept(error.code());
+        // The error may be the `EPERM` of another entry.
+        let may_be_a_rule = self.platform() == Platform::MacOs
+            && noting.is_denied.load(Ordering::Relaxed)
+            && is_access_refusal(error.code());
+        if !may_be_a_rule {
+            return Err(error.into());
+        }
+        if !watch.before_batch().await {
+            return Ok(TreeDeletion::Stopped);
+        }
+        let is_cleared = self.clear_access_rules(entry_path).await;
+        let again = self.delete_tree_without_following_links(entry_path, watch);
+        Ok(again.await.map_err(|error| DiskError {
+            is_after_rules_cleared: is_cleared,
+            ..error
+        })?)
+    }
+
+    /// `setRemovedWorktreeLeftListener(listener)`: told of a worktree that was set aside in this run and stays on the
+    /// disk, once.
+    pub fn set_removed_worktree_left_listener(&self, listener: Option<FolderLeftListener>) {
+        *lock(&self.drains().left_listener) = listener;
+    }
+
+    /// `scheduleConfirmation(projectPath)`: looks at the copies of this project again once a refusal had time to end. A
+    /// project has one such look at a time.
+    fn plan_second_look(&self, drains: &mut RunningDrains, key: &str, project_path: &str) {
+        let Some(called_off) = drains.refused.plan(key) else {
+            return;
+        };
+        let (worktrees, key) = (self.clone(), key.to_owned());
+        let project_path = project_path.to_owned();
+        tokio::spawn(carry_project_log(async move {
+            tokio::select! {
+                () = sleep(SECOND_LOOK_AFTER) => {}
+                () = called_off.cancelled() => return,
+            }
+            let mut drains = lock(&worktrees.drains().running);
+            // It can be called off in the same moment.
+            if called_off.is_cancelled() {
+                return;
+            }
+            drains.refused.take_plan(&key);
+            if worktrees.is_shutting_down() {
+                return;
+            }
+            // A delete that still runs skips what failed in it, which is the copy to look at.
+            if let Some(drain) = drains.by_project.get(&key) {
+                lock(&drain.progress).failed.clear();
+            }
+            worktrees.schedule_in(&mut drains, key, &project_path);
+        }));
     }
 
     /// `scheduleRemovedWorktreeDeletion(projectPath)`: deletes what was set aside in this project, in the
@@ -642,29 +794,30 @@ impl Worktrees {
     /// runtime.
     pub fn schedule_removed_worktree_deletion(&self, project_path: &str) {
         let key = path_key(self.platform(), project_path);
-        let drain = {
-            let mut drains = lock(&self.drains().0);
-            if let Some(existing) = drains.get(&key) {
-                // One that was told to stop ends because its project moves or goes. Nothing starts after it.
-                // The next open of the project sweeps the folder.
-                if !existing.stop.is_cancelled() {
-                    lock(&existing.progress).rerun = true;
-                }
-                return;
+        self.schedule_in(&mut lock(&self.drains().running), key, project_path);
+    }
+
+    fn schedule_in(&self, drains: &mut RunningDrains, key: String, project_path: &str) {
+        if let Some(existing) = drains.by_project.get(&key) {
+            // One that was told to stop ends because its project moves or goes. Nothing starts after it.
+            // The next open of the project sweeps the folder.
+            if !existing.stop.is_cancelled() {
+                lock(&existing.progress).rerun = true;
             }
-            let drain = Arc::new(Drain {
-                project_path: project_path.to_owned(),
-                progress: Mutex::new(Progress {
-                    phase: Phase::Deleting,
-                    removed_entries: 0,
-                    rerun: false,
-                }),
-                stop: CancellationToken::new(),
-                done: CancellationToken::new(),
-            });
-            drains.insert(key.clone(), Arc::clone(&drain));
-            drain
-        };
+            return;
+        }
+        let drain = Arc::new(Drain {
+            project_path: project_path.to_owned(),
+            progress: Mutex::new(Progress {
+                phase: Phase::Deleting,
+                removed_entries: 0,
+                rerun: false,
+                failed: HashSet::new(),
+            }),
+            stop: CancellationToken::new(),
+            done: CancellationToken::new(),
+        });
+        drains.by_project.insert(key.clone(), Arc::clone(&drain));
         let running = RunningDrain {
             worktrees: self.clone(),
             key,
@@ -678,9 +831,14 @@ impl Worktrees {
     pub async fn stop_removed_worktree_deletion(&self, project_path: &str) {
         let key = path_key(self.platform(), project_path);
         let drain = {
-            let drains = lock(&self.drains().0);
+            let mut drains = lock(&self.drains().running);
+            // A second look would start a delete in the folder later, whether or not one runs now.
+            if let Some(second_look) = drains.refused.take_plan(&key) {
+                second_look.cancel();
+            }
             // Under the lock, so that no other delete starts between the look and the stop.
             drains
+                .by_project
                 .get(&key)
                 .inspect(|drain| drain.stop.cancel())
                 .cloned()
@@ -786,6 +944,11 @@ impl SweepOutside for Worktrees {
     }
 }
 
+#[cfg(all(test, target_os = "macos"))]
+mod real_rules_tests;
+#[cfg(test)]
+mod refused_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -845,7 +1008,10 @@ mod tests {
         fn drain(&self) -> Option<Arc<Drain>> {
             let worktrees = &self.fake.worktrees;
             let key = path_key(worktrees.platform(), &self.folder.path());
-            lock(&worktrees.drains().0).get(&key).cloned()
+            lock(&worktrees.drains().running)
+                .by_project
+                .get(&key)
+                .cloned()
         }
 
         fn state(&self) -> Option<(Phase, usize)> {

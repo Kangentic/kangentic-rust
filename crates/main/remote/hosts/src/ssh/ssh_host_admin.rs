@@ -111,6 +111,17 @@ pub trait AdminProjects: Send + Sync {
 pub type RenameFolder = Arc<dyn Fn(&str, &str) -> Later<Result<()>> + Send + Sync>;
 /// `removeFolderWithinBudget(folder)`
 pub type RemoveFolder = Arc<dyn Fn(&str) -> Later<Result<()>> + Send + Sync>;
+/// The same for the folder of a project, which also says what kept it.
+pub type RemoveShellFolder =
+    Arc<dyn Fn(&str) -> Later<std::result::Result<(), ShellFolderStays>> + Send + Sync>;
+
+/// Why the folder of a project is still there.
+#[derive(Debug)]
+pub struct ShellFolderStays {
+    pub error: HostError,
+    /// The entry inside it that would not go, when that is known.
+    pub blocked_path: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct SshHostAdminDeps {
@@ -120,7 +131,7 @@ pub struct SshHostAdminDeps {
     pub projects: Arc<dyn AdminProjects>,
     pub setup: SshSetup,
     pub rename_folder: RenameFolder,
-    pub remove_folder: RemoveFolder,
+    pub remove_folder: RemoveShellFolder,
     /// The folder that holds the folder of each project on a host. Nothing outside it is ever deleted.
     pub remote_projects_root: String,
     pub app_version: Option<String>,
@@ -190,11 +201,12 @@ impl SshHostAdminDeps {
         if !is_inside {
             return None;
         }
-        let error = (self.remove_folder)(&target).await.err()?;
-        let reported = self.report(&error, "shell_folder_remove");
+        let stays = (self.remove_folder)(&target).await.err()?;
+        let reported = self.report(&stays.error, "shell_folder_remove");
         Some(ProjectFolderLeft {
             path: target,
             reported,
+            blocked_path: stays.blocked_path,
         })
     }
 }

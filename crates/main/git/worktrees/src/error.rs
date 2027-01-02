@@ -197,8 +197,8 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
     Caught::new(facts, error.source().map(caught))
 }
 
-/// Reports an error with tags of fixed words, never a path or a title. Whether it was a new failure. The detail tags do
-/// not make it one.
+/// Reports an error with tags of fixed words, never a path or a title. Whether the report went out, now or for the same
+/// failure before. The detail tags do not make it another one.
 #[track_caller]
 pub(crate) fn report(
     reporter: &ChokepointReporter,
@@ -214,7 +214,9 @@ pub(crate) fn report(
         level,
         ..ChokepointDetails::default()
     };
-    reporter.report(&caught(error), details)
+    let caught = caught(error);
+    reporter.report(&caught, details);
+    caught.was_sent()
 }
 
 #[cfg(test)]

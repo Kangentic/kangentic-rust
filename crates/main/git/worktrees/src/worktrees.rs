@@ -100,6 +100,8 @@ struct Inner {
     creations: CreationRegistry,
     running_scripts: RunningScripts,
     drains: Drains,
+    /// When this run of the app began.
+    started_at: i64,
     git_queues: GitQueues,
     remote_resolver: RwLock<Option<RemoteWorktreeResolver>>,
     removal_listeners: Mutex<RemovalListeners>,
@@ -118,12 +120,14 @@ impl Worktrees {
     #[must_use]
     pub fn new(parts: WorktreesParts) -> Self {
         let reports = Arc::clone(&parts.git.parts().reports);
+        let started_at = parts.git.parts().clock.now_ms();
         let inner = Inner {
             parts,
             remotes: RemotesCache::default(),
             creations: CreationRegistry::default(),
             running_scripts: RunningScripts::default(),
             drains: Drains::default(),
+            started_at,
             git_queues: GitQueues::default(),
             remote_resolver: RwLock::default(),
             removal_listeners: Mutex::default(),
@@ -164,6 +168,11 @@ impl Worktrees {
 
     pub(crate) fn running_scripts(&self) -> &RunningScripts {
         &self.inner.running_scripts
+    }
+
+    /// When this run of the app began.
+    pub(crate) fn started_at(&self) -> i64 {
+        self.inner.started_at
     }
 
     pub(crate) fn drains(&self) -> &Drains {

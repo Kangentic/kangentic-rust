@@ -30,6 +30,8 @@ pub struct DiskError {
     pub syscall: &'static str,
     /// `error.path`
     pub path: String,
+    /// Whether the access rules of macOS were taken off before, which the code cannot say.
+    pub(crate) is_after_rules_cleared: bool,
 }
 
 pub(crate) type DiskResult<T> = Result<T, DiskError>;
@@ -62,6 +64,7 @@ impl DiskError {
             errno: errno_of(error, errno),
             syscall,
             path: path.to_owned(),
+            is_after_rules_cleared: false,
         }
     }
 

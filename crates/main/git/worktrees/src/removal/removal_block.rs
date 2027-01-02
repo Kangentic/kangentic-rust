@@ -3,6 +3,9 @@
 //! Windows answers every call the same for a folder whose rights deny this user and for one that is about to go
 //! while a program still has it open. So no word here means that an entry will never go.
 
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::shared::path_containment::relative_stays_inside;
+
 use crate::error::WorktreeError;
 use crate::worktrees::Worktrees;
 
@@ -13,6 +16,9 @@ pub enum RemovalBlock {
     NoAccess,
     /// It can be read and not deleted: its rights say so, or a program runs from it.
     NoDelete,
+    /// The same, after the access rules of macOS were taken off. Three kinds of rule stay: one on a file with a second
+    /// name elsewhere, one on a link itself, and one on the folder around the copy.
+    NoDeleteCleared,
     /// Another program has it open.
     Held,
     /// Anything else, which includes an entry that is gone by now.
@@ -26,6 +32,7 @@ impl RemovalBlock {
         match self {
             Self::NoAccess => "no_access",
             Self::NoDelete => "no_delete",
+            Self::NoDeleteCleared => "no_delete_cleared",
             Self::Held => "held",
             Self::Other => "other",
         }
@@ -43,6 +50,19 @@ fn is_reading(syscall: &str) -> bool {
         syscall,
         "readlink" | "scandir" | "opendir" | "lstat" | "stat"
     )
+}
+
+/// The entry inside `folder` that a removal stopped at, for a message that names it. `None` when the error names none, or
+/// the folder itself.
+#[must_use]
+pub fn blocked_path_inside(
+    folder: &str,
+    error: &WorktreeError,
+    platform: Platform,
+) -> Option<String> {
+    let failed = &error.disk_error()?.path;
+    let relative = platform.relative(&platform.resolve(&[folder]), &platform.resolve(&[failed]));
+    (!relative.is_empty() && relative_stays_inside(&relative, platform)).then(|| failed.clone())
 }
 
 impl Worktrees {
@@ -64,6 +84,7 @@ impl Worktrees {
             Err(error) if is_access_refusal(error.code()) => RemovalBlock::NoAccess,
             // It was about to go, and the program that held it let go.
             Err(error) if error.is("ENOENT") => RemovalBlock::Other,
+            _ if failure.is_after_rules_cleared => RemovalBlock::NoDeleteCleared,
             // `EINVAL` is an entry that can be read and is no link.
             Ok(_) | Err(_) => RemovalBlock::NoDelete,
         }
@@ -159,10 +180,68 @@ mod tests {
         let words = [
             RemovalBlock::NoAccess,
             RemovalBlock::NoDelete,
+            RemovalBlock::NoDeleteCleared,
             RemovalBlock::Held,
             RemovalBlock::Other,
         ]
         .map(RemovalBlock::as_str);
-        assert_eq!(words, ["no_access", "no_delete", "held", "other"]);
+        let expected = [
+            "no_access",
+            "no_delete",
+            "no_delete_cleared",
+            "held",
+            "other",
+        ];
+        assert_eq!(words, expected);
+    }
+
+    #[tokio::test]
+    async fn only_a_refused_delete_says_that_the_rules_were_cleared() {
+        let (folder, _disk, fake) = entry();
+        for (code, syscall, expected) in [
+            ("EACCES", "rmdir", RemovalBlock::NoDeleteCleared),
+            ("EACCES", "scandir", RemovalBlock::NoAccess),
+            ("EBUSY", "rmdir", RemovalBlock::Held),
+        ] {
+            let mut error = failed(&folder, code, syscall);
+            error.is_after_rules_cleared = true;
+            let block = fake.worktrees.removal_block_of(&error.into()).await;
+            assert_eq!(block, expected, "{code} {syscall}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn names_only_an_entry_below_the_folder() {
+        for (platform, folder, inside, outside) in [
+            (
+                Platform::Linux,
+                "/work/project/.kangentic",
+                ["/worktrees/42/cache", "/..cache"],
+                ["/work/project", "/work/project/.kangentic-other"],
+            ),
+            (
+                Platform::Windows,
+                r"C:\work\project\.kangentic",
+                [r"\worktrees\42\cache", r"\..cache"],
+                [r"C:\work\project", r"D:\work\project\.kangentic\a"],
+            ),
+        ] {
+            let refused = |path: &str| DiskError::new(&system_error("EPERM"), "rmdir", path);
+            let named = |error: &WorktreeError| blocked_path_inside(folder, error, platform);
+            for entry in inside {
+                let path = format!("{folder}{entry}");
+                let error = refused(&path);
+                assert_eq!(named(&error.clone().into()), Some(path.clone()));
+                // The time ran out over it.
+                let pass = || async { Err(error.clone()) };
+                let timeout =
+                    remove_until_deadline("a", &[Duration::ZERO], Duration::ZERO, pass, None);
+                assert_eq!(named(&timeout.await.unwrap_err()), Some(path));
+            }
+            for path in [folder, outside[0], outside[1]] {
+                assert_eq!(named(&refused(path).into()), None, "{path}");
+            }
+            assert_eq!(named(&WorktreeError::plain("no")), None);
+        }
     }
 }

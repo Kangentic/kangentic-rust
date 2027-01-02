@@ -1,7 +1,7 @@
 //! What the core tells every window by itself.
 
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
 use kangentic_browser_sessions::pane::pane_page::crash_word;
@@ -79,7 +79,16 @@ pub struct Pushes {
     records: Arc<OnceLock<Arc<Diagnostics>>>,
     /// Changes with each page of the main window whose board can be used.
     boards: watch::Sender<()>,
+    held: Arc<Mutex<Held>>,
     reports_gone: ReportsGone,
+}
+
+/// What is said once, and so waits until somebody can read it.
+#[derive(Default)]
+struct Held {
+    /// The page that loaded last can show its board.
+    has_board: bool,
+    pushes: Vec<SentPush>,
 }
 
 /// Nobody reports a page that is gone.
@@ -95,6 +104,7 @@ impl Pushes {
             line: Arc::new(SharedState::new(AppStarted::default())),
             records: Arc::default(),
             boards: watch::Sender::default(),
+            held: Arc::default(),
             reports_gone,
         }
     }
@@ -135,6 +145,27 @@ impl Pushes {
         match SentPush::of(push) {
             Some(push) => self.put(push),
             None => tracing::error!("[push] a message could not be written"),
+        }
+    }
+
+    /// For what is said only once. Without a page whose board can be used it waits for the next one: the core goes on
+    /// with no window, and a page that still loads hears nothing.
+    pub fn send_once_seen(&self, push: &impl Push) {
+        let Some(push) = SentPush::of(push) else {
+            return tracing::error!("[push] a message could not be written");
+        };
+        let mut held = self.held();
+        held.pushes.push(push);
+        self.send_held(&mut held);
+    }
+
+    fn held(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn send_held(&self, held: &mut Held) {
+        if held.has_board && self.line.is_followed() {
+            held.pushes.drain(..).for_each(|push| self.put(push));
         }
     }
 
@@ -222,9 +253,17 @@ impl Pushes {
         })
     }
 
+    /// A page begins to load, and hears nothing until its board can be used.
+    pub fn page_loads(&self) {
+        self.held().has_board = false;
+    }
+
     /// A page has loaded, and its board can be used.
     pub fn board_can_be_used(&self) {
         self.boards.send_replace(());
+        let mut held = self.held();
+        held.has_board = true;
+        self.send_held(&mut held);
     }
 
     /// Changes with the next page whose board can be used.
@@ -275,6 +314,10 @@ impl BoardWindow for Pushes {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_core_link::{Follower, Role, Services, Update, Window, claim};
+    use kangentic_run_guard::RunGuard;
+    use kangentic_shared_types::ProjectFolderLeft;
+    use kangentic_window_api::messages::projects;
     use serde_json::json;
 
     use super::*;
@@ -288,6 +331,64 @@ mod tests {
         assert_eq!(pushes.count(), 0);
         pushes.send_to(3, ipc::PROJECT_LIST_CHANGED, &[]);
         assert_eq!(pushes.count(), 1);
+    }
+
+    fn folder_left(path: &str) -> projects::OnWorktreeFolderLeft {
+        let (path, reported, blocked_path) = (path.to_owned(), false, None);
+        projects::OnWorktreeFolderLeft {
+            folder_left: ProjectFolderLeft {
+                path,
+                reported,
+                blocked_path,
+            },
+        }
+    }
+
+    /// The paths of the folders a window hears of in its next pushes.
+    async fn heard(window: &mut Follower<AppPushes>, count: usize) -> Vec<Value> {
+        let mut paths = Vec::new();
+        for _ in 0..count {
+            let Update::Change { change, .. } = window.next().await.unwrap() else {
+                panic!("nothing was missed");
+            };
+            paths.push(change.params["folderLeft"]["path"].clone());
+        }
+        paths
+    }
+
+    // runs-here: the window is only a connection, in a temp folder
+    #[tokio::test]
+    async fn what_is_said_once_waits_for_a_page_that_can_show_it() {
+        let pushes = Pushes::default();
+        pushes.board_can_be_used();
+        pushes.send_once_seen(&folder_left("a"));
+        assert_eq!(pushes.count(), 0, "the window has closed");
+
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let mut services = Services::new();
+        services.share(pushes.state()).unwrap();
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let connection = Window::connect(&guard, Role::Core).await.unwrap();
+        pushes.page_loads();
+        let mut window = connection.follow::<AppPushes>().await.unwrap();
+        assert!(matches!(window.next().await.unwrap(), Update::Whole { .. }));
+        pushes.send_once_seen(&folder_left("b"));
+        assert_eq!(pushes.count(), 0, "its page still loads");
+        pushes.board_can_be_used();
+        assert_eq!(heard(&mut window, 2).await, ["a", "b"]);
+        pushes.send_once_seen(&folder_left("c"));
+        assert_eq!(heard(&mut window, 1).await, ["c"]);
+        pushes.board_can_be_used();
+        assert_eq!(pushes.count(), 3, "each is said once");
+
+        // The same window loads its page again.
+        pushes.page_loads();
+        pushes.send_once_seen(&folder_left("d"));
+        assert_eq!(pushes.count(), 3);
+        pushes.board_can_be_used();
+        assert_eq!(heard(&mut window, 1).await, ["d"]);
     }
 
     #[test]

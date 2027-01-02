@@ -76,6 +76,7 @@ super::messages! {
             OnMoveProgress "onMoveProgress" = PROJECT_MOVE_PROGRESS { progress: ProjectMoveProgress };
             OnAutoOpened "onAutoOpened" = PROJECT_AUTO_OPENED { project: Project };
             OnPathMissing "onPathMissing" = PROJECT_PATH_MISSING { project: Project };
+            OnWorktreeFolderLeft "onWorktreeFolderLeft" = WORKTREE_FOLDER_LEFT { folder_left: ProjectFolderLeft };
             OnListChanged "onListChanged" = PROJECT_LIST_CHANGED {};
             OnPausedTasksChanged "onPausedTasksChanged" = PROJECT_PAUSED_TASKS_CHANGED {
                 paused_tasks: PausedTasksByProject,

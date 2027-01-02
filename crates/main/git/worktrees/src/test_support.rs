@@ -363,6 +363,12 @@ impl FaultyDisk {
         self.0.lock().unwrap().faults.clear();
     }
 
+    /// No call fails any more on a path that ends with `name`.
+    pub fn allow(&self, name: &str) {
+        let faults = &mut self.0.lock().unwrap().faults;
+        faults.retain(|fault| fault.name != name);
+    }
+
     /// Runs this once, before the first such call on a path that ends with `name`.
     pub fn on(&self, call: &'static str, name: &str, hook: impl FnOnce() + Send + 'static) {
         let hook = (call, name.to_owned(), Box::new(hook) as Hook);
@@ -985,8 +991,18 @@ pub(crate) fn fake_worktrees_starting(
     platform: Platform,
     disk: FaultyDisk,
 ) -> FakeWorktrees {
+    fake_worktrees_since(0, programs, platform, disk)
+}
+
+/// The same, in a run of the app that began at this time.
+pub(crate) fn fake_worktrees_since(
+    began_at: i64,
+    programs: Arc<dyn Processes>,
+    platform: Platform,
+    disk: FaultyDisk,
+) -> FakeWorktrees {
     let files = Arc::new(SystemFiles);
-    let clock = Arc::new(FakeClock::default());
+    let clock = Arc::new(FakeClock(Mutex::new(began_at)));
     let reports = Arc::new(Reports::default());
     let policy = UtilityRestartPolicy::new(
         line_count_policy_options(),

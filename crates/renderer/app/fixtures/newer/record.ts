@@ -6,7 +6,7 @@ import type { Step } from '../../../hooks/fixtures/record/page';
 import { go, playHook, ready, result, wait } from '../record/hooks';
 import { answer, open, playSwitch, sync } from '../record/project-switch';
 import { project, session, swimlane, task } from '../record/rows';
-import { playApp, push } from '../record/app';
+import { card, playApp, push } from '../record/app';
 import { fixedFlyouts, placed, places, type Options, type Place } from '../record/popover';
 
 const loaded: Step = ['lay', 'config', { loading: false }];
@@ -79,6 +79,10 @@ const launches: Record<string, Step[]> = {
   'the list of projects changed': [
     ['mount'], answer('projects.list', []), answer('projectGroups.list', []), answer('projects.getCurrent', null), push('projects.onListChanged'), answer('projects.list', [project('alpha')]),
     answer('projectGroups.list', [{ id: 'g1', name: 'Work', position: 0, is_collapsed: false }]), answer('projects.getCurrent', project('alpha')),
+  ],
+  'a worktree stayed on this computer': [
+    ['mount'], push('projects.onWorktreeFolderLeft', { path: '/work/app/.kangentic/removed-worktrees/42-a', reported: false, blockedPath: '/work/app/.kangentic/removed-worktrees/42-a/out/locked' }), card,
+    push('projects.onWorktreeFolderLeft', { path: '/work/app/.kangentic/removed-worktrees/43-a', reported: true }), card,
   ],
   'the boards of the projects': [
     ['mount'], answer('projectBoards.list', { alpha: boardsOf('home', 'bugs'), beta: boardsOf('other') }), push('projectBoards.onChanged', { alpha: boardsOf('home') }),
