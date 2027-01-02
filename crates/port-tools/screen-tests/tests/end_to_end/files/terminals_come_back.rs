@@ -18,7 +18,7 @@ use crate::processes::{all, command_of, end, is_running, variables_of};
 use crate::program::{App, Start, is_port};
 use crate::recorder::{Launch, Recorder, value_after};
 use crate::runner::File;
-use crate::sessions::wait_for_task_session;
+use crate::sessions::{wait_for_agent_on_card, wait_for_task_session};
 use crate::steps::set_timeout;
 use crate::terminals::{
     Terminal, earlier, press_panel_keys, start_next_terminal, terminals, wait_until_it_goes_on,
@@ -539,7 +539,8 @@ fn open_task_windows(page: &Page) -> Vec<String> {
     dismiss_onboarding(page);
     wait_for_board(page);
     let column = page.locator("[data-swimlane-name=\"Planning\"]");
-    for (count, title) in (1..).zip(TITLES) {
+    for (count, (title, task)) in (1..).zip(TITLES.into_iter().zip(&tasks)) {
+        wait_for_agent_on_card(page, task);
         // The first window can lie over the second card, so the card gets its click directly.
         column
             .get_by_text(title)

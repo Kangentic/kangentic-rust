@@ -17,7 +17,7 @@ use crate::locator::{Find, Locator, Role};
 use crate::page::Page;
 use crate::program::App;
 use crate::runner::File;
-use crate::sessions::{sessions_of, wait_for_task_session};
+use crate::sessions::{sessions_of, wait_for_agent_on_card, wait_for_task_session};
 use crate::steps::{must, set_timeout};
 use crate::tools::Caller;
 
@@ -299,7 +299,7 @@ fn keeps_its_window() {
     create_task(&page, "Still waiting", "Has no agent.");
     let waiting = task_id(&page, "Still waiting");
     let title = "Window stays";
-    let (_, session) = start_agent(&page, title);
+    let (task, session) = start_agent(&page, title);
     page.reload();
     wait_for_board(&page);
     let caller = Caller::of(&first, &session);
@@ -311,6 +311,7 @@ fn keeps_its_window() {
     // The window is there again after a switch away and back.
     page.reload();
     wait_for_board(&page);
+    wait_for_agent_on_card(&page, &task);
     card(&page, title).click();
     expect(&window).to_contain_text(title);
     switch_project(&page, &second_id);
