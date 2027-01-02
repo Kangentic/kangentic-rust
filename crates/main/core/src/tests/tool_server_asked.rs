@@ -470,6 +470,67 @@ async fn an_agent_deletes_no_project_without_a_yes_and_never_its_own() {
     assert!(listed.contains("Other"), "{listed}");
 }
 
+/// The left panel shows what came of each call, and nothing goes without the user.
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn an_agent_puts_the_left_panel_in_order_and_makes_boards() {
+    let desktop = start();
+    fill_repository(Path::new(&desktop.project_path().await));
+    let agent = Agent::of(&desktop).await;
+    let does = async |tool: &str, asked: Value| agent.does(tool, asked).await;
+    let refuses = async |tool: &str, asked: Value| {
+        let (why, is_error) = agent.call(tool, asked).await;
+        assert!(is_error, "{tool}: {why}");
+        why
+    };
+
+    let makes = async {
+        does("kangentic_create_group", json!({ "name": "Work" })).await;
+    };
+    let hears = |push: &SentPush| push.read::<project_messages::OnListChanged>().is_some();
+    desktop.heard(makes, hears).await;
+    does("kangentic_create_group", json!({ "name": "Play" })).await;
+    let asked = json!({ "group": "play", "name": "Home", "position": 1 });
+    let told = does("kangentic_update_group", asked).await;
+    assert!(told.contains("\"Home\", \"Work\""), "{told}");
+
+    let asked = json!({ "group": "home", "name": "Renamed", "position": 1 });
+    does("kangentic_update_project", asked).await;
+    let projects = desktop.send::<project_messages::List>(json!({}));
+    let project = projects.await.unwrap().remove(0);
+    assert_eq!(project.name, "Renamed");
+    let groups = desktop.send::<project_groups::List>(json!({}));
+    let home = groups.await.unwrap().remove(0);
+    assert_eq!(
+        (&*home.name, Some(&*home.id)),
+        ("Home", project.group_id.as_deref())
+    );
+
+    let asked = json!({ "group": "Home" });
+    let why = refuses("kangentic_delete_group", asked).await;
+    assert!(why.contains("in Kangentic's left panel"), "{why}");
+
+    does("kangentic_create_board", json!({ "name": "Bugfix" })).await;
+    let mut copy = json!({ "name": "Copy", "sourceProject": "Renamed" });
+    let why = refuses("kangentic_create_board", copy.clone()).await;
+    assert!(
+        why.contains("\"Default\"") && why.contains("\"Bugfix\""),
+        "{why}"
+    );
+    copy["sourceBoard"] = json!("default");
+    let told = does("kangentic_create_board", copy).await;
+    assert!(told.contains("a copy of \"Default\""), "{told}");
+    let asked = json!({ "board": "copy", "position": 1 });
+    let told = does("kangentic_update_board", asked).await;
+    assert!(told.contains("\"Copy\", \"Default\", \"Bugfix\""), "{told}");
+    let why = refuses("kangentic_delete_board", json!({ "board": "Copy" })).await;
+    assert!(why.contains("in Kangentic's left panel"), "{why}");
+    let listed = does("kangentic_list_projects", json!({})).await;
+    for name in ["Home", "Copy"] {
+        assert!(listed.contains(name), "{name}: {listed}");
+    }
+}
+
 /// The cases of `mcp-closed-project-files.test.ts`. A change writes the database to the board's file, and the database of a
 /// project that is not open has not seen the pull.
 // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder

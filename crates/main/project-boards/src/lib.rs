@@ -14,7 +14,7 @@ pub use boards_by_name::{
     BoardElsewhere, NamedBoard, boards_elsewhere_hint, find_boards_named, is_name_shared,
     named_boards,
 };
-pub use delete::{BoardTasks, OnlyIf, UnfinishedWorkflow};
+pub use delete::{BoardTasks, BoardToGo, OnlyIf, UnfinishedWorkflow};
 pub use error::ProjectBoardError;
 pub use service::{BoardAnnouncer, CopyTarget, ProjectBoardParts, ProjectBoardService};
 pub use tracker::{ProjectBoardsTracker, read_boards};

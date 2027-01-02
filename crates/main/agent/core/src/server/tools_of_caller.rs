@@ -38,8 +38,8 @@ use kangentic_agent_mcp_http::tools::spawn_override_validation::AgentInventory;
 use kangentic_agent_mcp_http::tools::steering_tools::{self, SteeringTools};
 use kangentic_agent_mcp_http::tools::task_tools::{self, TaskTools};
 use kangentic_agent_mcp_http::tools::{
-    automation_tools, background_shell_tools, profile_tools, prompt_tools, session_tools,
-    shell_pane_tools, turn_wait_tools, usage_tools, workflow_tools,
+    automation_tools, background_shell_tools, board_tools, group_tools, profile_tools,
+    prompt_tools, session_tools, shell_pane_tools, turn_wait_tools, usage_tools, workflow_tools,
 };
 use kangentic_agent_mcp_http::{RequestResolver, ToolError, ToolReports, Toolbox};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
@@ -273,18 +273,13 @@ impl ToolsOfCaller {
         automation_tools::register(tools_to_add, resolver, None);
         workflow_tools::register(tools_to_add, resolver, None, None);
         session_tools::register(tools_to_add, resolver, None);
-        self.add_projects_and_reads(tools_to_add, resolver, None);
+        project_tools::register(tools_to_add, resolver, &self.parts.project_changes, None);
+        self.add_reads(tools_to_add, resolver);
         Ok(tools)
     }
 
     /// The families every caller but an answer chat has, one after the other.
-    fn add_projects_and_reads(
-        &self,
-        tools: &mut Toolbox,
-        resolver: &Arc<RequestResolver>,
-        session: Option<&str>,
-    ) {
-        project_tools::register(tools, resolver, &self.parts.project_changes, session);
+    fn add_reads(&self, tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
         search_tools::register(tools, resolver, &self.search_of(None));
         usage_tools::register(tools, resolver);
         diagnostics_tools::register(tools, resolver, &self.parts.diagnostics);
@@ -334,7 +329,11 @@ impl ToolsOfCaller {
         automation_tools::register(tools, resolver, task);
         workflow_tools::register(tools, resolver, task, session);
         session_tools::register(tools, resolver, task);
-        self.add_projects_and_reads(tools, resolver, session);
+        let changes = &self.parts.project_changes;
+        project_tools::register(tools, resolver, changes, session);
+        board_tools::register(tools, resolver, &changes.boards, task, session);
+        group_tools::register(tools, resolver, &changes.registrations, session);
+        self.add_reads(tools, resolver);
         let artifacts = ArtifactTools {
             browser: self.own_browser(request, owner.clone()),
             captures: Some(captures.clone()),

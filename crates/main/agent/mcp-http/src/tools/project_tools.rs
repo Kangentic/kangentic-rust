@@ -1,27 +1,34 @@
-//! `project-tools.ts`: the projects of this computer, a new one for a folder, and one that goes after the user's yes.
+//! The projects of this computer, a new one for a folder, a change of one's name or place in the left panel, and one that goes
+//! after the user's yes.
 
 use std::sync::Arc;
 
-use kangentic_mcp_server::schema::{SchemaExt, object, string};
-use kangentic_mcp_server::{Access, Definition, ToolResult};
+use kangentic_mcp_server::schema::{SchemaExt, number, object, string};
+use kangentic_mcp_server::{Access, Definition, ToolCall, ToolResult};
 use kangentic_shared_domain::js::trim;
+use kangentic_shared_types::Project;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::error::ToolError;
+use crate::js::Arguments;
+use crate::request::board_changes::BoardChanges;
 use crate::request::delete_project::{DeletedProject, ProjectDeletes, ProjectToDelete};
+use crate::request::forward::project_selector;
+use crate::request::left_panel::{project_order_with, require_group};
 use crate::request::owner_deed::{DeedCaller, IN_THE_LEFT_PANEL, with_owners_yes};
-use crate::request::project_resolver::{PlacedProject, RequestResolver, Unresolved};
+use crate::request::project_resolver::{PlacedProject, RequestResolver};
 use crate::request::register_project::{
-    BoardSource, RegisterProjectInput, RegisterProjectOutcome, Registrations,
+    BoardSource, GroupOfNewProject, RegisterProjectInput, RegisterProjectOutcome, Registrations,
 };
-use crate::request::toolbox::Toolbox;
+use crate::request::toolbox::{Answer, Toolbox};
 
-/// What the tools do to the projects.
+/// What the tools do to the projects, and to their groups and boards.
 #[derive(Clone)]
 pub struct ProjectChanges {
     pub registrations: Arc<Registrations>,
     pub deletes: Arc<dyn ProjectDeletes>,
+    pub boards: Arc<dyn BoardChanges>,
 }
 
 /// `caller_session_id` is `None` for a caller whose user cannot be asked.
@@ -71,6 +78,7 @@ pub fn register(
         },
     );
     add_register(tools, resolver, &changes.registrations);
+    add_update(tools, resolver, &changes.registrations);
     add_delete(tools, resolver, &changes.deletes, caller_session_id);
 }
 
@@ -120,6 +128,13 @@ fn add_register(
                             "SSH host id or name the folder is on. Omit to use the host of the project \
                             you work in, or this computer.",
                         ),
+                    )
+                    .field(
+                        "group",
+                        string().optional().describe(
+                            "Name or id of the left panel group to put the project in. Omit to leave it \
+                            ungrouped.",
+                        ),
                     ),
             )
             .access(Access::Mutating),
@@ -142,6 +157,113 @@ fn add_register(
             }
         },
     );
+}
+
+fn add_update(
+    tools: &mut Toolbox,
+    resolver: &Arc<RequestResolver>,
+    registrations: &Arc<Registrations>,
+) {
+    let (resolver, registrations) = (Arc::clone(resolver), Arc::clone(registrations));
+    tools.add(
+        Definition::new("kangentic_update_project")
+            .description(
+                "Rename a project, put it in a left panel group or take it out of one, or move it to \
+                another place there. The folder, the repository and the boards do not change. Groups: \
+                kangentic_list_projects.",
+            )
+            .arguments(
+                object()
+                    .field("project", project_selector())
+                    .field(
+                        "name",
+                        string().optional().describe(
+                            "New name. Must differ from every other project's name. The folder keeps its \
+                            name.",
+                        ),
+                    )
+                    .field(
+                        "group",
+                        string().nullable().optional().describe(
+                            "Name or id of the group to put it in. null takes it out of its group.",
+                        ),
+                    )
+                    .field(
+                        "position",
+                        number().int().min(1).optional().describe(
+                            "New place among the projects of its group, or among the ungrouped ones, 1 \
+                            for the first.",
+                        ),
+                    ),
+            )
+            .access(Access::Mutating),
+        move |call| {
+            let (resolver, registrations) = (Arc::clone(&resolver), Arc::clone(&registrations));
+            async move {
+                let updating = async { update_project(&resolver, &registrations, &call) };
+                resolver.change_places(updating).await
+            }
+        },
+    );
+}
+
+fn update_project(
+    resolver: &RequestResolver,
+    registrations: &Registrations,
+    call: &ToolCall,
+) -> Answer {
+    let asked = &call.arguments;
+    let (name, position) = (asked.text("name").map(trim), asked.whole("position"));
+    // `null` takes the project out of its group, and nothing at all leaves it there.
+    let group = asked.get("group");
+    if name.is_none() && group.is_none() && position.is_none() {
+        let words = "Pass name, group, position, or several of them. The project was not changed.";
+        return Err(ToolError::refused(words.to_owned()));
+    }
+    let project = resolver.require_project(asked.text("project"))?;
+    let id = &*project.project_id;
+    let app = registrations.app();
+    // Everything is checked before the first write, so a refusal changes nothing.
+    if let Some(name) = name {
+        if name.is_empty() {
+            let words = "A project needs a name. The project was not changed.";
+            return Err(ToolError::refused(words.to_owned()));
+        }
+        registrations.refuse_taken_name(name, Some(id))?;
+    }
+    let group = match group {
+        Some(group) => Some(match group.as_str() {
+            Some(selector) => Some(require_group(&app.groups()?, selector)?.clone()),
+            None => None,
+        }),
+        None => None,
+    };
+
+    let mut changes = Vec::new();
+    if let Some(name) = name {
+        app.rename_project(id, name)?;
+        changes.push(format!("it is now called \"{name}\""));
+    }
+    if let Some(group) = group {
+        app.set_group(id, group.as_ref().map(|group| &*group.id))?;
+        changes.push(match group {
+            Some(group) => format!("it is in the group \"{}\"", group.name),
+            None => "it is in no group".to_owned(),
+        });
+    }
+    if let Some(position) = position {
+        let shown = app.projects()?;
+        let is_shown = |project: &Project| shown.iter().any(|other| other.id == project.id);
+        let projects = app.projects_with_hidden()?;
+        app.reorder_projects(&project_order_with(&projects, id, position, is_shown))?;
+        changes.push("it moved in the left panel".to_owned());
+    }
+    app.project_list_changed();
+    Ok(ToolResult::text(format!(
+        "Updated project \"{}\": {}.",
+        project.project_name,
+        changes.join(", ")
+    )))
 }
 
 fn add_delete(
@@ -204,13 +326,7 @@ async fn delete_project(
         let words = "Nothing was deleted. Pass the project to delete.";
         return Err(ToolError::refused(words.to_owned()));
     }
-    let project =
-        resolver
-            .resolve_project(Some(selector))
-            .map_err(|unresolved| match unresolved {
-                Unresolved::Refused(why) => ToolError::refused(why),
-                Unresolved::Failed(error) => error,
-            })?;
+    let project = resolver.require_project(Some(selector))?;
     let own = resolver.default_project();
     let asked = ProjectToDelete {
         project_id: project.project_id,
@@ -277,12 +393,25 @@ pub fn describe_registration(outcome: &RegisterProjectOutcome) -> String {
             }
             BoardSource::DefaultColumns => format!("Board: the default columns ({columns})."),
         },
-        format!(
-            "Base branch: {} (from {}).",
-            base_branch.effective,
-            base_branch.source.as_str()
-        ),
     ];
+    lines.extend(board.names.as_ref().map(|names| {
+        let names: Vec<_> = names.iter().map(|name| format!("\"{name}\"")).collect();
+        format!(
+            "Those are the home board's. The project's boards: {}.",
+            names.join(", ")
+        )
+    }));
+    lines.extend(outcome.group.as_ref().map(|group| match group {
+        GroupOfNewProject::In(name) => format!("Group: \"{name}\"."),
+        GroupOfNewProject::Gone(name) => {
+            format!("The group \"{name}\" was deleted meanwhile, so the project is in no group.")
+        }
+    }));
+    lines.push(format!(
+        "Base branch: {} (from {}).",
+        base_branch.effective,
+        base_branch.source.as_str()
+    ));
     if let Some(team_branch) = &base_branch.overrode_team_file {
         lines.push(format!(
             "kangentic.json names {team_branch}, so {} was written to kangentic.local.json, which git ignores.",

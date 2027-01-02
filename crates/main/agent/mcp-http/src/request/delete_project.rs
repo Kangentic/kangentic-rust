@@ -16,7 +16,7 @@ use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_shared_types::{Project, ValueLocation};
 
 use crate::error::ToolError;
-use crate::request::owner_deed::{Acted, IN_THE_LEFT_PANEL};
+use crate::request::owner_deed::{Acted, IN_THE_LEFT_PANEL, counted};
 
 /// The project an agent wants to delete, and where that agent is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,12 +130,6 @@ pub trait ProjectDeleteFacts {
 #[track_caller]
 fn refused(reason: &str) -> ToolError {
     ToolError::refused(format!("Nothing was deleted. {reason}"))
-}
-
-/// `1 task`, `2 tasks`
-fn counted(count: usize, noun: &str) -> String {
-    let ending = if count == 1 { "" } else { "s" };
-    format!("{count} {noun}{ending}")
 }
 
 /// A project an agent may delete once the user says yes.

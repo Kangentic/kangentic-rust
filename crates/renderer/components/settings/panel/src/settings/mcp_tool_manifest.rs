@@ -222,8 +222,22 @@ tools! {
         "every Kangentic project registered on this machine";
     Board "kangentic_register_project" "Register Project":
         "add an existing git folder as a new project";
+    Board "kangentic_update_project" "Update Project":
+        "rename a project, reorder it, or move it between groups";
     Board "kangentic_delete_project" "Delete Project":
         "delete a project and keep its repository, once you say yes";
+    Board "kangentic_create_board" "Create Board":
+        "add a board to a project, new or as a copy of another board";
+    Board "kangentic_update_board" "Update Board":
+        "rename or reorder a board";
+    Board "kangentic_delete_board" "Delete Board":
+        "delete a board and its tasks once you say yes";
+    Board "kangentic_create_group" "Create Group":
+        "add a project group to the left panel";
+    Board "kangentic_update_group" "Update Group":
+        "rename or reorder a group";
+    Board "kangentic_delete_group" "Delete Group":
+        "delete a group and keep its projects, once you say yes";
     Board "kangentic_search" "Search":
         "unified search across tasks, backlog, session events, projects, past conversations (by meaning or keyword), and commits, or tasks ranked by a topic or by how like one task they are";
     Sessions "kangentic_list_sessions" "List Sessions":

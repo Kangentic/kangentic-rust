@@ -1,11 +1,13 @@
 //! Who calls a tool, for which project, and how the answer is written.
 
+pub mod board_changes;
 pub mod caller_task;
 pub mod caller_url;
 pub mod context;
 pub mod delete_project;
 pub(super) mod forward;
 pub mod handler_helpers;
+pub mod left_panel;
 pub mod owner_deed;
 pub mod paths_of_agents;
 pub mod project_mention;

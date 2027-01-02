@@ -92,7 +92,7 @@ async fn deletes(setup: Value, project: &str, session: Option<&str>) -> (Value, 
     (answer, asked.take(), names)
 }
 
-fn says(text: &str) -> Value {
+pub fn says(text: &str) -> Value {
     json!({ "content": [{ "type": "text", "text": text }] })
 }
 

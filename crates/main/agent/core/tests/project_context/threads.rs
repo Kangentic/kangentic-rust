@@ -15,6 +15,7 @@ use kangentic_agent_launch::running_work::{
     ApprovalDeed, DeedVerb, NamedInQuestion, OwnerApproval, ProjectInQuestion,
 };
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::request::board_changes::BoardAsked;
 use kangentic_agent_mcp_http::request::context::{
     Answering, CallFacts, CommandContext, CommandResponse, ProjectMove, ProjectMoveAsker,
 };
@@ -25,7 +26,7 @@ use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
-use kangentic_shared_types::{Number, Project};
+use kangentic_shared_types::{Number, Project, ProjectBoard};
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::task::LocalSet;
@@ -116,6 +117,14 @@ impl ToolCommands for Echo {
             asked.column,
             may_end_work
         ]))
+    }
+
+    fn find_board(
+        &self,
+        _: ProjectContext,
+        _: BoardAsked,
+    ) -> LocalBoxFuture<'static, Result<ProjectBoard, ToolError>> {
+        unreachable!("no test here looks for a board")
     }
 }
 

@@ -7,12 +7,13 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::{App, CommandReports, DeliveredPicture, PictureFolder};
 use kangentic_agent_commands::{
-    Caller, CapturedKit, CommandContext, CommandError, PictureType, ProjectInMove,
-    describe_project_move, move_task_to_project, run,
+    BoardAsked as AskedOfCommands, Caller, CapturedKit, CommandContext, CommandError, PictureType,
+    ProjectInMove, describe_project_move, move_task_to_project, require_board, run,
 };
 use kangentic_agent_launch::running_work::ApprovalDeed;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::reports::ToolReports;
+use kangentic_agent_mcp_http::request::board_changes::BoardAsked;
 use kangentic_agent_mcp_http::request::context::{
     CallFacts, CommandResponse, Picture, ProjectMove, ProjectMoveAsker, SavePicture,
 };
@@ -20,6 +21,7 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
 use kangentic_app_traits::PartError;
+use kangentic_shared_types::ProjectBoard;
 use serde_json::{Map, Value};
 
 use super::ProjectContext;
@@ -53,6 +55,13 @@ pub trait ToolCommands {
         asked: ProjectMove,
         may_end_work: bool,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>>;
+
+    /// The one board of the project that a call means.
+    fn find_board(
+        &self,
+        project: ProjectContext,
+        asked: BoardAsked,
+    ) -> LocalBoxFuture<'static, Result<ProjectBoard, ToolError>>;
 }
 
 /// The app as the commands of one project see it. [`ProjectContext`] fills what a project's context has.
@@ -134,6 +143,25 @@ impl ToolCommands for AppCommands {
                 &source,
                 &target,
             ))
+        })
+    }
+
+    fn find_board(
+        &self,
+        project: ProjectContext,
+        asked: BoardAsked,
+    ) -> LocalBoxFuture<'static, Result<ProjectBoard, ToolError>> {
+        let context = self.context(project, Caller::default());
+        Box::pin(async move {
+            let board = asked.board.map(Value::String);
+            let asked = AskedOfCommands {
+                project_id: &asked.project_id,
+                board: board.as_ref(),
+                own_task_id: asked.own_task_id.as_deref(),
+                consequence: asked.consequence,
+            };
+            let found = require_board(&asked, &context).map_err(|error| tool_error(&error))?;
+            found.ok_or_else(|| ToolError::new("The project's database was not read."))
         })
     }
 }

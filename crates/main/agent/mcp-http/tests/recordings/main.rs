@@ -20,6 +20,7 @@ mod diagnostics;
 #[expect(dead_code, reason = "these tests need less of it")]
 mod fakes;
 mod memory;
+mod place_tools;
 mod project_deletes;
 mod registration;
 mod scripted_page;

@@ -124,22 +124,25 @@ fn boards_named(requested: Option<&Value>, context: &CommandContext) -> Result<B
 }
 
 /// What a command that writes to one board knows of its call.
-pub(crate) struct BoardAsked<'a> {
+pub struct BoardAsked<'a> {
     /// The project it writes to. Another one than the caller's own for a task planned there.
-    pub(crate) project_id: &'a str,
+    pub project_id: &'a str,
     /// The argument `board`.
-    pub(crate) board: Option<&'a Value>,
+    pub board: Option<&'a Value>,
     /// The caller's task when the call names no project. It stands for the board it is on.
-    pub(crate) own_task_id: Option<&'a str>,
+    pub own_task_id: Option<&'a str>,
     /// A sentence that says what did not happen, for a refusal.
-    pub(crate) consequence: &'a str,
+    pub consequence: &'a str,
 }
 
 /// The one board a write goes to. `None` when the project has no database.
 ///
 /// Several boards and none named is a refusal, never a guess: nothing tells which one the user has in mind, and the
 /// board on the screen may be another. A phone shows the home board, so there it means that one.
-pub(crate) fn require_board(
+///
+/// # Errors
+/// When the name fits no board, several boards are there and none is named, or the database fails.
+pub fn require_board(
     asked: &BoardAsked<'_>,
     context: &CommandContext,
 ) -> Result<Option<ProjectBoard>> {

@@ -12,8 +12,8 @@ use kangentic_agent_mcp_http::tools::shell_pane_tools::{
     self, ShellPanes, shell_owner_of_caller, tail_shell_output,
 };
 use kangentic_agent_mcp_http::tools::{
-    automation_tools, diagnostics_tools, profile_tools, project_tools, prompt_tools, search_tools,
-    session_tools, task_tools, usage_tools, workflow_tools,
+    automation_tools, board_tools, diagnostics_tools, group_tools, profile_tools, project_tools,
+    prompt_tools, search_tools, session_tools, task_tools, usage_tools, workflow_tools,
 };
 use kangentic_agent_mcp_http::{ToolError, Toolbox};
 use kangentic_mcp_server::Tools;
@@ -48,6 +48,13 @@ impl Who {
             session_id: session_id.map(str::to_owned),
         }
     }
+
+    pub fn of_task(task_id: &str) -> Self {
+        Self {
+            task_id: Some(task_id.to_owned()),
+            session_id: Some("session-1".to_owned()),
+        }
+    }
 }
 
 /// Adds the tools of one kind.
@@ -66,6 +73,14 @@ pub fn add_set(tools: &mut Toolbox, set: &str, world: &World, who: &Who) {
         "diagnostics" => diagnostics_tools::register(tools, resolver, &diagnostics(world, None)),
         "project" => {
             project_tools::register(tools, resolver, &project_changes(world, None), session);
+        }
+        "board" => {
+            let boards = project_changes(world, None).boards;
+            board_tools::register(tools, resolver, &boards, task, session);
+        }
+        "group" => {
+            let registrations = project_changes(world, None).registrations;
+            group_tools::register(tools, resolver, &registrations, session);
         }
         "search" => {
             let folder = TempDir::new().unwrap();

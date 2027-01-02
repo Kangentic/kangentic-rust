@@ -42,14 +42,18 @@ fn short(answer: &Answer, words: fn(&Value) -> Value) -> Value {
     json!({ "status": answer.status, "names": names, "tools": of_a_role })
 }
 
-/// The tools for projects, groups and boards came after 0.74.0. A recording of their own says who gets them.
+/// The tools that change projects, groups and boards came after 0.74.0. A recording of their own says who gets them.
 fn place_tools() -> &'static [Value] {
     static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
         let tools_crate = concat!(env!("CARGO_MANIFEST_DIR"), "/../mcp-http");
         let recorded = load(tools_crate, "newer/place-tools")[0].returned();
         let recorded = recorded.unwrap();
         let tools = recorded.as_array().unwrap().iter();
-        tools.map(|tool| tool["name"].clone()).collect()
+        let names = tools.map(|tool| tool["name"].clone());
+        // This one only got a new argument.
+        names
+            .filter(|name| name != "kangentic_register_project")
+            .collect()
     });
     &TOOLS
 }

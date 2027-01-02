@@ -9,6 +9,12 @@ use crate::request::context::CommandContext;
 /// What an agent tells its user when it may not do something that the user can.
 pub(crate) const IN_THE_LEFT_PANEL: &str = "Tell them they can do it in Kangentic's left panel.";
 
+/// `1 task`, `2 tasks`
+pub(crate) fn counted(count: usize, noun: &str) -> String {
+    let ending = if count == 1 { "" } else { "s" };
+    format!("{count} {noun}{ending}")
+}
+
 /// How a deed ended that looks at everything once more before it acts.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Acted<Done> {

@@ -12,6 +12,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::request::context::CommandContext;
+use kangentic_agent_mcp_http::request::left_panel::LeftPanel;
 use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::request::register_project::{
     RegistrationApp, RegistrationHosts, Registrations,
@@ -25,14 +26,15 @@ use kangentic_project_boards::NamedBoard;
 use kangentic_remote_link::protocol::messages::ReadFileResult;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{
-    AppConfig, Project, ProjectGroup, ProjectRemote, SshHost, SshRemoteFolderProbe,
+    AppConfig, Number, Project, ProjectGroup, ProjectRemote, SshHost, SshRemoteFolderProbe,
 };
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
 use crate::memory::MemoryFiles;
+use crate::place_tools::Boarding;
 use crate::project_deletes::Deleting;
-use crate::world::{Agent, FakeApp, World, project_row};
+use crate::world::{Agent, FakeApp, World, lock, project_row};
 
 const NEW: &str = "cccccccc-0000-4000-8000-000000000003";
 
@@ -135,6 +137,67 @@ impl ToolApp for Registering {
     }
 }
 
+impl LeftPanel for Registering {
+    fn create_group(&self, name: &str) -> Result<ProjectGroup, ToolError> {
+        let mut groups = lock(&self.app.left_groups);
+        let group = ProjectGroup {
+            id: format!("group-{}", groups.len() + 1),
+            name: name.to_owned(),
+            position: Number::ZERO,
+            is_collapsed: false,
+        };
+        groups.push(group.clone());
+        Ok(group)
+    }
+
+    fn rename_group(&self, group_id: &str, name: &str) -> Result<(), ToolError> {
+        let mut groups = lock(&self.app.left_groups);
+        let group = groups.iter_mut().find(|group| group.id == group_id);
+        name.clone_into(&mut group.unwrap().name);
+        Ok(())
+    }
+
+    fn delete_group(&self, group_id: &str) -> Result<(), ToolError> {
+        lock(&self.app.left_groups).retain(|group| group.id != group_id);
+        self.app.change_projects(|projects| {
+            for project in projects {
+                project.group_id.take_if(|id| id == group_id);
+            }
+        });
+        Ok(())
+    }
+
+    fn reorder_groups(&self, group_ids: &[String]) -> Result<(), ToolError> {
+        let mut groups = lock(&self.app.left_groups);
+        groups.sort_by_key(|group| group_ids.iter().position(|id| *id == group.id));
+        Ok(())
+    }
+
+    fn set_group(&self, project_id: &str, group_id: Option<&str>) -> Result<(), ToolError> {
+        self.app.change_projects(|projects| {
+            let project = projects.iter_mut().find(|project| project.id == project_id);
+            project.unwrap().group_id = group_id.map(str::to_owned);
+        });
+        Ok(())
+    }
+
+    fn rename_project(&self, project_id: &str, name: &str) -> Result<(), ToolError> {
+        self.app.change_projects(|projects| {
+            let project = projects.iter_mut().find(|project| project.id == project_id);
+            name.clone_into(&mut project.unwrap().name);
+        });
+        Ok(())
+    }
+
+    fn reorder_projects(&self, project_ids: &[String]) -> Result<(), ToolError> {
+        self.app.move_log.push(json!({ "order": project_ids }));
+        self.app.change_projects(|projects| {
+            projects.sort_by_key(|project| project_ids.iter().position(|id| *id == project.id));
+        });
+        Ok(())
+    }
+}
+
 impl Registering {
     fn create(&self, name: &str, path: &str, remote: Option<&ProjectRemote>) -> Project {
         self.app
@@ -146,6 +209,9 @@ impl Registering {
         }
         let project = project_row(&fields);
         self.app.add(project.clone());
+        if self.app.world["groupGoes"] == true {
+            lock(&self.app.left_groups).clear();
+        }
         project
     }
 
@@ -381,6 +447,7 @@ pub fn project_changes(
             platform,
         )),
         deletes: Arc::new(Deleting(world.app.clone())),
+        boards: Arc::new(Boarding(world.app.clone())),
     }
 }
 
@@ -496,4 +563,76 @@ async fn keeps_the_default_columns_when_the_file_of_the_host_is_too_large() {
     let board = &result["structuredContent"]["board"];
     assert_eq!(board["warnings"], json!([warning]), "{result}");
     assert_eq!(board["source"], json!("default columns"));
+}
+
+/// Registers a folder with these further arguments in such an app. The app is for a look at it afterwards.
+async fn registers(setup: Value, asked: Value) -> (Value, FakeApp) {
+    let world = World::new(setup);
+    let app = world.app.clone();
+    let files = BTreeMap::from([("/repos/app/.git/HEAD".to_owned(), "x".to_owned())]);
+    let files = Arc::new(MemoryFiles::new(&files));
+    let changes = project_changes(&world, Some((files, Platform::Linux)));
+    let agent = Agent::start().await;
+    agent.give(move || {
+        let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+        project_tools::register(&mut tools, &world.resolver, &changes, None);
+        tools.finish().unwrap()
+    });
+    let mut request = json!({ "path": "/repos/app" });
+    request
+        .as_object_mut()
+        .unwrap()
+        .extend(asked.as_object().unwrap().clone());
+    let answer = agent.call("kangentic_register_project", &request).await;
+    (answer, app)
+}
+
+fn lines(answer: &Value) -> Vec<&str> {
+    let text = answer["content"][0]["text"].as_str().unwrap();
+    text.lines().collect()
+}
+
+#[tokio::test]
+async fn a_new_project_goes_into_the_group_that_was_named() {
+    let group = json!({ "id": "g1", "name": "Clients", "position": 0, "is_collapsed": false });
+    let setup = json!({ "groups": [group], "git": { "symbolic-ref": "main" } });
+    let (answer, app) = registers(setup.clone(), json!({ "group": "clients" })).await;
+    assert_eq!(lines(&answer)[3], "Group: \"Clients\".");
+    assert_eq!(answer["structuredContent"].get("group"), None);
+    let group_of = |app: &FakeApp| {
+        let projects = app.all_projects();
+        let added = projects.iter().find(|project| project.id == NEW);
+        added.unwrap().group_id.clone()
+    };
+    assert_eq!(group_of(&app).as_deref(), Some("g1"));
+
+    // Somebody deletes it while the project is registered.
+    let mut going = setup.clone();
+    going["groupGoes"] = json!(true);
+    let (answer, app) = registers(going, json!({ "group": "Clients" })).await;
+    assert_eq!(
+        lines(&answer)[3],
+        "The group \"Clients\" was deleted meanwhile, so the project is in no group."
+    );
+    assert_eq!(group_of(&app), None);
+
+    // And an unknown one is refused before anything is registered.
+    let (answer, app) = registers(setup, json!({ "group": "Nope" })).await;
+    let refusal = "No group matching \"Nope\". Groups: \"Clients\" (id: g1).";
+    assert_eq!(lines(&answer), [refusal]);
+    assert!(app.all_projects().iter().all(|project| project.id != NEW));
+}
+
+/// The team's file can set up several boards, and the answer has the columns of the first one alone.
+#[tokio::test]
+async fn a_new_project_with_several_boards_names_them() {
+    let second = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('b2', 'Bugfix', 1, 0, 't')";
+    let setup = json!({ "sql": { NEW: [second] }, "git": { "symbolic-ref": "main" } });
+    let (answer, _) = registers(setup, json!({})).await;
+    assert_eq!(
+        lines(&answer)[3],
+        "Those are the home board's. The project's boards: \"Default\", \"Bugfix\"."
+    );
+    let board = &answer["structuredContent"]["board"];
+    assert_eq!(board["names"], json!(["Default", "Bugfix"]));
 }

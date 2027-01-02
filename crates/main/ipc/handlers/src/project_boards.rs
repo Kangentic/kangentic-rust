@@ -73,6 +73,12 @@ impl ProjectBoardMessages {
         }))
     }
 
+    /// What makes and changes the boards, for an agent's tools.
+    #[must_use]
+    pub fn service(&self) -> ProjectBoardService {
+        self.0.parts.service.clone()
+    }
+
     /// # Errors
     /// When the projects cannot be read.
     pub async fn list(&self, page: SenderPage) -> Result<BoardsByProject, Failure> {

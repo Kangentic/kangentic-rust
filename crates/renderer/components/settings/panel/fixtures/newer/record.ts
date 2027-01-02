@@ -9,5 +9,9 @@ function tool(wanted: string): unknown[] {
 }
 
 export default {
-  'mcp-tool': { call: tool, inputs: [['kangentic_move_task_to_project'], ['kangentic_delete_project']] },
+  'mcp-tool': { call: tool, inputs: [
+    ['kangentic_move_task_to_project'], ['kangentic_delete_project'], ['kangentic_update_project'],
+    ['kangentic_create_board'], ['kangentic_update_board'], ['kangentic_delete_board'],
+    ['kangentic_create_group'], ['kangentic_update_group'], ['kangentic_delete_group'],
+  ] },
 };

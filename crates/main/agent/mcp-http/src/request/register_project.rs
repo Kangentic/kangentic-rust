@@ -16,7 +16,7 @@ use kangentic_config::config::{
 use kangentic_config::disk::Disk;
 use kangentic_config::outside::caught_error;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::SwimlaneRepository;
+use kangentic_db_repositories::{BoardRepository, SwimlaneRepository};
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_remote_hosts::git::remote_board_config::{
@@ -25,8 +25,9 @@ use kangentic_remote_hosts::git::remote_board_config::{
 use kangentic_remote_link::protocol::messages::ReadFileResult;
 use kangentic_shared_domain::git::is_worktree_path;
 use kangentic_shared_domain::js::{is_space, trim};
+use kangentic_shared_domain::project_boards::board_name_of;
 use kangentic_shared_types::{
-    Project, ProjectRemote, SshHost, SshRemoteFolderProbe, ValueLocation,
+    Project, ProjectGroup, ProjectRemote, SshHost, SshRemoteFolderProbe, ValueLocation,
 };
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -34,6 +35,7 @@ use tokio::sync::Mutex;
 
 use crate::error::ToolError;
 use crate::reports::ToolReports;
+use crate::request::left_panel::{LeftPanel, require_group};
 use crate::request::project_resolver::ToolApp;
 
 const GIT_READ_TIMEOUT: Duration = Duration::from_secs(15);
@@ -49,6 +51,8 @@ pub struct RegisterProjectInput {
     pub base_branch: Option<String>,
     /// The id or the name of the SSH host the folder is on.
     pub host: Option<String>,
+    /// The id or the name of the left panel's group to put it in.
+    pub group: Option<String>,
 }
 
 /// Where the base branch of a new project comes from.
@@ -90,8 +94,12 @@ pub enum BoardSource {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RegisteredBoard {
     pub source: BoardSource,
+    /// Those of the home board.
     pub columns: Vec<String>,
     pub warnings: Vec<String>,
+    /// The name of each board, when `kangentic.json` sets up several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub names: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -123,6 +131,15 @@ pub struct RegisterProjectOutcome {
     pub host: Option<RegisteredHost>,
     pub board: RegisteredBoard,
     pub base_branch: RegisteredBaseBranch,
+    pub group: Option<GroupOfNewProject>,
+}
+
+/// What became of the group a registration named.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GroupOfNewProject {
+    In(String),
+    /// Somebody deleted it meanwhile.
+    Gone(String),
 }
 
 /// The SSH hosts a project can be on.
@@ -154,7 +171,7 @@ pub trait RegistrationHosts: Send + Sync {
 }
 
 /// What a registration does in the app. What it decides is in [`Registrations`].
-pub trait RegistrationApp: ToolApp {
+pub trait RegistrationApp: ToolApp + LeftPanel {
     /// `getById`: a project the user sees.
     ///
     /// # Errors
@@ -353,15 +370,42 @@ impl Registrations {
                 input.base_branch.as_deref().unwrap_or_default()
             )));
         }
+        // Refused before anything is registered, and not after.
+        let group = match &input.group {
+            Some(group) => Some(require_group(&self.app.groups()?, group)?.clone()),
+            None => None,
+        };
         let request = Request {
             name: name.map(str::to_owned),
             branch: branch.map(str::to_owned),
             path: input.path,
         };
-        match self.target_host(caller.as_ref(), input.host.as_deref())? {
+        let mut outcome = match self.target_host(caller.as_ref(), input.host.as_deref())? {
             Some(host_id) => self.register_on_host(&host_id, &request, reports).await,
             None => self.register_here(&request, reports).await,
+        }?;
+        if let Some(group) = group {
+            outcome.group = Some(self.put_in_group(&outcome.project.id, group)?);
         }
+        Ok(outcome)
+    }
+
+    fn put_in_group(
+        &self,
+        project_id: &str,
+        asked: ProjectGroup,
+    ) -> Result<GroupOfNewProject, ToolError> {
+        let groups = self.app.groups()?;
+        let Some(group) = groups.into_iter().find(|group| group.id == asked.id) else {
+            return Ok(GroupOfNewProject::Gone(asked.name));
+        };
+        self.app.set_group(project_id, Some(&group.id))?;
+        self.app.project_list_changed();
+        Ok(GroupOfNewProject::In(group.name))
+    }
+
+    pub(crate) const fn app(&self) -> &Arc<dyn RegistrationApp> {
+        &self.app
     }
 
     fn target_host(
@@ -398,13 +442,18 @@ impl Registrations {
         )))
     }
 
-    fn refuse_taken_name(&self, name: &str) -> Result<(), ToolError> {
+    /// A project is found by its name, so no second one may have it. `except_project_id` is the one that gets it.
+    pub(crate) fn refuse_taken_name(
+        &self,
+        name: &str,
+        except_project_id: Option<&str>,
+    ) -> Result<(), ToolError> {
         let lower = name.to_lowercase();
         let projects = self.app.projects_with_hidden()?;
-        match projects
+        let mut others = projects
             .iter()
-            .find(|project| project.name.to_lowercase() == lower)
-        {
+            .filter(|project| Some(&*project.id) != except_project_id);
+        match others.find(|project| project.name.to_lowercase() == lower) {
             Some(taken) => Err(ToolError::refused(format!(
                 "A project named \"{}\" already exists (id: {}). Pass name with a different project name.",
                 taken.name, taken.id
@@ -461,7 +510,7 @@ impl Registrations {
             self.platform.basename(&folder),
             &folder,
         )?;
-        self.refuse_taken_name(&name)?;
+        self.refuse_taken_name(&name, None)?;
         let project = self.app.create_here(&folder, &name).await?;
         let outcome = self.set_up_here(project, folder, request, reports).await;
         self.app.project_list_changed();
@@ -494,6 +543,7 @@ impl Registrations {
             agent_path: folder,
             location: ValueLocation::Local,
             host: None,
+            group: None,
             project,
         })
     }
@@ -537,7 +587,7 @@ impl Registrations {
             Platform::Linux.basename(folder),
             folder,
         )?;
-        self.refuse_taken_name(&name)?;
+        self.refuse_taken_name(&name, None)?;
         let mut warnings = Vec::new();
         let team_file = host_board(&*hosts, host_id, folder, &mut warnings, reports).await;
         let remote = ProjectRemote {
@@ -594,6 +644,7 @@ impl Registrations {
             location: paths.location(),
             agent_path: paths.project_folder,
             host: Some(host),
+            group: None,
             project,
         })
     }
@@ -603,12 +654,15 @@ impl Registrations {
         project_id: &str,
         applied: BoardApplied,
     ) -> Result<RegisteredBoard, ToolError> {
-        let mut lanes = Ok(Vec::new());
+        let (mut lanes, mut boards) = (Ok(Vec::new()), Ok(Vec::new()));
         self.app
             .with_project_database(project_id, &mut |connection| {
                 lanes = SwimlaneRepository::new(connection, &SystemStamps).list_home();
+                boards = BoardRepository::new(connection, &SystemStamps).list();
             })?;
         let shown = lanes?.into_iter().filter(|lane| !lane.is_ghost);
+        let boards = boards?;
+        let names = boards.iter().map(|board| board_name_of(board).to_owned());
         Ok(RegisteredBoard {
             source: if applied.is_applied {
                 BoardSource::TeamFile
@@ -617,6 +671,7 @@ impl Registrations {
             },
             columns: shown.map(|lane| lane.name).collect(),
             warnings: applied.warnings,
+            names: (boards.len() > 1).then(|| names.collect()),
         })
     }
 

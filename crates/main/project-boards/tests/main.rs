@@ -8,6 +8,7 @@
 mod by_name;
 mod failures;
 mod hosts;
+mod readings;
 mod recorded;
 mod tracker;
 mod world;

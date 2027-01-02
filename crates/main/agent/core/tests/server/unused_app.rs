@@ -5,9 +5,14 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_launch::running_work::ApprovalDeed;
+use kangentic_agent_mcp_http::request::board_changes::{
+    BoardAsked, BoardChanges, BoardPlace, BoardToDelete, BoardUpdate, DeletedBoard, NewBoard,
+    UpdatedBoard,
+};
 use kangentic_agent_mcp_http::request::delete_project::{
     DeletedProject, ProjectDeletes, ProjectToDelete,
 };
+use kangentic_agent_mcp_http::request::left_panel::LeftPanel;
 use kangentic_agent_mcp_http::request::owner_deed::Acted;
 use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::request::register_project::{RegistrationApp, RegistrationHosts};
@@ -19,7 +24,7 @@ use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_project_boards::NamedBoard;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{
-    AppConfig, ProcessMetrics, Project, ProjectGroup, ProjectRemote, ProjectWorktrees,
+    AppConfig, ProcessMetrics, Project, ProjectBoard, ProjectGroup, ProjectRemote, ProjectWorktrees,
 };
 use rusqlite::Connection;
 
@@ -60,6 +65,64 @@ impl ProjectDeletes for Unused {
         _: &ProjectToDelete,
         _: &str,
     ) -> BoxFuture<'static, Result<Acted<DeletedProject>, ToolError>> {
+        unused()
+    }
+}
+
+impl BoardChanges for Unused {
+    fn find(&self, _: BoardAsked) -> BoxFuture<'static, Result<ProjectBoard, ToolError>> {
+        unused()
+    }
+    fn create(
+        &self,
+        _: String,
+        _: String,
+        _: Option<BoardPlace>,
+    ) -> BoxFuture<'static, Result<NewBoard, ToolError>> {
+        unused()
+    }
+    fn update(
+        &self,
+        _: BoardPlace,
+        _: BoardUpdate,
+    ) -> BoxFuture<'static, Result<UpdatedBoard, ToolError>> {
+        unused()
+    }
+    fn describe_delete(
+        &self,
+        _: BoardToDelete,
+    ) -> BoxFuture<'static, Result<ApprovalDeed, ToolError>> {
+        unused()
+    }
+    fn delete(
+        &self,
+        _: BoardToDelete,
+        _: String,
+    ) -> BoxFuture<'static, Result<Acted<DeletedBoard>, ToolError>> {
+        unused()
+    }
+}
+
+impl LeftPanel for Unused {
+    fn create_group(&self, _: &str) -> Result<ProjectGroup, ToolError> {
+        unused()
+    }
+    fn rename_group(&self, _: &str, _: &str) -> Result<(), ToolError> {
+        unused()
+    }
+    fn delete_group(&self, _: &str) -> Result<(), ToolError> {
+        unused()
+    }
+    fn reorder_groups(&self, _: &[String]) -> Result<(), ToolError> {
+        unused()
+    }
+    fn set_group(&self, _: &str, _: Option<&str>) -> Result<(), ToolError> {
+        unused()
+    }
+    fn rename_project(&self, _: &str, _: &str) -> Result<(), ToolError> {
+        unused()
+    }
+    fn reorder_projects(&self, _: &[String]) -> Result<(), ToolError> {
         unused()
     }
 }

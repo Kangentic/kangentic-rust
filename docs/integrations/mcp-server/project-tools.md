@@ -1,13 +1,14 @@
 ---
 type: Reference
 title: Project tools
-description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), kangentic_delete_project (after the user's yes, and what refuses it), and kangentic_move_task_to_project (a started task needs the user's yes, rolled back if an attachment fails to copy).
+description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), kangentic_update_project (name, group and place in the left panel), kangentic_delete_project (after the user's yes, and what refuses it), and kangentic_move_task_to_project (a started task needs the user's yes, rolled back if an attachment fails to copy).
 tags: [mcp, projects, routing]
 sources:
   - resource: crates/main/agent/mcp-http/src/tools/project_tools.rs
   - resource: crates/main/agent/mcp-http/src/request/project_resolver.rs
   - resource: crates/main/agent/mcp-http/src/request/register_project.rs
   - resource: crates/main/agent/mcp-http/src/request/delete_project.rs
+  - resource: crates/main/agent/mcp-http/src/request/left_panel.rs
   - resource: crates/main/ipc/task-handlers/src/projects/delete_for_agents.rs
     title: what the app answers to the checks
   - resource: crates/main/project-boards/src/boards_by_name.rs
@@ -34,7 +35,7 @@ When `project` is set the tool response is prefixed with `[Project: <name> (<sho
 
 `kangentic_move_task_to_project` is also excluded from the `[Project: ...]` prefix: it resolves two projects at once (source via `project`, destination via `targetProject`) rather than routing a single call through one target, so its response message already states the source and destination context directly (e.g. "was #7 ... now #12 in the To Do column").
 
-A project can hold several boards, so "the X board" may name a project or a board. A selector that names a board is refused with the `project` and `board` to pass, and one that names a group is refused with the group's projects.
+A project can hold several boards, so "the X board" may name a project or a board. A selector that names a board is refused with the `project` and `board` to pass, and one that names a group is refused with the group's projects. [Board tools](board-tools.md) create, change and delete boards, and [Group tools](group-tools.md) do the same for groups.
 
 ### Which board a read covers
 
@@ -65,6 +66,7 @@ Register an existing git repository folder as a new project, so an agent that ju
 | `name` | string | No | Project name. Defaults to the folder's name. |
 | `baseBranch` | string | No | The branch new task worktrees start from. |
 | `host` | string | No | SSH host id or name. Omit it and the folder is looked for where the calling agent works. |
+| `group` | string | No | Name or id of the left panel group to put it in. An unknown group is refused before anything is registered. |
 
 **Where the folder is.** An agent in a local project registers a folder on this computer. An agent in a project on an SSH host registers a folder on that host, as a remote project on the same host: Kangentic copies no code between this computer and a host, so a repository the agent made there stays there. `host` sends the path to the host it names from any project.
 
@@ -94,6 +96,17 @@ A `kangentic.json` copied from another project brings that project's column ids.
 
 The new project routes on the very next call, because every request reads the project list again. The "Registered projects" list in the server instructions is fixed for a client session, so it shows the project only after the MCP client reconnects. `kangentic_list_projects` shows it at once.
 
+### kangentic_update_project
+
+Rename a project, change its group, or move it in the left panel. The folder, the repository and the boards do not change. Every part is checked before the first write, so a refusal changes nothing. A call with no `name`, `group` or `position` is refused.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `project` | string | No | Project name or UUID. Omit to target the active project. |
+| `name` | string | No | New name. Refused when another project has it, ignoring case and counting hidden projects. |
+| `group` | string or null | No | Name or id of the group to put it in. `null` takes it out of its group. |
+| `position` | number | No | Place among the projects of its group, or among the ungrouped ones, 1 for the first. |
+
 ### kangentic_delete_project
 
 Delete a project from Kangentic, with its boards, tasks, backlog, attachments and worktrees. The repository and its branches stay, and so does a `kangentic.json` that git tracks. For a project on an SSH host nothing on the host is touched, so its worktrees stay there too.
@@ -102,7 +115,7 @@ Delete a project from Kangentic, with its boards, tasks, backlog, attachments an
 |-----------|------|----------|-------------|
 | `project` | string | Yes | Project name or UUID. It has no default. |
 
-It needs the user's yes, read the same way as for [a reset](task-tools.md#approving-a-reset). The question gives the project's name and path, and how many boards, tasks, backlog items and worktrees it has. The path has to be in the question the user saw, since two projects can share a name.
+It needs the user's yes, read the same way as for [kangentic_delete_board](board-tools.md#kangentic_delete_board). The question gives the project's name and path, and how many boards, tasks, backlog items and worktrees it has. The path has to be in the question the user saw, since two projects can share a name.
 
 **What it refuses.** Every check runs before the question and again after the yes, and a check that cannot be answered refuses. The user can still delete the project in the left panel, which has none of these checks.
 
@@ -120,7 +133,7 @@ Move a task to a different project. It becomes a new task there, with a new ID a
 
 Title, description, labels, priority, creation time, attachments, links, and whether its column automations are disabled go with it. The link to its pull request stays behind, because that belongs to the old project's repository, and the question and the answer say so. The task lands in the target board's To Do column by default. Landing in an `auto_spawn`-enabled `column` spawns an agent there, the same as `kangentic_create_task`.
 
-**A started task needs the user's yes.** An agent, a conversation and a worktree belong to the project they were made in, so they do not go along, as with a delete. For a task that has a session, a worktree on disk or an earlier conversation outside To Do, the first call changes nothing and returns the question to ask, naming the live agent, the commits not on the base branch and the uncommitted files. The answer is read as for [a reset](task-tools.md#approving-a-reset), and the question has to name the task and both projects. When the task does more work before the yes is used, the agent has to ask again. A task that was never started moves at once.
+**A started task needs the user's yes.** An agent, a conversation and a worktree belong to the project they were made in, so they do not go along, as with a delete. For a task that has a session, a worktree on disk or an earlier conversation outside To Do, the first call changes nothing and returns the question to ask, naming the live agent, the commits not on the base branch and the uncommitted files. The answer is read as for [kangentic_delete_board](board-tools.md#kangentic_delete_board), and the question has to name the task and both projects. When the task does more work before the yes is used, the agent has to ask again. A task that was never started moves at once.
 
 **What it refuses.** A Done task, the task the calling agent works on, and a task still in a workflow, naming [kangentic_remove_from_workflow](workflow-tools.md#kangentic_remove_from_workflow) as the way out. A task whose workflow was deleted is not in one, so it moves. It also refuses a task that has local artifacts, because they stay in this project's folder under this task's ID.
 

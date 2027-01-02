@@ -162,16 +162,53 @@ impl ProjectBoardService {
         .await
     }
 
+    /// The boards of a project in their order. A git pull can have added one, so its files are taken in first.
+    ///
+    /// # Errors
+    /// When the project is gone, a file cannot be read or the database fails.
+    pub async fn boards(&self, project_id: &str) -> Result<Vec<ProjectBoard>> {
+        let project = self.current_project(project_id).await?;
+        self.work(&project, |work| work.boards(|boards| boards.list()))
+            .await
+    }
+
+    /// The boards as the last change left them. After a change that could not be written to `kangentic.json`,
+    /// [`Self::boards`] would take the old file in and undo it.
+    ///
+    /// # Errors
+    /// When the project is gone or the database fails.
+    pub async fn boards_after_change(&self, project_id: &str) -> Result<Vec<ProjectBoard>> {
+        let project = self.project(project_id)?;
+        self.work(&project, |work| work.boards(|boards| boards.list()))
+            .await
+    }
+
+    /// The names of a board's columns in their order, as the last change left them.
+    ///
+    /// # Errors
+    /// As [`Self::boards_after_change`].
+    pub async fn column_names(&self, project_id: &str, board_id: String) -> Result<Vec<String>> {
+        let project = self.project(project_id)?;
+        self.work(&project, move |work| {
+            let connection = work.connection()?;
+            let columns = SwimlaneRepository::new(&connection, work.databases.stamps());
+            let columns = columns.list_for_board(&board_id)?;
+            Ok(columns.into_iter().map(|column| column.name).collect())
+        })
+        .await
+    }
+
     /// The project, with its files taken in first when it is not open.
     pub(crate) async fn current_project(&self, project_id: &str) -> Result<Project> {
-        let parts = &self.parts;
-        let project = parts
-            .projects
-            .get(project_id)?
-            .ok_or_else(|| ProjectBoardError::ProjectGone(project_id.to_owned()))?;
-        let folder = Path::new(&project.path);
-        parts.files.catch_up_with_files(&project.id, folder).await?;
+        let project = self.project(project_id)?;
+        let (files, folder) = (&self.parts.files, Path::new(&project.path));
+        files.catch_up_with_files(&project.id, folder).await?;
         Ok(project)
+    }
+
+    fn project(&self, project_id: &str) -> Result<Project> {
+        let project = self.parts.projects.get(project_id)?;
+        project.ok_or_else(|| ProjectBoardError::ProjectGone(project_id.to_owned()))
     }
 
     /// Does the whole of a change, and then tells the app of it. `work` also gives the columns that are new.

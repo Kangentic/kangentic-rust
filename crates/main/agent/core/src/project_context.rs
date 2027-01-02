@@ -8,6 +8,7 @@ mod agents;
 mod app;
 mod app_thread;
 mod board;
+mod board_changes;
 mod command_app;
 mod commands;
 mod deletes;
@@ -42,6 +43,7 @@ pub use self::app::{
     PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles, TaskWork,
 };
 pub use self::app_thread::{AppThread, AppThreadWork, app_thread};
+pub use self::board_changes::BoardsOfTools;
 pub use self::command_app::{CommandParts, task_agents};
 pub use self::commands::{AppCommandReports, AppCommands, AppOfProject, ToolCommands};
 pub use self::deletes::{AppTaskEnds, TaskEnds, WorktreeEnds};

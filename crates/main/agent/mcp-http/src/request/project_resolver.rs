@@ -246,6 +246,18 @@ impl RequestResolver {
         }
     }
 
+    /// [`resolve_project`](Self::resolve_project) for a tool that answers with the refusal as an error.
+    pub(crate) fn require_project(
+        &self,
+        selector: Option<&str>,
+    ) -> Result<ResolvedProject, ToolError> {
+        self.resolve_project(selector)
+            .map_err(|unresolved| match unresolved {
+                Unresolved::Refused(why) => ToolError::refused(why),
+                Unresolved::Failed(error) => error,
+            })
+    }
+
     /// What to pass instead, for a selector that names a group or a board.
     fn not_a_project(
         &self,

@@ -9,7 +9,10 @@ export const PLANNING_TOOLS = ['kangentic_save_workflow', 'kangentic_add_workflo
 export const WORKFLOW_TOOLS = ['kangentic_get_workflow', ...PLANNING_TOOLS];
 
 /** The tools that change projects, groups and boards, which 0.74.0 does not have. */
-export const PLACE_TOOLS = ['kangentic_delete_project'];
+export const PLACE_TOOLS = [
+  'kangentic_update_project', 'kangentic_delete_project', 'kangentic_create_board', 'kangentic_update_board', 'kangentic_delete_board',
+  'kangentic_create_group', 'kangentic_update_group', 'kangentic_delete_group',
+];
 
 /** Whether an agent reads something else about a tool than in 0.74.0. */
-export const isNewer = (name: string): boolean => ['kangentic_move_task_to_project', 'kangentic_list_projects', ...READ_TOOLS, ...WORKFLOW_TOOLS].includes(name);
+export const isNewer = (name: string): boolean => ['kangentic_move_task_to_project', 'kangentic_list_projects', 'kangentic_register_project', ...READ_TOOLS, ...WORKFLOW_TOOLS].includes(name);

@@ -16,6 +16,7 @@ use kangentic_automations::turn_end::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PriorityLevelLookup, PrunedReferences, Values};
 use kangentic_ipc_task_lifecycle::cleanup::task_delete::TaskArtifacts;
 use kangentic_pr::linking::PrLinkRequest;
+use kangentic_project_boards::ProjectBoardService;
 use kangentic_remote_hosts::files::host_transfer::HostAccessLookup;
 use kangentic_remote_hosts::hosting::port_forward_plan::PortForwardPlan;
 use kangentic_retrieval_index::worker::calls::RetrievalCalls;
@@ -58,6 +59,8 @@ pub struct ContextApp {
     pub hosts: HostAccessLookup,
     pub background: Rc<dyn Background>,
     pub commands: Rc<dyn ToolCommands>,
+    /// What makes, changes and deletes the boards of a project.
+    pub project_boards: Rc<dyn Fn() -> ProjectBoardService>,
     /// `setPriorityLevelLookup`: the names of a project's own priorities.
     pub priority_levels: Option<PriorityLevelLookup>,
     /// `issueLinkServers`

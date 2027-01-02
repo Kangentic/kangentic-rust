@@ -12,6 +12,7 @@ use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::AppTools;
+use kangentic_agent_mcp_http::request::left_panel::LeftPanel;
 use kangentic_agent_mcp_http::request::paths_of_agents::PathsOfAgents;
 use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::request::register_project::{RegistrationApp, RegistrationHosts};
@@ -26,6 +27,7 @@ use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::state::worktree_list::{AgentPaths, projects_to_list};
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
+use kangentic_ipc_task_handlers::projects::ProjectRows;
 use kangentic_ipc_task_lifecycle::app::Failure;
 use kangentic_ipc_task_lifecycle::projects::project_create::{ProjectCreation, ProjectMcpConfig};
 use kangentic_ipc_task_lifecycle::projects::project_setup::ensure_local_ignores;
@@ -126,6 +128,43 @@ impl ToolApp for ToolsHere {
 
     fn embedder(&self) -> Option<Arc<dyn Embedder>> {
         self.tools.embedder()
+    }
+}
+
+impl LeftPanel for ToolsHere {
+    fn create_group(&self, name: &str) -> Result<ProjectGroup, ToolError> {
+        let made = self.projects.create_group(name);
+        made.map_err(|error| tool_error(&error))
+    }
+
+    fn rename_group(&self, group_id: &str, name: &str) -> Result<(), ToolError> {
+        let renamed = self.projects.update_group(group_id, name);
+        renamed.map(drop).map_err(|error| tool_error(&error))
+    }
+
+    fn delete_group(&self, group_id: &str) -> Result<(), ToolError> {
+        let deleted = self.projects.delete_group(group_id);
+        deleted.map_err(|error| tool_error(&error))
+    }
+
+    fn reorder_groups(&self, group_ids: &[String]) -> Result<(), ToolError> {
+        let ordered = self.projects.reorder_groups(group_ids);
+        ordered.map_err(|error| tool_error(&error))
+    }
+
+    fn set_group(&self, project_id: &str, group_id: Option<&str>) -> Result<(), ToolError> {
+        let put = self.projects.set_group(project_id, group_id);
+        put.map_err(|error| tool_error(&error))
+    }
+
+    fn rename_project(&self, project_id: &str, name: &str) -> Result<(), ToolError> {
+        let renamed = self.projects.rename(project_id, name);
+        renamed.map(drop).map_err(|error| tool_error(&error))
+    }
+
+    fn reorder_projects(&self, project_ids: &[String]) -> Result<(), ToolError> {
+        let ordered = self.projects.reorder(project_ids);
+        ordered.map_err(|error| tool_error(&error))
     }
 }
 

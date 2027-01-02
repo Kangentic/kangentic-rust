@@ -10,6 +10,8 @@ import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handl
 import { board, BROKEN, called, create, ORBIT, task, type Input, type Request } from '../record/tasks';
 import { resolve } from '../record/basics';
 import { registerProjectTools } from '../../../../../../src/main/agent/mcp-http/project-tools';
+import { registerBoardTools } from '../../../../../../src/main/agent/mcp-http/board-tools';
+import { registerGroupTools } from '../../../../../../src/main/agent/mcp-http/group-tools';
 import { PLACE_TOOLS, READ_TOOLS, WORKFLOW_TOOLS } from '../record/newer-tools';
 import { called as calledWith, LISTED, marked, NOBODY, nothing, PLANNING_CALLS, type Input as ToolInput, type Marks } from '../record/tools';
 import { callTool, collect, listTools, open, OTHER, OWN, type Answer, type World } from '../record/world';
@@ -79,6 +81,15 @@ async function readTools(): Promise<unknown> {
   const sets = await Promise.all(['task', 'automation', 'profile', 'project'].map((set) => listTools((server) => LISTED[set](server, nothing(), NOBODY)) as Promise<{ name: string }[]>));
   return sets.flat().filter(({ name }) => name === 'kangentic_list_projects' || READ_TOOLS.includes(name));
 }
+/** The tools that change projects, groups and boards, in the order the app registers them. */
+async function placeTools(): Promise<unknown> {
+  const tools = await listTools((server) => {
+    LISTED.project(server, nothing(), NOBODY);
+    registerBoardTools(server, nothing(), null);
+    registerGroupTools(server, nothing(), null);
+  }) as { name: string }[];
+  return tools.filter(({ name }) => name === 'kangentic_register_project' || PLACE_TOOLS.includes(name));
+}
 type Called = [string, string, Record<string, unknown>, World];
 const answering = (command: string, answer: Answer): World => ({ answers: { [command]: answer } });
 const LISTED_TASK = { id: 'i', displayId: 7, title: 'T', description: '', column: 'Merge', position: 0, labels: [] };
@@ -131,7 +142,7 @@ const UNREADABLE: World = { ...PLACES, sql: { ...PLACES.sql, [OWN]: ['ALTER TABL
 export default {
   'read-tools': { call: readTools, inputs: [[]] },
   'read-calls': { call: (set: string, name: string, args: Record<string, unknown>, world: World) => calledWith(set, name, args, world, NOBODY), inputs: BOARD_READS },
-  'place-tools': { call: async () => (await listTools((server) => LISTED.project(server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => PLACE_TOOLS.includes(name)), inputs: [[]] },
+  'place-tools': { call: placeTools, inputs: [[]] },
   'workflow-tools': { call: async () => (await listTools((server) => LISTED.workflow(server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => WORKFLOW_TOOLS.includes(name)), inputs: [[]] },
   'workflow-calls': { call: planned, inputs: PLANNED },
   'places-named': { call: resolve, inputs: [...SELECTORS.map((selector) => [PLACES, selector]), [UNREADABLE, 'Refunds'], [UNREADABLE, 'Money']] },

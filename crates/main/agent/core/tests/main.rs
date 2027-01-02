@@ -9,5 +9,8 @@
 
 #[path = "agents/main.rs"]
 mod agents;
+#[path = "../../../project-boards/tests/world.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
+mod board_world;
 #[path = "project_context/main.rs"]
 mod project_context;

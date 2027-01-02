@@ -34,6 +34,7 @@ mod tests;
 pub use artifacts::local_artifacts_move_refusal;
 pub use board::inventory::ListedTask;
 pub use board::search::{BacklogHit, BoardHit, SearchScope, TaskStatus};
+pub use board_resolver::{BoardAsked, require_board};
 pub use columns::column_resolver::{ColumnChoice, ColumnResolution, resolve_column};
 pub use columns::profiles::{Values, find_profile};
 pub use commands::{COMMANDS, run};

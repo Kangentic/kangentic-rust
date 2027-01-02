@@ -403,6 +403,7 @@ fn parts_of(
                 Platform::Linux,
             )),
             deletes: Arc::new(Unused),
+            boards: Arc::new(Unused),
         },
         search,
         diagnostics: Arc::new(Diagnostics {

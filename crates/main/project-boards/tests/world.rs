@@ -348,6 +348,7 @@ pub struct World {
     pub told: Told,
     pub facts: Rc<RefCell<TaskFacts>>,
     pub list_fails: Arc<AtomicBool>,
+    pub projects: Arc<dyn Projects>,
     /// Where the databases of the projects are.
     pub database_folder: PathBuf,
     folder: PathBuf,
@@ -389,9 +390,14 @@ impl World {
             databases: Arc::clone(&databases),
             told: told.clone(),
         };
-        let service = service(&databases, &files, tasks.clone(), &folder, &list_fails);
+        let projects: Arc<dyn Projects> = Arc::new(ProjectList {
+            folder: folder.clone(),
+            fails: Arc::clone(&list_fails),
+        });
+        let service = service(&databases, &files, tasks.clone(), &projects);
         Self {
             tasks,
+            projects,
             facts,
             databases,
             files,
@@ -415,8 +421,7 @@ impl World {
             &self.databases,
             &self.files,
             self.tasks.clone(),
-            &self.folder,
-            &self.list_fails,
+            &self.projects,
         );
     }
 
@@ -513,14 +518,10 @@ fn service(
     databases: &Arc<Databases>,
     files: &BoardConfigManager,
     tasks: FakeTasks,
-    folder: &Path,
-    list_fails: &Arc<AtomicBool>,
+    projects: &Arc<dyn Projects>,
 ) -> ProjectBoardService {
     ProjectBoardService::new(ProjectBoardParts {
-        projects: Arc::new(ProjectList {
-            folder: folder.to_path_buf(),
-            fails: Arc::clone(list_fails),
-        }),
+        projects: Arc::clone(projects),
         databases: Arc::clone(databases),
         files: files.clone(),
         announcer: Rc::new(tasks.told.clone()),

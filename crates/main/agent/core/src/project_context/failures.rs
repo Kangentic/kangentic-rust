@@ -12,6 +12,7 @@ use kangentic_db_repositories::RepositoryError;
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_git_worktrees::error::caught as caught_of_git;
+use kangentic_project_boards::ProjectBoardError;
 use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_workflows::WorkflowError;
 
@@ -62,6 +63,18 @@ pub(super) fn caught_of(error: &(dyn Error + 'static)) -> Caught {
                 Caught::new(reset.facts().clone(), Some(caught_of(&**cause)))
             }
             WorkflowError::App(error) => caught_of(&**error),
+        };
+    }
+    if let Some(error) = error.downcast_ref::<ProjectBoardError>() {
+        return match error {
+            ProjectBoardError::Project(error) => caught_of(error),
+            ProjectBoardError::File(BoardFileError::Unreadable(refusal)) => {
+                refused(&refusal.to_string())
+            }
+            ProjectBoardError::File(error) => caught_of(error),
+            ProjectBoardError::Database(error) => caught_of(error),
+            _ if error.is_refusal() => refused(&error.to_string()),
+            _ => Caught::named("Error", &error.to_string()),
         };
     }
     if let Some(RepositoryError::Refused(message)) = error.downcast_ref() {

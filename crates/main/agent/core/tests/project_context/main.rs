@@ -3,6 +3,7 @@
 // The row of a task has more members than `json!` takes by default.
 
 mod bench;
+mod boards;
 mod calls;
 mod command_agents;
 mod deletes;

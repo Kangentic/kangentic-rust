@@ -3,6 +3,13 @@
   "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/shared/docs-links.ts"],
   "cases": [
     {"input":["kangentic_move_task_to_project"],"output":["kangentic_move_task_to_project","Move Task to Project","move a task to another project, once you say yes if it was started","tasks","https://kangentic.com/mcp-server/#kangentic_move_task_to_project"]},
-    {"input":["kangentic_delete_project"],"output":["kangentic_delete_project","Delete Project","delete a project and keep its repository, once you say yes","board","https://kangentic.com/mcp-server/#kangentic_delete_project"]}
+    {"input":["kangentic_delete_project"],"output":["kangentic_delete_project","Delete Project","delete a project and keep its repository, once you say yes","board","https://kangentic.com/mcp-server/#kangentic_delete_project"]},
+    {"input":["kangentic_update_project"],"output":["kangentic_update_project","Update Project","rename a project, reorder it, or move it between groups","board","https://kangentic.com/mcp-server/#kangentic_update_project"]},
+    {"input":["kangentic_create_board"],"output":["kangentic_create_board","Create Board","add a board to a project, new or as a copy of another board","board","https://kangentic.com/mcp-server/#kangentic_create_board"]},
+    {"input":["kangentic_update_board"],"output":["kangentic_update_board","Update Board","rename or reorder a board","board","https://kangentic.com/mcp-server/#kangentic_update_board"]},
+    {"input":["kangentic_delete_board"],"output":["kangentic_delete_board","Delete Board","delete a board and its tasks once you say yes","board","https://kangentic.com/mcp-server/#kangentic_delete_board"]},
+    {"input":["kangentic_create_group"],"output":["kangentic_create_group","Create Group","add a project group to the left panel","board","https://kangentic.com/mcp-server/#kangentic_create_group"]},
+    {"input":["kangentic_update_group"],"output":["kangentic_update_group","Update Group","rename or reorder a group","board","https://kangentic.com/mcp-server/#kangentic_update_group"]},
+    {"input":["kangentic_delete_group"],"output":["kangentic_delete_group","Delete Group","delete a group and keep its projects, once you say yes","board","https://kangentic.com/mcp-server/#kangentic_delete_group"]}
   ]
 }

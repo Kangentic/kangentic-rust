@@ -15,6 +15,7 @@ use kangentic_agent_core::project_context::{
 };
 use kangentic_agent_launch::running_work::{ApprovalDeed, ApprovalTask, OwnerApproval};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::request::board_changes::BoardAsked;
 use kangentic_agent_mcp_http::request::context::{
     CallFacts, CommandResponse, ProjectMove, ProjectMoveAsker,
 };
@@ -35,7 +36,7 @@ use kangentic_shared_content::board::profile_references::DeletedColumn;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AppConfig, ArtifactsConfig, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles,
-    GitTaskChangesResult, PrLinkResult, Project, Swimlane, SwimlaneRole, Task,
+    GitTaskChangesResult, PrLinkResult, Project, ProjectBoard, Swimlane, SwimlaneRole, Task,
     TaskSetRuntimeOverrideResult,
 };
 use kangentic_workflows::agent::agent_app::Background;
@@ -112,6 +113,7 @@ impl World {
             }),
             background: own,
             commands: Rc::new(NoCommands),
+            project_boards: Rc::new(|| panic!("no board is changed here")),
             priority_levels: None,
             issue_link_servers: Rc::new(IssueLinkServers::default),
             port_forwards: Rc::new(|| None),
@@ -459,6 +461,14 @@ impl ToolCommands for NoCommands {
         _may_end_work: bool,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
         panic!("no task moves here")
+    }
+
+    fn find_board(
+        &self,
+        _project: ProjectContext,
+        _asked: BoardAsked,
+    ) -> LocalBoxFuture<'static, Result<ProjectBoard, ToolError>> {
+        panic!("no board is looked for here")
     }
 }
 

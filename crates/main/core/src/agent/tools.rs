@@ -20,8 +20,8 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::{
     AccountSwitcherNow, AgentMessages, AppAccounts, AppAgents, AppCommandReports, AppCommands,
     AppFiles, AppMessages, AppOfProject, AppPullRequests, AppRows, AppTaskEnds, AppTaskServices,
-    AppTools, CommandParts, ContextApp, ProjectContext, RequestResolvers, TaskServices,
-    ToolCommands, ToolContexts, app_thread,
+    AppTools, BoardsOfTools, CommandParts, ContextApp, ProjectContext, RequestResolvers,
+    TaskServices, ToolCommands, ToolContexts, app_thread,
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
@@ -30,6 +30,7 @@ use kangentic_agent_core::server_start_failure::McpServerStartFailure;
 use kangentic_agent_launch::running_work::ApprovalDeed;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::reports::ToolReports;
+use kangentic_agent_mcp_http::request::board_changes::BoardAsked;
 use kangentic_agent_mcp_http::request::context::{
     CallFacts, CommandResponse, ProjectMove, ProjectMoveAsker,
 };
@@ -60,7 +61,7 @@ use kangentic_ipc_task_lifecycle::tasks::task_report::TaskReports;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
 use kangentic_pty_lifecycle::wsl::inherited_wslenv;
 use kangentic_retrieval_index::retrieval_service::EmbedEngine as _;
-use kangentic_shared_types::{McpConnectionFailure, ipc};
+use kangentic_shared_types::{McpConnectionFailure, ProjectBoard, ipc};
 use kangentic_startup::files::{OwnAttachments, OwnFiles};
 use kangentic_startup::program::ToolServerAddress;
 use kangentic_startup::running::outside::ToolServer as _;
@@ -293,6 +294,7 @@ impl ToolSide {
                     platform,
                 )),
                 deletes: Arc::new(DeletesHere::new(desk, parts)),
+                boards: Arc::new(BoardsOfTools(of_projects.clone())),
             },
             search: sides.search.tools.clone(),
             diagnostics: Arc::new(Diagnostics {
@@ -514,6 +516,10 @@ fn context_app(
             commands: AppCommands(Rc::clone(commands)),
             boards: desk.board_files.clone(),
         }),
+        project_boards: {
+            let boards = parts.projects.boards.service();
+            Rc::new(move || boards.clone())
+        },
         priority_levels: Some(priority_levels(
             Arc::clone(&desk.databases),
             desk.configs.clone(),
@@ -577,6 +583,14 @@ impl ToolCommands for AfterBoardFiles {
     ) -> LocalBoxFuture<'static, Answered<CommandResponse>> {
         let commands = &self.commands;
         self.then(commands.move_task_to_project(source, target, asked, may_end_work))
+    }
+
+    fn find_board(
+        &self,
+        project: ProjectContext,
+        asked: BoardAsked,
+    ) -> LocalBoxFuture<'static, Answered<ProjectBoard>> {
+        self.then(self.commands.find_board(project, asked))
     }
 }
 

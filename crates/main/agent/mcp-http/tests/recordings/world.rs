@@ -154,8 +154,9 @@ pub struct Facts {
     pub world: Value,
     projects: Mutex<Vec<Project>>,
     databases: Mutex<BTreeMap<String, Arc<Mutex<Connection>>>>,
+    pub left_groups: Mutex<Vec<ProjectGroup>>,
     pub log: Log,
-    /// What was asked about a move to another project or the delete of one, in order. The recordings say nothing of it.
+    /// What was asked about a move to another project, a delete or a board, in order. The recordings say nothing of it.
     pub move_log: Log,
     /// How many answers of each list the world has given.
     given: Mutex<BTreeMap<String, usize>>,
@@ -180,8 +181,10 @@ impl FakeApp {
                 })),
             ],
         };
+        let groups = world.get("groups").cloned().unwrap_or(json!([]));
         let app = Self(Arc::new(Facts {
             databases: Mutex::default(),
+            left_groups: Mutex::new(serde_json::from_value(groups).unwrap()),
             projects: Mutex::default(),
             world,
             log: Log::default(),
@@ -212,6 +215,11 @@ impl FakeApp {
 
     pub fn remove(&self, project_id: &str) {
         lock(&self.projects).retain(|project| project.id != project_id);
+    }
+
+    /// Gives the projects with this id another name, group or place.
+    pub fn change_projects(&self, change: impl FnOnce(&mut Vec<Project>)) {
+        change(&mut lock(&self.projects));
     }
 
     pub fn all_projects(&self) -> Vec<Project> {
@@ -260,8 +268,7 @@ impl ToolApp for FakeApp {
     }
 
     fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError> {
-        let groups = self.world.get("groups").cloned().unwrap_or(json!([]));
-        Ok(serde_json::from_value(groups).unwrap())
+        Ok(lock(&self.left_groups).clone())
     }
 
     fn named_boards(&self, project_id: &str) -> Result<Vec<NamedBoard>, ToolError> {

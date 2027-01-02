@@ -15,7 +15,7 @@ use kangentic_db_repositories::{
     BoardRepository, SwimlaneRepository, TaskRepository, delete_swimlane_row_with_references,
 };
 use kangentic_shared_types::{
-    Is, Project, ProjectBoardDeleteBlock as Block, ProjectBoardDeleteResult,
+    Is, Project, ProjectBoard, ProjectBoardDeleteBlock as Block, ProjectBoardDeleteResult,
     ProjectBoardTaskWithAgent, Task,
 };
 
@@ -73,8 +73,17 @@ pub trait BoardTasks {
     fn deleted(&self, project_id: &str, task_ids: Vec<String>);
 }
 
+/// What a delete of a board would take now.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoardToGo {
+    pub board: ProjectBoard,
+    /// Those in Done too.
+    pub task_ids: Vec<String>,
+}
+
 /// A board as it was when its delete began.
 struct OnBoard {
+    board: ProjectBoard,
     is_last: bool,
     column_ids: HashSet<String>,
     /// Those in Done too.
@@ -95,6 +104,29 @@ struct BoardGone {
 }
 
 impl ProjectBoardService {
+    /// What a delete of this board would take now, for whoever has to ask the user first. The inner error is why it may
+    /// not be deleted.
+    ///
+    /// # Errors
+    /// As [`Self::delete`].
+    pub async fn what_goes(
+        &self,
+        project_id: &str,
+        board_id: &str,
+    ) -> Result<std::result::Result<BoardToGo, Block>> {
+        let project = self.current_project(project_id).await?;
+        let asked = board_id.to_owned();
+        let on_board = self.work(&project, move |work| work.on_board(&asked));
+        let on_board = on_board.await?;
+        if let Some(block) = self.block(project_id, board_id, &on_board)? {
+            return Ok(Err(block));
+        }
+        Ok(Ok(BoardToGo {
+            board: on_board.board,
+            task_ids: on_board.tasks.into_iter().map(|task| task.id).collect(),
+        }))
+    }
+
     /// Deletes a board with all its tasks. `agreed_task_ids` is what an agent's user said yes to: a task that is not among
     /// them stops the delete before anything goes.
     ///
@@ -224,10 +256,12 @@ impl ProjectBoardService {
 impl Work<'_> {
     fn on_board(&self, board_id: &str) -> Result<OnBoard> {
         let (connection, stamps) = (self.connection()?, self.databases.stamps());
-        let boards = BoardRepository::new(&connection, stamps).list()?;
-        if boards.iter().all(|board| board.id != board_id) {
+        let mut boards = BoardRepository::new(&connection, stamps).list()?;
+        let is_last = boards.len() <= 1;
+        let Some(index) = boards.iter().position(|board| board.id == board_id) else {
             return Err(ProjectBoardError::BoardGone);
-        }
+        };
+        let board = boards.swap_remove(index);
         let columns = SwimlaneRepository::new(&connection, stamps).list_for_board(board_id)?;
         let repository = TaskRepository::new(&connection, stamps);
         let mut tasks = Vec::new();
@@ -235,7 +269,8 @@ impl Work<'_> {
             tasks.extend(repository.list_all_in_swimlane(&column.id)?);
         }
         Ok(OnBoard {
-            is_last: boards.len() <= 1,
+            board,
+            is_last,
             column_ids: columns.into_iter().map(|column| column.id).collect(),
             tasks,
         })

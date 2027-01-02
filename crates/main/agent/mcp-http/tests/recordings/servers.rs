@@ -27,6 +27,8 @@ fn all_tools(world: &World) -> Toolbox {
         "workflow",
         "session",
         "project",
+        "board",
+        "group",
         "search",
         "usage",
         "diagnostics",
