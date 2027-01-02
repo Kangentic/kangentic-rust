@@ -1,13 +1,14 @@
-// What came after 0.74.0. It is recorded from a clone of the desktop repo: scripts/port-record.mjs, `--original`.
+// What the desktop app at d1b1d8652 answers, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../record/no-builtin-modules';
-import { takeAwayDisk } from '../record/empty-disk';
 import artifacts from '../record/artifacts';
 import { buildServerInstructions } from '../../../../../../src/main/agent/mcp-http/server-instructions';
 import { browserPaneRegistry } from '../../../../../../src/main/browser/browser-pane-registry';
 import type { DesignRole } from '../../../../../../src/main/artifacts/design-roles';
 import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/task-tools';
 import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handler-helpers';
+import { takeAwayDisk } from '../record/empty-disk';
 import { board, BROKEN, called, create, ORBIT, task, type Input, type Request } from '../record/tasks';
+import { marked, type Marks } from '../record/tools';
 import { listTools, open, OTHER, OWN, type World } from '../record/world';
 import { withoutBoards } from './without-boards';
 
@@ -92,5 +93,11 @@ export default {
       [many(2, () => 'Bad]\r\nname'), null, 'unset', true], [{}, { panes: [pane('t1', `http://a/${'b'.repeat(71)}`)] }, 'unset', true],
       [{ projects: [{ id: OWN, name: 'Remote', path: 'C:\\shell\\r', remote: { hostId: 'h1', path: `/srv/${'r'.repeat(4000)}` } }, { id: OTHER, name: 'Website', path: '/repos/website' }] }, {}, 'unset', true],
     ],
+  },
+  'background-marks': {
+    call: marked,
+    inputs: [
+      ['s', [{ shellId: 'a1', outcome: 'marked' }, { shellId: 'b2', outcome: 'already-marked' }, { shellId: 'c3', outcome: 'pending' }], ['a1', 'b2', 'a1', 'c3']],
+    ] as [string | undefined, Marks, string[]][],
   },
 };

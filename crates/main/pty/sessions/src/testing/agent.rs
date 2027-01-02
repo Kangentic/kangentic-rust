@@ -377,10 +377,11 @@ impl SessionAgent for FakeAgent {
         cwd: &str,
         shell_id: &str,
         cli_target: Option<&StoredCliTarget>,
+        reported_path: Option<&str>,
     ) -> Option<PathBuf> {
         let file = self.shell_file.as_ref()?;
         self.note(json!(["agent", "outputFile", {
-            "cwd": cwd, "shellId": shell_id, "cliTarget": cli_target,
+            "cwd": cwd, "shellId": shell_id, "cliTarget": cli_target, "reportedPath": reported_path,
         }]));
         Some(file.into())
     }

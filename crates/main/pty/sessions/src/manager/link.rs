@@ -817,9 +817,8 @@ impl TelemetryHost for Link {
     }
 
     fn background_shell_output_file(&self, session_id: &str, shell_id: &str) -> Option<PathBuf> {
-        let session = self.session(session_id)?;
-        let agent = session.agent.as_ref()?;
-        agent.background_shell_output_file(&session.cwd, shell_id, session.cli_target.as_ref())
+        self.manager()?
+            .background_shell_output_file(session_id, shell_id)
     }
 
     fn terminated_background_shells(&self, session_id: &str, shell_ids: &[String]) -> Vec<String> {

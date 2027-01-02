@@ -18,6 +18,7 @@ const rule = { whenTool: 'Bash', nested: ['tool_input', 'command'] };
 const mark = (tool_input: unknown, payload: object = rule, tool_name: unknown = 'Bash', directives = before) => (
   one('markCommandDetail', payload, context({ tool_name, tool_input }), directives));
 const start = { run_in_background: true };
+const output = (tool_response: unknown, payload: object = { field: 'path', nested: 'tool_response' }) => one('extractShellOutputPath', payload, context({ tool_response, path: '/beside.output' }));
 
 export default {
   'server-instructions-of-callers': {
@@ -42,6 +43,11 @@ export default {
       one('markCommandDetail', { nested: ['a', '1'] }, context({ a: ['x', 'y'] }), [directive('setDetail', { value: 'y' }), directive('setTypeWhen', { field: 'gone', equals: 'undefined', to: 'background_shell_start' })]),
       ['background_shell_start', [directive('setDetail', { value: 'x' }), directive('markCommandDetail', rule)], 'broken'],
       ['background_shell_start', [directive('setDetail', { value: 'x' }), directive('markCommandDetail', rule)], ''],
+      // A path is taken whole or not at all.
+      ...['/tmp/b1.output', 'C:\\Temp\\\u{1F600} b1.output', long(1999), long(2000), long(2001), `${long(1999)}\u{1F600}`, `${long(1998)}\u{1F600}`, '', 7, null, true, ['/a'], undefined].map((path) => output({ path })),
+      ...[undefined, null, 'text', 7, ['/first'], {}].map((response) => output(response)),
+      output({ path: '/a' }, { field: 'path' }), output({ path: '/a' }, { field: 'path', nested: '' }), output({ path: '/a' }, { field: 'path', nested: 'gone' }), output({ path: '/a' }, { nested: 'tool_response' }), output(['/first'], { field: '0', nested: 'tool_response' }),
+      output(['/first'], { field: 0, nested: 'tool_response' }), output({ path: '/a' }, {}), ['background_shell_start', [directive('extractShellOutputPath', { field: 'path' })], 'broken'], ['background_shell_start', [directive('extractShellOutputPath', { field: 'path' })], ''],
     ],
   },
 };

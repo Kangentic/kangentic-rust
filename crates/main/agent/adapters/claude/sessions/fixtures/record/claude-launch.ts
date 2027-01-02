@@ -281,13 +281,20 @@ const streams = [
   [json({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'mcp__kangentic__kangentic_search', input: { query: 'q' } }] } }) + '\n' + json({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', content: 'r' }] } }) + '\n' + json({ type: 'result', result: 'done' }) + '\n'],
 ];
 
+/** What a start writes when its hooks are listened to. A newer app asks them for more, so those are in `newer/`. */
+const writesHooks = ({ options }: Launch): boolean => Boolean(options.eventsOutputPath);
+const settings = (keeps: (input: Launch) => boolean) => Object.fromEntries(([
+  ['claude-settings-linux', 'linux', settingsLaunches(LINUX)], ['claude-settings-windows', 'win32', settingsLaunches(WINDOWS)], ['claude-launch-elsewhere', 'win32', elsewhere],
+] as [string, 'linux' | 'win32', Launch[]][]).map(([name, platform, launches]) => (
+  [name, { platform, files: (input: Launch) => input.files ?? {}, call: command, inputs: each(launches.filter(keeps)) }])));
+export const hookedLaunches = settings(writesHooks);
+
 const linuxFolder = { [`${HOME}/x`]: '', '/runs/1/x': '' };
 export default {
   'claude-versions': { call: (raw: string) => (Reflect.get(new ClaudeDetector(), 'config') as { parseVersion: (text: string) => string | null }).parseVersion(raw), inputs: each(['2.1.290 (Claude Code)', '2.1.290 (claude code) \n', '2.1.290', ' 2.1.290 ', '', ' ', '(Claude Code)', '2.1.290 (Claude Code) x', '1\n2 (Claude Code)']) },
   'claude-launch-linux': { platform: 'linux', files: { [`${HOME}/x`]: '' }, call: command, inputs: each(plainLaunches('/opt/my claude/claude', '/p/app')) },
   'claude-launch-windows': { platform: 'win32', files: { 'C:/Users/dev/x': '' }, call: command, inputs: each(plainLaunches('C:\\Program Files\\claude.exe', 'C:\\p\\app')) },
-  'claude-settings-linux': { platform: 'linux', files: (input: Launch) => input.files ?? {}, call: command, inputs: each(settingsLaunches(LINUX)) },
-  'claude-settings-windows': { platform: 'win32', files: (input: Launch) => input.files ?? {}, call: command, inputs: each(settingsLaunches(WINDOWS)) },
+  ...settings((launch) => !writesHooks(launch)),
   'claude-launch-after-failure': {
     platform: 'linux',
     files: (input: Launch) => input.files ?? {},
@@ -298,7 +305,6 @@ export default {
       return [{ options: start('/broken', '0', {}), files }, ...later.map((more, index) => ({ options: start('/p', String(index + 1), more) }))] as [Launch, ...Launch[]];
     }),
   },
-  'claude-launch-elsewhere': { platform: 'win32', files: (input: Launch) => input.files ?? {}, call: command, inputs: each(elsewhere) },
   'claude-variables-linux': { platform: 'linux', files: (input: Launch) => input.files ?? {}, call: variables, inputs: each(variableLaunches('/p/app', HOME, [])) },
   'claude-variables-windows': { platform: 'win32', files: (input: Launch) => input.files ?? {}, call: variables, inputs: each(variableLaunches('C:\\p\\app', 'C:/Users/dev', [wslTarget('claude'), sshTarget('claude')])) },
   'claude-model-lists': { call: mapSupportedModels, inputs: each(modelLists) },

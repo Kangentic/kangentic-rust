@@ -20,6 +20,7 @@ export default {
       ['SessionEvent', [
         { ts: 1, type: 'background_shell_start', detail: 'make', detailIsCommand: true },
         { ts: 1, type: 'background_shell_start', detail: 'make' },
+        { ts: 1, type: 'background_shell_start', detail: 'shell-1', shellOutputPath: '/tmp/claude/0123456789abcdef/s-1/tasks/shell-1.output' },
       ] as SessionEvent[]],
     ].map(([name, rows]) => [name, (rows as unknown[]).map((row) => JSON.stringify(row))]),
   },

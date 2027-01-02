@@ -153,11 +153,14 @@ fn starts_on_windows() {
 fn writes_the_files_of_a_session() {
     assert_starts("claude-settings-linux", Platform::Linux);
     assert_starts("claude-settings-windows", Platform::Windows);
+    assert_starts("newer/claude-settings-linux", Platform::Linux);
+    assert_starts("newer/claude-settings-windows", Platform::Windows);
 }
 
 #[test]
 fn starts_in_a_distro_and_on_a_host() {
     assert_starts("claude-launch-elsewhere", Platform::Windows);
+    assert_starts("newer/claude-launch-elsewhere", Platform::Windows);
 }
 
 #[test]

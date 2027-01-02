@@ -22,7 +22,7 @@ An agent takes part only when it declares `backgroundCommands`. A declaration is
 - Activity is driven by hooks or a history file (`hooks_and_pty`), so the PTY tracker is off once that source flows and PTY silence stops ending turns. While a session still runs its PTY tracker (a Codex session whose hooks never flowed), PTY silence keeps every tracked shell: `ActivityEngine` ends the turn through `force_idle` and keeps the background shells, so the hold lasts until the command exits.
 - `kangenticMcp` is `'per-session'`. A folder-shared URL can name another session, so a mark could land on the wrong one.
 - The launch, foreground, stop and flagged payloads were captured from the real CLI and are pinned as fixtures in the Electron tests.
-- The process runs inside the PTY root's process tree, where the background-shell watcher can see it end. A process started outside it is never adopted, and the hold would be reclaimed after about 30 quiet cycles, which brings back "reads idle while a build runs".
+- The process runs inside the PTY root's process tree, where the background-shell watcher can see it end. A process started outside it is never adopted, and the hold would end at the five minute cap, which brings back "reads idle while a build runs".
 
 An agent that does not declare emits no background start or end, gets no hint, and is not offered the MCP tool (the tool server in `crates/main/agent/core/src/server/tools_of_caller.rs` checks `reports_background_commands`). It never gains a hold it cannot release. Antigravity is the one exception, and its hold has a time limit: see [An agent that reports one boolean](#an-agent-that-reports-one-boolean).
 

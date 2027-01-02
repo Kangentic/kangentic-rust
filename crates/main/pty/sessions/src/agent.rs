@@ -137,12 +137,13 @@ pub trait SessionAgent: AgentParser {
         None
     }
 
-    /// `runtime.backgroundShells.resolveOutputFile`
+    /// `runtime.backgroundShells.resolveOutputFile`. `reported_path` is what the agent itself said, as it wrote it.
     fn background_shell_output_file(
         &self,
         _cwd: &str,
         _shell_id: &str,
         _cli_target: Option<&StoredCliTarget>,
+        _reported_path: Option<&str>,
     ) -> Option<PathBuf> {
         None
     }
@@ -251,7 +252,7 @@ mod tests {
         assert!(Bare.session_id_login().is_none());
         assert!(Bare.session_id_hook_load().is_none());
         assert!(
-            Bare.background_shell_output_file("/project", "shell-1", None)
+            Bare.background_shell_output_file("/project", "shell-1", None, None)
                 .is_none()
         );
         assert!(

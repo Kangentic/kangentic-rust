@@ -2,6 +2,9 @@
   "commit": "d1b1d86527bddf2f80775c83f5cfd3033163d18e",
   "sources": ["src/main/activity-engine/background-shell/background-hold-id.ts","src/main/agent/shared/directive-builders.ts","src/main/agent/shared/npm-shim-target.ts","src/main/shared/child-env.ts"],
   "cases": [
-    {"input":["markCommandDetail",{"whenTool":"Bash","nested":["tool_input","command"]}],"output":"markCommandDetail:eyJ3aGVuVG9vbCI6IkJhc2giLCJuZXN0ZWQiOlsidG9vbF9pbnB1dCIsImNvbW1hbmQiXX0="}
+    {"input":["markCommandDetail",{"whenTool":"Bash","nested":["tool_input","command"]}],"output":"markCommandDetail:eyJ3aGVuVG9vbCI6IkJhc2giLCJuZXN0ZWQiOlsidG9vbF9pbnB1dCIsImNvbW1hbmQiXX0="},
+    {"input":["extractShellOutputPath","path"],"output":"extractShellOutputPath:eyJmaWVsZCI6InBhdGgifQ=="},
+    {"input":["extractShellOutputPath","path",{"nested":"tool_response"}],"output":"extractShellOutputPath:eyJmaWVsZCI6InBhdGgiLCJuZXN0ZWQiOiJ0b29sX3Jlc3BvbnNlIn0="},
+    {"input":["extractShellOutputPath","path",{"nested":""}],"output":"extractShellOutputPath:eyJmaWVsZCI6InBhdGgifQ=="}
   ]
 }

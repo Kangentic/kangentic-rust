@@ -432,9 +432,15 @@ impl AgentRuntime for Reads {
         cwd: &str,
         shell_id: &str,
         cli_target: Option<&StoredCliTarget>,
+        reported_path: Option<&str>,
     ) -> Option<PathBuf> {
-        self.0
-            .note(json!(["shell", cwd, shell_id, cli_target.is_some()]));
+        self.0.note(json!([
+            "shell",
+            cwd,
+            shell_id,
+            cli_target.is_some(),
+            reported_path
+        ]));
         Some(PathBuf::from("shell.output"))
     }
 
@@ -791,7 +797,7 @@ async fn a_running_terminal_hears_its_own_agent() {
         cli_target: Some(&target),
         transcript_path: Some("/a.jsonl"),
     };
-    let file = session.background_shell_output_file("/work", "shell-1", Some(&target));
+    let file = session.background_shell_output_file("/work", "shell-1", Some(&target), Some("/o"));
     assert_eq!(file, Some(PathBuf::from("shell.output")));
     let shells = ["shell-1".to_owned(), "shell-2".to_owned()];
     assert_eq!(
@@ -816,7 +822,7 @@ async fn a_running_terminal_hears_its_own_agent() {
     assert_eq!(
         heard.taken(),
         [
-            json!(["shell", "/work", "shell-1", true]),
+            json!(["shell", "/work", "shell-1", true, "/o"]),
             json!(["ended", whole]),
             json!(["refused", whole, 5.0]),
             json!(["moved", "/work", "old", "new", true, "/a.jsonl"]),

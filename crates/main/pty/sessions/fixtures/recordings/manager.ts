@@ -497,16 +497,9 @@ export const slowShells = {
   'manager-lists-slow-shells': slow(randomLists),
 };
 
-/** What the newer app also asks of such a shell, and the port does not yet: where its agent said its output is. */
-const withoutReportedPath: typeof managerStory = async (story, disk) => {
-  const played = await managerStory(story, disk) as { calls: unknown[][] };
-  for (const entry of played.calls) if (entry[2] === 'outputFile') delete (entry[3] as { reportedPath?: null }).reportedPath;
-  return played;
-};
-const shells = (stories: Story[]) => ({ ...told(stories), call: withoutReportedPath });
 export const shellsHeld = {
-  'manager-shells-held': shells([...movedOf(SHELL_HELD, [...SHELL_HELD.keys()].filter((stories) => stories !== randomLists)), ...STORIES.shellsOnHost]),
-  'manager-lists-shells-held': shells(movedOf(SHELL_HELD, [randomLists])),
+  'manager-shells-held': told([...movedOf(SHELL_HELD, [...SHELL_HELD.keys()].filter((stories) => stories !== randomLists)), ...STORIES.shellsOnHost]),
+  'manager-lists-shells-held': told(movedOf(SHELL_HELD, [randomLists])),
 };
 
 export const recordings = {

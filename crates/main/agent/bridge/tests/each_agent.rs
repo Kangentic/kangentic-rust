@@ -510,7 +510,7 @@ async fn only_claude_tells_of_moves_shells_and_refusals() {
             transcript_path: Some(transcript.clone()),
         });
         assert_eq!(moved.is_some(), is_claude, "{name}");
-        let shell = session.background_shell_output_file(&bench.project, "shell-1", None);
+        let shell = session.background_shell_output_file(&bench.project, "shell-1", None, None);
         assert_eq!(shell, is_claude.then(|| output.clone()), "{name}");
         let conversation = Conversation {
             cwd: &bench.project,

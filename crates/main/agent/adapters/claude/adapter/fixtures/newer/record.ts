@@ -1,13 +1,15 @@
-// What the desktop app at b836a2e2e does, which is newer than 0.74.0. Record it with `--original <clone>`.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../record/without-original-fs-starts';
 import '../../../../../../../../src/main/git/original-fs';
 import '../record/without-original-fs-ends';
-import { each, onDisk, type Step } from '../record/disk';
+import { apply, each, onDisk, type Step } from '../record/disk';
 import { newer as hooks } from '../record/hooks';
-import { at, drain, ended, SHELL_FILE, shells, shellWalks, type AskShells } from '../record/places';
+import { resolveBackgroundTaskOutputFile } from '../../../../../../../../src/main/agent/adapters/claude/background-task-output';
+import type { StoredCliTarget } from '../../../../../../../../src/shared/types';
+import { at, drain, ended, SHELL_FILE, shells, shellWalks, storedWsl, type AskShells } from '../record/places';
 
 type Walk = (Step | AskShells)[];
-const put = (file: string, text: string, seconds = 0): Step => ['put', file, text, seconds];
+const put = (file: string, text = 'output', seconds = 0): Step => ['put', file, text, seconds];
 
 /** More conversations than are remembered are asked about, and now and then the first one. */
 const among = (count: number, asksFirst: boolean): Walk => [
@@ -30,7 +32,31 @@ const walks: Walk[] = [
   [put(SHELL_FILE, many(256)), shells(...around), ['append', SHELL_FILE, ended('id-1') + ended('more-1') + ended('more-2'), 1], shells(...around)],
 ];
 
+type OutputCase = [Step[], string, string, StoredCliTarget | null, string | null];
+const outputFile = onDisk((steps: Step[], cwd: string, shellId: string, cliTarget: StoredCliTarget | null, reportedPath: string | null) => {
+  steps.forEach(apply);
+  return resolveBackgroundTaskOutputFile({ cwd, shellId, cliTarget, reportedPath });
+});
+const [HEX, OLD] = ['/tmp/claude/d2de7f4d8522912b/s-1/tasks', '/tmp/claude/-w/s-1/tasks'];
+const both = [put(`${HEX}/b1.output`), put(`${OLD}/b1.output`)];
+const linux: OutputCase[] = [
+  // The path that was told wins, also when the file is not there. Nobody looks for it in a folder with such a name.
+  ...[`${HEX}/b1.output`, null, '', '/gone/tasks/b1.output'].flatMap((told): OutputCase[] => [[both, '/w', 'b1', null, told], [[put(`${HEX}/b1.output`)], '/w', 'b1', null, told]]),
+  // Not absolute, another command's, in another folder, or a path of Windows.
+  ...['tasks/b1.output', `${HEX}/b2.output`, '/tmp/b1.output', '/b1.output', 'b1.output', `${HEX}/b1.output/`, '/tmp/Tasks/b1.output', 'C:\\Temp\\tasks\\b1.output', '/tmp/x\\tasks\\b1.output', '/tmp/tasks/B1.output', '/tasks/b1.output'].flatMap((told): OutputCase[] => [[both, '/w', 'b1', null, told], [[], '/w', 'b1', null, told]]),
+  // The id of the command is checked first.
+  [both, '/w', '../b1', null, '/tmp/tasks/../b1.output'], [both, '/w', '', null, '/tmp/tasks/.output'],
+];
+const ssh = { kind: 'ssh', hostId: 'host-1', home: '/home/dev', shellName: 'bash', localHome: 'C:\\mirror', roots: [] } as StoredCliTarget;
+const lost = { ...storedWsl, homeUnc: undefined, uncRoot: undefined } as unknown as StoredCliTarget;
+const WINDOWS_OLD = put('C:/Temp/claude/C--work-my-app/s-1/tasks/b1.output');
+const WSL_OLD = put('//wsl.localhost/Ubuntu/tmp/claude/C--work-my-app/s-1/tasks/b1.output');
+const windows: OutputCase[] = ['C:\\Temp\\claude\\d2de\\s\\tasks\\b1.output', 'C:/Temp/claude/d2de/s/tasks/b1.output', 'C:tasks\\b1.output', '\\\\server\\share\\tasks\\b1.output', '/tmp/claude-1000/d2de/s/tasks/b1.output', null]
+  .flatMap((told) => [null, storedWsl, ssh, lost].map((target): OutputCase => [[WINDOWS_OLD, WSL_OLD], 'C:\\work\\my.app', 'b1', target, told]));
+
 export default {
   ...hooks,
+  'task-output-told-linux': { platform: 'linux', files: () => ({}), call: outputFile, inputs: linux },
+  'task-output-told-win32': { platform: 'win32', files: () => ({}), call: outputFile, inputs: windows },
   'terminated-shells': { platform: 'linux', now: '2026-01-01T00:00:00.000Z', files: () => ({}), call: onDisk(drain), inputs: each([...shellWalks, ...walks]) },
 };

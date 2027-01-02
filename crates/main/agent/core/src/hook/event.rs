@@ -252,6 +252,7 @@ impl<'call> Transform<'call> {
                 self.set_once("subagentId", id);
             }
             "extractHolderTimeout" => self.extract_holder_timeout(payload),
+            "extractShellOutputPath" => self.extract_shell_output_path(payload),
             "extractPlanMode" => self.extract_plan_mode(payload),
             "extractDetail" | "extractDetailWhenTool" => {
                 let is_for_tool =
@@ -379,6 +380,19 @@ impl<'call> Transform<'call> {
         let limit = container.at(Some(field)).map_or(f64::NAN, Json::to_number);
         if limit.is_finite() && limit > 0.0 {
             self.event.set("expiresAfterMs", limit);
+        }
+    }
+
+    /// Where a background command writes its output. A path that is too long is left out, because a cut one names
+    /// another file.
+    fn extract_shell_output_path(&mut self, payload: &Json) {
+        let container = self.container(payload.named("nested"));
+        let path = container
+            .filter(|container| container.is_object())
+            .and_then(|container| container.at(payload.named("field"))?.as_text())
+            .filter(|path| !path.is_empty() && path.len() <= FIELD_CAP);
+        if let Some(path) = path {
+            self.event.set("shellOutputPath", path.to_vec());
         }
     }
 

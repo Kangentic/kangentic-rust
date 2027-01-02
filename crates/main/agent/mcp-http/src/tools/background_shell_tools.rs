@@ -37,7 +37,7 @@ fn describe_outcome(entry: &BackgroundShellServiceOutcome) -> String {
         }
         ServiceMark::AlreadyMarked => format!("{shell_id}: already marked as a service."),
         ServiceMark::Pending => format!(
-            "{shell_id}: Kangentic has not seen this shell start yet. It is marked as a service as soon as it does."
+            "{shell_id}: Kangentic is not tracking this shell by that id. If its start has not been read yet, it is marked as a service when it is."
         ),
     }
 }

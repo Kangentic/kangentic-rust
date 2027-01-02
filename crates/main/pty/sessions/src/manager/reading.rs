@@ -1,5 +1,6 @@
 //! What the manager can be asked: output, screens, activity, names and caches.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
@@ -542,16 +543,32 @@ impl SessionManager {
         self.telemetry.work_serial(session_id) == Some(work_serial)
     }
 
+    /// The file a background command writes to, as this computer can open it.
+    pub(super) fn background_shell_output_file(
+        &self,
+        session_id: &str,
+        shell_id: &str,
+    ) -> Option<PathBuf> {
+        let session = self.registry.get(session_id)?;
+        let agent = session.agent.as_ref()?;
+        let reported = self
+            .telemetry
+            .reported_shell_output_path(session_id, shell_id);
+        agent.background_shell_output_file(
+            &session.cwd,
+            shell_id,
+            session.cli_target.as_ref(),
+            reported.as_deref(),
+        )
+    }
+
     /// `getBackgroundShellOutputBytes(sessionId, shellId)`: how much a background command has printed.
     pub fn background_shell_output_bytes(
         &self,
         session_id: &str,
         shell_id: &str,
     ) -> LocalBoxFuture<'static, Option<u64>> {
-        let output_file = self.registry.get(session_id).and_then(|session| {
-            let agent = session.agent.as_ref()?;
-            agent.background_shell_output_file(&session.cwd, shell_id, session.cli_target.as_ref())
-        });
+        let output_file = self.background_shell_output_file(session_id, shell_id);
         let Some(output_file) = output_file else {
             return Box::pin(std::future::ready(None));
         };

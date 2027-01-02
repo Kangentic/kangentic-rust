@@ -2,13 +2,14 @@
 import '../../../../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../../../../../launch/fixtures/record/loading-starts';
 import { treesOnHost } from '../record/claude-files';
-import { markedFiles } from '../record/claude-launch';
+import { hookedLaunches, markedFiles } from '../record/claude-launch';
 import { newScreens } from '../record/claude-parsers';
 import claudeRenderer from '../record/claude-renderer';
 import '../../../../../launch/fixtures/record/loading-ends';
 
 export default {
   ...claudeRenderer,
+  ...hookedLaunches,
   ...markedFiles,
   ...newScreens,
   ...treesOnHost,

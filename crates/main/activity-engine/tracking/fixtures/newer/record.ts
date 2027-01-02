@@ -120,6 +120,16 @@ const scenes: Step[][] = [
   [
     ['advance', 1000], ...HOST, ['initSession', 'one', PARSER, true], start('shell-1'), start('shell-2'), ['advance', 400_000], LOOK, ['markBackgroundShellsAsServices', 'one', ['shell-1', 'never-seen']], LOOK, ['markBackgroundShellsAsServices', 'nobody', ['shell-2']], LOOK,
   ],
+  // Where the agent says the output goes is kept for a shell with an id, until the session is cleared or gone.
+  ...['clearSessionTracking', 'removeSession'].map((ends): Step[] => {
+    const told = (id: string, shellOutputPath?: string, ts = 1000) => ['ingestEvents', 'one', [named(id, { shellOutputPath }, ts)], null] as Step;
+    const ask = (id: string, sessionId = 'one') => ['getReportedShellOutputPath', sessionId, id] as Step;
+    return [
+      ['advance', 1000], ...HOST, ['initSession', 'one', PARSER, true], told('shell-1', '/tmp/tasks/shell-1.output'), told('shell-2'), told('npm run dev', '/tmp/tasks/none.output'), told('shell-3', ''),
+      ['ingestEvents', 'one', [event('tool_end', { tool: 'Bash', detail: 'shell-4', shellOutputPath: '/tmp/tasks/shell-4.output' }, 1000)], null], ask('shell-1'), ask('shell-2'), ask('npm run dev'), ask('shell-3'), ask('shell-4'), ask('shell-1', 'two'),
+      told('shell-1'), ask('shell-1'), told('shell-1', '/tmp/tasks/other.output'), ask('shell-1'), ['ingestEvents', 'one', [event('background_shell_end', { detail: 'shell-1' }, 1000)], null], ask('shell-1'), [ends, 'one'], ask('shell-1'),
+    ];
+  }),
   // A command of one word is no shell to look for, and the id that follows is.
   [
     ['advance', 1000], ...LOCAL, ['initSession', 'one', PARSER, true], ['advance', 2000],

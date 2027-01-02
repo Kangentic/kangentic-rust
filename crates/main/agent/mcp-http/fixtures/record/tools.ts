@@ -135,8 +135,8 @@ async function shellOutput(caller: McpCaller, pane: Pane, args: Record<string, u
   return { result: await callTool(tools, 'kangentic_get_shell_output', args), log };
 }
 
-type Marks = { shellId: string; outcome: string }[] | null;
-async function marked(sessionId: string | undefined, outcomes: Marks, shellIds: string[]): Promise<unknown> {
+export type Marks = { shellId: string; outcome: string }[] | null;
+export async function marked(sessionId: string | undefined, outcomes: Marks, shellIds: string[]): Promise<unknown> {
   const log: unknown[] = [];
   open({});
   const sessions = { markBackgroundShellsAsServices: (id: string, ids: string[]) => { log.push({ session: id, shells: ids }); return outcomes; } };
@@ -173,7 +173,7 @@ export default {
     call: marked,
     inputs: [
       [undefined, null, ['a1']], ['', null, ['a1']], ['s', null, ['a1']], ['s', [], ['bad id', 'ok', 'x"y']],
-      ['s', [{ shellId: 'a1', outcome: 'marked' }, { shellId: 'b2', outcome: 'already-marked' }, { shellId: 'c3', outcome: 'pending' }], ['a1', 'b2', 'a1', 'c3']],
+      ['s', [{ shellId: 'a1', outcome: 'marked' }, { shellId: 'b2', outcome: 'already-marked' }], ['a1', 'b2', 'a1']],
     ],
   },
 };

@@ -465,6 +465,9 @@ fn perform(telemetry: &SessionTelemetry, world: &World, step: &Step) -> Value {
         }
         "seedModelIfUnreported" => telemetry.seed_model_if_unreported(id, step.argument(1)),
         "seedOccupancyIfUnknown" => telemetry.seed_occupancy_if_unknown(id, step.argument(1)),
+        "getReportedShellOutputPath" => {
+            return answer(telemetry.reported_shell_output_path(id, &step.text(1)));
+        }
         "markBackgroundShellsAsServices" => {
             let shell_ids: Vec<String> = step.argument(1);
             return answer(telemetry.mark_background_shells_as_services(id, &shell_ids));

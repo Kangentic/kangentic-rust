@@ -415,8 +415,29 @@ fn finds_the_output_of_a_command() {
             &case.argument::<String>(1),
             &case.argument::<String>(2),
             target.as_ref(),
+            None,
         ));
     });
+}
+
+#[test]
+fn takes_the_output_file_that_claude_names() {
+    for (system, platform) in [("linux", Platform::Linux), ("win32", Platform::Windows)] {
+        each_case(&format!("newer/task-output-told-{system}"), |case| {
+            let computer = Computer::with(FakeDisk::of(case), platform);
+            let steps: Vec<Step> = case.argument(0);
+            steps.iter().for_each(|step| step.apply(&computer.disk));
+            let target: Option<StoredCliTarget> = case.argument(3);
+            let told: Option<String> = case.argument(4);
+            case.assert_returns(&resolve_background_task_output_file(
+                &computer.machine,
+                &case.argument::<String>(1),
+                &case.argument::<String>(2),
+                target.as_ref(),
+                told.as_deref(),
+            ));
+        });
+    }
 }
 
 #[test]

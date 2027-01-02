@@ -538,6 +538,7 @@ fn idle_timeout(now: f64) -> SessionEvent {
         urls_missing: None,
         launches_subagent: None,
         detail_is_command: None,
+        shell_output_path: None,
         wait_kind: None,
         cost_usd: None,
         input_tokens: None,
