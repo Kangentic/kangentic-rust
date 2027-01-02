@@ -1,10 +1,12 @@
-// Records what 0.77.0 does when a board is made, copied, renamed or moved, with its real manager, databases and files, and
+// Records what 0.77.0 does when a board is made, copied, renamed, moved or deleted, with its real manager, databases and files, and
 // what it reads of a project's boards for the sidebar.
+import './no-builtin-modules';
 import nodeFs from 'node:fs';
 import type Database from 'better-sqlite3';
 import { BoardConfigManager, boardConfigReporter } from '../../../../../src/main/config/board-config-manager';
 import { PATHS } from '../../../../../src/main/config/paths';
 import { closeProjectDb, getProjectDb } from '../../../../../src/main/db/database';
+import { deleteProjectBoard } from '../../../../../src/main/project-boards/project-board-delete';
 import { copyBoardToProject, createProjectBoard, duplicateProjectBoard, renameProjectBoard, reorderProjectBoards } from '../../../../../src/main/project-boards/project-board-service';
 import { readBoards } from '../../../../../src/main/project-boards/project-boards-tracker';
 import { FileWatcher } from '../../../../../src/main/pty/readers/file-watcher';
@@ -14,12 +16,15 @@ type Row = Record<string, Json>;
 type Name = 'team' | 'local';
 /**
  * The first ones prepare what follows. `apply` takes a project's files in and writes them back, as an open does. `attach`
- * makes it the open one, and `restart` is the app's next run. What a call answers, tells and leaves behind is recorded.
+ * makes it the open one, and `restart` is the app's next run. `tasks` is what the rest of the app knows of them from now on.
+ * What a call answers, tells and leaves behind is recorded.
  */
 type Step =
   | ['file', string, Name, string | null] | ['sql', string, ...string[]] | ['apply', string] | ['attach', string] | ['restart']
   | ['create', string, string] | ['duplicate', string, string, string] | ['copy', string, string, string, string] | ['rename', string, string, string] | ['reorder', string, string[]]
-  | ['writeBack', string];
+  | ['writeBack', string] | ['tasks', BoardTasks] | ['delete', string, string, string[]?] | ['deleteBoth', string, string, string];
+/** Who has an agent, the workflow of a task (id, title and state, or null when it cannot be read), the plans for a board, and what happens while a task is deleted. */
+type BoardTasks = { agents?: string[]; workflows?: Record<string, [string, string, string] | null>; plans?: Record<string, string[]>; during?: Record<string, { sql?: string; agents?: string[]; fails?: string }> };
 
 const NOW = '2026-12-23T09:08:07.654Z';
 const PROJECTS = ['one', 'two'];
@@ -67,12 +72,14 @@ async function run(steps: Step[]): Promise<Json> {
     getProjectDb(project);
   }
   const told: Json[] = [];
+  const outside = Object.assign(globalThis as unknown as { boardTasks: BoardTasks }, { boardTasks: {} });
   const window = { isDestroyed: () => false, webContents: { send: (channel: string, project: string) => { if (channel === 'task:changedInOtherWindow') told.push(['reload', project]); } } };
   const context = {
     projectRepo: { getById: (id: string) => (PROJECTS.includes(id) ? { id, name: `Project ${id}`, path: `/data/test-projects/${id}` } : undefined) },
     boardConfigManager: null as unknown as BoardConfigManager,
     boardEvents: { emitBoardChanged: ({ projectId, change, ids }: { projectId: string; change: string; ids: string[] }) => { told.push([projectId, change, ids]); } },
     mainWindow: window,
+    sessionManager: { hasLiveOrStartingSession: (id: string) => outside.boardTasks.agents?.includes(id) ?? false },
   };
   const restart = () => { context.boardConfigManager = Object.assign(new BoardConfigManager({ ephemeral: false }), { fingerprint: 'me' }); };
   restart();
@@ -83,6 +90,7 @@ async function run(steps: Step[]): Promise<Json> {
     apply: (project: string) => { context.boardConfigManager.applyConfig(...of(project)); context.boardConfigManager.writeBackForProject(...of(project)); },
     attach: (project: string) => context.boardConfigManager.attach(...of(project)),
     restart,
+    tasks: (tasks: BoardTasks) => { outside.boardTasks = tasks; },
   };
   const given = context as never;
   const calls: Record<string, (...values: never[]) => Json> = {
@@ -91,6 +99,8 @@ async function run(steps: Step[]): Promise<Json> {
     copy: (project: string, board: string, target: string, name: string) => copyBoardToProject(given, { projectId: project, boardId: board }, { projectId: target, name }),
     rename: (project: string, board: string, name: string) => renameProjectBoard(given, project, board, name),
     reorder: (project: string, boards: string[]) => reorderProjectBoards(given, project, boards),
+    delete: (project: string, board: string, agreed?: string[]) => deleteProjectBoard(given, project, board, agreed && new Set(agreed)),
+    deleteBoth: (project: string, one: string, other: string) => Promise.all([one, other].map((board) => deleteProjectBoard(given, project, board))),
     writeBack: (project: string) => context.boardConfigManager.writeBackForProject(...of(project)),
   };
   const recorded: Json[] = [];
@@ -147,6 +157,11 @@ const pulled: Step[] = [['restart'], ['file', 'one', 'team', text({
   boards: [bugs, { id: 'pulled-board', name: 'Spike', columns: [{ id: 'spike-todo', name: 'To Do', role: 'todo' }, { id: 'spike-done', name: 'Done', role: 'done' }] }],
 })]];
 
+const numbered = (id: string, number: number, column: string, archivedAt = 'NULL'): Step => ['sql', 'one', `INSERT INTO tasks (id, display_id, title, swimlane_id, position, archived_at, created_at, updated_at) VALUES ('${id}', ${number}, 'Task ${id}', '${column}', ${number}, ${archivedAt}, 't', 't')`];
+/** The first board has one task, and the second one four, one of them in Done. */
+const withTasks = (team: Json = two): Step[] => [...start(team), numbered('kept', 1, 'build'), numbered('a', 2, 'bugs-todo'), numbered('b', 3, 'bugs-build'), numbered('c', 4, 'bugs-build'), numbered('d', 5, 'bugs-done', "'t'")];
+const deleteBugs: Step = ['delete', 'one', 'bugs'];
+
 const lists: Step[][] = [
   // A new board. The first one gets a name once there is a second.
   [...start(small), ['create', 'one', '  Bugfix '], ['create', 'one', 'Spike \u{1F680} "x"']],
@@ -198,8 +213,42 @@ const lists: Step[][] = [
   [...start(two), ['create', 'one', 'Third'], ['reorder', 'one', ['bugs', 'home']], ['reorder', 'one', ['bugs', 'bugs', 'home']], ['reorder', 'one', ['bugs', 'home', 'gone']], ['reorder', 'one', []], ['rename', 'one', 'bugs', 'Bugs']],
   [...start(two), ['reorder', 'one', ['bugs', 'home']], ['reorder', 'one', ['bugs', 'home']]],
 
+  // A board goes with its tasks and all that names its columns. Opening the project again does not bring it back.
+  [...withTasks({ ...two, profiles }), deleteBugs, ['restart'], ['apply', 'one'], ['writeBack', 'one'], deleteBugs, ['delete', 'gone', 'bugs'], ['delete', 'one', 'home']],
+  // The next board is the home board then.
+  [...withTasks(), ['create', 'one', 'Third'], ['delete', 'one', 'home'], ['restart'], ['apply', 'one'], ['writeBack', 'one']],
+  // The user's own settings of its columns, and a column that only this computer has.
+  [...withTasks(), ...local(text({ columns: [{ id: 'build', name: 'Build', modelOverride: 'mine' }], boards: [{ id: 'bugs', columns: [{ id: 'bugs-build', name: 'Build', modelOverride: 'my-own-model' }, { id: 'mine', name: 'Mine' }] }] })), deleteBugs],
+  // Two at once: the second one is the last board by then.
+  [...withTasks(), ['deleteBoth', 'one', 'bugs', 'home']],
+  // What an agent's user agreed to.
+  [...withTasks(), ['delete', 'one', 'bugs', ['a', 'b', 'c']], ['delete', 'one', 'bugs', ['a', 'b', 'c', 'd', 'x']]],
+  // Agents, and then workflows that are not done, each once and before the plans.
+  [...withTasks(), ['tasks', { agents: ['kept', 'c', 'd'], workflows: { a: ['w', 'W', 'running'] } }], deleteBugs],
+  [
+    ...withTasks(),
+    ['tasks', { workflows: { kept: ['k', 'K', 'running'], a: ['w2', 'Second "x"', 'running'], b: ['w1', 'First', 'draft'], c: ['w2', 'Second "x"', 'running'], d: ['w3', 'Third', 'paused'] }, plans: { 'one/bugs': ['Plan'], 'one/home': ['Other'] } }], deleteBugs,
+    ['tasks', { workflows: { a: ['w1', 'First', 'later'] } }], deleteBugs, ['tasks', { plans: { 'one/bugs': ['Plan', 'Plan'] } }], deleteBugs,
+    ['tasks', { workflows: { a: ['w1', 'First', 'done'], b: null } }], deleteBugs, ['tasks', { workflows: { a: ['w1', 'First', 'done'] }, plans: { 'two/bugs': ['Plan'] } }], deleteBugs,
+  ],
+  // One that fails stops the rest. The one beside it still goes. The next try takes what is left.
+  [...withTasks(), ['tasks', { during: { a: { fails: 'The folder is in use.' } } }], deleteBugs, ['tasks', {}], deleteBugs],
+  [...withTasks(), ['tasks', { during: { a: { fails: 'First' }, b: { fails: 'Second' } } }], deleteBugs],
+  [...withTasks(), ['tasks', { during: { d: { fails: 'Late' } } }], deleteBugs],
+  // A task that moved to another board is left alone, and one that is gone already counts as deleted.
+  [...withTasks(), ['tasks', { during: { a: { sql: "UPDATE tasks SET swimlane_id = 'build' WHERE id = 'b'; DELETE FROM tasks WHERE id = 'c'" } } }], deleteBugs],
+  // An agent that started meanwhile, on the task itself or on one further on.
+  [...withTasks(), ['tasks', { during: { a: { agents: ['a'] } } }], deleteBugs],
+  [...withTasks(), ['tasks', { during: { b: { agents: ['d'] } } }], deleteBugs],
+  // A task that arrives, and a board that goes, while the tasks are deleted.
+  [...withTasks(), ['tasks', { during: { b: { sql: "INSERT INTO tasks (id, display_id, title, swimlane_id, position, created_at, updated_at) VALUES ('new', 9, 'New', 'bugs-review', 0, 't', 't')" } } }], deleteBugs],
+  [...withTasks(), ['tasks', { during: { b: { sql: "DELETE FROM tasks WHERE id = 'kept'; DELETE FROM swimlanes WHERE board_id = 'home'; DELETE FROM boards WHERE id = 'home'" } } }], deleteBugs],
+  // An empty board, and a file that a newer app saved.
+  [...start(two), deleteBugs],
+  [...withTasks({ ...two, profiles }), ['file', 'one', 'team', text({ ...two, profiles, version: 999 })], deleteBugs, ['restart'], ['file', 'one', 'team', text({ ...two, profiles })], ['apply', 'one'], ['writeBack', 'one']],
+
   // A project that is not open first takes in what a pull brought.
-  ...([['create', 'one', 'Another'], ['duplicate', 'one', 'bugs', 'Another'], ['rename', 'one', 'bugs', 'Bugs'], ['reorder', 'one', ['pulled-board', 'bugs', 'home']], ['copy', 'one', 'pulled-board', 'two', 'Sent'], ['copy', 'two', 'two-home', 'one', 'Spike']] as Step[])
+  ...([deleteBugs, ['create', 'one', 'Another'], ['duplicate', 'one', 'bugs', 'Another'], ['rename', 'one', 'bugs', 'Bugs'], ['reorder', 'one', ['pulled-board', 'bugs', 'home']], ['copy', 'one', 'pulled-board', 'two', 'Sent'], ['copy', 'two', 'two-home', 'one', 'Spike']] as Step[])
     .map((call): Step[] => [...start(two), ['sql', 'two', "UPDATE boards SET id = 'two-home'; UPDATE swimlanes SET board_id = 'two-home'"], ...pulled, call]),
   // Board Profiles whose names somebody wrote as other values.
   [...start({ ...two, profiles: [['A', null, 1], {}, null, true].map((name, index) => ({ id: `p${index}`, name, columns: { 'bugs-build': {} } })) }), ['copy', 'one', 'bugs', 'two', 'Sent']],

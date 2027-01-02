@@ -223,7 +223,7 @@ mod tests {
     }
 
     /// The messages of a later version of the original that are not here yet.
-    const NOT_HERE_YET: [&str; 2] = ["projectBoards.delete", "projects.onWorktreeFolderLeft"];
+    const NOT_HERE_YET: [&str; 1] = ["projects.onWorktreeFolderLeft"];
 
     /// [`recorded_of`] 0.74.0, and then what only a later version of the original has.
     fn recorded(name: &str) -> Vec<(String, Value)> {

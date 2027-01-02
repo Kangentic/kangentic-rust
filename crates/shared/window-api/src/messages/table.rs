@@ -95,6 +95,9 @@ super::messages! {
             Invoke Reorder "reorder" = PROJECT_BOARDS_REORDER {
                 project_id: String, board_ids: Vec<String>,
             } -> ReorderedProjectBoards;
+            Invoke Delete "delete" = PROJECT_BOARDS_DELETE {
+                project_id: String, board_id: String,
+            } -> ProjectBoardDeleteResult;
         }
         pushes {
             OnChanged "onChanged" = PROJECT_BOARDS_CHANGED { boards: BoardsByProject };

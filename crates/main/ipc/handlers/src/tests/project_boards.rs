@@ -4,15 +4,17 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_app_traits::{PartError, Projects};
 use kangentic_config::databases::Databases;
 use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_project_boards::{
-    BoardAnnouncer, ProjectBoardParts, ProjectBoardService, ProjectBoardsTracker,
+    BoardAnnouncer, BoardTasks, OnlyIf, ProjectBoardParts, ProjectBoardService,
+    ProjectBoardsTracker, UnfinishedWorkflow,
 };
-use kangentic_shared_types::Project;
+use kangentic_shared_types::{Project, Task};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -26,8 +28,35 @@ use kangentic_workflows::agent::agent_app::Background as _;
 /// The ids of the projects, or why they cannot be read. A test can do more while they are asked for.
 type Ids = Rc<RefCell<Box<dyn FnMut() -> Result<Vec<String>, String>>>>;
 
-/// No test here makes a board.
+/// No test here makes or deletes a board.
 struct NoProjects;
+
+impl BoardTasks for NoProjects {
+    fn has_agent(&self, _: &str) -> bool {
+        unreachable!()
+    }
+    fn unfinished_workflow(
+        &self,
+        _: &Task,
+        _: &str,
+    ) -> Result<Option<UnfinishedWorkflow>, PartError> {
+        unreachable!()
+    }
+    fn plans_on_board(&self, _: &str, _: &str) -> Result<Vec<String>, PartError> {
+        unreachable!()
+    }
+    fn delete<'a>(
+        &'a self,
+        _: &'a Project,
+        _: &'a str,
+        _: OnlyIf<'a>,
+    ) -> LocalBoxFuture<'a, Result<bool, PartError>> {
+        unreachable!()
+    }
+    fn deleted(&self, _: &str, _: Vec<String>) {
+        unreachable!()
+    }
+}
 
 impl Projects for NoProjects {
     fn get(&self, _: &str) -> Result<Option<Project>, PartError> {
@@ -90,6 +119,7 @@ impl Sidebar {
                 databases: databases.clone(),
                 files,
                 announcer: Rc::new(AnnouncedBoards(announcer_of(&fake))),
+                tasks: Rc::new(NoProjects),
             }),
             tracker: Rc::new(ProjectBoardsTracker::new(databases.clone())),
             project_ids: Rc::new(move || Ok((asked.borrow_mut())()?)),

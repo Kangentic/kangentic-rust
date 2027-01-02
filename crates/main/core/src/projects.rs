@@ -30,7 +30,7 @@ use kangentic_git_worktrees::git::git_fetch_scheduler::{AutoFetchApp, GitFetchSc
 use kangentic_i18n::Text;
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
 use kangentic_ipc_handlers::project_boards::{
-    AnnouncedBoards, ProjectBoardMessageParts, ProjectBoardMessages,
+    AnnouncedBoards, AppBoardTasks, ProjectBoardMessageParts, ProjectBoardMessages,
 };
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::caught;
@@ -123,7 +123,7 @@ impl ProjectSide {
         let paused = Rc::new(paused_tasks_of(desk, shared));
         let telling = Rc::clone(&paused);
         shared.board.listen(move |_, _| telling.board_changed());
-        let boards = Rc::new(boards_of(desk, shared));
+        let boards = Rc::new(boards_of(desk, shared, sides));
         let work = ProjectWorkers {
             fetches: GitFetchScheduler::new(
                 sides.git.worktrees.clone(),
@@ -193,14 +193,22 @@ fn paused_tasks_of(desk: &Desk, shared: &Shared) -> PausedTaskMessages {
 }
 
 /// The boards of all projects, and who says that they changed.
-fn boards_of(desk: &Desk, shared: &Shared) -> ProjectBoardMessages {
+fn boards_of(desk: &Desk, shared: &Shared, sides: &Sides<'_>) -> ProjectBoardMessages {
     let (projects, pushes) = (shared.projects.clone(), desk.pushes.clone());
+    let sessions = Rc::clone(&shared.agents.of_workflows);
+    let tasks = AppBoardTasks {
+        has_agent: Rc::new(move |task_id| sessions.has_live_or_starting(task_id)),
+        workflows: Rc::clone(&sides.workflows.workflows),
+        deletion: Rc::clone(&sides.board.deletion),
+        announcer: shared.announcer(),
+    };
     let boards = ProjectBoardMessages::new(ProjectBoardMessageParts {
         service: ProjectBoardService::new(ProjectBoardParts {
             projects: Arc::new(projects.clone()),
             databases: Arc::clone(&desk.databases),
             files: desk.board_files.clone(),
             announcer: Rc::new(AnnouncedBoards(shared.announcer())),
+            tasks: Rc::new(tasks),
         }),
         tracker: Rc::new(ProjectBoardsTracker::new(Arc::clone(&desk.databases))),
         project_ids: Rc::new(move || {

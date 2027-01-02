@@ -32,6 +32,21 @@ msgstr "Sloupec {columnName} neleží na trase úlohy {label}, která vede ze sl
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "Sloupec {columnName} běží v režimu plánování, takže čekání v něm znamená ruční schválení plánu. Předejte planApproval \"manual\" nebo odeberte sloupec {columnName} z čekání."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# úloha už byla smazána.} few {# úlohy už byly smazány.} many {# úlohy už bylo smazáno.} other {# úloh už bylo smazáno.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Agent pracuje na {tasks}.} few {Agenti pracují na {tasks}.} many {Agenti pracují na {tasks}.} other {Agenti pracují na {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Nedokončený pracovní postup má na této nástěnce úlohy: {titles}.} few {Nedokončené pracovní postupy mají na této nástěnce úlohy: {titles}.} many {Nedokončené pracovní postupy mají na této nástěnce úlohy: {titles}.} other {Nedokončené pracovní postupy mají na této nástěnce úlohy: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "Pracovní postup {workflowTitle} má úlohy na nástěnkách {boards}, j
 msgid "A board named \"{name}\" already exists."
 msgstr "Nástěnka s názvem „{name}“ již existuje."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Projekt musí mít alespoň jednu nástěnku."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "Úkol ve sloupci {columnName} nemá pracovní strom, ve kterém by mohl 
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Úloha prochází alespoň jedním sloupcem."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "Během odstraňování nástěnky na ni byla přidána úloha."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Přepnout nástěnka / backlog"
 #, fuzzy
 msgid "Task"
 msgstr "Úkol"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Úlohu #{displayId} nelze odstranit. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

@@ -22,29 +22,27 @@ pub struct PrunedReferences {
     pub cleared_plan_exit_targets: usize,
 }
 
-/// Takes the columns out of `profiles`, and writes them once when that changed one. A write that fails is only
-/// logged, because the columns are gone by then.
+/// Takes the columns out of `profiles`, and writes them once when that changed one. A write that fails is logged, and
+/// reported when it is a defect.
 pub(crate) fn prune_deleted_columns(
     mut profiles: Vec<Values>,
     columns: &[DeletedColumn],
     reports: &dyn ErrorReports,
     write: impl FnOnce(Vec<Values>) -> Result<(), BoardFileError>,
-) -> PrunedReferences {
+) -> Result<PrunedReferences, BoardFileError> {
     let mut pruned = PrunedReferences::default();
     for column in columns {
         prune(&mut profiles, column, &mut pruned);
     }
     if pruned == PrunedReferences::default() {
-        return pruned;
+        return Ok(pruned);
     }
-    match write(profiles) {
-        Ok(()) => pruned,
-        Err(error) => not_pruned(&error, reports),
-    }
+    write(profiles).inspect_err(|error| tell_not_pruned(error, reports))?;
+    Ok(pruned)
 }
 
 /// The profiles are as they were, because their file could not be written.
-pub(crate) fn not_pruned(error: &BoardFileError, reports: &dyn ErrorReports) -> PrunedReferences {
+pub(crate) fn tell_not_pruned(error: &BoardFileError, reports: &dyn ErrorReports) {
     if !matches!(error, BoardFileError::Unreadable(_)) {
         let tags = ReportTags::from([("stage", "profile_prune".to_owned())]);
         reports.report(
@@ -55,7 +53,6 @@ pub(crate) fn not_pruned(error: &BoardFileError, reports: &dyn ErrorReports) -> 
         );
     }
     tracing::warn!("[BOARD_CONFIG] Deleted column left in Board Profiles: {error}");
-    PrunedReferences::default()
 }
 
 /// `Object.entries` as an object again: a list and a text, which only a hand edit leaves, go by their places.
@@ -122,7 +119,7 @@ mod tests {
                     written = json!(profiles);
                     Ok(())
                 });
-            case.assert_returns(&(pruned, written));
+            case.assert_returns(&(pruned.unwrap(), written));
         }
     }
 
@@ -147,7 +144,7 @@ mod tests {
                     Ok(())
                 },
             );
-            case.assert_returns(&(pruned, writes));
+            case.assert_returns(&(pruned.unwrap(), writes));
         }
     }
 
@@ -177,7 +174,7 @@ mod tests {
             let reports = Reports::default();
             let gone = DeletedColumn::new("gone", "Gone", []);
             let pruned = prune_deleted_columns(profiles(), &[gone], &reports, |_| Err(error));
-            assert_eq!(pruned, PrunedReferences::default());
+            assert!(pruned.is_err());
             assert_eq!(reports.caught(), reported);
         }
     }

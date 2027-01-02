@@ -40,7 +40,7 @@ use super::file::{BoardFileError, board_fingerprint};
 use super::format::{LOCAL_FILE, TEAM_FILE};
 use super::host::HostTeamFiles;
 use super::priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};
-use super::prune::{PrunedReferences, REPORT_SOURCE, not_pruned, prune_deleted_columns};
+use super::prune::{PrunedReferences, REPORT_SOURCE, prune_deleted_columns, tell_not_pruned};
 use crate::config::Values;
 use crate::databases::Databases;
 use crate::disk::Disk;
@@ -1047,6 +1047,19 @@ impl BoardConfigManager {
         columns: &[DeletedColumn],
         project: Option<&Path>,
     ) -> PrunedReferences {
+        self.try_prune_deleted_columns(columns, project)
+            .unwrap_or_default()
+    }
+
+    /// [`Self::prune_deleted_columns`] for a caller that tells the user.
+    ///
+    /// # Errors
+    /// When the profiles could not be written. That is logged, and reported when it is a defect.
+    pub fn try_prune_deleted_columns(
+        &self,
+        columns: &[DeletedColumn],
+        project: Option<&Path>,
+    ) -> Result<PrunedReferences, BoardFileError> {
         let reports = &self.inner.outside.reports;
         let (pruned, failed) = self.change(project, |turn| {
             let profiles = turn.board_profiles(project);
@@ -1057,7 +1070,8 @@ impl BoardConfigManager {
         match failed {
             Some(error) => {
                 tracing::warn!("[BOARD_CONFIG] setBoardProfiles failed: {error}");
-                not_pruned(&error, &**reports)
+                tell_not_pruned(&error, &**reports);
+                Err(error)
             }
             None => pruned,
         }

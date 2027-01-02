@@ -7126,6 +7126,7 @@ dependencies = [
 name = "kangentic-project-boards"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
  "kangentic-app-traits",
  "kangentic-config",
@@ -7137,6 +7138,7 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "rusqlite",
+ "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",

@@ -20,6 +20,8 @@ sources:
     title: Builds each project's paused cards from the session registry and its rows
   - resource: crates/main/project-boards/src/service.rs
     title: Creates, copies, renames and orders the boards of a project
+  - resource: crates/main/project-boards/src/delete.rs
+    title: Deletes a board with its tasks, and what keeps one
   - resource: crates/main/project-boards/src/tracker.rs
     title: Reads every project's boards, those of closed projects too
   - resource: crates/main/ipc/handlers/src/project_boards.rs
@@ -61,9 +63,9 @@ sources:
 | `project:pausedTasks` | invoke | Every project's paused cards (`PausedTasksByProject`) for the sidebar's paused count: each card whose latest session is suspended with no `startBlockedReason`, not archived, in board order |
 | `project:pausedTasksChanged` | on | Event: the whole paused-cards map again, pushed 250ms after a session event or a board write changed it, and only when it differs from the last one sent |
 
-## Project Boards (5 channels)
+## Project Boards (6 channels)
 
-A project's boards. The main window's sidebar reads them for every project, closed ones included. Create, rename and reorder run in `crates/main/project-boards`.
+A project's boards. The main window's sidebar reads them for every project, closed ones included. Create, rename, reorder and delete run in `crates/main/project-boards`.
 
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
@@ -72,6 +74,7 @@ A project's boards. The main window's sidebar reads them for every project, clos
 | `projectBoards:create` | invoke | Create a board with To Do and Done, or duplicate one when `sourceBoardId` is given. Answers `CreatedProjectBoard`: the board, whether the first board got its name by it, notes, and `notSavedReason` when the board is there and the team's file could not be written |
 | `projectBoards:rename` | invoke | Rename a board. A name that another board of the project has, in any case, is refused |
 | `projectBoards:reorder` | invoke | Put a project's boards in the order given, which names each of them once |
+| `projectBoards:delete` | invoke | Delete a board and its tasks. Refused for the last board, while an agent works on one of its tasks, and while an unfinished workflow uses it |
 
 ## Project Groups (6 channels)
 | Channel | Pattern | Purpose |

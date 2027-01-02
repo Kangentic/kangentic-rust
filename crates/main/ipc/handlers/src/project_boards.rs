@@ -7,19 +7,27 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::future::LocalBoxFuture;
+use kangentic_app_traits::PartError;
 use kangentic_config::outside::{ErrorReports, ReportLevel, ReportTags, caught_error};
+use kangentic_ipc_task_lifecycle::cleanup::task_delete::TaskDeletion;
 use kangentic_ipc_task_lifecycle::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
-use kangentic_project_boards::{BoardAnnouncer, ProjectBoardService, ProjectBoardsTracker};
+use kangentic_project_boards::{
+    BoardAnnouncer, BoardTasks, OnlyIf, ProjectBoardService, ProjectBoardsTracker,
+    UnfinishedWorkflow,
+};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{
-    BoardsByProject, CreatedProjectBoard, ProjectBoardCreateInput, RenamedProjectBoard,
-    ReorderedProjectBoards,
+    BoardsByProject, CreatedProjectBoard, OrUnknown, Project, ProjectBoardCreateInput,
+    ProjectBoardDeleteResult, RenamedProjectBoard, ReorderedProjectBoards, Task, WorkflowState,
 };
+use kangentic_workflows::{WorkflowError, Workflows};
 use serde_json::{Value, json};
 
 use crate::app::{AppState, Background, Failure, HANDLER_STEP, MainWindow, Sessions, Timers};
+use crate::register_all::messages::caught;
 
 /// One move of a task makes several changes right after each other. The window hears of them once.
 pub const PROJECT_BOARDS_PUSH_DEBOUNCE: Duration = Duration::from_millis(250);
@@ -116,6 +124,19 @@ impl ProjectBoardMessages {
         Ok(self.0.parts.service.reorder(project_id, board_ids).await?)
     }
 
+    /// Deletes the board with all its tasks. The sidebar has asked the user.
+    ///
+    /// # Errors
+    /// As the service.
+    pub async fn delete(
+        &self,
+        project_id: &str,
+        board_id: &str,
+    ) -> Result<ProjectBoardDeleteResult, Failure> {
+        let service = &self.0.parts.service;
+        Ok(service.delete(project_id, board_id, None).await?)
+    }
+
     /// The app calls this when a session changed or is gone.
     pub fn sessions_changed(&self) {
         let shared = &self.0;
@@ -200,6 +221,84 @@ impl BoardAnnouncer for AnnouncedBoards {
         };
         self.0.board_change(Some(project_id), &change);
         self.0.reload_in_main_window(project_id);
+    }
+}
+
+/// The tasks of a board that is to go, as the app has them.
+#[derive(Clone)]
+pub struct AppBoardTasks {
+    /// `hasLiveOrStartingSession`
+    pub has_agent: Rc<dyn Fn(&str) -> bool>,
+    pub workflows: Rc<Workflows>,
+    pub deletion: Rc<TaskDeletion>,
+    pub announcer: TaskWriteAnnouncer,
+}
+
+impl BoardTasks for AppBoardTasks {
+    fn has_agent(&self, task_id: &str) -> bool {
+        (self.has_agent)(task_id)
+    }
+
+    fn unfinished_workflow(
+        &self,
+        task: &Task,
+        project_id: &str,
+    ) -> Result<Option<UnfinishedWorkflow>, PartError> {
+        let workflow = self.workflows.workflow_of_task(task, project_id);
+        let open = workflow
+            .map_err(of_workflow)?
+            .filter(|workflow| workflow.state != OrUnknown::Known(WorkflowState::Done));
+        Ok(open.map(|workflow| UnfinishedWorkflow {
+            id: workflow.id,
+            title: workflow.title,
+        }))
+    }
+
+    fn plans_on_board(&self, project_id: &str, board_id: &str) -> Result<Vec<String>, PartError> {
+        let planned = self.workflows.drafts_planned_on_board(project_id, board_id);
+        planned.map_err(of_workflow)
+    }
+
+    fn delete<'a>(
+        &'a self,
+        project: &'a Project,
+        task_id: &'a str,
+        only_if: OnlyIf<'a>,
+    ) -> LocalBoxFuture<'a, Result<bool, PartError>> {
+        Box::pin(async move {
+            let (id, path) = (Some(&*project.id), Some(&*project.path));
+            let deleting = self
+                .deletion
+                .delete_task_with_cleanup(id, path, task_id, Some(only_if));
+            deleting.await.map_err(|error| {
+                let tags = [("area", "project_boards"), ("step", "delete_task")];
+                self.announcer
+                    .reports
+                    .report(HANDLER_STEP, &*error, &tags, &[]);
+                PartError::Failed(caught(&*error))
+            })
+        })
+    }
+
+    fn deleted(&self, project_id: &str, task_ids: Vec<String>) {
+        let change = TaskBoardChange {
+            change: BoardChange::TaskDeleted,
+            ids: task_ids,
+        };
+        self.announcer.board_change(Some(project_id), &change);
+        self.announcer.reload_in_main_window(project_id);
+    }
+}
+
+fn of_workflow(error: WorkflowError) -> PartError {
+    PartError::Failed(caught(&error))
+}
+
+impl fmt::Debug for AppBoardTasks {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("AppBoardTasks")
+            .finish_non_exhaustive()
     }
 }
 

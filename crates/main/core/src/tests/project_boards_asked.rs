@@ -1,7 +1,9 @@
 //! The messages about a project's boards, asked of the running core over a real database and a real file.
 
-use kangentic_window_api::messages::board_config;
-use kangentic_window_api::messages::project_boards::{Create, List, OnChanged, Rename, Reorder};
+use kangentic_window_api::messages::project_boards::{
+    Create, Delete, List, OnChanged, Rename, Reorder,
+};
+use kangentic_window_api::messages::{board_config, workflows};
 
 use super::*;
 
@@ -66,6 +68,82 @@ async fn a_board_is_made_copied_renamed_and_put_first_from_the_sidebar() {
     assert_eq!(team["board"]["name"], "Default");
     assert_eq!(team["boards"][0]["name"], "Copy");
     assert_eq!(team["boards"][1]["name"], "Bugs");
+}
+
+/// With the app's own delete of a task and its own workflows. What an agent does to it is played in the container.
+#[tokio::test]
+async fn a_board_goes_with_its_tasks_unless_a_workflow_or_a_task_keeps_it() {
+    let desktop = start();
+    let project = desktop.open_project().await;
+    desktop.create("Stays", "Planning").await;
+    let home = desktop.send::<List>(json!({})).await.unwrap()[&project].boards[0]
+        .id
+        .clone();
+    let asked = json!({ "projectId": project, "input": { "name": "Bugs", "sourceBoardId": home } });
+    let board = desktop.send::<Create>(asked).await.unwrap().board.id;
+    let columns = desktop.columns().await.into_iter();
+    let mut columns = columns.filter(|column| column.board_id == board);
+    let column = columns.find(|column| column.name == "Planning").unwrap().id;
+    let mut tasks = Vec::new();
+    for title in ["First", "Second"] {
+        let input = json!({ "title": title, "description": "", "swimlane_id": column });
+        let asked = json!({ "input": input, "projectId": project });
+        let made = desktop.send::<task_messages::Create>(asked).await;
+        tasks.push(made.unwrap());
+    }
+    let delete = async || {
+        let asked = json!({ "projectId": project, "boardId": board });
+        json!(desktop.send::<Delete>(asked).await.unwrap())
+    };
+    let kept = |block: Value, count: u8| json!({ "deleted": false, "block": block, "deletedTaskCount": count });
+
+    // A plan that only names the board, and then a card in a workflow.
+    let asked = json!({ "projectId": project, "sourceTaskId": null });
+    let workflow = desktop.send::<workflows::Create>(asked).await.unwrap().id;
+    let input = json!({ "title": "Planned", "boardId": board });
+    let asked = json!({ "projectId": project, "workflowId": workflow, "input": input });
+    desktop.send::<workflows::AddTask>(asked).await.unwrap();
+    let in_workflow = kept(
+        json!({ "kind": "workflows", "titles": ["Untitled workflow"] }),
+        0,
+    );
+    assert_eq!(delete().await, in_workflow);
+    let first = &tasks[0];
+    let state = async |state: &str| {
+        let sql = format!(
+            "UPDATE workflows SET state = '{state}', draft_json = NULL;
+             UPDATE tasks SET workflow_id = '{workflow}' WHERE id = '{}'",
+            first.id
+        );
+        desktop.sql(sql).await;
+    };
+    state("paused").await;
+    assert_eq!(delete().await, in_workflow);
+    state("done").await;
+
+    let sql = format!(
+        "CREATE TRIGGER keeps BEFORE DELETE ON tasks WHEN OLD.id = '{}' BEGIN SELECT RAISE(ABORT, 'in use'); END",
+        first.id
+    );
+    desktop.sql(sql).await;
+    let failed =
+        json!({ "kind": "task-failed", "displayId": first.display_id, "reason": "in use" });
+    assert_eq!(delete().await, kept(failed, 1));
+    let boards = desktop.boards().await;
+    assert_eq!(boards, json!([["Default", 1], ["Bugs", 1]]));
+
+    desktop.sql("DROP TRIGGER keeps").await;
+    let told = async {
+        let gone = json!({ "deleted": true, "notSavedReason": null });
+        assert_eq!(delete().await, gone);
+    };
+    let is_told = |push: &SentPush| {
+        let changed = push.read::<OnChanged>();
+        changed.is_some_and(|changed| changed.boards[&project].boards.len() == 1)
+    };
+    desktop.heard(told, is_told).await;
+    assert_eq!(desktop.boards().await, json!([["Default", 1]]));
+    assert_eq!(desktop.titles("Planning").await, ["Stays"]);
 }
 
 /// A new task, and a colleague's board that came with a pull. Nobody asks for the list again.

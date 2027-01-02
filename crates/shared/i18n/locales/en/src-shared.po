@@ -27,6 +27,18 @@ msgstr "{columnName} is not on {label}'s route, which runs {routeFirst} to {rout
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 
+#: src/shared/board/project-boards.ts
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+
+#: src/shared/board/project-boards.ts
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+
+#: src/shared/board/project-boards.ts
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+
 #: src/shared/workflows/workflow-waiting.ts
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
 msgstr "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -123,6 +135,10 @@ msgstr "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add t
 msgid "A board named \"{name}\" already exists."
 msgstr "A board named \"{name}\" already exists."
 
+#: src/shared/board/project-boards.ts
+msgid "A project keeps at least one board."
+msgstr "A project keeps at least one board."
+
 #: src/shared/workflows/workflow-refusals.ts
 msgid "A task cannot wait for itself."
 msgstr "A task cannot wait for itself."
@@ -134,6 +150,10 @@ msgstr "A task in {columnName} has no worktree to run in."
 #: src/shared/workflows/workflow-refusals.ts
 msgid "A task visits at least one column."
 msgstr "A task visits at least one column."
+
+#: src/shared/board/project-boards.ts
+msgid "A task was added to this board while it was being deleted."
+msgstr "A task was added to this board while it was being deleted."
 
 #: src/shared/templates/task-template-vars.ts
 msgid "A workflow task's <workflow> block: its route, its neighbours, and how its turns are judged."
@@ -1220,6 +1240,10 @@ msgstr "Switch board / backlog"
 #: src/shared/pop-out/pop-out.ts
 msgid "Task"
 msgstr "Task"
+
+#: src/shared/board/project-boards.ts
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Task #{displayId} could not be deleted. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 msgid "Task description with a \": \" prefix when non-empty (PTY-sanitized)."

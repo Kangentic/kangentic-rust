@@ -123,6 +123,9 @@ pub fn project_boards(to: &mut impl Answers, part: &impl Has<ProjectBoardMessage
     later(to, part, |part, _, asked: Reorder| async move {
         part.reorder(&asked.project_id, asked.board_ids).await
     });
+    later(to, part, |part, _, asked: Delete| async move {
+        part.delete(&asked.project_id, &asked.board_id).await
+    });
 }
 
 /// `registerTaskMoveHandlers`

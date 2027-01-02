@@ -32,6 +32,21 @@ msgstr "{columnName} ne fait pas partie du parcours de {label}, qui va de {route
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "{columnName} s'exécute en mode plan ; une attente y vaut donc approbation manuelle du plan. Passez planApproval \"manual\" ou retirez {columnName} de wait."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# tâche a déjà été supprimée.} many {# de tâches ont déjà été supprimées.} other {# tâches ont déjà été supprimées.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Un agent travaille sur {tasks}.} many {Des agents travaillent sur {tasks}.} other {Des agents travaillent sur {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Un workflow inachevé a des tâches sur ce tableau : {titles}.} many {Des workflows inachevés ont des tâches sur ce tableau : {titles}.} other {Des workflows inachevés ont des tâches sur ce tableau : {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "{workflowTitle} a des tâches sur {boards}, dont l'hôte SSH a été sup
 msgid "A board named \"{name}\" already exists."
 msgstr "Un tableau nommé « {name} » existe déjà."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Un projet doit conserver au moins un tableau."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "Une tâche dans {columnName} n'a pas d'arborescence de travail où s'ex�
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Une tâche passe par au moins une colonne."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "Une tâche a été ajoutée à ce tableau pendant sa suppression."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Basculer tableau / backlog"
 #, fuzzy
 msgid "Task"
 msgstr "Tâche"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Impossible de supprimer la tâche n° {displayId}. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

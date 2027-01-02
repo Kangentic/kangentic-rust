@@ -32,6 +32,21 @@ msgstr "{columnName} no está en la ruta de {label}, que va de {routeFirst} a {r
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "{columnName} se ejecuta en modo plan, así que un Wait allí es aprobación manual del plan. Pasa planApproval \"manual\" o quita {columnName} de wait."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {Ya se eliminó # tarea.} many {Ya se eliminaron # de tareas.} other {Ya se eliminaron # tareas.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Un agente está trabajando en {tasks}.} many {Hay agentes trabajando en {tasks}.} other {Hay agentes trabajando en {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Un flujo de trabajo sin terminar tiene tareas en este tablero: {titles}.} many {Hay flujos de trabajo sin terminar con tareas en este tablero: {titles}.} other {Hay flujos de trabajo sin terminar con tareas en este tablero: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "{workflowTitle} tiene tareas en {boards}, cuyo host SSH se quitó. Vuelv
 msgid "A board named \"{name}\" already exists."
 msgstr "Ya existe un tablero llamado \"{name}\"."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Un proyecto debe tener al menos un tablero."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "Una tarea en {columnName} no tiene un árbol de trabajo donde ejecutarse
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Una tarea pasa por al menos una columna."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "Se agregó una tarea a este tablero mientras se eliminaba."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Cambiar tablero / backlog"
 #, fuzzy
 msgid "Task"
 msgstr "Tarea"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "No se pudo eliminar la tarea #{displayId}. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

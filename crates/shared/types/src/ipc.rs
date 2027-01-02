@@ -48,6 +48,7 @@ channels! {
     PROJECT_BOARDS_CREATE = "projectBoards:create";
     PROJECT_BOARDS_RENAME = "projectBoards:rename";
     PROJECT_BOARDS_REORDER = "projectBoards:reorder";
+    PROJECT_BOARDS_DELETE = "projectBoards:delete";
 
     // Dev-only
     DEV_CREATE_EPHEMERAL_PROJECT = "dev:createEphemeralProject";

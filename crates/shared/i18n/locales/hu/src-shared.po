@@ -32,6 +32,21 @@ msgstr "{columnName} nem része {label} útvonalának, amely {routeFirst} és {r
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "{columnName} tervmódban fut, így az ottani várakozás kézi tervjóváhagyást jelent. Adja meg a planApproval \"manual\" értéket, vagy vegye ki a wait listából ezt az oszlopot: {columnName}."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# feladat már törölve lett.} other {# feladat már törölve lett.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Egy ügynök dolgozik a következőkön: {tasks}.} other {Ügynökök dolgoznak a következőkön: {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Egy befejezetlen munkafolyamatnak feladatai vannak ezen a táblán: {titles}.} other {Befejezetlen munkafolyamatoknak feladatai vannak ezen a táblán: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "A(z) {workflowTitle} munkafolyamatnak vannak feladatai a következőkön
 msgid "A board named \"{name}\" already exists."
 msgstr "Már létezik „{name}” nevű tábla."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Egy projektnek legalább egy táblával rendelkeznie kell."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "Egy feladatnak nincs munkafája, amelyben futhatna itt: {columnName}."
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Egy feladat legalább egy oszlopot érint."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "A tábla törlése közben egy feladat került rá."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Váltás tábla / backlog"
 #, fuzzy
 msgid "Task"
 msgstr "Feladat"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "A(z) #{displayId} feladat nem törölhető. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
