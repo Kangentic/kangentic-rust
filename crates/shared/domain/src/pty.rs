@@ -41,9 +41,21 @@ pub enum ToPtyHostPortMessage {
     rename_all_fields = "camelCase"
 )]
 pub enum FromPtyHostPortMessage {
-    Data { session_id: String, data: String },
-    Scrollback { request_id: Number, data: String },
-    ScrollbackFailed { request_id: Number, message: String },
+    Data {
+        session_id: String,
+        data: String,
+    },
+    Scrollback {
+        request_id: Number,
+        data: String,
+        /// Whether more is kept than `data` has.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        is_cut: bool,
+    },
+    ScrollbackFailed {
+        request_id: Number,
+        message: String,
+    },
 }
 
 /// What a request for a terminal's earlier output returns: the output, or that it comes as a message.

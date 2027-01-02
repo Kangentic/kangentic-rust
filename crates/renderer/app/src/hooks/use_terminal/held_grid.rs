@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use super::TerminalPane;
 use super::page_terminal::PageTerminal;
 use super::pty_echo::TerminalGrid;
+use crate::terminal_page::Scrollback;
 
 /// How many smaller sizes are tried for a held grid, and how many larger ones.
 const CONFORM_MAX_STEPS: u32 = 12;
@@ -28,9 +29,6 @@ const CONFORM_MAX_SCALE: f64 = 1.0;
 
 /// The size a fit gave, or why it gave none.
 pub(super) type FitOutcome = Result<TerminalGrid, FitBailReason>;
-
-/// What a session printed before, once it comes.
-pub(super) type Scrollback = LocalBoxFuture<'static, Result<String, CaughtError>>;
 
 /// What a pane knows of its terminal's size.
 #[derive(Default)]
@@ -227,13 +225,14 @@ impl TerminalPane {
         session_id: &str,
         grid: TerminalGrid,
         origin: &str,
+        is_whole: bool,
     ) -> (
         Running<Result<SessionResizeResult, CaughtError>>,
         Option<Scrollback>,
     ) {
         let mut scrollback = None;
         let asked = self.ask_for_grid(session_id, grid, origin, |size| {
-            match self.page.line.resize_and_get_scrollback(&size) {
+            match self.page.line.resize_and_get_scrollback(&size, is_whole) {
                 Some(both) => {
                     scrollback = Some(both.scrollback);
                     both.resized

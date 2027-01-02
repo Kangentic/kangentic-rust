@@ -6,7 +6,7 @@ use std::error::Error;
 
 use kangentic_pty_output::buffer::grid::{Grid, GridLine, GridModes, MouseTracking, Screen, Style};
 use kangentic_pty_output::buffer::manager::{
-    BufferManager, OutputListener, OutputTrace, SessionStart,
+    BufferManager, OutputListener, OutputTrace, RingLimits, SessionStart,
 };
 use kangentic_pty_output::buffer::mode_reset::TerminalCursor;
 use kangentic_pty_output::buffer::scrollback::find_safe_start;
@@ -113,8 +113,15 @@ impl OutputListener for Sent {
 
 type Manager = BufferManager<NoGrid, Sent>;
 
+/// As much as 0.74.0 keeps, so that both sides do the same work. The app keeps four times that.
+const OF_0_74_0: RingLimits = RingLimits {
+    keep: 512 * 1024,
+    slack: 256 * 1024,
+    after_resize: usize::MAX,
+};
+
 fn started(sessions: usize) -> Manager {
-    let mut manager = BufferManager::new(|_| NoGrid, 500, Sent::default());
+    let mut manager = BufferManager::new(|_| NoGrid, 500, Sent::default()).with_limits(OF_0_74_0);
     for session in 0..sessions {
         let start = SessionStart {
             columns: 154,

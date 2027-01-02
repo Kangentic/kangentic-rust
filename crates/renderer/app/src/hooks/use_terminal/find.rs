@@ -17,8 +17,8 @@ use kangentic_window_api::messages::sessions::{CloseHistoryView, OpenHistoryView
 use super::TerminalPane;
 use super::page_terminal::PageTerminal;
 
-/// How many lines a terminal keeps.
-const TERMINAL_SCROLLBACK_LINES: usize = 5000;
+/// How many lines a terminal keeps. That is about what the 2 MB of output hold that the terminal host has of a session.
+const TERMINAL_SCROLLBACK_LINES: usize = 20_000;
 /// The same while it shows a whole conversation.
 const HISTORY_VIEW_SCROLLBACK_LINES: usize = 50_000;
 
@@ -58,6 +58,8 @@ pub(super) struct FindState {
     buffer_changes: Hearers<()>,
     /// Whether the agent was asked for its whole conversation, and is not back on its own screen.
     is_history_open: Cell<bool>,
+    /// What was searched while only the end of the output was there. It is searched again in all of it.
+    waiting: RefCell<Option<(String, FindDirection)>>,
 }
 
 /// Drops the lines that a program's own screen was drawn over, and keeps this many from now on.
@@ -69,6 +71,20 @@ fn drop_hidden_lines(terminal: &dyn PageTerminal, lines: usize) {
 impl TerminalPane {
     pub(super) fn new_search(&self, terminal: &dyn PageTerminal) {
         self.find.search.replace(Some(terminal.new_search()));
+    }
+
+    /// Whether the agent was asked for its whole conversation, and the terminal shows that.
+    pub(super) const fn is_conversation_open(&self) -> bool {
+        self.find.is_history_open.get()
+    }
+
+    /// The terminal has the rest of the output now, so the find bar's numbers are others.
+    pub(super) fn search_the_rest(&self) {
+        let waiting = self.find.waiting.take();
+        if let Some((query, direction)) = waiting {
+            self.search(&query, direction);
+        }
+        self.find.buffer_changes.tell(());
     }
 
     /// How many lines the terminal keeps now.
@@ -140,10 +156,8 @@ impl TerminalPane {
     pub(super) fn forget_search(&self) {
         drop(self.find.search.take());
     }
-}
 
-impl TerminalFind for TerminalPane {
-    fn find(&self, query: &str, direction: FindDirection) {
+    fn search(&self, query: &str, direction: FindDirection) {
         let Some(terminal) = self.terminal() else {
             return;
         };
@@ -168,8 +182,20 @@ impl TerminalFind for TerminalPane {
             search.dispose();
         }
     }
+}
+
+impl TerminalFind for TerminalPane {
+    fn find(&self, query: &str, direction: FindDirection) {
+        self.load_the_rest();
+        if self.is_loading_the_rest() {
+            let asked = (query.to_owned(), direction);
+            self.find.waiting.replace(Some(asked));
+        }
+        self.search(query, direction);
+    }
 
     fn clear(&self) {
+        self.find.waiting.take();
         let terminal = self.terminal();
         let search = self.find.search.take();
         clear_terminal_find(
@@ -218,6 +244,8 @@ impl TerminalFind for TerminalPane {
     }
 
     fn on_results(&self, listener: Box<dyn Fn(FindResults)>) -> Registration {
+        // Whoever listens is a find bar that has opened.
+        self.load_the_rest();
         self.find.results.add(listener.into())
     }
 

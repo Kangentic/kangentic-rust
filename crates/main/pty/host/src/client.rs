@@ -505,6 +505,7 @@ impl PtyHostClient {
             settle,
             renderer_id,
             request_id,
+            whole: false,
         };
         self.transport.ask(request, self.session_wait(session_id))
     }

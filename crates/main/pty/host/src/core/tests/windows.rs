@@ -27,7 +27,10 @@ impl Rig {
     }
 
     async fn snapshot(&self) -> TerminalSnapshot {
-        self.handle.snapshot("session-1", false).await.unwrap()
+        self.handle
+            .snapshot("session-1", false, false)
+            .await
+            .unwrap()
     }
 }
 
@@ -66,6 +69,30 @@ async fn a_snapshot_names_the_first_byte_it_does_not_have() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_window_gets_the_end_of_a_long_output_first_and_all_of_it_when_it_asks() {
+    on_local_set(async {
+        let (rig, _claim, _folder) = shown_rig();
+        let terminal = rig.spawn(json!({})).await;
+        for number in 0..3 {
+            rig.feed(
+                &terminal,
+                &format!("{number}{}\r\n", "x".repeat(256 * 1024)),
+            )
+            .await;
+        }
+        let end = rig.snapshot().await;
+        assert!(end.is_cut);
+        assert!(end.data.len() < 513 * 1024, "{}", end.data.len());
+        let whole = rig.handle.snapshot("session-1", false, true).await.unwrap();
+        assert!(!whole.is_cut);
+        assert!(whole.data.contains("0xx"), "{}", whole.data.len());
+        assert!(whole.data.ends_with(&end.data[16..]));
+        assert_eq!(whole.place, end.place, "both go on at the same byte");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_reset_reaches_the_windows_also_after_the_exit() {
     on_local_set(async {
         let (rig, _claim, _folder) = shown_rig();
@@ -96,6 +123,7 @@ async fn a_session_that_starts_again_has_a_terminal_of_its_own() {
             rig.snapshot().await,
             TerminalSnapshot {
                 data: String::new(),
+                is_cut: false,
                 place: None
             }
         );

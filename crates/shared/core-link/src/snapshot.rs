@@ -12,6 +12,9 @@ pub struct SnapshotOf {
     pub session_id: String,
     /// Wait for the redraw after a resize first.
     pub settle: bool,
+    /// All that is kept. Without it a long output comes as its end alone, because a window shows that sooner.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole: bool,
 }
 
 impl Request for SnapshotOf {
@@ -60,6 +63,9 @@ impl From<SnapshotOrFailure> for Result<TerminalSnapshot, Failure> {
 #[serde(rename_all = "camelCase")]
 pub struct TerminalSnapshot {
     pub data: String,
+    /// Whether more is kept than `data` has. [`SnapshotOf::whole`] gives it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_cut: bool,
     /// `None` for a session that has had no terminal since the host started.
     pub place: Option<TerminalPlace>,
 }

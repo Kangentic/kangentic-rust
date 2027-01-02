@@ -19,8 +19,8 @@ use crate::json;
 
 /// Raw bytes in one part, under the frame's cap with room to spare.
 pub const MESSAGE_PART_BYTES: usize = 512 * 1024;
-/// The largest message sent in parts.
-pub const MAX_SPLIT_MESSAGE_BYTES: usize = 6 * 1024 * 1024;
+/// The largest message sent in parts. A session's whole output is 2.25 million UTF-16 units, and each can take three bytes.
+pub const MAX_SPLIT_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 /// What a link puts in its hello identity to say it joins parts.
 pub const JOINS_PARTS_IDENTITY_KEY: &str = "joinsParts";
 

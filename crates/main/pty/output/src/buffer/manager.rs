@@ -26,10 +26,19 @@ use super::scrollback::{keep_last, last_part};
 use super::spawn_handoff::{find_spawn_handoff_clear, has_printable_output};
 use crate::text::CountedText;
 
-/// What a ring keeps, in UTF-16 units.
-const MAX_SCROLLBACK: usize = 512 * 1024;
+/// What a ring keeps, in UTF-16 units. A page shows as many lines of it: `TERMINAL_SCROLLBACK_LINES` of the app's page.
+const MAX_SCROLLBACK: usize = 2 * 1024 * 1024;
 /// A ring is cut only when it is this much over, because each cut copies all of it.
 const SCROLLBACK_TRIM_SLACK: usize = 256 * 1024;
+/// What a window gets of a long output when it opens. The rest comes when somebody scrolls up to it or searches: reading
+/// all of it takes the page so long that the terminal would come later than with a short ring.
+const SCROLLBACK_AT_OPENING: usize = 512 * 1024;
+/// What was written for another size leaves the ring once this much follows it. Until then a window gets the parsed
+/// screen with its few lines, so a longer ring must not make that last longer.
+const SCROLLBACK_AFTER_RESIZE: usize = 512 * 1024;
+/// How much of the output before it a session's screen reads at its start. The screen keeps far fewer lines than this
+/// holds, and reading it holds up every other terminal.
+const MAX_CARRIED_TO_SCREEN: usize = 768 * 1024;
 /// The most one flush sends to a consumer.
 const MAX_UNITS_PER_FLUSH: usize = 256 * 1024;
 /// Lines above the screen that a peek also reads.
@@ -177,6 +186,32 @@ pub struct SeedFrame {
     pub barrier_offset: usize,
 }
 
+/// What a window draws of the output before it opened.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Replay {
+    pub text: String,
+    /// Whether more is kept than `text` has.
+    pub is_cut: bool,
+}
+
+/// How much of a session's output is kept, in UTF-16 units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RingLimits {
+    pub keep: usize,
+    pub slack: usize,
+    pub after_resize: usize,
+}
+
+impl Default for RingLimits {
+    fn default() -> Self {
+        Self {
+            keep: MAX_SCROLLBACK,
+            slack: SCROLLBACK_TRIM_SLACK,
+            after_resize: SCROLLBACK_AFTER_RESIZE,
+        }
+    }
+}
+
 /// Lengths in UTF-16 units, though the original calls them bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BufferStats {
@@ -226,12 +261,18 @@ struct Session<G> {
 
 impl<G: Grid> Session<G> {
     /// Cuts a ring that is too long, and moves every place in it along.
-    fn trim_ring(&mut self) {
-        if self.ring.units() <= MAX_SCROLLBACK + SCROLLBACK_TRIM_SLACK {
-            return;
-        }
+    fn trim_ring(&mut self, limits: RingLimits) {
         let (bytes, units) = (self.ring.as_str().len(), self.ring.units());
-        keep_last(&mut self.ring, MAX_SCROLLBACK);
+        let since_resize = self
+            .geometry_changed_at
+            .map(|at| units.saturating_sub(at))
+            .filter(|since| *since >= limits.after_resize);
+        let keep = match since_resize {
+            Some(since) => since.min(limits.keep),
+            None if units > limits.keep + limits.slack => limits.keep,
+            None => return,
+        };
+        keep_last(&mut self.ring, keep);
         let removed_bytes = bytes - self.ring.as_str().len();
         let removed_units = units - self.ring.units();
         self.own_output_start = self.own_output_start.saturating_sub(removed_bytes);
@@ -288,6 +329,7 @@ pub struct BufferManager<G, L> {
     new_grid: Box<dyn Fn(GridSize) -> G + Send>,
     /// `SERIALIZED_SCROLLBACK_LINES` in the original.
     history: usize,
+    limits: RingLimits,
     listener: L,
     sessions: IndexMap<String, Session<G>>,
     /// By when they run out, and then by the order they were set in.
@@ -315,11 +357,19 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         Self {
             new_grid: Box::new(new_grid),
             history,
+            limits: RingLimits::default(),
             listener,
             sessions: IndexMap::new(),
             timers: BTreeMap::new(),
             next_number: 0,
         }
+    }
+
+    /// The same with other limits. The recordings of 0.74.0 were made with its own, which are smaller.
+    #[must_use]
+    pub const fn with_limits(mut self, limits: RingLimits) -> Self {
+        self.limits = limits;
+        self
     }
 
     pub const fn listener_mut(&mut self) -> &mut L {
@@ -339,7 +389,11 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         let ring = CountedText::from(previous_scrollback);
         let is_new = ring.is_empty();
         if !is_new {
-            screen.write(ring.as_str());
+            screen.write(&last_part(
+                ring.as_str(),
+                ring.units(),
+                MAX_CARRIED_TO_SCREEN,
+            ));
         }
         let same_size =
             previous_geometry.filter(|before| before.columns == columns && before.rows == rows);
@@ -419,7 +473,7 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             session.feed(data, units);
         }
         session.last_data_at_ms = Some(now_ms);
-        session.trim_ring();
+        session.trim_ring(self.limits);
         self.listener
             .pending_changed(session_id, session.outbox.units());
         self.schedule_flush(session_id, now_ms, true);
@@ -702,12 +756,17 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
 
     /// The session's output as it was written, from the agent's first frame on, with its modes in front.
     pub fn scrollback(&mut self, session_id: &str) -> String {
+        self.last_written(session_id, self.limits.keep).text
+    }
+
+    /// The same, and no more than the last `keep` UTF-16 units of it.
+    fn last_written(&mut self, session_id: &str, keep: usize) -> Replay {
         if self.is_silent(session_id) {
-            return String::new();
+            return Replay::default();
         }
         self.drain(session_id);
         let Some(session) = self.sessions.get_mut(session_id) else {
-            return String::new();
+            return Replay::default();
         };
         let ring = session.ring.as_str();
         let start = match session.tui_start {
@@ -725,15 +784,18 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         }
         replay.push_str(&session.modes.restore());
         replay.push_str("\x1b[0m");
-        if units > MAX_SCROLLBACK {
-            replay.push_str(&last_part(output, units, MAX_SCROLLBACK));
+        if units > keep {
+            replay.push_str(&last_part(output, units, keep));
         } else {
             replay.push_str(output);
         }
         if session.modes.synchronized_open {
             replay.push_str("\x1b[?2026l");
         }
-        replay
+        Replay {
+            text: replay,
+            is_cut: units > keep && keep < self.limits.keep,
+        }
     }
 
     /// The ring as it is. `own_output_only` leaves out what the session took over.
@@ -771,17 +833,22 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             })
     }
 
+    /// [`Self::replay_for_window`] with all that is kept.
+    pub fn replay_snapshot(&mut self, session_id: &str) -> String {
+        self.replay_for_window(session_id, true).text
+    }
+
     /// What a window that opens now has to show: the output as it was written, or the parsed screen when
-    /// that would draw wrong.
+    /// that would draw wrong. Only with `is_whole` is it all that is kept.
     ///
     /// The original's parser runs behind, so there the parsed screen is waited for, up to a second, and what
     /// was written meanwhile is added. Here the screen has always read everything.
-    pub fn replay_snapshot(&mut self, session_id: &str) -> String {
+    pub fn replay_for_window(&mut self, session_id: &str, is_whole: bool) -> Replay {
         let Some(session) = self.sessions.get(session_id) else {
-            return String::new();
+            return Replay::default();
         };
         if session.ring.is_empty() {
-            return String::new();
+            return Replay::default();
         }
         let source = if session.modes.in_alt_screen {
             SampleSource::AltScreen
@@ -791,16 +858,24 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             SampleSource::ByteReplay
         };
         let replay = if source == SampleSource::ByteReplay {
-            self.scrollback(session_id)
+            let keep = if is_whole {
+                self.limits.keep
+            } else {
+                SCROLLBACK_AT_OPENING.min(self.limits.keep)
+            };
+            self.last_written(session_id, keep)
         } else {
             self.drain(session_id);
-            self.sessions
-                .get(session_id)
-                .map_or_else(String::new, |session| {
-                    session.screen.serialize(None) + &session.modes.restore()
-                })
+            let session = self.sessions.get(session_id);
+            let text = session.map_or_else(String::new, |session| {
+                session.screen.serialize(None) + &session.modes.restore()
+            });
+            Replay {
+                text,
+                is_cut: false,
+            }
         };
-        let units = js::length(&replay);
+        let units = js::length(&replay.text);
         self.listener
             .trace(session_id, OutputTrace::ScrollbackSample { source, units });
         replay

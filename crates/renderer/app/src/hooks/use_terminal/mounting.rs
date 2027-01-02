@@ -303,8 +303,8 @@ impl TerminalPane {
         self.leave_find(session_id.clone());
         if let Some(session_id) = &session_id {
             let place = mounted.as_ref().filter(|_| !self.is_at_bottom.get());
-            let line = place.map(|mounted| mounted.terminal.place().viewport_y);
-            self.page.saved_places.save(session_id, line);
+            let place = place.map(|mounted| self.place_to_save(mounted.terminal.place()));
+            self.page.saved_places.save(session_id, place);
         }
         if let Some(wait) = self.repaint_wait.take() {
             wait.dispose();
@@ -354,7 +354,12 @@ impl TerminalPane {
     /// The view moved over the content, or the content under it.
     pub fn scrolled(&self) {
         if let Some(terminal) = self.terminal() {
-            self.is_at_bottom.set(terminal.place().is_at_bottom());
+            let place = terminal.place();
+            self.is_at_bottom.set(place.is_at_bottom());
+            // What is marked would be gone with the old lines.
+            if place.is_near_oldest() && !terminal.has_selection() {
+                self.load_the_rest();
+            }
         }
     }
 

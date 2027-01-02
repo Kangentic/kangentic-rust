@@ -630,6 +630,7 @@ mod tests {
                         return Err(Failure::new("Error", "no such terminal"));
                     }
                     Ok(TerminalSnapshot {
+                        is_cut: false,
                         data: session_id,
                         place: None,
                     })

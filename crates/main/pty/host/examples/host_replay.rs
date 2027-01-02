@@ -336,6 +336,7 @@ mod replay {
         let question = SnapshotOf {
             session_id: session,
             settle: false,
+            whole: false,
         };
         let place = window.request(&question).await.unwrap().place.unwrap();
         let (mut view, input) = window

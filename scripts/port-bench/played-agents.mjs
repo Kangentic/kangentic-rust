@@ -252,7 +252,11 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
     const note = { what: nameOf(command, members), from: performance.now(), to: null };
     played.asked.push(note);
     const end = () => { note.to = performance.now(); };
-    void Promise.resolve(answered).then(end, (error) => {
+    void Promise.resolve(answered).then((given) => {
+      end();
+      const length = given?.length ?? given?.byteLength ?? 0;
+      if (length > 100_000) note.what += ` with ${(length / 1024).toFixed(0)} KB`;
+    }, (error) => {
       end();
       // Some questions have no answer in a core without agents, and then the page does something else than in the app.
       note.what += ` FAILED: ${error?.message ?? error}`;

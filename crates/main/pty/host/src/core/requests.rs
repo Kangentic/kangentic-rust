@@ -5,7 +5,7 @@ use std::rc::Rc;
 use kangentic_agent_common::process::CliStopMode;
 use kangentic_config::platform::{AppNapCheckOutcome, AppNapCheckResult};
 use kangentic_pty_output::buffer::grid::Grid;
-use kangentic_pty_output::buffer::manager::SessionStart;
+use kangentic_pty_output::buffer::manager::{Replay, SessionStart};
 use kangentic_pty_output::buffer::output_peek::PEEK_LINE_COUNT;
 use kangentic_pty_output::process_tag::census::HostMemoryCensus;
 use kangentic_pty_output::process_tag::reap::{
@@ -91,11 +91,13 @@ impl<G: Grid + 'static> Core<G> {
                 settle,
                 renderer_id,
                 request_id,
+                whole,
             } => {
                 let core = Rc::clone(self);
                 answer_later(reply, async move {
+                    let replay = core.replay_for_window(&session_id, settle, whole);
                     Ok(core
-                        .scrollback_for_renderer(&session_id, settle, renderer_id, request_id)
+                        .scrollback_for_renderer(replay, renderer_id, request_id)
                         .await)
                 });
             }
@@ -245,6 +247,19 @@ impl<G: Grid + 'static> Core<G> {
         self.with_buffers(|buffers, _| buffers.replay_snapshot(session_id))
     }
 
+    /// The same for a window, which takes only the end of a long output unless it asks for the `whole`.
+    pub(super) async fn replay_for_window(
+        &self,
+        session_id: &str,
+        settle: bool,
+        whole: bool,
+    ) -> Replay {
+        if settle {
+            self.wait_for_repaint(session_id).await;
+        }
+        self.with_buffers(|buffers, _| buffers.replay_for_window(session_id, whole))
+    }
+
     /// `getScrollbackForRenderer(params)`. The answer goes through the port that asked, after the output that was
     /// sent before it. A window that got another port meanwhile asks again there.
     ///
@@ -252,15 +267,14 @@ impl<G: Grid + 'static> Core<G> {
     /// here can.
     async fn scrollback_for_renderer(
         &self,
-        session_id: &str,
-        settle: bool,
+        replay: impl Future<Output = Replay>,
         renderer_id: u64,
         request_id: u64,
     ) -> ScrollbackInvokeResult {
         let port = || self.ports.borrow().get(&renderer_id).cloned();
         let number = |port: &Port| port.number;
         let asking = port().as_ref().map(number);
-        let data = self.scrollback(session_id, settle).await;
+        let Replay { text: data, is_cut } = replay.await;
         let port = port().filter(|port| asking.is_none_or(|asking| asking == port.number));
         let Some(port) = port else {
             return ScrollbackInvokeResult::Returned {
@@ -273,7 +287,11 @@ impl<G: Grid + 'static> Core<G> {
             reason = "a window counts its requests from one"
         )]
         let request_id = Number::new(request_id as f64);
-        port.post(&FromPtyHostPortMessage::Scrollback { request_id, data });
+        port.post(&FromPtyHostPortMessage::Scrollback {
+            request_id,
+            data,
+            is_cut,
+        });
         ScrollbackInvokeResult::SentToPort { sent_to_port: Is }
     }
 

@@ -264,7 +264,9 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
         let number = |id: Number| id.as_i64().and_then(|id| u32::try_from(id).ok());
         match message {
             FromPtyHostPortMessage::Data { session_id, data } => self.hand_on(&session_id, &data),
-            FromPtyHostPortMessage::Scrollback { request_id, data } => {
+            FromPtyHostPortMessage::Scrollback {
+                request_id, data, ..
+            } => {
                 if let Some(request) = number(request_id) {
                     self.settle(request, Ok(data));
                 }

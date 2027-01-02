@@ -48,9 +48,13 @@ pub fn find_safe_start(data: &str) -> usize {
     found.break_value().unwrap_or(0)
 }
 
-/// The last `keep` UTF-16 units of `text`, which has `units` of them, from a safe start on.
+/// The last `keep` UTF-16 units of `text`, which has `units` of them, from a safe start on. A text that is no longer
+/// than that stays as it is.
 pub(super) fn last_part(text: &str, units: usize, keep: usize) -> Cow<'_, str> {
     let to_skip = units.saturating_sub(keep);
+    if to_skip == 0 {
+        return Cow::Borrowed(text);
+    }
     let skipped = js::first_units(text, to_skip);
     let rest = &text[skipped.len()..];
     if js::length(skipped) == to_skip {
@@ -86,6 +90,8 @@ mod cut_tests {
     fn a_scrollback_cut_through_an_emoji_keeps_a_mark_for_its_second_half() {
         assert_eq!(last_part("a\u{1F600}b", 4, 3), "\u{1F600}b");
         assert_eq!(last_part("a\u{1F600}b", 4, 2), "\u{FFFD}b");
+        assert_eq!(last_part("old text", 8, 8), "old text");
+        assert_eq!(last_part("old text", 8, 9), "old text");
         let mut text = CountedText::from("a\u{1F600}b".to_owned());
         keep_last(&mut text, 2);
         assert_eq!(text.as_str(), "\u{FFFD}b");

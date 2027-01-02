@@ -15,7 +15,6 @@ use std::ops::Bound;
 use std::rc::{Rc, Weak};
 
 use futures_channel::oneshot;
-use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::{
     Failure, JoinFrom, Request as _, SnapshotAfter, SnapshotOf, TerminalId, TerminalSnapshot,
 };
@@ -29,7 +28,9 @@ use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_window_api::messages::sessions::Resize;
 
-use crate::terminal_page::{HearOutput, ResizeThenScrollback, SessionLine, failed};
+use crate::terminal_page::{
+    EarlierOutput, HearOutput, ResizeThenScrollback, Scrollback, SessionLine, failed,
+};
 
 /// With this much not drawn yet, no more is taken: `BACKPRESSURE_HIGH_WATER`, in UTF-16 units.
 const MOST_UNDRAWN: usize = 1024 * 1024;
@@ -48,8 +49,11 @@ const RESET: &str = "\x1bc";
 
 /// Why a session is asked for.
 enum Want {
-    /// A terminal draws what was printed before.
-    Replay(oneshot::Sender<Result<String, Failure>>),
+    /// A terminal draws what was printed before, all of it or its end.
+    Replay {
+        is_whole: bool,
+        waiting: oneshot::Sender<Result<EarlierOutput, Failure>>,
+    },
     /// The last terminal is gone, or there was none yet.
     Next,
     /// Some output was no longer held, so what is shown has a hole.
@@ -197,7 +201,9 @@ impl HostLine {
         let asked = SnapshotOf {
             session_id: session_id.to_owned(),
             // The original waits when the session has a program. Without one there is no redraw to wait for.
-            settle: matches!(want, Want::Replay(_)),
+            settle: matches!(want, Want::Replay { .. }),
+            // A terminal that is drawn anew behind its pane's back may have had all of it.
+            whole: matches!(want, Want::Replay { is_whole: true, .. } | Want::Redraw),
         };
         let (itself, core) = (Weak::clone(&self.itself), self.core.clone());
         self.spawn.spawn(Box::pin(async move {
@@ -218,7 +224,7 @@ impl HostLine {
         want: Want,
         answer: Result<TerminalSnapshot, Failure>,
     ) {
-        let is_drawn = answer.is_ok() && matches!(want, Want::Replay(_) | Want::Redraw);
+        let is_drawn = answer.is_ok() && matches!(want, Want::Replay { .. } | Want::Redraw);
         let (is_newest, has_line) = self.with(session_id, |session| {
             let is_newest = session.question == question;
             session.is_asking &= !is_newest;
@@ -228,14 +234,17 @@ impl HostLine {
         let place = answer.as_ref().ok().and_then(|snapshot| snapshot.place);
         let from_here = place.map(|place| (place.terminal, JoinFrom::Offset(place.offset)));
         match want {
-            Want::Replay(waiting) => {
+            Want::Replay { waiting, .. } => {
                 // A line that still works goes on when the answer is a failure.
                 if is_newest && (answer.is_ok() || !has_line) {
                     // Before the answer, because what an old line still brings is in it.
                     self.stand_at(session_id, from_here);
                 }
                 // The terminal of the page may be gone.
-                let _ = waiting.send(answer.map(|snapshot| snapshot.data));
+                let _ = waiting.send(answer.map(|snapshot| EarlierOutput {
+                    text: snapshot.data,
+                    is_cut: snapshot.is_cut,
+                }));
             }
             _ if !is_newest => {}
             Want::Next => {
@@ -516,23 +525,25 @@ impl SessionLine for HostLine {
         })
     }
 
-    fn get_scrollback(
-        &self,
-        session_id: &str,
-    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(&self, session_id: &str, is_whole: bool) -> Scrollback {
         let (waiting, answer) = oneshot::channel();
-        self.ask(session_id, Want::Replay(waiting));
+        self.ask(session_id, Want::Replay { is_whole, waiting });
         Box::pin(heard_by_page(answer, no_scrollback))
     }
 
-    fn resize_and_get_scrollback(&self, size: &Resize) -> Option<ResizeThenScrollback> {
+    fn resize_and_get_scrollback(
+        &self,
+        size: &Resize,
+        is_whole: bool,
+    ) -> Option<ResizeThenScrollback> {
         let (resized, size_answer) = oneshot::channel();
         let (waiting, answer) = oneshot::channel();
         let first = SizeFirst {
             size: size.clone(),
             resized,
         };
-        self.ask_after(&size.session_id, Want::Replay(waiting), Some(first));
+        let want = Want::Replay { is_whole, waiting };
+        self.ask_after(&size.session_id, want, Some(first));
         Some(ResizeThenScrollback {
             // As any question to the core: what the core has seen or refused, the page does not report.
             resized: Box::pin(heard_by_page(size_answer, caught)),
@@ -546,6 +557,7 @@ mod tests {
     use std::collections::VecDeque;
     use std::task::{Context, Poll, Waker};
 
+    use futures_util::future::LocalBoxFuture;
     use kangentic_core_link::{SnapshotOrFailure, TerminalPlace};
     use kangentic_shared_types::SeenByCore;
     use kangentic_ui_kit::link::{Answer, CoreLink, FakeCore, Following, RawUpdate, TerminalEnds};
@@ -691,6 +703,7 @@ mod tests {
             self.host.fake.answer::<SnapshotOf>(move |_| {
                 Ok(TerminalSnapshot {
                     data: data.clone(),
+                    is_cut: false,
                     place: place.map(|(number, offset)| TerminalPlace {
                         terminal: terminal(number),
                         offset,
@@ -715,9 +728,12 @@ mod tests {
         }
 
         fn replay(&self, session_id: &str) -> Result<String, String> {
-            let mut answer = self.line.get_scrollback(session_id);
+            let mut answer = self.line.get_scrollback(session_id, false);
             self.run();
-            poll(&mut answer).unwrap().map_err(|error| error.message)
+            let answer = poll(&mut answer).unwrap();
+            answer
+                .map(|earlier| earlier.text)
+                .map_err(|error| error.message)
         }
 
         fn print(&self, number: u64, data: &str) {
@@ -792,7 +808,7 @@ mod tests {
         let rig = Rig::new();
         rig.show(&["a"]);
         rig.holds("", Some((7, 0)));
-        let answer = rig.line.get_scrollback("a");
+        let answer = rig.line.get_scrollback("a", false);
         rig.line.write("a", "l");
         rig.line.write("a", "s");
         assert_eq!(rig.typed(), [""; 0]);
@@ -891,7 +907,10 @@ mod tests {
         let rig = Rig::new();
         rig.show(&["a"]);
         rig.holds("new", Some((7, 10)));
-        let (mut first, mut second) = (rig.line.get_scrollback("a"), rig.line.get_scrollback("a"));
+        let (mut first, mut second) = (
+            rig.line.get_scrollback("a", false),
+            rig.line.get_scrollback("a", false),
+        );
         rig.host.work.borrow_mut().rotate_left(1);
         rig.run();
         assert_eq!(rig.log(), ["join 7 from 10"]);
@@ -940,18 +959,44 @@ mod tests {
             };
             let snapshot = TerminalSnapshot {
                 data: "before".to_owned(),
+                is_cut: true,
                 place: Some(place),
             };
             let snapshot = SnapshotOrFailure::Snapshot(snapshot);
             Ok((json!({ "colsChanged": true }), snapshot))
         });
-        let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
+        let mut both = rig
+            .line
+            .resize_and_get_scrollback(&size_of("a"), false)
+            .unwrap();
         rig.run();
         let resized = poll(&mut both.resized).unwrap().unwrap();
         assert!(resized.cols_changed);
-        assert_eq!(poll(&mut both.scrollback).unwrap().unwrap(), "before");
+        let earlier = poll(&mut both.scrollback).unwrap().unwrap();
+        assert_eq!((earlier.text.as_str(), earlier.is_cut), ("before", true));
         assert_eq!(rig.log(), ["join 7 from 40"]);
         assert_eq!(rig.host.fake.asked().len(), 1);
+    }
+
+    #[test]
+    fn all_of_the_earlier_output_is_asked_for_only_where_it_is_needed() {
+        let rig = Rig::new();
+        rig.show(&["a"]);
+        rig.holds("", Some((7, 0)));
+        let whole = |rig: &Rig| {
+            let asked = rig.host.fake.asked();
+            asked.last().unwrap().1.get("whole") == Some(&json!(true))
+        };
+        rig.replay("a").unwrap();
+        assert!(!whole(&rig), "a terminal that opens");
+        drop(rig.line.get_scrollback("a", true));
+        rig.run();
+        assert!(whole(&rig), "one that is scrolled up");
+        rig.host
+            .fake
+            .tell_terminal(terminal(7), &TerminalUpdate::Gap);
+        rig.run();
+        assert!(whole(&rig), "one that lost some output");
     }
 
     #[test]
@@ -963,7 +1008,10 @@ mod tests {
                 ..Failure::new("RefusalError", "no such session")
             })
         });
-        let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
+        let mut both = rig
+            .line
+            .resize_and_get_scrollback(&size_of("a"), false)
+            .unwrap();
         rig.run();
         let error = poll(&mut both.resized).unwrap().unwrap_err();
         assert_eq!(error.message, "no such session");
@@ -984,7 +1032,10 @@ mod tests {
             let no_snapshot = SnapshotOrFailure::Failed { failure };
             Ok((json!({ "colsChanged": true }), no_snapshot))
         });
-        let mut both = rig.line.resize_and_get_scrollback(&size_of("a")).unwrap();
+        let mut both = rig
+            .line
+            .resize_and_get_scrollback(&size_of("a"), false)
+            .unwrap();
         rig.run();
         assert!(poll(&mut both.resized).unwrap().unwrap().cols_changed);
         let error = poll(&mut both.scrollback).unwrap().unwrap_err();
@@ -1042,7 +1093,7 @@ mod tests {
     fn a_hole_while_the_terminal_loads_waits_for_that_answer() {
         let rig = Rig::with_a_line();
         rig.holds("the screen", Some((7, 900)));
-        let mut answer = rig.line.get_scrollback("a");
+        let mut answer = rig.line.get_scrollback("a", false);
         rig.host
             .fake
             .tell_terminal(terminal(7), &TerminalUpdate::Gap);
@@ -1057,7 +1108,7 @@ mod tests {
     fn a_hole_is_drawn_anew_after_answers_that_failed() {
         let rig = Rig::with_a_line();
         rig.refuses();
-        let mut answer = rig.line.get_scrollback("a");
+        let mut answer = rig.line.get_scrollback("a", false);
         rig.host
             .fake
             .tell_terminal(terminal(7), &TerminalUpdate::Gap);

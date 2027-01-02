@@ -546,6 +546,7 @@ impl TerminalPane {
 
     /// The terminal took another size.
     pub fn resized(self: &Rc<Self>) {
+        self.replay.forget_rest();
         let mounted = self.mounted.borrow().clone();
         let Some(mounted) = mounted else {
             return;

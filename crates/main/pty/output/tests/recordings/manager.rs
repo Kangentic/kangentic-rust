@@ -8,8 +8,8 @@ use std::time::Instant;
 use kangentic_pty_output::buffer::grid::{Grid, GridLine, GridModes, MouseTracking, Screen, Style};
 use kangentic_pty_output::buffer::headless_frame::GridSize;
 use kangentic_pty_output::buffer::manager::{
-    BufferManager, CarryoverGeometry, OutputListener, OutputTrace, RepaintWait, SampleSource,
-    SessionStart, SettleId,
+    BufferManager, CarryoverGeometry, OutputListener, OutputTrace, RepaintWait, RingLimits,
+    SampleSource, SessionStart, SettleId,
 };
 use kangentic_pty_output::buffer::mode_reset::TerminalCursor;
 use kangentic_pty_output::buffer::output_peek::PEEK_LINE_COUNT;
@@ -250,6 +250,13 @@ impl OutputListener for Listener {
 
 type Manager = BufferManager<CountingGrid, Listener>;
 
+/// 0.74.0 keeps a quarter of what the app keeps.
+const OF_0_74_0: RingLimits = RingLimits {
+    keep: 512 * 1024,
+    slack: 256 * 1024,
+    after_resize: usize::MAX,
+};
+
 struct Driver {
     manager: Manager,
     log: Log,
@@ -286,7 +293,7 @@ impl Driver {
         };
         let new_grid = move |_: GridSize| CountingGrid::new(grid_log.clone());
         Self {
-            manager: BufferManager::new(new_grid, 500, listener),
+            manager: BufferManager::new(new_grid, 500, listener).with_limits(OF_0_74_0),
             log,
             now: START,
             waits: Vec::new(),
@@ -706,6 +713,115 @@ fn both_screens_of_a_terminal_that_answers_get_its_new_size() {
         2,
         "{log:?}"
     );
+}
+
+/// A driver of a manager with the limits of the app, which are not those of 0.74.0.
+fn with_own_limits() -> Driver {
+    let mut driver = Driver::new();
+    driver.manager = driver.manager.with_limits(RingLimits::default());
+    driver
+}
+
+/// Lines of 64 letters that are no escape code, each with its number in front.
+fn numbered(lines: std::ops::Range<usize>) -> String {
+    lines.map(|line| format!("\n{line:063}")).collect()
+}
+
+const MEGABYTE: usize = 1024 * 1024;
+
+#[test]
+fn a_session_keeps_two_megabytes_of_what_it_wrote() {
+    let mut driver = with_own_limits();
+    driver.init("a", String::new(), 80, 24);
+    let lines = 3 * MEGABYTE / 64;
+    for start in (0..lines).step_by(1024) {
+        let output = numbered(start..start + 1024);
+        driver.manager.on_data("a", &output, driver.now);
+        let kept = driver.manager.buffer_stats("a").unwrap().scrollback;
+        assert!(kept <= 2 * MEGABYTE + MEGABYTE / 4, "{kept}");
+    }
+    let replay = driver.manager.replay_snapshot("a");
+    assert!(replay.ends_with(&numbered(lines - 1..lines)));
+    let kept = numbered(lines - 2 * MEGABYTE / 64 + 1..lines);
+    assert!(replay.contains(&kept), "{}", replay.len());
+    assert!(replay.len() < 2 * MEGABYTE + 64, "{}", replay.len());
+    assert!(!driver.manager.replay_for_window("a", true).is_cut);
+}
+
+/// The clear is where a replay begins, also when only the end of it is given.
+#[test]
+fn a_window_that_opens_gets_the_last_half_megabyte() {
+    let mut driver = with_own_limits();
+    driver.init("a", String::new(), 80, 24);
+    let half = MEGABYTE / 2 / 64;
+    let begin = "\x1b[2J\x1b[H\x1b[?2004h";
+    driver.manager.on_data("a", &numbered(0..half), driver.now);
+    driver.manager.on_data("a", begin, driver.now);
+    driver
+        .manager
+        .on_data("a", &numbered(0..half / 2), driver.now);
+    let short = driver.manager.replay_for_window("a", false);
+    assert!(!short.is_cut, "all since the clear fits");
+    assert_eq!(short, driver.manager.replay_for_window("a", true));
+
+    driver
+        .manager
+        .on_data("a", &numbered(half..2 * half), driver.now);
+    let end = driver.manager.replay_for_window("a", false);
+    assert!(end.is_cut);
+    assert!(end.text.len() <= MEGABYTE / 2 + 64, "{}", end.text.len());
+    assert!(
+        end.text.starts_with("\x1b[?2004h"),
+        "its modes are in front"
+    );
+    assert!(end.text.ends_with(&numbered(half + 1..2 * half)));
+    let whole = driver.manager.replay_for_window("a", true);
+    assert!(!whole.is_cut && whole.text.len() > end.text.len());
+}
+
+/// Until the lines of the old size are gone, a window gets the parsed screen with its few lines.
+#[test]
+fn lines_of_an_old_size_leave_as_soon_as_half_a_megabyte_follows_them() {
+    let mut driver = with_own_limits();
+    driver.init("a", String::new(), 80, 24);
+    let before = numbered(0..MEGABYTE / 64);
+    driver.manager.on_data("a", &before, driver.now);
+    driver.manager.on_resize("a", 100, 30, driver.now);
+    let from_the_screen = |driver: &mut Driver| {
+        driver.manager.replay_snapshot("a");
+        let traces = &driver.manager.listener_mut().traces;
+        let source = traces.iter().rev().find_map(|trace| match trace {
+            OutputTrace::ScrollbackSample { source, .. } => Some(*source),
+            _ => None,
+        });
+        source == Some(SampleSource::GeometryChange)
+    };
+    let after = numbered(20_000..20_000 + MEGABYTE / 2 / 64 - 1);
+    driver.manager.on_data("a", &after, driver.now);
+    assert!(from_the_screen(&mut driver));
+    let last = numbered(90_000..90_001);
+    driver.manager.on_data("a", &last, driver.now);
+    assert!(!from_the_screen(&mut driver));
+    let kept = after + &last;
+    assert_eq!(driver.manager.raw_scrollback("a", false), kept);
+
+    // From there on it grows like any other.
+    driver.manager.on_data("a", &before, driver.now);
+    let all = kept + &before;
+    assert_eq!(driver.manager.raw_scrollback("a", false), all);
+}
+
+/// A start that goes on with two megabytes shows all of them, and its screen reads only the last part.
+#[test]
+fn a_restart_keeps_all_and_its_screen_reads_the_end() {
+    let mut driver = with_own_limits();
+    let before = numbered(0..2 * MEGABYTE / 64);
+    driver.init("a", before.clone(), 80, 24);
+    assert_eq!(driver.manager.raw_scrollback("a", false), before);
+    let read = &before[before.len() - 768 * 1024..];
+    let log = driver.log.lock().unwrap();
+    let screens: Vec<_> = log.iter().filter(|entry| entry[0] == "screen").collect();
+    assert_eq!(screens, [&json!(["screen", short(read)])]);
 }
 
 /// A screen that asks after a session that is gone, or never was, gets no output and nothing is sent for it.

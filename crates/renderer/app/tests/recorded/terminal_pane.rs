@@ -5,8 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use futures_util::FutureExt;
-use futures_util::future::LocalBoxFuture;
-use kangentic_error_reporting::handled_error_copy::CaughtError;
+use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, TerminalCursorStyle};
 use kangentic_ui_app::hooks::use_terminal::incoming_write_queue::OutputTerminal;
@@ -18,7 +17,9 @@ use kangentic_ui_app::hooks::use_terminal::{
     OpenTerminal, PageMenu, PaneLinks, ReloadOptions, TERMINAL_FRAME_HOLD_ATTRIBUTE,
     TerminalOptions, TerminalPane,
 };
-use kangentic_ui_app::terminal_page::{SavedPlaces, SessionLine, TerminalPage, TerminalPageParts};
+use kangentic_ui_app::terminal_page::{
+    EarlierOutput, SavedPlaces, Scrollback, SessionLine, TerminalPage, TerminalPageParts,
+};
 use kangentic_ui_hooks::input::use_keybinding::{Keybinding, Shortcuts};
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::Registration;
@@ -516,7 +517,8 @@ impl PageTerminal for FakeTerminal {
 }
 
 /// What the terminals of the window share, with the window for the rest of the app.
-struct FakePage(Rc<FakeWindow>);
+/// With a text it keeps that twice for the session, and gives only the end of it until it is asked for the whole.
+struct FakePage(Rc<FakeWindow>, Option<String>);
 
 impl SessionLine for FakePage {
     fn write(&self, session_id: &str, data: &str) {
@@ -535,15 +537,23 @@ impl SessionLine for FakePage {
         let hear = move |push: &Value| hear(push[0].as_str().unwrap(), push[1].as_str().unwrap());
         self.0.follow("sessions.onData", Rc::new(hear))
     }
-    fn get_scrollback(
-        &self,
-        session_id: &str,
-    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(&self, session_id: &str, is_whole: bool) -> Scrollback {
+        if let Some(kept) = &self.1 {
+            self.0.note(json!(["asks", { "whole": is_whole }]));
+            return Box::pin(ready(Ok(EarlierOutput {
+                text: if is_whole {
+                    kept.repeat(2)
+                } else {
+                    kept.clone()
+                },
+                is_cut: !is_whole,
+            })));
+        }
         let answer = self
             .0
             .call::<Option<String>>("sessions.getScrollback", &[json!(session_id)]);
         // The line has an empty text where the original has nothing.
-        Box::pin(answer.map(|answer| answer.map(Option::unwrap_or_default)))
+        Box::pin(answer.map(|answer| answer.map(|text| text.unwrap_or_default().into())))
     }
 }
 
@@ -587,8 +597,8 @@ impl TerminalLinkBrowser for FakePage {
     }
 }
 
-fn terminal_page(window: &Rc<FakeWindow>) -> TerminalPage {
-    let fake = Rc::new(FakePage(Rc::clone(window)));
+fn terminal_page(window: &Rc<FakeWindow>, kept: Option<&str>) -> TerminalPage {
+    let fake = Rc::new(FakePage(Rc::clone(window), kept.map(str::to_owned)));
     let (timers, frames) = (
         Rc::clone(window) as Rc<dyn Timers>,
         Rc::clone(window) as Rc<dyn Frames>,
@@ -673,7 +683,7 @@ fn options(window: &Rc<FakeWindow>, props: &Value) -> TerminalOptions {
             }) as Rc<dyn Fn(_, Option<&web_sys::HtmlElement>) -> bool>
         }),
         link_browser: (props["browser"] == true)
-            .then(|| Rc::new(FakePage(Rc::clone(window))) as Rc<dyn TerminalLinkBrowser>),
+            .then(|| Rc::new(FakePage(Rc::clone(window), None)) as Rc<dyn TerminalLinkBrowser>),
     }
 }
 
@@ -702,122 +712,157 @@ fn modifiers(fields: &Value) -> kangentic_ui_utils_board::input::keybindings::Cl
 fn plays(fixture: &str) {
     check(fixture, |case| {
         let (first, steps): (Value, Vec<Vec<Value>>) = (case.argument(0), case.argument(1));
-        let app = FakeApp::new();
-        let window = &app.window;
-        let frame = app.frame();
-        frame.configs.set(|state| {
-            let mut config = (*state.global_config).clone();
-            let keys = ("terminal.reset".to_owned(), "Mod+Shift+K".to_owned());
-            config.hotkey_overrides.extend([keys]);
-            state.global_config = Shared::new(config);
-        });
-        let shortcuts = Shortcuts {
-            config: frame.configs.clone(),
-            rebind: Rc::default(),
-            page: Rc::clone(window) as _,
-            is_mac: false,
-        };
-        let page = terminal_page(window);
-        let around = Rc::<Around>::default();
-        let trace = Rc::new(TerminalTrace::new(
-            false,
-            Rc::clone(window) as Rc<dyn Clock>,
-        ));
-        let layouts = TerminalLayouts::<FakePane>::new(
-            Rc::clone(window) as _,
-            Rc::clone(window) as _,
-            trace,
-            Box::new(|| false),
-        );
-        // The pane, and the key that resets it.
-        let mounted = RefCell::new(None::<(Rc<TerminalPane>, Option<Keybinding>)>);
-        let terminal = RefCell::new(None::<Rc<FakeTerminal>>);
-        let listeners = RefCell::new(Vec::<Registration>::new());
-        let given = || mounted.borrow().as_ref().unwrap().0.clone();
-        let shown = || terminal.borrow().clone().unwrap();
-        let draw = |props: &Value| {
+        let lines = played(&first, &steps, None);
+        lines
+            .into_iter()
+            .map(|step| step.into_iter().map(with_lines_of_0_74_0).collect())
+            .collect::<Vec<Vec<_>>>()
+    });
+}
+
+/// How many lines a terminal keeps, here and in 0.74.0. The terminal host keeps four times the output, so this is the one
+/// wanted difference.
+const LINES_KEPT: usize = 20_000;
+const LINES_KEPT_BY_0_74_0: usize = 5_000;
+
+fn with_lines_of_0_74_0(mut line: Value) -> Value {
+    let lines = match line[0].as_str().unwrap_or_default() {
+        "scrollback" => Some(&mut line[1]),
+        "new" | "look" => line[1].get_mut("scrollback"),
+        _ => None,
+    };
+    if let Some(lines) = lines.filter(|lines| **lines == LINES_KEPT) {
+        *lines = LINES_KEPT_BY_0_74_0.into();
+    }
+    line
+}
+
+#[test]
+fn a_terminal_keeps_as_many_lines_as_the_kept_output_has() {
+    let steps = [vec![json!("mount")], vec![json!("init")]];
+    let lines = played(&json!({}), &steps, None).concat();
+    let new = lines.iter().find(|line| line[0] == "new").unwrap();
+    assert_eq!(new[1]["scrollback"], LINES_KEPT);
+}
+
+/// What each step writes down. `kept` is for [`FakePage`].
+fn played(first: &Value, steps: &[Vec<Value>], kept: Option<&str>) -> Vec<Vec<Value>> {
+    let app = FakeApp::new();
+    let window = &app.window;
+    let frame = app.frame();
+    frame.configs.set(|state| {
+        let mut config = (*state.global_config).clone();
+        let keys = ("terminal.reset".to_owned(), "Mod+Shift+K".to_owned());
+        config.hotkey_overrides.extend([keys]);
+        state.global_config = Shared::new(config);
+    });
+    let shortcuts = Shortcuts {
+        config: frame.configs.clone(),
+        rebind: Rc::default(),
+        page: Rc::clone(window) as _,
+        is_mac: false,
+    };
+    let page = terminal_page(window, kept);
+    let around = Rc::<Around>::default();
+    let trace = Rc::new(TerminalTrace::new(
+        false,
+        Rc::clone(window) as Rc<dyn Clock>,
+    ));
+    let layouts = TerminalLayouts::<FakePane>::new(
+        Rc::clone(window) as _,
+        Rc::clone(window) as _,
+        trace,
+        Box::new(|| false),
+    );
+    // The pane, and the key that resets it.
+    let mounted = RefCell::new(None::<(Rc<TerminalPane>, Option<Keybinding>)>);
+    let terminal = RefCell::new(None::<Rc<FakeTerminal>>);
+    let listeners = RefCell::new(Vec::<Registration>::new());
+    let given = || mounted.borrow().as_ref().unwrap().0.clone();
+    let shown = || terminal.borrow().clone().unwrap();
+    let draw = |props: &Value| {
+        let pane = given();
+        pane.update(options(window, props));
+        let (handler, options) = pane.reset_shortcut();
+        if let Some((_, Some(key))) = &*mounted.borrow() {
+            key.update(handler, options);
+        }
+    };
+    let lines = play(window, steps, |step, values| match step {
+        "mount" => {
+            let pane = TerminalPane::new(frame.clone(), page.clone());
+            let key = Keybinding::new(shortcuts.clone(), "terminal.reset");
+            mounted.replace(Some((pane, Some(key))));
+            draw(first);
+        }
+        "init" => given().init(|open| {
+            let new = FakeTerminal::open(window, &around, &layouts, open);
+            terminal.replace(Some(Rc::clone(&new)));
+            Some(new)
+        }),
+        "props" => {
+            let mut props = first.clone();
+            let new = values[0].as_object().unwrap().clone();
+            props.as_object_mut().unwrap().extend(new);
+            draw(&props);
+        }
+        "unmount" => {
+            let key = mounted.borrow_mut().as_mut().unwrap().1.take();
+            given().unmount();
+            drop(key);
+        }
+        "fit" => given().fit(),
+        "flush" => given().flush_resize(),
+        "reload" => {
+            let is = |name: &str| values.first().is_some_and(|options| options[name] == true);
+            let mut options = ReloadOptions::default();
+            options.skip_resize = is("skipResize");
+            options.skip_focus = is("skipFocus");
+            given().reload_scrollback(options);
+        }
+        "focuses" => given().focus(),
+        "pastes" => {
+            let took = given().paste(text(&values[0]));
+            window.note(json!(["took", took]));
+        }
+        "suppress" => given().set_suppressed(values[0] == true),
+        "state" => {
             let pane = given();
-            pane.update(options(window, props));
-            let (handler, options) = pane.reset_shortcut();
-            if let Some((_, Some(key))) = &*mounted.borrow() {
-                key.update(handler, options);
-            }
-        };
-        let lines = play(window, &steps, |step, values| match step {
-            "mount" => {
-                let pane = TerminalPane::new(frame.clone(), page.clone());
-                let key = Keybinding::new(shortcuts.clone(), "terminal.reset");
-                mounted.replace(Some((pane, Some(key))));
-                draw(&first);
-            }
-            "init" => given().init(|open| {
-                let new = FakeTerminal::open(window, &around, &layouts, open);
-                terminal.replace(Some(Rc::clone(&new)));
-                Some(new)
-            }),
-            "props" => {
-                let mut props = first.clone();
-                let new = values[0].as_object().unwrap().clone();
-                props.as_object_mut().unwrap().extend(new);
-                draw(&props);
-            }
-            "unmount" => {
-                let key = mounted.borrow_mut().as_mut().unwrap().1.take();
-                given().unmount();
-                drop(key);
-            }
-            "fit" => given().fit(),
-            "flush" => given().flush_resize(),
-            "reload" => {
-                let is = |name: &str| values.first().is_some_and(|options| options[name] == true);
-                let mut options = ReloadOptions::default();
-                options.skip_resize = is("skipResize");
-                options.skip_focus = is("skipFocus");
-                given().reload_scrollback(options);
-            }
-            "focuses" => given().focus(),
-            "pastes" => {
-                let took = given().paste(text(&values[0]));
-                window.note(json!(["took", took]));
-            }
-            "suppress" => given().set_suppressed(values[0] == true),
-            "state" => {
-                let pane = given();
-                let size = pane
-                    .dimensions()
-                    .map(|size| json!({ "cols": size.cols, "rows": size.rows }));
-                window.note(json!([
-                    "state",
-                    pane.is_scrollback_pending(),
-                    size,
-                    pane.read_reach()
-                ]));
-            }
-            "capture" => {
-                let capture = page.captures.capture(Some("s1")).map(
+            let size = pane
+                .dimensions()
+                .map(|size| json!({ "cols": size.cols, "rows": size.rows }));
+            window.note(json!([
+                "state",
+                pane.is_scrollback_pending(),
+                size,
+                pane.read_reach()
+            ]));
+        }
+        "capture" => {
+            let capture = page.captures.capture(Some("s1")).map(
                     |capture| json!({ "visibleLines": capture.visible_lines, "atBottom": capture.at_bottom }),
                 );
-                window.note(json!(["capture", capture]));
-            }
-            "find" => {
-                let direction = match text(&values[1]) {
-                    "older" => FindDirection::Older,
-                    _ => FindDirection::Newer,
-                };
-                given().find(text(&values[0]), direction);
-            }
-            "clears" => given().clear(),
-            "opens" => {
-                let (opened, notes) = (given().open_history(), Rc::clone(window));
-                let noted = opened.map(move |is| notes.note(json!(["opened", is])));
-                kangentic_ui_utils_board::page::Spawn::spawn(&**window, Box::pin(noted));
-            }
-            "closes" => given().close_history(),
-            "returns" => given().focus_terminal(),
-            "listens" => {
-                let (results, changes) = (Rc::clone(window), Rc::clone(window));
-                let pane = given();
-                listeners.replace(vec![
+            window.note(json!(["capture", capture]));
+        }
+        "find" => {
+            let direction = match text(&values[1]) {
+                "older" => FindDirection::Older,
+                _ => FindDirection::Newer,
+            };
+            given().find(text(&values[0]), direction);
+        }
+        "clears" => given().clear(),
+        "opens" => {
+            let (opened, notes) = (given().open_history(), Rc::clone(window));
+            let noted = opened.map(move |is| notes.note(json!(["opened", is])));
+            kangentic_ui_utils_board::page::Spawn::spawn(&**window, Box::pin(noted));
+        }
+        "closes" => given().close_history(),
+        "returns" => given().focus_terminal(),
+        "listens" => {
+            let (results, changes) = (Rc::clone(window), Rc::clone(window));
+            let pane = given();
+            listeners.replace(vec![
                     pane.on_results(Box::new(move |found| {
                         let found =
                             json!({ "resultIndex": found.result_index, "resultCount": found.result_count });
@@ -825,103 +870,243 @@ fn plays(fixture: &str) {
                     })),
                     pane.on_buffer_change(Box::new(move || changes.note(json!(["changed"])))),
                 ]);
-            }
-            "leaves" => drop(listeners.take()),
-            "results" => given().found(FindResults {
-                result_index: read(&values[0]),
-                result_count: read(&values[1]),
-            }),
-            "data" => window.push("sessions.onData", &json!(values)),
-            "resized" => app.push("sessions.onPtyResized", values),
-            "parked" => page.parked.sync(values.iter().map(read).collect()),
-            "watched" => page.focused.sync(&values.iter().map(read).collect()),
-            "landing" => layouts.run_layout_change(Some(&FakePane::new(true)), || ()),
-            "page" => {
-                let menu = PageMenu::ALL
-                    .into_iter()
-                    .find(|menu| menu.event() == text(&values[0]))
-                    .unwrap();
-                let place = values.get(1).map(|x| (number(x), number(&values[2])));
-                given().menu_used(menu, place);
-            }
-            "box" => {
-                around.width.set(number(&values[0]));
-                around.height.set(number(&values[1]));
-            }
-            "around" => around.lay(&values[0]),
-            "outOfSight" => app.is_out_of_sight.set(values[0] == true),
-            "visible" => around.is_page_visible.set(values[0] == "visible"),
-            "active" => drop(around.active.replace(read(&values[0]))),
-            "scroll" => {
-                let terminal = shown();
-                terminal.place.set(BufferPlace {
-                    is_alternate: terminal.place.get().is_alternate,
-                    base_y: line_number(Some(&values[0])),
-                    viewport_y: line_number(Some(&values[1])),
-                    cursor_y: line_number(values.get(2)),
-                });
-                terminal.tell_scroll();
-            }
-            "type" => given().typed(text(&values[0])),
-            "selection" => drop(shown().selection.replace(text(&values[0]).to_owned())),
-            "key" => {
-                let answer = given().key_pressed(
-                    &kangentic_ui_utils_text::terminal::terminal_clipboard::TerminalKeyEvent {
-                        key: text(&values[0]["key"]).to_owned(),
-                        is_down: true,
-                        modifiers: modifiers(&values[0]),
-                    },
-                );
-                if answer.stop_propagation {
-                    window.note(json!(["stopped"]));
-                }
-                window.note(json!(["takes", answer.to_terminal]));
-            }
-            "windowKey" => app.key(&values[0]),
-            "hover" => {
-                let program = shown().links.program.clone();
-                match values[0].as_str() {
-                    Some(url) => program.hover(
-                        0.0,
-                        url,
-                        CellRange {
-                            start: CellPoint { x: 1, y: 1 },
-                            end: CellPoint { x: 4, y: 1 },
-                        },
-                    ),
-                    None => program.leave(),
-                }
-            }
-            "press" => {
-                let terminal = shown();
-                terminal.links.gesture.pressed(&LinkPress {
-                    button: 0,
+        }
+        "leaves" => drop(listeners.take()),
+        "results" => given().found(FindResults {
+            result_index: read(&values[0]),
+            result_count: read(&values[1]),
+        }),
+        "data" => window.push("sessions.onData", &json!(values)),
+        "resized" => app.push("sessions.onPtyResized", values),
+        "parked" => page.parked.sync(values.iter().map(read).collect()),
+        "watched" => page.focused.sync(&values.iter().map(read).collect()),
+        "landing" => layouts.run_layout_change(Some(&FakePane::new(true)), || ()),
+        "page" => {
+            let menu = PageMenu::ALL
+                .into_iter()
+                .find(|menu| menu.event() == text(&values[0]))
+                .unwrap();
+            let place = values.get(1).map(|x| (number(x), number(&values[2])));
+            given().menu_used(menu, place);
+        }
+        "box" => {
+            around.width.set(number(&values[0]));
+            around.height.set(number(&values[1]));
+        }
+        "around" => around.lay(&values[0]),
+        "outOfSight" => app.is_out_of_sight.set(values[0] == true),
+        "visible" => around.is_page_visible.set(values[0] == "visible"),
+        "active" => drop(around.active.replace(read(&values[0]))),
+        "scroll" => {
+            let terminal = shown();
+            terminal.place.set(BufferPlace {
+                is_alternate: terminal.place.get().is_alternate,
+                base_y: line_number(Some(&values[0])),
+                viewport_y: line_number(Some(&values[1])),
+                cursor_y: line_number(values.get(2)),
+            });
+            terminal.tell_scroll();
+        }
+        "type" => given().typed(text(&values[0])),
+        "selection" => drop(shown().selection.replace(text(&values[0]).to_owned())),
+        "key" => {
+            let answer = given().key_pressed(
+                &kangentic_ui_utils_text::terminal::terminal_clipboard::TerminalKeyEvent {
+                    key: text(&values[0]["key"]).to_owned(),
+                    is_down: true,
                     modifiers: modifiers(&values[0]),
-                    client_x: 0.0,
-                    client_y: 0.0,
-                    held_keyboard: PageTerminal::has_focus(&*terminal),
-                });
+                },
+            );
+            if answer.stop_propagation {
+                window.note(json!(["stopped"]));
             }
-            "move" => shown()
-                .links
-                .gesture
-                .pointer_moved(number(&values[0]), number(&values[1])),
-            "release" => {
-                let links = shown().links.clone();
-                links.gesture.released();
-                let fields = values.get(1).cloned().unwrap_or_default();
-                links
-                    .program
-                    .activate(&modifiers(&fields), text(&values[0]));
+            window.note(json!(["takes", answer.to_terminal]));
+        }
+        "windowKey" => app.key(&values[0]),
+        "hover" => {
+            let program = shown().links.program.clone();
+            match values[0].as_str() {
+                Some(url) => program.hover(
+                    0.0,
+                    url,
+                    CellRange {
+                        start: CellPoint { x: 1, y: 1 },
+                        end: CellPoint { x: 4, y: 1 },
+                    },
+                ),
+                None => program.leave(),
             }
-            "loses" => {
-                let losses = shown().losses.borrow().clone();
-                losses.iter().for_each(|lost| lost());
-            }
-            other => unreachable!("no step {other}"),
-        });
-        with_unhandled(lines)
+        }
+        "press" => {
+            let terminal = shown();
+            terminal.links.gesture.pressed(&LinkPress {
+                button: 0,
+                modifiers: modifiers(&values[0]),
+                client_x: 0.0,
+                client_y: 0.0,
+                held_keyboard: PageTerminal::has_focus(&*terminal),
+            });
+        }
+        "move" => shown()
+            .links
+            .gesture
+            .pointer_moved(number(&values[0]), number(&values[1])),
+        "release" => {
+            let links = shown().links.clone();
+            links.gesture.released();
+            let fields = values.get(1).cloned().unwrap_or_default();
+            links
+                .program
+                .activate(&modifiers(&fields), text(&values[0]));
+        }
+        "loses" => {
+            let losses = shown().losses.borrow().clone();
+            losses.iter().for_each(|lost| lost());
+        }
+        other => unreachable!("no step {other}"),
     });
+    with_unhandled(lines)
+}
+
+/// A session whose output is longer than what a terminal opens with.
+fn with_a_long_output(steps: &[Value]) -> Vec<Value> {
+    let open = json!([["mount"], ["init"], ["answer", "sessions.resize", { "colsChanged": false }], ["wait", 100]]);
+    let steps: Vec<Vec<Value>> = open
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(steps)
+        .map(read)
+        .collect();
+    let told = [
+        "asks", "write", "reset", "line", "bottom", "finds", "changed",
+    ];
+    let lines = played(&json!({}), &steps, Some("end;"));
+    let lines = lines
+        .into_iter()
+        .flatten()
+        .filter(|line| told.contains(&text(&line[0])));
+    // The colors of a search are not the subject here.
+    lines
+        .map(|mut line| {
+            line.as_array_mut().unwrap().truncate(3);
+            line
+        })
+        .collect()
+}
+
+/// What a pane writes that takes all of the output in behind its picture.
+const ALL_OF_IT: &str = "\x1bc\x1b[?2026hend;end;\x1b[?2026l";
+
+fn opened() -> Vec<Value> {
+    vec![
+        json!(["asks", { "whole": false }]),
+        json!(["write", "end;"]),
+        json!(["bottom"]),
+    ]
+}
+
+#[test]
+fn a_long_output_comes_whole_once_the_user_scrolls_up_to_it() {
+    let up = with_a_long_output(&[
+        json!(["scroll", 4000, 2000]),
+        json!(["scroll", 4000, 150]),
+        json!(["wait", 100]),
+        // There is no more, so nothing is asked again.
+        json!(["scroll", 9000, 10]),
+        json!(["wait", 100]),
+    ]);
+    let whole = [
+        json!(["asks", { "whole": true }]),
+        json!(["write", ALL_OF_IT]),
+        json!(["line", 150]),
+    ];
+    assert_eq!(up, [opened(), whole.to_vec()].concat());
+}
+
+#[test]
+fn what_is_marked_stays_marked_while_the_user_scrolls_up() {
+    let marked = with_a_long_output(&[
+        json!(["selection", "a word"]),
+        json!(["scroll", 4000, 100]),
+        json!(["wait", 100]),
+    ]);
+    assert_eq!(marked, opened());
+}
+
+#[test]
+fn a_terminal_with_another_size_keeps_the_lines_it_has() {
+    let resized = with_a_long_output(&[
+        json!(["scroll", 4000, 4000]),
+        json!(["box", 600, 400]),
+        json!(["fit"]),
+        json!(["scroll", 4000, 100]),
+        json!(["wait", 10]),
+    ]);
+    assert!(
+        !resized.contains(&json!(["asks", { "whole": true }])),
+        "{resized:?}"
+    );
+}
+
+#[test]
+fn a_search_looks_through_all_of_a_long_output() {
+    let found = with_a_long_output(&[
+        json!(["scroll", 4000, 4000]),
+        json!(["listens"]),
+        json!(["find", "word", "older"]),
+        json!(["wait", 100]),
+        json!(["find", "word", "older"]),
+    ]);
+    let finds = json!(["finds", "older", "word"]);
+    let whole = [
+        json!(["asks", { "whole": true }]),
+        json!(["write", ALL_OF_IT]),
+        finds.clone(),
+        json!(["bottom"]),
+        finds.clone(),
+        json!(["changed"]),
+        finds,
+    ];
+    assert_eq!(found, [opened(), whole.to_vec()].concat());
+}
+
+#[test]
+fn a_place_far_up_is_found_again_in_all_of_the_output() {
+    let again = [
+        json!(["unmount"]),
+        json!(["mount"]),
+        json!(["init"]),
+        json!(["answer", "sessions.resize", { "colsChanged": false }]),
+        json!(["wait", 100]),
+    ];
+    let mut steps = vec![
+        json!(["scroll", 4000, 100]),
+        json!(["wait", 100]),
+        json!(["scroll", 9000, 30]),
+    ];
+    // The size that the graphics card brought is asked for too.
+    steps.push(json!(["answer", "sessions.resize", { "colsChanged": false }]));
+    steps.extend(again.clone());
+    let far_up = with_a_long_output(&steps);
+    let back = [
+        json!(["asks", { "whole": true }]),
+        json!(["write", "end;end;"]),
+        json!(["line", 30]),
+    ];
+    assert!(far_up.ends_with(&back), "{far_up:?}");
+
+    // A place in the end of it is counted from the end.
+    let steps = [vec![json!(["scroll", 4000, 3000])], again.to_vec()].concat();
+    let near = with_a_long_output(&steps);
+    assert_eq!(
+        near[3..],
+        [
+            json!(["asks", { "whole": false }]),
+            json!(["write", "end;"]),
+            json!(["line", 0])
+        ]
+    );
 }
 
 #[test]

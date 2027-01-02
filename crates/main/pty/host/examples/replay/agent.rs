@@ -120,7 +120,12 @@ impl Terminal for Agent {
 
     fn resize(&self, columns: u32, rows: u32) -> io::Result<()> {
         let mut screen = self.screen.lock().unwrap();
-        (screen.columns, screen.rows) = (columns as usize, u64::from(rows));
+        let size = (columns as usize, u64::from(rows));
+        // The clear of another picture would be where the next replay begins.
+        if has_history() && size == (screen.columns, screen.rows) {
+            return Ok(());
+        }
+        (screen.columns, screen.rows) = size;
         self.print(Print::Text(screen.whole()));
         Ok(())
     }
@@ -137,6 +142,11 @@ impl Terminal for Agent {
     }
 
     fn release(&self) {}
+}
+
+/// Whether the agents print on the normal screen, as `--only history` of `played-output.mjs` asks for.
+fn has_history() -> bool {
+    std::env::var_os("PLAYED_HISTORY").is_some()
 }
 
 /// What waits is printed in its order. The screen is told when a flood is over.
@@ -167,7 +177,12 @@ async fn print_all(
                     continue;
                 }
                 screen.color = 1 - screen.color;
-                screen.whole()
+                // A replay begins at the first clear, so with one here it would have none of the flood.
+                if has_history() {
+                    format!("{}{}", screen.block(), screen.lines())
+                } else {
+                    screen.whole()
+                }
             }
         };
         if output.send(text.into_bytes()).await.is_err() {
@@ -189,8 +204,9 @@ pub fn start(columns: u32, rows: u32) -> StartedTerminal {
     let (print, waiting) = mpsc::unbounded_channel();
     let (exited, exit) = oneshot::channel();
     let (_, input_failed) = oneshot::channel();
+    let takes_the_screen = if has_history() { "" } else { "\x1b[?1049h" };
     let _ = print.send(Print::Text(format!(
-        "\x1b[?1049h\x1b[?25l{}",
+        "{takes_the_screen}\x1b[?25l{}",
         screen.lock().unwrap().whole()
     )));
     tokio::spawn(print_all(waiting, output, Arc::clone(&screen)));

@@ -146,7 +146,7 @@ accounts](../../integrations/accounts.md).
        host program deletes even a live entry on `remove_session`, which would disarm its
        one-terminal-per-task guard.
      - Start the status file watcher (100 ms debounce) and the events file watcher (50 ms debounce)
-     - The host collects the output (a flush every 16 ms, 512 KB of scrollback)
+     - The host collects the output (a flush every 16 ms, 2 MB of scrollback)
      - Type the CLI command into the terminal when the shell reads (it turns bracketed paste on), 100 ms after its start at the latest. On Windows and on hosts it is always 100 ms.
      - The typed line is the command (a command past the typed-line budget, 900 bytes or 7,000 under cmd on Windows, goes in a launcher file the typed line runs; PowerShell and Git Bash on Windows type the whole command, except a `.cmd` shim head past 7,000 bytes, which they type as the target the shim starts; see [A command too long to type](../../platforms/shells-and-paths.md#a-command-too-long-to-type)), prefixed with the shell's own clear via `build_spawn_clear_prelude` (every typed command launches an agent, a transient session's included: a Command Terminal or a workflow's agent)
 

@@ -135,6 +135,7 @@ pub(super) async fn type_in_terminal(core: &AgentRun, session_id: &str, typed: &
     let asked = SnapshotOf {
         session_id: session_id.to_owned(),
         settle: false,
+        whole: false,
     };
     let place = window.request(&asked).await.unwrap().place.unwrap();
     let joined = window

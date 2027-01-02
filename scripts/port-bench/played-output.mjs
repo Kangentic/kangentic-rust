@@ -9,7 +9,8 @@
 //   --template <dir>   the seeded home, as in played.mjs
 //   --rounds <n>       starts of each program, in turns (default 3)
 //   --agents <n>       busy agents in all, with the ones that are looked at, so 2 at least (default 8)
-//   --only <list>      output, open, change, key
+//   --only <list>      output, open, change, key. And history, alone: how long a task takes to open when its terminal has
+//                      as much history as the terminal host keeps. Its agents print on the normal screen
 //   --profile          also says in which functions the page spends its time during a flood, and with --follow in each opening
 //   --trace            the same for the browser's own work
 //   --follow           also says what the port's page asks and hears in each opening of a task, from the press to the picture
@@ -188,6 +189,23 @@ function measure(opened, only) {
         await closeTask();
       }
     }
+    if (only.includes('history')) {
+      // The window gives the terminal its size, and what it prints from then on is its history.
+      await openTask(taskIds[1], null);
+      await page.evaluate(lookWithin, TASK_WINDOW);
+      await page.click(await place(TASK_WINDOW, 'the terminal of the task'));
+      await page.evaluate(watchForBlock);
+      await page.waitFor(readWatch, null, { what: 'the block of the agent' });
+      await page.evaluate(watchForSwap);
+      await page.press(FLOOD);
+      await waitForSwap(60_000);
+      await closeTask();
+      for (let index = 0; index < TIMES; index += 1) {
+        await openTask(taskIds[1], 'open a task with a full history');
+        await sleep(700);
+        await closeTask();
+      }
+    }
     if (only.includes('change')) {
       // The two terminals have to show different colors, so that the picture of one is told from the other's. The color is
       // read, because several keys that came in one piece have swapped it only once.
@@ -250,6 +268,8 @@ function tableOf(labels, runs) {
 }
 
 async function main() {
+  // The played terminal host gets it from here.
+  if (options.only === 'history') process.env.PLAYED_HISTORY = '1';
   if (!options.host && options.program.some((name) => name.startsWith('port:'))) throw new Error('--host names the played terminal host');
   if (!(Number(options.agents) >= 2)) throw new Error('--agents takes 2 or more, because two terminals are looked at');
   const { programs, labels, seeded, out, logFile, freshHome, clear } = await preparePlayed(options, { playsElectron: true });
