@@ -375,11 +375,16 @@ impl<G: Grid + 'static> Core<G> {
         (answer, Some(followed))
     }
 
-    /// `spawnRaw(params)`
+    /// `spawnRaw(params)`. None is opened once the end has begun, because its kill has gone to all there were. Stopping a
+    /// question to an agent's program can be what asks for one: the search for models then opens that program itself.
     pub(super) fn spawn_raw(
         &self,
         params: &RawSpawnParams,
     ) -> (RawSpawnAnswer, Option<Followed<G>>) {
+        if self.is_shutting_down.get() {
+            let error = RemoteError::new("The pty host is ending").into();
+            return (Outcome(Err(RawSpawnRefusal { error })), None);
+        }
         let spawned_at_ms = self.deps.clock.now_ms();
         let started = self.start_terminal(
             "pty:spawnRaw",

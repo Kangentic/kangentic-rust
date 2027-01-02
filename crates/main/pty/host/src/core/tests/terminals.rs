@@ -367,6 +367,22 @@ async fn input_a_terminal_took_and_lost_is_reported_once_while_it_runs() {
     .await;
 }
 
+/// The quit stops a question to an agent's program, and the search for models then asks for a terminal with that program.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_ends_kills_its_raw_terminals_and_opens_no_other() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn_raw(json!({ "ptyId": 1 })).await;
+        rig.command(json!({ "type": "shutdown" })).await;
+        assert_eq!(terminal.count("kill"), 1);
+        let late = raw_spawn_params(json!({ "ptyId": 2 }));
+        let answer = rig.answer("spawnRaw", late).await;
+        assert_eq!(answer["ok"], false, "{answer}");
+        assert_eq!(rig.terminals.started.borrow().len(), 1);
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_kill_that_fails_is_reported_unless_the_program_is_gone() {
     on_local_set(async {
