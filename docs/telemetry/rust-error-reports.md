@@ -174,7 +174,7 @@ A run sends 100 reports. After them comes one that says how many more there were
 
 Nothing is sent, and no hook, folder or dump is made, unless the build was given an address. `KANGENTIC_TELEMETRY=0` and
 `KANGENTIC_ERROR_REPORTING=0` turn all of it off, and what already waited is deleted. A build that is no release reports only with
-`KANGENTIC_ERROR_REPORTING=1`. A release is what the release workflow built with the released names (`is_release` in `crates/main/crash-reports/src/release.rs`).
+`KANGENTIC_ERROR_REPORTING=1` or `KANGENTIC_TELEMETRY=1`. A release is what the release workflow built with the released names (`is_release` in `crates/main/crash-reports/src/release.rs`).
 In 0.74.0 every packaged copy was one, also one that somebody built for themselves. The same answer puts `production` or `development` on a report.
 
 Whoever builds a release gives the address in `KANGENTIC_ERROR_REPORT_ADDRESS`. `package` adds the commit by itself. An empty address is none. With a

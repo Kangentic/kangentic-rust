@@ -51,6 +51,7 @@ export const fixedFlyouts: Options[] = [{ mode: 'flyout', viewportPadding: 20, s
 const options: Options[] = [
   dropdown, { ...dropdown, strategy: 'fixed' }, { ...dropdown, preferRight: true, preferVertical: 'above' }, { ...dropdown, preferRight: false, matchTriggerWidth: true, strategy: 'fixed' },
   { ...dropdown, preferRight: true, preferVertical: 'above', strategy: 'fixed', viewportPadding: 0 }, { mode: 'flyout' },
+  { mode: 'flyout', viewportPadding: 20, matchTriggerWidth: true },
 ];
 
 export default { 'popover-position': { call: placed, inputs: options.flatMap((option) => places.map((place): [Options, Place] => [option, place])) } };

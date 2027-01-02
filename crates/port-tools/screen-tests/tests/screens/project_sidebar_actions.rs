@@ -2,13 +2,14 @@
 //! is gone. Which project opens after the open one went away, and that each delete is answered once, belong to it.
 use serde_json::{Value, json};
 
-use crate::app::{create_project, launch_page};
+use crate::app::{create_project, launch_page, settle_frames};
 use crate::board::toast_count_right_now;
 use crate::counted::present;
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role, pattern};
 use crate::page::Page;
 use crate::runner::File;
+use crate::screens::project_groups::press_while_composing;
 
 pub const FILE: File = File::free(&[
     (
@@ -26,6 +27,22 @@ pub const FILE: File = File::free(&[
     (
         "Project Sidebar Actions > inline rename cancels on Escape",
         rename_cancels,
+    ),
+    (
+        "Project Sidebar Actions > the rename field keeps the keys of an input method and a drag inside it",
+        rename_keeps_its_keys,
+    ),
+    (
+        "Project Sidebar Actions > Edit columns opens the column manager of that project, which opens first",
+        edit_columns,
+    ),
+    (
+        "Project Sidebar Actions > Move down and Move up take a project one row along, and stop at the ends",
+        one_row_along,
+    ),
+    (
+        "Project Sidebar Actions > Enter and Space open the project of a row, and on its button only the menu",
+        keys_on_a_row,
     ),
     (
         "Project Sidebar Actions > context menu Delete opens confirmation dialog",
@@ -201,6 +218,83 @@ fn rename_cancels() {
     expect(&field).to_be_hidden();
     let kept = sidebar(&page).locator(r#"[data-testid^="project-name-"]:text("TestProject")"#);
     expect(&kept).to_be_visible();
+}
+
+fn rename_keeps_its_keys() {
+    let page = open();
+    let field = rename_field(&page);
+    field.fill("HalfWritten");
+    for key in ["Enter", "Escape"] {
+        press_while_composing(&field, key);
+        settle_frames(&page, 2);
+        expect(&field).to_have_value("HalfWritten");
+    }
+
+    // The mouse marks text here. The row does not come along.
+    let (x, y) = field.bounding_box().middle();
+    page.mouse_move(x, y);
+    page.mouse_down();
+    page.mouse_move_in(x, y + 30.0, 4);
+    settle_frames(&page, 2);
+    expect(&page.get_by_test_id("sidebar-drag-ghost")).to_have_count(0);
+    expect(&field).to_be_visible();
+    page.mouse_up();
+
+    field.press("Enter");
+    expect(&name(&page, "HalfWritten")).to_be_visible();
+}
+
+fn edit_columns() {
+    let page = open();
+    create_project(&page, "OpenProject");
+    expect(&row(&page, "OpenProject")).to_have_attribute("data-active", "true");
+    let manager = page.get_by_test_id("board-manager-dialog");
+    choose(&page, "TestProject", "Edit columns");
+    expect(&manager).to_be_visible();
+    expect(&row(&page, "TestProject")).to_have_attribute("data-active", "true");
+    page.press("Escape");
+    expect(&manager).to_have_count(0);
+
+    // For the open project it is there at once.
+    choose(&page, "TestProject", "Edit columns");
+    expect(&manager).to_be_visible();
+}
+
+fn one_row_along() {
+    let page = open();
+    create_project(&page, "SecondProject");
+    let names = page.locator(r#"[data-testid^="project-name-"]"#);
+    let order = || names.all_text_contents();
+    let before = order();
+    assert_eq!(before.len(), 2, "{before:?}");
+    let (upper, lower) = (before[0].as_str(), before[1].as_str());
+
+    choose(&page, upper, "Move down");
+    poll(order).to_be([lower, upper]);
+    open_menu(&page, upper);
+    let entry = |words: &str| menu(&page).locator(&format!(r#"button:has-text("{words}")"#));
+    expect(&entry("Move down")).to_be_disabled();
+    entry("Move up").click();
+    poll(order).to_be([upper, lower]);
+    open_menu(&page, upper);
+    expect(&entry("Move up")).to_be_disabled();
+}
+
+fn keys_on_a_row() {
+    let page = open();
+    create_project(&page, "OtherProject");
+    let (first, other) = (row(&page, "TestProject"), row(&page, "OtherProject"));
+    expect(&other).to_have_attribute("data-active", "true");
+    first.press("Enter");
+    expect(&first).to_have_attribute("data-active", "true");
+    other.press("Space");
+    expect(&other).to_have_attribute("data-active", "true");
+
+    first
+        .locator(r#"[data-testid^="project-menu-"]"#)
+        .press("Enter");
+    expect_core_actions(&page);
+    expect(&first).to_have_attribute("data-active", "false");
 }
 
 fn delete_asks_first() {

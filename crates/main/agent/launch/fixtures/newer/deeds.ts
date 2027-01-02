@@ -21,6 +21,13 @@ export const move: ApprovalDeed = {
   names: [{ kind: 'task', displayId: 12 }, { kind: 'project', name: 'kangentic' }, { kind: 'project', name: 'mobile' }],
   question: 'This moves task #12 "Login fails" from the project "kangentic" to the project "mobile".\nDo you want to move it?',
 };
+/** The whole question of `describeProjectMove`, which goes on after the two projects. With two projects of one name it has their folders. */
+const fullMove = (shop = '', mobile = '', folders: ApprovalDeed['names'] = []): ApprovalDeed => ({
+  verb: 'move', subject: 'project-move:a:s', key: `project-move:a:s${shop}`,
+  names: [{ kind: 'task', displayId: 2 }, { kind: 'project', name: 'Shop' }, { kind: 'project', name: 'Mobile' }, ...folders],
+  question: `This moves task #2 "Login "fails"" from the project "Shop"${shop} to the project "Mobile"${mobile}. It becomes a new task there. Its conversation and worktree do not go with it. Its link to https://github.com/a/b/pull/12 does not go with it. It has a live agent, 3 commits on task/login not on main and 2 uncommitted files, which would be lost.\nDo you want to move it?`,
+});
+const fullMoves = [fullMove(), fullMove('', ' at C:\\Users\\dev\\second\\mobile', [{ kind: 'folder', path: 'C:\\Users\\dev\\second\\mobile' }]), fullMove(' at /a', ' at /b', [{ kind: 'folder', path: '/a' }, { kind: 'folder', path: '/b' }])];
 const group: ApprovalDeed = { verb: 'delete', subject: 'g', key: 'g', names: [{ kind: 'group', name: 'Work' }], question: 'This deletes the group "Work".\nDo you want to delete it?' };
 /** No tool asks about a folder alone. The judge takes one all the same. */
 const folder: ApprovalDeed = { verb: 'delete', subject: 'f', key: 'f', names: [{ kind: 'folder', path: '/home/dev/old' }], question: 'This deletes the folder /home/dev/old.\nDo you want to delete it?' };
@@ -58,6 +65,8 @@ const judged: Judged[] = [
   ...moving.map((text): Judged => [[picks(text, move.question)], move]),
   ...[bug.question, ...asked].flatMap((shown) => yesTo(shown)),
   ...[move.question, ...moves].flatMap((shown) => yesTo(shown, move)),
+  ...fullMoves.flatMap((deed) => [...yesTo(deed.question, deed), ...yesTo(move.question, deed)]),
+  ...yesTo(fullMove().question, fullMoves[1]),
   ...[board('Bugfix'), project, group, odd, ...folders.map(projectAt)].flatMap((deed) => [...yesTo(deed.question, deed), ...yesTo(bug.question, deed)]),
   ...folders.flatMap((path) => around(path).flatMap((written) => yesTo(`This deletes the project "app" at ${written} now. Delete it?`, projectAt(path)))),
   [[says('yes', bug.question), says('wait', '')], bug],

@@ -23,16 +23,16 @@ export async function called(name: string, args: Record<string, unknown>, world:
 const lane = (name: string): string => `(SELECT id FROM swimlanes WHERE name = '${name}')`;
 export const task = (id: string, number: number, column = 'To Do', agent: string | null = null): string =>
   `INSERT INTO tasks (id, display_id, title, description, swimlane_id, position, agent_override, created_at, updated_at) VALUES ('${id}', ${number}, 'Task ${number}', '', ${lane(column)}, 0, ${agent ? `'${agent}'` : 'NULL'}, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`;
-const board = (...statements: string[]): World => ({ sql: { [OWN]: statements } });
+export const board = (...statements: string[]): World => ({ sql: { [OWN]: statements } });
 const REVIEWER = `UPDATE swimlanes SET agent_override = 'codex' WHERE name = 'Code Review'`;
 export const BROKEN = board('DROP TABLE tasks', 'DROP TABLE swimlanes');
 const NAMED = (...names: string[]): World => ({ projects: [{ id: OWN, name: 'orbit]"app"' }, ...names.map((name, index) => ({ id: `${OTHER.slice(0, -1)}${index + 3}`, name }))] });
-const ORBIT = NAMED('orbit-api', 'Website', 'design-kit-2');
+export const ORBIT = NAMED('orbit-api', 'Website', 'design-kit-2');
 const LONG = 'd'.repeat(1000);
 const answers = (command: string, answer: NonNullable<World['answers']>[string], world: World = {}): World => ({ ...world, answers: { [command]: answer } });
 
 export type Input = [string, Record<string, unknown>, World, Request];
-const create = (args: Record<string, unknown>, world: World = {}, request: Request = {}): Input => ['kangentic_create_task', { title: 'T', ...args }, world, request];
+export const create = (args: Record<string, unknown>, world: World = {}, request: Request = {}): Input => ['kangentic_create_task', { title: 'T', ...args }, world, request];
 const update = (args: Record<string, unknown>, world: World = {}, request: Request = {}): Input => ['kangentic_update_task', { taskId: '1', ...args }, world, request];
 const FULL = {
   description: 'D', column: 'Executing', priority: 2, labels: ['a', { name: 'b', color: '#a1b2c3' }], branchName: 'b', baseBranch: 'main', useWorktree: false, attachments: [{ filePath: '/a', filename: 'n', more: 1 }],
@@ -40,6 +40,7 @@ const FULL = {
 };
 const PINS = { agentOverride: 'codex', modelOverride: 'GPT 5.2', effortOverride: ' High ', permissionMode: 'plan' };
 
+// A text that names another project, for a column that may start an agent, is answered in other words since 0.74.0: `fixtures/newer/`.
 const CREATES: Input[] = [
   create({}), create(FULL, {}, { taskId: 'task-1', sessionId: 'session-1' }), create({ ...FULL, project: 'website' }), create({ column: ' BackLog ' }), create({}, answers('create_task', { success: false })), create({}, answers('create_task', { throws: 'boom' })),
   create({ profile: 'p' }), create({ profile: 'p', agentOverride: '' }), create({ profile: 'p', runMode: 'agent_override' }), create({ profile: 'p', runMode: 'column_settings' }), create({ profile: 'p', permissionMode: 'auto' }),
@@ -51,12 +52,12 @@ const CREATES: Input[] = [
   create({ column: '', effortOverride: 'xhigh' }, board(`UPDATE swimlanes SET agent_override = 'codex' WHERE role = 'todo'`)), create({ agentOverride: '', modelOverride: '' }),
   create({}, {}, { limit: 0 }), create({ agentOverride: 'nobody' }, {}, { limit: 0 }), create({}, {}, { limit: 1 }),
   create({ description: LONG }, {}, { raw: true }), create({ description: LONG, column: 'backlog' }, {}, { raw: true }), create({ description: LONG, labels: [] }, {}, { raw: true }), create({ description: LONG.slice(1) }, {}, { raw: true }), create({ description: LONG }, answers('create_task', { success: false, error: 'No.' }), { raw: true }),
-  create({ title: 'orbit-api: fix' }, ORBIT), create({ title: 'orbit-api: fix', column: 'to do' }, ORBIT), create({ title: 'orbit-api: fix', column: '' }, ORBIT), create({ title: 'orbit-api: fix', column: 'nope' }, ORBIT), create({ title: 'orbit-api: fix', column: 'executing' }, ORBIT),
-  create({ title: 'orbit-api: fix', column: 'Backlog' }, ORBIT), create({ title: 'orbit-api: fix', column: 'Executing' }, { ...ORBIT, ...BROKEN }), create({ title: 'orbit-api: fix', project: ' ', column: 'Merge' }, ORBIT), create({ title: 'orbit-api: fix', project: 'orbit]"app"', column: 'Merge' }, ORBIT),
-  create({ title: 'orbit-api: fix', project: 'website' }, ORBIT), create({ description: 'It says orbit-api somewhere.' }, ORBIT), create({ description: 'It says orbit-api somewhere.', column: 'Merge' }, ORBIT), create({ description: 'It says orbit-api somewhere.', column: 'backlog' }, ORBIT),
-  create({ description: 'Mentions orbit-api. Add it to design-kit-2.' }, ORBIT), create({ title: 'design-kit-2', description: 'orbit-api and in the Website board' }, ORBIT), create({ title: 'design-kit-2', description: 'orbit-api and in the Website board', column: 'Merge' }, ORBIT),
+  create({ title: 'orbit-api: fix' }, ORBIT), create({ title: 'orbit-api: fix', column: 'to do' }, ORBIT), create({ title: 'orbit-api: fix', column: '' }, ORBIT), create({ title: 'orbit-api: fix', column: 'nope' }, ORBIT),
+  create({ title: 'orbit-api: fix', column: 'Backlog' }, ORBIT), create({ title: 'orbit-api: fix', column: 'Executing' }, { ...ORBIT, ...BROKEN }), create({ title: 'orbit-api: fix', project: 'orbit]"app"', column: 'Merge' }, ORBIT),
+  create({ title: 'orbit-api: fix', project: 'website' }, ORBIT), create({ description: 'It says orbit-api somewhere.' }, ORBIT), create({ description: 'It says orbit-api somewhere.', column: 'backlog' }, ORBIT),
+  create({ description: 'Mentions orbit-api. Add it to design-kit-2.' }, ORBIT), create({ title: 'design-kit-2', description: 'orbit-api and in the Website board' }, ORBIT),
   create({ title: 'orbit-api', description: LONG }, ORBIT, { raw: true }), create({ title: 'orbit-api' }, answers('create_task', { success: false, error: 'No.' }, ORBIT)), create({ title: 'orbit-api' }, { projectsFail: 'disk I/O error' }),
-  create({ title: 'orbit-api', column: 'Mer]ge\n2' }, { ...ORBIT, ...board(`UPDATE swimlanes SET name = 'Mer]ge\n2' WHERE name = 'Merge'`) }), create({ title: `in ${'long-name-'.repeat(8)}1` }, NAMED(`${'long-name-'.repeat(8)}1`)),
+  create({ title: `in ${'long-name-'.repeat(8)}1` }, NAMED(`${'long-name-'.repeat(8)}1`)),
 ];
 
 const PINNED = board(REVIEWER, task('t1', 1, 'Code Review'), task('t2', 2, 'Code Review', 'claude'), task('t3', 3));

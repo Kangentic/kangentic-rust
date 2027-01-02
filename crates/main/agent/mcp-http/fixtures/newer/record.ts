@@ -7,7 +7,7 @@ import { browserPaneRegistry } from '../../../../../../src/main/browser/browser-
 import type { DesignRole } from '../../../../../../src/main/artifacts/design-roles';
 import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/task-tools';
 import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handler-helpers';
-import { BROKEN, called, task, type Input, type Request } from '../record/tasks';
+import { board, BROKEN, called, create, ORBIT, task, type Input, type Request } from '../record/tasks';
 import { listTools, open, OTHER, OWN, type World } from '../record/world';
 import { withoutBoards } from './without-boards';
 
@@ -57,6 +57,12 @@ const MOVES: Input[] = [
   moving({ taskId: '4' }, found({ deed: 'one' })), moving({ taskId: '4' }, found({ deed: 'one' }), { taskId: 'task-1', sessionId: '' }),
 ];
 
+/** A text that names another project, for a column that may start an agent. */
+const ROUTED: Input[] = [
+  create({ title: 'orbit-api: fix', column: 'executing' }, ORBIT), create({ title: 'orbit-api: fix', project: ' ', column: 'Merge' }, ORBIT), create({ description: 'It says orbit-api somewhere.', column: 'Merge' }, ORBIT),
+  create({ title: 'design-kit-2', description: 'orbit-api and in the Website board', column: 'Merge' }, ORBIT), create({ title: 'orbit-api', column: 'Mer]ge\n2' }, { ...ORBIT, ...board(`UPDATE swimlanes SET name = 'Mer]ge\n2' WHERE name = 'Merge'`) }),
+];
+
 /** A new task's id is another one each time. The boards of one project come with a change of their own. */
 async function moved(...input: Input): Promise<unknown> {
   const text = JSON.stringify(await called(...input));
@@ -67,6 +73,7 @@ export default {
   ...artifacts,
   'move-tool': { call: moveTool, inputs: [[]] },
   'task-relocations': { call: moved, inputs: MOVES },
+  'task-routing': { call: called, inputs: ROUTED },
   'server-instructions': {
     call: instructions,
     inputs: [

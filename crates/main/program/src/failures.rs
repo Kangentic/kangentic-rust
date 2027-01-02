@@ -1,6 +1,7 @@
 //! What each program of the app writes down when it fails. The core sends it (`core/src/reports.rs`), and nobody else does.
 //!
-//! Without an address in the build, or with a switch off, nothing here exists: no hook, no thread, no file.
+//! Without an address in the build, or with a switch off, nothing here exists: no hook, no thread, no file. The same goes for
+//! a build that is no release, unless a switch is on.
 
 use std::env;
 use std::ffi::OsString;

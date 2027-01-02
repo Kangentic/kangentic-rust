@@ -383,11 +383,13 @@ pub fn a_whole_group() {
     let before = groups.stored();
     groups.count_writes();
 
+    let (other, place) = (
+        groups.group(group_b),
+        groups.group(group_b).bounding_box().y,
+    );
     groups.drag_group(group_a, groups.below("Delta"));
     // The other one makes room with all its rows.
-    expect(&groups.group(group_b))
-        .not()
-        .to_have_css("transform", "none");
+    poll(|| other.bounding_box().y < place - 20.0).to_be(true);
     expect(&groups.page.get_by_test_id("sidebar-drag-ghost")).to_have_text("GroupA");
     expect(&groups.slot()).to_have_count(0);
     groups.drop();

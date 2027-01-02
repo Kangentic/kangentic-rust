@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_types::{Project, ProjectGroup, ProjectPausedTask};
+use kangentic_shared_types::{Project, ProjectGroup};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::stop;
 use kangentic_ui_hooks::projects::sidebar_app::use_sidebar_app;
@@ -130,16 +130,15 @@ pub fn GroupCounts(
             (agents, roll_up_command_terminals(sessions, &ids))
         }
     });
-    let paused_tasks = use_store(app.projects.store(), move |projects| {
-        let paused = ids
-            .iter()
-            .filter_map(|id| projects.paused_tasks_by_project.get(id));
-        Shared::new(
-            paused
-                .flat_map(|tasks| tasks.iter().cloned())
-                .collect::<Vec<ProjectPausedTask>>(),
-        )
+    // The lists as the store has them. One list made of them would be a new one after each change of any project.
+    let paused_lists = use_store(app.projects.store(), move |projects| {
+        let paused = &projects.paused_tasks_by_project;
+        ids.iter()
+            .filter_map(|id| paused.get(id).cloned())
+            .collect::<Vec<_>>()
     });
+    let paused_tasks = paused_lists.iter().flat_map(|tasks| tasks.iter().cloned());
+    let paused_tasks = Shared::new(paused_tasks.collect::<Vec<_>>());
     rsx! {
         span { class: "-mr-1.5 flex flex-shrink-0 items-center gap-2",
             SidebarRowCounts {

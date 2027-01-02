@@ -1,6 +1,6 @@
 //! Groups of projects in the sidebar: how they are made, named, folded, moved and deleted, and which menu a right click opens where.
 //! Dragging projects between them is in `dragging.rs`.
-use crate::app::{create_project, launch_page};
+use crate::app::{create_project, launch_page, settle_frames};
 use crate::expect::{expect, poll};
 use crate::locator::{Button, Find, Locator, Role};
 use crate::page::Page;
@@ -25,6 +25,10 @@ pub const FILE: File = File::free(&[
     (
         "Project Groups > the group dialog creates nothing until it has a name, and Escape leaves",
         dialog_needs_a_name,
+    ),
+    (
+        "Project Groups > the Enter of an input method makes no group, and Cancel leaves",
+        dialog_and_input_method,
     ),
     (
         "Project Groups > the group dialog keeps its name when the core refuses, and says why",
@@ -153,6 +157,17 @@ fn group_name(page: &Page) -> Locator {
     page.get_by_test_id("sidebar-name-input")
 }
 
+/// Presses a key while an input method still writes a word.
+#[track_caller]
+pub fn press_while_composing(field: &Locator, key: &str) {
+    field.evaluate_with(
+        "(field, key) => {
+          field.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true }));
+        }",
+        key,
+    );
+}
+
 #[track_caller]
 fn create_group(page: &Page, name: &str) {
     click_new_group(page);
@@ -266,6 +281,20 @@ fn dialog_needs_a_name() {
     group_name(&page).fill("   ");
     expect(&confirm).to_be_disabled();
     page.press("Escape");
+    expect(&name_dialog(&page)).to_have_count(0);
+    expect(&groups(&page)).to_have_count(0);
+}
+
+/// Enter takes the word that an input method offers, and the group is not made with it.
+fn dialog_and_input_method() {
+    let page = open();
+    click_new_group(&page);
+    let field = group_name(&page);
+    field.fill("Clients");
+    press_while_composing(&field, "Enter");
+    settle_frames(&page, 2);
+    expect(&field).to_have_value("Clients");
+    page.get_by_test_id("sidebar-name-cancel").click();
     expect(&name_dialog(&page)).to_have_count(0);
     expect(&groups(&page)).to_have_count(0);
 }
