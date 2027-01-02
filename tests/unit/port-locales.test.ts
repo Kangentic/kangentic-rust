@@ -24,7 +24,7 @@ function entriesOf(file: string): Map<string, string> {
 
 /** Texts that the desktop app itself took out or says in other words since 0.74.0. `crates/shared/i18n/src/tests.rs` has the same ones. */
 const REPLACED = [
-  'Install new versions on their own while no agent is working.', 'See update',
+  'Install new versions on their own while no agent is working.', 'Open on {otherBoardName}', 'See update',
   "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)",
 ];
 
