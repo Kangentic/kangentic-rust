@@ -53,6 +53,10 @@ pub const FILE: File = File::free(&[
         click_on_a_moved_one,
     ),
     (
+        "Sidebar Command Terminal indicator > clicking the count of a folded group opens that project and the layer",
+        click_on_a_folded_group,
+    ),
+    (
         "Sidebar Command Terminal indicator > labelFor pins the plural noun and \"working\" wording for two thinking terminals",
         plural_label,
     ),
@@ -280,6 +284,34 @@ fn click_on_a_moved_one() {
     lose_the_folders(&page);
     indicator(&page, BETA).click();
     expect_no_panel(&page);
+}
+
+/// A folded group shows no row of the project, so the count on the group is the way to its terminal.
+fn click_on_a_folded_group() {
+    let page = open(&json!([[BETA, "idle"]]));
+    let group = page.evaluate_with(
+        "async (project) => {
+          const store = window.__zustandStores.project;
+          const { id } = await store.getState().createGroup({ name: 'Servers' });
+          await store.getState().setProjectGroup(project, id);
+          await store.getState().toggleGroupCollapsed(id);
+          return id;
+        }",
+        BETA,
+    );
+    let group = present(group.as_str(), "id of the group");
+    let row = page.get_by_test_id(&format!("project-group-{group}"));
+    let count = row.get_by_test_id(&format!("project-terminals-{BETA}"));
+    let project_row = page.get_by_test_id(&format!("project-row-{BETA}"));
+    expect(&project_row).to_have_count(0);
+
+    forget_asked(&page);
+    count.click();
+    poll(|| open_project(&page)).to_be(BETA);
+    assert_eq!(asked_to_open(&page), json!([BETA]));
+    expect(&add_terminal(&page)).to_be_visible();
+    // The row under the count opens its group, and must not hear of this click.
+    expect(&project_row).to_have_count(0);
 }
 
 fn plural_label() {

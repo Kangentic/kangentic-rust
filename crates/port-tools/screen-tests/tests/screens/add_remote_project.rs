@@ -36,6 +36,10 @@ pub const FILE: File = File::sharing(&[
         this_computer_into_a_group,
     ),
     (
+        "Cancel while the project is created leaves it in the group that asked, and does not open it",
+        cancel_while_it_creates,
+    ),
+    (
         "marks a remote project with its host, and warns above the board only while the host is down",
         host_mark_and_strip,
     ),
@@ -327,6 +331,39 @@ fn this_computer_into_a_group() {
     let group = add_project_to_new_group(&page);
     page.get_by_test_id("add-project-this-computer").click();
     expect_in_group(&page, &name, &group);
+}
+
+/// The core is asked by then, so the project comes whatever the user does with the form.
+fn cancel_while_it_creates() {
+    let page = open();
+    add_host(&page);
+    let current = "async () => (await window.electronAPI.projects.getCurrent())?.id ?? null";
+    let before = page.evaluate(current);
+    page.evaluate(
+        "() => {
+          const { projects } = window.electronAPI;
+          window.__create = projects.create;
+          projects.create = async (...asked) => {
+            await new Promise((resolve) => { window.__answerCreate = resolve; });
+            return window.__create(...asked);
+          };
+        }",
+    );
+    let group = add_project_to_new_group(&page);
+    page.get_by_test_id("add-project-host").click();
+    let form = page.get_by_test_id("add-remote-project");
+    let name = unique("closed");
+    folder(&form).fill(&format!("/srv/{name}"));
+    submit(&form);
+    poll(|| page.evaluate("() => Boolean(window.__answerCreate)")).to_be(true);
+
+    form.get_by_test_id("add-remote-project-cancel").click();
+    expect(&form).to_have_count(0);
+    page.evaluate(
+        "() => { window.__answerCreate(); window.electronAPI.projects.create = window.__create; }",
+    );
+    expect_in_group(&page, &name, &group);
+    assert_eq!(page.evaluate(current), before);
 }
 
 #[track_caller]
