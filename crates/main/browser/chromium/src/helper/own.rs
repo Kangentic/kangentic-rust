@@ -188,6 +188,8 @@ pub(super) fn called(pane: PaneId, frame: Option<&mut Frame>, message: &ProcessM
         && frame.is_some_and(|frame| is_own(pane, frame))
         && let Some(list) = message.argument_list()
     {
+        #[cfg(windows)]
+        page::begins(pane);
         say_with(ToApp::Called { pane }, owned(&list.string(0)).into_bytes());
     }
 }

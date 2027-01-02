@@ -172,6 +172,14 @@ mod windows_system {
         }
     }
 
+    /// The page's program begins. From now on Chromium paints the page's window.
+    pub(crate) fn page_begins(window: sys::cef_window_handle_t) {
+        // SAFETY: the call only reads, and takes any window.
+        if let Ok(page) = unsafe { GetWindow(native(window), GW_CHILD) } {
+            ground::begins(page);
+        }
+    }
+
     pub(crate) fn resize(window: sys::cef_window_handle_t, width: i32, height: i32) {
         let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
         // A window that is gone needs no size.
