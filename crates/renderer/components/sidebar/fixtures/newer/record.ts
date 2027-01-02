@@ -5,7 +5,7 @@ import { createElement, type ComponentType } from 'react';
 import type { ActivityState, Session } from '../../../../../../src/shared/types';
 import { pieces } from '../../../dialogs/forms/fixtures/record/pieces';
 import { fill, startOver } from '../../examples/original/draws';
-import { markup, starts } from '../record/markup';
+import { markup, starts, startsOnAllColumns } from '../record/markup';
 import { lists, ordered, playDrag, rowsOf, scenes, sweep, usual, type List, type Step } from '../record/sidebar-drop';
 import { DndContext } from '@dnd-kit/core';
 import { GroupContextMenu } from '../../../../../../src/renderer/components/sidebar/project-sidebar/GroupContextMenu';
@@ -48,6 +48,13 @@ const groupScenes: Array<[List, Step[]]> = [
   [usual, [['start', 'u1'], ...sweep(-20, 260, 10, { 'group:A': 0, a1: [40, 160], a2: 200, 'group:B': 240 })]],
   [usual, [['start', 'a1'], ...sweep(0, 260, 10, { 'group:A': 0, a1: [40, 120], a2: 160, 'group:B': 200 }, 120)]],
 ];
+/** The same start with its columns on a board. A role that is neither To Do nor Done goes: this version cannot draw one in the table. */
+const onBoard = ([draw, props, state]: [string, Record<string, unknown>, State]): [string, Record<string, unknown>, State] => {
+  const list = (value: unknown) => value as Record<string, unknown>[] | undefined;
+  const rows = list(props.rows)?.map((row) => (['todo', 'done', null].includes(row.role as string | null) ? row : { ...row, role: null }));
+  const swimlanes = list(state.swimlanes)?.map((lane) => ({ ...lane, board_id: 'board' }));
+  return [draw, rows ? { ...props, rows } : props, swimlanes ? { ...state, swimlanes } : state];
+};
 const position = { x: 40, y: 60 };
 const project = (id: string, group_id: string | null = null) => ({ id, name: `Project ${id}`, path: `/work/${id}`, group_id, position: 0 });
 const group = (id: string, is_collapsed = false) => ({ id, name: `Group ${id}`, position: 0, is_collapsed });
@@ -143,6 +150,7 @@ export default {
     call: (idleCount: number, thinkingCount: number, terminalCount: number) => pausedCountFits({ idleCount, thinkingCount, terminalCount }),
     inputs: [[0, 0, 0], [1, 0, 0], [1, 2, 0], [0, 2, 1], [3, 0, 9], [1, 2, 1]],
   },
+  'all-columns-markup': { call: markup, inputs: starts(startsOnAllColumns).map(onBoard), now: '2026-11-02T09:10:00.000Z' },
   'sidebar-markup': { call: markup, inputs: starts((draw) => draw === 'sidebar'), now: '2026-11-02T09:10:00.000Z' },
   'sidebar-parts': {
     call: part,

@@ -13,12 +13,15 @@ export const markup = (draw: string, props: Props, state: State): string[] => {
 };
 
 /** What the walks start from. Many start from the same. */
-export const starts = (takes: (draw: string) => boolean): [string, Props, State][] => [...new Map(walks.filter(({ draw }) => takes(draw)).map(({ draw, props = {}, state = {} }) => {
+export const starts = (takes: (draw: string, props: Props) => boolean): [string, Props, State][] => [...new Map(walks.filter(({ draw, props = {} }) => takes(draw, props)).map(({ draw, props = {}, state = {} }) => {
   const given: [string, Props, State] = [draw, props, state];
   return [JSON.stringify(given), given];
 })).values()];
 
+/** Starts on the table of all columns: the table alone, or the Column Manager with no column asked for, or one that is gone. */
+export const startsOnAllColumns = (draw: string, props: Props) => draw === 'columnsOverview' || (draw === 'boardManager' && [null, 'gone'].includes(props.initialColumnId as string | null));
+
 export default {
-  // The sidebar looks otherwise since 0.74.0. `newer/record.ts` has it.
-  markup: { call: markup, inputs: starts((draw) => draw !== 'sidebar'), now: '2026-11-02T09:10:00.000Z' },
+  // The sidebar and the table of all columns look otherwise since 0.74.0. `newer/record.ts` has them.
+  markup: { call: markup, inputs: starts((draw, props) => draw !== 'sidebar' && !startsOnAllColumns(draw, props)), now: '2026-11-02T09:10:00.000Z' },
 };

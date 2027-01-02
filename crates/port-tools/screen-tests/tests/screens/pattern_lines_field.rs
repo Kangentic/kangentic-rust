@@ -1,4 +1,5 @@
 //! The field for Text match in the editor of an automation: one input for each line, which keys and a paste treat as one text.
+use kangentic_browser_page::Media;
 use serde_json::{Value, json};
 
 use crate::app::{create_project, launch_page};
@@ -56,6 +57,12 @@ impl Editor {
     #[track_caller]
     fn open() -> Self {
         let page = launch_page();
+        // A section slides open, and the centred dialog moves with it, so a click aimed halfway can miss the switch and shut
+        // the card. Nothing here tests the slide.
+        page.emulate_media(&Media {
+            reduced_motion: "reduce".to_owned(),
+            ..Media::default()
+        });
         create_project(&page, "pattern-lines");
         // A column without automations, and no agent for them, so that a new one begins with Text match.
         page.evaluate(
