@@ -296,6 +296,11 @@ fn gives_a_project_another_folder() {
     replay("relocations", app, call);
 }
 
+#[test]
+fn a_repair_that_waits_for_the_license_of_xcode_is_not_reported() {
+    replay("newer/relocations-refused", app, call);
+}
+
 /// Windows moves no folder that a shell works in, also one that has no session yet.
 #[test]
 fn a_shell_that_is_ready_has_ended_before_the_folder_moves() {

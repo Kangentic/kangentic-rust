@@ -1,5 +1,4 @@
 import {
-  dubiousOwnershipRefusalText,
   gitFailureCause,
   gitOsReason,
   gitSubcommandOfArgs,
@@ -24,7 +23,7 @@ import {
 import { describeWorktreePathLengthCause, isPathLengthError } from '../../../../../../src/main/git/windows-path-budget';
 
 /** One error of a chain, outermost first. The Rust test builds the same chain. */
-interface Link {
+export interface Link {
   kind: string;
   message?: string;
   stdout?: string;
@@ -34,7 +33,7 @@ interface Link {
   timedOut?: boolean;
 }
 
-function buildChain(links: Link[]): unknown {
+export function buildChain(links: Link[]): unknown {
   let cause: unknown;
   for (const link of [...links].reverse()) {
     const message = link.message ?? '';
@@ -81,7 +80,7 @@ const DUBIOUS = [
   '',
 ].join('\n');
 
-const REFUSALS = [
+export const REFUSALS = [
   '',
   'nothing known',
   'fatal: not a git repository (or any of the parent directories): .git\n',
@@ -151,7 +150,7 @@ const OS_REASONS = [
   'error: x: File exists.',
 ];
 
-const CHAINS: Link[][] = [
+export const CHAINS: Link[][] = [
   [{ kind: 'plain', message: 'boom' }],
   [{ kind: 'command', stdout: 'FILE TEXT\n', message: DUBIOUS }],
   [{ kind: 'plain', message: 'Worktree setup failed' }, { kind: 'command', message: DUBIOUS }],
@@ -224,7 +223,6 @@ function describeChain(links: Link[]): Record<string, unknown> {
   return {
     name: nameOf(error),
     message: (error as Error).message,
-    refusalText: dubiousOwnershipRefusalText(error),
     notARepository: isNotARepositoryError(error),
     folderGone: isFolderGoneError(error),
     convertedName: nameOf(projectFolderMissingOr(error)),

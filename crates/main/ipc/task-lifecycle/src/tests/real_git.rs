@@ -328,7 +328,7 @@ fn a_worktree_tells_its_progress_before_its_answer() {
         assert!(!worktrees.is_on_host(&project.path));
         assert!(
             worktrees.is_git_repo(&project.path).await
-                && worktrees.has_commits(&project.path).await
+                && worktrees.has_commits(&project.path).await.unwrap()
         );
         let hear = Rc::clone(&told);
         let told = Told {

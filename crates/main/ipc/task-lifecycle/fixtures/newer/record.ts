@@ -1,11 +1,12 @@
-// What the desktop app does since it changed after 0.74.0: with the folder of a deleted project, and with tasks of a project with two boards.
-// Recorded from a clone of its repo.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0: with the folder of a deleted project, with a branch that git cannot
+// switch to, and with tasks of a project with two boards. Record it with `--original <clone>`.
 import '../../../../../libraries/mcp-server/fixtures/no-builtin-modules';
 import '../../../../agent/launch/fixtures/record/loading-starts';
 import { columnScenarios, profile } from '../record/columns';
 import { given, now, own, projectScenarios, type ProjectWorld } from '../record/projects';
 import { at, quick, reportScenarios, TOOLS } from '../record/report';
 import { board, given as cleanupOf, look, onSystem, retry, TASK } from '../record/task_cleanup';
+import { refusedCheckouts } from '../record/task_git';
 import '../../../../agent/launch/fixtures/record/loading-ends';
 import type { Call } from '../../../../automations/fixtures/record/steps';
 import { DONE, EXECUTING, PLANNING, row, session, task as taskRow, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
@@ -70,5 +71,6 @@ const REPORTS: Array<[World, Call[]]> = [[
 ]];
 
 export default {
+  ...refusedCheckouts,
   'project-folders-left': projectScenarios(REMOVALS), 'plan-exits-on-boards': columnScenarios(PLANS), 'cleanup-retries-on-boards': onSystem('linux', RETRIES), 'task-reports-on-boards': reportScenarios(REPORTS),
 };

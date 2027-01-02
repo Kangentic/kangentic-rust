@@ -5,9 +5,10 @@
 
 use super::*;
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Log, Repository, Said, ScriptedRemote, TempFolder,
-    WithoutProcess, fake_worktrees, fake_worktrees_at_host, fake_worktrees_at_host_on,
-    fake_worktrees_starting, git_in, origin_waits_until, task, waits_until,
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Log, Played, Programs, Repository, Said,
+    ScriptedRemote, TempFolder, WithoutProcess, fake_worktrees, fake_worktrees_at_host,
+    fake_worktrees_at_host_on, fake_worktrees_starting, git_in, origin_waits_until, task,
+    waits_until,
 };
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::{
@@ -1603,6 +1604,139 @@ async fn a_prune_that_fails_before_a_worktree_is_made_again_ends_nothing() {
             .unwrap()
     };
     assert!(place("worktree prune") < place("worktree add"), "{asked:?}");
+}
+
+/// A project in which git still knows a worktree at the path of [`task`] 5, on another branch. Its folder is gone.
+async fn project_with_a_stale_registration() -> Project {
+    let project = Project::new().await;
+    let tree = project.tree();
+    let add = [
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "held-by-nobody",
+        &tree,
+        "main",
+    ];
+    project.repository.git(&add);
+    std::fs::remove_dir_all(project.tree()).unwrap();
+    project
+}
+
+/// The task's row holds no path, as after a move to Done, so nothing prunes before the add.
+#[tokio::test]
+async fn a_path_that_git_still_has_registered_is_cleared_and_the_branch_keeps_its_commits() {
+    let project = Project::new().await;
+    let first = project.create(&task(5)).await;
+    std::fs::write(project.repository.at(&format!("{TREE}/done.txt")), "done").unwrap();
+    git_in(&first.worktree_path, &["add", "-A"]);
+    git_in(&first.worktree_path, &["commit", "-q", "-m", "done"]);
+    let tip = head_of(&first.worktree_path);
+    std::fs::remove_dir_all(&first.worktree_path).unwrap();
+    let log = Log::listen();
+
+    let same = task(5);
+    let again =
+        project
+            .manager
+            .create_worktree(&same, "main", Some(BRANCH), CreationOptions::default());
+    let second = again.await.unwrap();
+
+    assert_eq!(second.worktree_path, first.worktree_path);
+    assert_eq!(head_of(&second.worktree_path), tip);
+    let branch = git_in(&second.worktree_path, &["branch", "--show-current"]);
+    assert_eq!(branch.trim(), BRANCH);
+    // The branch was there before, so nobody knows where it was cut.
+    assert_eq!(second.base_branch, None);
+    log.assert_has(&format!(
+        "INFO [WORKTREE] Cleared a stale registration at {}; adding it again",
+        project.tree()
+    ));
+}
+
+/// The refused `worktree add -b` has made the branch already, and a second `-b` would fail on it.
+#[tokio::test]
+async fn a_new_branch_on_a_registered_path_still_says_where_it_was_cut() {
+    let project = project_with_a_stale_registration().await;
+    let made = project.create(&task(5)).await;
+    let branch = git_in(&made.worktree_path, &["branch", "--show-current"]);
+    assert_eq!(branch.trim(), BRANCH);
+    assert_eq!(made.base_branch.as_deref(), Some("main"));
+    assert_eq!(
+        made.fork_point_sha,
+        Some(head_of(&project.repository.path()))
+    );
+}
+
+#[tokio::test]
+async fn a_worktree_that_somebody_locked_stays_and_the_start_fails_with_the_words_of_git() {
+    let project = Project::new().await;
+    let tree = project.tree();
+    let git = |args: &[&str]| project.repository.git(args);
+    git(&["worktree", "add", "-q", "-b", "on-a-drive", &tree, "main"]);
+    git(&["worktree", "lock", &tree]);
+    std::fs::remove_dir_all(&tree).unwrap();
+    let error = project.ensure(&task(5)).await.unwrap_err().to_string();
+    assert!(error.contains("missing but locked worktree"), "{error}");
+    let listed = git(&["worktree", "list", "--porcelain"]);
+    assert!(listed.contains("refs/heads/on-a-drive"), "{listed}");
+}
+
+/// Of two failures the start names the first, which says what is wrong.
+#[tokio::test]
+async fn a_prune_that_fails_after_a_refused_add_leaves_the_refusal_of_the_add() {
+    let project = project_with_a_stale_registration().await;
+    let programs = Programs::without(|line| line.contains("worktree prune"));
+    let fake = fake_worktrees_starting(programs, Platform::current(), FaultyDisk::default());
+    let manager = fake.worktrees.manager(&project.repository.path()).await;
+    let log = Log::listen();
+    let made = manager
+        .unwrap()
+        .ensure_worktree(&task(5), &config(true, "main"), CreationOptions::default())
+        .await;
+    let error = made.unwrap_err().to_string();
+    assert!(
+        error.contains("missing but already registered worktree"),
+        "{error}"
+    );
+    log.assert_has(&format!(
+        "WARN [WORKTREE] prune of the stale registration at {} failed: spawn git ENOENT",
+        project.tree()
+    ));
+}
+
+/// So a start without trouble costs no process more, and the registrations of other tasks stay.
+#[tokio::test]
+async fn a_first_creation_prunes_nothing() {
+    let project = project_with_a_stale_registration().await;
+    project.create(&task(6)).await;
+    let listed = project.repository.git(&["worktree", "list", "--porcelain"]);
+    assert!(listed.contains("prunable"), "{listed}");
+}
+
+/// Git runs nothing until the license is accepted. Here and on a host its words come in the message of the run.
+#[tokio::test]
+async fn a_branch_that_stays_for_want_of_the_license_of_xcode_is_not_reported() {
+    const LICENSE: &str = "You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license'.";
+    let project = Project::new().await;
+    for (words, reported) in [(LICENSE, 0), ("xcode-select: something else", 1)] {
+        let programs = Programs::playing(move |line| {
+            line.contains("branch -D")
+                .then_some(Played::Refuses(69, words))
+        });
+        let here = fake_worktrees_starting(programs, Platform::current(), FaultyDisk::default());
+        let manager = here.worktrees.manager(&project.repository.path()).await;
+        manager.unwrap().remove_branch("any").await;
+        assert_eq!(here.reports.all().len(), reported, "{words}");
+
+        let remote = ScriptedRemote::playing(move |_| Said::RefusesWith(69, words));
+        let host = fake_worktrees_at_host(&remote);
+        let manager = host.worktrees.manager(&host.host_folder("project")).await;
+        manager.unwrap().remove_branch("any").await;
+        assert!(remote.asked().last().unwrap().contains("branch -D any"));
+        assert_eq!(host.reports.all().len(), reported, "{words}");
+    }
 }
 
 #[tokio::test]

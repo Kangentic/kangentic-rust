@@ -18,6 +18,7 @@ use kangentic_git_core::history::base_ref::{BaseRef, KnownTips, revisions_of_bas
 use kangentic_git_core::history::ref_reader::RefReader;
 use kangentic_git_core::process::fetch_throttle::{FetchIfStaleOutcome, FetchOptions};
 use kangentic_git_core::process::git_client::GitClient;
+use kangentic_git_core::process::git_command_error::is_xcode_license_refusal;
 use kangentic_git_core::process::git_spawn::GitSpawnOptions;
 use kangentic_git_core::process::git_version::is_version_at_least;
 use kangentic_git_core::process::zombie_reaper::{WorktreeHolder, describe_holder};
@@ -29,8 +30,8 @@ use kangentic_git_core::worktree::task_worktree_folder::{
 };
 use kangentic_git_core::worktree::windows_path_budget::describe_worktree_path_length_cause;
 use kangentic_git_core::worktree::worktree_errors::{
-    GitUserStateError, ScriptEnd, StaleWorktreeDirectoryError, WorktreeSetupScriptError,
-    is_repository_state_refusal,
+    GitUserStateError, ScriptEnd, StaleWorktreeDirectoryError, WorktreeFailureCause,
+    WorktreeSetupScriptError, is_repository_state_refusal, worktree_failure_cause,
 };
 use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_domain::js;
@@ -641,31 +642,86 @@ impl WorktreeManager {
             false
         };
 
+        let started_at = Instant::now();
+        let add = |has_branch| {
+            self.add_tree(
+                tree,
+                start_point,
+                has_branch,
+                reuses_empty_folder,
+                options.signal,
+            )
+        };
+        let (mut added, shared) = tokio::join!(add(tree.has_branch), self.shared_settings());
+        if let Err(error) = &added
+            && self.clear_stale_registration(error, path, options).await?
+        {
+            // `worktree add -b` makes the branch before it looks at the path, so the refused one left it behind.
+            let has_branch = tree.has_branch || self.local_branch_exists(tree.branch_name).await;
+            added = add(has_branch).await;
+        }
+        added.map_err(|error| self.worktrees.with_path_length_cause(error, path))?;
+        log_create_step("worktree-add", started_at, "");
+        Ok(shared)
+    }
+
+    /// One `git worktree add`, on a branch that is there or on a new one.
+    async fn add_tree(
+        &self,
+        tree: &NewTree<'_>,
+        start_point: &str,
+        has_branch: bool,
+        reuses_empty_folder: bool,
+        signal: Option<&CancellationToken>,
+    ) -> Result<(), GitError> {
         let mut args = long_paths_command_config(self.worktrees.platform());
         args.extend_from_slice(tree.workers_config);
         args.extend(["worktree", "add"].map(str::to_owned));
         if reuses_empty_folder {
             args.push("--force".to_owned());
         }
-        let target = if tree.has_branch {
-            vec![path, tree.branch_name]
+        let target = if has_branch {
+            vec![tree.path, tree.branch_name]
         } else {
-            vec!["-b", tree.branch_name, path, start_point]
+            vec!["-b", tree.branch_name, tree.path, start_point]
         };
         args.extend(target.into_iter().map(str::to_owned));
-        let started_at = Instant::now();
         let add = WorktreeAdd {
-            worktree_path: path,
+            worktree_path: tree.path,
             args: &args,
             expected: ExpectedHead::Branch(tree.branch_name.to_owned()),
             reuses_empty_folder,
-            signal: options.signal,
+            signal,
         };
-        let adding = self.worktrees.add_worktree(&self.git, add);
-        let (added, shared) = tokio::join!(adding, self.shared_settings());
-        added.map_err(|error| self.worktrees.with_path_length_cause(error, path))?;
-        log_create_step("worktree-add", started_at, "");
-        Ok(shared)
+        self.worktrees.add_worktree(&self.git, add).await
+    }
+
+    /// `clearStaleRegistration(addError, worktreePath, signal)`: prunes after git refused a path that it still knows as the
+    /// worktree of a folder that is gone. True when the caller should add again. Never with `--force`: a branch that is
+    /// checked out elsewhere and a worktree that somebody locked stay refused.
+    async fn clear_stale_registration(
+        &self,
+        refusal: &GitError,
+        worktree_path: &str,
+        options: CreationOptions<'_>,
+    ) -> Result<bool, WorktreeError> {
+        if worktree_failure_cause(refusal) != WorktreeFailureCause::PathRegistered
+            || self.worktrees.exists(worktree_path).await
+        {
+            return Ok(false);
+        }
+        options.throw_if_aborted()?;
+        if let Err(error) = self.git.raw(&["worktree", "prune"]).await {
+            tracing::warn!(
+                "[WORKTREE] prune of the stale registration at {worktree_path} failed: {error}"
+            );
+            return Ok(false);
+        }
+        options.throw_if_aborted()?;
+        tracing::info!(
+            "[WORKTREE] Cleared a stale registration at {worktree_path}; adding it again"
+        );
+        Ok(true)
     }
 
     /// Where a task starts as far as this computer knows, when origin still has to be asked. `None` when nothing
@@ -1404,9 +1460,10 @@ impl WorktreeManager {
         Ok(output.stdout)
     }
 
-    /// `removeBranch(branchName)`
+    /// `removeBranch(branchName)`. Where nobody has accepted the Xcode license git runs nothing, and nobody reports that.
     pub async fn remove_branch(&self, branch_name: &str) {
         if let Err(error) = self.run_git(&["branch", "-D", branch_name]).await
+            && !is_xcode_license_refusal(&error)
             && !BRANCH_REMOVE_ANSWERS.is_match(&error.to_string())
         {
             self.worktrees

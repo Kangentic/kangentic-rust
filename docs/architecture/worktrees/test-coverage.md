@@ -105,6 +105,13 @@ In `crates/main/git/worktrees/src/worktree_manager/tests.rs`.
 - `a_record_that_is_not_whole_is_none`, `a_spare_that_stays_frees_its_branch`,
   `a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_next`
 
+**A path git still has registered** (`worktree_manager/tests.rs`, on a real git):
+
+- `a_path_that_git_still_has_registered_is_cleared_and_the_branch_keeps_its_commits`,
+  `a_new_branch_on_a_registered_path_still_says_where_it_was_cut`, `a_first_creation_prunes_nothing`
+- `a_worktree_that_somebody_locked_stays_and_the_start_fails_with_the_words_of_git`,
+  `a_prune_that_fails_after_a_refused_add_leaves_the_refusal_of_the_add`
+
 `task_git.rs` in `ipc/lifecycle` adds `a_project_without_a_script_takes_a_spare_too`.
 
 ## Removal
@@ -112,7 +119,8 @@ In `crates/main/git/worktrees/src/worktree_manager/tests.rs`.
 In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
 
 - `only_a_folder_right_below_the_worktrees_is_ever_removed`, `neither_way_to_remove_touches_anything_but_a_worktree`
-- `git_removes_a_worktree_and_what_its_links_name_stays`, `what_git_refuses_is_removed_by_hand_and_pruned`
+- `git_removes_a_worktree_and_what_its_links_name_stays`, `what_git_refuses_is_removed_by_hand_and_pruned`,
+  `a_prune_that_fails_after_the_folder_is_gone_leaves_a_removal_that_worked`, `without_a_git_the_folder_still_goes`
 - `a_path_a_creation_holds_is_only_the_holders_to_remove`, `a_removal_stops_the_setup_and_waits_for_the_creation`
 - `a_folder_that_is_held_costs_no_more_than_its_profile_allows`, `node_modules_gets_at_most_ten_seconds_of_the_thirty`
 - `git_is_never_asked_while_windows_will_not_say_what_node_modules_is`, and in `node_modules_link.rs`

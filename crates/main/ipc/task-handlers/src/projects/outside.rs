@@ -244,7 +244,10 @@ impl ProjectGit for AppProjectGit {
     }
 
     fn has_commits<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, bool> {
-        Box::pin(self.worktrees.git().has_commits(folder))
+        let git = self.worktrees.git();
+        // It fails only where nobody has accepted the Xcode license. The folder opens all the same, and the first start of a
+        // task says why git cannot run.
+        Box::pin(async move { git.has_commits(folder).await.unwrap_or(false) })
     }
 
     fn branch<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, Option<String>> {

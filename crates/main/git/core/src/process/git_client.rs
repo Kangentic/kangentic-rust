@@ -126,6 +126,19 @@ impl GitRunError {
             _ => None,
         }
     }
+
+    /// `couldNotStart(failure)`, or `gitBinary` is set: the system did not start git. In a folder that is gone it was not
+    /// asked to, and one with too much output ran.
+    pub(crate) fn never_ran(&self) -> bool {
+        let ExecError::Failed(failure) = &self.error else {
+            return false;
+        };
+        let was_refused = match failure.code.as_deref() {
+            None | Some("ENOENT" | "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") => false,
+            Some(_) => !failure.killed && failure.signal.is_none(),
+        };
+        was_refused || self.git_binary.is_some()
+    }
 }
 
 impl Git {
@@ -526,7 +539,7 @@ impl GitClient {
 mod tests {
     use super::*;
     use crate::error::as_a;
-    use crate::process::git_command_error::GitFailureCause;
+    use crate::process::git_command_error::{GitFailureCause, git_failure_text};
     use crate::process::remote_git::RemoteGitResult;
     use crate::test_support::{
         FakeRemote, Repository, fake_git, fake_git_on, load_all, printed, real_git,
@@ -771,6 +784,7 @@ mod tests {
                 .unwrap_err();
             let error = as_a::<GitRunError>(&error).unwrap();
             assert_eq!((error.code(), error.git_binary), (Some("ENOENT"), None));
+            assert_eq!(git_failure_text(error), None, "the folder is what is wrong");
         }
         fake.answer(not_started("EACCES"));
         let error = fake
@@ -779,6 +793,10 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(as_a::<GitRunError>(&error).unwrap().git_binary, None);
+        assert_eq!(
+            git_failure_text(&error).as_deref(),
+            Some("spawn git EACCES")
+        );
         assert_eq!(fake.look_ups(), 0);
 
         fake.answer(not_started("ENOENT"));
@@ -792,6 +810,10 @@ mod tests {
             Some(GitBinaryKind::ScriptShim)
         );
         assert!(!is_users_to_fix(&error));
+        assert_eq!(
+            git_failure_text(&error).as_deref(),
+            Some("spawn git ENOENT")
+        );
 
         fake.put_on_path(&[]);
         fake.answer(not_started("ENOENT"));
@@ -802,6 +824,10 @@ mod tests {
             .unwrap_err();
         assert!(as_a::<GitNotOnPathError>(&error).is_some() && is_users_to_fix(&error));
         assert_eq!(error.to_string(), "spawn git ENOENT");
+        assert_eq!(
+            git_failure_text(&error).as_deref(),
+            Some("spawn git ENOENT")
+        );
         let cause = as_a::<GitNotOnPathError>(&error).unwrap().source();
         let cause = cause.unwrap().downcast_ref::<ExecFailure>().unwrap();
         assert_eq!(cause.code.as_deref(), Some("ENOENT"));

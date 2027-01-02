@@ -26,6 +26,8 @@ pub struct Facts {
     pub git_cause: Option<String>,
     /// What the system said, beside a [`git_cause`](Self::git_cause).
     pub os_reason: Option<String>,
+    /// What kind of text git wrote as an error: `empty`, `fatal_line`, `error_line` or `other_text`.
+    pub stderr_kind: Option<String>,
     pub git_subcommand: Option<String>,
     /// What kind of file `git` is: `exe`, `script_shim` or `other`.
     pub git_binary: Option<String>,

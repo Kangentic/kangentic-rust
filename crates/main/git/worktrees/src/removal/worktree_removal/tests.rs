@@ -493,12 +493,34 @@ async fn what_git_refuses_is_removed_by_hand_and_pruned() {
     assert!(prune.contains("worktree prune"));
 }
 
-/// Kept from the original.
+/// The folder went, and that is what was asked for. One try is enough, and nobody looks for who holds it.
 #[tokio::test(start_paused = true)]
-async fn a_prune_that_fails_after_the_folder_is_gone_reads_as_a_failed_removal() {
+async fn a_prune_that_fails_after_the_folder_is_gone_leaves_a_removal_that_worked() {
     let project = Scripted::playing(|_| Said::Refuses).await;
-    assert!(!project.remove(&fast()).await);
+    let log = Log::listen();
+    assert!(project.remove(&fast()).await);
     assert!(!project.is_there());
+    let pruned = Scripted::new().await;
+    assert!(pruned.remove(&fast()).await);
+    assert_eq!(
+        project.disk.calls("rmdir").len(),
+        pruned.disk.calls("rmdir").len()
+    );
+    let looked = project.fake.processes.calls();
+    assert!(
+        !looked.iter().any(|call| call.starts_with("holders")),
+        "{looked:?}"
+    );
+    assert!(project.fake.reports.all().is_empty());
+    let lines = log.take();
+    let warning = format!(
+        "WARN [WORKTREE] prune after removing {} failed: ",
+        project.tree()
+    );
+    assert!(
+        lines.iter().any(|line| line.starts_with(&warning)),
+        "{lines:#?}"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -1029,32 +1051,6 @@ async fn a_report_has_the_error_of_the_last_round_and_the_time_of_both() {
     );
 }
 
-/// The folder goes at once in the second round, and only git's note of it stays.
-#[tokio::test(start_paused = true)]
-async fn a_report_says_that_the_first_round_had_no_time_left_when_the_second_had() {
-    for is_held_at_first in [true, false] {
-        let project = Scripted::playing(|line| {
-            let refused = ["worktree remove", "worktree prune"];
-            if refused.iter().any(|command| line.contains(command)) {
-                Said::Refuses
-            } else {
-                Said::Prints(String::new())
-            }
-        })
-        .await;
-        if is_held_at_first {
-            project.hold("EBUSY");
-        }
-        let disk = project.disk.clone();
-        let heal = move || disk.heal();
-        project.fake.processes.reaps(vec![reaped()], heal);
-        assert!(!project.remove(&WorktreeRemovalOptions::default()).await);
-        let reports = project.fake.reports.all();
-        let expected = format!("timed_out={is_held_at_first}");
-        assert!(reports[0].contains(&expected), "{}", reports[0]);
-    }
-}
-
 /// Only a refusal of a folder itself is one nobody can explain.
 #[tokio::test(start_paused = true)]
 async fn a_busy_folder_inside_is_counted_and_a_busy_file_is_reported() {
@@ -1156,22 +1152,14 @@ async fn the_log_has_each_step_and_who_holds_the_folder() {
     );
 }
 
-/// Without git there is no error of the disk, so the report has the code of the start that failed.
+/// The folder is what was asked for, and nobody can ask git.
 #[tokio::test]
-async fn a_git_that_is_gone_is_named_as_what_failed() {
+async fn without_a_git_the_folder_still_goes() {
     let project = Scripted::playing(|_| Said::Down("the host is away")).await;
-    let log = Log::listen();
-    assert!(!project.remove(&fast()).await);
-    let lines = log.take();
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.contains("(code=unknown errno=? syscall=? path=?): ")),
-        "{lines:#?}"
-    );
+    assert!(project.remove(&fast()).await);
+    assert!(!project.is_there());
 
     let real = Real::new().await;
-    // The folder stays too, so the last try to prune is what failed.
     let programs = Programs::without(|_| true);
     let nowhere = fake_worktrees_starting(programs, Platform::current(), FaultyDisk::default());
     let manager = nowhere
@@ -1180,22 +1168,13 @@ async fn a_git_that_is_gone_is_named_as_what_failed() {
         .await
         .unwrap();
     assert!(
-        !manager
+        manager
             .remove_worktree(&real.tree(), &fast())
             .await
             .unwrap()
     );
-    let report = &nowhere.reports.all()[0];
-    for part in ["errno=ENOENT", "path_class=none", " syscall=none"] {
-        assert!(report.contains(part), "{part} is not in {report}");
-    }
-    let errno = if cfg!(windows) { -4058 } else { -2 };
-    let line = format!(
-        "WARN [WorktreeManager] Could not remove worktree after retries: {} (code=ENOENT errno={errno} \
-         syscall=? path=?): spawn git ENOENT",
-        real.tree()
-    );
-    log.assert_has(&line);
+    assert!(!std::path::Path::new(&real.tree()).exists());
+    assert!(nowhere.reports.all().is_empty());
 }
 
 /// It is only reported.

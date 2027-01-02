@@ -202,7 +202,7 @@ impl TaskWorktrees for NoRepository {
         Box::pin(ready(false))
     }
 
-    fn has_commits<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, bool> {
+    fn has_commits<'a>(&'a self, _: &'a str) -> Work<'a, bool> {
         unreachable!()
     }
 

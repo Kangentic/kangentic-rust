@@ -11,7 +11,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
-use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -323,11 +323,16 @@ impl WorktreeProcesses for Unasked {
 
 /// The app's worktrees on this disk.
 pub(super) fn worktrees_on(disk: &FaultyDisk) -> Worktrees {
+    worktrees_starting(disk, Arc::new(SystemProcesses))
+}
+
+/// The same, where these start the programs.
+pub(super) fn worktrees_starting(disk: &FaultyDisk, programs: Arc<dyn Processes>) -> Worktrees {
     let platform = Platform::current();
     let files = Arc::new(SystemFiles);
     let policy = |options| UtilityRestartPolicy::new(options, Arc::new(Unasked), Arc::default());
     let git = Git::new(GitParts {
-        off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
+        off_main: Arc::new(OffMain::new(programs, platform, None)),
         files: files.clone(),
         platform,
         environment: Arc::new(process_environment),

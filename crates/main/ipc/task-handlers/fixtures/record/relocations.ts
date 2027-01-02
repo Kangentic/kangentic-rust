@@ -141,6 +141,12 @@ const RELOCATED: Array<[World, Call[]]> = [
   [world({ 'is-git': true, 'discard-spares': { $throws: 'The folder is held' } }), [['relocate', 'p', '/new']]],
 ];
 
+/** Git runs nothing until the license of Xcode is accepted, and any other end of it is reported. */
+const REFUSED: Array<[World, Call[]]> = [
+  "You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license'.\n",
+  'xcode-select: something else\n',
+].map((words) => [world({ 'is-git': true, git: fails(`git worktree repair /new/.kangentic/worktrees/1 exited with code 69: ${words}`) }), [['relocate', 'p', '/new'], LEFT[0]]]);
+
 const onWindows = (answers: object): World & { windows: boolean } => ({
   windows: true, open: { id: 'p', path: 'C:\\Users\\dev\\p' }, projects: [{ id: 'p', path: 'C:\\Users\\dev\\p' }, { id: 'q', name: 'Other', path: 'D:/Taken' }], sql: { p: placed('c:\\users\\DEV\\p', '\\') },
   answers: { at: { $by: { 'D:\\new': 'folder', 'd:\\taken': 'folder', 'C:\\Users\\dev\\p': 'folder', 'D:\\': 'folder' } }, ...answers },
@@ -149,6 +155,8 @@ const ON_WINDOWS: Array<[World, Call[]]> = [
   [onWindows({}), [['relocate', 'p', 'c:/users/dev/P'], ['relocate', 'p', 'd:\\taken'], ['relocate', 'p', 'D:/new'], ...LEFT]],
   [onWindows({ at: { $by: { 'C:\\Users\\dev\\p': 'folder', 'D:\\': 'folder' } } }), [['relocate', 'p', 'c:\\users\\dev\\p\\in', MOVE], ['relocate', 'p', 'D:\\p2', MOVE]]],
 ];
+
+export const refusedRepairs = { 'relocations-refused': { ...scenarios(app, REFUSED), platform: 'linux' } };
 
 export default {
   'relocations': { ...scenarios(app, RELOCATED), platform: 'linux' },

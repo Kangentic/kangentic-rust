@@ -215,6 +215,16 @@ pub fn git_os_reason_of(error: &Caught) -> Option<&str> {
     })
 }
 
+/// What kind of text a failed git wrote as an error.
+#[must_use]
+pub fn git_stderr_kind_of(error: &Caught) -> Option<&str> {
+    word_of(
+        error,
+        |facts| &facts.stderr_kind,
+        |word| matches!(word, "empty" | "fatal_line" | "error_line" | "other_text"),
+    )
+}
+
 #[must_use]
 pub fn git_subcommand_of(error: &Caught) -> Option<&str> {
     word_of(
@@ -383,7 +393,10 @@ fn is_expected_by_itself(error: &Caught) -> bool {
     let name = facts.error.name.as_deref();
     facts.is_user_configuration
         || name.is_some_and(|name| EXPECTED_FAILURE_NAMES.contains(&name))
-        || facts.git_cause.as_deref() == Some("dubious_ownership")
+        || matches!(
+            facts.git_cause.as_deref(),
+            Some("dubious_ownership" | "xcode_license")
+        )
         || (name == Some("WorktreeSetupScriptError") && facts.plain_exit)
         || is_network_failure(error)
 }
@@ -449,6 +462,7 @@ pub fn send_handled_failure(
         ("syscall", syscall_of(caught)),
         ("git_cause", git_cause_of(error)),
         ("git_os_reason", git_os_reason_of(error)),
+        ("git_stderr", git_stderr_kind_of(error)),
         ("git_subcommand", git_subcommand_of(error)),
         ("git_binary", git_binary_of(error)),
         ("az_server_code", az_server_code_of(error)),

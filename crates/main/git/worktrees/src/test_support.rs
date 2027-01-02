@@ -912,6 +912,8 @@ pub(crate) enum Played {
     Gone,
     /// It prints this and ends well.
     Prints(String),
+    /// It ends with this code, and with these words.
+    Refuses(i64, &'static str),
 }
 
 type PlaysCommand = dyn Fn(&str) -> Option<Played> + Send + Sync;
@@ -934,8 +936,8 @@ impl Processes for Programs {
         let Some(played) = (self.0)(&format!("{command} {}", args.join(" "))) else {
             return SystemProcesses.spawn(command, args, options);
         };
-        let ended = ExitStatus {
-            code: Some(0),
+        let ended = |code| ExitStatus {
+            code: Some(code),
             signal: None,
         };
         let (tells, events) = tokio::sync::mpsc::unbounded_channel();
@@ -950,8 +952,14 @@ impl Processes for Programs {
             Played::Prints(text) => vec![
                 ChildEvent::Spawned,
                 ChildEvent::Stdout(text.into_bytes()),
-                ChildEvent::Exit(ended.clone()),
-                ChildEvent::Close(ended),
+                ChildEvent::Exit(ended(0)),
+                ChildEvent::Close(ended(0)),
+            ],
+            Played::Refuses(code, words) => vec![
+                ChildEvent::Spawned,
+                ChildEvent::Stderr(words.as_bytes().to_vec()),
+                ChildEvent::Exit(ended(code)),
+                ChildEvent::Close(ended(code)),
             ],
         } {
             tells.send(event).unwrap();
@@ -1073,6 +1081,8 @@ pub(crate) enum Said {
     Prints(String),
     /// It ends with code 1, and says so. Without a word that would count as an answer.
     Refuses,
+    /// It ends with this code, and with these words.
+    RefusesWith(i64, &'static str),
     /// The computer cannot be asked.
     Down(&'static str),
 }
@@ -1103,6 +1113,7 @@ impl ScriptedRemote {
             let (code, stdout, stderr) = match answer(&args.join(" ")) {
                 Said::Prints(text) => (0, text.into_bytes(), ""),
                 Said::Refuses => (1, Vec::new(), "fatal: no"),
+                Said::RefusesWith(code, words) => (code, Vec::new(), words),
                 Said::Down(reason) => return Err(reason),
             };
             Ok(RemoteGitResult {

@@ -9,11 +9,13 @@ use kangentic_agent_common::utility_process::late_timer::late_timer_bucket;
 use kangentic_agent_launch::launch::cli_version_tag;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::{
-    git_cause_of, git_os_reason_of, git_subcommand_of,
+    git_cause_of, git_os_reason_of, git_stderr_kind_of, git_subcommand_of,
 };
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_git_core::process::git_command_error::WorktreeLeft;
+use kangentic_git_core::process::git_command_error::{
+    GitCommandError, GitFailureCause, WorktreeLeft, is_timed_run_without_xcode_license,
+};
 use kangentic_pty_host::client::DescribeTimeout;
 use kangentic_pty_host::request_errors::{HOST_STDERR_SETTLE, TimeoutFacts};
 use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;
@@ -173,7 +175,18 @@ pub fn is_remote_link_refusal(error: &Caught) -> bool {
 /// Whether a start that ended before it had a terminal failed for a reason that is no fault of the app.
 #[must_use]
 pub fn is_expected_before_start(error: &Caught) -> bool {
-    is_remote_link_refusal(error) || is_plain_setup_script_exit(error)
+    is_remote_link_refusal(error)
+        || is_plain_setup_script_exit(error)
+        || is_xcode_license_refusal(error)
+}
+
+/// `isXcodeLicenseRefusal(error)`. The notice of the start shows the words, which name the command.
+fn is_xcode_license_refusal(error: &Caught) -> bool {
+    let is_refused = |error: &Caught| {
+        has_name(error, GitCommandError::NAME)
+            && git_cause_of(error) == Some(GitFailureCause::XcodeLicense.as_str())
+    };
+    itself_or_cause(error, is_refused) || is_timed_run_without_xcode_license(&error.error().message)
 }
 
 const SETUP_SCRIPT_ERROR_NAME: &str = "WorktreeSetupScriptError";
@@ -236,7 +249,7 @@ fn put_setup_script(tags: &mut Tags, facts: &Facts) {
 
 /// `gitFactTags(error)`
 fn put_git_facts(tags: &mut Tags, error: &PreflightError) {
-    let is_git = |error: &&Caught| has_name(error, "GitCommandError");
+    let is_git = |error: &&Caught| has_name(error, GitCommandError::NAME);
     let Some(git) = Some(&error.caught)
         .filter(is_git)
         .or(error.caught.cause().filter(is_git))
@@ -246,6 +259,7 @@ fn put_git_facts(tags: &mut Tags, error: &PreflightError) {
     let words = [
         ("git_cause", git_cause_of(git)),
         ("git_os_reason", git_os_reason_of(git)),
+        ("git_stderr", git_stderr_kind_of(git)),
         ("git_subcommand", git_subcommand_of(git)),
     ];
     for (name, word) in words {

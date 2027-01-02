@@ -201,11 +201,14 @@ text_enum! {
         BranchCheckedOut = "worktree_branch_checked_out",
         BranchExists = "worktree_branch_exists",
         PathRegistered = "worktree_path_registered",
+        /// The folder is gone and somebody locked its worktree, so no prune clears it.
+        PathLocked = "worktree_path_locked",
         PathExists = "worktree_path_exists",
         InvalidReference = "worktree_invalid_reference",
         InvalidBranchName = "worktree_invalid_branch_name",
         RefLock = "worktree_ref_lock",
         NotARepository = "worktree_not_a_repository",
+        XcodeLicense = "worktree_xcode_license",
         Permission = "worktree_permission",
         NoSpace = "worktree_no_space",
         Other = "worktree_other",
@@ -225,6 +228,7 @@ static WORKTREE_REFUSALS: LazyLock<Vec<(WorktreeFailureCause, JsRegex)>> = LazyL
             Cause::PathRegistered,
             "is a missing but already registered worktree",
         ),
+        phrase(Cause::PathLocked, "is a missing but locked worktree"),
         phrase(
             Cause::BranchExists,
             "^fatal: a branch named '.*' already exists",
@@ -236,6 +240,7 @@ static WORKTREE_REFUSALS: LazyLock<Vec<(WorktreeFailureCause, JsRegex)>> = LazyL
             "^fatal: '.*' is not a valid branch name",
         ),
         phrase(Cause::NotARepository, phrases::NOT_A_REPOSITORY),
+        phrase(Cause::XcodeLicense, phrases::XCODE_LICENSE),
         phrase(Cause::Permission, phrases::PERMISSION_DENIED),
         phrase(Cause::NoSpace, phrases::NO_SPACE),
     ]
@@ -278,7 +283,7 @@ mod tests {
     use super::*;
     use crate::GitError;
     use crate::process::git_command_error::{
-        GitCommandError, dubious_ownership_refusal_text, is_not_a_repository_error,
+        GitCommandError, git_failure_text, is_not_a_repository_error, is_xcode_license_refusal,
     };
     use crate::worktree::windows_path_budget::is_path_length_error;
     use kangentic_agent_common::process::NodeError;
@@ -393,7 +398,6 @@ mod tests {
                 case.assert_returns(&json!({
                     "name": plain_name(name),
                     "message": error.to_string(),
-                    "refusalText": dubious_ownership_refusal_text(link),
                     "notARepository": is_not_a_repository_error(link),
                     "folderGone": gone,
                     "convertedName": if gone { ProjectFolderMissingError::NAME } else { plain_name(name) },
@@ -403,6 +407,19 @@ mod tests {
                     "plainSetupScriptExit": is_plain_setup_script_exit(link),
                     "pathLength": is_path_length_error(link),
                     "setup": setup,
+                }));
+            }
+        }
+    }
+
+    #[test]
+    fn gives_the_words_of_git_and_knows_the_license_of_xcode() {
+        for case in cases("newer/shown-failures") {
+            for wrapped in [false, true] {
+                let (_, error) = build(&case.argument::<Vec<Value>>(0), wrapped);
+                case.assert_returns(&json!({
+                    "text": git_failure_text(&*error),
+                    "isLicense": is_xcode_license_refusal(&*error),
                 }));
             }
         }

@@ -17,6 +17,7 @@ use kangentic_db_repositories::{
 };
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::diff::diff_watcher::DiffWatcher;
+use kangentic_git_core::process::git_command_error::is_xcode_license_refusal;
 use kangentic_git_core::process::git_spawn::GitSpawnOptions;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::disk::WorktreeDisk;
@@ -484,7 +485,10 @@ impl ProjectRelocation {
             }
         }
         if let Err(error) = self.folders.repair_worktrees(project_path, &there).await {
-            self.report(&error, "worktree_repair");
+            // Git runs nothing where nobody has accepted the Xcode license, and that is the user's to do.
+            if !is_xcode_license_refusal(&*error) {
+                self.report(&error, "worktree_repair");
+            }
             tracing::warn!("[PROJECT_RELOCATE] git worktree repair failed (non-fatal): {error}");
         }
     }

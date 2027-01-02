@@ -226,8 +226,8 @@ impl TaskWorktrees for Worktrees {
         Box::pin(self.git().is_git_repo(project_path))
     }
 
-    fn has_commits<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, bool> {
-        Box::pin(self.git().has_commits(project_path))
+    fn has_commits<'a>(&'a self, project_path: &'a str) -> Work<'a, bool> {
+        Box::pin(async move { Ok(self.git().has_commits(project_path).await?) })
     }
 
     fn classify_base_ref<'a>(

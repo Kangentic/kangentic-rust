@@ -325,10 +325,10 @@ impl TaskWorktrees for FakeWorktrees {
         ))
     }
 
-    fn has_commits<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, bool> {
-        Box::pin(std::future::ready(
-            self.fake.quiet("has-commits", "").unwrap_or(true),
-        ))
+    fn has_commits<'a>(&'a self, _: &'a str) -> Work<'a, bool> {
+        let answer = self.fake.look("has-commits", "").map_err(failed);
+        let has_commits = answer.map(|answer| answer.as_bool().unwrap_or(true));
+        Box::pin(std::future::ready(has_commits))
     }
 
     fn classify_base_ref<'a>(
@@ -1264,6 +1264,7 @@ fn replays_how_a_task_gets_its_worktree_and_branch() {
         "spares-adopted",
         "base-drifts",
         "task-branches",
+        "newer/task-branches-refused",
         "directory-occupants",
         "spawn-notices",
     ];

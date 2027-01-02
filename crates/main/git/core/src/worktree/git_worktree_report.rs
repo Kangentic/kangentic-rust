@@ -107,6 +107,7 @@ fn known_facts(error: &(dyn Error + 'static)) -> Facts {
         return Facts {
             git_cause: Some(error.git_cause.to_string()),
             os_reason: Some(error.os_reason.to_string()),
+            stderr_kind: Some(error.stderr_kind.to_string()),
             git_subcommand: Some(error.git_subcommand.to_string()),
             exit_code: Some(error.exit_code.into()),
             ..Facts::default()
@@ -269,7 +270,8 @@ mod tests {
             sent(&GitError::from(refused)),
             [
                 "exit_code=128 cause_name=Error stage=head_read source=git_worktree \
-              error_name=GitCommandError git_cause=missing_object git_os_reason=other git_subcommand=log error"
+              error_name=GitCommandError git_cause=missing_object git_os_reason=other git_stderr=fatal_line \
+              git_subcommand=log error"
             ]
         );
         let killed = GitRunError {

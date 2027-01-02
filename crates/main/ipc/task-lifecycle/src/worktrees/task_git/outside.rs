@@ -130,8 +130,8 @@ pub trait TaskWorktrees: StartupWorktrees {
     /// `isGitRepo`
     fn is_git_repo<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, bool>;
 
-    /// `hasCommits`
-    fn has_commits<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, bool>;
+    /// `hasCommits`. Fails only when git runs nothing until the Xcode license is accepted.
+    fn has_commits<'a>(&'a self, project_path: &'a str) -> Work<'a, bool>;
 
     /// `classifyBaseRef`
     fn classify_base_ref<'a>(

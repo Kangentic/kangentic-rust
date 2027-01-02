@@ -430,22 +430,28 @@ fn settings_take_branches_only() {
     );
 }
 
-/// A page of its own, because the shared one has kept a list of branches. Its git answers a question for that list with this error,
-/// in the form in which the core's errors reach a page. The form for a new task is open, and the picker in it.
+/// From here on git answers the question for the list with this error.
 #[track_caller]
-fn open_with_failing_list(project: &str, error: &str) -> Page {
-    let page = launch_page();
+fn fail_list(page: &Page, error: &str) {
     page.evaluate_with(
         "(error) => {
           const { git } = window.electronAPI;
           const original = git.listBranches;
-          window.__restoreListBranches = () => { git.listBranches = original; };
+          window.__restoreListBranches ??= () => { git.listBranches = original; };
           git.listBranches = async () => {
             throw new Error(`Error invoking remote method 'git:listBranches': ${error}`);
           };
         }",
         error,
     );
+}
+
+/// A page of its own, because the shared one has kept a list of branches. Its git answers a question for that list with this error,
+/// in the form in which the core's errors reach a page. The form for a new task is open, and the picker in it.
+#[track_caller]
+fn open_with_failing_list(project: &str, error: &str) -> Page {
+    let page = launch_page();
+    fail_list(&page, error);
     create_project(&page, &format!("{project} {}", run_id()));
     click_add_task(&page);
     segment(&page).click();
@@ -467,6 +473,19 @@ fn refused_list() {
     // As git wrote it, with the command on a line of its own, and nothing in front of it.
     assert_eq!(list_error(&page).text_content(), refusal);
     expect(&page.get_by_text("No branches found")).to_have_count(0);
+
+    // Other words of git, and words that nothing in the app knows. A refusal is not kept, so the picker asks again.
+    for words in [
+        "You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a \
+         Terminal window to review and agree to the Xcode and Apple SDKs license.",
+        "xcrun: the developer tools answered something else",
+    ] {
+        fail_list(&page, &format!("RefusalError: {words}"));
+        segment(&page).click();
+        expect(&list_error(&page)).to_have_count(0);
+        segment(&page).click();
+        expect(&list_error(&page)).to_have_text(words);
+    }
 }
 
 /// Only a refusal has words for the user. Any other error leaves the list empty, so that no raw one shows.

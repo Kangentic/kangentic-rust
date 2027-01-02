@@ -96,7 +96,7 @@ function app(world: SystemWorld, log: Log) {
   let hooks: Parameters<typeof setAgentListHooks>[0] | undefined;
   const failure = (error: unknown) => {
     const text = error instanceof Error ? error.message : '';
-    return text.startsWith('fatal: ') ? new GitCommandError({ stdout: '', stderr: text, exitCode: 128, args: ['branch'] }) : text.startsWith('EACCES') ? Object.assign(new Error(text), { code: 'EACCES' }) : error;
+    return /^(?:fatal: |You have not |xcrun: |error launching )/.test(text) ? new GitCommandError({ stdout: '', stderr: text, exitCode: 128, args: ['branch'] }) : text.startsWith('EACCES') ? Object.assign(new Error(text), { code: 'EACCES' }) : error;
   };
   const restore = replace({
     noteAccountsConfigChanged: () => { fake.ask('accounts-changed'); },
@@ -334,7 +334,10 @@ const GIT: Array<[SystemWorld, Call[]]> = [
   [{}, [send('git:listBranches'), refs('main'), refs('')]],
   // Branches ask whether the project is a repository, and a reference whether its folder is in one.
   ...['is-repo', 'is-project-repo'].map((name): [SystemWorld, Call[]] => [{ ...OPEN, files: { '/p/a': 'a' }, answers: { [name]: false, branches: [], 'resolve-ref': { ok: true, kind: 'branch', sha: 'a' } } }, [send('git:listBranches'), refs('main')]]),
-  ...[true, false].flatMap((isRemote) => ['fatal: not a git repository (or any of the parent directories): .git', "fatal: detected dubious ownership in repository at '/p'\n", "fatal: Zweifelhafte Eigentumsverhältnisse im Repository unter '/p' erkannt\n", 'It ended'].map((why): [SystemWorld, Call[]] => (
+];
+/** Git failed, or something else did. */
+const LISTS_THAT_FAIL: Array<[SystemWorld, Call[]]> = [
+  ...[true, false].flatMap((isRemote) => ['fatal: not a git repository (or any of the parent directories): .git', "fatal: detected dubious ownership in repository at '/p'\n", "fatal: Zweifelhafte Eigentumsverhältnisse im Repository unter '/p' erkannt\n", 'It ended', "You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license'.\n", 'xcrun: something else\n', 'error launching git: The system cannot find the path specified.\r\n'].map((why): [SystemWorld, Call[]] => (
     [{ ...OPEN, files: { '/p/a': 'a' }, answers: { 'is-remote': isRemote, branches: failed(why) } }, [send('git:listBranches')]]
   ))),
 ];
@@ -394,6 +397,8 @@ const HANDOFFS: Array<[SystemWorld, Call[]]> = [
 ];
 
 const onLinux = (worlds: Array<[SystemWorld, Call[]]>) => ({ ...scenarios(app, worlds), platform: 'linux' });
+
+export const failedLists = { 'git-branch-lists': onLinux(LISTS_THAT_FAIL) };
 
 export default {
   'system-settings': onLinux(SETTINGS),
