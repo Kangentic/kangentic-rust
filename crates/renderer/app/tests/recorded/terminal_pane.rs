@@ -1175,6 +1175,61 @@ fn a_rest_that_hangs_is_asked_for_once_more_and_then_searched() {
     );
 }
 
+#[test]
+fn a_search_that_was_cleared_does_not_run_again_when_the_rest_comes() {
+    let lines = from_the_question(&[
+        json!(["find", "word", "older"]),
+        json!(["clears"]),
+        answer_history(),
+        json!(["wait", 100]),
+    ]);
+    assert_eq!(
+        lines,
+        [
+            json!(["finds", "older", "word"]),
+            json!(["write", ALL_OF_THE_LATE]),
+            json!(["bottom"]),
+        ]
+    );
+}
+
+/// The kept output would be written over the screen of a program that has one of its own, and over the conversation
+/// that its agent shows once it has left that screen.
+#[test]
+fn a_full_screen_program_and_a_whole_conversation_are_not_written_over() {
+    let asks = json!(["asks", { "whole": true }]);
+    let searched = [
+        json!(["scroll", 4000, 100]),
+        json!(["listens"]),
+        json!(["find", "word", "older"]),
+        json!(["wait", 100]),
+    ];
+    let takes_the_screen = [json!(["data", "s1", "\u{1b}[?1049h"]), json!(["wait", 1])];
+    let gives_it_back = [json!(["data", "s1", "\u{1b}[?1049l"]), json!(["wait", 1])];
+
+    let own_screen = with_a_long_output(&[&takes_the_screen[..], &searched].concat());
+    assert!(!own_screen.contains(&asks), "{own_screen:?}");
+
+    let conversation = [
+        json!(["opens"]),
+        json!(["answer", "sessions.openHistoryView", "opened"]),
+    ];
+    let steps = [
+        &takes_the_screen[..],
+        &conversation,
+        &gives_it_back,
+        &searched,
+    ]
+    .concat();
+    let shown = with_a_long_output(&steps);
+    assert!(!shown.contains(&asks), "{shown:?}");
+
+    // Without a conversation the program's own output is there again, and the rest of it is asked for.
+    let steps = [&takes_the_screen[..], &gives_it_back, &searched].concat();
+    let back = with_a_long_output(&steps);
+    assert!(back.contains(&asks), "{back:?}");
+}
+
 /// What a terminal says of its place while it is written is of no use.
 #[test]
 fn a_place_is_kept_when_the_terminal_goes_while_all_of_it_is_written() {
