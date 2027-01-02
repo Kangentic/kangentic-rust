@@ -347,6 +347,31 @@ async fn a_quit_while_the_next_host_is_waited_for_starts_none() {
     assert!(lock(&rig.lifecycle.ups).is_empty());
 }
 
+/// On Windows the program of a new version's host is copied first. A page says what it shows before that is done.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_is_held_starts_when_it_may_and_hears_all_that_was_said() {
+    let rig = Rig::with(Setup::default());
+    rig.transport.hold();
+    rig.transport
+        .post(HostCommand::ForgetRenderer { renderer_id: 1 });
+    let asked = rig.ask(reap(), BUDGET);
+    pass(1_000).await;
+    assert_eq!(rig.starts(), 0);
+    assert!(!asked.is_settled());
+    rig.transport.start();
+    assert_eq!(rig.starts(), 1);
+    assert_eq!(
+        rig.host().posted(),
+        ["init", "forgetRenderer", "reapTaggedProcesses"]
+    );
+
+    let rig = Rig::with(Setup::default());
+    rig.transport.hold();
+    rig.transport.shut_down(None);
+    rig.transport.start();
+    assert_eq!(rig.starts(), 0);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_lost_agent_is_ended_with_all_it_started() {
     let rig = Rig::started();

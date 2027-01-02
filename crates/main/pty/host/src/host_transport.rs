@@ -185,6 +185,8 @@ struct State {
     lifecycle: Option<Arc<dyn HostLifecycle>>,
     fallback: Option<Arc<dyn HostTransport>>,
     is_shutting_down: bool,
+    /// No host starts before [`UtilityHostTransport::start`] is called.
+    is_held: bool,
     /// The host is asked to keep the agents for the next app. Until it has answered, nothing else is said to it.
     is_leaving: bool,
     had_host: bool,
@@ -248,9 +250,16 @@ impl UtilityHostTransport {
         lock(&self.state).requests = last.request_id;
     }
 
+    /// What the host is told waits until [`Self::start`], because its program is still being made. Otherwise the first page
+    /// that says what it shows would start it.
+    pub fn hold(&self) {
+        lock(&self.state).is_held = true;
+    }
+
     /// `start()`
     pub fn start(&self) {
         self.change(|state| {
+            state.is_held = false;
             self.ensure_child(state);
         });
     }
@@ -301,6 +310,7 @@ impl UtilityHostTransport {
     /// `ensureChild()`: starts a host when there is none and there may be one.
     fn ensure_child(&self, state: &mut State) {
         let may_start = state.child.is_none()
+            && !state.is_held
             && !state.is_shutting_down
             && state.fallback.is_none()
             && state.restart.is_none()
