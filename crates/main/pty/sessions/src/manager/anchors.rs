@@ -4,12 +4,13 @@ use kangentic_activity_tracking::TurnStartCause;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_shared_types::{Number, OpeningPromptDelivery, Session};
 use kangentic_usage_stats::ToolCallTotals;
+use serde::{Deserialize, Serialize};
 
 use super::SessionManager;
 use crate::events::{ManagerEvent, TurnAnchor};
 
 /// `TranscriptPositionSample`: how far the transcript was read when the session went idle.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct IdlePosition {
     anchor: Option<TranscriptAnchor>,
     /// More of it is still to be read.
@@ -24,7 +25,7 @@ impl IdlePosition {
 }
 
 /// `TurnTranscriptAnchor`
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct OpenTurn {
     started_at: Number,
     pub(super) anchor: Option<TranscriptAnchor>,
@@ -32,7 +33,41 @@ pub(super) struct OpenTurn {
     follows_read_in_flight: bool,
 }
 
+/// Where the turns of one session began, for the app that goes on with it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(super) struct CarriedAnchors {
+    idle_position: Option<IdlePosition>,
+    open_turn: Option<OpenTurn>,
+    work_turn_start: Option<Number>,
+}
+
 impl SessionManager {
+    pub(super) fn carried_anchors(&self, session_id: &str) -> CarriedAnchors {
+        let open_turn = self.open_turns.borrow().get(session_id).cloned();
+        CarriedAnchors {
+            idle_position: self.idle_positions.borrow().get(session_id).cloned(),
+            // The read that was under way ends with this app.
+            open_turn: open_turn.map(|turn| OpenTurn {
+                follows_read_in_flight: false,
+                ..turn
+            }),
+            work_turn_start: self.work_turn_starts.borrow().get(session_id).copied(),
+        }
+    }
+
+    pub(super) fn take_over_anchors(&self, session_id: &str, carried: CarriedAnchors) {
+        let id = || session_id.to_owned();
+        self.idle_positions
+            .borrow_mut()
+            .extend(carried.idle_position.map(|position| (id(), position)));
+        self.open_turns
+            .borrow_mut()
+            .extend(carried.open_turn.map(|turn| (id(), turn)));
+        self.work_turn_starts
+            .borrow_mut()
+            .extend(carried.work_turn_start.map(|started_at| (id(), started_at)));
+    }
+
     pub(super) fn sample_transcript_position(&self, session_id: &str) -> IdlePosition {
         let positions = self.positions.borrow().clone();
         positions.map_or_else(IdlePosition::default, |positions| IdlePosition {

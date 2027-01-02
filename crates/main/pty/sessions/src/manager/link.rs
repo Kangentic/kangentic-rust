@@ -18,6 +18,7 @@ use kangentic_pty_host::protocol::HostCommand;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::{
     SessionIdCaptureOutcome, SessionIdHost,
 };
+use kangentic_pty_lifecycle::readers::ReadFrom;
 use kangentic_pty_lifecycle::readers::session_history_reader::{
     SessionHistoryAttach, SessionHistoryHost,
 };
@@ -525,7 +526,7 @@ impl SessionManager {
             agent_name: session.agent_name.clone(),
             cli_target: session.cli_target.clone(),
             reports_background_commands: session.reports_background_commands,
-            start_at_end: false,
+            start: ReadFrom::Beginning,
             wait_for_file,
         });
     }

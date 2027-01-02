@@ -109,6 +109,9 @@ pub enum StartError {
     ShuttingDown,
     #[error("No agent slot is free for an early launch")]
     NoSlotForEarlyLaunch,
+    /// Taking it over comes before every start, so nobody is meant to see this.
+    #[error("The task's agent still works from before the update")]
+    AgentWorksOn,
     #[error("{0}")]
     Spawn(Rc<SpawnError>),
     /// The host was not asked, or did not say, whether it still has the session.
@@ -480,6 +483,12 @@ impl SessionManager {
             }
             return Err(StartError::ShuttingDown);
         }
+        if start.input.shell_for.is_none() && self.is_task_kept(&start.input.task_id) {
+            if let Some(id) = &given_id {
+                self.release_hold(&start, id);
+            }
+            return Err(StartError::AgentWorksOn);
+        }
         if start.input.input_in_alternate_screen == Some(true)
             && let Some(id) = &given_id
         {
@@ -757,6 +766,7 @@ impl SessionManager {
         let rejoin = RejoinSpawn {
             pty: pty.clone(),
             opening_text: adoption.opening_text,
+            carried: None,
         };
         let session = match self.do_spawn(start, Some(rejoin)).await {
             Ok(session) => session,
@@ -806,7 +816,7 @@ impl SessionManager {
         });
     }
 
-    async fn do_spawn(
+    pub(super) async fn do_spawn(
         self: &Rc<Self>,
         mut start: StartInput,
         rejoin: Option<RejoinSpawn>,

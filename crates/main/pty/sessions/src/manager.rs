@@ -10,6 +10,7 @@ mod anchors;
 mod distros;
 mod ending;
 mod grids;
+mod handover;
 mod host_events;
 mod input;
 mod launches;
@@ -89,6 +90,7 @@ use crate::turns::Answer;
 use crate::typing::automated_keys::AutomatedKeys;
 
 pub use self::distros::WslPrograms;
+pub use self::handover::{HandedOverSession, LeavingAgents, TakenOver};
 pub use self::host_events::DataTapHold;
 pub use self::input::AccountHome;
 pub use self::outside::{
@@ -282,6 +284,12 @@ pub struct SessionManager {
     spawning: Cell<usize>,
     in_flight: RefCell<IndexMap<String, Rc<InFlightSpawn>>>,
     adoptions: RefCell<HashMap<String, Adoption>>,
+    /// Sessions of the app before this one whose agents work on and that have no row here yet.
+    kept: RefCell<IndexMap<String, HandedOverSession>>,
+    /// Those whose agents work on when this app ends. They are in no list any more.
+    leaving: RefCell<Vec<handover::LeavingAgent>>,
+    /// Whether the host outlives an update of the app.
+    agents_can_stay: RefCell<Box<dyn Fn() -> bool>>,
     column_holds: RefCell<Vec<Rc<ColumnHolder>>>,
     /// What a start in the queue has beyond its input.
     queued: RefCell<HashMap<String, QueuedStart>>,
@@ -411,6 +419,9 @@ impl SessionManager {
                 spawning: Cell::default(),
                 in_flight: RefCell::default(),
                 adoptions: RefCell::default(),
+                kept: RefCell::default(),
+                leaving: RefCell::default(),
+                agents_can_stay: RefCell::new(Box::new(|| false)),
                 column_holds: RefCell::default(),
                 queued: RefCell::default(),
                 host_exit_wait: Cell::default(),
@@ -604,13 +615,15 @@ impl SessionManager {
             || self.has_stream_subscriber(session_id)
     }
 
-    /// The app quits. The host is told last, with how long it may wait.
+    /// The app quits. The host is told last, with how long it may wait. It hears nothing when it keeps agents for the next app.
     pub fn dispose(&self) {
         self.telemetry.dispose();
-        self.parts
-            .host
-            .transport()
-            .shut_down(self.host_exit_wait.get());
+        if self.leaving.borrow().is_empty() {
+            self.parts
+                .host
+                .transport()
+                .shut_down(self.host_exit_wait.get());
+        }
         let timers = &self.parts.main.timers;
         for (_, timer) in self.resting_grid_timers.take() {
             timers.clear(timer);

@@ -64,5 +64,6 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kangentic-activity-engine.workspace = true
 kangentic-port-fixtures.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

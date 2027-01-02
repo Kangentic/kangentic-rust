@@ -5,6 +5,7 @@ mod calls;
 mod events;
 mod looks;
 mod ready_shell;
+mod taken_over;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -18,7 +19,7 @@ use futures_util::future::BoxFuture;
 use indexmap::IndexSet;
 use kangentic_activity_tracking::background_shell::{OutputFileSample, OutputFiles};
 use kangentic_activity_tracking::{
-    ActivityEngine, CommandReader, Timers, TraceFiles, TraceRecorder,
+    ActivityEngine, ActivityEngineHost, CommandReader, Timers, TraceFiles, TraceRecorder,
 };
 use kangentic_agent_common::agent::cli::cli_identity::CliIdentities;
 use kangentic_agent_common::agent::cli::which::which_all;
@@ -255,6 +256,23 @@ fn no_program() -> BoxFuture<'static, Vec<String>> {
     std::future::ready(Vec::new()).boxed()
 }
 
+/// What a manager of a story works with. Two managers can share one, the later after the earlier.
+struct World {
+    fake: FakeMain,
+    outside: FakeOutside,
+    host: Arc<PlayedHost>,
+    disk: Arc<MemoryDisk>,
+    platform: Platform,
+}
+
+/// A manager, and the parts of it that a story steers.
+struct Built {
+    manager: Rc<SessionManager>,
+    processes: Arc<PlayedProcesses>,
+    wsl: PlayedWsl,
+    reaps: Rc<TaskReapReporter>,
+}
+
 struct Player {
     fake: FakeMain,
     outside: FakeOutside,
@@ -281,23 +299,38 @@ enum Held {
     Retry(Box<dyn Fn(LaunchRetryOutcome)>),
 }
 
-impl Player {
-    async fn new(
-        story: &Story,
+impl World {
+    fn new(
         files: BTreeMap<String, String>,
+        answers: PlayedAnswers,
+        host_pid: Option<u32>,
         platform: Platform,
-        trace: Vec<Vec<Value>>,
     ) -> Self {
         let disk = Arc::new(MemoryDisk::new(files));
         let fake = FakeMain::on_local_set(disk.clone());
-        let outside = FakeOutside::new(&fake);
+        let host = PlayedHost::new(fake.log.clone(), fake.timers.clone(), answers, host_pid);
+        Self {
+            outside: FakeOutside::new(&fake),
+            fake,
+            host,
+            disk,
+            platform,
+        }
+    }
+
+    async fn build(
+        &self,
+        engine: impl FnOnce(Rc<dyn ActivityEngineHost>) -> Rc<dyn ActivityEngine>,
+    ) -> Built {
+        let Self {
+            fake,
+            outside,
+            host,
+            disk,
+            platform,
+        } = self;
+        let platform = *platform;
         let main = fake.main();
-        let host = PlayedHost::new(
-            fake.log.clone(),
-            fake.timers.clone(),
-            story.answers.clone(),
-            story.host_pid,
-        );
         let processes = Arc::<PlayedProcesses>::default();
         let off_main = Arc::new(OffMain::new(processes.clone(), platform, None));
         let on_disk = disk.clone();
@@ -407,13 +440,45 @@ impl Player {
             resting_grid_delay: RESTING_GRID_DELAY,
             main,
         };
+        let manager = SessionManager::new(parts, engine);
+        manager.set_shell(Some("/bin/bash".to_owned()));
+        Built {
+            manager,
+            processes,
+            wsl,
+            reaps,
+        }
+    }
+}
+
+impl Player {
+    async fn new(
+        story: &Story,
+        files: BTreeMap<String, String>,
+        platform: Platform,
+        trace: Vec<Vec<Value>>,
+    ) -> Self {
+        let world = World::new(files, story.answers.clone(), story.host_pid, platform);
         let engine: RefCell<Option<Rc<ReplayedEngine>>> = RefCell::default();
-        let manager = SessionManager::new(parts, |owner| {
-            let replayed = ReplayedEngine::new(trace, fake.timers.clone(), owner);
+        let timers = world.fake.timers.clone();
+        let built = world.build(|owner| {
+            let replayed = ReplayedEngine::new(trace, timers, owner);
             engine.replace(Some(replayed.clone()));
             replayed as Rc<dyn ActivityEngine>
         });
-        manager.set_shell(Some("/bin/bash".to_owned()));
+        let Built {
+            manager,
+            processes,
+            wsl,
+            reaps,
+        } = built.await;
+        let World {
+            fake,
+            outside,
+            host,
+            disk,
+            ..
+        } = world;
         let hears = story
             .hears
             .iter()

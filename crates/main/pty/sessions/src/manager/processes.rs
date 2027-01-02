@@ -670,5 +670,6 @@ impl SessionManager {
             .find_live_session_by_task_id(task_id)
             .is_some()
             || !self.in_flight_spawns_of(task_id).is_empty()
+            || self.is_task_kept(task_id)
     }
 }
