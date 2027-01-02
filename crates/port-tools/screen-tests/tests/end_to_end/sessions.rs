@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::locator::Find;
 use crate::page::Page;
 use crate::steps::left;
 
@@ -245,6 +246,21 @@ pub fn wait_for_running_session(page: &Page) {
         );
         (runs == true).then_some(())
     });
+}
+
+/// Waits until the card of this task shows its agent. A page that has just loaded draws its board before it has the list
+/// of sessions, and a card clicked in between opens as one without an agent: on its edit form. Asking the core says
+/// nothing about what the page has.
+#[track_caller]
+pub fn wait_for_agent_on_card(page: &Page, task: &str) {
+    // The footer of a card with an agent is one of these two. A card without one has neither.
+    let footer = |name: &str| format!("[data-task-id=\"{task}\"] [data-testid=\"{name}\"]");
+    page.locator(&format!(
+        "{}, {}",
+        footer("usage-bar"),
+        footer("status-bar")
+    ))
+    .wait_visible(15_000);
 }
 
 /// Waits until the session of this task runs, and gives back its id.

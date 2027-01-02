@@ -21,7 +21,7 @@ use crate::processes::is_running;
 use crate::program::{App, Start};
 use crate::recorder::{Launch, Recorder};
 use crate::runner::File;
-use crate::sessions::{running_of, suspend, wait_for_task_session};
+use crate::sessions::{running_of, suspend, wait_for_agent_on_card, wait_for_task_session};
 use crate::steps::{must, set_timeout};
 use crate::tools::{Answer, Caller};
 
@@ -167,6 +167,8 @@ fn opens_paused_tasks() {
     dismiss_onboarding(page);
     wait_for_board(page);
     assert_eq!(run.launches().len(), 2);
+    // The card says that it is paused before the click counts as one on a paused task.
+    wait_for_agent_on_card(page, &task);
     page.locator("[data-swimlane-name=\"Planning\"]")
         .get_by_text(title)
         .first()
