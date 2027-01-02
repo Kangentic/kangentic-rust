@@ -29,6 +29,8 @@ interface World {
   files: Record<string, OutputFileSample>;
   terminated: string[];
   ledger: string[];
+  /** Sessions whose agent reports the end of each shell. */
+  reportsEnds: string[];
   /** A list of processes waits for the step `release`. */
   held: boolean;
 }
@@ -39,7 +41,7 @@ class Story {
   private nextPid = 100;
   private nextShell = 1;
   readonly world: World = {
-    roots: {}, alive: [], processes: [], fails: false, shells: {}, tools: {}, candidates: [], files: {}, terminated: [], ledger: [], held: false,
+    roots: {}, alive: [], processes: [], fails: false, shells: {}, tools: {}, candidates: [], files: {}, terminated: [], ledger: [], reportsEnds: [], held: false,
   };
   readonly steps: Step[] = [];
 
@@ -96,16 +98,28 @@ class Story {
     const agent = this.below(sessionId).find((info) => info.comm !== 'cmd')?.pid ?? world.roots[sessionId];
     const moved = dice.chance(0.3);
     const hasProcess = dice.chance(0.85);
+    const isLate = dice.chance(0.3);
     let pid = 0;
     if (moved) {
       world.tools[sessionId] = 1;
       pid = this.start(agent, 'bash');
+      // A busy computer reads the hook of the call long after its shell started.
+      if (isLate) {
+        this.set('processes');
+        this.steps.push(['advance', dice.pick([2000, 4000, 40_000])]);
+      }
       this.set('tools', 'processes');
-      this.steps.push(['advance', dice.pick([1000, 2000, 4000])]);
+      if (dice.chance(0.8)) this.steps.push(['noteCommandAnnounced', sessionId]);
+      this.steps.push(['advance', dice.pick([1000, 2000, 4000, 40_000])]);
       world.tools[sessionId] = 0;
     } else if (hasProcess) {
       pid = this.start(agent, dice.pick(['bash', 'cmd']));
       if (dice.chance(0.4)) this.start(this.start(pid, 'node'), 'cmd');
+      if (isLate) {
+        this.set('processes');
+        this.steps.push(['advance', dice.pick([1000, 2000, 4000, 12_000, 40_000])]);
+      }
+      if (dice.chance(0.7)) this.steps.push(['noteCommandAnnounced', sessionId]);
     }
     if (dice.chance(0.25)) {
       world.shells[sessionId].unnamed += 1;
@@ -193,12 +207,13 @@ class Story {
 const story = (dice: Dice): Step[] => {
   const told = new Story(dice);
   const sessionIds = dice.chance(0.5) ? ['one'] : ['one', 'two'];
+  told.steps.push(['set', 'reportsEnds', dice.pick([[], ['one'], ['one', 'two']])]);
   for (const sessionId of sessionIds) told.open(sessionId);
   for (let step = 0; step < 70; step += 1) told.next(dice.pick(sessionIds));
   return told.steps;
 };
 
-/** A quiet shell whose end was lost, among others that write on, for the reclaim after 30 quiet cycles. */
+/** A quiet shell whose end was lost, among others that write on. A quiet file ends none of them. */
 const quietStory = (dice: Dice): Step[] => {
   const told = new Story(dice);
   told.open('one');
@@ -250,8 +265,8 @@ export const watched = (processes: ProcessInfo[] = TERMINAL): Step[] => [
 
 export const cycles = (count: number): Step[] => Array.from({ length: count }, () => ['advance', 6000]);
 
-/** Two quiet shells with no known process, of which one ends and later the other: only so many are given up as
- *  are missing, the quietest first. With `tracked`, a third quiet shell has a known process and never is. */
+/** Two quiet shells with no known process, of which one ends and later the other, and neither is given up. With
+ *  `tracked`, a third quiet shell has a known process. */
 const fewMissing = (tracked: boolean, wrote: 'first' | 'second'): Step[] => {
   const kept = tracked ? ['kept'] : [];
   const processes = [...TERMINAL, ...(tracked ? [row(12, 11, 'bash')] : [])];
@@ -331,12 +346,90 @@ const namedAgain: Step[] = [
   ['dispose'], ['dispose'],
 ];
 
+const named = (...shellIds: string[]): Step => ['set', 'shells', { one: { named: shellIds, unnamed: 0 } }];
+const unnamed = (count: number): Step => ['set', 'shells', { one: { named: [], unnamed: count } }];
+const tools = (count: number): Step => ['set', 'tools', { one: count }];
+const processes = (...rows: ProcessInfo[]): Step => ['set', 'processes', [...TERMINAL, ...rows]];
+const reports: Step = ['set', 'reportsEnds', ['one']];
+const announced: Step = ['noteCommandAnnounced', 'one'];
+const look: Step = ['advance', 2000];
+const bash = (pid: number) => row(pid, 11, 'bash');
+
+/** The hook of a command is read after two looks have seen its shell. The hook's own short shell is there then too. */
+const lateHook = (...before: Step[]): Step[] => [
+  ...watched(), ...before, processes(bash(20)), look, look, processes(bash(20), bash(21)), look, announced, named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false],
+  look, look, processes(bash(20)), ...cycles(3), ['set', 'terminated', ['shell-1']], ...cycles(1), named(), processes(), ...cycles(3),
+];
+
+const LATE_STORIES: Step[][] = [
+  // With an agent that reports the ends of its shells, and with one that does not.
+  lateHook(reports), lateHook(),
+  // One look is not enough to make a helper, for either of them. The next short shell is not the command's.
+  ...[[reports], []].map((before): Step[] => [
+    ...watched(), ...before, processes(bash(20)), look, named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false], processes(bash(20), bash(21)), look, processes(bash(20)), ...cycles(4), processes(), ...cycles(4),
+  ]),
+  // The guessed process was another shell's: its end is no end for the one agent, and the only sign of the other.
+  ...[[reports], []].map((before): Step[] => [
+    ...watched(), ...before, named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false], processes(bash(21)), look, processes(), ...cycles(3), ['set', 'files', { 'shell-1': { sizeBytes: 1, mtimeMs: 1 } }], look,
+    ['set', 'files', { 'shell-1': { sizeBytes: 2, mtimeMs: 1 } }], look, ['set', 'terminated', ['shell-1']], ...cycles(2),
+  ]),
+  // A process that was named is no guess, also when one was guessed before.
+  [
+    ...watched(), reports, named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false], processes(bash(21), bash(22)), ['registerShellPid', 'one', 'shell-1', 22], look, processes(bash(21)), ...cycles(2),
+    named('shell-2'), ['noteBackgroundShellStarted', 'one', 'shell-2', false], look, ['registerShellPid', 'one', 'shell-2', 21], look, processes(), ...cycles(2),
+  ],
+  // The notice comes while the guessed process lives on, and then it ends nothing more.
+  [
+    ...watched(), reports, named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false], processes(bash(21)), look, look, ['set', 'terminated', ['shell-1']], look, processes(), ...cycles(2),
+  ],
+  // The notice comes before a process was found.
+  [
+    ...watched(), reports, named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false], ['set', 'terminated', ['shell-1']], look, processes(bash(21)), ...cycles(3),
+  ],
+  // Only what was first seen within half a minute is taken back, at its edge too.
+  ...[24_000, 28_000, 30_000, 32_000].map((later): Step[] => [
+    ...watched(), reports, processes(bash(20)), look, look, ['advance', later - 2000], announced, processes(bash(20), bash(21)), named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false],
+    look, look, processes(bash(20)), ...cycles(3),
+  ]),
+  // Nothing to take back: no list yet, no helper, one from before the first list, and a session nobody watches.
+  [['noteCommandAnnounced', 'nobody'], ['set', 'roots', { one: 10 }], ['set', 'alive', [10]], processes(bash(20)), reports, ['registerSession', 'one'], announced, look, announced, look, processes(), look, announced, ...cycles(2)],
+  // A real helper that is taken back is a helper again after the next quiet looks.
+  [...watched(), reports, processes(bash(20)), look, look, announced, look, look, processes(), ...cycles(3)],
+  // A shell without an id: a helper that was taken back does not show that it lives.
+  ...[[reports], []].map((before): Step[] => [
+    ...watched(), ...before, processes(bash(20)), look, look, announced, unnamed(1), ...cycles(4), processes(bash(20), bash(21)), ...cycles(2), processes(bash(20)), ...cycles(3), processes(), ...cycles(3),
+  ]),
+  // A call that is moved to the background minutes later, beside a helper that was taken back for it.
+  ...[[reports], []].flatMap((before) => [8, 20].map((looks): Step[] => [
+    ...watched(), ...before, processes(bash(20)), look, look, processes(bash(20), bash(22)), announced, tools(1), ...Array.from({ length: looks }, () => look), tools(0), named('shell-1'),
+    ['noteBackgroundShellStarted', 'one', 'shell-1', true], look, look, processes(bash(20)), ...cycles(3),
+  ])),
+  // Two shells outlast the call, so nobody can say which one is its own.
+  [...watched(), reports, tools(1), processes(bash(20), bash(21)), ...Array.from({ length: 20 }, () => look), tools(0), named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', true], ...cycles(3)],
+  // Another short shell at every look keeps the lasting one from being a helper only once.
+  [
+    ...watched(), reports, ...[21, 22, 23, 24].flatMap((pid): Step[] => [processes(bash(20), bash(pid)), look]), processes(bash(20)), look, named('shell-1'), processes(bash(20), bash(30)),
+    ['noteBackgroundShellStarted', 'one', 'shell-1', false], look, processes(bash(20)), ...cycles(3),
+  ],
+  // The first look stands while tools run one after the other.
+  [...watched(), reports, processes(bash(20)), look, tools(1), processes(bash(20), bash(21)), look, look, tools(0), processes(bash(20)), look, processes(), ...cycles(3)],
+  // A helper starts again under another id beside a new shell.
+  [...watched([...TERMINAL, bash(20), bash(21)]), processes(bash(20), bash(22), bash(23)), look, processes(bash(20), bash(22), bash(24)), look, look, processes(bash(20), bash(22)), ...cycles(3)],
+  // A named shell whose process was never found is not counted twice.
+  [
+    ...watched(), named('shell-1'), ['noteBackgroundShellStarted', 'one', 'shell-1', false], ...cycles(4), processes(bash(20), bash(21)), look, processes(bash(20), bash(22)), look, processes(bash(20), bash(23)), look, processes(bash(20)), ...cycles(4),
+    processes(), ...cycles(4),
+  ],
+];
+
 const ODD_STORIES = [
   fewMissing(false, 'first'), fewMissing(false, 'second'), fewMissing(true, 'first'), fewMissing(true, 'second'),
-  ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal, behindShim, namedAgain,
+  ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal, behindShim, namedAgain, ...LATE_STORIES,
 ].map((told): [Step[]] => [told]);
 
-const STORIES: [Step[]][] = [...rolled(70, story), ...rolled(12, quietStory), ...rolled(40, heldStory), ...ODD_STORIES];
+/** They begin some time after 0, because a shell without a date counts as one from the moment 0. */
+export const STORIES = [...rolled(70, story), ...rolled(12, quietStory), ...rolled(40, heldStory), ...ODD_STORIES]
+  .map(([steps]): [Step[]] => [[['advance', 100_000], ...steps]]);
 
 /** Runs a story. Each step gives the calls the watcher made back, with their times, and how often it listed the processes. */
 export async function watch(steps: Step[]): Promise<unknown[]> {
@@ -376,6 +469,7 @@ export async function watch(steps: Step[]): Promise<unknown[]> {
         note('transcript')(sessionId, shellIds);
         return shellIds.filter((shellId) => facts.terminated?.includes(shellId));
       },
+      reportsShellEnds: (sessionId: string) => facts.reportsEnds?.includes(sessionId) ?? false,
       getLedgerOnlyShellIds: () => [...(facts.ledger ?? [])],
       isAgentAbsenceCandidate: (sessionId) => facts.candidates?.includes(sessionId) ?? false,
       endExpiredHolders: note('expire'),
@@ -384,7 +478,6 @@ export async function watch(steps: Step[]): Promise<unknown[]> {
         shellsOf(sessionId).unnamed -= exitedCount;
       },
       onShellPidExited: drops('pidExited'),
-      onNamedShellLikelyExited: drops('likelyExited'),
       onNamedShellTerminated: drops('terminated'),
       onLedgerShellTerminated: note('ledgerTerminated'),
       onRootProcessDied: note('rootDied'),
@@ -442,5 +535,4 @@ export default {
       '100 1\n100 1 \n100x 1 node\n100 1 /ends/with/', '100 1 C:\\bin\\SH.exe',
     ].map((output): [string] => [output]),
   },
-  'bg-shell-watcher': { call: watch, inputs: STORIES },
 };

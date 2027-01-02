@@ -111,6 +111,10 @@ impl AgentRuntime for ClaudeRuntime {
             .report_terminated_shells(&query(conversation), shell_ids)
     }
 
+    fn reports_shell_ends(&self) -> bool {
+        true
+    }
+
     fn rejected_prompt_tools(
         &self,
         conversation: Conversation<'_>,

@@ -132,6 +132,10 @@ impl TelemetryHost for Nothing {
     fn terminated_background_shells(&self, _: &str, _: &[String]) -> Vec<String> {
         Vec::new()
     }
+    fn reports_background_shell_ends(&self, _: &str) -> bool {
+        true
+    }
+
     fn rejected_permission_tools(&self, _: &str, _: &[&str], _: Number) -> Vec<String> {
         Vec::new()
     }

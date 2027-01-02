@@ -521,6 +521,7 @@ async fn only_claude_tells_of_moves_shells_and_refusals() {
         let ended = session.terminated_shells(conversation, &["shell-1".to_owned()]);
         let found = |one: &str| Vec::from_iter(is_claude.then(|| one.to_owned()));
         assert_eq!(ended, found("shell-1"), "{name}");
+        assert_eq!(session.reports_shell_ends(), is_claude, "{name}");
         let since = Number::new(0.0);
         let refused = session.rejected_prompt_tools(conversation, &["tool-1"], since);
         assert_eq!(refused, found("tool-1"), "{name}");

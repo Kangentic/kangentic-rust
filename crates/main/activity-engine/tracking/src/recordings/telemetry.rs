@@ -301,6 +301,10 @@ impl TelemetryHost for World {
         terminated
     }
 
+    fn reports_background_shell_ends(&self, session_id: &str) -> bool {
+        self.is_listed("reportsEnds", session_id)
+    }
+
     fn rejected_permission_tools(
         &self,
         session_id: &str,

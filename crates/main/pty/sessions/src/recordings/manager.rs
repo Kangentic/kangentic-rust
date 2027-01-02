@@ -1134,6 +1134,7 @@ fn a_terminal_on_a_host_that_was_let_go_is_known_and_ended() {
 #[test]
 fn a_background_shell_is_held_until_its_end_is_known() {
     assert_all_play("newer/manager-shells-held", Platform::Linux);
+    assert_all_play("newer/manager-lists-shells-held", Platform::Linux);
 }
 
 #[test]

@@ -184,6 +184,10 @@ pub trait TelemetryHost {
     /// Which of these shells have ended, by the agent's transcript.
     fn terminated_background_shells(&self, session_id: &str, shell_ids: &[String]) -> Vec<String>;
 
+    /// Whether the agent reports the end of each background shell, and its conversation is known, so that
+    /// [`Self::terminated_background_shells`] can look.
+    fn reports_background_shell_ends(&self, session_id: &str) -> bool;
+
     /// Which of these tool calls the user refused, by the transcript written since then.
     fn rejected_permission_tools(
         &self,

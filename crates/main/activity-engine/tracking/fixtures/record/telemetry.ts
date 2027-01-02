@@ -30,6 +30,8 @@ interface Facts {
   roots?: Record<string, number | null>;
   processes?: Array<{ pid: number; ppid: number; comm: string }>;
   terminated?: string[];
+  /** Sessions whose agent reports the end of each background shell. */
+  reportsEnds?: string[];
   rejected?: string[];
   approves?: boolean;
   candidates?: string[];
@@ -149,6 +151,7 @@ export async function run(watchesShells: boolean, steps: Step[]) {
     // A file's size is read from the disk, which a recording cannot do.
     resolveBackgroundShellOutputFile: () => null,
     reportTerminatedBackgroundShells: (_sessionId, shellIds) => shellIds.filter((shellId) => facts.terminated?.includes(shellId)),
+    reportsBackgroundShellEnds: (sessionId: string) => facts.reportsEnds?.includes(sessionId) ?? false,
     reportRejectedPermissionTools: (sessionId, toolIds, sinceMs) => {
       called('rejected', sessionId, toolIds, sinceMs);
       return toolIds.filter((toolId) => facts.rejected?.includes(toolId));
@@ -445,6 +448,12 @@ export const NEWER_SCENES: Step[][] = [
     ['advance', 1000], ['initSession', 'one', PARSER, true], ['ingestEvents', 'one', [event('prompt', {}, 1000)], null], ['set', 'held', ['one']], ['advance', 200_000], LOOK,
     ['set', 'held', []], ['noteLinkRestored', ['one']], ['advance', 5000], LOOK, ['advance', 174_000], LOOK, ['advance', 6000], LOOK,
   ],
+  // The terminal ends with a shell under way, which only the ledger still knows. A mark leaves it there.
+  [
+    ['advance', 1000], ['set', 'roots', { one: 100 }], ['set', 'processes', [{ pid: 100, ppid: 1, comm: 'pwsh' }]], ['initSession', 'one', PARSER, true],
+    ['ingestEvents', 'one', [event('background_shell_start', { detail: 'shell-1' }, 1000)], null], ['set', 'processes', []], ['advance', 10_000], LOOK,
+    ['markBackgroundShellsAsServices', 'one', ['shell-1']], LOOK,
+  ],
 ];
 
 const SCENES: Step[][] = [
@@ -576,12 +585,6 @@ const SCENES: Step[][] = [
   [
     ['advance', 1000], ['initSession', 'one', PARSER, true], ['suppressPty', 'one'], ['ingestEvents', 'one', [event('prompt', {}, 1000)], null],
     ['notifyPtyIdle', 'one'], ['advance', 1000], ['notifyHookLines', 'one'], ['advance', 5000], LOOK, ['notifyPtyIdle', 'one'], ['advance', 5000], LOOK,
-  ],
-  // The terminal ends with a shell under way, which only the ledger still knows. A mark leaves it there.
-  [
-    ['advance', 1000], ['set', 'roots', { one: 100 }], ['set', 'processes', [{ pid: 100, ppid: 1, comm: 'pwsh' }]], ['initSession', 'one', PARSER, true],
-    ['ingestEvents', 'one', [event('background_shell_start', { detail: 'shell-1' }, 1000)], null], ['set', 'processes', []], ['advance', 10_000], LOOK,
-    ['markBackgroundShellsAsServices', 'one', ['shell-1']], LOOK,
   ],
   // A tool call that runs moves to the background, and its process is known from then on.
   [

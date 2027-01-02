@@ -464,22 +464,16 @@ const SLOW_START = new Map<Story[], number[]>([
   [STORIES.limits, [7, 8, 12, 14, 15, 16, 17, 18, 20, 22, 23, 24, 30, 31, 32, 33, 34, 35, 36, 37]], [STORIES.starts, [25, 26]], [STORIES.windows, [12, 16, 20]], [randomLists, [0, 2, 6, 7, 10, 15, 19, 20, 35, 36, 37]],
 ]);
 
-/**
- * Lists with a slow start in which also the process of a background shell is looked for. The newer app looks for it at other
- * times, which the port does not do yet. Until then they are recorded in neither place.
- */
-const SHELL_LOOKED_FOR = new Map<Story[], number[]>([[randomLists, [11, 17, 18, 24, 26, 32, 34]]]);
-
 /** The stories in which a Design agent stalls. Its report says more than that of 0.74.0. */
 const STALLED = new Map<Story[], number[]>([[STORIES.launches, [8]]]);
 
 /**
  * The stories with a background shell whose start is stamped with the time the app read it, or whose host was out of reach. The
- * newer app also tells its engine that such a shell lives on once the link is back.
+ * newer app also tells its engine that such a shell lives on once the link is back, and looks for its process at other times.
  */
-const SHELL_HELD = new Map<Story[], number[]>([[STORIES.hostEvents, [10]], [STORIES.programs, [1, 10, 29]], [STORIES.remote, [21, 23, 25, 26]], [randomLists, [5, 12, 22, 25, 27, 39]]]);
+const SHELL_HELD = new Map<Story[], number[]>([[STORIES.hostEvents, [10]], [STORIES.programs, [1, 10, 29]], [STORIES.remote, [21, 23, 25, 26]], [randomLists, [5, 11, 12, 17, 18, 22, 24, 25, 26, 27, 32, 34, 39]]]);
 
-const MOVED = [PAUSED_WITHOUT_ID, REMOVED_ON_HOST, SLOW_START, SHELL_LOOKED_FOR, STALLED, SHELL_HELD];
+const MOVED = [PAUSED_WITHOUT_ID, REMOVED_ON_HOST, SLOW_START, STALLED, SHELL_HELD];
 const unchanged = (stories: Story[]) => told(stories.filter((_, index) => !MOVED.some((moved) => moved.get(stories)?.includes(index))));
 const movedOf = (moved: Map<Story[], number[]>, lists: Story[][]) => lists.flatMap((stories) => (moved.get(stories) ?? []).map((index) => stories[index]));
 const paused = (...lists: Story[][]) => told(movedOf(PAUSED_WITHOUT_ID, lists));
@@ -503,14 +497,17 @@ export const slowShells = {
   'manager-lists-slow-shells': slow(randomLists),
 };
 
-/** What the newer app also says of such a shell, and the port does not yet: how it ended, and where its agent said its output is. */
-const withoutShellNotes: typeof managerStory = async (story, disk) => {
+/** What the newer app also asks of such a shell, and the port does not yet: where its agent said its output is. */
+const withoutReportedPath: typeof managerStory = async (story, disk) => {
   const played = await managerStory(story, disk) as { calls: unknown[][] };
-  const calls = played.calls.filter((entry) => !(entry[1] === 'log' && String(entry[2]).startsWith('[BG-SHELL]')));
-  for (const entry of calls) if (entry[2] === 'outputFile') delete (entry[3] as { reportedPath?: null }).reportedPath;
-  return { ...played, calls };
+  for (const entry of played.calls) if (entry[2] === 'outputFile') delete (entry[3] as { reportedPath?: null }).reportedPath;
+  return played;
 };
-export const shellsHeld = { 'manager-shells-held': { ...told([...movedOf(SHELL_HELD, [...SHELL_HELD.keys()]), ...STORIES.shellsOnHost]), call: withoutShellNotes } };
+const shells = (stories: Story[]) => ({ ...told(stories), call: withoutReportedPath });
+export const shellsHeld = {
+  'manager-shells-held': shells([...movedOf(SHELL_HELD, [...SHELL_HELD.keys()].filter((stories) => stories !== randomLists)), ...STORIES.shellsOnHost]),
+  'manager-lists-shells-held': shells(movedOf(SHELL_HELD, [randomLists])),
+};
 
 export const recordings = {
   'manager-first': unchanged(first),

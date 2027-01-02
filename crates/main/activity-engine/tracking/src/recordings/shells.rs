@@ -188,6 +188,11 @@ impl BgShellHost for World {
             .collect()
     }
 
+    fn reports_shell_ends(&self, session_id: &str) -> bool {
+        let reports: Vec<String> = self.fact("reportsEnds");
+        reports.iter().any(|each| each == session_id)
+    }
+
     fn ledger_only_shell_ids(&self, _session_id: &str) -> Vec<String> {
         self.fact("ledger")
     }
@@ -212,10 +217,6 @@ impl BgShellHost for World {
 
     fn on_shell_pid_exited(&self, session_id: &str, shell_id: &str) {
         self.drops("pidExited", session_id, shell_id);
-    }
-
-    fn on_named_shell_likely_exited(&self, session_id: &str, shell_id: &str) {
-        self.drops("likelyExited", session_id, shell_id);
     }
 
     fn on_named_shell_terminated(&self, session_id: &str, shell_id: &str) {
@@ -243,8 +244,7 @@ impl BgShellHost for World {
 #[test]
 fn bg_shell_watcher() {
     let mut kinds: HashMap<String, usize> = HashMap::new();
-    let recordings = ["bg-shell-watcher", "newer/bg-shell-watcher"];
-    for case in recordings.into_iter().flat_map(load) {
+    for case in load("newer/bg-shell-watcher") {
         let (clock, timers) = ManualClock::with_timers();
         let world = Rc::new(World {
             clock,
@@ -292,6 +292,7 @@ fn bg_shell_watcher() {
                         step.argument(2),
                     );
                 }
+                "noteCommandAnnounced" => watcher.note_command_announced(&step.text(0)),
                 "dispose" => watcher.dispose(),
                 other => panic!("{other}"),
             }
@@ -305,5 +306,5 @@ fn bg_shell_watcher() {
         }
         case.assert_returns(&answers);
     }
-    assert_eq!(kinds.len(), 12, "{kinds:?}");
+    assert_eq!(kinds.len(), 11, "{kinds:?}");
 }

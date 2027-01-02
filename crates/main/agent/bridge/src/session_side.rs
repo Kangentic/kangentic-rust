@@ -213,6 +213,10 @@ impl SessionAgent for SessionSide {
         self.runtime.terminated_shells(conversation, shell_ids)
     }
 
+    fn reports_shell_ends(&self) -> bool {
+        self.runtime.reports_shell_ends()
+    }
+
     fn rejected_prompt_tools(
         &self,
         conversation: Conversation<'_>,
