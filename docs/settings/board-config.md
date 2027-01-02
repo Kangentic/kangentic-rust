@@ -108,7 +108,7 @@ the key entirely. A profile may also carry an optional `description` string.
 
 A project with several boards still has one `profiles` list. An entry is keyed by column id, so one
 profile holds the settings of columns on any of the project's boards. Duplicating a board copies the
-entries of its columns to the new ones.
+entries of its columns to the new ones, and deleting a board removes them.
 
 ```json
 "profiles": [
@@ -220,7 +220,7 @@ occurs.
    shortcut or the Stop script, go with it ([SSH remote](../platforms/ssh-remote.md)).
 4. **Before an agent changes a column, a column's automations or a Board Profile of a project that is not open,**
    and before the Column Manager saves the automations of a project that was left meanwhile, Kangentic applies the file.
-   So it does before a board of such a project is added, duplicated, renamed or moved.
+   So it does before a board of such a project is added, duplicated, renamed, moved or deleted.
    Nothing watches the file of such a project, so its database has not seen what a pull brought. The change
    exports the board afterwards, and without this apply it would put the old board over the pull. A project
    on an SSH host reads the host's copy first. A board edit that has not reached the host yet is kept, and

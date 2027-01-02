@@ -1,7 +1,7 @@
 //! Two projects with real databases and real files in a folder of the test's own, and stand-ins for the rest of the app.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_app_traits::{PartError, Projects};
 use kangentic_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, BoardWindow, FileWatching, HostTeamFile,
@@ -19,12 +20,15 @@ use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::{Disk, DiskError, FileStamp, LocalDisk, Syscall};
 use kangentic_config::outside::{ErrorReports, HandledReport, Later, ReportLevel, ReportTags};
 use kangentic_database::Stamps;
-use kangentic_db_repositories::{FailureLog, SoftAccess};
+use kangentic_db_repositories::{FailureLog, SoftAccess, TaskRepository};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
-use kangentic_project_boards::{BoardAnnouncer, ProjectBoardParts, ProjectBoardService};
-use kangentic_shared_types::Project;
+use kangentic_project_boards::{
+    BoardAnnouncer, BoardTasks, OnlyIf, ProjectBoardParts, ProjectBoardService, UnfinishedWorkflow,
+};
+use kangentic_shared_types::{Project, Task};
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
 
@@ -54,7 +58,15 @@ impl Stamps for CountedStamps {
 
 /// The real disk, which can be full for one file.
 #[derive(Default)]
-pub struct FullDisk(pub Mutex<Option<&'static str>>);
+pub struct FullDisk(pub Mutex<Option<&'static str>>, pub AtomicBool);
+
+impl FullDisk {
+    /// The next write of this file fails, and the ones after it do not.
+    pub fn fails_once(&self, name: &'static str) {
+        *self.0.lock().unwrap() = Some(name);
+        self.1.store(true, Ordering::Relaxed);
+    }
+}
 
 impl Disk for FullDisk {
     fn exists(&self, path: &Path) -> bool {
@@ -71,8 +83,11 @@ impl Disk for FullDisk {
     }
     fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError> {
         let name = path.file_name().unwrap().to_string_lossy();
-        let full = *self.0.lock().unwrap();
+        let mut full = self.0.lock().unwrap();
         if full.is_some_and(|full| name.starts_with(full)) {
+            if self.1.load(Ordering::Relaxed) {
+                *full = None;
+            }
             return Err(DiskError {
                 syscall: Syscall::Write,
                 path: path.to_path_buf(),
@@ -204,24 +219,120 @@ impl Projects for ProjectList {
     }
 }
 
-/// Each change that the app was told of, with its project and the new columns.
+/// What the app was told: the project, what changed and the ids. The main window then reads the project again.
 #[derive(Clone, Default)]
-pub struct Told(Rc<RefCell<Vec<ToldChange>>>);
-
-/// The project, and the columns that are new.
-type ToldChange = (String, Vec<String>);
+pub struct Told(Rc<RefCell<Vec<Value>>>);
 
 impl Told {
-    pub fn take(&self) -> Vec<ToldChange> {
+    pub fn take(&self) -> Vec<Value> {
         self.0.take()
+    }
+
+    fn note(&self, project_id: &str, change: &str, ids: &[String]) {
+        self.0.borrow_mut().push(json!([project_id, change, ids]));
     }
 }
 
 impl BoardAnnouncer for Told {
     fn boards_changed(&self, project_id: &str, column_ids: Vec<String>) {
-        self.0
-            .borrow_mut()
-            .push((project_id.to_owned(), column_ids));
+        self.note(project_id, "swimlane-updated", &column_ids);
+    }
+}
+
+/// What happens in the moment when a task is deleted.
+#[derive(Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct During {
+    sql: Option<String>,
+    agents: Option<HashSet<String>>,
+    fails: Option<String>,
+}
+
+/// What the rest of the app knows of the tasks, as `fixtures/newer/record.ts` says it.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TaskFacts {
+    agents: HashSet<String>,
+    /// Id, title and state by the id of a task, or nothing when it cannot be read.
+    workflows: HashMap<String, Option<[String; 3]>>,
+    /// Titles by `project/board`.
+    plans: HashMap<String, Vec<String>>,
+    during: HashMap<String, During>,
+}
+
+#[derive(Clone)]
+struct FakeTasks {
+    facts: Rc<RefCell<TaskFacts>>,
+    databases: Arc<Databases>,
+    told: Told,
+}
+
+impl BoardTasks for FakeTasks {
+    fn has_agent(&self, task_id: &str) -> bool {
+        self.facts.borrow().agents.contains(task_id)
+    }
+
+    fn unfinished_workflow(
+        &self,
+        task: &Task,
+        _: &str,
+    ) -> Result<Option<UnfinishedWorkflow>, PartError> {
+        Ok(match self.facts.borrow().workflows.get(&task.id) {
+            Some(None) => {
+                let message = "The workflow cannot be read.".to_owned();
+                return Err(PartError::Refused(message));
+            }
+            Some(Some([id, title, state])) if state != "done" => Some(UnfinishedWorkflow {
+                id: id.clone(),
+                title: title.clone(),
+            }),
+            _ => None,
+        })
+    }
+
+    fn plans_on_board(&self, project_id: &str, board_id: &str) -> Result<Vec<String>, PartError> {
+        let place = format!("{project_id}/{board_id}");
+        let plans = self.facts.borrow().plans.get(&place).cloned();
+        Ok(plans.unwrap_or_default())
+    }
+
+    fn delete<'a>(
+        &'a self,
+        project: &'a Project,
+        task_id: &'a str,
+        only_if: OnlyIf<'a>,
+    ) -> LocalBoxFuture<'a, Result<bool, PartError>> {
+        Box::pin(async move {
+            let during = self.facts.borrow().during.get(task_id).cloned();
+            let during = during.unwrap_or_default();
+            let deleted = {
+                let connection = self.databases.project(&project.id).unwrap();
+                connection
+                    .execute_batch(&during.sql.unwrap_or_default())
+                    .unwrap();
+                if let Some(agents) = during.agents {
+                    self.facts.borrow_mut().agents = agents;
+                }
+                let tasks = TaskRepository::new(&connection, self.databases.stamps());
+                let task = tasks.get_by_id(task_id).unwrap();
+                if task.is_some_and(|task| !only_if(&task)) {
+                    Ok(false)
+                } else if let Some(reason) = during.fails {
+                    Err(PartError::Refused(reason))
+                } else {
+                    let sql = "DELETE FROM tasks WHERE id = ?";
+                    connection.execute(sql, [task_id]).unwrap();
+                    Ok(true)
+                }
+            };
+            // The other one's turn, as after each `await` of the original.
+            tokio::task::yield_now().await;
+            deleted
+        })
+    }
+
+    fn deleted(&self, project_id: &str, task_ids: Vec<String>) {
+        self.told.note(project_id, "task-deleted", &task_ids);
     }
 }
 
@@ -235,10 +346,12 @@ pub struct World {
     pub host: Host,
     pub stamps: Arc<CountedStamps>,
     pub told: Told,
+    pub facts: Rc<RefCell<TaskFacts>>,
     pub list_fails: Arc<AtomicBool>,
     /// Where the databases of the projects are.
     pub database_folder: PathBuf,
     folder: PathBuf,
+    tasks: FakeTasks,
     _root: tempfile::TempDir,
 }
 
@@ -270,8 +383,16 @@ impl World {
         let (disk, host) = (Arc::new(FullDisk::default()), Host::default());
         let (told, list_fails) = (Told::default(), Arc::<AtomicBool>::default());
         let files = manager(&databases, &disk, &host);
-        let service = service(&databases, &files, &told, &folder, &list_fails);
+        let facts = Rc::<RefCell<TaskFacts>>::default();
+        let tasks = FakeTasks {
+            facts: Rc::clone(&facts),
+            databases: Arc::clone(&databases),
+            told: told.clone(),
+        };
+        let service = service(&databases, &files, tasks.clone(), &folder, &list_fails);
         Self {
+            tasks,
+            facts,
             databases,
             files,
             service,
@@ -293,7 +414,7 @@ impl World {
         self.service = service(
             &self.databases,
             &self.files,
-            &self.told,
+            self.tasks.clone(),
             &self.folder,
             &self.list_fails,
         );
@@ -391,7 +512,7 @@ fn manager(databases: &Arc<Databases>, disk: &Arc<FullDisk>, host: &Host) -> Boa
 fn service(
     databases: &Arc<Databases>,
     files: &BoardConfigManager,
-    told: &Told,
+    tasks: FakeTasks,
     folder: &Path,
     list_fails: &Arc<AtomicBool>,
 ) -> ProjectBoardService {
@@ -402,7 +523,8 @@ fn service(
         }),
         databases: Arc::clone(databases),
         files: files.clone(),
-        announcer: Rc::new(told.clone()),
+        announcer: Rc::new(tasks.told.clone()),
+        tasks: Rc::new(tasks),
     })
 }
 

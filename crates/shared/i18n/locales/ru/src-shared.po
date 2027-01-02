@@ -32,6 +32,21 @@ msgstr "Колонки {columnName} нет в маршруте {label}, кото
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "Колонка {columnName} работает в режиме плана, поэтому ожидание в ней означает ручное одобрение плана. Передайте planApproval \"manual\" или уберите {columnName} из wait."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# задача уже удалена.} few {# задачи уже удалены.} many {# задач уже удалено.} other {# задачи уже удалено.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Агент работает над {tasks}.} few {Агенты работают над {tasks}.} many {Агенты работают над {tasks}.} other {Агенты работают над {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Незавершённый рабочий процесс содержит задачи на этой доске: {titles}.} few {Незавершённые рабочие процессы содержат задачи на этой доске: {titles}.} many {Незавершённые рабочие процессы содержат задачи на этой доске: {titles}.} other {Незавершённые рабочие процессы содержат задачи на этой доске: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "В {workflowTitle} есть задачи на {boards}, SSH-хост к�
 msgid "A board named \"{name}\" already exists."
 msgstr "Доска с именем «{name}» уже существует."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "В проекте должна остаться хотя бы одна доска."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "У задачи в {columnName} нет рабочего дерева д�
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Задача проходит хотя бы одну колонку."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "Во время удаления этой доски на неё была добавлена задача."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Доска / бэклог"
 #, fuzzy
 msgid "Task"
 msgstr "Задача"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Не удалось удалить задачу #{displayId}. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

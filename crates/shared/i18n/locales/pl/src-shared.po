@@ -32,6 +32,21 @@ msgstr "Kolumna {columnName} nie leży na trasie zadania {label}, która prowadz
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "Kolumna {columnName} działa w trybie planowania, więc oczekiwanie w niej oznacza ręczne zatwierdzanie planu. Przekaż planApproval \"manual\" lub usuń kolumnę {columnName} z listy wait."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# zadanie zostało już usunięte.} few {# zadania zostały już usunięte.} many {# zadań zostało już usuniętych.} other {# zadania zostało już usunięte.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Agent pracuje nad: {tasks}.} few {Agenci pracują nad: {tasks}.} many {Agenci pracują nad: {tasks}.} other {Agenci pracują nad: {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Niezakończony przepływ pracy ma zadania na tej tablicy: {titles}.} few {Niezakończone przepływy pracy mają zadania na tej tablicy: {titles}.} many {Niezakończone przepływy pracy mają zadania na tej tablicy: {titles}.} other {Niezakończone przepływy pracy mają zadania na tej tablicy: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "Przepływ pracy {workflowTitle} ma zadania na tablicach {boards}, który
 msgid "A board named \"{name}\" already exists."
 msgstr "Tablica o nazwie „{name}” już istnieje."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Projekt musi mieć co najmniej jedną tablicę."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "Zadanie w kolumnie {columnName} nie ma drzewa roboczego, w którym mogł
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Zadanie przechodzi przez co najmniej jedną kolumnę."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "Do tej tablicy dodano zadanie podczas jej usuwania."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Przełącz tablicę / backlog"
 #, fuzzy
 msgid "Task"
 msgstr "Zadanie"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Nie można usunąć zadania #{displayId}. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

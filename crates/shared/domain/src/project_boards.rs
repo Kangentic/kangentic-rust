@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use kangentic_i18n::{Text, text};
-use kangentic_shared_types::{ProjectBoard, Swimlane};
+use kangentic_shared_types::{ProjectBoard, ProjectBoardDeleteBlock, Swimlane};
 
 use crate::js::trim;
 
@@ -46,6 +46,50 @@ pub fn board_with_name<'a>(
 #[must_use]
 pub fn board_name_taken_message(name: &str) -> Text {
     text!("A board named \"{name}\" already exists.", name = name)
+}
+
+/// Said after the reason when a delete of a board stopped part way.
+#[must_use]
+pub fn tasks_already_deleted_message(count: usize) -> Text {
+    text!(
+        "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}",
+        count = count
+    )
+}
+
+/// Why a board was not deleted, and what has to change first.
+#[must_use]
+pub fn board_delete_block_message(block: &ProjectBoardDeleteBlock) -> Text {
+    match block {
+        ProjectBoardDeleteBlock::LastBoard => text!("A project keeps at least one board."),
+        ProjectBoardDeleteBlock::Agents { tasks } => {
+            let names: Vec<String> = tasks
+                .iter()
+                .map(|task| format!("#{}", task.display_id))
+                .collect();
+            text!(
+                "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}.",
+                count = tasks.len(),
+                tasks = names.join(", "),
+            )
+        }
+        ProjectBoardDeleteBlock::Workflows { titles } => {
+            let quoted: Vec<String> = titles.iter().map(|title| format!("\"{title}\"")).collect();
+            text!(
+                "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}.",
+                count = titles.len(),
+                titles = quoted.join(", "),
+            )
+        }
+        ProjectBoardDeleteBlock::TaskFailed { display_id, reason } => text!(
+            "Task #{displayId} could not be deleted. {reason}",
+            displayId = display_id.to_string(),
+            reason = reason,
+        ),
+        ProjectBoardDeleteBlock::TasksAdded => {
+            text!("A task was added to this board while it was being deleted.")
+        }
+    }
 }
 
 /// The columns of the board that this column is on. A search by role, by name or by order means these, because another
@@ -188,6 +232,48 @@ mod tests {
             board_name_taken_message("Bugfix").english(),
             "A board named \"Bugfix\" already exists."
         );
+    }
+
+    #[test]
+    fn a_board_that_stays_says_why() {
+        let task = |id: u8| json!({ "displayId": id, "title": "A task" });
+        let said = |block: serde_json::Value| {
+            let block = serde_json::from_value(block).unwrap();
+            board_delete_block_message(&block).english()
+        };
+        let agents = |tasks: serde_json::Value| said(json!({ "kind": "agents", "tasks": tasks }));
+        assert_eq!(agents(json!([task(7)])), "An agent is working on #7.");
+        assert_eq!(
+            agents(json!([task(7), task(12)])),
+            "Agents are working on #7, #12."
+        );
+        let workflows =
+            |titles: serde_json::Value| said(json!({ "kind": "workflows", "titles": titles }));
+        assert_eq!(
+            workflows(json!(["Checkout"])),
+            "An unfinished workflow has tasks on this board: \"Checkout\"."
+        );
+        assert_eq!(
+            workflows(json!(["Checkout", "Search"])),
+            "Unfinished workflows have tasks on this board: \"Checkout\", \"Search\"."
+        );
+        let failed =
+            json!({ "kind": "task-failed", "displayId": 1234, "reason": "The folder is in use." });
+        assert_eq!(
+            said(failed),
+            "Task #1234 could not be deleted. The folder is in use."
+        );
+        assert_eq!(
+            said(json!({ "kind": "last-board" })),
+            "A project keeps at least one board."
+        );
+        assert_eq!(
+            said(json!({ "kind": "tasks-added" })),
+            "A task was added to this board while it was being deleted."
+        );
+        let gone = |count| tasks_already_deleted_message(count).english();
+        assert_eq!(gone(1), "1 task was already deleted.");
+        assert_eq!(gone(3), "3 tasks were already deleted.");
     }
 
     #[test]

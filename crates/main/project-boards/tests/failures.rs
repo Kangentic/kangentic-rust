@@ -3,6 +3,7 @@
 use std::sync::atomic::Ordering;
 
 use kangentic_project_boards::ProjectBoardError;
+use kangentic_shared_types::ProjectBoardDeleteResult;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
@@ -217,6 +218,51 @@ async fn a_change_stays_and_says_so_when_the_teams_file_cannot_be_written() {
     assert_eq!(world.apply("one"), None);
     let team = world.read_json("one", TEAM);
     assert_eq!(team["boards"][0]["name"], "Bugs");
+}
+
+/// The board is gone, and a later open of its database has to find no half of it.
+#[tokio::test]
+async fn a_delete_that_the_database_refuses_keeps_the_whole_board() {
+    let world = with_own_settings();
+    let second = world.service.create("one", "Bugfix".to_owned()).await;
+    let second = second.unwrap().board.id;
+    world.told.take();
+    let (before, home) = (all_of(&world), world.home("one"));
+    world.sql(
+        "one",
+        "CREATE TRIGGER refuses BEFORE DELETE ON boards BEGIN SELECT RAISE(ABORT, 'no'); END",
+    );
+    for board in [&second, &home] {
+        let failed = world.service.delete("one", board, None).await;
+        assert!(
+            matches!(failed, Err(ProjectBoardError::Database(_))),
+            "{failed:?}"
+        );
+        assert_eq!(all_of(&world), before);
+        assert_eq!(world.home("one"), home);
+    }
+    assert!(world.told.take().is_empty());
+}
+
+/// The write after it can work, and a Board Profile then still names a column that is gone.
+#[tokio::test]
+async fn a_delete_says_when_only_the_profiles_could_not_be_written() {
+    let world = with_own_settings();
+    let copy = world
+        .service
+        .duplicate("one", world.home("one"), "Copy".to_owned());
+    let board = copy.await.unwrap().board.id;
+    world.disk.fails_once(TEAM);
+    let deleted = world.service.delete("one", &board, None).await.unwrap();
+    let ProjectBoardDeleteResult::Deleted {
+        not_saved_reason, ..
+    } = deleted
+    else {
+        panic!("{deleted:?}");
+    };
+    assert!(not_saved_reason.is_some_and(|reason| !reason.is_empty()));
+    assert_eq!(world.board_names("one"), json!(["Default"]));
+    assert_eq!(world.read_json("one", TEAM)["boards"], json!([]));
 }
 
 #[tokio::test]

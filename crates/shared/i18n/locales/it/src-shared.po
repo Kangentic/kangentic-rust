@@ -32,6 +32,21 @@ msgstr "{columnName} non è sul percorso di {label}, che va da {routeFirst} a {r
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "{columnName} viene eseguita in modalità piano, quindi un'attesa lì equivale all'approvazione manuale del piano. Passa planApproval \"manual\" oppure togli {columnName} da wait."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# attività è già stata eliminata.} many {# di attività sono già state eliminate.} other {# attività sono già state eliminate.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Un agente sta lavorando su {tasks}.} many {Alcuni agenti stanno lavorando su {tasks}.} other {Alcuni agenti stanno lavorando su {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Un flusso di lavoro non completato ha attività in questa bacheca: {titles}.} many {Alcuni flussi di lavoro non completati hanno attività in questa bacheca: {titles}.} other {Alcuni flussi di lavoro non completati hanno attività in questa bacheca: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "{workflowTitle} ha attività su {boards}, il cui host SSH è stato rimos
 msgid "A board named \"{name}\" already exists."
 msgstr "Esiste già una bacheca denominata \"{name}\"."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Un progetto deve avere almeno una bacheca."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "Un'attività in {columnName} non ha un albero di lavoro in cui essere es
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Un'attività attraversa almeno una colonna."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "È stata aggiunta un'attività a questa bacheca durante la sua eliminazione."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Passa tra board e backlog"
 #, fuzzy
 msgid "Task"
 msgstr "Attività"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Impossibile eliminare l'attività #{displayId}. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

@@ -32,6 +32,21 @@ msgstr "{columnName} não está na rota de {label}, que vai de {routeFirst} a {r
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "{columnName} é executada no modo de plano, então um Wait ali é aprovação manual do plano. Passe planApproval \"manual\" ou remova {columnName} de wait."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# tarefa já foi excluída.} many {# de tarefas já foram excluídas.} other {# tarefas já foram excluídas.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {Um agente está trabalhando em {tasks}.} many {Agentes estão trabalhando em {tasks}.} other {Agentes estão trabalhando em {tasks}.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Um fluxo de trabalho não concluído tem tarefas neste quadro: {titles}.} many {Fluxos de trabalho não concluídos têm tarefas neste quadro: {titles}.} other {Fluxos de trabalho não concluídos têm tarefas neste quadro: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "{workflowTitle} tem tarefas em {boards}, cujo host SSH foi removido. Adi
 msgid "A board named \"{name}\" already exists."
 msgstr "Já existe um quadro chamado \"{name}\"."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Um projeto deve ter pelo menos um quadro."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "Uma tarefa em {columnName} não tem árvore de trabalho para ser executa
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Uma tarefa passa por pelo menos uma coluna."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "Uma tarefa foi adicionada a este quadro enquanto ele estava sendo excluído."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Alternar quadro / backlog"
 #, fuzzy
 msgid "Task"
 msgstr "Tarefa"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Não foi possível excluir a tarefa #{displayId}. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

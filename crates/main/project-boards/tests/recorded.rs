@@ -63,6 +63,10 @@ fn prepare(world: &mut World, step: &[Value]) -> bool {
         }
         "attach" => world.attach(project),
         "restart" => world.restart(),
+        "tasks" => {
+            let facts = serde_json::from_value(step[1].clone()).unwrap();
+            world.facts.replace(facts);
+        }
         _ => return false,
     }
     true
@@ -87,6 +91,18 @@ async fn call(world: &World, step: &[Value]) -> Result<Value, ProjectBoardError>
             let order = serde_json::from_value(step[2].clone()).unwrap();
             json!(service.reorder(project, order).await?)
         }
+        "delete" => {
+            let agreed = step.get(3).cloned();
+            let agreed = agreed.map(|ids| serde_json::from_value(ids).unwrap());
+            json!(service.delete(project, text(2), agreed.as_ref()).await?)
+        }
+        "deleteBoth" => {
+            let (one, other) = tokio::join!(
+                service.delete(project, text(2), None),
+                service.delete(project, text(3), None),
+            );
+            json!([one?, other?])
+        }
         "writeBack" => {
             let folder = world.folder(project);
             json!(world.files.write_back_for_project(project, &folder))
@@ -110,15 +126,17 @@ async fn a_change_of_a_board_leaves_what_0_77_0_leaves() {
             let answer = match call(&world, &step).await {
                 Ok(answer) => answer,
                 Err(error) => {
-                    assert!(is_refusal(&error), "a defect: {error:?}");
-                    json!(["RefusalError", error.to_string()])
+                    let name = if is_refusal(&error) {
+                        "RefusalError"
+                    } else {
+                        "Error"
+                    };
+                    json!([name, error.to_string()])
                 }
             };
-            let told = world.told.take().into_iter().flat_map(|(project, ids)| {
-                [
-                    json!([project, "swimlane-updated", ids]),
-                    json!(["reload", project]),
-                ]
+            let told = world.told.take().into_iter().flat_map(|change| {
+                let reload = json!(["reload", change[0]]);
+                [change, reload]
             });
             let told: Vec<Value> = told.collect();
             let after = PROJECTS.iter().zip(&before).map(|(project, before)| {

@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::json::{present, required};
+use crate::json::{Is, present, required};
 use crate::text_enum::string_enum;
 use crate::{AutomationTaskFilter, Number, OrUnknown, PermissionMode, Secret};
 
@@ -100,6 +100,58 @@ pub struct ReorderedProjectBoards {
     /// Why `kangentic.json` was not written. The boards have the order either way.
     #[serde(deserialize_with = "required")]
     pub not_saved_reason: Option<String>,
+}
+
+/// A task that keeps its board, because an agent works on it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectBoardTaskWithAgent {
+    pub display_id: Number,
+    pub title: String,
+}
+
+/// Why a board was not deleted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum ProjectBoardDeleteBlock {
+    /// A project keeps at least one.
+    LastBoard,
+    Agents {
+        tasks: Vec<ProjectBoardTaskWithAgent>,
+    },
+    /// Workflows that are not done have a task on it, or plan one there.
+    Workflows {
+        titles: Vec<String>,
+    },
+    /// One of its tasks could not be deleted. The ones before it are gone.
+    TaskFailed {
+        display_id: Number,
+        reason: String,
+    },
+    TasksAdded,
+}
+
+/// How the delete of a board ended.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged, rename_all_fields = "camelCase")]
+pub enum ProjectBoardDeleteResult {
+    Deleted {
+        deleted: Is<true>,
+        /// Why `kangentic.json` was not written. The board is gone either way.
+        #[serde(deserialize_with = "required")]
+        not_saved_reason: Option<String>,
+    },
+    /// The board is kept.
+    Kept {
+        deleted: Is<false>,
+        block: ProjectBoardDeleteBlock,
+        /// How many of its tasks went before the delete stopped.
+        deleted_task_count: usize,
+    },
 }
 
 /// A board as the project sidebar lists it.

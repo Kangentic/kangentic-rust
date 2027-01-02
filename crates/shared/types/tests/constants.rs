@@ -13,12 +13,13 @@ fn only_case(fixture: &str) -> Case {
 }
 
 /// The messages of a later version of the original. The recording is of 0.74.0.
-const NEW_SINCE_0_74: [&str; 5] = [
+const NEW_SINCE_0_74: [&str; 6] = [
     "PROJECT_BOARDS_LIST",
     "PROJECT_BOARDS_CHANGED",
     "PROJECT_BOARDS_CREATE",
     "PROJECT_BOARDS_RENAME",
     "PROJECT_BOARDS_REORDER",
+    "PROJECT_BOARDS_DELETE",
 ];
 
 #[test]

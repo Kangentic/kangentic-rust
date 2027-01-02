@@ -32,6 +32,21 @@ msgstr "{columnName}, {label} görevinin rotasında değil; bu rota {routeFirst}
 msgid "{columnName} runs in plan mode, so a Wait there is manual plan approval. Pass planApproval \"manual\", or take {columnName} out of wait."
 msgstr "{columnName} plan modunda çalışır, bu yüzden oradaki bir Bekle manuel plan onayı anlamına gelir. planApproval için \"manual\" geçirin veya {columnName} sütununu bekleme listesinden çıkarın."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {# task was already deleted.} other {# tasks were already deleted.}}"
+msgstr "{count, plural, one {# görev zaten silindi.} other {# görev zaten silindi.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An agent is working on} other {Agents are working on}} {tasks}."
+msgstr "{count, plural, one {{tasks} üzerinde bir ajan çalışıyor.} other {{tasks} üzerinde ajanlar çalışıyor.}}"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "{count, plural, one {An unfinished workflow has} other {Unfinished workflows have}} tasks on this board: {titles}."
+msgstr "{count, plural, one {Tamamlanmamış bir iş akışının bu panoda görevleri var: {titles}.} other {Tamamlanmamış iş akışlarının bu panoda görevleri var: {titles}.}}"
+
 #: src/shared/workflows/workflow-waiting.ts
 #, fuzzy
 msgid "{count, plural, one {Blocked by # task...} other {Blocked by # tasks...}}"
@@ -152,6 +167,11 @@ msgstr "{workflowTitle} iş akışının, SSH ana bilgisayarı kaldırılan {boa
 msgid "A board named \"{name}\" already exists."
 msgstr "\"{name}\" adlı bir pano zaten var."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A project keeps at least one board."
+msgstr "Bir projede en az bir pano bulunmalıdır."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."
@@ -166,6 +186,11 @@ msgstr "{columnName} sütunundaki bir görevin çalışacağı bir çalışma a�
 #, fuzzy
 msgid "A task visits at least one column."
 msgstr "Bir görev en az bir sütundan geçer."
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A task was added to this board while it was being deleted."
+msgstr "Bu pano silinirken panoya bir görev eklendi."
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy
@@ -1513,6 +1538,11 @@ msgstr "Pano / bekleyen işler arasında geçiş yap"
 #, fuzzy
 msgid "Task"
 msgstr "Görev"
+
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "Task #{displayId} could not be deleted. {reason}"
+msgstr "Görev #{displayId} silinemedi. {reason}"
 
 #: src/shared/templates/task-template-vars.ts
 #, fuzzy

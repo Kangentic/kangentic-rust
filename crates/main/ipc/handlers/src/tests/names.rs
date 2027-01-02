@@ -134,6 +134,7 @@ fn each_message_of_a_projects_boards_has_its_handler() {
         ipc::PROJECT_BOARDS_CREATE,
         ipc::PROJECT_BOARDS_RENAME,
         ipc::PROJECT_BOARDS_REORDER,
+        ipc::PROJECT_BOARDS_DELETE,
     ];
     assert_eq!(names.0, all);
 }

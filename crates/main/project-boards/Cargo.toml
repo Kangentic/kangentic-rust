@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "The boards of a project: made, copied, renamed and put in order, and listed for the sidebar"
+description = "The boards of a project: made, copied, renamed, put in order and deleted, and listed for the sidebar"
 autotests = false
 
 [package.metadata.port]
@@ -19,6 +19,7 @@ name = "all"
 path = "tests/main.rs"
 
 [dependencies]
+futures-util.workspace = true
 indexmap.workspace = true
 kangentic-app-traits.workspace = true
 kangentic-config.workspace = true
@@ -35,4 +36,5 @@ tokio.workspace = true
 [dev-dependencies]
 kangentic-error-reporting.workspace = true
 kangentic-port-fixtures.workspace = true
+serde.workspace = true
 tempfile.workspace = true

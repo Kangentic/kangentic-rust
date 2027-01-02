@@ -1,4 +1,4 @@
-//! Makes, copies, renames and orders the boards of a project (`project-board-service.ts` of 0.77.0).
+//! Makes, copies, renames and orders the boards of a project (`project-board-service.ts` of 0.77.0). `delete.rs` deletes one.
 //!
 //! Every change first takes in what a git pull brought to the files of a project that is not open. Then it checks,
 //! writes the database and writes the files in one piece of work, so two changes at once cannot both find a name free.
@@ -22,10 +22,12 @@ use kangentic_shared_types::{
     CreatedProjectBoard, Project, ProjectBoard, RenamedProjectBoard, ReorderedProjectBoards,
 };
 use serde_json::Value;
+use tokio::sync::Mutex;
 
+use crate::delete::BoardTasks;
 use crate::error::ProjectBoardError;
 
-type Result<T> = std::result::Result<T, ProjectBoardError>;
+pub(crate) type Result<T> = std::result::Result<T, ProjectBoardError>;
 
 /// Who tells the rest of the app that boards changed.
 pub trait BoardAnnouncer {
@@ -40,6 +42,7 @@ pub struct ProjectBoardParts {
     pub databases: Arc<Databases>,
     pub files: BoardConfigManager,
     pub announcer: Rc<dyn BoardAnnouncer>,
+    pub tasks: Rc<dyn BoardTasks>,
 }
 
 /// Where a copy of a board goes, and its name there.
@@ -49,13 +52,21 @@ pub struct CopyTarget {
     pub name: String,
 }
 
+/// A clone is the same one.
 #[derive(Clone)]
-pub struct ProjectBoardService(ProjectBoardParts);
+pub struct ProjectBoardService {
+    pub(crate) parts: ProjectBoardParts,
+    /// Held while a board is deleted.
+    pub(crate) deletes: Rc<Mutex<()>>,
+}
 
 impl ProjectBoardService {
     #[must_use]
-    pub const fn new(parts: ProjectBoardParts) -> Self {
-        Self(parts)
+    pub fn new(parts: ProjectBoardParts) -> Self {
+        Self {
+            parts,
+            deletes: Rc::default(),
+        }
     }
 
     /// A new board with a To Do and a Done column.
@@ -152,8 +163,8 @@ impl ProjectBoardService {
     }
 
     /// The project, with its files taken in first when it is not open.
-    async fn current_project(&self, project_id: &str) -> Result<Project> {
-        let parts = &self.0;
+    pub(crate) async fn current_project(&self, project_id: &str) -> Result<Project> {
+        let parts = &self.parts;
         let project = parts
             .projects
             .get(project_id)?
@@ -163,33 +174,40 @@ impl ProjectBoardService {
         Ok(project)
     }
 
-    /// Does the whole of a change on a thread that may wait for the disk, and then tells the app of it. `work` also gives
-    /// the columns that are new.
+    /// Does the whole of a change, and then tells the app of it. `work` also gives the columns that are new.
     async fn change<T: Send + 'static>(
         &self,
         project: Project,
         work: impl FnOnce(&Work<'_>) -> Result<(T, Vec<String>)> + Send + 'static,
     ) -> Result<T> {
-        let databases = Arc::clone(&self.0.databases);
-        let project_id = project.id.clone();
-        let done = self.0.files.later(move |files| {
+        let (answer, column_ids) = self.work(&project, work).await?;
+        self.parts.announcer.boards_changed(&project.id, column_ids);
+        Ok(answer)
+    }
+
+    /// Does one piece of work on a thread that may wait for the disk.
+    pub(crate) async fn work<T: Send + 'static>(
+        &self,
+        project: &Project,
+        work: impl FnOnce(&Work<'_>) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let (databases, project) = (Arc::clone(&self.parts.databases), project.clone());
+        let done = self.parts.files.later(move |files| {
             work(&Work {
                 files,
                 databases: &databases,
                 project: &project,
             })
         });
-        let (answer, column_ids) = done.await.ok_or(ProjectBoardError::NotDone)??;
-        self.0.announcer.boards_changed(&project_id, column_ids);
-        Ok(answer)
+        done.await.ok_or(ProjectBoardError::NotDone)?
     }
 }
 
 /// One change of one project, on the thread that does it.
-struct Work<'a> {
-    files: &'a BoardConfigManager,
-    databases: &'a Databases,
-    project: &'a Project,
+pub(crate) struct Work<'a> {
+    pub(crate) files: &'a BoardConfigManager,
+    pub(crate) databases: &'a Databases,
+    pub(crate) project: &'a Project,
 }
 
 impl Work<'_> {
@@ -198,12 +216,12 @@ impl Work<'_> {
         Work { project, ..*self }
     }
 
-    fn folder(&self) -> &Path {
+    pub(crate) fn folder(&self) -> &Path {
         Path::new(&self.project.path)
     }
 
     /// Not held while a file is written, but for what has to be undone together with it.
-    fn connection(&self) -> Result<DatabaseConnection> {
+    pub(crate) fn connection(&self) -> Result<DatabaseConnection> {
         let opened = self.databases.project(&self.project.id);
         Ok(opened.map_err(RepositoryError::from)?)
     }
@@ -304,7 +322,7 @@ impl Work<'_> {
     }
 
     /// Why the files were not written. None when they were.
-    fn write_back(&self) -> Option<String> {
+    pub(crate) fn write_back(&self) -> Option<String> {
         self.files
             .write_back_for_project(&self.project.id, self.folder())
     }
@@ -330,8 +348,9 @@ impl Work<'_> {
         });
         if inserted.is_err() && has_profiles {
             // It reports its own failure. An entry that stays names a column that does not exist, which nothing reads.
+            let names = copies.iter().map(|copy| (&*copy.id, &*copy.source_name));
             self.files
-                .prune_deleted_columns(&as_deleted(&copies), Some(folder));
+                .prune_deleted_columns(&as_deleted(names), Some(folder));
         }
         inserted
     }
@@ -437,12 +456,14 @@ impl Work<'_> {
     }
 }
 
-/// The copies of a board that was not made after all.
-fn as_deleted(copies: &[CopiedColumn]) -> Vec<DeletedColumn> {
-    let board_column_ids: HashSet<String> = copies.iter().map(|copy| copy.id.clone()).collect();
-    let deleted = copies.iter().map(|copy| DeletedColumn {
-        id: copy.id.clone(),
-        name: copy.source_name.clone(),
+/// All columns of a board that is gone, by their ids and names.
+pub(crate) fn as_deleted<'a>(
+    columns: impl Iterator<Item = (&'a str, &'a str)> + Clone,
+) -> Vec<DeletedColumn> {
+    let board_column_ids: HashSet<String> = columns.clone().map(|(id, _)| id.to_owned()).collect();
+    let deleted = columns.map(|(id, name)| DeletedColumn {
+        id: id.to_owned(),
+        name: name.to_owned(),
         board_column_ids: board_column_ids.clone(),
     });
     deleted.collect()
