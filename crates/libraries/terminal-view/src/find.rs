@@ -9,6 +9,8 @@ use std::rc::Rc;
 use std::{mem, ops};
 
 use crate::model::Content;
+use crate::model::buffer::Buffer;
+use crate::model::line::Line;
 use crate::select::{Point, Range};
 
 /// Text that was found: where it starts, and how many cells it takes.
@@ -26,8 +28,6 @@ pub struct Mark {
     pub width: i32,
     /// The match the search is on now.
     pub is_active: bool,
-    /// Left behind by an earlier search, as in xterm. It has no edge.
-    pub is_stale: bool,
 }
 
 impl Match {
@@ -44,7 +44,6 @@ impl Match {
                 column,
                 width,
                 is_active,
-                is_stale: false,
             };
             (line, column, rest) = (line + 1, 0, rest - width);
             Some(mark)
@@ -78,17 +77,24 @@ impl ReadLines {
     }
 }
 
+/// The line at `row` when it continues the one above. Below the last line there is none, though `line_at` starts over there.
+fn continuing(buffer: &Buffer, row: i32) -> Option<&Line> {
+    let is_there = (1..buffer.lines.len() as i32).contains(&row);
+    buffer
+        .line_at(row)
+        .filter(|line| is_there && line.is_wrapped)
+}
+
 fn join_lines(content: &Content, first: i32) -> Joined {
     let buffer = content.buffer();
     let mut text = String::new();
     let mut starts = vec![0];
     let mut length = 0;
-    // A buffer whose every line continues the one above has no end to stop at.
-    for row in first..first + buffer.lines.len() as i32 + 1 {
+    for row in first.. {
         let Some(line) = buffer.line_at(row) else {
             break;
         };
-        let next = buffer.line_at(row + 1).filter(|next| next.is_wrapped);
+        let next = continuing(buffer, row + 1);
         let mut part = line.text(next.is_none(), 0, None);
         if let Some(next) = next {
             let last = line.len().saturating_sub(1);
@@ -140,7 +146,7 @@ fn characters_before(content: &Content, mut row: i32, mut columns: i32) -> usize
             }
         }
         row += 1;
-        line = buffer.line_at(row).filter(|line| line.is_wrapped);
+        line = continuing(buffer, row);
         columns -= content.columns() as i32;
     }
     count
@@ -172,12 +178,8 @@ impl<'a> Search<'a> {
     fn in_line(&mut self, from: &mut Point, is_older: bool) -> Option<Match> {
         let columns = self.content.columns() as i32;
         let buffer = self.content.buffer();
-        // The line above can be gone with the history. xterm then goes on in what its ring still holds of
-        // it, and the port starts with the first line there is. xterm's bug, kept: past the first slot of the
-        // ring there is nothing, and then it finds nothing in the lines that continue it either.
-        while buffer.line_at(from.y).is_some_and(|line| line.is_wrapped)
-            && (buffer.line_at(from.y - 1).is_some() || !buffer.has_slot(from.y - 1))
-        {
+        // The line above can be gone with the history. Then the first line there is begins the text.
+        while continuing(buffer, from.y).is_some() {
             from.x += columns;
             if is_older {
                 return None;
@@ -234,8 +236,7 @@ impl<'a> Search<'a> {
     }
 
     fn continues(&self, row: i32) -> bool {
-        let buffer = self.content.buffer();
-        buffer.line_at(row).is_some_and(|line| line.is_wrapped) && buffer.line_at(row - 1).is_some()
+        continuing(self.content.buffer(), row).is_some()
     }
 
     fn from(&mut self, mut start: Point) -> Option<Match> {

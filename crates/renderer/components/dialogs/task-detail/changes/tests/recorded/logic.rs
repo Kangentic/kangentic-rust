@@ -117,6 +117,26 @@ fn finds_the_removed_line_beside_the_pointer() {
     }
 }
 
+/// Better than the original: lines that were removed at the very top are picked. Its viewer says 1 for what stands above
+/// the first line, and ours says 0. So the recordings of "deleted-line" that ask at line 1 stay as they are.
+#[test]
+fn finds_the_lines_removed_at_the_very_top() {
+    let change = |original: (usize, usize), modified: (usize, usize)| PickLineChange {
+        original_start_line_number: original.0,
+        original_end_line_number: original.1,
+        modified_start_line_number: modified.0,
+        modified_end_line_number: modified.1,
+    };
+    let only_removed = [change((1, 2), (0, 0))];
+    assert_eq!(change_of_zone(&only_removed, 0), only_removed.first());
+    // The first line has another text, and two lines below it are gone.
+    let changed = [change((1, 2), (1, 1)), change((5, 6), (1, 0))];
+    assert_eq!(change_of_zone(&changed, 0), changed.first());
+    assert_eq!(change_of_zone(&changed, 1), changed.last());
+    // Lines that are only new have none beside them.
+    assert_eq!(change_of_zone(&[change((0, 0), (1, 2))], 0), None);
+}
+
 type RecordedSide = (Option<usize>, i64, Value);
 type RecordedState = (bool, String, bool, bool, bool, bool);
 

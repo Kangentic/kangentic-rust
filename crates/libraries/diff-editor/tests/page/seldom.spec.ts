@@ -1,7 +1,7 @@
 /** What seldom happens to the viewer: a question at an odd moment, an event nobody expects, another system, and a page that is broken. */
 import type { Page } from 'playwright/test';
 import { expect, test } from '../../../../../scripts/port-page/test';
-import { click, configure, drag, drawn, FONT, FONT_WITHOUT_ARROW, middleOf, open, pointAt, replace, scrolls, seen, settled, size, state } from './helpers';
+import { better, click, configure, drag, drawn, FONT, FONT_WITHOUT_ARROW, middleOf, open, pointAt, replace, scrolls, seen, settled, size, state, withCursorsOf } from './helpers';
 
 const lines = Array.from({ length: 160 }, (_, index) => `let value_${index} = ${index} * 7;`);
 const original = lines.join('\n');
@@ -360,7 +360,13 @@ test('another theme with both texts in one', async ({ page, same }) => {
   // So few lines are colored in one piece, on any computer.
   await open(page, { original: 'let one = 1;\nlet two = 2;', modified: 'let two = 2;', options: { sideBySide: false } });
   await configure(page, { light: true });
-  same('light', await seen(page));
+  // Better than the original: the deleted line and the cursor in the ruler take the colors of the new theme at once.
+  better(same, 'light', await seen(page), (theirs) => {
+    const now = withCursorsOf('light', theirs);
+    const [, ...rows] = now.modified.rows;
+    const deleted = '70 0 1000000 18 | let{rgb(0,0,255)}\u00a0one\u00a0=\u00a0{rgb(0,0,0)}1{rgb(9,134,88)};{rgb(0,0,0)}';
+    return { ...now, modified: { ...now.modified, rows: [deleted, ...rows] } };
+  });
   await configure(page, { light: false });
   same('dark', await seen(page));
 });

@@ -312,8 +312,7 @@ fn write_move(text: &mut String, from: usize, to: usize, forward: char, back: ch
 
 /// The numbers of the code that turns the style `old` into `new`, or nothing when they look the same.
 ///
-/// The original counts on `ESC [ 22 m` for bold and dim apart, though it ends both. So a cell that is dim
-/// after a bold one gets `22;2`, but one that stays dim while bold ends loses it.
+/// `ESC [ 22 m` ends bold and dim together, so the one that stays is turned on again after it.
 fn style_codes(new: Style, old: Style) -> String {
     let mut codes = String::new();
     let mut add = |code: fmt::Arguments<'_>| {
@@ -361,7 +360,12 @@ fn style_codes(new: Style, old: Style) -> String {
         }
     };
     switch(Flag::Inverse, 7, 27);
-    switch(Flag::Bold, 1, 22);
+    let ends = |flag: Flag| old.has(flag) && !new.has(flag);
+    let (ends_bold, ends_dim) = (ends(Flag::Bold), ends(Flag::Dim));
+    // Bold that begins where dim ends comes after the code that ends dim.
+    if !(ends_dim && new.has(Flag::Bold)) {
+        switch(Flag::Bold, 1, 22);
+    }
     if has_new_underline {
         match (underline.style, underline.color) {
             (0, _) => add(format_args!("24")),
@@ -382,7 +386,16 @@ fn style_codes(new: Style, old: Style) -> String {
         add(format_args!("{}", if is_on { 4 } else { 24 }));
     }
     for (flag, on, off) in flags {
-        if !is_same(flag) {
+        if flag == Flag::Dim && (ends_bold || ends_dim) {
+            if ends_dim {
+                add(format_args!("22"));
+            }
+            for (weight, on) in [(Flag::Bold, 1), (Flag::Dim, 2)] {
+                if new.has(weight) {
+                    add(format_args!("{on}"));
+                }
+            }
+        } else if !is_same(flag) {
             add(format_args!("{}", if new.has(flag) { on } else { off }));
         }
     }
@@ -400,6 +413,39 @@ fn add_color(add: &mut impl FnMut(fmt::Arguments<'_>), color: Color, first: u8) 
         Color::Palette16(index) | Color::Palette256(index) => {
             let bright = if index & 8 == 0 { 0 } else { 60 };
             add(format_args!("{}", first + bright + (index & 7)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Better than the original, where a terminal that is drawn again shows a bold word plain when a dim one stood before it.
+    #[test]
+    fn bold_and_dim_come_back_from_every_mix_of_the_two() {
+        const SET: u32 = 0x800_0000;
+        let mixes = [(false, false), (true, false), (false, true), (true, true)];
+        // Another style in each, or no code at all would name the plain one.
+        let style = |(bold, dim): (bool, bool)| Style {
+            fg: 0x100_0001 | if bold { SET } else { 0 },
+            bg: if dim { SET } else { 0 },
+            extended: 0,
+        };
+        for old in mixes {
+            for new in mixes {
+                let codes = style_codes(style(new), style(old));
+                let (mut bold, mut dim) = old;
+                for code in codes.split(';').filter(|code| !code.is_empty()) {
+                    match code {
+                        "1" => bold = true,
+                        "2" => dim = true,
+                        "22" => (bold, dim) = (false, false),
+                        other => panic!("{other} is no code of these two"),
+                    }
+                }
+                assert_eq!((bold, dim), new, "from {old:?} by {codes}");
+            }
         }
     }
 }

@@ -29,8 +29,7 @@ pub struct Note {
 pub enum Spot {
     /// The number of a line.
     Number(usize),
-    /// Beside the lines between two others. It has the line above, and as in the original that is the first line when
-    /// there is none above.
+    /// Beside the lines between two others. It has the line above, or 0 when there is none above.
     ZoneMargin(usize),
     Elsewhere,
 }
@@ -94,8 +93,7 @@ impl State {
         match target {
             Target::Numbers(place) => Spot::Number(view.place_in_text(*place).line),
             Target::Zone(zone) if view.is_in_margin(pointer) => {
-                let row = zone.before.map_or(1, |place| place.line);
-                Spot::ZoneMargin(view.place_in_text(Position::new(row, 1)).line)
+                Spot::ZoneMargin(zone.line_above(&view.pane))
             }
             _ => Spot::Elsewhere,
         }

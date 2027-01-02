@@ -483,8 +483,6 @@ impl Page {
         let bar = view.scrollbar();
         let mut marks: Vec<String> = view
             .marks()
-            // xterm lists what an earlier search left behind without a line.
-            .filter(|mark| !mark.is_stale)
             .map(|mark| {
                 let active = if mark.is_active { "*" } else { "" };
                 format!("{}:{}+{}{active}", mark.line, mark.column, mark.width)
@@ -560,11 +558,32 @@ pub(super) fn run(
         .collect()
 }
 
+/// Better than the original, which has a fault there: the number of a recorded case, the first step that differs, and what is
+/// better. Up to that step the case is as recorded. `better.rs` holds what is right.
+pub(super) type Better = (usize, usize, &'static str);
+
 /// Runs every case before it fails, so one look shows how many differ.
-pub(super) fn compare(cases: &[Case], act: impl Fn(&Case) -> Value + std::panic::RefUnwindSafe) {
+pub(super) fn compare(
+    cases: &[Case],
+    better: &[Better],
+    act: impl Fn(&Case) -> Value + std::panic::RefUnwindSafe,
+) {
+    let is_right = |index: usize, case: &Case| {
+        let Some((_, step, what)) = better.iter().find(|(number, ..)| *number == index) else {
+            case.assert_returns(&act(case));
+            return;
+        };
+        let (Some(Value::Array(recorded)), Value::Array(actual)) = (case.returned(), act(case))
+        else {
+            panic!("case {index} has no steps");
+        };
+        assert_eq!(recorded[..*step], actual[..*step], "case {index}: {what}");
+        assert_ne!(recorded[*step], actual[*step], "case {index}: {what}");
+    };
     let failed = cases
         .iter()
-        .filter(|case| std::panic::catch_unwind(|| case.assert_returns(&act(case))).is_err())
+        .enumerate()
+        .filter(|(index, case)| std::panic::catch_unwind(|| is_right(*index, case)).is_err())
         .count();
     assert_eq!(failed, 0, "of {} cases", cases.len());
 }
@@ -575,22 +594,50 @@ pub(super) const SYSTEMS: [(&str, Platform); 3] = [
     ("linux", Platform::Linux),
 ];
 
+const HABITS: [Better; 2] = [
+    (14, 2, "another width drops the selection"),
+    (75, 2, "alt and a click go left in the row they end in"),
+];
+
 #[test]
 fn keeps_every_habit_of_the_original() {
     for (system, platform) in SYSTEMS {
         let cases = load(env!("CARGO_MANIFEST_DIR"), &format!("view-habits-{system}"));
-        compare(&cases, |case| {
+        compare(&cases, &HABITS, |case| {
             let acts: Vec<Value> = case.argument(3);
             run(case.argument(1), case.argument(2), platform, &acts)
         });
     }
 }
 
+/// The programs are others on each system.
+const RANDOM: [&[Better]; 3] = [
+    &[
+        (
+            5,
+            4,
+            "a link that starts on the last letter of a row is found",
+        ),
+        (8, 3, "a line whose start left the history is searched"),
+        (18, 47, "a line whose start left the history is searched"),
+        (32, 2, "a search ends with the last line"),
+        (
+            58,
+            21,
+            "a link that starts on the last letter of a row is found",
+        ),
+        (74, 35, "a search ends with the last line"),
+        (76, 17, "alt and a click go left in the row they end in"),
+    ],
+    &[(4, 19, "a line whose start left the history is searched")],
+    &[],
+];
+
 #[test]
 fn does_the_same_in_random_programs() {
-    for (system, platform) in SYSTEMS {
+    for ((system, platform), better) in SYSTEMS.into_iter().zip(RANDOM) {
         let cases = load(env!("CARGO_MANIFEST_DIR"), &format!("view-random-{system}"));
-        compare(&cases, |case| {
+        compare(&cases, better, |case| {
             let acts: Vec<Value> = case.argument(2);
             run(case.argument(0), case.argument(1), platform, &acts)
         });
@@ -601,7 +648,7 @@ fn does_the_same_in_random_programs() {
 #[test]
 fn sends_the_same_for_every_key() {
     let cases = load(env!("CARGO_MANIFEST_DIR"), "keys");
-    compare(&cases, |case| {
+    compare(&cases, &[], |case| {
         let [name, code]: [String; 2] = [case.argument(0), case.argument(1)];
         let number = case.argument(2);
         (0..64_u32)

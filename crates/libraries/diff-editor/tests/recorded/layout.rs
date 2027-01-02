@@ -293,9 +293,42 @@ struct Compared {
     folds: Folds,
     options: FoldOptions,
     saved: Option<Vec<LineRange>>,
+    /// How many steps ours answered better.
+    better: usize,
 }
 
 impl Compared {
+    /// Better than the original: a hidden line of the original text is shown itself, with those up to the closer end of
+    /// the hidden lines, as one of the changed text is. Monaco counts from the ends of the whole fold and shows as many
+    /// lines as one is further away than the other. So the line can stay hidden, or far more than it can come.
+    ///
+    /// The steps after that go on from what monaco shows.
+    fn show_original(&mut self, line: usize) {
+        let mut ours = self.folds.clone();
+        ours.show_original(line);
+        let mut folds = self.folds.all().iter();
+        let index = folds.position(|fold| fold.hidden_original().contains(line));
+        let Some(index) = index.filter(|_| !self.changes.is_empty()) else {
+            assert_eq!(ours, self.folds);
+            return;
+        };
+        let fold = self.folds.all()[index];
+        let mut right = self.folds.clone();
+        right.show_modified(line - fold.original + fold.modified, From::CloserEnd);
+        assert_eq!(ours, right);
+        let shown = ours.all()[index];
+        assert!(!shown.hidden_original().contains(line));
+        let (above, below) = (line - fold.original, fold.original + fold.count - line);
+        self.folds.change(index, |fold| {
+            if above < below {
+                fold.show_more(End::Top, below - above);
+            } else {
+                fold.show_more(End::Bottom, above - below);
+            }
+        });
+        self.better += usize::from(self.folds != ours);
+    }
+
     fn compare(&mut self, changes: &Value) {
         self.changes = normalized(changes_from(read(changes)), &self.original, &self.modified);
         let counts = (self.original.count(), self.modified.count());
@@ -320,7 +353,7 @@ impl Compared {
                 };
                 self.folds.show_modified(count(1), from);
             }
-            "original" => self.folds.show_original(count(1)),
+            "original" => self.show_original(count(1)),
             name => {
                 if let Some(fold) = self.folds.get_mut(count(1)) {
                     match name {
@@ -346,6 +379,7 @@ impl Compared {
 
 #[test]
 fn folds_unchanged_lines_as_monaco_does() {
+    let mut better = 0;
     for case in load(FOLDER, "folds") {
         let mut compared = Compared {
             original: Text::new(&case.argument::<String>(0)),
@@ -357,6 +391,7 @@ fn folds_unchanged_lines_as_monaco_does() {
                 fewest: case.argument(3),
             },
             saved: None,
+            better: 0,
         };
         let answers = case.argument::<Vec<Vec<Value>>>(4).into_iter().map(|step| {
             compared.step(&step);
@@ -383,7 +418,9 @@ fn folds_unchanged_lines_as_monaco_does() {
             })
         });
         case.assert_returns(&answers.collect::<Vec<_>>());
+        better += compared.better;
     }
+    assert_eq!(better, 9);
 }
 
 /// One text of a pair, as it is laid out before the comparison adds its zones.

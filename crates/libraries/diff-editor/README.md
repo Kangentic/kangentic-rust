@@ -33,13 +33,19 @@ nor beside a Command Terminal, so there monaco got it. The differences below are
   is let go.
 - **Two diffs at once.** Monaco has one place for the word that was marked last, and all its editors share it. Ours has one for
   each diff, so a click in one never marks a word in another.
-- **Colors of deleted lines in one view, after another theme.** In a text of thousands of lines monaco leaves some in the old
-  colors, by how far it had come. Ours all change.
+- **Colors after another theme.** In one view monaco leaves deleted lines in the old colors, a few in a short text and more in one of
+  thousands of lines. It also leaves the cursor in the ruler in its old color until one moves. Ours all change at once.
+- **A word that was clicked, in the next texts.** Monaco goes on to mark the word that now stands where that one was, also when the
+  focus is elsewhere. Ours marks none until one of the texts has the focus again.
+- **A hidden line of the original text that a cursor goes to.** Monaco can leave it hidden, or show many more lines than needed. Ours
+  shows the lines up to it from the closer end, as it does in the changed text.
+- **Lines that stay at the top.** In monaco a block that goes to the end of the text never does. Ours does.
+- **What is beside lines removed at the very top.** Monaco says that they stand below line 1. `Spot::ZoneMargin` says 0.
+- **A color such as `rgba(255, 0, 0, 1.0)`.** Monaco knows a full alpha with a point only in `hsla`. Ours has its square in both.
+- **A link after one that left a bracket open.** In monaco it goes on over blanks to the end of the line. Ours ends at the blank.
 
-These look like differences and are none.
+This looks like a difference and is none.
 
 - **Boxes around characters like U+00A0.** The app sets no `unicodeHighlight`, so monaco draws them. But the app makes its viewer
   in a box with no width. With "inline when narrow" on, monaco then starts in one view, turns them off for the text on the left,
   and never on again. Ours starts the same way whatever its width is. With that option off, both texts have them.
-- **A word that was clicked stays marked in the next texts.** Monaco marks the word that now stands where the last one was, also
-  when the focus is elsewhere.

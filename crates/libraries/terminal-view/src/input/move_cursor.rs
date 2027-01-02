@@ -27,7 +27,7 @@ fn text_len(buffer: &Buffer, row: i32, start: i32, end: i32) -> usize {
     })
 }
 
-/// How many characters lie between two cells. As in xterm, going back counts none in the last row.
+/// How many characters lie between two cells.
 fn distance(content: &Content, from: Point, to: Point, forward: bool) -> usize {
     let buffer = content.buffer();
     let last_column = content.columns() as i32 - 1;
@@ -45,7 +45,7 @@ fn distance(content: &Content, from: Point, to: Point, forward: bool) -> usize {
             y -= 1;
         }
     }
-    count + text_len(buffer, y, start, x)
+    count + text_len(buffer, y, start.min(x), start.max(x))
 }
 
 /// How many times Up or Down moves between two rows, where a wrapped line counts as one row.

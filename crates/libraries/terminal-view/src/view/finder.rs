@@ -47,8 +47,13 @@ impl Finder {
         self.marks.were_on_dropped(content, before)
     }
 
-    pub(super) fn drop_alternate_marks(&mut self, content: &Content) {
-        self.marks.drop_alternate(content);
+    pub(super) fn drop_alternate_marks(&mut self) {
+        self.marks.drop_alternate();
+    }
+
+    /// Whether what changed is searched again soon, which also selects the match again.
+    pub(super) fn searches_again(&self) -> bool {
+        self.is_open && self.term.as_ref().is_some_and(|term| !term.is_empty())
     }
 
     fn drop_active(&mut self) {
@@ -93,7 +98,6 @@ impl View {
         self.finder.marks.follow(self.terminal.content());
         let had_marks = !self.finder.marks.is_empty();
         self.finder.drop_results();
-        self.finder.marks.settle();
         self.finder.term = None;
         self.finder.is_open = false;
         self.finder.lines.forget();
@@ -152,7 +156,6 @@ impl View {
             count: self.finder.results.len(),
         });
         self.finder.term = Some(term.to_owned());
-        self.finder.marks.settle();
         if had_marks || !self.finder.marks.is_empty() {
             self.refresh_all();
         }
@@ -175,12 +178,7 @@ impl View {
         if !self.finder.is_open {
             return;
         }
-        if self
-            .finder
-            .term
-            .as_ref()
-            .is_some_and(|term| !term.is_empty())
-        {
+        if self.finder.searches_again() {
             self.start(Timer::FindAgain, FIND_AGAIN);
         } else {
             self.effects.push(Effect::Stop(Timer::FindAgain));

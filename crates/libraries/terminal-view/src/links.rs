@@ -169,10 +169,6 @@ fn link_number(line: &Line, column: usize) -> u32 {
 }
 
 /// The links a program wrote on a line, counted from 1. None when there is no such line.
-///
-/// Two bugs of xterm are kept. It never finds a link that starts on the last letter of a line. And it
-/// can take the one letter after a link for a link too, because it looks at that letter in a place where
-/// it has meanwhile put a letter of the line above or below.
 pub(crate) fn written_on(
     content: &Content,
     row: i32,
@@ -182,51 +178,37 @@ pub(crate) fn written_on(
     let mut links = Vec::new();
     let length = line.trimmed_len();
     let mut open: Option<(usize, u32)> = None;
-    for column in 0..length {
-        // A link starts on text, and goes on over the empty cells after it.
-        if open.is_none() && !line.has_content(column) {
-            continue;
-        }
-        let mut number = link_number(line, column);
-        let Some((start, current)) = open else {
-            open = (number != 0).then_some((column, number));
-            continue;
+    for column in 0..=length {
+        let number = if column < length {
+            link_number(line, column)
+        } else {
+            0
         };
-        let is_over = number != current;
-        if !is_over && column + 1 < length {
-            continue;
+        if let Some((start, current)) = open {
+            if number == current {
+                continue;
+            }
+            let link = content.link(current);
+            if let Some(link) = link.filter(|link| is_web_address(&link.uri)) {
+                links.push(Link {
+                    text: link.uri.clone(),
+                    ..with_wrapped(content, row, (start, column), current)
+                });
+            }
         }
-        let end = if is_over { column } else { column + 1 };
-        let range = with_wrapped(content, row, (start, end), current, &mut number);
-        let link = content.link(current);
-        if let Some(link) = link.filter(|link| is_web_address(&link.uri)) {
-            links.push(Link {
-                text: link.uri.clone(),
-                ..range
-            });
-        }
-        open = (number != 0).then_some((column, number));
+        // A link starts on text, and goes on over the empty cells after it.
+        open = (number != 0 && line.has_content(column)).then_some((column, number));
     }
     Some(links)
 }
 
 /// Joins a link with its parts on the lines above and below that belong to the same wrapped line.
-/// `seen` is the link of the last cell it looked at.
 ///
 /// When one link fills every line there is, xterm goes round its ring of lines forever and the page
 /// freezes. The port stops after as many lines as there are.
-fn with_wrapped(
-    content: &Content,
-    row: i32,
-    (start, end): (usize, usize),
-    number: u32,
-    seen: &mut u32,
-) -> Link {
+fn with_wrapped(content: &Content, row: i32, (start, end): (usize, usize), number: u32) -> Link {
     let buffer = content.buffer();
-    let mut is_linked = |line: &Line, column: usize| {
-        *seen = link_number(line, column);
-        *seen == number
-    };
+    let is_linked = |line: &Line, column: usize| link_number(line, column) == number;
     let most = buffer.lines.len() as i32;
     let (mut first_row, mut first) = (row, start);
     while first == 0

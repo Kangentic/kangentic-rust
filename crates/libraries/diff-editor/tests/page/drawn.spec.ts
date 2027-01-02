@@ -1,6 +1,6 @@
 /** What a diff looks like from its first moment on, in the fonts, themes and options the app can ask for. */
 import { expect, test } from '../../../../../scripts/port-page/test';
-import { click, configure, FONT_WITHOUT_ARROW, open, pointAt, replace, seen } from './helpers';
+import { better, click, configure, FONT_WITHOUT_ARROW, open, pointAt, replace, seen, withCursorsOf, withoutWords } from './helpers';
 
 const original = 'fn one() {\n        let first = 1;\n\t  \tlet second = 2;   \n    let third = 3;\n}\n';
 const modified = 'fn one() {\n    let third = 4;\n}\n';
@@ -11,7 +11,8 @@ test('no indent stands out before the cursor was moved', async ({ page, same }) 
   await click(page, await pointAt(page, 'original', 2, 12));
   same('after a click', await seen(page));
   await replace(page, { original: `${original}fn two() {}\n`, modified });
-  same('with other texts', await seen(page));
+  // Better than the original: no word of the new text is marked for the one that was clicked in the old.
+  better(same, 'with other texts', await seen(page), (theirs) => ({ ...theirs, original: withoutWords(theirs.original) }));
 });
 
 for (const font of ['StageFont', FONT_WITHOUT_ARROW]) {
@@ -30,12 +31,14 @@ for (const font of ['StageFont', FONT_WITHOUT_ARROW]) {
 test('the options of a person', async ({ page, same }) => {
   await open(page, { original, modified, options: { light: true } });
   same('light', await seen(page));
+  // Better than the original: the cursor in the ruler takes the color of the new theme at once.
+  const inDark = async (name: string) => better(same, name, await seen(page), (theirs) => withCursorsOf('dark', theirs));
   await configure(page, { light: false });
-  same('dark', await seen(page));
+  await inDark('dark');
   await configure(page, { ignoreTrimWhitespace: true });
-  same('blanks at the ends do not count', await seen(page));
+  await inDark('blanks at the ends do not count');
   await configure(page, { legacy: true });
-  same('compared in the older way', await seen(page));
+  await inDark('compared in the older way');
   await configure(page, { stickyLines: false, wraps: true });
-  same('wrapped', await seen(page));
+  await inDark('wrapped');
 });

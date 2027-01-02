@@ -24,6 +24,15 @@ impl AtZone {
         let (before, after) = (self.before?, self.after?);
         Some(if before < anchor { before } else { after })
     }
+
+    /// The line of the text above it, or 0 when it stands above the first one.
+    #[must_use]
+    pub fn line_above(&self, pane: &Pane) -> usize {
+        self.before.map_or(0, |row| {
+            let start = Position::new(row.line, 1);
+            pane.rows().to_text(pane.text(), start).line
+        })
+    }
 }
 
 /// A height as whole pixels. All places in a layout are whole, so nothing is lost.

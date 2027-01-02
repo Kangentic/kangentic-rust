@@ -1,7 +1,7 @@
 /** The lines that stay at the top while their block goes on. */
 import type { Page } from 'playwright/test';
 import { test } from '../../../../../scripts/port-page/test';
-import { click, configure, drag, drawn, middleOf, open, replace, seen, settled, size, state } from './helpers';
+import { better, click, configure, drag, drawn, middleOf, open, replace, seen, settled, size, state, withCursorsOf } from './helpers';
 
 /** Blocks in blocks, three deep, each deep one with ten lines. */
 const block = (name: string) => [
@@ -63,16 +63,18 @@ test('they come and go', async ({ page, same }) => {
     await scrollTo(page, down);
     same(`scrolled by ${down}`, await seen(page));
   }
+  // Better than the original: the cursor in the ruler takes the color of the new theme at once.
+  const inLight = async (name: string) => better(same, name, await seen(page), (theirs) => withCursorsOf('light', theirs));
   await configure(page, { light: true });
-  same('light', await seen(page));
+  await inLight('light');
   await size(page, 760, 400);
-  same('in one', await seen(page));
+  await inLight('in one');
   await configure(page, { stickyLines: false });
-  same('turned off', await seen(page));
+  await inLight('turned off');
   await configure(page, { stickyLines: true });
   await page.waitForTimeout(500);
   await settled(page);
-  same('turned on again', await seen(page));
+  await inLight('turned on again');
   await replace(page, { original: modified, modified: original });
   await page.waitForTimeout(500);
   await scrollTo(page, 100);

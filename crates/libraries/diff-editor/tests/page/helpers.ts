@@ -1,10 +1,12 @@
 /**
  * What the tests of the viewer share. `window.stage` has the same functions on monaco's page (`examples/original/main.ts`, which says
- * what each does) and on ours (`examples/page.rs`), so a test never asks which of the two it plays on.
+ * what each does) and on ours (`examples/page.rs`), so a test asks which of the two it plays on only where
+ * ours does something better (`better`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright/test';
+import { expect, test } from '../../../../../scripts/port-page/test';
 import type { Options, Side } from '../../examples/original/main';
 
 export type { Options, Side };
@@ -289,3 +291,48 @@ export const seen = (page: Page) => page.evaluate(() => {
     changes: [...stage.querySelectorAll<HTMLCanvasElement>('.diffOverview canvas')].map(colorsOf),
   };
 });
+
+export type Seen = Awaited<ReturnType<typeof seen>>;
+
+/**
+ * `same` for what ours does better than the original. Monaco's page keeps its own answer. Ours is compared with what `right` makes of
+ * that answer: it puts right the one thing monaco gets wrong, and leaves all else as it is.
+ */
+export function better<Answer>(same: (name: string, value: unknown) => void, name: string, value: Answer, right: (theirs: Answer) => Answer) {
+  if (process.env.PORT_PAGE_RECORDS) return same(name, value);
+  const { file, titlePath } = test.info();
+  const recorded = path.join(path.dirname(file), 'recorded', `${path.basename(file, '.spec.ts')}.json`);
+  const answers = JSON.parse(fs.readFileSync(recorded, 'utf8')) as Record<string, Record<string, Answer> | undefined>;
+  const theirs = answers[titlePath.slice(1).join(' > ')]?.[name];
+  // It says what is not recorded.
+  if (theirs === undefined) return same(name, value);
+  // As `same` keeps an answer: two digits after the point, and `null` for what is not there.
+  const kept = (_: string, inner: unknown) => (typeof inner === 'number' ? Math.round(inner * 100) / 100 : inner ?? null);
+  expect(JSON.parse(JSON.stringify(value, kept)), name).toEqual(right(theirs));
+  // So that this answer counts as compared.
+  same(name, theirs);
+}
+
+interface Marked { marks: string[]; ruler: string[] }
+
+/**
+ * What a text shows with no word marked. The marks of words are in the left half of the ruler alone, so its middle has the colors that
+ * are there without them.
+ */
+export const withoutWords = <Text extends Marked>(text: Text): Text => ({
+  ...text, marks: text.marks.filter((mark) => !/wordHighlight/.test(mark)), ruler: [text.ruler[1], ...text.ruler.slice(1)],
+});
+
+/** The two colors of a cursor in the ruler, where it covers the line at its top and where not. */
+const CURSORS = { dark: ['164,165,164,190', '174,175,172,179'], light: ['26,26,26,190', '0,0,0,179'] };
+
+/** The cursors in the rulers in the colors of a theme. Monaco leaves them in those of the theme before until one moves. */
+export function withCursorsOf(theme: 'dark' | 'light', now: Seen): Seen {
+  const [old, right] = theme === 'dark' ? [CURSORS.light, CURSORS.dark] : [CURSORS.dark, CURSORS.light];
+  const colored = (column: string) => column.replaceAll(` ${old[0]}`, ` ${right[0]}`).replaceAll(` ${old[1]}`, ` ${right[1]}`);
+  return {
+    ...now,
+    original: { ...now.original, ruler: now.original.ruler.map(colored) },
+    modified: { ...now.modified, ruler: now.modified.ruler.map(colored) },
+  };
+}

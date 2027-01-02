@@ -481,7 +481,7 @@ impl Scene {
         let top = view.content().buffer().display_top;
         let last = self.rows as i32;
         if let Some(find) = &setting.find {
-            for mark in view.marks().filter(|mark| mark.is_active && !mark.is_stale) {
+            for mark in view.marks().filter(|mark| mark.is_active) {
                 let row = mark.line - top;
                 if !(0..last).contains(&row) {
                     continue;
