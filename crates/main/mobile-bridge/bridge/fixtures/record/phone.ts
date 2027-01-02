@@ -126,7 +126,9 @@ const terminals = {
   permissionPromptOpen: (id: string) => app.world.asking?.includes(id) ?? false,
   bracketedPasteMode: (id: string) => app.world.bracketed?.[id] ?? null,
   getSessionPathContext: () => ({ shell: 'bash', commandCwd: '/work', cliTarget: null, projectId: 'p1' }),
-  getSessionAgentName: () => undefined,
+  getSessionAgentName: (id: string) => app.world.agentNames?.[id],
+  getSessionCliTarget: (id: string) => app.world.cliTargets?.[id] ?? null,
+  getAgentReportedTranscriptPath: (id: string) => app.world.transcriptPaths?.[id] ?? null,
   endCommandTerminal: (id: string) => {
     note({ endsTerminal: id });
     return app.world.ends?.[id] ?? 'not-found';

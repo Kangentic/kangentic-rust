@@ -27,7 +27,7 @@ use crate::lock;
 /// The entries of a whole task.
 pub type StitchedEntries = Arc<Vec<Arc<TranscriptEntry>>>;
 
-const STITCH_MEMO_LIMIT: usize = 64;
+pub(super) const STITCH_MEMO_LIMIT: usize = 64;
 pub(super) const STITCH_MEMO_BYTE_BUDGET: u64 = 192 * 1024 * 1024;
 const REVISIONS_KEPT: usize = 4;
 
@@ -109,7 +109,11 @@ pub(super) fn stamp_agent(entry: &mut TranscriptEntry, agent: &str) {
 }
 
 /// Whether `entry` is `stamped` once it says which agent wrote it.
-fn is_stamped_from(stamped: &TranscriptEntry, entry: &TranscriptEntry, agent: &str) -> bool {
+pub(super) fn is_stamped_from(
+    stamped: &TranscriptEntry,
+    entry: &TranscriptEntry,
+    agent: &str,
+) -> bool {
     match (stamped, entry) {
         (
             TranscriptEntry::Assistant {

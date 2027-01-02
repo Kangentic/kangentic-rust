@@ -32,12 +32,16 @@ pub enum OwnerApproval {
     },
 }
 
-/// The agent of a session, as far as its conversation goes.
-#[derive(Debug, Clone)]
-pub struct ConversationAgent {
-    /// `sessionType` of its adapter.
+/// Where the conversation of a live session is, as far as that is known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveSessionFacts<CliTarget> {
+    /// Empty when no adapter answers for the agent. Nothing reads a conversation of that type.
     pub session_type: String,
-    pub reading: TurnMessageReading,
+    /// Some agents have none until they run.
+    pub agent_session_id: Option<String>,
+    pub cwd: String,
+    pub cli_target: Option<CliTarget>,
+    pub transcript_path: Option<String>,
 }
 
 /// Where the conversation of a live session is: `MessageTrailReadFacts`.
@@ -51,19 +55,25 @@ pub struct ConversationFacts<CliTarget> {
 }
 
 /// The live sessions, as `SessionManager` has them.
-pub trait ConversationSessions {
+pub trait LiveSessions {
     /// Which install of its CLI a session runs.
     type CliTarget: Send + Sync;
 
-    fn session(&self, session_id: &str) -> Option<Session>;
-
-    /// The adapter of the session's agent. `None` when it has none.
-    fn agent(&self, session_id: &str) -> Option<ConversationAgent>;
+    /// `sessionType` of the adapter of the session's agent. `None` when it has none.
+    fn session_type(&self, session_id: &str) -> Option<String>;
 
     fn cli_target(&self, session_id: &str) -> Option<Self::CliTarget>;
 
     /// `getAgentReportedTranscriptPath`
     fn transcript_path(&self, session_id: &str) -> Option<String>;
+}
+
+/// Live sessions, and what can be read of their conversations.
+pub trait ConversationSessions: LiveSessions {
+    fn session(&self, session_id: &str) -> Option<Session>;
+
+    /// What the agent of the session lets the app read. `None` when no adapter answers for it.
+    fn reading(&self, session_id: &str) -> Option<TurnMessageReading>;
 }
 
 /// What an approval needs from the rest of the app.
@@ -100,20 +110,37 @@ pub trait ApprovalHost: ConversationSessions + Sync {
     fn random_bytes(&self) -> [u8; 6];
 }
 
+/// Where the conversation of a live session is, by the sessions themselves. A Command Terminal has no record that says it.
+pub fn live_session_facts<Sessions: LiveSessions>(
+    sessions: &Sessions,
+    session: Session,
+) -> LiveSessionFacts<Sessions::CliTarget> {
+    LiveSessionFacts {
+        session_type: sessions.session_type(&session.id).unwrap_or_default(),
+        cli_target: sessions.cli_target(&session.id),
+        transcript_path: sessions.transcript_path(&session.id),
+        agent_session_id: session.agent_session_id,
+        cwd: session.cwd,
+    }
+}
+
 /// Where the conversation of a live session is. `None` when the app cannot read what the user wrote in it.
 pub fn conversation_facts_of<Sessions: ConversationSessions>(
     sessions: &Sessions,
     session_id: &str,
 ) -> Option<ConversationFacts<Sessions::CliTarget>> {
     let session = sessions.session(session_id)?;
-    let agent = sessions.agent(session_id)?;
-    let agent_session_id = session.agent_session_id.filter(|id| !id.is_empty())?;
-    can_read_turn_user_messages(agent.reading).then(|| ConversationFacts {
-        session_type: agent.session_type,
-        agent_session_id,
-        cwd: session.cwd,
-        cli_target: sessions.cli_target(session_id),
-        transcript_path: sessions.transcript_path(session_id),
+    let reading = sessions.reading(session_id)?;
+    if !can_read_turn_user_messages(reading) {
+        return None;
+    }
+    let facts = live_session_facts(sessions, session);
+    Some(ConversationFacts {
+        session_type: facts.session_type,
+        agent_session_id: facts.agent_session_id.filter(|id| !id.is_empty())?,
+        cwd: facts.cwd,
+        cli_target: facts.cli_target,
+        transcript_path: facts.transcript_path,
     })
 }
 

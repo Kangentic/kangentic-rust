@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kangentic_agent_launch::launch::TurnMessageReading;
 use kangentic_agent_launch::running_work::{
-    APPROVAL_READ_WAIT, ConversationAgent, ConversationFacts, ConversationSessions,
+    APPROVAL_READ_WAIT, ConversationFacts, ConversationSessions, LiveSessions,
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_app_traits::PartError;
@@ -351,8 +351,6 @@ struct Conversation {
 
 /// A Command Terminal and the session of a task.
 impl ConversationSessions for Conversation {
-    type CliTarget = ();
-
     fn session(&self, session_id: &str) -> Option<Session> {
         let mut row = session(session_id, PROJECT);
         row.transient = match session_id {
@@ -364,15 +362,20 @@ impl ConversationSessions for Conversation {
         Some(row)
     }
 
-    fn agent(&self, _session_id: &str) -> Option<ConversationAgent> {
-        Some(ConversationAgent {
-            session_type: "agent".to_owned(),
-            reading: TurnMessageReading {
-                parses_transcript_window: true,
-                locates_session_history_file: true,
-                reads_queued_user_messages: true,
-            },
+    fn reading(&self, _session_id: &str) -> Option<TurnMessageReading> {
+        Some(TurnMessageReading {
+            parses_transcript_window: true,
+            locates_session_history_file: true,
+            reads_queued_user_messages: true,
         })
+    }
+}
+
+impl LiveSessions for Conversation {
+    type CliTarget = ();
+
+    fn session_type(&self, _session_id: &str) -> Option<String> {
+        Some("agent".to_owned())
     }
 
     fn cli_target(&self, _session_id: &str) -> Option<()> {

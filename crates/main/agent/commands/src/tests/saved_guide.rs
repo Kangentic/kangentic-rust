@@ -5,9 +5,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use kangentic_agent_launch::running_work::{
-    ConversationAgent, ConversationFacts, ConversationSessions,
-};
+use kangentic_agent_launch::launch::TurnMessageReading;
+use kangentic_agent_launch::running_work::{ConversationFacts, ConversationSessions, LiveSessions};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_app_traits::{Announcements, PartError, Settings};
@@ -71,13 +70,19 @@ impl Announcements for Owner {
 struct NoConversations;
 
 impl ConversationSessions for NoConversations {
-    type CliTarget = ();
-
     fn session(&self, _: &str) -> Option<Session> {
         None
     }
 
-    fn agent(&self, _: &str) -> Option<ConversationAgent> {
+    fn reading(&self, _: &str) -> Option<TurnMessageReading> {
+        None
+    }
+}
+
+impl LiveSessions for NoConversations {
+    type CliTarget = ();
+
+    fn session_type(&self, _: &str) -> Option<String> {
         None
     }
 

@@ -37,7 +37,7 @@ use kangentic_retrieval_index::worker::calls::CallError;
 use kangentic_shared_types::Project;
 use serde_json::Value;
 
-pub use self::agents::{AccountSwitcherNow, AppAccounts, AppAgents};
+pub use self::agents::{AccountSwitcherNow, AppAccounts, AppAgents, LiveAgents};
 pub use self::app::{
     AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp,
     PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles, TaskWork,

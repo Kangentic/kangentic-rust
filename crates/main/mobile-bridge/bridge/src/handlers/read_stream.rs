@@ -369,6 +369,9 @@ pub async fn read_stream(
             let live = app.sessions.session(&session_id);
             let owner = ConversationOwner {
                 project_id,
+                command_terminal: app
+                    .transcripts
+                    .command_terminal(&*app.sessions, &session_id),
                 task_id: live.map(|live| live.task_id).filter(|id| !id.is_empty()),
                 session_id,
             };

@@ -10,6 +10,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_activity_tracking::OpenToolCall;
+use kangentic_agent_core::project_context::LiveAgents;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::FixedTags;
 use kangentic_config::outside::Later;
@@ -29,8 +30,8 @@ use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput,
     GitDiffFilesResult, GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult,
     Project, ProjectBoard, ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget,
-    Session, SessionSummary, SessionUsage, Swimlane, Task, TaskMoveRecordOrigin, Workflow,
-    WorkflowSummary,
+    Session, SessionSummary, SessionUsage, StoredCliTarget, Swimlane, Task, TaskMoveRecordOrigin,
+    Workflow, WorkflowSummary,
 };
 use kangentic_transition_engine::spawn::column_capacity::ColumnHolder;
 use kangentic_transition_engine::spawn::spawn_progress::SpawnProgress;
@@ -200,6 +201,14 @@ impl RemoteExecutionAgents for Worker {
     }
 
     fn adopt_targets(&self, _: &str, _: Vec<(String, ResolvedExecutionTarget)>) {}
+}
+
+impl LiveAgents for Worker {
+    fn session_type(&self, agent: &str) -> Option<String> {
+        self.names()
+            .contains(&agent.to_owned())
+            .then(|| format!("{agent}_agent"))
+    }
 }
 
 /// Tells the log when it is dropped.
@@ -592,6 +601,18 @@ impl PhoneSessions for World {
 
     fn list(&self) -> Vec<Session> {
         Self::list(self, &["sessions"]).unwrap()
+    }
+
+    fn agent_name(&self, session_id: &str) -> Option<String> {
+        read(&self.fact(&["agentNames", session_id]))
+    }
+
+    fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget> {
+        read(&self.fact(&["cliTargets", session_id]))
+    }
+
+    fn transcript_path(&self, session_id: &str) -> Option<String> {
+        read(&self.fact(&["transcriptPaths", session_id]))
     }
 
     fn activities(&self) -> IndexMap<String, ActivityState> {

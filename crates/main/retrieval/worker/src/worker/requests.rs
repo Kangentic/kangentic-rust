@@ -3,7 +3,7 @@
 
 use indexmap::IndexMap;
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
-use kangentic_agent_core::transcripts::ReadFacts;
+use kangentic_agent_core::transcripts::{ReadFacts, SessionFacts};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_retrieval_index::remote_targets::RemoteTargets;
 use kangentic_retrieval_index::search::task_knowledge::{TaskKnowledge, TaskKnowledgeLimits};
@@ -281,7 +281,7 @@ pub struct ReadTimeline {
 }
 request!(ReadTimeline, "transcript.timeline" => TranscriptTimelineResponse);
 
-/// The part of a task's conversation a phone shows (`TranscriptWindowSlice`).
+/// The part of a session's conversation a phone shows (`TranscriptWindowSlice`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadWindow {
@@ -289,6 +289,9 @@ pub struct ReadWindow {
     pub session_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task_id: Option<String>,
+    /// Where a Command Terminal's conversation is now. No record of a session leads to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_terminal: Option<SessionFacts>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before_index: Option<Number>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -317,6 +320,9 @@ pub struct MobileSync {
     pub session_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task_id: Option<String>,
+    /// Where a Command Terminal's conversation is now. No record of a session leads to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_terminal: Option<SessionFacts>,
     pub mode: MobileSyncMode,
     pub remote_targets: RemoteTargets,
 }

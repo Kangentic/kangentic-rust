@@ -225,6 +225,46 @@ fn a_phone_gets_the_screen_and_the_output_of_the_named_session() {
 
 // runs-here: the terminal host is a fake, so no process starts or ends.
 #[test]
+fn a_sessions_agent_its_install_and_the_file_it_reported_are_known() {
+    play(async {
+        let quiet = world().await;
+        let phone = &*quiet.manager;
+        let target = json!({
+            "kind": "wsl", "distro": "Ubuntu", "homeLinux": "/home/dev",
+            "homeUnc": r"\\wsl.localhost\Ubuntu\home\dev", "uncRoot": r"\\wsl.localhost\Ubuntu",
+        });
+        let input = quiet.input("s-5", "task-5", "project-1").unwrap();
+        let mut input = serde_json::to_value(input).unwrap();
+        input["agentName"] = json!("near");
+        input["cliTarget"] = target.clone();
+        quiet
+            .start(serde_json::from_value(input).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            PhoneSessions::agent_name(phone, "s-5").as_deref(),
+            Some("near")
+        );
+        assert_eq!(json!(PhoneSessions::cli_target(phone, "s-5")), target);
+        assert!(PhoneSessions::agent_name(phone, "none").is_none());
+        assert!(PhoneSessions::cli_target(phone, "s-2").is_none());
+
+        let usage = json!({ "transcriptPath": "/reported.jsonl" });
+        quiet
+            .manager
+            .telemetry()
+            .set_session_usage("s-2", serde_json::from_value(usage).unwrap());
+        assert_eq!(
+            PhoneSessions::transcript_path(phone, "s-2").as_deref(),
+            Some("/reported.jsonl")
+        );
+        assert!(PhoneSessions::transcript_path(phone, "s-1").is_none());
+    })
+    .unwrap();
+}
+
+// runs-here: the terminal host is a fake, so no process starts or ends.
+#[test]
 fn a_phone_ends_a_command_terminal_and_sees_an_agent_that_still_starts() {
     play(async {
         let quiet = world().await;

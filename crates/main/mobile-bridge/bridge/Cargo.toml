@@ -64,6 +64,7 @@ kangentic-activity-tracking.workspace = true
 kangentic-agent-commands.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
+kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
 kangentic-automations.workspace = true
 kangentic-boards-shared.workspace = true
@@ -98,7 +99,6 @@ tracing.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
-kangentic-agent-launch.workspace = true
 kangentic-database.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-quiet-sessions.workspace = true

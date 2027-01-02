@@ -2,6 +2,7 @@
 //!
 //! - [`TranscriptCache`] keeps what was parsed of a file until the file changes.
 //! - [`Transcripts`] finds a session's conversation, joins those of a task, and pages back through a long one.
+//! - [`CommandTerminalTranscripts`] reads the one of a Command Terminal, for a paired phone.
 //! - [`TurnReader`] reads the newest messages, for a card's message trail and for what an automation matches.
 //! - [`on_hosts`] says where each agent keeps its conversations on a host.
 //! - [`MessageTrailTracker`] keeps each running session's newest messages, and says when there are new ones.
@@ -18,6 +19,7 @@ use kangentic_shared_types::{Number, TranscriptEntry, TranscriptPageDirection};
 use serde_json::Value;
 
 mod cache;
+mod command_terminal;
 mod history;
 pub mod on_hosts;
 mod resolve;
@@ -29,6 +31,7 @@ pub use cache::{
     CachedTranscript, FileSignature, LogSignature, MAX_SPAN_CHARS, TranscriptCache, clamp_span,
     truncate_entries,
 };
+pub use command_terminal::{CommandTerminalTranscripts, PhoneTranscript};
 pub use history::{HistoryPageRequest, LocateRequest};
 pub use resolve::{ResolvedTranscript, SavedConversation, TranscriptRecord, Transcripts};
 pub use stitch::{ResolvedTaskTranscript, StitchedEntries};

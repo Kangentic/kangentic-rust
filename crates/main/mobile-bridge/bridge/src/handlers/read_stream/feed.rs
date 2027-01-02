@@ -12,6 +12,7 @@ use kangentic_protocol::events::event::{ActivityEventPayload, BridgeEvent, Termi
 use kangentic_protocol::events::payloads::ActivityState as ActivityStateWire;
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
+use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, Session, SessionEvent, SessionStatus, SessionUsage,
 };
@@ -101,8 +102,11 @@ pub(super) struct StreamFeed {
     subscriptions: Rc<SubscriptionRegistry>,
     session_id: String,
     task_id: String,
-    /// `None` when no project knows the session. Its conversation is not read then.
+    /// `None` when no project knows the session. Its conversation is not read then. Take it through
+    /// [`conversation_owner`](Self::conversation_owner).
     owner: Option<ConversationOwner>,
+    /// The agent's own id for the conversation, as the session last had it.
+    agent_session_id: RefCell<Option<String>>,
     sync_id: String,
     /// Another session of the task can take its place.
     tracks_successor: bool,
@@ -139,6 +143,7 @@ impl StreamFeed {
             status,
             resuming,
             transient,
+            agent_session_id,
             ..
         } = snapshot.session;
         let project_id = project_of_session(app, &session_id)?;
@@ -146,6 +151,7 @@ impl StreamFeed {
             project_id,
             session_id: session_id.clone(),
             task_id: Some(task_id.clone()).filter(|id| !id.is_empty()),
+            command_terminal: None,
         });
         let reason = app.sessions.activity_reason(&session_id);
         let feed = Rc::new(Self {
@@ -157,6 +163,7 @@ impl StreamFeed {
             session_id,
             task_id,
             owner,
+            agent_session_id: RefCell::new(agent_session_id),
             is_over: Cell::new(false),
             output: RefCell::new(PendingOutput::after(seed.as_ref().map(|seed| seed.barrier))),
             output_timer: Coalescing::default(),
@@ -454,10 +461,22 @@ impl StreamFeed {
 
     // The conversation.
 
+    /// Whose conversation, and where it is now.
+    fn conversation_owner(&self) -> Option<ConversationOwner> {
+        let (transcripts, sessions) = (&self.app.transcripts, &*self.app.sessions);
+        Some(ConversationOwner {
+            command_terminal: transcripts.command_terminal(sessions, &self.session_id),
+            ..self.owner.clone()?
+        })
+    }
+
+    /// It is a read like any other, and what comes meanwhile waits for it. A read of the changes that overtook it would
+    /// find nothing the phone was sent, and tell the phone to begin again.
     fn seed_transcript(self: &Rc<Self>) {
-        let Some(owner) = self.owner.clone() else {
+        let Some(owner) = self.conversation_owner() else {
             return;
         };
+        self.is_reading_transcript.set(true);
         let asked = self
             .app
             .transcripts
@@ -475,8 +494,16 @@ impl StreamFeed {
                     .reports
                     .failed(&*error, &[("stage", "transcript_seed")]),
             }
+            feed.finish_transcript_read();
         };
         self.app.background.spawn(seeding.boxed_local());
+    }
+
+    fn finish_transcript_read(self: &Rc<Self>) {
+        self.is_reading_transcript.set(false);
+        if self.reads_transcript_again.take() {
+            self.read_transcript_soon();
+        }
     }
 
     fn read_transcript_soon(self: &Rc<Self>) {
@@ -496,7 +523,7 @@ impl StreamFeed {
     }
 
     fn read_transcript(self: &Rc<Self>) {
-        let Some(owner) = self.owner.clone().filter(|_| !self.is_over.get()) else {
+        let Some(owner) = self.conversation_owner().filter(|_| !self.is_over.get()) else {
             return;
         };
         self.is_reading_transcript.set(true);
@@ -526,10 +553,7 @@ impl StreamFeed {
                     .reports
                     .failed(&*error, &[("stage", "transcript_read")]),
             }
-            feed.is_reading_transcript.set(false);
-            if feed.reads_transcript_again.take() {
-                feed.read_transcript_soon();
-            }
+            feed.finish_transcript_read();
         };
         self.app.background.spawn(reading.boxed_local());
     }
@@ -586,9 +610,17 @@ impl StreamFeed {
         }
     }
 
-    fn hear_change(&self, changed: &str, session: &Session) {
+    fn hear_change(self: &Rc<Self>, changed: &str, session: &Session) {
         if changed == self.session_id {
             self.send_status_if_changed(session);
+            // After `/clear` the phone drops the old conversation at once, and not with the next message.
+            if is_command_terminal_session(session)
+                && session.agent_session_id != *self.agent_session_id.borrow()
+            {
+                self.agent_session_id
+                    .replace(session.agent_session_id.clone());
+                self.read_transcript_soon();
+            }
             return;
         }
         let is_successor = self.tracks_successor

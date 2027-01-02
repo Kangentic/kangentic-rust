@@ -88,6 +88,19 @@ impl RemoteExecutionAgents for AppAgents {
     }
 }
 
+/// The agents, as far as the search worker is told of them with a read of a live conversation.
+pub trait LiveAgents: RemoteExecutionAgents {
+    /// What the sessions of an agent are filed under. `None` for an agent nobody knows.
+    fn session_type(&self, agent: &str) -> Option<String>;
+}
+
+impl LiveAgents for AppAgents {
+    fn session_type(&self, agent: &str) -> Option<String> {
+        let adapter = self.0.get(agent)?;
+        Some(adapter.facts().session_type.to_owned())
+    }
+}
+
 impl AgentHistories for AppAgents {
     fn agent(&self, session_type: &str) -> Option<HistoryAgent> {
         let adapter = self.0.get_by_session_type(session_type)?;

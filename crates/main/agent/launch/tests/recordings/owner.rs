@@ -94,18 +94,21 @@ impl Host {
 }
 
 impl ConversationSessions for Host {
-    type CliTarget = ();
-
     fn session(&self, session_id: &str) -> Option<Session> {
         let session = self.session.lock().unwrap().clone();
         session.filter(|session| session.id == session_id)
     }
 
-    fn agent(&self, _session_id: &str) -> Option<ConversationAgent> {
-        self.reading.map(|reading| ConversationAgent {
-            session_type: "reader_agent".to_owned(),
-            reading,
-        })
+    fn reading(&self, _session_id: &str) -> Option<TurnMessageReading> {
+        self.reading
+    }
+}
+
+impl LiveSessions for Host {
+    type CliTarget = ();
+
+    fn session_type(&self, _session_id: &str) -> Option<String> {
+        self.reading.map(|_| "reader_agent".to_owned())
     }
 
     fn cli_target(&self, _session_id: &str) -> Option<()> {

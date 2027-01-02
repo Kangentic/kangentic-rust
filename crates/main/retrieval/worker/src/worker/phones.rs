@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use kangentic_agent_core::transcripts::{ResolvedTaskTranscript, StitchedEntries};
+use kangentic_agent_core::transcripts::{PhoneTranscript, StitchedEntries};
 use kangentic_agent_launch::conversation::last_assistant_preview;
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
@@ -18,7 +18,7 @@ pub trait PhoneTranscripts: Send + Sync {
     /// `sliceTranscriptWindow`: the last entries before `before_index`.
     fn window(
         &self,
-        conversation: &ResolvedTaskTranscript,
+        conversation: &PhoneTranscript,
         before_index: Option<Number>,
         limit: Option<Number>,
     ) -> Value;
@@ -31,10 +31,10 @@ pub trait PhoneTranscripts: Send + Sync {
 pub trait PhoneSync {
     /// The phone reads the conversation itself, so it is only noted. Nothing happens once one was noted, here or by
     /// [`diff`](Self::diff).
-    fn seed(&mut self, conversation: &ResolvedTaskTranscript);
+    fn seed(&mut self, conversation: &PhoneTranscript);
 
     /// What changed since the last call. Nothing when the revision is the same.
-    fn diff(&mut self, conversation: &ResolvedTaskTranscript) -> Vec<Value>;
+    fn diff(&mut self, conversation: &PhoneTranscript) -> Vec<Value>;
 }
 
 #[derive(Default)]
@@ -112,7 +112,7 @@ impl Phones {
 
     pub(super) fn window(
         &self,
-        conversation: Option<&ResolvedTaskTranscript>,
+        conversation: Option<&PhoneTranscript>,
         before_index: Option<Number>,
         limit: Option<Number>,
     ) -> Value {
@@ -126,7 +126,7 @@ impl Phones {
         &self,
         sync_id: &str,
         mode: MobileSyncMode,
-        read: impl Future<Output = Result<Option<ResolvedTaskTranscript>, WorkerError>>,
+        read: impl Future<Output = Result<Option<PhoneTranscript>, WorkerError>>,
     ) -> Result<MobileSynced, WorkerError> {
         let in_flight = ReadInFlight::begin(&self.known, sync_id);
         let read = read.await;

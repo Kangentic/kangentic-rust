@@ -16,7 +16,7 @@ use kangentic_pty_sessions::manager::{
     CommandTerminalEnd, EndCommandTerminal, MobileTerminals, SessionManager,
 };
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, PtyResizeOrigin, Session, SessionUsage,
+    ActivityReason, ActivityState, PtyResizeOrigin, Session, SessionUsage, StoredCliTarget,
 };
 
 use crate::app::Asked;
@@ -34,6 +34,15 @@ pub trait PhoneSessions {
     fn session(&self, session_id: &str) -> Option<Session>;
 
     fn list(&self) -> Vec<Session>;
+
+    /// The agent of a session.
+    fn agent_name(&self, session_id: &str) -> Option<String>;
+
+    /// Which install of its CLI a session runs. `None` for the one of this computer.
+    fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget>;
+
+    /// Where the agent said its conversation is, as this computer reaches it.
+    fn transcript_path(&self, session_id: &str) -> Option<String>;
 
     /// By session. One no phone may see is not in it.
     fn activities(&self) -> IndexMap<String, ActivityState>;
@@ -106,6 +115,18 @@ impl PhoneSessions for SessionManager {
 
     fn list(&self) -> Vec<Session> {
         self.sessions().list_sessions()
+    }
+
+    fn agent_name(&self, session_id: &str) -> Option<String> {
+        self.sessions().session_agent_name(session_id)
+    }
+
+    fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget> {
+        Self::cli_target(self, session_id)
+    }
+
+    fn transcript_path(&self, session_id: &str) -> Option<String> {
+        self.agent_reported_transcript_path(session_id)
     }
 
     fn activities(&self) -> IndexMap<String, ActivityState> {

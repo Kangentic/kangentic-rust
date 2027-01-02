@@ -15,8 +15,9 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_core::adapter::{AgentAdapter, Asked, Conversation, Feature, RunTranscript};
 use kangentic_agent_core::transcripts::{
-    ArchivedConversation, ArchivedPage, ConversationStore, HistoryPageRequest, LocateRequest,
-    ReadFacts, ResolvedTaskTranscript, TranscriptCache, Transcripts, TurnReader,
+    ArchivedConversation, ArchivedPage, CommandTerminalTranscripts, ConversationStore,
+    HistoryPageRequest, LocateRequest, PhoneTranscript, ReadFacts, ResolvedTaskTranscript,
+    SessionFacts, TranscriptCache, Transcripts, TurnReader,
 };
 use kangentic_agent_launch::conversation::{CallWindow, format_conversation_tail};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
@@ -319,6 +320,8 @@ async fn asked<T>(asked: Option<Asked<Option<T>>>) -> Result<Option<T>, WorkerEr
 pub(super) struct Conversations {
     agents: WorkerAgents,
     transcripts: Arc<Transcripts>,
+    /// For the phones.
+    command_terminals: CommandTerminalTranscripts,
     /// For the tools.
     again: Arc<ReadAgain>,
     turns: TurnReader,
@@ -341,6 +344,11 @@ impl Conversations {
         let cache = Arc::new(TranscriptCache::new(files));
         let registry = Arc::clone(&agents.registry);
         Self {
+            command_terminals: CommandTerminalTranscripts::new(
+                Arc::clone(&registry),
+                Arc::clone(&cache),
+                Arc::clone(&clock),
+            ),
             transcripts: Arc::new(Transcripts::new(registry, Arc::clone(&cache), clock)),
             again,
             turns: TurnReader::new(cache),
@@ -384,6 +392,21 @@ impl Conversations {
             .transcripts
             .resolve_task(&store, session_id, task_id)
             .await?)
+    }
+
+    /// The conversation a phone reads: a Command Terminal's own, else the one of the session's task.
+    async fn for_phone<Host: WorkerHost>(
+        &self,
+        host: &Host,
+        project_id: &str,
+        (session_id, task_id): (&str, Option<&str>),
+        command_terminal: Option<&SessionFacts>,
+    ) -> Result<Option<PhoneTranscript>, WorkerError> {
+        if let Some(facts) = command_terminal {
+            return Ok(self.command_terminals.resolve(session_id, facts).await);
+        }
+        let found = self.of_task(host, project_id, session_id, task_id).await?;
+        Ok(found.map(PhoneTranscript::from))
     }
 
     /// The agent of a live session's conversation, and where that is.
@@ -432,7 +455,7 @@ impl Conversations {
         }
     }
 
-    /// The conversation of a task, all its sessions together.
+    /// A whole conversation: a task's with all its sessions together, or a Command Terminal's for a phone.
     async fn whole<Host: WorkerHost>(&self, host: &Host, method: &str, params: Value) -> Answered {
         match method {
             ReadTaskTranscript::METHOD => {
@@ -453,9 +476,10 @@ impl Conversations {
             ReadWindow::METHOD => {
                 answer(params, async |request: ReadWindow| {
                     self.adopt(request.remote_targets);
-                    let (session_id, task_id) = (&request.session_id, request.task_id.as_deref());
+                    let session = (&*request.session_id, request.task_id.as_deref());
+                    let terminal = request.command_terminal.as_ref();
                     let found = self
-                        .of_task(host, &request.project_id, session_id, task_id)
+                        .for_phone(host, &request.project_id, session, terminal)
                         .await?;
                     Ok(self
                         .phones
@@ -466,8 +490,9 @@ impl Conversations {
             MobileSync::METHOD => {
                 answer(params, async |request: MobileSync| {
                     self.adopt(request.remote_targets);
-                    let (session_id, task_id) = (&request.session_id, request.task_id.as_deref());
-                    let read = self.of_task(host, &request.project_id, session_id, task_id);
+                    let session = (&*request.session_id, request.task_id.as_deref());
+                    let terminal = request.command_terminal.as_ref();
+                    let read = self.for_phone(host, &request.project_id, session, terminal);
                     self.phones.sync(&request.sync_id, request.mode, read).await
                 })
                 .await

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
+use kangentic_agent_core::transcripts::{PhoneTranscript, ResolvedTaskTranscript};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ActivityReason, SessionEvent, SessionUsage, SuspendedBy, TranscriptEntry,
@@ -97,6 +97,7 @@ async fn a_conversation_as_it_was_read_keeps_its_source_and_whether_it_was_piece
         archived_agent_name: None,
         conversations: Vec::new(),
     };
+    let resolved = PhoneTranscript::from(resolved);
     let conversation = Conversation::from(&resolved);
 
     assert_eq!(conversation.revision, 7);

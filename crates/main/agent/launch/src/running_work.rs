@@ -6,8 +6,9 @@ mod judge;
 mod pending;
 
 pub use approval::{
-    APPROVAL_READ_INTERVAL, APPROVAL_READ_WAIT, ApprovalHost, ConversationAgent, ConversationFacts,
-    ConversationSessions, OwnerApproval, OwnerApprovals, conversation_facts_of,
+    APPROVAL_READ_INTERVAL, APPROVAL_READ_WAIT, ApprovalHost, ConversationFacts,
+    ConversationSessions, LiveSessionFacts, LiveSessions, OwnerApproval, OwnerApprovals,
+    conversation_facts_of, live_session_facts,
 };
 pub use judge::{ReplyVerdict, judge_deed_replies, judge_owner_replies};
 pub use pending::{

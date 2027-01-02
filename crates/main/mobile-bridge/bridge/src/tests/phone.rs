@@ -494,7 +494,15 @@ impl Stage {
 }
 
 fn play_scripts(fixture: &str) {
-    for case in cases(fixture) {
+    play_scripts_but(fixture, &[]);
+}
+
+/// Without the cases of these numbers: the answers to them are others since 0.77.0.
+fn play_scripts_but(fixture: &str, changed: &[usize]) {
+    for (number, case) in cases(fixture).into_iter().enumerate() {
+        if changed.contains(&number) {
+            continue;
+        }
         let mut stage = Stage::new(
             case.argument(0),
             &case.argument::<Vec<String>>(1),
@@ -560,12 +568,14 @@ fn following_a_session() {
 
 #[test]
 fn conversations() {
-    play_scripts("read-stream-transcript");
+    // The case of a Command Terminal. Each read says now where its conversation is ("newer/terminal-conversations").
+    play_scripts_but("read-stream-transcript", &[6]);
 }
 
 #[test]
 fn the_end_of_a_session() {
-    play_scripts("read-stream-end");
+    // The two with a Command Terminal, for the same reason as in `conversations`.
+    play_scripts_but("read-stream-end", &[4, 8]);
 }
 
 #[test]
@@ -611,6 +621,16 @@ fn work_that_a_move_between_boards_would_lose() {
 #[test]
 fn a_route_stays_on_its_board() {
     play_scripts("newer/boards-workflows");
+}
+
+#[test]
+fn the_conversation_of_a_command_terminal() {
+    play_scripts("newer/terminal-conversations");
+}
+
+#[test]
+fn what_comes_while_a_conversation_is_read_for_the_first_time() {
+    play_scripts("newer/first-read");
 }
 
 #[test]

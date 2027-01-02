@@ -14,7 +14,7 @@ use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::AppApprovals;
 use kangentic_agent_launch::launch::TurnMessageReading;
 use kangentic_agent_launch::running_work::{
-    ApprovalHost, ConversationAgent, ConversationFacts, ConversationSessions, OwnerApprovals,
+    ApprovalHost, ConversationFacts, ConversationSessions, LiveSessions, OwnerApprovals,
 };
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_app_traits::{PartError, Sessions as _};
@@ -101,24 +101,12 @@ impl OwnerWords {
     }
 }
 
-impl ConversationSessions for OwnerWords {
+impl LiveSessions for OwnerWords {
     type CliTarget = StoredCliTarget;
 
-    fn session(&self, session_id: &str) -> Option<Session> {
-        self.app.get(session_id)
-    }
-
-    fn agent(&self, session_id: &str) -> Option<ConversationAgent> {
+    fn session_type(&self, session_id: &str) -> Option<String> {
         let adapter = self.app.0.registry.get(&self.app.agent_name(session_id)?)?;
-        Some(ConversationAgent {
-            session_type: adapter.facts().session_type.to_owned(),
-            reading: TurnMessageReading {
-                parses_transcript_window: adapter.has(Feature::ParsesTranscriptWindow),
-                // Every agent has it.
-                locates_session_history_file: true,
-                reads_queued_user_messages: adapter.has(Feature::ReadsQueuedUserMessages),
-            },
-        })
+        Some(adapter.facts().session_type.to_owned())
     }
 
     fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget> {
@@ -127,6 +115,22 @@ impl ConversationSessions for OwnerWords {
 
     fn transcript_path(&self, session_id: &str) -> Option<String> {
         self.app.reported_transcript_path(session_id)
+    }
+}
+
+impl ConversationSessions for OwnerWords {
+    fn session(&self, session_id: &str) -> Option<Session> {
+        self.app.get(session_id)
+    }
+
+    fn reading(&self, session_id: &str) -> Option<TurnMessageReading> {
+        let adapter = self.app.0.registry.get(&self.app.agent_name(session_id)?)?;
+        Some(TurnMessageReading {
+            parses_transcript_window: adapter.has(Feature::ParsesTranscriptWindow),
+            // Every agent has it.
+            locates_session_history_file: true,
+            reads_queued_user_messages: adapter.has(Feature::ReadsQueuedUserMessages),
+        })
     }
 }
 
@@ -252,7 +256,8 @@ mod tests {
 
         assert!(!words.turn_started_by_owner("session").await);
         assert_eq!(words.session("session"), None);
-        assert!(words.agent("session").is_none());
+        assert!(words.session_type("session").is_none());
+        assert!(words.reading("session").is_none());
         assert_eq!(words.cli_target("session"), None);
         assert_eq!(words.transcript_path("session"), None);
         assert_eq!(words.project_name(&project.id), Some(project.name.clone()));

@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
+use kangentic_agent_core::transcripts::PhoneTranscript;
 use kangentic_protocol::events::payloads::{
     TranscriptEntry as EntryWire, TranscriptEventPayload, TranscriptUpsert,
 };
@@ -19,7 +19,7 @@ pub const DELTA_CHUNK_BUDGET: usize = 192 * 1024;
 pub const WINDOW_DEFAULT_LIMIT: u64 = 60;
 pub const WINDOW_MAX_LIMIT: u64 = 200;
 
-/// A conversation as it is read now: what is needed here of `ResolvedTaskTranscript`.
+/// A conversation as it is read now.
 #[derive(Debug, Clone, Copy)]
 pub struct Conversation<'a> {
     /// Another number whenever anything in it changed.
@@ -30,8 +30,8 @@ pub struct Conversation<'a> {
     pub degraded: bool,
 }
 
-impl<'a> From<&'a ResolvedTaskTranscript> for Conversation<'a> {
-    fn from(resolved: &'a ResolvedTaskTranscript) -> Self {
+impl<'a> From<&'a PhoneTranscript> for Conversation<'a> {
+    fn from(resolved: &'a PhoneTranscript) -> Self {
         Self {
             revision: resolved.revision,
             entries: &resolved.entries,

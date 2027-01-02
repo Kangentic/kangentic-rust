@@ -7,7 +7,7 @@ use kangentic_accounts::moves::task_switch::{SwitchRefusal, TaskAccountSwitchRes
 use kangentic_agent_commands::app::{Accounts, AgentHistories, StoredConversation};
 use kangentic_agent_common::agent::cli::cli_target::place_of_record;
 use kangentic_agent_core::adapter::Feature;
-use kangentic_agent_core::project_context::{AppAccounts, AppAgents};
+use kangentic_agent_core::project_context::{AppAccounts, AppAgents, LiveAgents};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::artifacts::outside::Agents;
@@ -35,12 +35,14 @@ fn the_commands_hear_of_an_agent_what_the_original_declares() {
         let name: String = case.argument(0);
         let Some(members) = recording["cases"][index]["output"].as_object() else {
             assert!(Agents::get(&app, &name).is_none(), "{name}");
+            assert!(app.session_type(&name).is_none(), "{name}");
             continue;
         };
         let member = |member: &str| members.get(member).cloned().unwrap_or_default();
         let has = |name: &str| ![Value::Null, json!(false)].contains(&member(name));
         let agent = Agents::get(&app, &name).expect("an agent");
         let session_type = agent.session_type();
+        assert_eq!(app.session_type(&name).as_ref(), Some(&session_type));
         let history = app.agent(&session_type).expect("an agent");
         let answers = json!([
             session_type,

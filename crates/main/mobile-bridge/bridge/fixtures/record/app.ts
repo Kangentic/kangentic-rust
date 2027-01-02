@@ -22,6 +22,10 @@ export interface World {
   summaries?: Record<string, SessionSummary>;
   queue?: QueueSnapshot;
   sessions?: Session[];
+  /** By session, here and below. 0.74.0 never asks for these three. */
+  agentNames?: Record<string, string>;
+  cliTargets?: Record<string, object>;
+  transcriptPaths?: Record<string, string>;
   /** By session. */
   activity?: Record<string, ActivityState>;
   reasons?: Record<string, ActivityReason>;

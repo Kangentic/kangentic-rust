@@ -18,7 +18,7 @@ use jiff::tz::TimeZone;
 use kangentic_activity_tracking::EventLogs;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
+use kangentic_agent_core::transcripts::PhoneTranscript;
 use kangentic_config::outside::Later;
 use kangentic_config::platform::{AppNapCheckOutcome, AppNapCheckResult};
 use kangentic_port_fixtures::load;
@@ -251,7 +251,7 @@ struct Phone {
 impl PhoneTranscripts for Phones {
     fn window(
         &self,
-        conversation: &ResolvedTaskTranscript,
+        conversation: &PhoneTranscript,
         before_index: Option<Number>,
         limit: Option<Number>,
     ) -> Value {
@@ -269,11 +269,11 @@ impl PhoneTranscripts for Phones {
 }
 
 impl PhoneSync for Phone {
-    fn seed(&mut self, conversation: &ResolvedTaskTranscript) {
+    fn seed(&mut self, conversation: &PhoneTranscript) {
         self.seen.push(conversation.revision);
     }
 
-    fn diff(&mut self, conversation: &ResolvedTaskTranscript) -> Vec<Value> {
+    fn diff(&mut self, conversation: &PhoneTranscript) -> Vec<Value> {
         self.seen.push(conversation.revision);
         let entries = conversation.entries.len();
         vec![json!({ "mode": "delta", "seen": self.seen, "totalEntries": entries })]
@@ -593,6 +593,58 @@ async fn replay(fixture: &str) {
         }
         case.assert_returns(&made);
     }
+}
+
+/// No session of the index leads to it, so the project is not even opened. `gone` cannot be.
+#[tokio::test]
+async fn a_phone_reads_the_conversation_of_a_command_terminal_without_a_database() {
+    let asking = Asking::new();
+    let put = |id: &str, step: &str, texts: &[&str]| {
+        let line = |text: &&str| {
+            let entry = json!({ "kind": "user", "uuid": text, "ts": 1, "text": text });
+            format!("{entry}\n")
+        };
+        let text: String = texts.iter().map(line).collect();
+        asking.now(&[json!(step), json!(format!("/t/{id}.jsonl")), json!(text)]);
+    };
+    let ask = async |method: &str, conversation: Option<&str>, more: Value| {
+        let mut params = json!({
+            "projectId": "gone", "sessionId": "terminal", "syncId": "one", "remoteTargets": [],
+            "commandTerminal": {
+                "sessionType": "claude_agent", "agentSessionId": conversation, "cwd": "/w",
+                "cliTarget": null, "transcriptPath": null,
+            },
+        });
+        let more = more.as_object().unwrap().clone();
+        params.as_object_mut().unwrap().extend(more);
+        asking.worker.handle(method, params).await.unwrap()
+    };
+    let window = "transcript.window";
+    let (seed, diff) = (json!({ "mode": "seed" }), json!({ "mode": "diff" }));
+    let sync = "transcript.mobileSync";
+
+    let empty = ask(window, None, json!({ "limit": 3 })).await;
+    assert_eq!(
+        (&empty["totalEntries"], &empty["limit"]),
+        (&json!(0), &json!(3))
+    );
+    let seeded = ask(sync, None, seed).await;
+    assert_eq!(seeded["payloads"], json!([]));
+
+    put("talk", "file", &["First"]);
+    let page = ask(window, Some("talk"), json!({})).await;
+    assert_eq!(page["totalEntries"], 1);
+    let first = ask(sync, Some("talk"), diff.clone()).await;
+    // What was sent at the start is known, so this is a change and no new beginning.
+    assert_eq!(first["payloads"][0]["mode"], "delta");
+    assert_eq!(first["payloads"][0]["seen"], json!([0, page["revision"]]));
+    put("talk", "append", &["Second"]);
+    let second = ask(sync, Some("talk"), diff).await;
+    assert_eq!(second["payloads"][0]["totalEntries"], 2);
+
+    // Without it the session is looked for in the project.
+    let params = json!({ "projectId": "gone", "sessionId": "terminal", "remoteTargets": [] });
+    assert!(asking.worker.handle(window, params).await.is_err());
 }
 
 #[tokio::test]

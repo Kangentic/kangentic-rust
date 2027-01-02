@@ -9,7 +9,7 @@ use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
+use kangentic_agent_core::transcripts::PhoneTranscript;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
@@ -40,7 +40,7 @@ struct NoPhones;
 impl PhoneTranscripts for NoPhones {
     fn window(
         &self,
-        _conversation: &ResolvedTaskTranscript,
+        _conversation: &PhoneTranscript,
         _before_index: Option<Number>,
         _limit: Option<Number>,
     ) -> Value {

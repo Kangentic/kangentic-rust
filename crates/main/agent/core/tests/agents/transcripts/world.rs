@@ -72,6 +72,10 @@ impl Conversations {
         held(&self.files).insert(Self::path(id), text.into());
     }
 
+    pub fn put_at(&self, path: &str, text: &str) {
+        held(&self.files).insert(path.to_owned(), text.into());
+    }
+
     pub fn add(&self, id: &str, text: &str) {
         held(&self.files)
             .entry(Self::path(id))
@@ -213,6 +217,10 @@ pub struct World {
     pub fails_probes: AtomicBool,
     /// Set for a file whose pages cannot be read.
     pub fails_pages: AtomicBool,
+    /// Set for an agent "shaky" that fails.
+    pub fails: AtomicBool,
+    /// How often an agent was asked for a whole conversation.
+    pub parses: AtomicU64,
     pub asked: Mutex<Vec<Value>>,
 }
 
@@ -232,6 +240,8 @@ impl World {
             shrink_to: Mutex::default(),
             fails_probes: false.into(),
             fails_pages: false.into(),
+            fails: false.into(),
+            parses: 0.into(),
             asked: Mutex::default(),
         })
     }
@@ -319,6 +329,7 @@ pub fn agents(world: &Arc<World>, window_bytes: Option<u64>) -> Vec<Arc<Scripted
         agent("placed", "The placed", "placed_agent", parses),
         agent("broken", "The broken", "broken_agent", broken),
         agent("unplaced", "The unplaced", "unplaced_agent", broken),
+        agent("shaky", "The shaky", "shaky_agent", parses),
     ]
 }
 
@@ -333,10 +344,10 @@ impl ScriptedAgent {
             return None;
         }
         let (world, transcripts) = (Arc::clone(&self.world), Arc::clone(&self.transcripts));
-        let is_broken = self.facts.name == "broken";
+        let name = self.facts.name;
         Some(Box::pin(async move {
             let answer = work(&world, &transcripts);
-            if is_broken {
+            if name == "broken" || (name == "shaky" && world.fails.load(Ordering::SeqCst)) {
                 return Err(Caught::named("Error", "no such format"));
             }
             Ok(answer)
@@ -363,6 +374,7 @@ impl AgentAdapter for ScriptedAgent {
         let has_no_file = self.facts.name == "unplaced";
         self.answer(Feature::ParsesTranscript, move |world, transcripts| {
             world.ask("parse", &conversation, &[]);
+            world.parses.fetch_add(1, Ordering::SeqCst);
             let path = path_of(&conversation);
             ParsedTranscript {
                 entries: match world.files.exists(&path) {

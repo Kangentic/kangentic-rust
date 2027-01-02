@@ -9,10 +9,12 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_launch::conversation::{TranscriptAnchor, TranscriptPositionSource};
+use kangentic_agent_launch::running_work::LiveSessionFacts;
 use kangentic_shared_content::artifacts::platforms::artifact_key;
 use kangentic_shared_types::{
     AssistantMessageTrailEntry, EventType, OrUnknown, StoredCliTarget, TaskArtifactInput,
 };
+use serde::{Deserialize, Serialize};
 use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
 use tokio::time::Instant;
@@ -29,7 +31,8 @@ pub const MESSAGE_TRAIL_FALLBACK_MIN_INTERVAL: Duration = Duration::from_secs(2)
 pub const MESSAGE_TRAIL_MAX_SESSIONS: usize = 200;
 
 /// `MessageTrailSessionFacts`: where a session's conversation is, as far as that is known.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SessionFacts {
     pub session_type: String,
     /// Some agents have none until they run.
@@ -39,8 +42,20 @@ pub struct SessionFacts {
     pub transcript_path: Option<String>,
 }
 
+impl From<LiveSessionFacts<StoredCliTarget>> for SessionFacts {
+    fn from(facts: LiveSessionFacts<StoredCliTarget>) -> Self {
+        Self {
+            session_type: facts.session_type,
+            agent_session_id: facts.agent_session_id,
+            cwd: facts.cwd,
+            cli_target: facts.cli_target,
+            transcript_path: facts.transcript_path,
+        }
+    }
+}
+
 impl SessionFacts {
-    fn known_id(&self) -> Option<&str> {
+    pub(super) fn known_id(&self) -> Option<&str> {
         self.agent_session_id.as_deref().filter(|id| !id.is_empty())
     }
 

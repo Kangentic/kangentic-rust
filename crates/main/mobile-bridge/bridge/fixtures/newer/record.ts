@@ -1,9 +1,9 @@
-// Records what the desktop at d1b1d8652 does for a phone that reads a project with several boards. Both boards have columns of
-// the same names. For a project with one board it answers as 0.74.0 does, which the recordings beside this folder hold.
-import type { Swimlane, Task } from '../../../../../../src/shared/types';
+// Records what the desktop at d1b1d8652 does for a phone that reads a project with several boards, and for one that reads the
+// conversation of a Command Terminal. Both boards have columns of the same names. For a project with one board it answers as 0.74.0 does, which the recordings beside this folder hold.
+import type { Session, SessionEvent, Swimlane, Task } from '../../../../../../src/shared/types';
 import type { Board, World } from '../record/app';
 import { runPhone, type Step } from '../record/phone';
-import { archived, lane, project, session, task, waiting, workflow, workflowSummary } from '../record/rows';
+import { archived, lane, project, session, task, terminal, waiting, workflow, workflowSummary } from '../record/rows';
 
 type Script = [World, string[], Step[]];
 
@@ -85,9 +85,63 @@ const workflowCases: Script[] = [
   }), [BOARD], [READ]],
 ];
 
+const STREAM = 'read-stream';
+const QUIET = { payloads: [], preview: null };
+const WSL = { kind: 'wsl', distro: 'Ubuntu', homeLinux: '/home/dev', homeUnc: '\\\\wsl.localhost\\Ubuntu\\home\\dev', uncRoot: '\\\\wsl.localhost\\Ubuntu' };
+const delta = (index: number): object => ({ mode: 'delta', revision: index + 1, totalEntries: index + 1, upserts: [{ index, entry: { kind: 'user', uuid: `u${index}`, ts: 5, text: 'Go' } }] });
+const follows: Step = ['asks', STREAM, { sessionId: 's1', action: 'subscribe', terminal: false }];
+const closes: Step = ['asks', STREAM, { sessionId: 's1', action: 'unsubscribe' }];
+const page: Step = ['asks', STREAM, { sessionId: 's1', action: 'transcript-window', limit: 3 }];
+const wait = (milliseconds: number): Step => ['wait', milliseconds];
+const works: Step = ['emits', 'event', ['s1', { ts: 9, type: 'tool_start', tool: 'Bash', detail: 'ls' } as SessionEvent]];
+const paused = (id: string, taskId: string, more: Partial<Session> = {}): Session => session(id, taskId, { status: 'suspended', ...more });
+const row = (agentSessionId: string | null, more: Partial<Session> = {}): Session => terminal('s1', 'slot-1', { agentSessionId, ...more } as Partial<Session>);
+const becomes = (next: Session): Step[] => [['now', { sessions: [next] }], ['emits', 'session-changed', ['s1', next]]];
+const ofTerminal = (more: World = {}): World => ({
+  projects: [project('p1')], sessions: [row('conversation-a')], agentNames: { s1: 'near' }, replies: { 'transcript.mobileSync': QUIET, 'transcript.window': { revision: 1, totalEntries: 0, startIndex: 0, entries: [] } }, ...more,
+});
+const ofTask = (more: World = {}): World => ofTerminal({ sessions: [session('s1', 'a', { agentSessionId: 'conversation-a' } as Partial<Session>)], tasks: { p1: [task('a')] }, ...more });
+
+const conversationCases: Script[] = [
+  // Each read says where the conversation is now: here, and on another system with the path the agent reported.
+  [ofTerminal(), [STREAM], [follows, page, works, wait(300)]],
+  [ofTerminal({ cliTargets: { s1: WSL }, transcriptPaths: { s1: '/reported/conversation.jsonl' } }), [STREAM], [follows, page]],
+  // An agent nobody knows, and a terminal without one.
+  [ofTerminal({ agentNames: { s1: 'nobody' } }), [STREAM], [follows, page]],
+  [ofTerminal({ agentNames: {} }), [STREAM], [page]],
+  // The session of a task is found by its record.
+  [ofTask(), [STREAM], [follows, page, ...becomes(session('s1', 'a', { agentSessionId: 'conversation-b' } as Partial<Session>)), wait(300)]],
+  // The id comes after the phone did, and `/clear` brings another one. The same one again reads nothing.
+  [ofTerminal({ sessions: [row(null)] }), [STREAM], [
+    follows, ...becomes(row(null)), wait(300), ...becomes(row('conversation-a')), wait(300), ...becomes(row('conversation-a')), wait(300), ...becomes(row('conversation-b')), wait(300), ...becomes(row(null)), wait(300),
+  ]],
+  // It ends, and no session of its task takes its place.
+  [ofTerminal({ sessions: [row('conversation-a', { taskId: 'a' })] }), [STREAM], [follows, ['now', { sessions: [session('s2', 'a')] }], ['emits', 'session-changed', ['s2', session('s2', 'a')]], ['emits', 'exit', ['s2', 1, false]], ['emits', 'exit', ['s1', 1, false]]]],
+  // Whether a paused one can go on. One of them is a Command Terminal.
+  [ofTask({ sessions: [paused('s1', 'a')] }), [STREAM], [
+    follows, ...[[paused('s1', 'a'), session('s2', 'a', { status: 'queued' })], [paused('s1', '')], [paused('s1', 'a', { projectId: '' })], [paused('s1', 'gone')], [paused('s1', 'a', { transient: true })]].flatMap((sessions): Step[] => [['now', { sessions }], follows]),
+    ['now', { sessions: [paused('s1', 'a')], tasks: { p1: 'gone' } }], follows,
+  ]],
+  // No project knows it.
+  [ofTerminal({ sessions: [row('conversation-a', { projectId: '' })] }), [STREAM], [follows, ...becomes(row('conversation-b', { projectId: '' })), wait(300), works, wait(300)]],
+];
+
+const firstReadCases: Script[] = [
+  // What comes while the first read runs waits for it, once.
+  [ofTask({ replies: {} }), [STREAM], [follows, works, wait(300), works, wait(300), ['gives', { payloads: [], preview: 'Hello' }], wait(200), wait(100), ['gives', { payloads: [delta(0)], preview: 'More' }], wait(600)]],
+  [ofTerminal({ replies: {} }), [STREAM], [follows, ...becomes(row('conversation-b')), wait(300), ['gives', QUIET], wait(300), ['gives', QUIET]]],
+  // Also when that read fails.
+  [ofTask({ replies: {} }), [STREAM], [follows, works, ['fails', 'other', 'no worker'], wait(300), ['gives', { payloads: [delta(0)], preview: 'More' }]]],
+  // The phone leaves meanwhile.
+  [ofTask({ replies: {} }), [STREAM], [follows, works, closes, ['gives', { payloads: [], preview: 'Late' }], wait(600)]],
+  [ofTask({ replies: {} }), [STREAM], [follows, works, closes, ['fails', 'other', 'no worker'], wait(600)]],
+];
+
 export default {
   'boards-read': { call: runPhone, inputs: readCases },
   'boards-move': { call: runPhone, inputs: moveCases },
   'boards-unsaved-work': { call: runPhone, inputs: unsavedCases },
   'boards-workflows': { call: runPhone, inputs: workflowCases },
+  'terminal-conversations': { call: runPhone, inputs: conversationCases },
+  'first-read': { call: runPhone, inputs: firstReadCases },
 };

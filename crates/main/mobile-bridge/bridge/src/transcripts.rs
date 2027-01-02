@@ -6,23 +6,50 @@ use std::sync::Arc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use kangentic_agent_core::project_context::LiveAgents;
+use kangentic_agent_core::transcripts::SessionFacts;
+use kangentic_agent_launch::running_work::{LiveSessions, live_session_facts};
 use kangentic_protocol::events::payloads::{
     TranscriptEventPayload, parse_transcript_event_payload,
 };
-use kangentic_retrieval_index::remote_targets::{
-    RemoteExecutionAgents, RemoteTargets, collect_remote_targets,
-};
+use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
 use kangentic_retrieval_index::worker::calls::{
     CallTimeout, RetrievalCalls, RetrievalRequest, call, notify,
 };
+use kangentic_shared_domain::sessions::is_command_terminal_session;
+use kangentic_shared_types::StoredCliTarget;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::app::Asked;
+use crate::phone_sessions::PhoneSessions;
+
+/// The sessions with their agents.
+struct Live<'a> {
+    sessions: &'a dyn PhoneSessions,
+    agents: &'a dyn LiveAgents,
+}
+
+impl LiveSessions for Live<'_> {
+    type CliTarget = StoredCliTarget;
+
+    fn session_type(&self, session_id: &str) -> Option<String> {
+        let agent = self.sessions.agent_name(session_id)?;
+        self.agents.session_type(&agent)
+    }
+
+    fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget> {
+        self.sessions.cli_target(session_id)
+    }
+
+    fn transcript_path(&self, session_id: &str) -> Option<String> {
+        self.sessions.transcript_path(session_id)
+    }
+}
 
 /// Whose conversation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationOwner {
     pub project_id: String,
@@ -30,6 +57,9 @@ pub struct ConversationOwner {
     /// Where the conversation is looked for when the session has none of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub task_id: Option<String>,
+    /// Where a Command Terminal's conversation is now ([`Transcripts::command_terminal`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command_terminal: Option<SessionFacts>,
 }
 
 /// `transcript.window`: the newest entries before an index.
@@ -109,18 +139,36 @@ impl RetrievalRequest for TranscriptReleaseRequest {
 /// Asks the worker. There is one of these in the app, because it numbers the subscriptions.
 pub struct Transcripts {
     worker: Arc<dyn RetrievalCalls>,
-    agents: Arc<dyn RemoteExecutionAgents>,
+    agents: Arc<dyn LiveAgents>,
     last_sync_number: Cell<u64>,
 }
 
 impl Transcripts {
     #[must_use]
-    pub fn new(worker: Arc<dyn RetrievalCalls>, agents: Arc<dyn RemoteExecutionAgents>) -> Self {
+    pub fn new(worker: Arc<dyn RetrievalCalls>, agents: Arc<dyn LiveAgents>) -> Self {
         Self {
             worker,
             agents,
             last_sync_number: Cell::default(),
         }
+    }
+
+    /// Where the conversation of a live Command Terminal is. `None` for every other session, which has a record the
+    /// worker finds.
+    ///
+    /// It is asked again for each read: an agent can have its session id only after the phone subscribed, and
+    /// `/clear` takes a terminal to another one.
+    #[must_use]
+    pub fn command_terminal(
+        &self,
+        sessions: &dyn PhoneSessions,
+        session_id: &str,
+    ) -> Option<SessionFacts> {
+        let session = sessions
+            .session(session_id)
+            .filter(is_command_terminal_session)?;
+        let agents = &*self.agents;
+        Some(live_session_facts(&Live { sessions, agents }, session).into())
     }
 
     /// A name for a subscription. Another one each time.

@@ -1,6 +1,6 @@
 //! What the search worker sends a paired phone of a conversation. The phone link's crate decides what that is.
 
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
+use kangentic_agent_core::transcripts::PhoneTranscript;
 use kangentic_mobile_bridge::handlers::transcript_sync::{TranscriptSync, slice_transcript_window};
 use kangentic_retrieval_worker::worker::phones::{PhoneSync, PhoneTranscripts};
 use kangentic_shared_types::Number;
@@ -17,7 +17,7 @@ fn whole(number: Option<Number>) -> Option<u64> {
 impl PhoneTranscripts for ForPhones {
     fn window(
         &self,
-        conversation: &ResolvedTaskTranscript,
+        conversation: &PhoneTranscript,
         before_index: Option<Number>,
         limit: Option<Number>,
     ) -> Value {
@@ -38,11 +38,11 @@ impl PhoneTranscripts for ForPhones {
 struct Sent(TranscriptSync);
 
 impl PhoneSync for Sent {
-    fn seed(&mut self, conversation: &ResolvedTaskTranscript) {
+    fn seed(&mut self, conversation: &PhoneTranscript) {
         self.0.seed(conversation.into());
     }
 
-    fn diff(&mut self, conversation: &ResolvedTaskTranscript) -> Vec<Value> {
+    fn diff(&mut self, conversation: &PhoneTranscript) -> Vec<Value> {
         let parts = self.0.diff(conversation.into());
         parts.iter().map(|part| json!(part)).collect()
     }
