@@ -217,6 +217,17 @@ fn has_role(lane: &Swimlane, role: SwimlaneRole) -> bool {
     lane.role.as_ref().is_some_and(|its| *its == role)
 }
 
+/// The ids of the columns with this role, one for each board that has it.
+fn lanes_with_role(
+    connection: &Connection,
+    stamps: &dyn Stamps,
+    role: SwimlaneRole,
+) -> Result<Vec<String>, RepositoryError> {
+    let lanes = SwimlaneRepository::new(connection, stamps).list_all()?;
+    let with_role = lanes.into_iter().filter(|lane| has_role(lane, role));
+    Ok(with_role.map(|lane| lane.id).collect())
+}
+
 fn age_bucket(age_ms: f64) -> &'static str {
     match age_ms {
         age if age < HOUR_MS => "<1h",
@@ -362,10 +373,8 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             let ended = rows.read(|connection, stamps| {
                 let tasks = TaskRepository::new(connection, stamps);
                 let mut ended = tasks.list_archived()?;
-                for lane in SwimlaneRepository::new(connection, stamps).list_home()? {
-                    if has_role(&lane, SwimlaneRole::Todo) {
-                        ended.extend(tasks.list(Some(&lane.id))?);
-                    }
+                for lane_id in lanes_with_role(connection, stamps, SwimlaneRole::Todo)? {
+                    ended.extend(tasks.list(Some(&lane_id))?);
                 }
                 Ok(ended)
             });
@@ -443,25 +452,24 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         }
     }
 
-    /// Resets the tasks in To Do that still have a session, a worktree or a branch. Answers how many it reset.
+    /// Resets the tasks in the To Do of each board that still have a session, a worktree or a branch. Answers how
+    /// many it reset.
     ///
     /// # Errors
     /// When the project's rows cannot be read or written. The tasks after that one are not looked at.
     pub async fn clean_to_do_tasks(&self, project_path: &str) -> Result<usize, Caught> {
-        let to_do = self.read(|connection, stamps| {
-            let lanes = SwimlaneRepository::new(connection, stamps).list_home()?;
-            let Some(lane) = lanes
-                .into_iter()
-                .find(|lane| has_role(lane, SwimlaneRole::Todo))
-            else {
-                return Ok(None);
-            };
-            let tasks = TaskRepository::new(connection, stamps).list(Some(&lane.id))?;
-            Ok(Some((lane.id, tasks)))
+        let (to_do_ids, listed) = self.read(|connection, stamps| {
+            let to_do_ids = lanes_with_role(connection, stamps, SwimlaneRole::Todo)?;
+            let tasks = TaskRepository::new(connection, stamps);
+            let mut listed = Vec::new();
+            for lane_id in &to_do_ids {
+                listed.extend(tasks.list(Some(lane_id))?);
+            }
+            Ok((to_do_ids, listed))
         })?;
-        let Some((lane_id, listed)) = to_do else {
+        if listed.is_empty() {
             return Ok(0);
-        };
+        }
         let known_branches = self.git.branches(project_path);
         let without_branch = listed.iter().filter(|task| branch_of(task).is_none());
         let expected = without_branch.map(legacy_auto_branch_name_for).collect();
@@ -474,7 +482,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 let _lock = self.app.lock_task(&task.id).await;
                 self.clean_to_do_task(
                     project_path,
-                    &lane_id,
+                    &to_do_ids,
                     &task.id,
                     &*known_branches,
                     &mut ended_sessions,
@@ -516,7 +524,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
     async fn clean_to_do_task(
         &self,
         project_path: &str,
-        lane_id: &str,
+        to_do_ids: &[String],
         task_id: &str,
         known_branches: &dyn BranchLook,
         ended_sessions: &mut Vec<String>,
@@ -525,7 +533,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         // As it is now, because a move can have run while this waited for the lock.
         let Some(task) = self
             .tasks(|tasks| tasks.get_by_id(task_id))?
-            .filter(|task| task.swimlane_id == lane_id)
+            .filter(|task| to_do_ids.contains(&task.swimlane_id))
         else {
             return Ok(false);
         };
@@ -700,14 +708,13 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         left_running: &LeftRunning,
     ) -> Result<usize, Caught> {
         let left_over = self.read(|connection, stamps| {
-            let lanes = SwimlaneRepository::new(connection, stamps).list_home()?;
-            let Some(lane) = lanes.iter().find(|lane| has_role(lane, SwimlaneRole::Done)) else {
-                return Ok(Vec::new());
-            };
-            let mut tasks =
-                TaskRepository::new(connection, stamps).list_all_in_swimlane(&lane.id)?;
-            tasks.retain(|task| given(task.worktree_path.as_deref()).is_some());
-            Ok(tasks)
+            let tasks = TaskRepository::new(connection, stamps);
+            let mut left_over = Vec::new();
+            for lane_id in lanes_with_role(connection, stamps, SwimlaneRole::Done)? {
+                left_over.extend(tasks.list_all_in_swimlane(&lane_id)?);
+            }
+            left_over.retain(|task| given(task.worktree_path.as_deref()).is_some());
+            Ok(left_over)
         })?;
         if left_over.is_empty() {
             return Ok(0);

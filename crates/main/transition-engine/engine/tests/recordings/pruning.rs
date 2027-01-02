@@ -807,6 +807,15 @@ fn a_task_is_read_again_once_it_is_locked() {
     world.before_lock.replace(Some(deleted.to_owned()));
     assert_eq!(clean_to_do(&world), Vec::<Value>::new());
 
+    // Another board's To Do is one too.
+    let world = world_with(&whole_task(), "worktrees", &["5"]);
+    let another_board = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't');
+        INSERT INTO swimlanes (id, board_id, name, role, position, created_at) VALUES ('bugs-to-do', 'bugs', 'To Do', 'todo', 0, 't')";
+    world.rows.execute(another_board);
+    let moved = "UPDATE tasks SET swimlane_id = 'bugs-to-do'";
+    world.before_lock.replace(Some(moved.to_owned()));
+    assert!(clean_to_do(&world).contains(&json!(["kill", "s"])));
+
     // The session it has now is the one that ends.
     let world = World::with_rows(&whole_task());
     let restarted = "UPDATE tasks SET session_id = 'newer'";

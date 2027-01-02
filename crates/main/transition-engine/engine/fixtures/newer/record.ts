@@ -5,7 +5,7 @@ import { setRemoteGitResolver, type RemoteGitRunner } from '../../../../../../sr
 import { createOrphanWorktreeFacts } from '../../../../../../src/main/transition-engine/orphan-worktree-facts';
 import { EXECUTING, NOW, row, session, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { BUGS, BUGS_DONE, BUGS_EXECUTING, BUGS_TO_DO } from '../../../../db/repositories/fixtures/record/second-board';
-import { cleanToDo, stale, type BacklogScenario } from '../recordings/cleanup';
+import { cleanToDo, done, recordings as ofOneBoard, stale, type BacklogScenario } from '../recordings/cleanup';
 import { task } from '../recordings/rows';
 import { HEAD, PROJECT, WORKTREES, fakeGit, markFiles } from '../recordings/worktree-folders';
 
@@ -137,8 +137,44 @@ const BETWEEN_TO_DOS: BacklogScenario[] = [
   inToDo([BUGS_TO_DO, 'renderer', TO_DO]),
 ];
 
+/** Tasks in the To Dos of two boards. Those of the other board come after the home board's, whatever their places are. */
+const SECOND_TO_DO: BacklogScenario[] = [
+  {
+    sql: [
+      ...BUGS, stale('there', { swimlane_id: BUGS_TO_DO, position: 0 }), session('session-there', 'there'), stale('here', { position: 1, display_id: 6 }), session('session-here', 'here'),
+      stale('works', { swimlane_id: BUGS_EXECUTING, display_id: 7 }), session('session-works', 'works'), stale('finished', { swimlane_id: BUGS_DONE, display_id: 8 }),
+    ],
+    branches: { 'b-there': 'c'.repeat(40), 'b-here': 'c'.repeat(40), 'b-works': 'c'.repeat(40) },
+  },
+  // One was brought back from Done on its own board, and one there has nothing left.
+  {
+    sql: [
+      ...BUGS, stale('back', { swimlane_id: BUGS_TO_DO }), session('session-back', 'back'), ...went('back', [BUGS_DONE, 'unarchive', BUGS_TO_DO]),
+      stale('clean', { swimlane_id: BUGS_TO_DO, display_id: 6, session_id: null, worktree_path: null, branch_name: null }),
+    ],
+  },
+  // Only the other board has a To Do.
+  {
+    sql: [...BUGS, `UPDATE swimlanes SET role = NULL WHERE id = '${TO_DO}'`, stale('there', { swimlane_id: BUGS_TO_DO, session_id: null }), stale('here', { display_id: 6, session_id: null })],
+    branches: { 'b-there': 'c'.repeat(40) },
+  },
+];
+
+const FOUND_ON_BOARDS = {
+  sql: [...BUGS, stale('there', { swimlane_id: BUGS_TO_DO }), stale('here', { display_id: 6 }), stale('works', { swimlane_id: BUGS_EXECUTING, display_id: 7 }), done('archived', { swimlane_id: BUGS_DONE })],
+  opens: [{ stopping: true }],
+};
+/** Worktrees left in the Dones of two boards. */
+const LEFT_IN_DONE = {
+  sql: [...BUGS, done('there', { swimlane_id: BUGS_DONE }), done('here', { position: 1 }), done('active', { swimlane_id: BUGS_EXECUTING, archived_at: null })],
+  leftRunning: ['there'],
+  answers: { there: { aside: false, removed: true }, here: { aside: true } },
+};
+
 export default {
-  'to-do-cleanups-on-boards': { call: cleanToDo, inputs: BETWEEN_TO_DOS.map((scenario) => [scenario]), files: HEAD, platform: 'linux', now: NOW },
+  'left-process-sweeps-on-boards': { ...ofOneBoard['left-process-sweeps'], inputs: [[FOUND_ON_BOARDS]] },
+  'done-removal-retries-on-boards': { ...ofOneBoard['done-removal-retries'], inputs: [[LEFT_IN_DONE]] },
+  'to-do-cleanups-on-boards': { call: cleanToDo, inputs: [...BETWEEN_TO_DOS, ...SECOND_TO_DO].map((scenario) => [scenario]), files: HEAD, platform: 'linux', now: NOW },
   'orphan-worktree-facts': {
     call: askFacts,
     inputs: FACTS.map((scenario) => [scenario]),

@@ -81,7 +81,8 @@ fn orphaned_worktrees_are_told_apart() {
 
 #[test]
 fn processes_of_finished_tasks_are_looked_for_once() {
-    for case in cases("left-process-sweeps") {
+    let recorded = ["left-process-sweeps", "newer/left-process-sweeps-on-boards"];
+    for case in recorded.into_iter().flat_map(cases) {
         let scenario = case.raw_argument(0).unwrap();
         let world = World::with_rows(
             &serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap(),
@@ -206,7 +207,11 @@ fn a_workflow_is_read_from_the_database_of_its_project() {
 fn worktrees_of_finished_tasks_are_removed_again() {
     let written = Written::listen();
     let mut summed_up = 0;
-    for case in cases("done-removal-retries") {
+    let recorded = [
+        "done-removal-retries",
+        "newer/done-removal-retries-on-boards",
+    ];
+    for case in recorded.into_iter().flat_map(cases) {
         let scenario = case.raw_argument(0).unwrap();
         let world = World::with_rows(
             &serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap(),
