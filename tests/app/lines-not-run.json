@@ -5824,6 +5824,13 @@
     "reason": "The arm for a numeric error code. Every error that comes here is a disk error through `disk_caught`, whose code is the name of a system error such as ENOENT. A numeric code is the exit code of a program."
   },
   {
+    "file": "crates/main/browser/sessions/src/drive/pane_driver.rs",
+    "function": "Call::ran_out",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The work found the page not ready and its caller's time ran out before the work had ended. Only two threads in the same moment get here: on one the work ends without another wait, and its caller sees the finished call."
+  },
+  {
     "file": "crates/main/browser/sessions/src/pane/annotation_drafts.rs",
     "function": "LocalDisk::write",
     "kind": "cannot-happen",
