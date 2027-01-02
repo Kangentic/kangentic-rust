@@ -414,7 +414,7 @@ fn the_number_of_agents_shows_while_there_is_a_limit() {
     page.click("max-concurrent-sessions-decrement");
     assert_eq!(
         page.asked()[0],
-        saved(json!({ "agent": { "maxConcurrentSessions": 7 } }))
+        saved(json!({ "agent": { "maxConcurrentSessions": 15 } }))
     );
     page.click(SWITCH);
     assert_eq!(
@@ -454,7 +454,7 @@ fn an_empty_number_of_agents_saves_nothing() {
             page.press(COUNT, "Enter");
         }
         assert!(page.asked().is_empty(), "leaves {leaves}");
-        assert_eq!(value(&page, COUNT), "8");
+        assert_eq!(value(&page, COUNT), "16");
     }
 }
 

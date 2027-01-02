@@ -1208,7 +1208,7 @@ impl Default for AppConfig {
                 permission_mode: PermissionMode::AcceptEdits.into(),
                 cli_paths: IndexMap::new(),
                 max_concurrent_sessions_enabled: true,
-                max_concurrent_sessions: Number::from(8),
+                max_concurrent_sessions: Number::from(16),
                 idle_timeout_enabled: true,
                 idle_timeout_minutes: Number::from(30),
                 auto_resume_sessions_on_restart: true,

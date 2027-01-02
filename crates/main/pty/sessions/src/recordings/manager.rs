@@ -414,6 +414,8 @@ impl Player {
             replayed as Rc<dyn ActivityEngine>
         });
         manager.set_shell(Some("/bin/bash".to_owned()));
+        // The default of 0.74.0, which the recordings count with.
+        manager.set_max_concurrent(Some(8.0));
         let hears = story
             .hears
             .iter()

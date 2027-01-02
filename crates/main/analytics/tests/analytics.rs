@@ -670,7 +670,15 @@ fn settings_snapshot() {
                 SettingKind::Number(_) => ("number", None),
                 SettingKind::Language => ("pattern", None),
             };
-            json!([setting.id, setting.key, kind, setting.default, choices])
+            // 16 agents at once by default, and 8 in 0.74.0.
+            let default = match setting.id {
+                "agent.maxConcurrentSessions" => {
+                    assert_eq!(setting.default, 16);
+                    json!(8)
+                }
+                _ => setting.default.clone(),
+            };
+            json!([setting.id, setting.key, kind, default, choices])
         })
         .collect();
     cases("settings-snapshot-allowlist")[0].assert_returns(&json!({
@@ -687,8 +695,18 @@ fn settings_snapshot() {
         ]);
     }
     for case in cases("build-settings-snapshot") {
-        case.assert_returns(&build_settings_snapshot(&case.argument(0), false));
+        let mut settings: Value = case.argument(0);
+        // Who has the default is not counted, so the old default stands for the new one here.
+        if let Some(limit) = settings.pointer_mut("/agent/maxConcurrentSessions")
+            && *limit == 8
+        {
+            *limit = json!(16);
+        }
+        case.assert_returns(&build_settings_snapshot(&settings, false));
     }
+    let chosen = json!({ "agent": { "maxConcurrentSessions": 8 } });
+    let snapshot = json!(build_settings_snapshot(&chosen, false));
+    assert_eq!(snapshot["agent.maxConcurrentSessions"], "8");
 
     let (analytics, transport) = analytics(telemetry(None, true));
     analytics.init();

@@ -319,7 +319,7 @@ command, and then "Didn't start" with the tip "The agent never reported that it 
 
 ## Queue
 
-- The setting `agent.maxConcurrentSessions` (default 8) limits the agents that run at once. It reaches the `SessionQueue` through `set_max_concurrent` when the settings load. Every reader goes through `agent_session_cap`, which has no value while `agent.maxConcurrentSessionsEnabled` is off. No value is no limit.
+- The setting `agent.maxConcurrentSessions` (default 16) limits the agents that run at once. It reaches the `SessionQueue` through `set_max_concurrent` when the settings load. Every reader goes through `agent_session_cap`, which has no value while `agent.maxConcurrentSessionsEnabled` is off. No value is no limit.
 - When the limit is reached, the session receives a `queued` status placeholder. A shell pane is exempt, since it runs no agent, and so is a Design agent, which runs beside the limit.
 - When a running session exits or is suspended, `notify_slot_freed` promotes the next queued entry.
 - Reentrancy-safe: `is_processing` prevents a second promotion at the same time, and `is_dirty` makes the queue look again when it changed while a start was under way.
