@@ -27,6 +27,8 @@ struct Seen {
     forgotten: Vec<String>,
     /// Goes up with each [`RefReader::forget`], so that an answer from before it is not kept.
     times_forgotten: u64,
+    /// How many fetches had worked when the reader was made, or was told to forget last.
+    fetches: u64,
 }
 
 fn commit_of(reference: &str) -> String {
@@ -45,7 +47,10 @@ impl Git {
         RefReader {
             git: self,
             repository,
-            seen: Mutex::default(),
+            seen: Mutex::new(Seen {
+                fetches: self.fetches_that_worked(),
+                ..Seen::default()
+            }),
         }
     }
 
@@ -175,17 +180,27 @@ impl RefReader<'_> {
 
     /// Something may have moved the refs, such as a fetch.
     pub fn forget(&self) {
+        let fetches = self.git.fetches_that_worked();
         let mut seen = self.seen();
+        seen.fetches = fetches;
         seen.times_forgotten += 1;
         let known: Vec<String> = seen.ids.drain().map(|(revision, _)| revision).collect();
         seen.forgotten.extend(known);
         seen.forgotten.sort_unstable();
+    }
+
+    /// Whether a fetch of anybody has worked since the reader was made, or was told to forget last.
+    #[must_use]
+    pub fn is_older_than_a_fetch(&self) -> bool {
+        let fetches = self.git.fetches_that_worked();
+        self.seen().fetches != fetches
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::process::fetch_throttle::FetchOptions;
     use crate::test_support::{Asked, Repository, fake_git, real_git};
 
     /// `git rev-parse`, which the original asks.
@@ -271,6 +286,22 @@ mod tests {
             .await;
         assert_eq!(reader.peel("refs/heads/@{u}").await, None);
         assert_eq!(reader.peel("refs/heads/main").await, Some(first));
+    }
+
+    #[tokio::test]
+    async fn knows_that_somebody_fetched_since() {
+        let origin = Repository::new();
+        origin.commit_file("first");
+        let clone = origin.clone_here();
+        let (git, folder) = (real_git(), clone.path());
+        let reader = git.ref_reader(&folder);
+        assert!(!reader.is_older_than_a_fetch());
+        git.fetch_if_stale(&folder, "main", FetchOptions::default())
+            .await;
+        assert!(reader.is_older_than_a_fetch());
+        reader.forget();
+        assert!(!reader.is_older_than_a_fetch());
+        assert!(!git.ref_reader(&folder).is_older_than_a_fetch());
     }
 
     #[tokio::test]

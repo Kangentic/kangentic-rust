@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::each_case;
+use super::lost_style::{LOSES_BOLD_OR_DIM, without_lost_style};
 
 /// The cells of a line, as `lineOf` in the recorder shortens them.
 #[derive(Deserialize)]
@@ -255,10 +256,6 @@ fn recording() -> Value {
     serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap()
 }
 
-/// Better than the original, which loses bold where dim ends, or dim where bold ends. Each of these recorded cases has such a
-/// place, and `serialize.rs` holds what is right.
-const LOSES_BOLD_OR_DIM: [usize; 5] = [145, 178, 205, 211, 319];
-
 #[test]
 fn writes_the_screens_the_original_writes() {
     let recording = recording();
@@ -305,7 +302,10 @@ fn writes_the_screens_the_original_writes() {
             "resetCursors": [cursor(true), cursor(false)],
         });
         if LOSES_BOLD_OR_DIM.contains(&index) {
-            assert_ne!(case.returned(), Some(answer), "case {index}");
+            let original = case.returned().unwrap();
+            assert_ne!(original, answer, "case {index}");
+            let [original, ours] = [original, answer].map(without_lost_style);
+            assert_eq!(original, ours, "case {index}");
         } else {
             case.assert_returns(&answer);
         }

@@ -8,9 +8,9 @@ const BARE: usize = 1 << 24;
 pub(crate) struct FirstColor(usize);
 
 impl FirstColor {
-    /// The color that a window gets, after the one it had.
-    pub(crate) fn after(had: Option<Self>, [red, green, blue]: [u8; 3]) -> Self {
-        let bare = had.map_or(BARE, |Self(had)| had & BARE);
+    /// `has_begun` says whether the page's program has. It can begin before its window gets a color.
+    pub(crate) fn new([red, green, blue]: [u8; 3], has_begun: bool) -> Self {
+        let bare = if has_begun { 0 } else { BARE };
         Self(u32::from_le_bytes([red, green, blue, 0]) as usize | bare)
     }
 
@@ -44,20 +44,22 @@ mod tests {
 
     #[test]
     fn a_page_is_all_color_until_its_program_begins() {
-        let first = FirstColor::after(None, [1, 2, 3]);
+        let first = FirstColor::new([1, 2, 3], false);
         assert!(first.is_all());
         assert_eq!(first.color(), 0x03_02_01);
+        assert_eq!(FirstColor::of_number(first.number()), first);
 
-        let other = FirstColor::after(Some(first), [4, 5, 6]);
-        assert!(other.is_all(), "another theme does not begin it");
-        assert_eq!(other.color(), 0x06_05_04);
-        assert_eq!(FirstColor::of_number(other.number()), other);
-
-        let begun = other.begun();
+        let begun = first.begun();
         assert!(!begun.is_all());
-        assert_eq!(begun.color(), 0x06_05_04);
-        let later = FirstColor::after(Some(begun), [255, 255, 255]);
-        assert!(!later.is_all(), "a new theme does not take it back");
-        assert_eq!(later.color(), 0xFF_FF_FF);
+        assert_eq!(begun.color(), 0x03_02_01);
+    }
+
+    /// Nothing would ever say again that it began, and the page would stay plain.
+    #[test]
+    fn a_color_that_comes_after_the_program_began_leaves_the_page_to_chromium() {
+        let late = FirstColor::new([255, 255, 255], true);
+        assert!(!late.is_all());
+        assert_eq!(late.color(), 0xFF_FF_FF);
+        assert_eq!(late.begun(), late);
     }
 }

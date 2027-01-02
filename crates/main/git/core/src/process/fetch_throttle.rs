@@ -82,6 +82,8 @@ struct FetchState {
     ahead_at: HashMap<String, i64>,
     /// How many starts ask origin for a branch themselves.
     asking: HashMap<String, usize>,
+    /// How many fetches worked. What was read before the last of them can be old.
+    worked: u64,
 }
 
 /// A fetch that began before a start asked for it.
@@ -125,6 +127,11 @@ impl Drop for Asking<'_> {
 }
 
 impl FetchState {
+    fn note_fetched(&mut self, key: String, now: i64) {
+        self.fetched_at.insert(key, now);
+        self.worked += 1;
+    }
+
     fn is_fresh(&self, key: &str, now: i64) -> bool {
         self.fetched_at
             .get(key)
@@ -224,6 +231,11 @@ impl Git {
         }
     }
 
+    /// How many fetches have worked so far, of any repository.
+    pub(crate) fn fetches_that_worked(&self) -> u64 {
+        self.fetches().lock().worked
+    }
+
     /// Whether [`Git::fetch_if_stale`] would not ask origin now, because it just has.
     #[must_use]
     pub fn has_fetched_lately(&self, project_path: &str, branch: &str) -> bool {
@@ -290,7 +302,7 @@ impl Git {
         {
             state.ahead.remove(&key);
             if result.is_ok() {
-                state.fetched_at.insert(key, now);
+                state.note_fetched(key, now);
             }
         }
         result.is_ok()
@@ -348,7 +360,7 @@ impl Git {
         let args = ["fetch", "--no-auto-gc", "origin", branch];
         match self.run_fetch(project_path, &args, run_options).await {
             Ok(_) => {
-                self.fetches().lock().fetched_at.insert(key, clock.now_ms());
+                self.fetches().lock().note_fetched(key, clock.now_ms());
                 on_origin(FetchIfStaleOutcome::Fetched)
             }
             Err(error) => {
@@ -407,9 +419,7 @@ impl Git {
         let mut state = self.fetches().lock();
         state.in_flight.remove(&key);
         match result {
-            Ok(_) => {
-                state.fetched_at.insert(key, now);
-            }
+            Ok(_) => state.note_fetched(key, now),
             Err(error) if is_git_timeout_error(&error) => {
                 let limit = PROBE_FETCH_TIMEOUT.as_secs();
                 tracing::warn!(
@@ -925,14 +935,15 @@ mod tests {
         git.clear_fetch_cache();
         clone.git(&["remote", "set-url", "origin", &clone.at("no such folder")]);
         git.fetch_ahead(&folder, "größe");
-        while git
-            .fetches()
-            .lock()
-            .ahead
-            .contains_key(&git.fetch_cache_key(&folder, "größe"))
-        {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        let key = git.fetch_cache_key(&folder, "größe");
+        let has_failed = async {
+            while git.fetches().lock().ahead.contains_key(&key) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(20), has_failed)
+            .await
+            .unwrap();
         clone.git(&["remote", "set-url", "origin", &origin.path()]);
         assert_eq!(start("größe").await, FetchIfStaleOutcome::Fetched);
     }

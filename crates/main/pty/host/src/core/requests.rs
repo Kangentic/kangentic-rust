@@ -280,6 +280,7 @@ impl<G: Grid + 'static> Core<G> {
             return ScrollbackInvokeResult::Returned {
                 sent_to_port: Is,
                 data,
+                is_cut,
             };
         };
         #[expect(

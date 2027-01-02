@@ -205,14 +205,15 @@ pub(crate) fn written_on(
 /// Joins a link with its parts on the lines above and below that belong to the same wrapped line.
 ///
 /// When one link fills every line there is, xterm goes round its ring of lines forever and the page
-/// freezes. The port stops after as many lines as there are.
+/// freezes. Here a link begins with the first line at the latest, and ends with the last.
 fn with_wrapped(content: &Content, row: i32, (start, end): (usize, usize), number: u32) -> Link {
     let buffer = content.buffer();
     let is_linked = |line: &Line, column: usize| link_number(line, column) == number;
     let most = buffer.lines.len() as i32;
     let (mut first_row, mut first) = (row, start);
+    // Above the first line and below the last one `line_at` goes round.
     while first == 0
-        && row - first_row < most
+        && first_row > 1
         && buffer
             .line_at(first_row - 1)
             .is_some_and(|line| line.is_wrapped)
@@ -230,7 +231,7 @@ fn with_wrapped(content: &Content, row: i32, (start, end): (usize, usize), numbe
         first_row -= 1;
     }
     let (mut last_row, mut last) = (row, end);
-    while last_row - row < most
+    while last_row < most
         && let Some(line) = buffer.line_at(last_row - 1)
         && line.trimmed_len() == last
         && let Some(below) = buffer.line_at(last_row).filter(|below| below.is_wrapped)

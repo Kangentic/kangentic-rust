@@ -70,12 +70,15 @@ fn sticky_at(mut pane: Pane, language: LanguageId, tops: &[i64]) -> Vec<StickyLi
 }
 
 /// Better than the original: a block that goes to the end of the text stays at the top as any other does. Monaco never
-/// keeps one. So each place where such a block is in view is compared with what stays there once the text has a line
-/// more, `end`, below all blocks. There monaco keeps it too.
+/// keeps one. So each place where such a block is in view is compared with what monaco keeps there once the text has a line
+/// more, `end`, below all blocks.
 #[test]
 fn keeps_the_lines_at_the_top_that_monaco_keeps() {
     let mut better = 0;
-    for (number, case) in load(FOLDER, "sticky-lines").into_iter().enumerate() {
+    let above_an_end = load(FOLDER, "sticky-lines-above-an-end");
+    let cases = load(FOLDER, "sticky-lines");
+    assert_eq!(cases.len(), above_an_end.len());
+    for (number, (case, longer)) in cases.into_iter().zip(above_an_end).enumerate() {
         let text: String = case.argument(0);
         let language = LanguageId::new(&case.argument::<String>(1));
         let pane = |text: &str| pane_of(text, language, case.argument(2), case.argument(3));
@@ -91,19 +94,21 @@ fn keeps_the_lines_at_the_top_that_monaco_keeps() {
             .unwrap_or_default();
         assert_eq!(recorded.len(), tops.len());
         let ours = sticky_at(own, language, &tops);
-        let longer = sticky_at(pane(&format!("{text}\nend")), language, &tops);
+        let longer: Vec<(i64, Vec<usize>, Vec<usize>, i64)> =
+            serde_json::from_value(longer.returned().unwrap()).unwrap();
+        assert_eq!(longer.len(), tops.len());
         let read = |top: i64, sticky: &StickyLines| {
             let (first, after): (Vec<_>, Vec<_>) = sticky.blocks.iter().copied().unzip();
             json!([top, first, after, sticky.shift])
         };
-        for (index, mut right) in longer.into_iter().enumerate() {
-            if right.blocks.iter().all(|(_, after)| *after <= last_line) {
+        for (index, (top, first, mut after, shift)) in longer.into_iter().enumerate() {
+            if after.iter().all(|after| *after <= last_line) {
                 continue;
             }
-            for (_, after) in &mut right.blocks {
+            for after in &mut after {
                 *after = last_line.min(*after);
             }
-            let right = read(tops[index], &right);
+            let right = json!([top, first, after, shift]);
             assert_ne!(recorded[index], right, "case {number}");
             recorded[index] = right;
             better += 1;

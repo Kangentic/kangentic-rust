@@ -165,10 +165,10 @@ mod windows_system {
     }
 
     /// The color of the page's own window until the page has a picture.
-    pub(crate) fn give_ground(window: sys::cef_window_handle_t, color: [u8; 3]) {
+    pub(crate) fn give_ground(window: sys::cef_window_handle_t, color: [u8; 3], has_begun: bool) {
         // SAFETY: the call only reads, and takes any window.
         if let Ok(page) = unsafe { GetWindow(native(window), GW_CHILD) } {
-            ground::give(page, color);
+            ground::give(page, color, has_begun);
         }
     }
 

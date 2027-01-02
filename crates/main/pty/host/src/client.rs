@@ -491,7 +491,8 @@ impl PtyHostClient {
         self.transport.ask(request, self.session_wait(session_id))
     }
 
-    /// `getScrollbackForRenderer(sessionId, settle, rendererId, requestId)`
+    /// `getScrollbackForRenderer(sessionId, settle, rendererId, requestId)`. Whoever asks this way cannot ask for the rest
+    /// later, so it is all that is kept.
     #[must_use]
     pub fn scrollback_for_renderer(
         &self,
@@ -505,7 +506,7 @@ impl PtyHostClient {
             settle,
             renderer_id,
             request_id,
-            whole: false,
+            whole: true,
         };
         self.transport.ask(request, self.session_wait(session_id))
     }

@@ -189,7 +189,7 @@ impl PtyCore for FarEnd {
             return Box::pin(ready(Err(refusal)));
         }
         if self.0.answers_itself.load(Ordering::SeqCst) {
-            let answer = json!({ "sentToPort": false, "data": "in the answer" });
+            let answer = json!({ "sentToPort": false, "data": "in the answer", "isCut": true });
             return Box::pin(ready(Ok(Some(answer))));
         }
         if self.0.loses.load(Ordering::SeqCst) {
@@ -341,6 +341,7 @@ async fn a_screen_that_comes_in_the_answer_can_be_joined_too() {
         (taken.data.as_str(), taken.place.unwrap().offset),
         ("in the answer", 4)
     );
+    assert!(taken.is_cut, "the rest can be asked for");
 }
 
 #[tokio::test(start_paused = true)]

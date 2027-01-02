@@ -811,6 +811,24 @@ fn lines_of_an_old_size_leave_as_soon_as_half_a_megabyte_follows_them() {
     assert_eq!(driver.manager.raw_scrollback("a", false), all);
 }
 
+/// A program can print more than is kept in one go right after it got another size.
+#[test]
+fn lines_of_a_new_size_are_kept_up_to_the_limit_too() {
+    let mut driver = Driver::new();
+    driver.manager = driver.manager.with_limits(RingLimits {
+        keep: 1024,
+        slack: 256,
+        after_resize: 512,
+    });
+    driver.init("a", String::new(), 80, 24);
+    driver.manager.on_data("a", &numbered(0..4), driver.now);
+    driver.manager.on_resize("a", 100, 30, driver.now);
+    driver.manager.on_data("a", &numbered(4..50), driver.now);
+    assert_eq!(driver.manager.raw_scrollback("a", false), numbered(34..50));
+    let state = driver.manager.dimension_state("a").unwrap();
+    assert_eq!(state.geometry_changed_at, None);
+}
+
 /// A start that goes on with two megabytes shows all of them, and its screen reads only the last part.
 #[test]
 fn a_restart_keeps_all_and_its_screen_reads_the_end() {

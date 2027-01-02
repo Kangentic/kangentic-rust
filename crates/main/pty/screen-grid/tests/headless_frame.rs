@@ -4,11 +4,12 @@ use kangentic_pty_output::buffer::headless_frame::HeadlessFrame;
 use kangentic_pty_screen_grid::ScreenGrid;
 use serde_json::{Value, json};
 
-const HISTORY: usize = 500;
+#[path = "../../output/tests/recordings/lost_style.rs"]
+mod lost_style;
 
-/// Better than the original, which loses bold where dim ends, or dim where bold ends. Each of these recorded cases has such a
-/// place, and `serialize.rs` of the output crate holds what is right.
-const LOSES_BOLD_OR_DIM: [usize; 5] = [145, 178, 205, 211, 319];
+use lost_style::{LOSES_BOLD_OR_DIM, without_lost_style};
+
+const HISTORY: usize = 500;
 
 /// The text with bold lost where dim ends, as the original writes it: it turns bold on first and then ends both.
 fn with_lost_bold(text: &str) -> String {
@@ -59,7 +60,10 @@ fn writes_the_screens_the_original_writes() {
             "resetCursors": [cursor(true), cursor(false)],
         });
         if LOSES_BOLD_OR_DIM.contains(&index) {
-            assert_ne!(case.returned(), Some(answer), "case {index}");
+            let original = case.returned().unwrap();
+            assert_ne!(original, answer, "case {index}");
+            let [original, ours] = [original, answer].map(without_lost_style);
+            assert_eq!(original, ours, "case {index}");
         } else {
             case.assert_returns(&answer);
         }

@@ -118,7 +118,7 @@ Archive and Delete close a task detail at once, and a failure shows as a toast. 
 
 ### Queued task
 
-A task waiting for an agent slot has no terminal yet, so its window shows its place in line. The heading says **Next in line**, or how many tasks go first ("2 tasks ahead"), with a count of the waiting tasks beside it ("1 of 2"). Under it, one line says why the task waits and leads to the setting: "Merge runs one agent at a time" opens the Column Manager on that column, and "Up to 8 agents run at a time" opens Settings. In an Agent Monitor window the Column Manager cannot open, so that line is plain text.
+A task waiting for an agent slot has no terminal yet, so its window shows its place in line. The heading says **Next in line**, or how many tasks go first ("2 tasks ahead"), with a count of the waiting tasks beside it ("1 of 2"). Under it, one line says why the task waits and leads to the setting: "Merge runs one agent at a time" opens the Column Manager on that column, and "Up to 16 agents run at a time" opens Settings. In an Agent Monitor window the Column Manager cannot open, so that line is plain text.
 
 The line itself is one connected track. The running task comes first, with its activity mark in its row, and its row turns amber when the agent is waiting on you, since everything behind it waits too. This task is lit in blue and numbered, and the tasks behind it follow. A row opens its task. The Max concurrent sessions line starts at the first waiting task and leaves out tasks a full column holds back, since those cannot take a free slot.
 
