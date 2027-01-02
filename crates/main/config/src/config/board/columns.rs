@@ -478,7 +478,7 @@ pub(super) fn export_boards(
         if plan.top_position > 0 {
             top.insert("position".to_owned(), plan.top_position.into());
         }
-        let others = others.iter().map(|board| {
+        let others = others.iter().copied().map(|board| {
             let columns = columns_of(board, file_columns_of(existing, board, false), false);
             json!({ "id": board.id, "name": board_name_of(board), "columns": columns })
         });
