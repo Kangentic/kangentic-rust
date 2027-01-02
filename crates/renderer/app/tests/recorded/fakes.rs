@@ -568,6 +568,9 @@ pub fn lay(frame: &Frame, store: &str, patch: &Value) {
                     .board
                     .set(|state| state.tasks = rows(value, task).into());
             }
+            ("board", "openBoardId") => {
+                frame.board.set(|state| state.open_board_id = read(value));
+            }
             ("board", "boardProfiles") => {
                 let profiles: Vec<BoardProfile> = read(value);
                 frame

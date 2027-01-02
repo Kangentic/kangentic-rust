@@ -14,14 +14,16 @@ use kangentic_port_fixtures::Case;
 use kangentic_shared_content::board::task_description_limit::task_description_overage;
 use kangentic_shared_domain::git::is_valid_git_branch_name;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{Project, ProjectGroup, Swimlane};
+use kangentic_shared_types::{
+    BoardsByProject, Project, ProjectBoardSummary, ProjectBoards, ProjectGroup, Swimlane,
+};
 use kangentic_ui_dialogs::new_task_dialog::{
     CloseForm, LocalFile, NewTaskDialog, NewTaskDraft, NewTaskForm, NewTaskStart, NewTaskWorkflow,
     PastedFile, PendingAttachment, Sending, branch_from, is_dirty, planned_task,
     projects_in_sidebar_order, use_close_form,
 };
 use kangentic_ui_dialogs::workflow_task_form::{
-    WorkflowTaskInitial, run_settings_from, shows_planned_task_rows,
+    TaskBoard, WorkflowTaskInitial, opening_board_id, run_settings_from, shows_planned_task_rows,
 };
 use kangentic_ui_hooks::git::use_branch_settings::{
     BranchChoice, BranchSettings, BranchSettingsOptions,
@@ -44,6 +46,15 @@ fn fill(state: &Value, app: &FakeApp) {
             given::<Option<Project>>(state, "project", None).map(Shared::new);
         projects.projects = rows(given(state, "projects", Vec::<Project>::new()));
         projects.groups = rows(given(state, "groups", Vec::<ProjectGroup>::new()));
+        let boards = given(state, "boards", IndexMap::<String, Vec<_>>::new());
+        let boards = boards.into_iter().map(|(project, boards)| {
+            let boards = ProjectBoards {
+                boards,
+                ..ProjectBoards::default()
+            };
+            (project, boards)
+        });
+        projects.apply_boards(boards.collect::<BoardsByProject>());
     });
     app.app.board.set(|board| {
         board.swimlanes = rows(given(state, "swimlanes", Vec::<Swimlane>::new()));
@@ -101,6 +112,7 @@ fn initial(planned: Option<&Value>) -> Option<WorkflowTaskInitial> {
         labels: given(row, "labels", Vec::new()),
         priority: given(row, "priority", 0.into()),
         project_id: given(row, "project_id", None),
+        board_id: given(row, "board_id", None),
         existing_task_id: given(row, "existing_task_id", None),
         run_settings,
     })
@@ -125,6 +137,7 @@ struct Filled {
     now: NewTaskStart,
     is_workflow: bool,
     shows_rows: bool,
+    board: TaskBoard,
 }
 
 /// The first three arguments of a case: what was typed, the planned task, and the stores.
@@ -164,6 +177,7 @@ fn filled(case: &Case) -> Filled {
             profile_id: given(&typed, "profile", draft.profile_id),
             run_mode: given(&typed, "runMode", draft.run_mode),
             project_id: given(&typed, "project", draft.project_id),
+            picked_board_id: given(&typed, "board", None),
         },
         branch: BranchChoice {
             base_branch: given(&typed, "baseBranch", branch.base_branch),
@@ -172,7 +186,16 @@ fn filled(case: &Case) -> Filled {
         },
     };
     let is_workflow = planned.is_some();
+    let project = now.draft.project_id.clone().filter(|_| is_workflow);
+    let boards: Vec<ProjectBoardSummary> =
+        given(&state["boards"], &project.unwrap_or_default(), Vec::new());
+    let planned_board = initial
+        .as_ref()
+        .and_then(|initial| initial.board_id.as_deref())
+        .filter(|_| now.draft.project_id == before.draft.project_id);
+    let board = TaskBoard::of(&boards, planned_board, now.draft.picked_board_id.as_deref());
     Filled {
+        board,
         before,
         now,
         is_workflow,
@@ -186,8 +209,26 @@ fn form(app: &FakeApp, draft: NewTaskDraft) -> NewTaskForm {
 
 #[test]
 fn the_form_draws_what_the_original_draws() {
+    each_form_is_drawn("new-task");
+}
+
+#[test]
+fn the_form_of_a_planned_task_draws_what_the_newer_original_draws() {
+    each_form_is_drawn("newer/planned-task");
+}
+
+#[test]
+fn a_form_opens_on_the_board_the_newer_original_opens_it_on() {
+    each_case("newer/opening-board", |case| {
+        let (boards, planned): (Vec<Value>, Option<String>) = (case.argument(0), case.argument(1));
+        let boards: Vec<ProjectBoardSummary> = serde_json::from_value(boards.into()).unwrap();
+        case.assert_returns(&opening_board_id(&boards, planned.as_deref()));
+    });
+}
+
+fn each_form_is_drawn(recording: &str) {
     compare(
-        "new-task",
+        recording,
         |case, app, _| fill(&case.argument(2), app),
         |case, _| {
             let planned: Option<Value> = case.argument(1);
@@ -217,12 +258,18 @@ fn the_form_draws_what_the_original_draws() {
 
 #[test]
 fn a_form_with_something_in_it_asks_before_it_closes() {
-    each_case("new-task-closing", |case| {
+    each_close_is_asked("new-task-closing");
+    each_close_is_asked("newer/planned-task-closing");
+}
+
+fn each_close_is_asked(recording: &str) {
+    each_case(recording, |case| {
         let app = Queue::default().app();
         let Filled {
             before,
             now,
             is_workflow,
+            board,
             ..
         } = filled(case);
         let form = form(&app, now.draft.clone());
@@ -232,7 +279,7 @@ fn a_form_with_something_in_it_asks_before_it_closes() {
             &before.draft,
             &before.branch,
             is_workflow,
-        );
+        ) || board.is_changed();
         let may_close = form.may_close(is_dirty);
         case.assert_returns(&json!([may_close, form.draft().confirms_discard]));
     });
@@ -283,7 +330,12 @@ fn created() -> Value {
 
 #[test]
 fn a_form_that_is_sent_does_what_the_original_does() {
-    each_case("new-task-submitted", |case| {
+    each_sent_form("new-task-submitted");
+    each_sent_form("newer/planned-task-submitted");
+}
+
+fn each_sent_form(recording: &str) {
+    each_case(recording, |case| {
         let queue = Queue::default();
         let app = queue.app();
         fill(&case.argument(2), &app);
@@ -298,6 +350,7 @@ fn a_form_that_is_sent_does_what_the_original_does() {
             now: NewTaskStart { draft, branch },
             is_workflow,
             shows_rows,
+            board,
             ..
         } = filled;
         let form = form(&app, draft.clone());
@@ -305,7 +358,8 @@ fn a_form_that_is_sent_does_what_the_original_does() {
         let mut sent = Value::Null;
         if sending == Sending::Goes {
             drop(if is_workflow {
-                sent = serde_json::to_value(planned_task(&draft, &branch, shows_rows)).unwrap();
+                sent = serde_json::to_value(planned_task(&draft, board.id, &branch, shows_rows))
+                    .unwrap();
                 form.plan(Box::pin(ready(failure.is_none())), onclose)
             } else {
                 form.create(&branch, "lane", onclose)
@@ -344,6 +398,26 @@ fn a_task_for_another_project_loses_its_branch_and_its_profile() {
         let draft = form.draft();
         let base_branch = settings.draw(&BranchSettingsOptions::default()).base_branch;
         case.assert_returns(&json!([draft.project_id, draft.profile_id, base_branch]));
+    });
+}
+
+#[test]
+fn a_task_for_another_project_loses_the_picked_board_too() {
+    each_case("newer/planned-task-moved", |case| {
+        let app = Queue::default().app();
+        fill(&case.argument(2), &app);
+        let NewTaskStart { draft, branch } = filled(case).now;
+        let form = form(&app, draft);
+        let settings = BranchSettings::new(app.branches.clone(), branch);
+        form.change_project(case.argument(3), &settings);
+        let draft = form.draft();
+        let base_branch = settings.draw(&BranchSettingsOptions::default()).base_branch;
+        case.assert_returns(&json!([
+            draft.project_id,
+            draft.profile_id,
+            base_branch,
+            draft.picked_board_id
+        ]));
     });
 }
 

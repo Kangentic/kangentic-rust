@@ -392,6 +392,7 @@ mod window_reveal_grid_width;
 mod workflow_agent_pane;
 mod workflow_agent_prompt_setting;
 mod workflow_back_guards;
+mod workflow_boards_rust_only;
 mod workflow_complete_toast;
 mod workflow_planned_task_form;
 mod workflow_stalled_toast;
@@ -1214,6 +1215,10 @@ pub const FILES: &[(&str, &File)] = &[
         &workflow_agent_prompt_setting::FILE,
     ),
     ("workflow_back_guards", &workflow_back_guards::FILE),
+    (
+        "workflow_boards_rust_only",
+        &workflow_boards_rust_only::FILE,
+    ),
     ("workflow_complete_toast", &workflow_complete_toast::FILE),
     (
         "workflow_planned_task_form",

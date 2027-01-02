@@ -73,8 +73,12 @@ impl Elsewhere for Links {
         use_now(tick_ms, true) as f64
     }
 
-    fn use_task_board_facts(&self, project_id: Option<&str>) -> TaskBoardFacts {
-        let facts = use_task_board_facts(project_id);
+    fn use_task_board_facts(
+        &self,
+        project_id: Option<&str>,
+        board_id: Option<&str>,
+    ) -> TaskBoardFacts {
+        let facts = use_task_board_facts(project_id, board_id);
         TaskBoardFacts {
             project: facts.project,
             todo_lane: facts.todo_lane,

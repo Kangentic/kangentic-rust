@@ -52,6 +52,53 @@ pub fn other_board_done_color(detail: &WorkflowDetail, task: &WorkflowViewTask) 
     Some(color.unwrap_or_else(|| DONE_COLOR_FALLBACK.to_owned()))
 }
 
+/// A project and one of its boards as "storefront > Bugfix", or the one of the two there is.
+#[must_use]
+pub fn place_name(project_name: Option<&str>, board_name: Option<&str>) -> Option<String> {
+    match (project_name, board_name) {
+        (Some(project), Some(board)) => Some(format!("{project} > {board}")),
+        (name, None) | (None, name) => name.map(str::to_owned),
+    }
+}
+
+/// The name of a task's board. `None` in a project with one board.
+#[must_use]
+pub fn task_board_name<'a>(detail: &'a WorkflowDetail, task: &WorkflowViewTask) -> Option<&'a str> {
+    let name = detail.board_names.get(task.board_id.as_ref()?)?;
+    Some(name)
+}
+
+/// Where a task's card is: its project, and its board when the project has several.
+#[must_use]
+pub fn task_place_name(detail: &WorkflowDetail, task: &WorkflowViewTask) -> Option<String> {
+    let project = detail.project_names.get(&task.project_id);
+    place_name(project.map(String::as_str), task_board_name(detail, task))
+}
+
+/// Whether the workflow has a task outside of its home project.
+#[must_use]
+pub fn is_across_projects(detail: &WorkflowDetail) -> bool {
+    let mut tasks = detail.tasks.iter();
+    tasks.any(|task| task.project_id != detail.home_project_id)
+}
+
+/// Whether the name of a task's board says something: with tasks of several projects, or of a project with several boards.
+#[must_use]
+pub fn is_across_boards(detail: &WorkflowDetail) -> bool {
+    let mut tasks = detail.tasks.iter();
+    is_across_projects(detail) || tasks.any(|task| task_board_name(detail, task).is_some())
+}
+
+/// Where a task is, as one reads it inside the workflow. Within one project the board's own name is enough.
+#[must_use]
+pub fn place_in_workflow(detail: &WorkflowDetail, task: &WorkflowViewTask) -> Option<String> {
+    if is_across_projects(detail) {
+        task_place_name(detail, task)
+    } else {
+        task_board_name(detail, task).map(str::to_owned)
+    }
+}
+
 #[must_use]
 pub fn task_label(task: &WorkflowViewTask) -> String {
     workflow_task_label(task.display_id, &task.title)

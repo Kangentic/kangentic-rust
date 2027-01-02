@@ -56,22 +56,34 @@ async fn fetch_board(frame: Frame, project_id: String) -> FetchedBoard {
     }
 }
 
-fn todo_lane(lanes: &[Shared<Swimlane>]) -> Option<Shared<Swimlane>> {
-    let is_todo =
-        |lane: &&Shared<Swimlane>| lane.role == Some(OrUnknown::Known(SwimlaneRole::Todo));
+/// The To Do of a board. `None` is the first one of `lanes`.
+fn todo_lane(lanes: &[Shared<Swimlane>], board_id: Option<&str>) -> Option<Shared<Swimlane>> {
+    let is_todo = |lane: &&Shared<Swimlane>| {
+        lane.role == Some(OrUnknown::Known(SwimlaneRole::Todo))
+            && board_id.is_none_or(|id| lane.board_id == id)
+    };
     lanes.iter().find(is_todo).cloned()
 }
 
-/// The facts of a project's board. `None` is the open one.
+/// The facts of a project's board. Without a project it is the open one, and without a board the project's one board, or
+/// the open board of the open project.
 #[must_use]
-pub fn use_task_board_facts(project_id: Option<&str>) -> TaskBoardFacts {
+pub fn use_task_board_facts(project_id: Option<&str>, board_id: Option<&str>) -> TaskBoardFacts {
     let frame = use_frame();
     let (current_project, projects) = use_store(&frame.projects, |state| {
         (state.current_project.clone(), state.projects.clone())
     });
-    let (swimlanes, open_board_profiles) = use_store(&frame.board, |state| {
-        (state.open_lanes(), state.board_profiles.clone())
-    });
+    let (swimlanes, open_board_profiles) = {
+        let has_board = board_id.is_some();
+        use_store(&frame.board, move |state| {
+            let lanes = if has_board {
+                state.swimlanes.clone()
+            } else {
+                state.open_lanes()
+            };
+            (lanes, state.board_profiles.clone())
+        })
+    };
     let (open_config, global_config) = use_store(&frame.configs, |state| {
         (state.config.clone(), state.global_config.clone())
     });
@@ -99,7 +111,7 @@ pub fn use_task_board_facts(project_id: Option<&str>) -> TaskBoardFacts {
     let Some(other_id) = other_id else {
         return facts_of(&open_config, |facts| TaskBoardFacts {
             project: current_project.clone(),
-            todo_lane: todo_lane(&swimlanes),
+            todo_lane: todo_lane(&swimlanes, board_id),
             board_profiles: open_board_profiles,
             is_open_board: true,
             ..facts
@@ -112,7 +124,9 @@ pub fn use_task_board_facts(project_id: Option<&str>) -> TaskBoardFacts {
             .iter()
             .find(|project| project.id == other_id)
             .cloned(),
-        todo_lane: board.as_ref().and_then(|board| todo_lane(&board.lanes)),
+        todo_lane: board
+            .as_ref()
+            .and_then(|board| todo_lane(&board.lanes, board_id)),
         board_profiles: board
             .as_ref()
             .map(|board| board.board_profiles.clone())

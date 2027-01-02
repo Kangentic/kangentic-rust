@@ -12,6 +12,7 @@ import { fixedFlyouts, placed, places, type Options, type Place } from '../recor
 const loaded: Step = ['lay', 'config', { loading: false }];
 const restarts = (answer: string): Step[] => [['clickToast', 'toast-1'], ['answer', 'updater.installUpdate', answer], result, ['toasts'], ['page']];
 
+const ofBoards = ['home', 'bugs'].map((board, index) => swimlane(`${board}-todo`, { role: 'todo', position: index, board_id: board }));
 const inputs: Array<[string, Record<string, unknown>, Step[]]> = [
   ['updateToasts', {}, [go, result, ['lay', 'updater', ready('1.0.0')], result, ['lay', 'config', { loading: false }], result, ['toasts'],
     ['answer', 'test.updateConfig', { persisted: true }], ['lay', 'config', { config: { lastSeenReleaseNotesVersion: '1.0.0' } }], ['lay', 'updater', ready('1.0.0', 'waiting')],
@@ -34,6 +35,14 @@ const inputs: Array<[string, Record<string, unknown>, Step[]]> = [
   ['updateToasts', {}, [loaded, ['lay', 'updater', ready('9.0.0', 'ready', true)], go, ...restarts('waiting')]],
   // A blocked one has nothing to press.
   ['updateToasts', {}, [loaded, ['lay', 'updater', ready('10.0.0')], go, ['toasts'], ['lay', 'updater', ready('10.0.0', 'blocked')], result, ['toasts'], ['page'], ['lay', 'updater', ready('10.0.0')], ['toasts']]],
+  // A board of the open project, and one of another.
+  ['taskBoardFacts', { project: 'p', board: 'bugs' }, [go, result,
+    ['lay', 'projects', { currentProject: project('p'), projects: [project('p'), project('q')] }],
+    ['lay', 'board', { openBoardId: 'home', swimlanes: ofBoards }], result, ['props', { project: 'p', board: null }], result, ['props', { project: null, board: 'bugs' }], result,
+    ['props', { project: 'p', board: 'gone' }], result,
+    ['props', { project: 'q', board: 'bugs' }], answer('boardConfig.getBoardProfiles', []), answer('config.get', { git: { defaultBaseBranch: 'trunk', worktreesEnabled: true }, agent: { permissionMode: 'auto', execution: {} } }),
+    answer('swimlanes.list', ofBoards), result, ['props', { project: 'q', board: null }], result, ['props', { project: 'q', board: 'gone' }], result,
+  ]],
 ];
 
 // Which board a project shows when it opens. `picked` is what the settings know of each project.

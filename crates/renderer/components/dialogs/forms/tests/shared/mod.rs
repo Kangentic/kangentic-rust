@@ -501,7 +501,11 @@ impl Elsewhere for FakeElsewhere {
     }
 
     /// Another board's facts never arrive.
-    fn use_task_board_facts(&self, project_id: Option<&str>) -> TaskBoardFacts {
+    fn use_task_board_facts(
+        &self,
+        project_id: Option<&str>,
+        board_id: Option<&str>,
+    ) -> TaskBoardFacts {
         let app = self.app.borrow().clone().unwrap();
         let projects = use_store(app.projects.store(), |state| {
             (state.current_project.clone(), state.projects.clone())
@@ -520,7 +524,10 @@ impl Elsewhere for FakeElsewhere {
         });
         let config = if is_open_board { configs.0 } else { configs.1 };
         let mut lanes = board.0.iter().filter(|_| is_open_board);
-        let is_todo = |lane: &&Shared<Swimlane>| lane.role == Some(SwimlaneRole::Todo.into());
+        let is_todo = |lane: &&Shared<Swimlane>| {
+            lane.role == Some(SwimlaneRole::Todo.into())
+                && board_id.is_none_or(|id| lane.board_id == id)
+        };
         TaskBoardFacts {
             project: if is_open_board {
                 open_project

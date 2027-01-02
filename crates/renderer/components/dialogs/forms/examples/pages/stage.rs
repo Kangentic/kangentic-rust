@@ -754,6 +754,7 @@ fn initial(planned: &Value) -> Option<WorkflowTaskInitial> {
         labels: given(row, "labels"),
         priority: given::<Option<_>>(row, "priority").unwrap_or_else(|| 0.into()),
         project_id: given(row, "project_id"),
+        board_id: given(row, "board_id"),
         existing_task_id: given(row, "existing_task_id"),
         run_settings: serde_json::from_value(row.clone()).ok()?,
     })

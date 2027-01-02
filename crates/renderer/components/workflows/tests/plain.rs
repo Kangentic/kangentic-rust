@@ -139,6 +139,50 @@ fn a_workflow_says_what_its_tasks_can_do() {
 }
 
 #[test]
+fn a_task_is_named_by_its_project_and_its_board() {
+    for case in cases("newer/place-names") {
+        let (project, board): (Option<String>, Option<String>) =
+            (case.argument(0), case.argument(1));
+        case.assert_returns(&graph::place_name(project.as_deref(), board.as_deref()));
+    }
+    for case in cases("newer/task-places") {
+        let detail: WorkflowDetail = case.argument(0);
+        let places = detail.tasks.iter().map(|task| {
+            let board = graph::task_board_name(&detail, task);
+            json!([graph::task_place_name(&detail, task), board])
+        });
+        case.assert_returns(&places.collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn inside_one_project_a_board_goes_by_its_own_name() {
+    let read = |index: usize| -> WorkflowDetail { cases("newer/task-places")[index].argument(0) };
+    let places = |detail: &WorkflowDetail| -> Vec<Option<String>> {
+        let tasks = detail.tasks.iter();
+        tasks
+            .map(|task| graph::place_in_workflow(detail, task))
+            .collect()
+    };
+    // With a task of another project.
+    let over_projects = read(0);
+    assert!(graph::is_across_projects(&over_projects) && graph::is_across_boards(&over_projects));
+    assert_eq!(
+        places(&over_projects)[0].as_deref(),
+        Some("kangentic > Default")
+    );
+    let mut in_one = over_projects.clone();
+    in_one.tasks.retain(|task| task.project_id == "p");
+    assert!(!graph::is_across_projects(&in_one) && graph::is_across_boards(&in_one));
+    assert_eq!(places(&in_one)[0].as_deref(), Some("Default"));
+    // A project with one board says nothing of it.
+    let mut on_one_board = read(1);
+    on_one_board.tasks.retain(|task| task.project_id == "p");
+    assert!(!graph::is_across_boards(&on_one_board));
+    assert!(places(&on_one_board).iter().all(Option::is_none));
+}
+
+#[test]
 fn a_slot_has_its_color() {
     for case in cases("workflow-color") {
         case.assert_returns(&graph::workflow_color(case.argument::<Number>(0)));
