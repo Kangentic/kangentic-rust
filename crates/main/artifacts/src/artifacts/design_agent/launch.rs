@@ -543,8 +543,8 @@ impl DesignAgents {
         }
         // A slow shell that has not run the line yet looks like one whose agent is gone. Its agent starts once the
         // line runs, during this look or after it, so all of it is asked again then.
-        // Kept from 0.74.0: a program that the profile itself runs, such as git, counts as the agent here. Then
-        // the message is refused as if the agent waited for an answer.
+        // Kept from 0.74.0: this look finds no agent gone that is known by its hooks alone, or whose profile runs a
+        // program such as git. Then the message is refused as if the agent waited for an answer.
         let was_pending = sessions.is_launch_line_pending(session_id);
         let mut has_left = abort
             .until_ended(sessions.has_agent_left(session_id))
