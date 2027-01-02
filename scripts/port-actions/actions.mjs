@@ -10,7 +10,7 @@ import { drawsAtFullRate, droppedShare, median, summarizeFrames } from '../port-
 import { framesBetween, pageNow, startFrameLog, stopFrameLog } from '../port-bench/page-probes.mjs';
 import { CHANGED_TEXT, SEARCH_WORD } from '../port-bench/seed.mjs';
 import { clickOn, ESCAPE, findPlace, installClock, shows, timeClick, timeKey, waitUntilShown } from './press.mjs';
-import { watchCost } from './running-cost.mjs';
+import { costParts, watchCost } from './running-cost.mjs';
 import { conversationsIndexed, LAST_WORDS, LONG_LANE } from './seed.mjs';
 import { timeTool } from './tool-calls.mjs';
 
@@ -454,6 +454,7 @@ async function runningCost({ running, home, record, note, costMs }) {
   await sleep(COST_SETTLE_MS);
   const cost = await watchCost(running, home, costMs);
   note('changed files', cost.changedFiles);
+  note('by process', costParts(cost.parts));
   record('Idle: written in a minute', 'cost', cost.kilobytesPerMinute, { unit: 'KB' });
   record('Idle: writes in a minute', 'cost', cost.writesPerMinute);
   record('Idle: wake-ups in a second', 'cost', cost.wakeUpsPerSecond);
