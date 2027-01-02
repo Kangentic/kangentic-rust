@@ -284,7 +284,7 @@ coalesce them on exactly the slow path where the later read matters most.
 | STOPPED_QUIET_MS | 60000 ms | How long a shell whose output looks stopped must print nothing before the wait for its typed line ends (`crates/main/pty/sessions/src/manager/launches/unrun_line.rs`) |
 | LATE_LINE_START_GRACE_MS | 60000 ms | How long such a launch gets after the shell ran its typed line, when that ends later than `AGENT_START_CEILING_MS` (`start_bound_ms`, `crates/main/pty/sessions/src/manager/launches.rs`) |
 | AGENT_READY_CEILING_MS | 15000 ms | The launch overlay's backstop when no evidence the agent is on screen arrives, and the age past which a person stopping a silent launch counts as giving up (`crates/main/pty/lifecycle/src/lifecycle/agent_output_tracker.rs`) |
-| OUTPUT_CHECK_INTERVAL_MS | 2000 ms | The shortest wait before the start bound reads a pending launch's own output again. The wait grows to half the time spent past the grace (`crates/main/pty/sessions/src/manager/launches.rs`) |
+| OUTPUT_CHECK_INTERVAL_MS | 2000 ms | The shortest wait before the start bound reads a pending launch's own output again. The wait grows to half the time spent past the grace, up to 45 s (`crates/main/pty/sessions/src/manager/launches.rs`) |
 | STOP_SCRIPT_PAUSE_TIMEOUT_MS | 120000 ms | A Stop script after a pause, outside the task lock (`crates/main/automations/src/stop_script.rs`) |
 | STOP_SCRIPT_TERMINAL_TIMEOUT_MS | 30000 ms | The Stop scripts of one terminal transition, in all, ahead of the reap and often inside the task lock |
 | HELD_OFF_RECHECK_TICKS | 5 sampler ticks | How often a stop a connected client held off is tried again, about every five minutes (`crates/main/automations/src/stop_script/held_off.rs`) |

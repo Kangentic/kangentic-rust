@@ -254,7 +254,8 @@ persisted: the task keeps its worktree.
 The page decides the three structural reasons and the remote case up front as well, from the
 project path probe (`is_git_repo`, `is_inside_worktree`, `has_commits`) and the agent execution map, so
 the Branch row's hint and its disabled Worktree option state the outcome before the spawn
-(`crates/renderer/utils/text/src/tasks/worktree_placement.rs`). The task-detail edit form probes past To Do too,
+(`crates/renderer/utils/text/src/tasks/worktree_placement.rs`). When the Xcode license stops git, this
+probe reads no commits, so the row says "No commits yet", and the start then fails with git's text. The task-detail edit form probes past To Do too,
 while Worktrees is on and the task has no worktree, because it still offers the Worktree option there. The persisted
 reason is still the ground truth.
 

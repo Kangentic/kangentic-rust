@@ -2348,7 +2348,7 @@ in one Sentry org, one triage surface.
   | `preflight` | A worktree, checkout, session folder or adapter step failed before any PTY, or a Command Terminal, workflow agent or startup recovery start threw | `AgentLaunchPreflightError` |
   | `pty_spawn` | The shell did not spawn, or a spawn on an SSH host failed at its registration or its PTY spawn there (`remote_step`). Its `source` stays `pty_spawn` | `PtyOutputNotConnectedError`, `PtyHostTimeoutError`, `PtyHostExitedError`, `RemoteSpawnRefusedLiveError`, `RemoteSpawnRefusedRetiringError` or `RemoteHostNoAnswerError` (below), or the plain `Error` every earlier issue was grouped on |
   | `shell_exit` | The shell exited on its own with no sign the agent ran | `AgentLaunchShellExitError` |
-  | `never_started` | The sweep found no agent and no sign of the agent's own; or a timer, where the sweep cannot judge, found no sign at all, not even a stand-in event; or a launch on an SSH host whose adapter reports its start and whose output named its cause; or a never-captured launch whose shell never ran the typed line, whose agent showed no sign of its own and that is still running at the ceiling (`judge` `id_ceiling`, sent from the `agent_session_id` report) | `AgentLaunchNeverStartedError` |
+  | `never_started` | The sweep found no agent and no sign of the agent's own (for an adapter that does not report its start, such as Codex, no stand-in event either, and only when the output named a cause); or a timer, where the sweep cannot judge, found no sign at all, not even a stand-in event; or a launch on an SSH host whose adapter reports its start and whose output named its cause; or a never-captured launch whose shell never ran the typed line, whose agent showed no sign of its own and that is still running at the ceiling (`judge` `id_ceiling`, sent from the `agent_session_id` report) | `AgentLaunchNeverStartedError` |
   | `agent_exited` | A CLI named its own startup failure (`describeStartupFailure`), or a never-captured session's agent ran, then ended on its own under a minute later, or later with output that names a failure or with records of its own that prove it had no conversation, with no prompt, no session store and no deliberate kill, or a never-captured session's settled print, read before any stop, showed its agent exited (`other_from` `agent_exited`) with no prompt and no session store, and with nothing typed into it or records of its own that prove it had no conversation. A session whose record says `working` takes none of these capture routes (cause `no_conversation`, sent from the `agent_session_id` report with its tags, the launch tags below, `output_class`, `other_from`, `exit_code` and `exit_by`). For a shell the agent-absence sweep retired, the agent's end is the shell's last output, since the sweep can kill it minutes later. A session whose launch already reported sends no capture report | `AgentLaunchAgentExitedError` |
   | `abandoned` | A person, or a quit an update or the OS began, ended a launch that had shown nothing for 15 s | `AgentLaunchAbandonedError` |
   | `start_stalled` | A Design agent did not reach its input box in its start's wait and its output named no screen its user answers. Sent at the stall, with `resumed` (`yes`, `no`), `agent_started` and `renderer_from` (below), so its later kill or exit sends nothing. A stall on a screen the user answers (a trust prompt, a bypass warning, an MCP server's approval) is counted in usage analytics instead (`agent_launch`, `start_stalled_on_user_screen`). Before this, DESKTOP-2J reported only at a kill minutes later, as `abandoned (other)` | `AgentLaunchStartStalledError` |
@@ -3060,7 +3060,8 @@ in one Sentry org, one triage surface.
   `spawn_failed` with that reason and sends no event. A local project only: a host project's folder
   here is a stand-in, which never proves the host's folder gone. Each phrase was read off real git, and
   `tests/unit/worktree-failure-cause-real-git.test.ts` produces each one, except the full disk,
-  which no test can make, and the Xcode license. Every other failed git command the git client runs (`runGitCommand`,
+  which no test can make, the Xcode license, and the locked worktree, which a test in
+  `crates/main/git/core/src/process/git_command_error.rs` produces. Every other failed git command the git client runs (`runGitCommand`,
   local or on an SSH host) throws a `GitCommandError` (`src/main/git/git-command-error.ts`), whose
   `gitCause` any handled report sends as the `git_cause` tag: `smudge_filter` and `invalid_path`
   (as above), `unknown_revision` (a revision that
@@ -3076,8 +3077,10 @@ in one Sentry org, one triage surface.
   know, or `fatal: Expected git repo version <= 1, found 2`), `dubious_ownership`, `xcode_license`, `ref_lock`,
   `index_lock`, `corrupt_index`, `permission`, `no_space`, `launcher_failed`, or `other`. It is read
   from git's stderr only, since a failed `show` can print file text first, and
-  `tests/unit/git-failure-cause-real-git.test.ts` produces each phrase but the full disk, the
+  `tests/unit/git-failure-cause-real-git.test.ts` produces each older phrase but the full disk, the
   launcher's, the Xcode license's, and the filter's and unstorable name's, which the worktree test above produces.
+  Tests in `crates/main/git/core/src/process/git_command_error.rs` produce those of `unreadable_object`,
+  `no_merge_base`, `corrupt_packed_refs` and `bad_config`.
   A filter writes to the same stderr as git and can say any other cause's words, so git's line for
   it is tried first. That line names the file and the filter, and neither is captured or sent.
 
