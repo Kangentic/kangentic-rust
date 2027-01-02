@@ -7354,7 +7354,7 @@
     "function": "AppProgram::hear_the_window",
     "kind": "container",
     "most": 21,
-    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Five lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block. Two more need a downloaded update that waits for the end: the trials of an update in rust-installers.yml close the window of an installed app and see the new version. When the app may end is may_end_now, which has a test, and how many agents work comes from the updater, whose recordings count them. Eight more are for macOS, where an app can be closed before its update is unpacked. The engine's tests hold when it is asked again, and the trial on a Mac closes the app that way."
+    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Five lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block. Two more need a downloaded update that waits for the end: the trials of an update in rust-installers.yml close the window of an installed app and see the new version. When the app may end is may_end_now, which has a test, and how many agents work comes from the updater, whose recordings count them. Eight more are for an app that is closed while its update still arrives, or on macOS before it is unpacked. The engine's tests hold when it is asked again, and the trial on a Mac closes the app that way. No test of a whole core closes a window during a download."
   },
   {
     "file": "crates/main/remote/link/src/node_error.rs",
@@ -7460,5 +7460,40 @@
     "kind": "container",
     "most": 18,
     "reason": "It gives the network and the programs of this computer to Launching::run, whose cases have their tests with stand-ins. Here a_start_with_nothing_on_the_disk_opens_the_window runs it in a build that has no place for its updates. Only the trial on Windows in rust-installers.yml installs one, with an installed app."
+  },
+  {
+    "file": "crates/main/updates/src/system.rs",
+    "function": "InstallPrograms::run_within",
+    "kind": "container",
+    "most": 3,
+    "reason": "It ends a program that took too long. a_program_that_never_ends_is_ended_after_its_time has #[ignore] and runs in the container."
+  },
+  {
+    "file": "crates/main/updates/src/system.rs",
+    "function": "InstallPrograms::running_programs",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Only Linux asks which programs run. this_program_is_among_those_that_run runs it there."
+  },
+  {
+    "file": "crates/main/updates/src/system.rs",
+    "function": "running_programs",
+    "kind": "other-system",
+    "most": 11,
+    "reason": "It reads /proc, and only Linux asks. this_program_is_among_those_that_run runs it there."
+  },
+  {
+    "file": "crates/main/updates/src/home/current.rs",
+    "function": "follow",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Only Linux has versions in the home folder and makes the link. a_path_of_a_version_leads_to_the_next_one_and_back_to_the_package runs these lines there."
+  },
+  {
+    "file": "crates/main/updates/src/home/current.rs",
+    "function": "lead",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "Windows makes no such link, and nothing asks for one there. a_path_of_a_version_leads_to_the_next_one_and_back_to_the_package runs these lines on Linux."
   }
 ]
