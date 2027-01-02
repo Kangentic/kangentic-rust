@@ -30,12 +30,20 @@ const longSteps: Step[] = [guide({}, { ...by(undefined, { callerTaskId: null }),
 
 const LONG_NOTE = 'Every board should show the current screen before any new option';
 const LONG_NOTES = held(ARTIFACT, { pendingPrompt: [LONG_NOTE, '!!'], pendingPromptFrom: ['owner', 'owner'], versions: [version(1, {})] });
+/** Nine words, so that two more make a rule that shares exactly as much as a copy does. */
+const NINE_WORDS = 'Show the current screen first on every single board';
+const CHINESE_NOTE = '标题要更大一些';
+const MORE_NOTES = held(ARTIFACT, { pendingPrompt: [NINE_WORDS, CHINESE_NOTE], pendingPromptFrom: ['owner', 'owner'], versions: [version(1, {})] });
 const fromLong = { noteId: noteIdOf(ARTIFACT, LONG_NOTE) };
 /** A rule is a rewrite of the note. In a terminal there is no note to compare it with. */
 const copied: Step[] = [
   guide({ rule: OWNED }), guide({ rule: `${OWNED.toUpperCase()}!` }), guide({ action: 'drop', target: words, rule: OWNED }), guide({ rule: null }),
   files(LONG_NOTES), guide({ ...fromLong, rule: `${LONG_NOTE} drawn.` }), guide({ ...fromLong, rule: `${LONG_NOTE} drawn with care here.` }), guide({ ...fromLong, action: 'replace', target: SECOND.text.slice(0, 30), rule: LONG_NOTE }),
   guide({ noteId: noteIdOf(ARTIFACT, '!!'), rule: '!!' }), guide({ rule: OWNED, noteId: null }, { ...by(undefined, { callerTaskId: null }), ...owner('owner') }),
+];
+const atTheLimit: Step[] = [
+  files(MORE_NOTES), guide({ noteId: noteIdOf(ARTIFACT, NINE_WORDS), rule: `${NINE_WORDS} drawn large` }), guide({ noteId: noteIdOf(ARTIFACT, CHINESE_NOTE), rule: `${CHINESE_NOTE}。` }),
+  guide({ noteId: noteIdOf(ARTIFACT, NINE_WORDS), rule: `${NINE_WORDS} drawn large there` }),
 ];
 /** A change is made from the guide in effect. */
 const SINCE = [added(1, 'A rule another agent added since.')];
@@ -48,6 +56,6 @@ const outdated: Step[] = [
 /** A guide that is too long already may still get shorter. */
 const shrinking: Step[] = [guide({ action: 'replace', target: 'Rule 3.', rule: `Shorter. ${'y'.repeat(900)}` }, { ...by(undefined, { callerTaskId: null }), ...owner('owner', LONG) }), guide({ action: 'replace', target: 'Shorter.', rule: `Longer. ${'z'.repeat(1000)}` })];
 
-export const designGuide = { 'design-guide': scenarios([[WORLD, noteSteps], [WORLD, terminalSteps], [WORLD, longSteps], [WORLD, shrinking], [WORLD, copied], [WORLD, outdated],
+export const designGuide = { 'design-guide': scenarios([[WORLD, noteSteps], [WORLD, terminalSteps], [WORLD, longSteps], [WORLD, shrinking], [WORLD, copied], [WORLD, outdated], [WORLD, atTheLimit],
   // A rule of a few words is listed whole.
   [WORLD, [guide({ action: 'drop', target: 'No rule starts so' }, { ...by(undefined, { callerTaskId: null }), ...owner('owner', [added(1, 'Be brief.')]) })]]]) };

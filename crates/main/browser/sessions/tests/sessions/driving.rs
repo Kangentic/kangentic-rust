@@ -400,6 +400,18 @@ async fn prepares_the_page_before_the_work() {
     }
 }
 
+/// A call that only watches moves no focus on a user's page, and on one that an agent has it does.
+#[tokio::test(start_paused = true)]
+async fn a_look_at_an_agents_page_gives_it_a_focus() {
+    let (world, _, page) = world_with_users_pane();
+    world
+        .passkeys
+        .mark_agent_control(Some("p1"), Some("task-a"));
+    assert_eq!(note_of(&world, DriveTier::Observe).await, None);
+    assert_eq!(page.sent("Emulation.setFocusEmulationEnabled").len(), 1);
+    assert!(page.is_connected());
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_refused_call_touches_nothing() {
     let (world, _, page) = world_with_pane();
@@ -765,6 +777,32 @@ async fn does_nothing_on_a_page_that_does_not_answer() {
     assert!(refused.await.unwrap_err().detail.contains("within 1s"));
 }
 
+/// Its caller went away while the pane got ready for an agent, and the page does not answer after that either.
+#[tokio::test(start_paused = true)]
+async fn a_call_has_one_line_in_the_log_however_long_its_work_goes_on() {
+    let (world, _, page) = world_with_pane();
+    page.change(|page| page.has_host = true);
+    world.input.set_sender(Some(Arc::new(|_, _| {})));
+    page.answer("Page.enable", Answer::After(8000, Ok(json!({}))));
+    let short = DriveRequest {
+        lock_wait: Some(Duration::from_secs(1)),
+        ..request(DriveTier::Interact)
+    };
+    drive_lines();
+    let was_run = Arc::new(AtomicBool::new(false));
+    let runs = Arc::clone(&was_run);
+    let refused = world.driver.with_guest(short, move |_, _| async move {
+        runs.store(true, Ordering::SeqCst);
+        Ok(())
+    });
+    assert_eq!(refused.await.unwrap_err().kind, "pane-busy");
+    sleep(Duration::from_secs(20)).await;
+    let lines = drive_lines();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].ends_with("outcome=pane-busy"), "{lines:?}");
+    assert!(!was_run.load(Ordering::SeqCst));
+}
+
 /// Each place a call waits at is one where its page can close. The answer then names what became of it.
 #[tokio::test(start_paused = true)]
 async fn says_that_the_page_closed_while_the_call_waited() {
@@ -1077,12 +1115,20 @@ async fn starts_a_crashed_page_again_for_a_navigation_only() {
     // It never comes back. The page counts as used from the start, or it could be closed as idle.
     let began = tokio::time::Instant::now();
     world.computer.wait(60_000);
+    drive_lines();
     let (answer, last_used) = tokio::join!(drive(DriveTier::Navigate), async {
         sleep(Duration::from_millis(1)).await;
         world.registry.get("pane_a").unwrap().last_used_at
     });
     assert_eq!(answer.unwrap_err().kind, "page-crashed");
     assert_eq!(began.elapsed(), NAVIGATE_TIMEOUT);
+    // The log has the time that was spent on it.
+    let line = drive_lines().remove(0);
+    let spent = format!(
+        "dur={}ms outcome=page-crashed",
+        NAVIGATE_TIMEOUT.as_millis()
+    );
+    assert!(line.ends_with(&spent), "{line}");
     assert!(last_used - world.registry.get("pane_a").unwrap().registered_at >= 60_000);
 
     let (answer, ()) = tokio::join!(drive(DriveTier::Navigate), async {

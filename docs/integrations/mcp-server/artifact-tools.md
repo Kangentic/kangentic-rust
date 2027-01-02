@@ -832,10 +832,10 @@ Past that a call that would add text is refused until rules are merged or droppe
 is not capped. A rule with a blank line in it, one that holds a `<design_guide>` tag, and a change the
 guide already says are refused too. Every refusal says how to correct the call.
 
-A change is saved at once. The main window shows "Design guide updated" over the summary, and so does the
-window of the task whose agent made it, when the task is popped out. A click on it opens
-Settings > Artifacts in the main window, where the change is listed with Undo. A Command Terminal's change
-shows in the main window alone.
+A change is saved at once. The main window shows "Design guide updated" over the summary. When the rule
+comes from a note on a design, the window of that task shows it too, when the task is popped out. A rule
+that comes from a typed message shows in the main window alone. A click on it opens
+Settings > Artifacts in the main window, where the change is listed with Undo.
 
 ## The design guide
 

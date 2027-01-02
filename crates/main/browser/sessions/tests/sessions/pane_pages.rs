@@ -1321,8 +1321,43 @@ async fn every_new_document_can_tell_that_somebody_pressed_in_it() {
     for frame in [json!({ "id": "1" }), json!({ "id": "2", "parentId": "1" })] {
         pane.emit("Page.frameNavigated", &json!({ "frame": frame }));
     }
+    // One without an address, which a page writes itself.
+    let attached = json!({ "frameId": "3", "parentFrameId": "1" });
+    pane.emit("Page.frameAttached", &attached);
     settle().await;
     let given = pane.sent("Runtime.addBinding");
-    assert_eq!(given, vec![first[0].clone(); 3]);
+    assert_eq!(given, vec![first[0].clone(); 4]);
+    assert!(!telling.is_finished());
+}
+
+/// `document.open()` takes the listeners of the script with it.
+#[tokio::test(start_paused = true)]
+async fn a_document_that_is_written_anew_can_tell_it_too() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let telling = tokio::spawn(hear_page_input(page.pane(), |_| true));
+    settle().await;
+    let script = pane.sent("Page.addScriptToEvaluateOnNewDocument").remove(0);
+    let opened = json!({ "frame": { "id": "2", "parentId": "1" } });
+    pane.answer(
+        "Page.createIsolatedWorld",
+        Ok(json!({ "executionContextId": 7 })),
+    );
+    pane.emit("Page.documentOpened", &opened);
+    settle().await;
+    let world_of_script = json!({ "frameId": "2", "worldName": script["worldName"] });
+    assert_eq!(pane.sent("Page.createIsolatedWorld"), [world_of_script]);
+    let again = json!({ "expression": script["source"], "contextId": 7 });
+    assert_eq!(pane.sent("Runtime.evaluate"), std::slice::from_ref(&again));
+
+    // The frame has gone meanwhile.
+    let gone = PaneError::Command {
+        code: None,
+        message: "No frame for given id found".into(),
+    };
+    pane.answer("Page.createIsolatedWorld", Err(gone));
+    pane.emit("Page.documentOpened", &opened);
+    settle().await;
+    assert_eq!(pane.sent("Runtime.evaluate"), [again]);
     assert!(!telling.is_finished());
 }

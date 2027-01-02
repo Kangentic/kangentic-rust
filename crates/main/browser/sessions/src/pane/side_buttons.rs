@@ -6,7 +6,8 @@
 //! counts, so no page can start dictation. A frame of another site has a process of its own, and is not heard.
 //!
 //! The browser takes the function into a new document only while `Runtime` is on, and it is on only while an agent has the
-//! page. So each new document is given it here.
+//! page. So each new document is given it here. A frame without an address keeps its first document and never navigates, so a
+//! new frame counts as one too. `document.open()` takes every listener off a document, so the script runs in it once more.
 
 use std::sync::Arc;
 
@@ -21,7 +22,12 @@ const TELL: &str = "tellSideButton";
 ///
 /// `input` is for any press and any key, and says no more. One press is a `pointerdown` and a `mousedown` of the same time, and
 /// is told once. A key that stays down is told every 200 ms.
+///
+/// It can run twice in one document, and the second run takes the place of the first.
 const SCRIPT: &str = r"(() => {
+  globalThis.hearing?.abort();
+  globalThis.hearing = new AbortController();
+  const { signal } = globalThis.hearing;
   const sides = [[8, 'back'], [16, 'forward']];
   let held = 0;
   let last = -200;
@@ -37,9 +43,9 @@ const SCRIPT: &str = r"(() => {
     held = buttons & 24;
   };
   const heard = (event) => { if (event.isTrusted) now(event.buttons); };
-  for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) addEventListener(name, heard, true);
-  for (const name of ['pointerdown', 'mousedown', 'keydown']) addEventListener(name, input, true);
-  document.addEventListener('mouseleave', (event) => { if (event.isTrusted) now(0); });
+  for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) addEventListener(name, heard, { capture: true, signal });
+  for (const name of ['pointerdown', 'mousedown', 'keydown']) addEventListener(name, input, { capture: true, signal });
+  document.addEventListener('mouseleave', (event) => { if (event.isTrusted) now(0); }, { signal });
 })()";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,7 +98,11 @@ struct Held(Vec<Side>);
 impl Held {
     /// What an event of the pane says that somebody did.
     fn hear(&mut self, method: &str, params: &Value) -> Vec<PageInput> {
-        if method == "Page.frameNavigated" {
+        if method == "Page.frameAttached" {
+            return Vec::new();
+        }
+        // A page that is opened to be written anew has lost what it knew of the buttons too.
+        if matches!(method, "Page.frameNavigated" | "Page.documentOpened") {
             if params.pointer("/frame/parentId").is_some() {
                 return Vec::new();
             }
@@ -122,13 +132,36 @@ fn give_function(pane: &dyn Pane) {
     drop(pane.send(None, "Runtime.addBinding", binding));
 }
 
+/// Runs the script in a document that was opened to be written anew.
+fn hear_again(pane: &Arc<dyn Pane>, params: &Value) -> impl Future<Output = ()> + Send + use<> {
+    // The browser gives the world it has by this name in the frame.
+    let world = json!({ "frameId": params["frame"]["id"], "worldName": WORLD });
+    let world = pane.send(None, "Page.createIsolatedWorld", world);
+    // Whoever waits for the page must not keep it open.
+    let pane = Arc::downgrade(pane);
+    async move {
+        // A frame that is gone has none, and nobody presses in it.
+        let Ok(world) = world.await else { return };
+        let script = json!({ "expression": SCRIPT, "contextId": world["executionContextId"] });
+        if let Some(pane) = pane.upgrade() {
+            // Refused, the buttons stay without effect in this document, and nothing else.
+            drop(pane.send(None, "Runtime.evaluate", script));
+        }
+    }
+}
+
 /// Tells `run` each of them, until the pane is gone or `run` answers false. Call it before the pane loads its first page: the
 /// script is in every page that comes after this.
 pub fn hear_page_input(
     pane: &Arc<dyn Pane>,
     mut run: impl FnMut(PageInput) -> bool + Send + 'static,
 ) -> impl Future<Output = ()> + Send + 'static {
-    let events = pane.events(&["Runtime.bindingCalled", "Page.frameNavigated"]);
+    let events = pane.events(&[
+        "Runtime.bindingCalled",
+        "Page.frameNavigated",
+        "Page.frameAttached",
+        "Page.documentOpened",
+    ]);
     let script = json!({ "source": SCRIPT, "worldName": WORLD });
     // A browser that refuses one of them leaves the buttons without effect, and nothing else. A script is only run while
     // `Page` is on.
@@ -144,10 +177,16 @@ pub fn hear_page_input(
         let mut held = Held::default();
         while let Some(event) = events.recv().await {
             // A frame has its own document too.
-            if &*event.method == "Page.frameNavigated"
+            if matches!(&*event.method, "Page.frameNavigated" | "Page.frameAttached")
                 && let Some(pane) = pane.upgrade()
             {
                 give_function(&*pane);
+            }
+            if &*event.method == "Page.documentOpened" {
+                let again = pane.upgrade().map(|pane| hear_again(&pane, &event.params));
+                if let Some(again) = again {
+                    again.await;
+                }
             }
             for input in held.hear(&event.method, &event.params) {
                 if !run(input) {
@@ -200,6 +239,16 @@ mod tests {
             [press(Side::Forward, false)]
         );
         assert_eq!(held.hear("Page.frameNavigated", &page), []);
+        assert_eq!(
+            held.hear("Page.frameAttached", &json!({ "frameId": "3" })),
+            []
+        );
+        tell(&mut held, "down back");
+        assert_eq!(held.hear("Page.documentOpened", &frame), []);
+        assert_eq!(
+            held.hear("Page.documentOpened", &page),
+            [press(Side::Back, false)]
+        );
     }
 
     #[test]

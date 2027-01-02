@@ -830,6 +830,24 @@ fn a_page_the_user_closes_is_no_agents_any_more() {
     }
 }
 
+/// A Close that closed nothing took nothing back, so the agent keeps the page it has.
+#[test]
+fn a_close_that_found_no_hidden_page_leaves_the_agent_its_own() {
+    let lane = json!([{ "sessionId": "lane_1", "kind": "lane" }]);
+    let shown = json!([{ "sessionId": "pane_1", "kind": "pane" }]);
+    for (pages, is_destroyed) in [(json!([]), true), (shown, true), (lane, false)] {
+        let bench = Bench::new();
+        let world = json!({
+            "open": { "id": "p", "path": "/p" },
+            "answers": { "destroy-lane": is_destroyed, "pages-of": pages },
+        });
+        let app = app(&bench, serde_json::from_value(world).unwrap());
+        assert!(!app.messages.close_offscreen("task-1", None).unwrap());
+        let forgotten: Option<String> = app.fake.quiet("forgotten", "");
+        assert_eq!(forgotten, None, "{pages}");
+    }
+}
+
 /// The original has one thread. Here the browser asks from its own, and the app answers on the main one.
 #[test]
 fn another_thread_gets_its_answer_from_the_main_one() {

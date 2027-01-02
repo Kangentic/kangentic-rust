@@ -2,7 +2,7 @@
 //! caller's page, waits for its turn, connects to the page, and puts a failure into words the agent can use.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -234,6 +234,22 @@ fn page_not_ready(lock_wait: Duration) -> DriveRefusal {
     )
 }
 
+/// How far a call is. It is one value, because its work and its caller's time limit run on two threads, and the answer
+/// has to fit what the work does from then on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    /// It waits for its turn, or for the pane to know of it.
+    Waiting,
+    /// It has its turn, and the page is not ready for it yet.
+    Preparing,
+    /// Its own work runs.
+    Running,
+    /// Its answer holds the note that the page was let go.
+    Told,
+    /// The caller has its answer, and the work may still run.
+    Answered,
+}
+
 /// One call, from its place in the queue to its end. Its work can outlive its caller, so both hold this.
 struct Call {
     log: DriveLog,
@@ -247,12 +263,7 @@ struct Call {
     lock_wait: Duration,
     /// When its time is over.
     deadline: Instant,
-    /// The caller has its answer, and the work may still run.
-    is_answered: AtomicBool,
-    /// It has its turn, and the page is not ready for it yet.
-    is_preparing: AtomicBool,
-    /// Somebody wrote down that the page did not get ready.
-    is_not_ready_told: AtomicBool,
+    stage: Mutex<Stage>,
 }
 
 impl Call {
@@ -266,11 +277,14 @@ impl Call {
         Err(closed_surface(&self.registry, &self.selector, &self.entry))
     }
 
-    fn not_ready(&self) -> DriveRefusal {
-        if !self.is_not_ready_told.swap(true, Ordering::SeqCst) {
-            self.log.write("page-not-answering");
+    /// Goes on to this stage. `false` when the caller has its answer already.
+    fn enter(&self, next: Stage) -> bool {
+        let mut stage = lock(&self.stage);
+        let is_open = *stage != Stage::Answered;
+        if is_open {
+            *stage = next;
         }
-        page_not_ready(self.lock_wait)
+        is_open
     }
 
     /// Connects to the page and guards it. Only in the call's own turn: the call before it lets go of a user's
@@ -290,7 +304,11 @@ impl Call {
         let is_ready = timeout_at(self.deadline, intercepts).await.is_ok();
         self.still_there()?;
         if !is_ready {
-            return Err(self.not_ready());
+            // A call that was answered has its line in the log.
+            if self.enter(Stage::Answered) {
+                self.log.write("page-not-answering");
+            }
+            return Err(page_not_ready(self.lock_wait));
         }
         let takes_pane = capability_takes_pane(self.capability);
         // A call that only watches connects to a user's page each time, and the page would hear of a focus and a
@@ -307,7 +325,7 @@ impl Call {
                 .await;
         }
         self.still_there()?;
-        if self.is_answered.load(Ordering::SeqCst) {
+        if !self.enter(Stage::Running) {
             // Its caller was told that nothing reached the page.
             return Err(page_not_ready(self.lock_wait));
         }
@@ -317,8 +335,11 @@ impl Call {
     fn succeeded<Output>(&self, data: Output) -> Driven<Output> {
         self.log.write("ok");
         // A caller that waits no longer would never hear of it, so it stays for the next one.
-        let is_told = !self.is_answered.load(Ordering::SeqCst)
-            && self.passkeys.take_let_go_notice(&self.guest);
+        let mut stage = lock(&self.stage);
+        let is_told = *stage != Stage::Answered && self.passkeys.take_let_go_notice(&self.guest);
+        if is_told {
+            *stage = Stage::Told;
+        }
         Driven {
             data,
             note: is_told.then_some(USERS_PAGE_NOTE),
@@ -341,18 +362,27 @@ impl Call {
 
     /// The call's time is over.
     fn ran_out(&self, busy: GuestBusyError) -> DriveRefusal {
-        self.is_answered.store(true, Ordering::SeqCst);
+        let reached = std::mem::replace(&mut *lock(&self.stage), Stage::Answered);
+        if reached == Stage::Told {
+            // The work ended in the same moment, and nobody gets its answer.
+            self.guest.was_let_go.store(true, Ordering::SeqCst);
+        }
         if !busy.body_started {
             self.log.start();
         }
         if let Err(closed) = self.still_there() {
             return closed;
         }
-        if self.is_preparing.load(Ordering::SeqCst) {
-            return self.not_ready();
+        match reached {
+            Stage::Preparing => self.log.write("page-not-answering"),
+            // The work found the page not ready in the same moment, and wrote that down.
+            Stage::Answered => {}
+            Stage::Waiting | Stage::Running | Stage::Told => {
+                self.log.write("pane-busy");
+                return DriveRefusal::new("pane-busy", busy.to_string());
+            }
         }
-        self.log.write("pane-busy");
-        DriveRefusal::new("pane-busy", busy.to_string())
+        page_not_ready(self.lock_wait)
     }
 }
 
@@ -520,36 +550,35 @@ impl PaneDriver {
         let entry = self.registry.resolve_target(&request.selector)?;
         let guest = self.registry.resolve_live_guest(&entry)?;
         self.registry.touch(&entry.session_id);
-        let log = |queue_depth_at_entry| {
-            let now = self.guests.now();
-            DriveLog {
-                guests: Arc::clone(&self.guests),
-                capability,
-                caller_session_id: request.selector.caller_session_id.clone(),
-                handle: entry.session_id.clone(),
-                guest: guest.id,
-                queue_depth_at_entry,
-                requested_at: now,
-                started_at: AtomicI64::new(now),
-            }
+        let asked_at = self.guests.now();
+        let log = |queue_depth_at_entry, asked_at| DriveLog {
+            guests: Arc::clone(&self.guests),
+            capability,
+            caller_session_id: request.selector.caller_session_id.clone(),
+            handle: entry.session_id.clone(),
+            guest: guest.id,
+            queue_depth_at_entry,
+            requested_at: asked_at,
+            started_at: AtomicI64::new(asked_at),
         };
 
         if self.is_guest_crashed(&guest) {
             let is_back =
                 capability == DriveTier::Navigate && self.revive_crashed_guest(&guest).await;
             if guest.is_destroyed() {
-                log(0).write("surface-gone");
+                log(0, asked_at).write("surface-gone");
                 return Err(closed_surface(&self.registry, &request.selector, &entry));
             }
             if !is_back {
-                log(0).write("page-crashed");
+                log(0, asked_at).write("page-crashed");
                 return Err(self.page_crashed(&entry.session_id, guest.id));
             }
         }
 
         let lock_wait = request.lock_wait.unwrap_or(GUEST_DRIVE_WAIT_TIMEOUT);
         let call = Arc::new(Call {
-            log: log(self.queues.depth(guest.id) + 1),
+            // The time that a stopped page took to start again is no wait.
+            log: log(self.queues.depth(guest.id) + 1, self.guests.now()),
             registry: Arc::clone(&self.registry),
             passkeys: Arc::clone(&self.passkeys),
             failures: Arc::clone(&self.failures),
@@ -559,9 +588,7 @@ impl PaneDriver {
             capability,
             lock_wait,
             deadline: Instant::now() + lock_wait,
-            is_answered: AtomicBool::new(false),
-            is_preparing: AtomicBool::new(false),
-            is_not_ready_told: AtomicBool::new(false),
+            stage: Mutex::new(Stage::Waiting),
         });
         let work = {
             let (call, input) = (Arc::clone(&call), Arc::clone(&self.input));
@@ -583,10 +610,8 @@ impl PaneDriver {
                     call.still_there()?;
                 }
                 // After the burst began, so that a press of the user in between is one during a drive.
-                call.is_preparing.store(true, Ordering::SeqCst);
-                let prepared = call.prepare().await;
-                call.is_preparing.store(false, Ordering::SeqCst);
-                prepared?;
+                call.enter(Stage::Preparing);
+                call.prepare().await?;
                 // As it is now: the pane can have said another size while the call waited.
                 let (page, handed) = (Arc::clone(guest), call.registry.latest(&call.entry));
                 let outcome =

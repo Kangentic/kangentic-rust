@@ -100,7 +100,7 @@ export default {
       ['forget', 'other'], ['forget', 'gone'], ['hasGuide', 'other'],
     ],
   ]),
-  'design-guide-key': { call: designGuideKey, inputs: [[''], ['a'], [' a\n'], ['é🚀 ' + 'x'.repeat(200)]] },
+  'design-guide-key': { call: designGuideKey, inputs: [[''], ['a'], [' a\n'], ['\ufeffone\u0085'], ['é🚀 ' + 'x'.repeat(200)]] },
   'guide-delivery-kept-ms': { call: () => GUIDE_DELIVERY_KEPT_MS, inputs: [[]] },
 
   'remote-command-terminals': projectCalls((db) => new RemoteCommandTerminalRepository(db), [

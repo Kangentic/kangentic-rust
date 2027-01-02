@@ -159,11 +159,69 @@ async fn hears_the_person(rig: &Rig) -> Outcome {
         .await?;
     pause(500).await;
     let in_a_frame = press(40, 30).await?;
-    let heard = [alone, with_an_agent, after_it, reloaded, back, in_a_frame];
+    // As an editor makes its field: a frame without an address, which the page fills itself.
+    tab.eval(
+        "document.body.innerHTML = '<iframe style=\"width:200px;height:100px;border:0\"></iframe>';
+         document.querySelector('iframe').contentDocument.body.textContent = 'text';",
+    )
+    .await?;
+    pause(500).await;
+    let in_a_filled_frame = press(40, 30).await?;
+    // Or writes, which takes every listener off the document.
+    tab.eval(
+        "{
+           const written = document.querySelector('iframe').contentDocument;
+           written.open();
+           written.write('<body style=\"margin:0;height:100px\">text</body>');
+           written.close();
+         }",
+    )
+    .await?;
+    pause(500).await;
+    let in_a_written_frame = press(40, 30).await?;
+    let heard_in = [
+        alone,
+        with_an_agent,
+        after_it,
+        reloaded,
+        back,
+        in_a_frame,
+        in_a_filled_frame,
+        in_a_written_frame,
+    ];
     rig.check(
         "a press is heard once in every document, before an agent, with one and after it",
-        heard == [1; 6],
-        format!("{heard:?}"),
+        heard_in == [1; 8],
+        format!("{heard_in:?}"),
+    );
+    *lock(&heard) = 0;
+    tab.eval(
+        "for (const name of ['pointerdown', 'mousedown', 'keydown']) dispatchEvent(new Event(name));
+         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));",
+    )
+    .await?;
+    pause(200).await;
+    let made_up = *lock(&heard);
+    rig.check(
+        "a press that the page made up is not heard",
+        made_up == 0,
+        made_up,
+    );
+    let key = json!({ "type": "rawKeyDown", "key": "Shift", "code": "ShiftLeft", "windowsVirtualKeyCode": 16 });
+    tab.send(None, "Input.dispatchKeyEvent", key.clone())
+        .await?;
+    let mut held = key;
+    held["autoRepeat"] = json!(true);
+    for _ in 0..5 {
+        tab.send(None, "Input.dispatchKeyEvent", held.clone())
+            .await?;
+    }
+    pause(200).await;
+    let while_held = *lock(&heard);
+    rig.check(
+        "a key that stays down is not heard with each repeat",
+        while_held == 1,
+        while_held,
     );
     tab.go(&rig.pages.here("/holder")).await?;
     pause(500).await;

@@ -47,6 +47,7 @@ use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{ArtifactsTypedText, ArtifactsVersion, EditedNote};
+use kangentic_ui_utils_board::page::Page as _;
 use kangentic_ui_utils_board::terminal::terminal_arrival_focus::focus_is_in_typing_surface;
 use wasm_bindgen::JsCast;
 use web_sys::{File, HtmlElement, HtmlTextAreaElement, KeyboardEvent, KeyboardEventInit};
@@ -929,9 +930,7 @@ fn ids_taken(outgoing: &ArtifactNotesDraft, result: &ArtifactSendResult) -> Vec<
 
 /// Whether a menu or a card is open that Escape closes, and that is no dialog over the page.
 fn has_dismissable_layer() -> bool {
-    let layer = page::document()
-        .and_then(|document| document.query_selector("[data-dismissable-layer]").ok());
-    layer.flatten().is_some()
+    BrowserPage.query("[data-dismissable-layer]").is_some()
 }
 
 /// Presses Escape in this page for somebody who pressed it on the canvas.

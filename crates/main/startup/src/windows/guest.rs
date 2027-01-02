@@ -378,8 +378,9 @@ impl GuestRules {
         }
     }
 
-    /// The events of a pane's page. It tells each new zoom, whoever set it. It tells of no mouse button itself, so
-    /// the page is the user's again when it gets the keyboard.
+    /// The events of a pane's page. It tells each new zoom, whoever set it. A press is heard by a script in the page
+    /// (`side_buttons.rs`), but not in a frame of another site. So the page is the user's again when it gets the
+    /// keyboard too.
     pub fn pane_event(&self, event: &PaneEvent) {
         match event {
             PaneEvent::Focused => self.guest.release_agent_control(),

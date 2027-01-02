@@ -4,6 +4,7 @@
     {"input":[""],"output":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
     {"input":["a"],"output":"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"},
     {"input":[" a\n"],"output":"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"},
+    {"input":["﻿one"],"output":"a38c2e4edee7ca31c6a37cb8c38baca0f3d8056b8060c09e4e3378d0655edbd2"},
     {"input":["é🚀 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],"output":"5769031ee502cbf99df6f8d46391c48c6eb8cb9fa097f8d1fbf90b331839bef1"}
   ]
 }

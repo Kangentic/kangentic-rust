@@ -154,13 +154,13 @@ fn words_of(text: &str) -> Vec<String> {
     found.map(|word| lowered[word.range()].to_owned()).collect()
 }
 
-/// How much of two word lists is shared, from 0 to 1.
 /// How much of two texts' wording is shared, 0 to 1. Case, order and punctuation do not count.
 #[must_use]
 pub fn shared_wording(left: &str, right: &str) -> f64 {
     similarity(&words_of(left), &words_of(right))
 }
 
+/// How much of two word lists is shared, from 0 to 1.
 fn similarity(left: &[String], right: &[String]) -> f64 {
     if left.is_empty() || right.is_empty() {
         return 0.0;
