@@ -193,12 +193,6 @@ fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
         .unwrap();
     let mut app = start_app(&data, DatabaseKind::Project, "write");
     assert_eq!(app.line().trim(), "ready");
-    app.process
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(b"go\n")
-        .unwrap();
 
     let from_app = |connection: &Connection| -> i64 {
         connection
@@ -209,13 +203,8 @@ fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
             )
             .unwrap()
     };
-    let started = Instant::now();
     let mut written = 0_i64;
-    while written < 300 || from_app(&connection) < 50 {
-        assert!(
-            started.elapsed() < Duration::from_secs(30),
-            "the app wrote nothing"
-        );
+    let mut write = || {
         write_transaction(&connection, |connection| -> rusqlite::Result<()> {
             let value: String = connection.query_row(
                 "SELECT value FROM project_meta WHERE key = 'display_id_high_water'",
@@ -235,6 +224,22 @@ fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
         })
         .unwrap();
         written += 1;
+        written
+    };
+    // One side can write all its rows while the other waits for the lock. So this has a row before the first of the app,
+    // and 50 after it, which the app goes on for.
+    write();
+    let mut go = app.process.stdin.take().unwrap();
+    go.write_all(b"go\n").unwrap();
+    let started = Instant::now();
+    while write() < 300 || from_app(&connection) < 50 {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the app wrote nothing"
+        );
+    }
+    for _ in 0..50 {
+        write();
     }
     let line = app.line();
     assert!(app.process.wait().unwrap().success());
