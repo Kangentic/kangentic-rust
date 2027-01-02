@@ -103,8 +103,9 @@ async function measure(program, home, seeded, address, logFile) {
     if (running.tookForeground()) throw new Error('a pane took the keyboard');
     return values;
   } finally {
-    if (program.kind === 'port') stopCore(program, home);
     await running.stop({ closes: program.kind !== 'port' });
+    // After its window, which would start another one.
+    if (program.kind === 'port') stopCore(program, home);
   }
 }
 

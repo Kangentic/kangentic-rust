@@ -176,11 +176,9 @@ async function climb(program, home, seeded, steps, { logFile, say }) {
     }
   } finally {
     fs.writeFileSync(modeFile, 'quiet');
-    try {
-      if (program.kind === 'port') stopCore(program, home);
-    } finally {
-      await running.stop({ closes: program.kind !== 'port' });
-    }
+    await running.stop({ closes: program.kind !== 'port' });
+    // After its window, which would start another one.
+    if (program.kind === 'port') stopCore(program, home);
   }
   return rows;
 }

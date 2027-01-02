@@ -162,9 +162,10 @@ export async function inPlayedWindow(opened, work) {
     throw error;
   } finally {
     try {
+      await running.stop({ closes: false });
+      // After its window, which would start another one. That one would hold the home of the next round.
       stopCore(program, home);
     } finally {
-      await running.stop({ closes: false });
       await host?.stop();
     }
   }
