@@ -8,15 +8,15 @@ use indexmap::IndexMap;
 use kangentic_shared_types::{
     AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult,
     AgentAccountSwitchResult, AgentAccountsList, AgentDetectionInfo, AnnouncementArchiveEntry,
-    AppConfig, ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult, LeftoverStopOutcome,
-    MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobileStartPairingResult,
-    OrUnknown, PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult,
-    ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
-    ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult, ReleaseHistoryResult,
-    SshClearHostDataResult, SshClientStatus, SshConfigHost, SshDetectClientOptions,
-    SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram, SshHostStatus,
-    SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode, UpdateInstallAnswer, UpdateStatus,
-    UpdaterCheckForUpdateReason,
+    AppConfig, BoardsByProject, ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult,
+    LeftoverStopOutcome, MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice,
+    MobileStartPairingResult, OrUnknown, PausedTasksByProject, Project, ProjectCreateInput,
+    ProjectDeleteResult, ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput,
+    ProjectOpenByPathOverrides, ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult,
+    ReleaseHistoryResult, SshClearHostDataResult, SshClientStatus, SshConfigHost,
+    SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram,
+    SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode, UpdateInstallAnswer,
+    UpdateStatus, UpdaterCheckForUpdateReason,
 };
 use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::announcements::AnnouncementsWindow;
@@ -33,7 +33,7 @@ use kangentic_ui_stores::updater::UpdaterWindow;
 use kangentic_ui_stores_board::window::{Answer, Toast, ToastVariant};
 use kangentic_window_api::messages::{
     accounts, agents, analytics, announcements, app, config, git, leftover_processes,
-    local_artifacts, mobile, pop_out, project_groups, projects, ssh, updater,
+    local_artifacts, mobile, pop_out, project_boards, project_groups, projects, ssh, updater,
 };
 
 impl AccountsWindow for AppWindow {
@@ -366,6 +366,10 @@ impl ProjectWindow for AppWindow {
 
     fn paused_tasks(&self) -> Answer<PausedTasksByProject> {
         self.ask(projects::PausedTasks {})
+    }
+
+    fn list_boards(&self) -> Answer<BoardsByProject> {
+        self.ask(project_boards::List {})
     }
 
     fn list_groups(&self) -> Answer<Vec<ProjectGroup>> {

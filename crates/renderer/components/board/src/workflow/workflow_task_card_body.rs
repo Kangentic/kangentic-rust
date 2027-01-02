@@ -7,8 +7,8 @@ use kangentic_shared_domain::workflows::{board_ends, route_steps, task_place};
 use kangentic_shared_types::{OrUnknown, SwimlaneRole, Task, WorkflowState};
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, use_shown};
+use kangentic_ui_stores_board::{Shared, lanes_on_same_board};
 use kangentic_ui_utils_board::board::board_workflow::{
     BoardWorkflow, board_waiting, board_workflow_source, to_board_workflow,
 };
@@ -51,7 +51,9 @@ fn BoardWorkflowStrip(
     let others = &use_board_page().others;
     let strip = use_element_ref();
     use_card_links_preview(&strip, &task.id, workflow.as_ref(), interactive);
-    let swimlanes = use_shown(&BOARD, (), |state, ()| state.swimlanes.clone());
+    let swimlanes = use_shown(&BOARD, task.swimlane_id.clone(), |state, lane_id| {
+        lanes_on_same_board(&state.swimlanes, lane_id)
+    });
     let Some(workflow) = workflow else {
         return VNode::empty();
     };

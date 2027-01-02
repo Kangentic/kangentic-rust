@@ -182,7 +182,7 @@ pub fn BacklogView() -> Element {
         )
     });
     let shown_items = use_memo_with((items.clone(), filters), |_| filtered_items(&backlog.get()));
-    let swimlanes = use_store(stores.board.store(), |state| state.swimlanes.clone());
+    let swimlanes = use_store(stores.board.store(), |state| state.open_lanes());
     let configs = stores.configs.store();
     let label_colors = use_store(configs, |state| state.config.backlog.label_colors.clone());
     let priority_level_count = use_store(configs, |state| state.config.backlog.priorities.len());

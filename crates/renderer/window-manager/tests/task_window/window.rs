@@ -416,6 +416,9 @@ impl WindowsHost for Host {
     fn load_archived_tasks(&self) -> LocalBoxFuture<'static, ()> {
         unreachable!()
     }
+    fn show_board_of_task(&self, _: &str) {
+        unreachable!()
+    }
     fn set_detail_task_id(&self, _: Option<&str>) {
         unreachable!()
     }

@@ -193,6 +193,7 @@ impl PageAround {
             })
             .collect();
         let project_id = self.stores.project_id();
+        let other_boards = self.stores.board.get().other_board_task_ids();
         uses(&TerminalView {
             layers: TerminalWindowLayers {
                 board: board.layer(),
@@ -207,6 +208,7 @@ impl PageAround {
             command_bar_visible: state.command_bar_visible,
             transient_sessions: &transient_sessions,
             current_project_id: project_id.as_deref(),
+            other_board_task_ids: Some(&other_boards),
             find_session_for_task,
         })
     }
@@ -433,6 +435,10 @@ impl CycleHost for PageAround {
 
     fn show_board(&self) {
         self.stores.board.set_active_view(BoardView::Board);
+    }
+
+    fn show_board_of_task(&self, task_id: &str) {
+        self.stores.board.show_board_of_task(task_id);
     }
 
     fn select_active_session(&self, session_id: &str) {

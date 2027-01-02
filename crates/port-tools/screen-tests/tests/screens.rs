@@ -249,6 +249,7 @@ mod popover_viewport_flip;
 mod pr_link_badge;
 mod pr_link_resolve_toast;
 mod pr_url;
+mod project_boards_rust_only;
 mod project_groups;
 mod project_move;
 mod project_open_not_found;
@@ -896,6 +897,7 @@ pub const FILES: &[(&str, &File)] = &[
     ("pr_link_badge", &pr_link_badge::FILE),
     ("pr_link_resolve_toast", &pr_link_resolve_toast::FILE),
     ("pr_url", &pr_url::FILE),
+    ("project_boards_rust_only", &project_boards_rust_only::FILE),
     ("project_groups", &project_groups::FILE),
     ("project_move", &project_move::FILE),
     ("project_open_not_found", &project_open_not_found::FILE),

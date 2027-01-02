@@ -2,11 +2,13 @@
 //
 //   node crates/shared/window-api/fixtures/record-preload.mts           writes the recordings
 //   node crates/shared/window-api/fixtures/record-preload.mts --check   fails when one is out of date
+//   ... --newer --original <folder>   the messages that 0.74.0 does not have, from a clone of the desktop repo, into newer/
 //
 // scripts/port-record.mjs refuses anything that uses `electron`, and this file is nothing else. So it
 // runs here, whole and unchanged, with an `ipcRenderer` that writes down each call and sends nothing.
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import esbuild from 'esbuild';
 import ts from 'typescript';
 
@@ -15,12 +17,19 @@ type Case = { input: unknown[]; output: unknown };
 interface Sent { kind: string; channel: string; given: unknown[] }
 
 const fixtures = import.meta.dirname;
-const root = path.resolve(fixtures, '../../../..');
+const { values: { check, newer, original } } = parseArgs({
+  options: { check: { type: 'boolean', default: false }, newer: { type: 'boolean', default: false }, original: { type: 'string' } },
+});
+if (newer !== Boolean(original)) throw new Error('--newer needs --original <a clone of the desktop repo>, and nothing else takes one');
+const ownRoot = path.resolve(fixtures, '../../../..');
+const root = original ? path.resolve(original) : ownRoot;
 const NOW = '2026-01-02T03:04:05.678Z';
 
 const bundle = await esbuild.build({
   entryPoints: [path.join(root, 'src/preload/preload.ts')],
   absWorkingDir: root,
+  // A clone has no libraries of its own.
+  nodePaths: [path.join(ownRoot, 'node_modules')],
   bundle: true,
   write: false,
   platform: 'node',
@@ -345,8 +354,17 @@ ts.forEachChild(types, (node) => {
   if (ts.isInterfaceDeclaration(node) && node.name.text === 'ElectronAPI') declare(node.members, '');
 });
 
-const check = process.argv.includes('--check');
-for (const [name, cases] of Object.entries({
+/** The cases of a method that the recording of 0.74.0 does not have. */
+function onlyNewer(name: string, cases: Case[]): Case[] {
+  const recorded = JSON.parse(fs.readFileSync(path.join(fixtures, `${name}.json`), 'utf8')) as { cases: Case[] };
+  const known = new Set(recorded.cases.map((one) => one.input[0]));
+  return cases.filter((one) => !known.has(one.input[0]));
+}
+const recordings: Record<string, Case[]> = newer ? {
+  'preload-calls': onlyNewer('preload-calls', calls),
+  'preload-pushes': onlyNewer('preload-pushes', pushes),
+  'preload-signatures': onlyNewer('preload-signatures', signatures),
+} : {
   'preload-calls': calls,
   'preload-pushes': pushes,
   'preload-without-message': withoutMessage,
@@ -358,11 +376,14 @@ for (const [name, cases] of Object.entries({
   'preload-data-listener': dataListener,
   'preload-start-order': [{ input: [], output: start().steps }],
   'preload-signatures': signatures,
-})) {
+};
+const folder = newer ? path.join(fixtures, 'newer') : fixtures;
+fs.mkdirSync(folder, { recursive: true });
+for (const [name, cases] of Object.entries(recordings)) {
   const lines = cases.map((one) => `    ${JSON.stringify(plain(one))}`).join(',\n');
   const from = name === 'preload-signatures' ? [typesFile] : sources;
   const recording = `{\n  "sources": ${JSON.stringify(from)},\n  "cases": [\n${lines}\n  ]\n}\n`;
-  const written = path.join(fixtures, `${name}.json`);
+  const written = path.join(folder, `${name}.json`);
   if (!check) fs.writeFileSync(written, recording);
   else if (fs.readFileSync(written, 'utf8').replaceAll('\r\n', '\n') !== recording) throw new Error(`${name} is out of date`);
   console.log(`${name}: ${cases.length} cases`);

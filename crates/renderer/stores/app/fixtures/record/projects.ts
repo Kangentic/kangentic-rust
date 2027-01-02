@@ -9,7 +9,7 @@ export const projectStores: Record<string, Part> = {
   projects: {
     store: useProjectStore,
     rows: { projects: 'id', groups: 'id' },
-    ordered: ['pausedTasksByProject'],
+    ordered: ['pausedTasksByProject', 'boardsByProject'],
     reset: () => registerSessionLifecycleHooks({
       killTransientSessionForProject: async (projectId) => { main.note('end terminals', projectId); },
     }),

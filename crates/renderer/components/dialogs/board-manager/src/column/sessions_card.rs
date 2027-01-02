@@ -140,7 +140,7 @@ mod tests {
     use crate::column::column_drafts::make_new_draft;
 
     fn column(target: &str, strategy: &str) -> Swimlane {
-        let mut row = json!(make_new_draft(String::new()));
+        let mut row = json!(make_new_draft(String::new(), String::new()));
         row["session_target"] = json!(target);
         row["session_spawn_strategy"] = json!(strategy);
         serde_json::from_value(row).unwrap()

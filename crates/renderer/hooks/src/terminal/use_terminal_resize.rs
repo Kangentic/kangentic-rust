@@ -14,6 +14,7 @@ use kangentic_ui_kit::drag::Point;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores::{Store, Subscription};
+use kangentic_ui_stores_board::board::BoardState;
 use kangentic_ui_utils_board::terminal::focused_sessions::{
     PanelSessionInput, derive_panel_session_id,
 };
@@ -42,6 +43,7 @@ pub(crate) fn plain_sessions(state: &SessionState) -> Vec<Session> {
 /// The session whose terminal the bottom panel shows, when it has a terminal in the page at all.
 pub(crate) fn panel_session_id(
     state: &SessionState,
+    other_board_task_ids: &IndexSet<String>,
     project_id: Option<&str>,
     panel_shows_terminal: bool,
 ) -> Option<String> {
@@ -55,6 +57,7 @@ pub(crate) fn panel_session_id(
         dialog_session_ids: &state.dialog_session_ids,
         remote_detail_task_ids: &state.remote_detail_task_ids,
         mobile_terminal_streamed_session_ids: &state.mobile_terminal_streamed_session_ids,
+        other_board_task_ids: Some(other_board_task_ids),
     });
     let owned: IndexSet<String> = panel.owned.into_iter().map(str::to_owned).collect();
     derive_panel_session_id(&PanelSessionInput {
@@ -63,6 +66,7 @@ pub(crate) fn panel_session_id(
         current_project_id: project_id,
         session_activity: &state.session_activity,
         owned_session_ids: Some(&owned),
+        other_board_task_ids: Some(other_board_task_ids),
         panel_shows_terminal,
     })
     .map(str::to_owned)
@@ -70,8 +74,12 @@ pub(crate) fn panel_session_id(
 
 /// The session whose terminal the bottom panel shows once it is open.
 #[must_use]
-pub fn panel_arrival_session_id(state: &SessionState, project_id: Option<&str>) -> Option<String> {
-    panel_session_id(state, project_id, true)
+pub fn panel_arrival_session_id(
+    state: &SessionState,
+    board: &BoardState,
+    project_id: Option<&str>,
+) -> Option<String> {
+    panel_session_id(state, &board.other_board_task_ids(), project_id, true)
 }
 
 const MIN_HEIGHT: f64 = 100.0;
@@ -125,6 +133,7 @@ pub trait TerminalPanelWindow: HooksWindow {
 #[derive(Clone)]
 pub struct TerminalPanelPage {
     pub window: Rc<dyn TerminalPanelWindow>,
+    pub board: Store<BoardState>,
     pub sessions: Store<SessionState>,
     pub config: Store<ConfigState>,
     pub timers: Rc<dyn Timers>,
@@ -371,7 +380,8 @@ impl<Element: SizedElement> TerminalResize<Element> {
         let page = &self.0.page;
         if self.0.is_content_collapsed.get() && !self.0.is_force_collapsed.get() {
             let project_id = page.window.current_project_id();
-            let session_id = panel_arrival_session_id(&page.sessions.get(), project_id.as_deref());
+            let (sessions, board) = (page.sessions.get(), page.board.get());
+            let session_id = panel_arrival_session_id(&sessions, &board, project_id.as_deref());
             page.window.claim_arrival_focus(session_id.as_deref());
         }
         let is_collapsed = !self.0.state.get().collapsed;

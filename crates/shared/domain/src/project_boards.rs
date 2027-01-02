@@ -15,7 +15,13 @@ pub const FIRST_BOARD_NAME: &str = "Default";
 /// A board's name, or the one it takes when the project gets a second board.
 #[must_use]
 pub fn board_name_of(board: &ProjectBoard) -> &str {
-    board.name.as_deref().unwrap_or(FIRST_BOARD_NAME)
+    board_name_or_first(board.name.as_deref())
+}
+
+/// [`board_name_of`] for where only the name of a board is known.
+#[must_use]
+pub fn board_name_or_first(name: Option<&str>) -> &str {
+    name.unwrap_or(FIRST_BOARD_NAME)
 }
 
 /// Whether two names mean the same board. Capitals and the spaces around a name do not tell boards apart.

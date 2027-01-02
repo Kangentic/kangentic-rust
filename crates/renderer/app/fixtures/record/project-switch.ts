@@ -9,15 +9,15 @@ import { WORKSPACE_SCHEMA_VERSION } from '../../../../../src/shared/types';
 import { playStores, type Data } from './app-stores';
 import { project, session, swimlane, task } from './rows';
 
-const playSwitch = (steps: Step[]): Promise<unknown[]> => playStores(steps, (scene: Scene) => ({
+export const playSwitch = (steps: Step[]): Promise<unknown[]> => playStores(steps, (scene: Scene) => ({
   mount: () => { mount(() => useProjectSwitchEffect(useProjectStore((state) => state.currentProject)), {}); },
   cancelSync,
   retained: () => { scene.note('retained', ['a1', 'a2', 'a3'].filter((id) => getRetainedTask(id) !== null)); },
 }));
 
-const open = (id: string | null, more: Data = {}): Step => ['lay', 'project', { currentProject: id === null ? null : project(id, more) }];
+export const open = (id: string | null, more: Data = {}): Step => ['lay', 'project', { currentProject: id === null ? null : project(id, more) }];
 const lay = (state: Data): Step => ['lay', 'session', state];
-const answer = (name: string, value: unknown): Step => ['answer', name, value];
+export const answer = (name: string, value: unknown): Step => ['answer', name, value];
 
 interface Loaded {
   tasks?: Data[];
@@ -37,7 +37,7 @@ const saved = (config: Data): Step[] => [answer('config.get', config), answer('c
 const board = ({ tasks = [], backlog = [] }: Loaded = {}): Step[] => [
   answer('tasks.list', tasks), answer('swimlanes.list', lanes), answer('tasks.listArchivedPreview', { tasks: [], totalCount: 0, olderLabelCounts: [] }), answer('backlog.list', backlog),
 ];
-const sync = (sessions: Data[] = []): Step[] => [
+export const sync = (sessions: Data[] = []): Step[] => [
   ...['sessions.getUsage', 'sessions.getActivity', 'sessions.getActivityReasons', 'sessions.getEventsCache', 'sessions.getFirstOutput', 'tasks.getSpawnProgress', 'sessions.getMessageTrails'].map((name) => answer(name, {})),
   answer('sessions.list', sessions),
 ];

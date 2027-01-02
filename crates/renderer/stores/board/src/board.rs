@@ -13,6 +13,7 @@ mod filter;
 mod hydration;
 mod lane_pins;
 mod move_confirm;
+mod open_board;
 mod state;
 mod structural_sharing;
 mod task_completion;
@@ -33,6 +34,7 @@ pub use archived_tasks::*;
 pub use automations::*;
 pub use completion_gate::*;
 pub use lane_pins::*;
+pub use open_board::{OpenBoardLists, lanes_on_same_board};
 pub use state::*;
 pub use structural_sharing::*;
 
@@ -153,6 +155,10 @@ pub trait BoardWindow: Window {
     fn is_first_run_over(&self) -> bool;
     /// Saves that the first run is over.
     fn end_first_run(&self);
+    /// `savedOpenBoardId`: the board this project was last left on.
+    fn saved_open_board(&self, project_id: &str) -> Option<String>;
+    /// `setOpenBoard` of the settings.
+    fn save_open_board(&self, project_id: &str, board_id: &str);
     /// `ensureIcons`: loads what is needed to draw these icons, or `None` when they can be drawn already.
     fn ensure_icons(&self, names: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>>;
 

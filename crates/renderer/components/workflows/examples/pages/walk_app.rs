@@ -143,6 +143,8 @@ impl WindowsHost for Host {
         std::future::ready(()).boxed_local()
     }
 
+    fn show_board_of_task(&self, _: &str) {}
+
     fn set_detail_task_id(&self, _: Option<&str>) {}
 
     fn clear_conversation(&self) {}

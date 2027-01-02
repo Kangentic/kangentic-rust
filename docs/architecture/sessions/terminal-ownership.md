@@ -40,6 +40,8 @@ sources:
 
 - Each session has one terminal in the terminal host, and one agent CLI runs in it.
 - The bottom panel and the task-detail windows share that session. One of them draws it at a time.
+- In a project with several boards the panel has the sessions of the board on the screen alone. A session
+  of another board keeps running, and its tab comes back with its board.
 - `dialog_session_ids` in the session store lists every session an open task-detail window owns, in any
   window layer (board, Command Terminal, Agent Monitor, Workflows page). A page has one such list, so
   `use_window_session_claims()` settles it across all layers at once.

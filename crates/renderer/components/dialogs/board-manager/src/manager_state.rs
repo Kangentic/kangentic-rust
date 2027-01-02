@@ -244,9 +244,10 @@ impl ManagerState {
     pub fn add_column<Lane: Deref<Target = Swimlane>>(
         &mut self,
         swimlanes: &[Lane],
+        board_id: String,
         created_at: String,
     ) {
-        let draft = make_new_draft(created_at);
+        let draft = make_new_draft(board_id, created_at);
         let id = draft.id.clone();
         self.drafts.insert(id.clone(), draft);
         self.new_draft_ids.insert(id.clone());

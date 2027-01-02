@@ -20,7 +20,7 @@ use kangentic_ui_kit::icon::EXTERNAL_LINK;
 use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{InProject, ToastVariant};
-use kangentic_ui_stores_board::{Rows, Shared};
+use kangentic_ui_stores_board::{Rows, Shared, lanes_on_same_board};
 use kangentic_ui_utils_board::board::board_workflow::{
     BoardWorkflow, MoveTarget, board_move_refusal, board_workflow_of, send_away_refusal,
 };
@@ -295,7 +295,7 @@ pub fn WorkflowCardMenu(
             test_id: "workflow-card-menu",
             position,
             task: task.clone(),
-            swimlanes,
+            swimlanes: lanes_on_same_board(&swimlanes, &task.swimlane_id),
             navigation_item,
             session_toggle,
             ontoggleautomations,

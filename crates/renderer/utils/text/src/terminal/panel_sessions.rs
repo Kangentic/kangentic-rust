@@ -15,16 +15,22 @@ pub struct PanelSessionsInput<'a> {
     pub remote_detail_task_ids: &'a [String],
     /// The sessions a paired phone shows.
     pub mobile_terminal_streamed_session_ids: &'a [String],
+    /// The tasks of the project's other boards. The panel has the terminals of the open board.
+    pub other_board_task_ids: Option<&'a IndexSet<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PanelSessions<'a> {
-    /// The project's running sessions.
+    /// The running sessions of the open board.
     pub active: Vec<&'a Session>,
     /// The ids of the sessions shown elsewhere, of any project.
     pub owned: IndexSet<&'a str>,
     /// The active ones that the panel shows.
     pub visible: Vec<&'a Session>,
+}
+
+fn is_on_other_board(task_ids: Option<&IndexSet<String>>, session: &Session) -> bool {
+    task_ids.is_some_and(|task_ids| task_ids.contains(&session.task_id))
 }
 
 #[must_use]
@@ -33,6 +39,7 @@ pub fn derive_panel_sessions<'a>(input: &PanelSessionsInput<'a>) -> PanelSession
         session.status == SessionStatus::Running
             && Some(session.project_id.as_str()) == input.current_project_id
             && session.transient != Some(true)
+            && !is_on_other_board(input.other_board_task_ids, session)
     };
     let active: Vec<&Session> = input.sessions.iter().filter(is_active).collect();
     let is_shown_remotely =

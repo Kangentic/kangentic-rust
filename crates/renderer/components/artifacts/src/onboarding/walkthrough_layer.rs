@@ -166,7 +166,7 @@ pub fn WalkthroughLayer() -> Element {
             )
         });
     let (is_board_manager_open, swimlanes) = use_store(&app.board, |board| {
-        (board.board_manager_open, board.swimlanes.clone())
+        (board.board_manager_open, board.open_lanes())
     });
     let project_id = use_store(app.projects.store(), |projects| {
         projects

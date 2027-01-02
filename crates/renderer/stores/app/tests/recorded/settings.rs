@@ -49,6 +49,10 @@ fn act_on_config(Stage { config, .. }: &Stage, name: &str, given: &Arguments) ->
         "config.setColumnCollapsed" => {
             nothing(config.set_column_collapsed(given.text(0), given.text(1), given.flag(2)))
         }
+        "config.setOpenBoard" => nothing(config.set_open_board(given.text(0), given.text(1))),
+        "config.setProjectFolded" => {
+            nothing(config.set_project_folded(given.text(0), given.flag(1)))
+        }
         "config.saveCommandTerminalWorkspace" => {
             nothing(config.save_command_terminal_workspace(&given.at(0)))
         }
@@ -249,6 +253,7 @@ recorded! {
     config "config",
     toasts "toasts",
     accounts "accounts",
+    the_open_board_and_a_folded_project_are_kept "newer/board-settings",
 }
 
 /// The original shows the value of the wrong kind too, so this cannot be compared with a recording.

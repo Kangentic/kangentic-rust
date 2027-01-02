@@ -282,6 +282,9 @@ impl WindowsHost for Host {
             .map(drop)
             .boxed_local()
     }
+    fn show_board_of_task(&self, task_id: &str) {
+        self.0.app.board.show_board_of_task(task_id);
+    }
     fn set_detail_task_id(&self, task_id: Option<&str>) {
         let replica = &self.0.app.replica;
         replica.set_detail_task_id(task_id, DetailOptions::default());

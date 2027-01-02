@@ -222,8 +222,20 @@ mod tests {
         by_method
     }
 
-    /// What a recording holds for each method. `dev` is not in a release build.
+    /// The messages of a later version of the original that are not here yet.
+    const NOT_HERE_YET: [&str; 2] = ["projectBoards.delete", "projects.onWorktreeFolderLeft"];
+
+    /// [`recorded_of`] 0.74.0, and then what only a later version of the original has.
     fn recorded(name: &str) -> Vec<(String, Value)> {
+        let mut newer = recorded_of(&format!("newer/{name}"));
+        newer.retain(|(method, _)| !NOT_HERE_YET.contains(&method.as_str()));
+        let mut all = recorded_of(name);
+        all.extend(newer);
+        all
+    }
+
+    /// What a recording holds for each method. `dev` is not in a release build.
+    fn recorded_of(name: &str) -> Vec<(String, Value)> {
         #[derive(Deserialize)]
         struct Recording {
             cases: Vec<Recorded>,
@@ -274,19 +286,9 @@ mod tests {
             assert_eq!(one.kind, None, "{method}");
             assert_eq!(one.channel, output["channel"], "{method}");
         }
-        let mut left: Vec<&str> = left.into_keys().collect();
-        left.sort_unstable();
-        assert_eq!(left, NEW_SINCE_0_74);
+        let left: Vec<&str> = left.into_keys().collect();
+        assert_eq!(left, [""; 0], "no version of the original has these");
     }
-
-    /// The messages of a later version of the original. The recordings are of 0.74.0.
-    const NEW_SINCE_0_74: [&str; 5] = [
-        "projectBoards.create",
-        "projectBoards.list",
-        "projectBoards.onChanged",
-        "projectBoards.rename",
-        "projectBoards.reorder",
-    ];
 
     /// A recorded type in Rust, or `None` for one that is written out in place, which has a name here.
     fn rust_type(recorded: &Value) -> Option<String> {
@@ -480,7 +482,7 @@ mod tests {
 
     #[test]
     fn names_what_has_no_message() {
-        let without: Vec<_> = recorded("preload-without-message")
+        let without: Vec<_> = recorded_of("preload-without-message")
             .into_iter()
             .map(|(method, _)| method)
             .collect();

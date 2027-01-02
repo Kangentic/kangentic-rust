@@ -1050,6 +1050,7 @@ fn provide_hooks_of_windows(app: &App) {
     });
     use_context_provider(|| TerminalPanelPage {
         window: app.around.clone(),
+        board: stores.board.store().clone(),
         sessions: sessions(),
         config: stores.configs.store().clone(),
         timers: timers(),
@@ -1063,6 +1064,7 @@ fn provide_hooks_of_windows(app: &App) {
         sessions: sessions(),
         projects: projects(),
         pop_outs: stores.pop_outs.store().clone(),
+        board: stores.board.store().clone(),
         overlays: Rc::new(app.windows.overlays.clone()),
     });
     use_context_provider(|| FocusedSessionsPage {

@@ -2,7 +2,7 @@
 
 ## State
 
-* [Stores](stores.md) - The page's stores: how a store holds state and redraws what reads it, what is read again after another core, board store optimistic moves, move generations, lane pins and the move-confirm queue, session store dialog_session_ids terminal ownership and project-switch cleanup, config store theme and agent inventory, and the project, backlog and toast stores.
+* [Stores](stores.md) - The page's stores: how a store holds state and redraws what reads it, what is read again after another core, board store open board, optimistic moves, move generations, lane pins and the move-confirm queue, session store dialog_session_ids terminal ownership and project-switch cleanup, config store theme and agent inventory, and the project, backlog and toast stores.
 
 ## Windows and marks
 

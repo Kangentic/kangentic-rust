@@ -10,6 +10,8 @@ use kangentic_shared_types::{
     Number, Swimlane, Task,
 };
 
+use indexmap::IndexMap;
+
 use crate::{Rows, Shared};
 
 /// The board of a project. Its rows are the ones the board had, so a card that comes back is the same card.
@@ -20,6 +22,7 @@ pub struct BoardSnapshot {
     pub archived_tasks: Rows<Task>,
     pub archived_total_count: Number,
     pub older_label_counts: Shared<Vec<(String, Number)>>,
+    pub older_count_by_board: Shared<IndexMap<String, Number>>,
     pub archived_fully_loaded: bool,
     pub shortcuts: Shared<Vec<BoardConfigGetShortcutsResultItem>>,
     pub automations: Shared<Vec<ColumnAutomation>>,

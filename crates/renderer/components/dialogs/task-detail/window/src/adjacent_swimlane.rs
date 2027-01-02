@@ -11,14 +11,20 @@ pub enum ColumnStepDirection {
     Right,
 }
 
-/// The nearest column on that side a task can go to by a key. Never Done, which needs a choice.
+/// The nearest column on that side a task can go to by a key. Never Done, which needs a choice, and never one of
+/// another board.
 #[must_use]
 pub fn adjacent_swimlane<'a>(
     swimlanes: &'a [Shared<Swimlane>],
     current_swimlane_id: &str,
     direction: ColumnStepDirection,
 ) -> Option<&'a Shared<Swimlane>> {
-    let mut ordered: Vec<_> = swimlanes.iter().collect();
+    let board_id = &swimlanes
+        .iter()
+        .find(|lane| lane.id == current_swimlane_id)?
+        .board_id;
+    let on_board = swimlanes.iter().filter(|lane| lane.board_id == *board_id);
+    let mut ordered: Vec<_> = on_board.collect();
     ordered.sort_by(|first, second| first.position.get().total_cmp(&second.position.get()));
     let current = ordered
         .iter()

@@ -3,12 +3,14 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::is_worktree_path;
+use kangentic_shared_domain::project_boards::board_name_or_first;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::marks::brand_mark::BrandMark;
 use kangentic_ui_common::messages::send;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_kit::icon::{MINUS, SQUARE, X};
+use kangentic_ui_kit::icon::{CHEVRON_RIGHT, MINUS, SQUARE, X};
 use kangentic_ui_kit::{Icon, IconData, use_core};
+use kangentic_ui_stores_board::board::BoardView;
 use kangentic_window_api::messages::window::{Close, Maximize, Minimize};
 
 use crate::app::use_layout_app;
@@ -25,6 +27,22 @@ pub fn TitleBar(
         let project = projects.current_project.as_ref();
         project.map(|project| (project.name.clone(), is_worktree_path(&project.path)))
     });
+    // The backlog is of the whole project, so it names no board.
+    let shown_board_id = use_store(app.board.store(), |board| {
+        let is_shown = board.active_view == BoardView::Board;
+        board.open_board().filter(|_| is_shown).map(str::to_owned)
+    });
+    let board_name = use_store(app.projects.store(), move |projects| {
+        let boards = projects.boards_of(projects.current_id()?)?;
+        let shown = boards.iter().filter(|_| boards.len() > 1);
+        let shown = { shown }.find(|board| Some(&board.id) == shown_board_id.as_ref())?;
+        Some(board_name_or_first(shown.name.as_deref()).to_owned())
+    });
+    let name_class = if board_name.is_none() {
+        "text-base font-semibold text-fg truncate"
+    } else {
+        "text-base font-semibold truncate text-fg-muted"
+    };
     let room = if app.is_mac { "pl-20 pr-3" } else { "px-3" };
     let preview_title = app
         .dev
@@ -76,8 +94,24 @@ pub fn TitleBar(
                         Tooltip {
                             label: name.clone(),
                             draw: move |tip: Vec<Attribute>| rsx! {
-                                span { class: "text-base font-semibold text-fg truncate", ..tip, {name.clone()} }
+                                span { class: name_class, ..tip, {name.clone()} }
                             },
+                        }
+                        if let Some(board_name) = board_name {
+                            span { class: "text-fg-faint flex-shrink-0",
+                                Icon { icon: CHEVRON_RIGHT, size: 16.0 }
+                            }
+                            Tooltip {
+                                label: board_name.clone(),
+                                draw: move |tip: Vec<Attribute>| rsx! {
+                                    span {
+                                        class: "text-base font-semibold text-fg truncate",
+                                        "data-testid": "titlebar-board-name",
+                                        ..tip,
+                                        {board_name.clone()}
+                                    }
+                                },
+                            }
                         }
                         if is_worktree {
                             span { class: "text-xs text-amber-500/70 flex-shrink-0", {t!("(worktree)")} }

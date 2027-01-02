@@ -347,6 +347,8 @@ impl CycleHost for FakeWindow {
         true
     }
 
+    fn show_board_of_task(&self, _: &str) {}
+
     fn open_project(&self, _: &str) -> LocalBoxFuture<'static, OpenProjectOutcome> {
         Box::pin(pending())
     }

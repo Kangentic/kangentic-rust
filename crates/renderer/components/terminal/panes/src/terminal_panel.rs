@@ -64,7 +64,11 @@ struct Panel {
     all: Vec<Session>,
 }
 
-fn panel_of(lists: &PanelLists, current_project_id: Option<&str>) -> Panel {
+fn panel_of(
+    lists: &PanelLists,
+    other_board_task_ids: &IndexSet<String>,
+    current_project_id: Option<&str>,
+) -> Panel {
     let all: Vec<Session> = lists
         .sessions
         .iter()
@@ -76,6 +80,7 @@ fn panel_of(lists: &PanelLists, current_project_id: Option<&str>) -> Panel {
         dialog_session_ids: &lists.dialog_session_ids,
         remote_detail_task_ids: &lists.remote_detail_task_ids,
         mobile_terminal_streamed_session_ids: &lists.mobile_terminal_streamed_session_ids,
+        other_board_task_ids: Some(other_board_task_ids),
     });
     let row = |visible: &&Session| {
         lists
@@ -127,9 +132,13 @@ pub fn TerminalPanel(
         mobile_terminal_streamed_session_ids: state.mobile_terminal_streamed_session_ids.clone(),
     });
     let active_session_id = use_shown(&SESSIONS, (), |state, ()| state.active_session_id.clone());
-    let panel = use_memo_with((lists, project.id.clone()), |(lists, project_id)| {
-        Shared::new(panel_of(lists, project_id.as_deref()))
-    });
+    let other_boards = use_shown(&BOARD, (), |board, ()| board.other_board_task_ids());
+    let panel = use_memo_with(
+        (lists, other_boards.clone(), project.id.clone()),
+        |(lists, other_boards, project_id)| {
+            Shared::new(panel_of(lists, other_boards, project_id.as_deref()))
+        },
+    );
     let visible_ids: Vec<String> = panel
         .visible
         .iter()
@@ -151,6 +160,7 @@ pub fn TerminalPanel(
             current_project_id: project.id.as_deref(),
             session_activity: &session_activity,
             owned_session_ids: Some(&panel.owned),
+            other_board_task_ids: Some(&other_boards),
             panel_shows_terminal: true,
         })
         .map(str::to_owned)

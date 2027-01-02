@@ -61,7 +61,7 @@ fn SortableSwimlane(
     let is_done = lane_role(&swimlane) == Some(SwimlaneRole::Done);
     let archived_count = use_shown(&BOARD, is_done, |state, is_done| {
         if *is_done {
-            state.archived_total_count
+            state.open_archived_count()
         } else {
             Number::ZERO
         }
@@ -383,8 +383,8 @@ fn lanes_of(given: &Given, run_groups: &mut ColumnRunGroups, before: &Lanes) -> 
 
 /// The cards whose order a column's agent limit decides.
 fn run_order_task_ids(state: &BoardState) -> Vec<String> {
-    let lanes = state
-        .swimlanes
+    let open_lanes = state.open_lanes();
+    let lanes = open_lanes
         .iter()
         .filter(|lane| sorts_by_run_order(lane.max_agents));
     let lanes: HashSet<&str> = lanes.map(|lane| lane.id.as_str()).collect();
@@ -396,7 +396,7 @@ fn run_order_task_ids(state: &BoardState) -> Vec<String> {
         lanes.contains(lane_id)
     };
     state
-        .tasks
+        .open_tasks()
         .iter()
         .filter(is_in)
         .map(|task| task.id.clone())
@@ -419,9 +419,9 @@ pub fn KanbanBoard() -> Element {
     let hydrated = use_shown(&BOARD, (), |state, ()| state.hydrated);
     let (swimlanes, tasks, archived_tasks) = use_shown(&BOARD, (), |state, ()| {
         (
-            state.swimlanes.clone(),
-            state.tasks.clone(),
-            state.archived_tasks.clone(),
+            state.open_lanes(),
+            state.open_tasks(),
+            state.open_archived_tasks(),
         )
     });
     let completing_task_id = use_shown(&BOARD, (), |state, ()| {

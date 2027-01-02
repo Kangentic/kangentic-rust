@@ -37,7 +37,7 @@ use kangentic_ui_pop_out::pop_out_window_controls::os_title_bar_class;
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{TaskRequest, select_shell_pane_open};
-use kangentic_ui_stores_board::{Shared, Subscription};
+use kangentic_ui_stores_board::{Rows, Shared, Subscription, lanes_on_same_board};
 use kangentic_ui_task_detail::app::use_task_detail_app;
 use kangentic_ui_task_detail::opening::open_task_pop_out::open_task_pop_out;
 use kangentic_ui_task_detail::use_task_actions::{
@@ -986,14 +986,15 @@ pub fn TaskDetailWindow(
     }
 }
 
-/// The columns that the menu offers. A finished task goes back to any but Done.
-fn move_targets(swimlanes: &[Shared<Swimlane>], task: &Task) -> Vec<Shared<Swimlane>> {
+/// The columns of the task's board that the menu offers. A finished task goes back to any but Done.
+fn move_targets(swimlanes: &Rows<Swimlane>, task: &Task) -> Vec<Shared<Swimlane>> {
     let is_archived = task.archived_at.is_some();
     let is_offered = |lane: &&Shared<Swimlane>| {
         lane.id != task.swimlane_id
             && !(is_archived && lane.role == Some(SwimlaneRole::Done.into()))
     };
-    swimlanes.iter().filter(is_offered).cloned().collect()
+    let on_board = lanes_on_same_board(swimlanes, &task.swimlane_id);
+    on_board.iter().filter(is_offered).cloned().collect()
 }
 
 /// Hears a request to edit the task, or to show its artifacts, while the window is there already. The one that opened

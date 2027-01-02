@@ -15,7 +15,8 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_window_api::messages::{
-    announcements, browser, crash_notice, gpu_health, mcp_server, pop_out, projects, updater,
+    announcements, browser, crash_notice, gpu_health, mcp_server, pop_out, project_boards,
+    projects, updater,
 };
 use serde_json::{Map, json};
 
@@ -97,11 +98,12 @@ fn follow_projects(app: &MainWindow) -> Vec<Subscription> {
             let projects = &app.stores.projects;
             projects.set(|state| state.set_missing_path_project(Some(project.clone())));
         }),
-        // One after the other: when the open project is gone, the next opens in its place.
+        // One after the other: when the open project is gone, the next opens in its place. An agent changes groups too.
         app.hear(|app, _: projects::OnListChanged| {
             let projects = app.stores.projects.clone();
             app.run(async move {
                 projects.load_projects().await;
+                projects.load_groups().await;
                 projects.settle_open_project().await;
                 projects.load_current().await;
             });
@@ -111,8 +113,13 @@ fn follow_projects(app: &MainWindow) -> Vec<Subscription> {
             let projects = &app.stores.projects;
             projects.set(|state| state.apply_paused_tasks(paused.clone()));
         }),
+        app.hear(|app, changed: project_boards::OnChanged| {
+            let projects = &app.stores.projects;
+            projects.set(|state| state.apply_boards(changed.boards.clone()));
+        }),
     ];
     drop(app.stores.projects.load_paused_tasks());
+    drop(app.stores.projects.load_boards());
     following
 }
 

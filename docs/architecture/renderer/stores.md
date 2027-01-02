@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Stores
-description: "The page's stores: how a store holds state and redraws what reads it, what is read again after another core, board store optimistic moves, move generations, lane pins and the move-confirm queue, session store dialog_session_ids terminal ownership and project-switch cleanup, config store theme and agent inventory, and the project, backlog and toast stores."
+description: "The page's stores: how a store holds state and redraws what reads it, what is read again after another core, board store open board, optimistic moves, move generations, lane pins and the move-confirm queue, session store dialog_session_ids terminal ownership and project-switch cleanup, config store theme and agent inventory, and the project, backlog and toast stores."
 tags: [renderer, stores, state, live-update]
 sources:
   - resource: crates/renderer/stores/board/src/store.rs
@@ -13,6 +13,7 @@ sources:
   - resource: crates/renderer/stores/board/src/board.rs
   - resource: crates/renderer/stores/board/src/board/state.rs
     title: BoardState
+  - resource: crates/renderer/stores/board/src/board/open_board.rs
   - resource: crates/renderer/stores/board/src/board/tasks.rs
   - resource: crates/renderer/stores/board/src/board/hydration.rs
   - resource: crates/renderer/stores/board/src/board/automations.rs
@@ -50,10 +51,11 @@ A store holds what the page shows and asks the core for it. The board store and 
 
 ## Board store
 
-State (`BoardState`): `tasks`, `swimlanes`, `automations`, `automations_loaded`, `board_profiles`, `board_profiles_loaded`, `archived_tasks`, `archived_total_count`, `older_label_counts`, `archived_fully_loaded`, `loading`, `completing_task`, `completing_task_ids`, `completion_gates`, `recently_archived_id`, `lane_pins`, `pending_move_confirms` (with `pending_move_confirm` as its head), and the filters and shortcuts.
+State (`BoardState`): `tasks`, `swimlanes`, `automations`, `automations_loaded`, `board_profiles`, `board_profiles_loaded`, `archived_tasks`, `archived_total_count`, `older_label_counts`, `older_count_by_board`, `archived_fully_loaded`, `loading`, `completing_task`, `completing_task_ids`, `completion_gates`, `recently_archived_id`, `open_board_id`, `lane_pins`, `pending_move_confirms` (with `pending_move_confirm` as its head), and the filters and shortcuts.
 
 - **Optimistic updates.** A change shows at once, then goes to the core. An error reverts it through a full `load_board()`.
 - **Stale move protection.** `MoveGenerations` counts the moves of each task, so an older reload cannot undo a newer move of the same task.
+- **Several boards.** `tasks` and `swimlanes` hold the whole project. `open_board_id` names the board on the screen, and `open_board()` reads it, because that board may be gone. What draws one board reads `open_lanes()`, `open_tasks()`, `open_archived_tasks()` and `open_archived_count()`, never the raw lists (`crates/renderer/stores/board/src/board/open_board.rs`). So another board shows at once, with no question to the core, and an open task window or its Browser pane stays. `show_board()` saves the board per project in `openBoardByProject`. The first paint after a start draws that board too.
 - **Lane pins.** `load_board()` has no staleness guard and `task_contents_match` compares `swimlane_id`, so a task list asked for before a move was written reverts the optimistic lane when it arrives. A pin in `lane_pins` holds the card at its destination until a list reports the task at neither the lane nor the `updated_at` it had before the move. Pins are read only where `KanbanBoard` sorts the tasks into lanes, as `completing_task_ids` is. Every task list goes through `apply_task_list`, which checks the pins in the same change. See `.claude/rules/board-completing-task-chokepoint.md`.
 - **Move confirmations queue.** `pending_move_confirms` is first in, first out. With a single slot, a second confirmation overwrote the first, whose move had already returned `ok` without asking the core. That left a card in a place nothing had written.
 - **Sessions after a move.** After a task moves, the sessions are read again to find what the move started or ended. A new session becomes the active one, with a toast.
@@ -89,9 +91,9 @@ State (`ConfigState`): `config`, `global_config`, `config_loaded`, `app_version`
 
 ## Project store
 
-State (`ProjectsState`): `projects`, `groups`, `current_project`, `loading`, `paused_tasks_by_project`, and more.
+State (`ProjectsState`): `projects`, `groups`, `current_project`, `loading`, `paused_tasks_by_project`, `boards_by_project`, and more.
 
-`paused_tasks_by_project` is the core's map of every project's paused cards, for the sidebar's paused count. `load_paused_tasks()` reads it at the start and after another core. `apply_paused_tasks()` takes each `project:pausedTasksChanged` push. Both go through `merge_paused_tasks`, which keeps a project's list when its cards did not change, so a push draws only the rows that changed.
+`paused_tasks_by_project` is the core's map of every project's paused cards, for the sidebar's paused count. `load_paused_tasks()` reads it at the start and after another core. `apply_paused_tasks()` takes each `project:pausedTasksChanged` push. Both go through `merge_by_project`, which keeps a project's list when its cards did not change, so a push draws only the rows that changed. `boards_by_project`, every project's boards, is loaded and merged the same way (`load_boards()`, `apply_boards()`).
 
 `set_default_agent()`, `set_default_model()` and `set_default_effort()` write a project's defaults and put the core's returned row in both `projects` and `current_project`, because `open_project()` copies its row from the list. `open_project()` makes the core open the database and prune worktrees. Sessions are recovered in the background, so the board shows at once and sessions appear as their terminals start.
 

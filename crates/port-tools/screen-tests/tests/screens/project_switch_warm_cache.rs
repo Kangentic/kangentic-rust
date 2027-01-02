@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
-use crate::app::{WINDOW, open_app_after, settle_frames};
+use crate::app::{WINDOW, let_it_settle, open_app_after, settle_frames};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role};
 use crate::page::{Open, Page};
@@ -402,6 +402,8 @@ fn shows_what_was_kept(page: &Page) {
 fn says_why_the_profiles_are_off(page: &Page) {
     let reason = "Profiles haven't loaded yet";
     let tip = page.get_by_role(&Role::of("tooltip"));
+    // The dialog still grows, which would take the control from under the pointer.
+    let_it_settle(page);
     for control in [profile_choice(page), new_profile(page)] {
         expect(&control).to_be_disabled();
         expect(&control).to_have_accessible_description(reason);

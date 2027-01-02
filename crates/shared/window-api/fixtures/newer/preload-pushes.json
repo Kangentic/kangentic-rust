@@ -1,0 +1,7 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/diagnostics/renderer-crash-capture.ts","src/preload/local-fonts.ts","src/preload/preload.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts","src/shared/i18n/locales.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts"],
+  "cases": [
+    {"input":["projects.onWorktreeFolderLeft"],"output":{"channel":"worktree:folderLeft","heard":["argument 0"],"bare":[{"$js":"undefined"}],"sent":[]}},
+    {"input":["projectBoards.onChanged"],"output":{"channel":"projectBoards:changed","heard":["argument 0"],"bare":[{"$js":"undefined"}],"sent":[]}}
+  ]
+}

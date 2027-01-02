@@ -217,6 +217,7 @@ impl MainProcess {
             command_bar_visible: state.command_bar_visible,
             transient_sessions: &pairs,
             current_project_id: project_id.as_deref(),
+            other_board_task_ids: None,
             find_session_for_task: no_task,
         }))
     }

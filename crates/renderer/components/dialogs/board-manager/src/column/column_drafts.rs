@@ -340,7 +340,7 @@ pub fn build_create_input(draft: &Swimlane) -> SwimlaneCreateInput {
     let condition = normalize_first_message_condition(draft.first_message_condition.as_deref());
     let is_plan_mode = is_plan_mode(draft);
     SwimlaneCreateInput {
-        board_id: None,
+        board_id: Some(draft.board_id.clone()).filter(|id| !id.is_empty()),
         name: js::trim(&draft.name).to_owned(),
         description: Some(trimmed(draft.description.as_ref())),
         color: Some(draft.color.clone()),
@@ -368,10 +368,10 @@ pub fn build_create_input(draft: &Swimlane) -> SwimlaneCreateInput {
 
 /// A column that is not saved yet. Its name is saved with the board, so it is English in every language.
 #[must_use]
-pub fn make_new_draft(created_at: String) -> Swimlane {
+pub fn make_new_draft(board_id: String, created_at: String) -> Swimlane {
     Swimlane {
         id: new_draft_id(),
-        board_id: String::new(),
+        board_id,
         name: "New column".to_owned(),
         description: None,
         role: None,

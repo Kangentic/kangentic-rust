@@ -65,7 +65,7 @@ interface World {
   allArchived: boolean;
   sessions: FakeSession[];
 }
-const world = (change: Partial<World> = {}): World => ({
+export const world = (change: Partial<World> = {}): World => ({
   project: 'p', tasks: [{ id: 'a' }, { id: 'b' }, { id: 'c', lane: 'done' }], archived: [{ id: 'old', archived: true }], allArchived: false,
   sessions: [{ id: 's-a', task: 'a' }, { id: 's-b', task: 'b' }], ...change,
 });
@@ -89,6 +89,7 @@ const begin = (start: World, note: (...line: unknown[]) => void) => {
   const { electronAPI } = globalThis as unknown as { electronAPI: { tasks: { listArchived: () => Promise<{ archived: FakeTask[] }> } } };
   board.setState({
     swimlanes,
+    showBoardOfTask: (taskId: string) => note('show board of', taskId),
     loadArchivedTasks: async () => {
       const answer = await electronAPI.tasks.listArchived();
       archived(answer.archived, true);
@@ -178,7 +179,7 @@ function useBoardBridges(): void {
   useParkedWindowReaper();
 }
 
-const playBridges = (start: World, steps: Step[]) => play(steps, ({ note, push }) => {
+export const playBridges = (start: World, steps: Step[]) => play(steps, ({ note, push }) => {
   const { board, state, tasks, archived, sessions, project } = begin(start, note);
   watch(note);
   let onOpen: (() => void) | undefined;
@@ -207,6 +208,7 @@ const playBridges = (start: World, steps: Step[]) => play(steps, ({ note, push }
     sessions,
     completing: (ids: string[]) => board.setState({ completingTaskIds: new Set(ids) }),
     detail: (detailTaskId: string | null, detailTaskInitialEdit = false) => state.setState({ detailTaskId, detailTaskInitialEdit }),
+    'board asked': (taskId: string) => state.setState({ taskBoardRequest: { taskId } }),
     conversation: (conversationSessionId: string | null, conversationRequestId: number, conversationTab: object | null = null) => state.setState({ conversationSessionId, conversationRequestId, conversationTab }),
     dialogs: (dialogSessionIds: string[]) => state.setState({ dialogSessionIds }),
     panes: (open: string[], held: string[], guests: string[]) => state.setState({ browserOpenTasks: new Set(open), browserHeldTasks: new Set(held), browserGuestTasks: new Map(guests.map((id) => [id, 1])) }),
@@ -223,8 +225,8 @@ const [openHere, closeHere] = ['taskDetailOwnership.onOpenHere', 'taskDetailOwne
 const [openPane, closePane, download] = ['browser.onPaneOpenRequest', 'browser.onPaneCloseRequest', 'browser.onDownloadDone'];
 const taskWindow = (anchor: string, more: object = {}) => ({ kind: 'task-detail', anchor, sessionId: null, title: anchor, ...more });
 /** A click on a card, up to its window. */
-const open = (id: string, project = 'p'): Step[] => [['detail', id], ['answer', OPEN, { kind: 'open-here', owner: { webContentsId: 1, host: 'board' }, closedElsewhere: null }], ['push', openHere, project, id, 'board']];
-const opened: Step[] = [['mount'], ...open('a'), ['wait', 500]];
+export const open = (id: string, project = 'p'): Step[] => [['detail', id], ['answer', OPEN, { kind: 'open-here', owner: { webContentsId: 1, host: 'board' }, closedElsewhere: null }], ['push', openHere, project, id, 'board']];
+export const opened: Step[] = [['mount'], ...open('a'), ['wait', 500]];
 const live: Step = ['panes', ['a'], [], ['a']];
 
 const scenes: [World, Step[]][] = [

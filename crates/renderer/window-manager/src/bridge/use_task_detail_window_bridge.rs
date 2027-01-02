@@ -74,6 +74,7 @@ impl TaskDetailWindowBridge {
             app.host.open_project(project_id);
             return;
         }
+        self.show_board_of_opened_task(task_id);
         let layer = &app.layers.board;
         if let Some(id) = find_task_window(layer, task_id) {
             if layer.get().window(&id).is_some_and(|window| window.parked) {
@@ -92,6 +93,21 @@ impl TaskDetailWindowBridge {
             ..task_detail_window_input(app, &task)
         });
         self.window_id.replace(Some(id));
+    }
+
+    /// Brings up the board of a task that the person opened, so that its card is on the screen under its window. A
+    /// window that comes back with its project moves no board. A task that is not loaded yet keeps the request.
+    pub fn show_board_of_opened_task(&self, task_id: &str) {
+        let app = &self.app;
+        let is_asked = {
+            let sessions = app.sessions.get();
+            let request = sessions.task_board_request.as_ref();
+            request.is_some_and(|request| request.task_id == task_id)
+        };
+        if is_asked && app.board_task(task_id).is_some() {
+            app.sessions.set(|state| state.task_board_request = None);
+            app.host.show_board_of_task(task_id);
+        }
     }
 
     /// The board has only the newest finished tasks until something asks for the others.
@@ -167,6 +183,15 @@ pub fn use_task_detail_window_bridge(app: &WindowsApp) {
     let windows = use_store(app.layers.board.store(), |state| state.windows.clone());
     let follows = Rc::clone(&bridge);
     use_effect_with((), move |()| Some(follows.follow()));
+    // A task whose window is up already names no other task, and its board still has to come up.
+    let request = use_store(&app.sessions, |state| state.task_board_request.clone());
+    let asked = Rc::clone(&bridge);
+    use_effect_with(request, move |request| {
+        if let Some(request) = request {
+            asked.show_board_of_opened_task(&request.task_id);
+        }
+        None
+    });
     let named = Rc::clone(&bridge);
     use_effect_with(task_id.clone(), move |task_id| {
         named.task_named(task_id.as_deref());

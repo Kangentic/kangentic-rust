@@ -17,6 +17,20 @@ fn a_key_moves_a_task_to_the_column_the_original_picks() {
     }
 }
 
+/// Two boards count their places from nought each.
+#[test]
+fn a_key_moves_a_task_to_no_column_of_another_board() {
+    let recorded = |name| load(env!("CARGO_MANIFEST_DIR"), name);
+    let lanes: Vec<Swimlane> =
+        serde_json::from_value(recorded("newer/two-boards")[0].returned().unwrap()).unwrap();
+    let lanes: Vec<_> = lanes.into_iter().map(Shared::new).collect();
+    for case in recorded("newer/adjacent-swimlane") {
+        let from: String = case.argument(0);
+        let next = adjacent_swimlane(&lanes, &from, case.argument(1));
+        case.assert_returns(&next.map(|lane| &lane.id));
+    }
+}
+
 #[test]
 fn a_task_has_a_description_strip_when_the_original_shows_one() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "description-content") {

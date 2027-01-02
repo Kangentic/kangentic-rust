@@ -21,7 +21,7 @@ use kangentic_ui_kit::icon::{EXTERNAL_LINK, SQUARE_TERMINAL};
 use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
 use kangentic_ui_stores_board::screen::{Life, SESSIONS, Screens, use_effect_on, use_shown};
 use kangentic_ui_stores_board::window::ToastVariant;
-use kangentic_ui_stores_board::{Rows, Running, Shared, rows};
+use kangentic_ui_stores_board::{Rows, Running, Shared, lanes_on_same_board, rows};
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::tasks::open_task_from_notification::TaskWindows;
 use kangentic_ui_utils_text::tasks::send_to_backlog_confirm::send_to_backlog_asks_first;
@@ -332,7 +332,8 @@ pub fn MonitorRowContextMenu(
     }
     let lane = swimlanes.iter().find(|lane| lane.id == task.swimlane_id);
     let lane_role_now = lane.and_then(|lane| lane_role(lane));
-    let done_id = swimlanes
+    let board_lanes = lanes_on_same_board(&swimlanes, &task.swimlane_id);
+    let done_id = board_lanes
         .iter()
         .find(|lane| lane_role(lane) == Some(SwimlaneRole::Done))
         .map(|lane| lane.id.clone());

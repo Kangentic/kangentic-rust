@@ -560,6 +560,12 @@ impl BoardWindow for FakeWindow {
         true
     }
 
+    fn saved_open_board(&self, _: &str) -> Option<String> {
+        None
+    }
+
+    fn save_open_board(&self, _: &str, _: &str) {}
+
     fn ensure_icons(&self, _: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {
         None
     }

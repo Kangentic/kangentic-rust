@@ -87,6 +87,7 @@ fn leave(app: &MainWindow, project_id: &str) {
             archived_tasks: board.archived_tasks.clone(),
             archived_total_count: board.archived_total_count,
             older_label_counts: board.older_label_counts.clone(),
+            older_count_by_board: board.older_count_by_board.clone(),
             archived_fully_loaded: board.archived_fully_loaded,
             shortcuts: board.shortcuts.clone(),
             automations: board.automations.clone(),
@@ -109,6 +110,7 @@ fn clear_board(state: &mut BoardState) {
     state.archived_tasks = Default::default();
     state.archived_total_count = Number::ZERO;
     state.older_label_counts = Shared::default();
+    state.older_count_by_board = Shared::default();
     state.archived_fully_loaded = false;
     state.lane_pins = Shared::default();
     state.automations = Shared::default();
@@ -129,15 +131,24 @@ fn clear_view(state: &mut SessionState, detail_task_id: Option<String>) {
 }
 
 /// Shows the board as it was left. What loads behind a board may not have been there yet, so it is read again.
-fn show_snapshot(app: &MainWindow, snapshot: &ProjectSnapshot) {
+fn show_snapshot(app: &MainWindow, project_id: &str, snapshot: &ProjectSnapshot) {
     let stores = &app.stores;
     let board = snapshot.board.clone();
+    let saved_boards = stores
+        .configs
+        .get()
+        .global_config
+        .open_board_by_project
+        .clone();
+    let open_board_id = saved_boards.and_then(|boards| boards.get(project_id).cloned());
     stores.board.set(|state| {
         state.tasks = board.tasks;
         state.swimlanes = board.swimlanes;
         state.archived_tasks = board.archived_tasks;
         state.archived_total_count = board.archived_total_count;
         state.older_label_counts = board.older_label_counts;
+        state.older_count_by_board = board.older_count_by_board;
+        state.open_board_id = open_board_id;
         state.archived_fully_loaded = board.archived_fully_loaded;
         state.shortcuts = board.shortcuts;
         state.automations = board.automations;
@@ -344,7 +355,7 @@ fn switch(app: &MainWindow, project: Option<&Project>) {
         .snapshot(project_id)
         .filter(|_| cache.is_warm(project_id));
     if let Some(snapshot) = snapshot {
-        show_snapshot(app, &snapshot);
+        show_snapshot(app, project_id, &snapshot);
         open_what_waits(app, project_id);
         restore_workspace_for_project(&app.windows, project_id);
         if previous.is_some() {

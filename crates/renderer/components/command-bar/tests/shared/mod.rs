@@ -358,6 +358,7 @@ impl ProjectWindow for FakeWindow {
         fn set_project_model(id: &str, model: Option<&str>) -> Option<Project> = "projects.setDefaultModel";
         fn set_project_effort(id: &str, effort: Option<&str>) -> Option<Project> = "projects.setDefaultEffort";
         fn paused_tasks() -> PausedTasksByProject = "projects.pausedTasks";
+        fn list_boards() -> BoardsByProject = "projectBoards.list";
         fn list_groups() -> Vec<ProjectGroup> = "projectGroups.list";
         fn create_group(input: &ProjectGroupCreateInput) -> ProjectGroup = "projectGroups.create";
         fn update_group(id: &str, name: &str) -> ProjectGroup = "projectGroups.update";
@@ -401,6 +402,7 @@ impl WindowsHost for FakeWindow {
         std::future::ready(()).boxed_local()
     }
 
+    fn show_board_of_task(&self, _: &str) {}
     fn set_detail_task_id(&self, _: Option<&str>) {}
     fn clear_conversation(&self) {}
     fn resume_on_open(&self, _: &str, _: &str) {}

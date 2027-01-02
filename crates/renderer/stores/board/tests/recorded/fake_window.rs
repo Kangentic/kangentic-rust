@@ -45,6 +45,8 @@ pub struct FakeWindow {
     pub sessions: Store<SessionState>,
     popped_out: Option<(String, String)>,
     is_first_run_over: bool,
+    /// The board each project was last left on.
+    open_boards: RefCell<BTreeMap<String, String>>,
     /// The state of the workflow `w1`.
     workflow: Option<OrUnknown<WorkflowState>>,
     has_pending_icons: bool,
@@ -69,6 +71,8 @@ impl FakeWindow {
             sessions,
             popped_out: serde_json::from_value(scenario["poppedOut"].clone()).ok(),
             is_first_run_over: scenario["firstRunDone"] != false,
+            open_boards: serde_json::from_value(scenario["savedBoards"].clone())
+                .unwrap_or_default(),
             workflow: serde_json::from_value(scenario["workflow"].clone()).unwrap(),
             has_pending_icons: scenario["pendingIcons"] == true,
             opens_at_icons: project(&scenario["opensAtIcons"]),
@@ -611,6 +615,21 @@ impl BoardWindow for FakeWindow {
 
     fn end_first_run(&self) {
         self.note(json!(["updateConfig", { "hasCompletedFirstRun": true }]));
+    }
+
+    fn saved_open_board(&self, project_id: &str) -> Option<String> {
+        self.open_boards.borrow().get(project_id).cloned()
+    }
+
+    fn save_open_board(&self, project_id: &str, board_id: &str) {
+        let board_id = board_id.to_owned();
+        let before = self
+            .open_boards
+            .borrow_mut()
+            .insert(project_id.to_owned(), board_id.clone());
+        if before.as_ref() != Some(&board_id) {
+            self.note(json!(["setOpenBoard", project_id, board_id]));
+        }
     }
 
     fn ensure_icons(&self, names: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {

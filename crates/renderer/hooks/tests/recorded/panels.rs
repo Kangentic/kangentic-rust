@@ -7,6 +7,7 @@ use std::task::{Context, Poll, Waker};
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_port_fixtures::Case;
 use kangentic_shared_domain::pop_out::pop_out_instance_key;
 use kangentic_shared_types::{
     PopOutDescriptor, PopOutProjectParams, Project, ProjectGroup, Session,
@@ -27,6 +28,7 @@ use kangentic_ui_stores::projects::{OpenProjectOutcome, ProjectsState};
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::{Shared, Store, Subscription, rows};
+use kangentic_ui_stores_board::board::BoardState;
 use kangentic_ui_stores_board::sessions::{
     CommandTerminalPromptLaunch, CommandTerminalReveal, find_session_for_task,
 };
@@ -467,6 +469,8 @@ struct CycleWorld {
     window: Rc<FakeWindow>,
     sessions: Store<SessionState>,
     projects: Store<ProjectsState>,
+    boards: Store<BoardState>,
+    board_of_task: RefCell<IndexMap<String, String>>,
     board: RefCell<Windows>,
     command: RefCell<Windows>,
     is_command_layer_mounted: Cell<bool>,
@@ -494,6 +498,8 @@ impl CycleWorld {
             window: Rc::clone(window),
             sessions: Store::default(),
             projects: Store::default(),
+            boards: Store::default(),
+            board_of_task: RefCell::default(),
             board: RefCell::default(),
             command: RefCell::default(),
             is_command_layer_mounted: Cell::new(false),
@@ -514,6 +520,7 @@ impl CycleWorld {
             sessions: self.sessions.clone(),
             projects: self.projects.clone(),
             pop_outs: Store::default(),
+            board: self.boards.clone(),
             overlays: Rc::default(),
         }
     }
@@ -644,6 +651,7 @@ impl CycleHost for CycleWorld {
             command_bar_visible: state.command_bar_visible,
             transient_sessions: &transient,
             current_project_id: projects.current_id(),
+            other_board_task_ids: None,
             find_session_for_task,
         });
         terminal?.session_id
@@ -654,6 +662,13 @@ impl CycleHost for CycleWorld {
     fn show_board(&self) {
         self.window.note(json!(["view", "board"]));
         self.is_board_view.set(true);
+    }
+    fn show_board_of_task(&self, task_id: &str) {
+        let board_id = self.board_of_task.borrow().get(task_id).cloned();
+        if board_id.is_some() {
+            self.window.note(json!(["board of", task_id]));
+            self.boards.set(|state| state.open_board_id = board_id);
+        }
     }
     fn select_active_session(&self, session_id: &str) {
         self.window.note(json!(["tab", session_id]));
@@ -701,7 +716,7 @@ impl CycleHost for CycleWorld {
 
 #[test]
 fn the_shortcuts_that_step() {
-    check("cycle-shortcuts", |case| {
+    let play_all = |case: &Case| {
         let start: Value = case.argument(0);
         let window = Rc::new(FakeWindow::default());
         let world = CycleWorld::new(&window);
@@ -825,6 +840,18 @@ fn the_shortcuts_that_step() {
                     .set(|state| state.command_bar_visible = values[0] == true);
             }
             "view" => world.is_board_view.set(values[0] == "board"),
+            "boards" => {
+                let boards: Vec<String> = read(&values[0]);
+                world.board_of_task.replace(read(&values[1]));
+                let lane = |id: &String| {
+                    let lane = json!({ "id": format!("lane-{id}"), "board_id": id });
+                    crate::samples::swimlane(&lane).into()
+                };
+                world.boards.set(|state| {
+                    state.swimlanes = Shared::new(boards.iter().map(lane).collect());
+                    state.open_board_id = boards.first().cloned();
+                });
+            }
             "popped" => {
                 pop_outs.set(|state| state.set_open(popped_out(&values[0])));
             }
@@ -866,7 +893,10 @@ fn the_shortcuts_that_step() {
         });
         drop(hides);
         answers
-    });
+    };
+    for recording in ["cycle-shortcuts", "newer/cycle-shortcuts"] {
+        check(recording, play_all);
+    }
 }
 
 #[test]

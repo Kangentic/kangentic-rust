@@ -385,6 +385,7 @@ impl PageStores {
                     let project = in_project(rest)?;
                     Answer::gives(board.save_board_profiles(profiles, project))
                 },
+                "showBoard"(board_id: String) => done!(board.show_board(&board_id)),
                 "setActiveView"(view: kangentic_ui_stores_board::board::BoardView) => {
                     done!(board.set_active_view(view))
                 },

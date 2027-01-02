@@ -111,6 +111,12 @@ fn draws_the_toasts_as_the_newer_original_does() {
     each_case("newer/toasts", draws_the_part);
 }
 
+/// They come from the desktop app after 0.74.0, where a project can have several boards.
+#[test]
+fn names_the_open_board_and_counts_its_tasks_alone() {
+    each_case("newer/boards", draws_the_part);
+}
+
 #[test]
 fn draws_the_title_bar_of_a_mac() {
     each_case("title-bar-mac", |case| {

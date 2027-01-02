@@ -7,10 +7,11 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::Case;
+use kangentic_shared_types::{Swimlane, Task};
 use kangentic_ui_stores_board::board::{Board, BoardField, BoardState};
 use kangentic_ui_stores_board::sessions::set_sessions;
 use kangentic_ui_stores_board::window::{OpenProject, Window as _};
-use kangentic_ui_stores_board::{Rows, SessionField, SessionState, Sessions, State, Store};
+use kangentic_ui_stores_board::{Ids, Rows, SessionField, SessionState, Sessions, State, Store};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -129,6 +130,9 @@ pub fn fill_board(state: &mut BoardState, fields: &Value) {
         archived_tasks "archivedTasks",
         archived_total_count "archivedTotalCount",
         older_label_counts "olderLabelCounts",
+        older_count_by_board "olderCountByBoard",
+        open_board_id "openBoardId",
+        active_view "activeView",
         hydrated "hydrated",
     );
 }
@@ -221,7 +225,11 @@ pub fn project(value: &Value) -> Option<OpenProject> {
 pub struct Stage {
     pub board: Board,
     pub sessions: Sessions,
+    /// The lists of the open board that were read last.
+    pub read_last: RefCell<Option<OpenLists>>,
 }
+
+pub type OpenLists = (Rows<Swimlane>, Rows<Task>, Rows<Task>, Ids);
 
 /// Plays every scenario, and names all that differ.
 pub fn play_all(cases: &[Case], act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
@@ -247,6 +255,7 @@ fn play(case: &Case, act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
             window.clone(),
         ),
         sessions: Sessions::new(session_store, window.clone()),
+        read_last: RefCell::default(),
     };
 
     let settled: Rc<RefCell<Vec<Value>>> = Rc::default();

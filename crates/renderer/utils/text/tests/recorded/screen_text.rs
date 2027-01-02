@@ -1,6 +1,6 @@
 //! The helpers that only work something out: which words, which color, which row.
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_types::{
     AgentUsageWindowShape, RateLimitWindow, Session, SessionDisplayState, SwimlaneRole,
 };
@@ -46,7 +46,10 @@ fn leaves_animations_out() {
 
 #[test]
 fn shows_each_session_in_one_place() {
-    for case in cases("panel-sessions") {
+    let cases = cases("panel-sessions")
+        .into_iter()
+        .chain(cases("newer/panel-sessions"));
+    for case in cases {
         let input: Value = case.argument(0);
         let sessions: Vec<Session> = input["sessions"]
             .as_array()
@@ -55,12 +58,14 @@ fn shows_each_session_in_one_place() {
             .map(session)
             .collect();
         let ids = |name: &str| read::<Vec<String>>(&input[name]);
+        let other_boards: Option<IndexSet<String>> = read(&input["otherBoardTaskIds"]);
         let panel = derive_panel_sessions(&PanelSessionsInput {
             sessions: &sessions,
             current_project_id: input["currentProjectId"].as_str(),
             dialog_session_ids: &ids("dialogSessionIds"),
             remote_detail_task_ids: &ids("remoteDetailTaskIds"),
             mobile_terminal_streamed_session_ids: &ids("mobileTerminalStreamedSessionIds"),
+            other_board_task_ids: other_boards.as_ref(),
         })
         .clone_ids();
         case.assert_returns(&panel);

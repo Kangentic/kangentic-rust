@@ -33,6 +33,7 @@ struct Panel {
     current_project_id: Option<String>,
     session_activity: IndexMap<String, ActivityState>,
     owned_session_ids: Option<IndexSet<String>>,
+    other_board_task_ids: Option<IndexSet<String>>,
     panel_shows_terminal: Option<bool>,
 }
 
@@ -53,18 +54,21 @@ fn sessions_on_the_screen() {
             shell_pane_session_ids: &shown.shell_pane_session_ids,
         })
     });
-    check("panel-session-id", |case| {
-        let panel: Panel = case.argument(0);
-        let input = PanelSessionInput {
-            active_session_id: panel.active_session_id.as_deref(),
-            sessions: &panel.sessions,
-            current_project_id: panel.current_project_id.as_deref(),
-            session_activity: &panel.session_activity,
-            owned_session_ids: panel.owned_session_ids.as_ref(),
-            panel_shows_terminal: panel.panel_shows_terminal.unwrap_or(true),
-        };
-        derive_panel_session_id(&input).map(str::to_owned)
-    });
+    for recording in ["panel-session-id", "newer/panel-session-id"] {
+        check(recording, |case| {
+            let panel: Panel = case.argument(0);
+            let input = PanelSessionInput {
+                active_session_id: panel.active_session_id.as_deref(),
+                sessions: &panel.sessions,
+                current_project_id: panel.current_project_id.as_deref(),
+                session_activity: &panel.session_activity,
+                owned_session_ids: panel.owned_session_ids.as_ref(),
+                other_board_task_ids: panel.other_board_task_ids.as_ref(),
+                panel_shows_terminal: panel.panel_shows_terminal.unwrap_or(true),
+            };
+            derive_panel_session_id(&input).map(str::to_owned)
+        });
+    }
 }
 
 fn text(value: &Value) -> Option<&str> {

@@ -35,6 +35,8 @@ export interface Scenario {
   about: string;
   project?: { id: string; path: string } | null;
   firstRunDone?: boolean;
+  /** The board each project was last left on. 0.74.0 knows none. */
+  savedBoards?: Record<string, string>;
   board?: Data;
   sessions?: Data;
   /** The task that shows in a window of its own, as `[projectId, taskId]`. */
@@ -118,7 +120,8 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
   const replies = scenario.replies ?? {};
 
   timers.reset();
-  taskSliceModule.moveGenerations.clear();
+  // A later version keeps these counters, and the projects out of date, where no recorder reaches them.
+  taskSliceModule.moveGenerations?.clear();
   archivedModule.archivedTasksModuleState.archivedFullLoad = null;
   transientModule.transientSessionModuleState.headRefreshRerun.clear();
   const panel = panelModule.taskChangesPanelModuleState;
@@ -177,7 +180,18 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
       return main.call('projects.open', [id]);
     }) as never,
   });
+  let savedBoards = scenario.savedBoards ?? {};
+  const showSavedBoards = (): void => {
+    useConfigStore.setState((state) => ({ globalConfig: { ...state.globalConfig, openBoardByProject: savedBoards } as never }));
+  };
+  showSavedBoards();
   useConfigStore.setState((state) => ({
+    setOpenBoard: (projectId: string, boardId: string) => {
+      if (savedBoards[projectId] === boardId) return;
+      savedBoards = { ...savedBoards, [projectId]: boardId };
+      showSavedBoards();
+      log.push(['setOpenBoard', projectId, boardId]);
+    },
     config: { ...state.config, hasCompletedFirstRun: scenario.firstRunDone ?? true },
     updateConfig: ((patch: unknown) => { log.push(['updateConfig', patch]); }) as never,
   }));
@@ -231,7 +245,7 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
     for (const step of scenario.steps) {
       const before = { board: dataOf(useBoardStore.getState()), sessions: dataOf(useSessionStore.getState()) };
       resetRendererFailureReports();
-      projectCache.dirtyProjects.clear();
+      projectCache.dirtyProjects?.clear();
       settled.length = 0;
       const claim = arrivalFocus.arrivalClaim;
       if ('do' in step) {
@@ -269,7 +283,7 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
       await settle();
       const board = changes(before.board, dataOf(useBoardStore.getState()));
       const sessions = changes(before.sessions, dataOf(useSessionStore.getState()));
-      const stale = [...projectCache.dirtyProjects];
+      const stale = [...(projectCache.dirtyProjects ?? [])];
       parts.push({
         ...(log.length > 0 ? { log } : {}),
         ...(stale.length > 0 ? { stale } : {}),
