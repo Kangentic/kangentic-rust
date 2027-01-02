@@ -1,12 +1,12 @@
 // What the desktop app at d1b1d8652 answers, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../record/no-builtin-modules';
+import { takeAwayDisk } from '../record/empty-disk';
 import artifacts from '../record/artifacts';
 import { buildServerInstructions } from '../../../../../../src/main/agent/mcp-http/server-instructions';
 import { browserPaneRegistry } from '../../../../../../src/main/browser/browser-pane-registry';
 import type { DesignRole } from '../../../../../../src/main/artifacts/design-roles';
 import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/task-tools';
 import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handler-helpers';
-import { takeAwayDisk } from '../record/empty-disk';
 import { board, BROKEN, called, create, ORBIT, task, type Input, type Request } from '../record/tasks';
 import { marked, type Marks } from '../record/tools';
 import { listTools, open, OTHER, OWN, type World } from '../record/world';

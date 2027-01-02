@@ -233,14 +233,22 @@ fn without_slow_starts(snapshot: &impl serde::Serialize) -> Value {
 async fn rows_of_the_original() {
     let clock = FixedClock(parse_date(NOW, &TimeZone::UTC).unwrap());
     let recorded = ["monitor-snapshot", "newer/monitor-snapshot-on-boards"];
-    let recorded = recorded.map(|name| load(env!("CARGO_MANIFEST_DIR"), name));
-    for case in recorded.into_iter().flatten() {
+    let recorded = recorded.map(|name| (name, load(env!("CARGO_MANIFEST_DIR"), name)));
+    for (name, case) in recorded
+        .iter()
+        .flat_map(|(name, cases)| cases.iter().map(move |case| (*name, case)))
+    {
         let world = case.raw_argument(0).unwrap();
         let projects = Arc::new(RecordedProjects::of(&world["projects"]));
         let sessions = Arc::new(RecordedSessions(world.clone()));
         let browser_owners: HashSet<String> = typed(&world["browserOwners"]).unwrap_or_default();
         let snapshot = build_monitor_snapshot(projects.clone(), sessions, browser_owners, &clock);
-        case.assert_returns(&without_slow_starts(&snapshot.await.unwrap()));
+        let snapshot = snapshot.await.unwrap();
+        if name.starts_with("newer/") {
+            case.assert_returns(&snapshot);
+        } else {
+            case.assert_returns(&without_slow_starts(&snapshot));
+        }
         // A project and a workflow are read once for all their sessions, also when that fails.
         for read in ["broken columns", "home workflows w", "home workflows bad"] {
             assert!(projects.times_read(read) <= 1, "{read}");

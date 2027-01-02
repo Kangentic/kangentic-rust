@@ -763,6 +763,8 @@ mod tests {
         assert_eq!(too_much.to_string(), "stdout maxBuffer length exceeded");
         let lost = fake.git.run_git_command("/p", &args).await.unwrap_err();
         assert_eq!(lost.to_string(), "The host stopped");
+        // Git may well have run, so nobody is told that it did not.
+        assert_eq!(git_failure_text(&lost), None);
         assert_eq!(as_a::<GitRunError>(&lost).unwrap().code(), None);
     }
 

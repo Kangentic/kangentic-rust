@@ -498,7 +498,7 @@ export const slowShells = {
 };
 
 export const shellsHeld = {
-  'manager-shells-held': told([...movedOf(SHELL_HELD, [...SHELL_HELD.keys()].filter((stories) => stories !== randomLists)), ...STORIES.shellsOnHost]),
+  'manager-shells-held': told([...movedOf(SHELL_HELD, [...SHELL_HELD.keys()].filter((stories) => stories !== randomLists)), ...STORIES.agentShells]),
   'manager-lists-shells-held': told(movedOf(SHELL_HELD, [randomLists])),
 };
 
