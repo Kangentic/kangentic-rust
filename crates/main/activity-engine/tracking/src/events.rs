@@ -18,6 +18,7 @@ pub(crate) fn new_event(ts_ms: f64, event_type: EventType) -> SessionEvent {
         urls_title: None,
         urls_missing: None,
         launches_subagent: None,
+        detail_is_command: None,
         wait_kind: None,
         cost_usd: None,
         input_tokens: None,

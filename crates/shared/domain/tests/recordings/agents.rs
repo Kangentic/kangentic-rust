@@ -77,6 +77,9 @@ fn reads_background_commands() {
     each_case("shell-id-pattern", |case| {
         case.assert_returns(&is_shell_id(&case.argument::<String>(0)));
     });
+    each_case("newer/named-shell-id", |case| {
+        case.assert_returns(&named_shell_id_of(&case.argument(0)));
+    });
     each_case("background-command-spec", |case| {
         let spec: BackgroundCommandSpec = case.argument(0);
         case.assert_returns(&serde_json::to_string(&spec).unwrap());

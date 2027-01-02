@@ -1,0 +1,17 @@
+{
+  "commit": "d1b1d86527bddf2f80775c83f5cfd3033163d18e",
+  "sources": ["src/main/activity-engine/background-shell/looks-like-shell-id.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/background-command-spec.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/notifications/notification-constants.ts","src/shared/notifications/notification-settings.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/release/announcements.ts","src/shared/release/release-urls.ts","src/shared/release/version-compare.ts","src/shared/remote/host-held.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[{"ts":1,"type":"background_shell_start"}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":""}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":"bash_1-2"}],"output":"bash_1-2"},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":"npm run dev"}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detailIsCommand":true}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":"make","detailIsCommand":true}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":"npm run dev","detailIsCommand":true}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detailIsCommand":false}],"output":null},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":"make","detailIsCommand":false}],"output":"make"},
+    {"input":[{"ts":1,"type":"background_shell_start","detail":"npm run dev","detailIsCommand":false}],"output":null}
+  ]
+}

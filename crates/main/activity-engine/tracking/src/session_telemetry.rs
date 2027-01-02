@@ -30,7 +30,7 @@ pub use host::{
 
 use crate::background_shell::{
     BACKGROUND_HOLD_ID, BgShellWatcher, BgShellWatcherOptions, OutputFiles, ProcessProbe,
-    looks_like_shell_id,
+    named_shell_id_of,
 };
 use crate::command_detectors::{CommandReader, PrCommandDetector, PushCommandDetector};
 use crate::conversation_switch_gate::{ConversationSwitchGate, StatusIdVerdict};
@@ -341,7 +341,8 @@ impl SessionTelemetry {
         }
     }
 
-    /// The computer these sessions run on can be reached again, so the time it could not is no idle time.
+    /// The computer these sessions run on can be reached again, so the time it could not is no idle time. The
+    /// background shells get their whole time again too, because what they did meanwhile is only read now.
     pub fn note_link_restored<Id: AsRef<str>>(&self, session_ids: impl IntoIterator<Item = Id>) {
         let now = self.now();
         for session_id in session_ids {
@@ -353,6 +354,7 @@ impl SessionTelemetry {
                 self.engine.set_idle_timestamp(session_id, now.get());
             }
             self.engine.mark_thinking_signal(session_id);
+            self.engine.mark_background_shells_alive(session_id);
         }
     }
 
@@ -1100,19 +1102,15 @@ impl SessionTelemetry {
         }
         self.engine.process_event(session_id, event);
         self.open_work.borrow_mut().observe(session_id, event);
-        let shell_id = event
-            .detail
-            .as_deref()
-            .filter(|detail| is_shell_start && looks_like_shell_id(detail));
-        let Some(shell_id) = shell_id else {
+        let Some(shell_id) = named_shell_id_of(event).filter(|_| is_shell_start) else {
             return;
         };
         let state = self.engine.state(session_id).unwrap_or_default();
-        if state.background_shell_ids.iter().any(|id| id == shell_id) {
+        if state.background_shell_ids.contains(shell_id) {
             self.open_work.borrow_mut().note_holding_shell(
                 session_id,
                 shell_id,
-                event.ts.get(),
+                self.timers.now_ms(),
                 event.expires_after_ms.map(Number::get),
             );
         }
@@ -1184,7 +1182,13 @@ impl SessionTelemetry {
             .expired_shell_ids(session_id, latest)
     }
 
+    /// While the session's computer cannot be reached, no end of a shell and no later limit can arrive.
     fn end_expired_holders(&self, session_id: &str) {
+        if self.host.is_activity_held(session_id) {
+            let now = self.timers.now_ms();
+            self.open_work.borrow_mut().defer_expiry(session_id, now);
+            return;
+        }
         for shell_id in self.expired_holders(session_id) {
             let state = self.engine.state(session_id).unwrap_or_default();
             if state.tracks_shell(&shell_id) {

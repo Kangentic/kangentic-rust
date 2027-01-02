@@ -64,7 +64,7 @@ impl From<Options> for BuildHooksOptions {
 
 #[test]
 fn gives_a_session_its_hooks() {
-    each_case("build-hooks", |case| {
+    each_case("newer/build-hooks", |case| {
         let command = |event: EventType, directives: &[String]| {
             let words = [event.as_str()].into_iter();
             let words = words.chain(directives.iter().map(String::as_str));

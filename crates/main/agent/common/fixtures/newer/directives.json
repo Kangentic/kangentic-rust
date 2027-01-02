@@ -1,0 +1,7 @@
+{
+  "commit": "d1b1d86527bddf2f80775c83f5cfd3033163d18e",
+  "sources": ["src/main/activity-engine/background-shell/background-hold-id.ts","src/main/agent/shared/directive-builders.ts","src/main/agent/shared/npm-shim-target.ts","src/main/shared/child-env.ts"],
+  "cases": [
+    {"input":["markCommandDetail",{"whenTool":"Bash","nested":["tool_input","command"]}],"output":"markCommandDetail:eyJ3aGVuVG9vbCI6IkJhc2giLCJuZXN0ZWQiOlsidG9vbF9pbnB1dCIsImNvbW1hbmQiXX0="}
+  ]
+}

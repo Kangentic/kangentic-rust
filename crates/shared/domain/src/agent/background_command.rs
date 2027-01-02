@@ -5,18 +5,30 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use kangentic_shared_types::text_enum;
+use kangentic_shared_types::{SessionEvent, text_enum};
 
 /// A shell id an agent may report, as a pattern for JavaScript. `\w` is ASCII only there.
 pub const SHELL_ID_PATTERN_SOURCE: &str = r"^[\w-]{1,64}$";
 
-/// Whether [`SHELL_ID_PATTERN_SOURCE`] matches.
+/// Whether [`SHELL_ID_PATTERN_SOURCE`] matches. Of a start ask [`named_shell_id_of`], because a command of one
+/// word matches too.
 #[must_use]
 pub fn is_shell_id(text: &str) -> bool {
     (1..=64).contains(&text.len())
         && text
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
+/// The id of the shell that a `background_shell_start` names. `None` when it has the command in its place, as
+/// an agent writes it that has no id yet.
+#[must_use]
+pub fn named_shell_id_of(event: &SessionEvent) -> Option<&String> {
+    let is_command = event.detail_is_command == Some(true);
+    event
+        .detail
+        .as_ref()
+        .filter(|detail| !is_command && is_shell_id(detail))
 }
 
 /// The keys that lead to a value in a hook's payload.

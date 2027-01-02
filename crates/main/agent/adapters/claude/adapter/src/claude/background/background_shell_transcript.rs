@@ -27,6 +27,8 @@ const TERMINAL_STATUSES: [&str; 6] = [
     "stopped",
 ];
 const CURSOR_LIMIT: usize = 32;
+/// How many ids that ended one conversation remembers. Only the newest few are ever asked about.
+const REMEMBERED_TERMINATED_IDS: usize = 256;
 const NEWLINE: u8 = b'\n';
 
 /// How far back the first read of a conversation looks. A command that ends at once is written about before the app
@@ -76,7 +78,7 @@ fn terminated_ids(text: &str) -> Vec<String> {
 
 /// Where the next read of a file goes on.
 #[derive(Debug, Clone, Default)]
-struct Cursor {
+struct Position {
     byte_offset: u64,
     /// The start of a line whose end is not written yet.
     carry: Vec<u8>,
@@ -84,7 +86,7 @@ struct Cursor {
     inside_partial_line: bool,
 }
 
-impl Cursor {
+impl Position {
     const fn at(byte_offset: u64) -> Self {
         Self {
             byte_offset,
@@ -107,6 +109,29 @@ impl Cursor {
             // One byte earlier, so a line that starts right where the part does is kept.
             Some(start) => Self::inside_a_line_at(start - 1),
         }
+    }
+}
+
+/// What is known of one conversation.
+#[derive(Default)]
+struct Cursor {
+    position: Position,
+    /// What has ended, the newest last. The file is never read again, and an end can be read before its command
+    /// is asked about: another one of the session was, or the file of a host came before its hooks.
+    terminated: IndexSet<String>,
+}
+
+impl Cursor {
+    fn remember(&mut self, ids: Vec<String>) {
+        for id in ids {
+            self.terminated.shift_remove(&id);
+            self.terminated.insert(id);
+        }
+        let too_many = self
+            .terminated
+            .len()
+            .saturating_sub(REMEMBERED_TERMINATED_IDS);
+        self.terminated.drain(..too_many);
     }
 }
 
@@ -135,7 +160,7 @@ impl ClaudeShellNotifications {
         }
     }
 
-    /// `reportTerminatedBackgroundShells(options)`: those of `shell_ids` that ended since the last call, each once.
+    /// `reportTerminatedBackgroundShells(options)`: those of `shell_ids` that ended, each once, whichever call read it.
     pub fn report_terminated(
         &self,
         query: &ClaudeTranscriptQuery,
@@ -145,35 +170,54 @@ impl ClaudeShellNotifications {
             return Vec::new();
         }
         let path = self.locator.peek(query);
-        let terminated = self.turns.take(&path, || self.read_on(&path));
-        let mut matched: IndexSet<String> = terminated.into_iter().collect();
-        matched.retain(|id| shell_ids.contains(id));
-        matched.into_iter().collect()
+        self.turns.take(&path, || {
+            self.read_on(&path);
+            let cursors = locked(&self.cursors);
+            let Some(known) = cursors.get(&path) else {
+                return Vec::new();
+            };
+            let asked: IndexSet<&String> = shell_ids.iter().collect();
+            let ended = asked
+                .into_iter()
+                .filter(|id| known.terminated.contains(*id));
+            ended.cloned().collect()
+        })
     }
 
-    fn read_on(&self, path: &str) -> Vec<String> {
+    fn read_on(&self, path: &str) {
         let Ok(stat) = self.locator.machine().disk.stat(path) else {
             locked(&self.cursors).shift_remove(path);
-            return Vec::new();
+            return;
         };
-        let known = locked(&self.cursors).get(path).cloned();
+        let known = locked(&self.cursors)
+            .get(path)
+            .map(|cursor| cursor.position.clone());
         match known {
-            // Somebody wrote the file anew, so what is in it is not news.
-            Some(cursor) if stat.size < cursor.byte_offset => {
-                self.keep(path, Cursor::at(stat.size));
-                Vec::new()
+            // Somebody wrote the file anew, so what is in it is not news. What ended stays ended.
+            Some(position) if stat.size < position.byte_offset => {
+                self.keep(path, Position::at(stat.size), Vec::new());
             }
-            Some(cursor) if stat.size == cursor.byte_offset => Vec::new(),
+            // Nothing new, and still in use: it is not the one to forget next.
+            Some(position) if stat.size == position.byte_offset => {
+                self.keep(path, position, Vec::new());
+            }
             known => {
-                let cursor = known.unwrap_or_else(|| Cursor::first_of(stat.size));
-                self.read_from(path, stat.size, cursor).unwrap_or_default()
+                let position = known.unwrap_or_else(|| Position::first_of(stat.size));
+                if let Some((next, ended)) = self.read_from(path, stat.size, position) {
+                    self.keep(path, next, ended);
+                }
             }
         }
     }
 
-    /// `None` when the file cannot be read, and then the next call reads the same part again. `None` as well when all of it
-    /// is the rest of the line the first part began in, which is skipped.
-    fn read_from(&self, path: &str, size: u64, cursor: Cursor) -> Option<Vec<String>> {
+    /// What ended in the new part, and where the next read goes on. `None` when the file cannot be read, and then the
+    /// next call reads the same part again.
+    fn read_from(
+        &self,
+        path: &str,
+        size: u64,
+        cursor: Position,
+    ) -> Option<(Position, Vec<String>)> {
         let file = self.locator.machine().disk.open(path).ok()?;
         let length = usize::try_from(size - cursor.byte_offset).ok()?;
         let mut appended = file.read_at(cursor.byte_offset, length).ok()?;
@@ -181,8 +225,7 @@ impl ClaudeShellNotifications {
         let byte_offset = cursor.byte_offset + appended.len() as u64;
         if cursor.inside_partial_line {
             let Some(end) = appended.iter().position(|&byte| byte == NEWLINE) else {
-                self.keep(path, Cursor::inside_a_line_at(byte_offset));
-                return None;
+                return Some((Position::inside_a_line_at(byte_offset), Vec::new()));
             };
             appended.drain(..=end);
         }
@@ -190,17 +233,18 @@ impl ClaudeShellNotifications {
         lines.append(&mut appended);
         let last_end = lines.iter().rposition(|&byte| byte == NEWLINE);
         let carry = lines.split_off(last_end.map_or(0, |end| end + 1));
-        let next = Cursor {
+        let next = Position {
             carry,
-            ..Cursor::at(byte_offset)
+            ..Position::at(byte_offset)
         };
-        self.keep(path, next);
-        Some(terminated_ids(&String::from_utf8_lossy(&lines)))
+        Some((next, terminated_ids(&String::from_utf8_lossy(&lines))))
     }
 
-    fn keep(&self, path: &str, cursor: Cursor) {
+    fn keep(&self, path: &str, position: Position, ended: Vec<String>) {
         let mut cursors = locked(&self.cursors);
-        cursors.shift_remove(path);
+        let mut cursor = cursors.shift_remove(path).unwrap_or_default();
+        cursor.position = position;
+        cursor.remember(ended);
         cursors.insert(path.to_owned(), cursor);
         if cursors.len() > CURSOR_LIMIT {
             cursors.shift_remove_index(0);

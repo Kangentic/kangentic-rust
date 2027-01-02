@@ -12,6 +12,9 @@
 //! has not. That is looked at once a minute, or at once after [`BgShellWatcher::request_agent_absence_check`].
 //!
 //! Listing every process is slow, so a cycle in which no session needs the list only checks the terminals.
+//!
+//! A session on an SSH host has a terminal and no process here. So nothing above holds for it but the
+//! transcript and the time limits of its shells. Its ids and numbers say nothing about this computer's processes.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -45,6 +48,24 @@ pub const AGENT_ABSENCE_REQUEST_CYCLES: u32 = 5;
 
 /// How many cycles are spent on finding a new shell's process.
 const PID_CAPTURE_RETRY_CYCLES: u32 = 3;
+
+/// Where the shell of a session's terminal runs. The agent runs below it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootProcess {
+    /// On this computer, with this process id.
+    Here(u32),
+    /// On an SSH host, so this computer has no process of it.
+    OnHost,
+}
+
+impl RootProcess {
+    const fn pid_here(self) -> Option<u32> {
+        match self {
+            Self::Here(pid) => Some(pid),
+            Self::OnHost => None,
+        }
+    }
+}
 
 /// The list of processes, as the watcher asks for it.
 pub trait ProcessProbe {
@@ -91,8 +112,8 @@ impl OutputFiles for SystemOutputFiles {
 
 /// What the watcher asks its owner, and tells it. A call may call the watcher again.
 pub trait BgShellHost {
-    /// The process id of the session's terminal, which is its shell. The agent runs below it.
-    fn root_pid(&self, session_id: &str) -> Option<u32>;
+    /// `None` for a session without a terminal.
+    fn root_process(&self, session_id: &str) -> Option<RootProcess>;
 
     /// How many background shells the engine tracks.
     fn active_shell_count(&self, session_id: &str) -> u32;
@@ -170,7 +191,7 @@ struct SampledOutput {
 }
 
 struct SessionWatch {
-    root_pid: u32,
+    root: RootProcess,
     /// Shells that are no background work, such as an MCP server's. `None` until the first list.
     pre_existing_helpers: Option<u32>,
     helper_pids: HashSet<u32>,
@@ -188,9 +209,9 @@ struct SessionWatch {
 }
 
 impl SessionWatch {
-    fn new(root_pid: u32) -> Self {
+    fn new(root: RootProcess) -> Self {
         Self {
-            root_pid,
+            root,
             pre_existing_helpers: None,
             helper_pids: HashSet::new(),
             held_back_helper_pids: HashSet::new(),
@@ -368,22 +389,29 @@ impl BgShellWatcher {
         self.sessions.borrow().get(session_id).cloned()
     }
 
+    /// The session, when its processes are on this computer.
+    fn session_here(&self, session_id: &str) -> Option<Rc<RefCell<SessionWatch>>> {
+        self.session(session_id)
+            .filter(|session| session.borrow().root != RootProcess::OnHost)
+    }
+
     /// Starts to watch a session once its terminal runs. A session that is watched gets its new terminal.
     pub fn register_session(&self, session_id: &str) {
         if self.disposed.get() {
             return;
         }
-        let Some(root_pid) = self.host.root_pid(session_id).filter(|pid| *pid > 0) else {
+        let root = self.host.root_process(session_id);
+        let Some(root) = root.filter(|root| *root != RootProcess::Here(0)) else {
             return;
         };
         self.reset_poll_backoff();
         if let Some(session) = self.session(session_id) {
             let mut session = session.borrow_mut();
-            session.root_pid = root_pid;
+            session.root = root;
             session.agent_absent_observations = 0;
             return;
         }
-        let session = Rc::new(RefCell::new(SessionWatch::new(root_pid)));
+        let session = Rc::new(RefCell::new(SessionWatch::new(root)));
         self.sessions
             .borrow_mut()
             .insert(session_id.to_owned(), session);
@@ -404,7 +432,7 @@ impl BgShellWatcher {
 
     /// Looks for the session's agent in the next cycles, and not only at the next minute.
     pub fn request_agent_absence_check(&self, session_id: &str) {
-        if self.disposed.get() || self.session(session_id).is_none() {
+        if self.disposed.get() || self.session_here(session_id).is_none() {
             return;
         }
         self.absence_check_requests
@@ -425,7 +453,7 @@ impl BgShellWatcher {
         if self.disposed.get() || pid == 0 {
             return;
         }
-        let Some(session) = self.session(session_id) else {
+        let Some(session) = self.session_here(session_id) else {
             return;
         };
         session
@@ -445,7 +473,7 @@ impl BgShellWatcher {
         if self.disposed.get() {
             return;
         }
-        let Some(session) = self.session(session_id) else {
+        let Some(session) = self.session_here(session_id) else {
             return;
         };
         if session.borrow().tracked_shell_pids.contains_key(shell_id) {
@@ -525,7 +553,13 @@ impl BgShellWatcher {
             return;
         }
         self.polling.set(true);
-        let session_ids: Vec<String> = self.sessions.borrow().keys().cloned().collect();
+        // The sessions on a host come first, so that a slow or a failed list holds none of them up.
+        let session_ids = self.check_host_sessions();
+        if session_ids.is_empty() {
+            self.consecutive_tree_cycles.set(0);
+            self.end_cycle();
+            return;
+        }
         let needs_list = session_ids
             .iter()
             .any(|session_id| self.needs_list(session_id));
@@ -549,6 +583,28 @@ impl BgShellWatcher {
                 watcher.end_cycle();
             }
         }));
+    }
+
+    /// Looks at each session on an SSH host, and gives back the ids of the others. No process here tells that
+    /// such a session is over, so one without a terminal is forgotten. Whoever ended it has settled its state.
+    fn check_host_sessions(&self) -> Vec<String> {
+        let all: Vec<(String, Rc<RefCell<SessionWatch>>)> = self
+            .sessions
+            .borrow()
+            .iter()
+            .map(|(session_id, session)| (session_id.clone(), session.clone()))
+            .collect();
+        let mut here = Vec::new();
+        for (session_id, session) in all {
+            if session.borrow().root != RootProcess::OnHost {
+                here.push(session_id);
+            } else if self.host.root_process(&session_id).is_none() {
+                self.unregister_session(&session_id);
+            } else {
+                self.drain_from_transcript(&session_id, &session);
+            }
+        }
+        here
     }
 
     fn end_cycle(&self) {
@@ -606,18 +662,17 @@ impl BgShellWatcher {
         let Some(session) = self.session(session_id) else {
             return;
         };
-        let root_pid = {
-            let mut session = session.borrow_mut();
-            session.candidate_foreground_shell_pid = None;
-            session.root_pid
+        let Some(root_pid) = session.borrow().root.pid_here() else {
+            return;
         };
+        session.borrow_mut().candidate_foreground_shell_pid = None;
         if !self.has_root_died(session_id, root_pid) {
             self.drain_from_transcript(session_id, &session);
         }
     }
 
     /// Asks the transcript about the named shells with no known process, and about those only the ledger
-    /// holds, in one read, because the transcript is read on from where the last read stopped.
+    /// holds, in one read, so that the transcript is opened once a cycle.
     fn drain_from_transcript(&self, session_id: &str, session: &RefCell<SessionWatch>) {
         self.host.end_expired_holders(session_id);
         let mut shell_ids = self.host.named_shell_ids(session_id);
@@ -670,16 +725,18 @@ impl BgShellWatcher {
         let Some(session) = self.session(session_id) else {
             return;
         };
-        let root_pid = session.borrow().root_pid;
+        let Some(root_pid) = session.borrow().root.pid_here() else {
+            return;
+        };
         if self.has_root_died(session_id, root_pid) {
             return;
         }
         self.drain_from_transcript(session_id, &session);
         // The terminal runs, so a list without it is a failed one.
-        let root_pid = session.borrow().root_pid;
-        if !all_pids.contains(&root_pid) {
+        let root_pid = session.borrow().root.pid_here();
+        let Some(root_pid) = root_pid.filter(|pid| all_pids.contains(pid)) else {
             return;
-        }
+        };
         let tree = SessionTree::new(by_parent, root_pid);
         if self.is_agent_gone(session_id, &session, &tree) {
             return;

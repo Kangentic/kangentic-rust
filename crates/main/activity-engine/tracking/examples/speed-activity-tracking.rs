@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use kangentic_activity_tracking::background_shell::RootProcess;
 use kangentic_activity_tracking::{
     ActivityEngine, AgentSessionIdReport, BackgroundShellServiceOutcome, CommandReader, EndedTurn,
     EngineState, SessionTelemetry, ShellEndSource, SystemClock, TelemetryHost, TelemetryParts,
@@ -122,7 +123,7 @@ impl TelemetryHost for Nothing {
     fn is_activity_held(&self, _: &str) -> bool {
         false
     }
-    fn session_root_pid(&self, _: &str) -> Option<u32> {
+    fn session_root_process(&self, _: &str) -> Option<RootProcess> {
         None
     }
     fn background_shell_output_file(&self, _: &str, _: &str) -> Option<PathBuf> {

@@ -3,7 +3,7 @@
 use indexmap::IndexSet;
 
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;
-use kangentic_shared_domain::agent::is_shell_id;
+use kangentic_shared_domain::agent::named_shell_id_of;
 use kangentic_shared_types::{EventType, IdleReason, SessionEvent};
 
 use super::state::{PendingTool, SessionState, SubagentLifecycle, count};
@@ -248,7 +248,7 @@ impl SessionState {
         if let Some(tool_id) = set_text(event.tool_id.as_ref()) {
             self.drop_pending_tool(tool_id);
         }
-        let Some(shell_id) = event.detail.as_ref().filter(|detail| is_shell_id(detail)) else {
+        let Some(shell_id) = named_shell_id_of(event) else {
             self.anonymous_shell_count += 1;
             if let Some(tool_id) = event.tool_id.as_ref().filter(|_| declares_no_hold(event)) {
                 remember(&mut self.exempt_shell_tool_ids, tool_id);

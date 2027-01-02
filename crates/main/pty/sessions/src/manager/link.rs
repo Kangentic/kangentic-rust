@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_activity_tracking::background_shell::RootProcess;
 use kangentic_activity_tracking::{
     ActivitySource, AgentSessionIdReport, EndedTurn, SessionIdCaptureSource, TelemetryHost,
     TurnStartCause, mark_rate_limits, with_rate_limit_agent,
@@ -808,10 +809,11 @@ impl TelemetryHost for Link {
         })
     }
 
-    fn session_root_pid(&self, session_id: &str) -> Option<u32> {
+    fn session_root_process(&self, session_id: &str) -> Option<RootProcess> {
         let session = self.session(session_id)?;
         let pty = session.pty.borrow().clone()?;
-        pty.pid()
+        // Only a terminal on a host has no process id here.
+        Some(pty.pid().map_or(RootProcess::OnHost, RootProcess::Here))
     }
 
     fn background_shell_output_file(&self, session_id: &str, shell_id: &str) -> Option<PathBuf> {

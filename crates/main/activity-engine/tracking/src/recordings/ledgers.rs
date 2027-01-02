@@ -17,33 +17,37 @@ use crate::{
 
 #[test]
 fn lists_what_is_under_way() {
-    assert_scripts("open-work", |ledger: &mut OpenWorkLedger, step| {
-        let session_id = step.text(0);
-        match step.method.as_str() {
-            "observe" => ledger.observe(&session_id, &step.argument::<SessionEvent>(1)),
-            "noteHoldingShell" => {
-                ledger.note_holding_shell(
-                    &session_id,
-                    &step.text(1),
-                    step.argument(2),
-                    step.argument(3),
-                );
-            }
-            "closeShells" => {
-                let shell_ids: Vec<String> = step.argument(1);
-                ledger.close_shells(&session_id, shell_ids.iter().map(String::as_str));
-            }
-            "expiredShellIds" => {
-                return answer(ledger.expired_shell_ids(&session_id, step.argument(1)));
-            }
-            "closeToolCallById" => ledger.close_tool_call_by_id(&session_id, &step.text(1)),
-            "noteInterrupted" => ledger.note_interrupted(&session_id),
-            "forget" => ledger.forget(&session_id),
-            "get" => return answer(ledger.get(&session_id)),
-            other => panic!("{other}"),
+    assert_scripts("open-work", open_work_answer);
+    assert_scripts("newer/open-work", open_work_answer);
+}
+
+fn open_work_answer(ledger: &mut OpenWorkLedger, step: &Step) -> Value {
+    let session_id = step.text(0);
+    match step.method.as_str() {
+        "observe" => ledger.observe(&session_id, &step.argument::<SessionEvent>(1)),
+        "noteHoldingShell" => {
+            ledger.note_holding_shell(
+                &session_id,
+                &step.text(1),
+                step.argument(2),
+                step.argument(3),
+            );
         }
-        Value::Null
-    });
+        "closeShells" => {
+            let shell_ids: Vec<String> = step.argument(1);
+            ledger.close_shells(&session_id, shell_ids.iter().map(String::as_str));
+        }
+        "expiredShellIds" => {
+            return answer(ledger.expired_shell_ids(&session_id, step.argument(1)));
+        }
+        "closeToolCallById" => ledger.close_tool_call_by_id(&session_id, &step.text(1)),
+        "noteInterrupted" => ledger.note_interrupted(&session_id),
+        "deferExpiry" => ledger.defer_expiry(&session_id, step.argument(1)),
+        "forget" => ledger.forget(&session_id),
+        "get" => return answer(ledger.get(&session_id)),
+        other => panic!("{other}"),
+    }
+    Value::Null
 }
 
 #[test]

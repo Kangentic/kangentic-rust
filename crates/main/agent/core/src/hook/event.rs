@@ -282,6 +282,7 @@ impl<'call> Transform<'call> {
                     self.event.set("launchesSubagent", true);
                 }
             }
+            "markCommandDetail" => self.mark_command_detail(payload),
             "setToolWhen" => self.set_tool_when(payload),
             "setTypeWhenDetailContains" => {
                 let lowered = |text: &str| text.to_lowercase();
@@ -441,6 +442,28 @@ impl<'call> Transform<'call> {
             .map_or_else(|| units("undefined"), Json::to_text);
         if named("equals").and_then(Json::as_text) == Some(&value) {
             self.assign("type", named("to"));
+        }
+    }
+
+    /// A command of one word (`make`) looks like a shell's id, so what reads the event cannot tell the two apart.
+    fn mark_command_detail(&mut self, payload: &Json) {
+        let named = |name: &str| payload.named(name);
+        let is_start = self.event.named("type").and_then(Json::as_text)
+            == Some(&units("background_shell_start"));
+        let Some(nested) = named("nested").and_then(Json::as_list).filter(|_| is_start) else {
+            return;
+        };
+        if self.context.is_none() || !same(self.tool_name(), named("whenTool")) {
+            return;
+        }
+        let command = self
+            .field(nested.first())
+            .filter(|container| container.is_object())
+            .and_then(|container| container.at(nested.get(1))?.as_text());
+        let is_command =
+            command.is_some_and(|command| self.detail() == Some(first(command, FIELD_CAP)));
+        if is_command {
+            self.event.set("detailIsCommand", true);
         }
     }
 

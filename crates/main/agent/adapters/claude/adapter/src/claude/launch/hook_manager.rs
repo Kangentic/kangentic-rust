@@ -199,6 +199,8 @@ fn tool_start_directives() -> Vec<String> {
             equals: "true".to_owned(),
             to: EventType::BackgroundShellStart,
         }),
+        // That start has no id yet, so its detail is the command.
+        mark_command_detail("Bash", ("tool_input", "command")),
         type_when(TypeWhenRule {
             when_tool: None,
             nested: None,

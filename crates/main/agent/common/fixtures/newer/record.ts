@@ -1,4 +1,5 @@
 // What the desktop app at d1b1d8652 answers, which is newer than 0.74.0. Record it with `--original <clone>`.
+import * as directives from '../../../../../../src/main/agent/shared/directive-builders';
 import { withoutOwnProcessVariables } from '../../../../../../src/main/shared/child-env';
 import * as made from '../../../../../../tests/fixtures/npm-shim-fixtures';
 import { FOLDER, SHIM, call, scriptWithoutExtension, small, text, there, type Files, type Input } from '../recordings/npm-shim-target';
@@ -122,6 +123,10 @@ export default {
       [{ PATH: '/bin', CHROME_CRASHPAD_PIPE_NAME: 'x' }], [{ Chrome_Crashpad_Pipe_Name: 'x', OTHER: 'kept' }], [{ SET: 'value', UNSET: undefined }],
       ...HELPERS.map((helper) => [{ CHROME_DEVEL_SANDBOX: helper, OTHER: 'kept' }]), [{ chrome_devel_sandbox: '/opt/Kangentic/chrome-sandbox' }],
     ],
+  },
+  directives: {
+    call: (name: string, ...values: unknown[]) => (directives as unknown as Record<string, (...values: unknown[]) => string>)[name](...values),
+    inputs: [['markCommandDetail', { whenTool: 'Bash', nested: ['tool_input', 'command'] }]] as [string, ...unknown[]][],
   },
   'npm-shims-without-extension': { platform: 'win32', call, inputs: withoutExtension.map(small) },
   'npm-shims-variables': { platform: 'win32', call, inputs: underVariable.map(small) },

@@ -115,9 +115,10 @@ Elsewhere:
 
 | File | Role |
 |------|------|
-| `crates/main/agent/core/src/hook/event.rs` | What the `agent-hook` program does with a hook call: it writes a line to `events.jsonl`. It decodes typed `<kind>:<base64(JSON)>` directives (`extractTool`, `setTypeWhen`, `markSubagentLaunch` and others), which `crates/main/agent/common/src/agent/prompt/directive_builders.rs` builds. The path of the file is either written out or the word `env:<NAME>`, read from the hook's environment when it runs. Agents without settings per session (Grok) use the second form: one hook file per folder serves every session, and a session without the variable, such as the user's own run of the CLI, writes nothing |
+| `crates/main/agent/core/src/hook/event.rs` | What the `agent-hook` program does with a hook call: it writes a line to `events.jsonl`. It decodes typed `<kind>:<base64(JSON)>` directives (`extractTool`, `setTypeWhen`, `markSubagentLaunch`, `markCommandDetail` and others), which `crates/main/agent/common/src/agent/prompt/directive_builders.rs` builds. The path of the file is either written out or the word `env:<NAME>`, read from the hook's environment when it runs. Agents without settings per session (Grok) use the second form: one hook file per folder serves every session, and a session without the variable, such as the user's own run of the CLI, writes nothing |
 | `crates/main/agent/adapters/claude/adapter/src/claude/launch/hook_manager.rs` | Claude Code's hooks |
 | `crates/main/agent/adapters/claude/sessions/src/claude/permission_rejection_transcript.rs` | Notices a denial (task #640): it reads a failed `tool_result` for the awaited tool id from the session's transcript and those of its subagents, once it is 2.5 s old, whatever its wording. It covers a user's denial and the CLI's own, which no hook can report |
+| `crates/shared/domain/src/agent/background_command.rs` | Which shell a start names (`named_shell_id_of`) |
 | `crates/shared/domain/src/activity_engine.rs` | The one place that says which states are busy and which wait for the user (`is_active`, `requires_user_interaction`, `disposition_of`) |
 | `crates/shared/types/src/activity.rs` | `ActivityState`, `ActivityReason`, `EventType`, `SessionEvent` |
 

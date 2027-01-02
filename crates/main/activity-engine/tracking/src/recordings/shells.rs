@@ -15,7 +15,8 @@ use crate::background_shell::process_tree::{
     is_shell_like, parse_posix_ps, parse_windows_csv, topmost_shells,
 };
 use crate::background_shell::{
-    BgShellHost, BgShellWatcher, BgShellWatcherOptions, OutputFileSample, OutputFiles, ProcessProbe,
+    BgShellHost, BgShellWatcher, BgShellWatcherOptions, OutputFileSample, OutputFiles,
+    ProcessProbe, RootProcess,
 };
 use crate::timers::{Clock, ManualClock};
 
@@ -54,6 +55,15 @@ fn process_rows() {
 struct Shells {
     named: Vec<String>,
     unnamed: u32,
+}
+
+/// A story's `roots`: a number here, `null` on a host, and no entry without a terminal.
+pub(super) fn root_of(
+    mut roots: HashMap<String, Option<u32>>,
+    session_id: &str,
+) -> Option<RootProcess> {
+    let root = roots.remove(session_id)?;
+    Some(root.map_or(RootProcess::OnHost, RootProcess::Here))
 }
 
 type ListDone = Box<dyn FnOnce(Vec<ProcessInfo>)>;
@@ -142,10 +152,8 @@ impl OutputFiles for World {
 }
 
 impl BgShellHost for World {
-    fn root_pid(&self, session_id: &str) -> Option<u32> {
-        self.fact::<HashMap<String, u32>>("roots")
-            .get(session_id)
-            .copied()
+    fn root_process(&self, session_id: &str) -> Option<RootProcess> {
+        root_of(self.fact("roots"), session_id)
     }
 
     fn active_shell_count(&self, session_id: &str) -> u32 {
@@ -231,11 +239,12 @@ impl BgShellHost for World {
     }
 }
 
-/// 134 stories. Besides the answers, this proves that every kind of call was made at least once.
+/// Besides the answers, this proves that every kind of call was made at least once.
 #[test]
 fn bg_shell_watcher() {
     let mut kinds: HashMap<String, usize> = HashMap::new();
-    for case in load("bg-shell-watcher") {
+    let recordings = ["bg-shell-watcher", "newer/bg-shell-watcher"];
+    for case in recordings.into_iter().flat_map(load) {
         let (clock, timers) = ManualClock::with_timers();
         let world = Rc::new(World {
             clock,

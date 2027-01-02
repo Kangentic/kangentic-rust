@@ -82,8 +82,12 @@ const layers: [Layers, string[]][] = [
 
 const designFiles: Files = { '/home/dev/app/.kangentic/drawings/1/a': 'x', '/tmp/a': 'x' };
 
-export default {
+/** They changed after 0.74.0, so `newer/record.ts` has them. */
+export const newer = {
   'build-hooks': { call: (existing: Hooks, more: object) => buildHooks('', '', existing, { ...more, eventCommand: (event, ...directives) => [event, ...directives].join(' ') }), inputs: options },
+};
+
+export default {
   'event-command-arguments': { platform: 'linux', call: (events: string) => buildHooks('/app/event-bridge.js', events, {}).SubagentStop[0].hooks[0].command.replace(/^.*?\.js" /, ''), inputs: each(['/s/events.jsonl', '/a b/$x/e.jsonl']) },
   'hook-specs': { call: () => [CLAUDE_PLAN_APPROVAL_SPEC, CLAUDE_BACKGROUND_SHELL_HINT_SPEC, claudeSessionStartContextReply('Hello'), CLAUDE_PLAN_TOOL_APPROVAL_MATCHER, CLAUDE_PLAN_INPUT_JUDGED_TOOLS], inputs: [[]] },
   'browser-policy-spec': { call: claudeBrowserPolicySpec, inputs: [[['claude-in-chrome', 'e2e-browser'], '/config/browser.json'], [[], 'C:\\x']] as [string[], string][] },

@@ -471,8 +471,8 @@ absence can be concluded) would close every kind of tree the list cannot see.
 ## A session on an SSH host
 
 A session on an SSH host (#913) has no tree here at all. Its terminal has no pid on this computer, so the
-watcher does not register it, and a check asked for it goes nowhere. Before the fix for DESKTOP-4Y the
-start bound still asked the sweep to look at such a session, and nothing ever did. A host resume whose
+watcher keeps the session only to read its transcript and time limits. The sweep never looks at it, and a
+check asked for it goes nowhere. Before the fix for DESKTOP-4Y the start bound still asked the sweep to look at such a session, and nothing ever did. A host resume whose
 conversation never took a turn printed Claude's "No conversation found", Claude exited, and the task kept
 a bare remote shell until a person or the idle timeout paused it. The same gap kept a host Command Terminal
 open after its agent's `/exit`.

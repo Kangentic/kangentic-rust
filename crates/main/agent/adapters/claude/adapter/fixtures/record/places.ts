@@ -29,7 +29,7 @@ type Ask = { find: Query } | { resolve: Query } | { peek: Query } | { resume: Qu
 type Walk = (Step | Ask)[];
 const ROOT = '/home/dev/.claude/projects';
 const TREE = '/home/dev/app/.kangentic/worktrees/9';
-const at = (folder: string, id = 'c-1') => `${ROOT}/${folder}/${id}.jsonl`;
+export const at = (folder: string, id = 'c-1') => `${ROOT}/${folder}/${id}.jsonl`;
 const here: Query = { id: 'c-1', cwd: TREE };
 const other: Query = { id: 'c-2', cwd: TREE };
 const inTree = at('-home-dev-app--kangentic-worktrees-9');
@@ -123,14 +123,15 @@ const settingsTexts = [null, '{}', '{"autoMemoryDirectory":"~/x"}', '{"autoMemor
 
 // Which commands ended.
 const SESSION = '790dfef5-8325-48fd-bd0f-bd6789a48871';
-const SHELL_FILE = at('-work', SESSION);
+export const SHELL_FILE = at('-work', SESSION);
 const notice = (inside: string) => line({ type: 'user', message: { role: 'user', content: `<task-notification>\n${inside}\n</task-notification>` }, sessionId: SESSION });
-const ended = (id: string, status = 'completed') => notice(`<task-id>${id}</task-id>\n<command>npx vitest</command>\n<status>${status}</status>`);
+export const ended = (id: string, status = 'completed') => notice(`<task-id>${id}</task-id>\n<command>npx vitest</command>\n<status>${status}</status>`);
 const monitor = (id: string, event: string) => notice(`<task-id>${id}</task-id>\n<summary>Monitor event</summary>\n<event>${event}</event>`);
-interface AskShells { ids: string[]; session?: string }
-const shells = (...ids: string[]): AskShells => ({ ids });
+export interface AskShells { ids: string[]; session?: string }
+export const shells = (...ids: string[]): AskShells => ({ ids });
 const long = ended('half');
-const shellWalks: (Step | AskShells)[][] = [
+/** What 0.74.0 answers to them is no longer compared: `newer/record.ts` has them. */
+export const shellWalks: (Step | AskShells)[][] = [
   [shells('a'), put(SHELL_FILE, 0, ended('a')), shells('a'), shells('a')],
   [put(SHELL_FILE, 0, ''), shells('a'), ['append', SHELL_FILE, ended('a') + ended('b') + ended('a'), 1], shells('b', 'a'), ['append', SHELL_FILE, ended('b'), 2], shells('a'), shells('b')],
   [put(SHELL_FILE, 0, long.slice(0, 80)), shells('half'), ['append', SHELL_FILE, long.slice(80, 120), 1], shells('half'), ['append', SHELL_FILE, long.slice(120) + ended('next').slice(0, 60), 2], shells('half', 'next'), ['append', SHELL_FILE, ended('next').slice(60), 3], shells('half', 'next')],
@@ -145,7 +146,7 @@ const shellWalks: (Step | AskShells)[][] = [
   [put(SHELL_FILE, 0, '<task-notification><status>failed</status><task-id>last</task-id>\n<task-id>other</task-id>\n<task-id>no word</task-id><task-id></task-id>'), shells('last', 'other', 'no word', '')],
   [put(SHELL_FILE, 0, ended('a')), shells(), { ids: ['a'], session: `x/../${SESSION}` }, { ids: ['a'], session: '' }, { ids: ['a'], session: 'x'.repeat(65) }, shells('a')],
 ];
-const drain = (steps: (Step | AskShells)[]) => {
+export const drain = (steps: (Step | AskShells)[]) => {
   clearClaudeTranscriptLocatorCacheForTests();
   resetBackgroundShellTranscriptCursorsForTests();
   const answers: string[][] = [];
@@ -267,7 +268,6 @@ export default {
       [{ '/config/projects/-a/c-1.jsonl/x': 'x', '/config/projects/-b/c-2.jsonl': 'x' }, '/a'], [{}, '/a'],
     ] as [Files, string][],
   },
-  'terminated-shells': { platform: 'linux', now: NOW, files: () => ({}), call: onDisk(drain), inputs: each(shellWalks) },
   'tasks-cwd-slug': { call: claudeTasksCwdSlug, inputs: each(['C:\\Users\\dev\\my.app', '/home/dev/my_app x', '', 'a:b/c\\d.e']) },
   'task-output-linux': { platform: 'linux', files: () => ({}), call: onDisk((steps: Step[], cwd: string, id: string) => { steps.forEach(apply); return resolveBackgroundTaskOutputFile({ cwd, shellId: id }); }), inputs: outputs },
   'task-output-win32': {

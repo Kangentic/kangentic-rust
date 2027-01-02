@@ -264,6 +264,14 @@ pub fn mark_subagent_launch(tools: &[&str]) -> Directive {
     Ok(encode("markSubagentLaunch", &json!({ "tools": tools })))
 }
 
+/// `markCommandDetail(rule)`: the detail of a `background_shell_start` of this tool is its command, and not a
+/// shell's id, when it is the text at `nested`. It reads the detail and the type, so it comes after what sets them.
+#[must_use]
+pub fn mark_command_detail(when_tool: &str, nested: (&str, &str)) -> String {
+    let payload = json!({ "whenTool": when_tool, "nested": nested });
+    encode("markCommandDetail", &payload)
+}
+
 /// `setTypeWhenDetailContains(contains, to)`
 #[must_use]
 pub fn set_type_when_detail_contains(contains: &str, to: EventType) -> String {
@@ -437,6 +445,12 @@ mod tests {
             "setTypeWhen" => set_type_when(&case.argument(1)),
             "setToolWhen" => Ok(set_tool_when(&case.argument(1))),
             "markSubagentLaunch" => mark_subagent_launch(&list(1)),
+            "markCommandDetail" => {
+                let rule: Value = case.argument(1);
+                let part = |index: usize| rule["nested"][index].as_str().unwrap();
+                let when_tool = rule["whenTool"].as_str().unwrap();
+                Ok(mark_command_detail(when_tool, (part(0), part(1))))
+            }
             "setTypeWhenDetailContains" => Ok(set_type_when_detail_contains(&text(1), event(2))),
             "setTypeWhenDetailMatches" => Ok(set_type_when_detail_matches(&text(1), event(2))),
             "extractDetailPattern" => Ok(extract_detail_pattern(&text(1), &text(2))),
@@ -460,8 +474,10 @@ mod tests {
 
     #[test]
     fn writes_each_directive_as_the_original() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "directives") {
-            case.assert_result(&build(&case));
+        for fixture in ["directives", "newer/directives"] {
+            for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
+                case.assert_result(&build(&case));
+            }
         }
     }
 

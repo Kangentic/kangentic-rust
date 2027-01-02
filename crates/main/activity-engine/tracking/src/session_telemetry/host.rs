@@ -8,6 +8,7 @@ use kangentic_shared_types::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::background_shell::RootProcess;
 use crate::engine::{EndedTurn, TurnStartCause};
 
 /// How an agent's session id was found (`SessionIdCaptureSource`).
@@ -174,8 +175,8 @@ pub trait TelemetryHost {
     /// Silence means nothing now, because the session's computer cannot be reached.
     fn is_activity_held(&self, session_id: &str) -> bool;
 
-    /// The process id of the session's terminal.
-    fn session_root_pid(&self, session_id: &str) -> Option<u32>;
+    /// Where the shell of the session's terminal runs. `None` for a session without a terminal.
+    fn session_root_process(&self, session_id: &str) -> Option<RootProcess>;
 
     /// Where the agent writes a background shell's output.
     fn background_shell_output_file(&self, session_id: &str, shell_id: &str) -> Option<PathBuf>;

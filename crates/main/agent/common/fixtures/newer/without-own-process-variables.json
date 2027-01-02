@@ -1,6 +1,6 @@
 {
   "commit": "d1b1d86527bddf2f80775c83f5cfd3033163d18e",
-  "sources": ["src/main/agent/shared/npm-shim-target.ts","src/main/shared/child-env.ts"],
+  "sources": ["src/main/activity-engine/background-shell/background-hold-id.ts","src/main/agent/shared/directive-builders.ts","src/main/agent/shared/npm-shim-target.ts","src/main/shared/child-env.ts"],
   "cases": [
     {"input":[{"PATH":"/bin","CHROME_CRASHPAD_PIPE_NAME":"x"}],"output":{"PATH":"/bin"}},
     {"input":[{"Chrome_Crashpad_Pipe_Name":"x","OTHER":"kept"}],"output":{"OTHER":"kept"}},
