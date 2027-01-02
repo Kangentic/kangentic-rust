@@ -1269,7 +1269,8 @@ rather than left stalling.
 ## The sidebar indicator
 
 The toolbar button and the rail's item reflect only the current project, so the same glyph is mirrored per project in the
-sidebar: `SidebarCommandTerminalIndicator` in each `ProjectListItem` row. The sidebar's collapsed
+sidebar: `SidebarCommandTerminalIndicator` in each `ProjectListItem` row. A folded group's header draws
+the same glyph with the sum of its projects' terminals. The sidebar's collapsed
 strip of project initials, which drew a plain tone dot per project, went with the app rail. With
 the sidebar hidden, only those two show terminal state, and only for the open project.
 
@@ -1287,7 +1288,8 @@ reverted: project names vary enough that the glyph landed at a different x on ev
 
 Clicking it switches to that project and reopens its panel via the same
 `pending_open_command_terminal` flag the notification-click path uses, armed only once the switch
-is confirmed. Awaiting is not enough: opening a project also ends without switching when a moved
+is confirmed. On a folded group's header, a click opens the first project with a terminal in the
+state the glyph shows. Awaiting is not enough: opening a project also ends without switching when a moved
 or renamed folder routes to the "Locate Folder" dialog. So the
 sidebar re-reads the current project after the await and leaves the flag disarmed unless it landed.
 Arming on those paths opens the panel on the outgoing project.
