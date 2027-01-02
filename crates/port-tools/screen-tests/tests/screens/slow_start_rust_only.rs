@@ -1,5 +1,5 @@
-//! A slow shell can take minutes to run the line that starts the agent. The core says so in a push that changes nothing else of the session,
-//! which the desktop app does since 0.74.0. Without this a card and its window show the model of the column at 0%, as if an agent ran there
+//! A slow shell can take minutes to run the line that starts the agent. The core says so in a push that changes nothing else of the session.
+//! Without this a card and its window show the model of the column at 0%, as if an agent ran there
 //! and had nothing to do.
 use serde_json::{Value, json};
 

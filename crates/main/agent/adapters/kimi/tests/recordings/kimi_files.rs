@@ -890,6 +890,14 @@ fn says_whether_kimi_could_take_a_prompt() {
         computer.disk.fail(call, path, ErrorKind::PermissionDenied);
         assert_eq!(asked(), SessionIdLoginEvidence::Unknown, "{call}");
     }
+    // Nor does it know a file that is listed as a folder, which Windows reports as if nothing were there.
+    let computer = Computer::new(WINDOWS, FakeDisk::default());
+    computer
+        .disk
+        .put("C:/Users/dev/.kimi-code/credentials", "not a folder");
+    let home = KimiHome::new(computer.machine);
+    let evidence = home.login_evidence(Some("C:/bin/kimi.exe"), None);
+    assert_eq!(evidence, SessionIdLoginEvidence::Unknown);
 }
 
 /// A session on a host is not on this disk, and a list that cannot be opened proves nothing either way. So

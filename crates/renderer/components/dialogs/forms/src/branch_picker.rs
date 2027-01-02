@@ -245,7 +245,7 @@ pub fn BranchPicker(
             spawn(async move {
                 let (mut branches, failure) = match answer.await {
                     Ok(branches) => (branches, None),
-                    // Only what git says of a folder it does not trust shows in place of the list.
+                    // Only a refusal shows in place of the list: what git said, or why git never ran.
                     Err(error) => {
                         let is_refusal =
                             ipc_error_class_name(&error).as_deref() == Some("RefusalError");

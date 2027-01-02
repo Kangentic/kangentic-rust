@@ -254,7 +254,7 @@ The tool acts only on the session in the caller URL (`/mcp/<projectId>/<callerSe
 |-----------|------|----------|-------------|
 | `shellIds` | string[] | Yes | 1 to 10 background command ids, as the background command returned them: the shell, task or process id (letters, digits, `-` and `_`). |
 
-Returns one line per id: `marked` (it was holding the session and no longer does), `already marked`, or not tracked by that id (the shell's start may not have been read yet, and the mark then applies when it is, for up to 16 such ids per session).
+Returns one line per id: `marked` (it was holding the session and no longer does), `already marked`, or not tracked by that id. An id is not tracked before Kangentic has read the shell's start, and the mark then applies once it has, for up to 16 such ids per session. It is also not tracked once Kangentic has let the shell go, and the mark then ends any wait a workflow step still had on it.
 
 ## kangentic_get_shell_output
 
