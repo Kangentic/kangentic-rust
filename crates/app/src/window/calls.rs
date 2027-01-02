@@ -51,8 +51,8 @@ type Done = Result<Value, Error>;
 fn program_to_open() -> std::io::Result<std::path::PathBuf> {
     let program = original_program()?;
     #[cfg(target_os = "linux")]
-    if let Some(package) =
-        crate::home_versions().and_then(|root| kangentic_updates::home::package_of(&program, &root))
+    if let Some(package) = crate::window::home_versions()
+        .and_then(|root| kangentic_updates::home::package_of(&program, &root))
     {
         return Ok(package);
     }
