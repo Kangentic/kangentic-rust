@@ -153,7 +153,7 @@ A deferred (`"idle"`) delivery that later fails is not reported back - the tool 
 | `failed` | Delivery was attempted and threw (e.g. `no-submission-evidence`), or a `queued` message's target exited before it could flush, or a held message's delivery began and did not finish; `error` carries the detail | **Unknown** - the paste engine can fail with the text half-committed; an exited target produced no turn |
 | `held` | The task had no running agent; the message waits for its next one, with no `session_id` yet | Not yet |
 | `delivered_from_hold` | A held message the task's next agent got, in its opening message; `session_id` is that agent's | Yes |
-| `cleared` | A held message whose task moved to Done or To Do, or was unarchived into To Do, before an agent started | No |
+| `cleared` | A held message whose task moved to Done or To Do (not from one board's To Do to another's), or was unarchived into To Do, before an agent started | No |
 
 Reconstructing which turns arrived this way means filtering to `delivered` / `queued` / `delivered_from_hold`. Two caveats for debugging.
 
