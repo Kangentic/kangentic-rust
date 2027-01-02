@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Shutdown
-description: "What ends the core and what does not (closing the window ends nothing, but for a waiting update), the order of the clean-up: settings written, metrics flushed into each session's own record, records marked suspended, terminals ended with the young-session grace, the bounded wait for their exits, and the 6 second failsafe."
+description: "What ends the core and what does not (closing the window ends nothing, but for a waiting update), the order of the clean-up: settings written, metrics flushed into each session's own record, records marked suspended, terminals ended with the young-session grace, the bounded wait for their exits, the 6 second failsafe, and how the agents work on while an update replaces the app."
 tags: [sessions, shutdown, quit, pty-drain]
 sources:
   - resource: crates/main/startup/src/quit/clean_up.rs
@@ -23,6 +23,11 @@ sources:
   - resource: crates/main/startup/src/relaunch.rs
   - resource: crates/main/db/repositories/src/sessions.rs
     title: resolve_own_session_record
+  - resource: crates/main/core/src/pty/handover.rs
+  - resource: crates/main/core/src/startup/update_proof.rs
+  - resource: crates/main/pty/sessions/src/manager/handover.rs
+  - resource: crates/main/pty/host/src/entry/apps.rs
+  - resource: crates/main/pty/host/src/host_link/handover.rs
   - resource: crates/main/pty/sessions/src/reports/abandoned.rs
 ---
 # Shutdown
@@ -31,7 +36,7 @@ sources:
 
 Closing the window ends nothing, but for the update in the table below. The window is a program of its own, and the core, the terminal host and the agents go on. The next start opens a window on the same core. In 0.74.0 closing the app ended the agents.
 
-These end the core, and the agents on this computer with it:
+These end the core, and the agents on this computer with it. Only a restart into an update can leave them at work ([below](#agents-work-on-through-an-update)):
 
 | What | How it reaches the core |
 |---|---|
@@ -119,6 +124,30 @@ A signal runs the same clean-up through `exit_on_signal()` with no grace, so its
 ## The failsafe
 
 `start_hard_failsafe()` ends the core by force 6 seconds after the end began (`HARD_SHUTDOWN_DEADLINE`). On Windows it ends the core's whole process tree. On macOS and Linux it sends SIGKILL to the core's process group, and to the core itself when it leads no group. It records the exit as a failsafe exit first.
+
+## Agents work on through an update
+
+When the user presses Restart to update, or the wait behind that button ends, the agents of tasks on this computer go on while the app is replaced. 0.74.0 ended them and resumed them.
+
+**What stays.** An agent of a task that runs, has shown its first output and has a record. Everything else ends as at any other end: a Command Terminal, a shell, a Design agent, a workflow's own agent, a queued or hidden one, and an agent inside WSL. Agents on an SSH host go on there anyway.
+
+**The version that ends:**
+
+1. It asks the host to hold still (`begin_leaving()` in `crates/main/pty/sessions/src/manager/handover.rs`), reads the hook files of each such agent to the end of the last whole line, and lets go of it. From then on no key and no ending reaches it.
+2. It runs the whole clean-up above for the rest. The records of the agents that stay are written `suspended` too. So whatever happens next, the following start can resume them.
+3. Last of all it leaves a note with the host (`LeavesAgents::leave`): the address and the token of the tool server, and for each session its start, how far its files were read, and the state of its activity. The note lies in the memory of the host alone, and nothing writes it into a file or a log.
+
+**The host** waits three minutes at most (`NEXT_VERSION_COMES_WITHIN`) and keeps what the agents print and how they end, up to 64 MiB. When the time or the room is over, it ends the agents in order by itself. It waits only when it was given a note. After a quit, a crash, a shutdown or an uninstall it ends with the core, as ever.
+
+**The version that comes** asks for a waiting host before it can start an agent (`Earlier::find`). It opens the tool server at the old address with the old token, takes each session over under its old id, sets its record to `running` again, and reads the hook files from where the earlier version stopped. So a turn that ended meanwhile ends once, with its automations. All of that is over before the core answers its first message. An agent that calls a tool while no app runs gets an error from its own client, and has to call again.
+
+**No agent runs twice.** An agent is started only through a host, and a data folder has one host at a time. Until a session is taken over, `SessionManager` refuses each start for its task.
+
+**When a step fails it goes as before this:** the agents end in order and are resumed. That is so when the host's messages have another number (`HANDOVER_NUMBER`), when nobody came in time, when another program has the port of the tool server, when the note cannot be read, and when the host is gone. A new core that crashes right after it took the agents over ends them with it, like any crash.
+
+**On Windows** the installer ends each program in the app's folder. So there the host runs from `terminal-host/<build>/` in the data folder, with the console library beside it, and the hooks of the agents run from `agent-hooks/` (`crates/main/core/src/startup/update_proof.rs`). Both are copied once for each version, before the services start. An old host's folder goes at a later start, when nothing runs from it. The first run ever has no such hook program at its start, so an update at its end resumes the agents. The uninstaller removes both folders.
+
+**On macOS** the script that swaps the bundles waits for every program of the app but the host.
 
 ## After it
 

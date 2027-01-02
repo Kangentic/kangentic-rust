@@ -2,7 +2,7 @@
 //!
 //! The rows of what runs are written before a terminal ends. The next start takes those agents back.
 
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
@@ -41,6 +41,7 @@ use rusqlite::Connection;
 use super::app_program::facts;
 use crate::browser::browsers::BrowserUpkeep;
 use crate::desk::Desk;
+use crate::pty::handover::LeavesAgents;
 use crate::pty::live::LiveAgents;
 use crate::shared::{AppProjects, OpenNow};
 
@@ -52,6 +53,8 @@ pub struct Quit {
     has_begun: Cell<bool>,
     /// What it ends stays whole until then. None where no agent runs.
     live: Option<LiveAgents>,
+    /// The agents that work on when this version ends.
+    leaves: RefCell<Option<LeavesAgents>>,
 }
 
 impl Quit {
@@ -97,6 +100,7 @@ impl Quit {
             timers: Rc::clone(&desk.timers),
             has_begun: Cell::default(),
             live,
+            leaves: RefCell::default(),
         }
     }
 
@@ -109,6 +113,29 @@ impl Quit {
         self.live
             .is_some()
             .then(|| Arc::new(SystemProcesses) as Arc<dyn Processes>)
+    }
+
+    /// An update replaces the app. Lets go of the agents that can work on, before [`Self::clean_up`] ends the others.
+    pub async fn begin_leaving(&self) {
+        let Some(live) = &self.live else {
+            return;
+        };
+        let leaves = LeavesAgents::begin(&live.side.manager, live.tools.for_relay()).await;
+        self.leaves.replace(leaves);
+    }
+
+    /// The last thing of all: the host keeps the agents of [`Self::begin_leaving`] for the next version. Unless none comes,
+    /// because the computer shuts down meanwhile.
+    pub async fn leave(&self, next_comes: bool) {
+        let leaves = self.leaves.take();
+        let Some((live, leaves)) = self.live.as_ref().zip(leaves) else {
+            return;
+        };
+        if next_comes {
+            leaves.leave(&live.side.manager, &live.side.host).await;
+        } else {
+            live.side.manager.end_leaving().await;
+        }
     }
 
     /// Ends all that runs, within the call.

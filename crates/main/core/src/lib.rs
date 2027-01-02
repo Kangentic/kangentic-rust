@@ -39,6 +39,7 @@ use kangentic_program::{failures, marks, place, shipped};
 
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
 use kangentic_ipc_handlers::register_all::nothing_yet;
@@ -60,6 +61,7 @@ pub use crate::startup::start::{
     COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, open_project,
     stop_core, write_failure,
 };
+pub use crate::startup::update_proof::{HOOKS, HOSTS};
 pub use kangentic_agent_preview_limits::agents::{PreviewAgents, REAL, WHICH, mock_agent};
 pub use kangentic_agent_preview_limits::programs::PreviewTerminals;
 #[cfg(not(windows))]
@@ -72,7 +74,8 @@ pub use kangentic_window::waiting_window::{
 
 use crate::log::Records;
 use crate::marks::mark;
-use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
+use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore, StopForUpdate};
+use crate::pty::handover::Earlier;
 use crate::startup::services::{AfterTheBoard, SERVICES};
 use crate::thread::DeskThread;
 #[cfg(windows)]
@@ -108,7 +111,9 @@ pub fn run(
         }
         records.reports.send_earlier_failures().await;
         startup::home_install::find();
-        let desk = DeskThread::start_with(guard, Handle::current(), &records)
+        startup::update_proof::find(guard);
+        let earlier = Earlier::find(guard).await;
+        let desk = DeskThread::start_with(guard, Handle::current(), &records, earlier)
             .map_err(ProgramError::io("the core cannot open its data folder"))
             .inspect_err(|_| records.end())?;
         mark("core-databases-open");
@@ -150,8 +155,15 @@ async fn serve(
     let first_board = desk.clone();
     services.answer(move |window, AskFirstBoard {}| first_board.first_board(window))?;
     let homes = desk.homes.clone();
-    let login_shell = async move { homes.settled().await };
-    let after_the_board = Arc::new(AfterTheBoard::start(SERVICES, desk.clone(), login_shell));
+    let variables_and_copies = async move {
+        homes.settled().await;
+        startup::update_proof::make().await;
+    };
+    let after_the_board = Arc::new(AfterTheBoard::start(
+        SERVICES,
+        desk.clone(),
+        variables_and_copies,
+    ));
     let told = Arc::clone(&after_the_board);
     let pushes = desk.pushes.clone();
     services.answer(move |_, BoardCanBeUsed {}| {
@@ -162,6 +174,12 @@ async fn serve(
     })?;
     let asked = Arc::clone(&stop);
     services.answer(move |_, StopCore {}| {
+        asked.notify_one();
+        async { Ok(()) }
+    })?;
+    let (asked, is_replaced) = (Arc::clone(&stop), Arc::clone(&desk.is_replaced));
+    services.answer(move |_, StopForUpdate {}| {
+        is_replaced.store(true, Ordering::Relaxed);
         asked.notify_one();
         async { Ok(()) }
     })?;

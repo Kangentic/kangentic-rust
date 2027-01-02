@@ -144,7 +144,8 @@ impl Watched {
             json: Arc::new(Files(Arc::clone(&disk))),
         };
         let records = Records::new(&guard, Handle::current());
-        let desk = DeskThread::start_on(&guard, Handle::current(), &records, disks).unwrap();
+        let desk =
+            DeskThread::start_on(&guard, Handle::current(), &records, (disks, None)).unwrap();
         start_but(&desk, service);
         Self {
             desktop: Desktop {

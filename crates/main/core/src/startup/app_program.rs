@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -217,6 +217,8 @@ pub struct ProgramFrom<'a> {
     pub quit_cause: Arc<QuitCause>,
     /// Asks the core to end.
     pub stop: Arc<Notify>,
+    /// Whether a newer version takes the place of this one right away.
+    pub is_replaced: Arc<AtomicBool>,
     pub records: Records,
     pub off_main: Arc<OffMain>,
 }
@@ -290,6 +292,8 @@ struct CoreApp {
     stop: Arc<Notify>,
     /// [`AppProgram::end`] runs.
     is_ending: Cell<bool>,
+    /// A newer version takes the place of this one right away.
+    is_replaced: Arc<AtomicBool>,
     /// The terminals have ended, and the program asks for the quit again.
     ends_now: Arc<Notify>,
     /// Writes down until when this run was there.
@@ -1314,12 +1318,14 @@ impl AppProgram {
             quit: from.quit,
             stop: from.stop,
             is_ending: Cell::default(),
+            is_replaced: from.is_replaced,
             ends_now: Arc::default(),
             checkpoint: RefCell::default(),
         });
         let ending = Rc::downgrade(&app);
         app.news.engine.ends_with(Rc::new(move |after| {
             if let Some(app) = ending.upgrade() {
+                app.is_replaced.store(true, Ordering::Relaxed);
                 app.end_for_the_update(after);
             }
         }));
@@ -1609,10 +1615,15 @@ impl AppProgram {
     pub async fn end(&self) {
         self.app.is_ending.set(true);
         // The system waits for nobody then, and would end the installer halfway.
-        let system_ends = self.app.quit.has_begun();
+        let mut system_ends = self.app.quit.has_begun();
+        if self.app.is_replaced.load(Ordering::Relaxed) && !system_ends {
+            self.app.quit.begin_leaving().await;
+            system_ends = self.app.quit.has_begun();
+        }
         if self.program.before_quit() == QuitAnswer::Hold {
             self.app.ends_now.notified().await;
         }
+        self.app.quit.leave(!system_ends).await;
         let news = &self.app.news;
         if !system_ends && news.engine.waits_for_the_end() {
             news.updater.note_install_on_quit(0);

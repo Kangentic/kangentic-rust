@@ -96,6 +96,7 @@ kangentic-ipc-session-handlers.workspace = true
 kangentic-ipc-task-handlers.workspace = true
 kangentic-ipc-task-lifecycle.workspace = true
 kangentic-library-features.workspace = true
+kangentic-mcp-server.workspace = true
 kangentic-mobile-bridge-relay.workspace = true
 kangentic-mobile-bridge.workspace = true
 kangentic-monitor.workspace = true

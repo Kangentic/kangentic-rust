@@ -33,4 +33,4 @@ pub use plan_approval::{
     PLAN_APPROVAL_MODE, PLAN_APPROVAL_TOOL_INPUT, PlanApprovalHookSpec, PlanToolApprovalHookSpec,
     PlanToolInputJudgedCall, plan_approval_command,
 };
-pub use workspace_copy::copy_hook_program_into;
+pub use workspace_copy::{copy_hook_program_into, copy_program_to};

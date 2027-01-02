@@ -280,6 +280,11 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the window that hears what Windows tells every program, which the service of the program starts",
     ),
     (
+        "main/core/src/startup/update_proof.rs",
+        1,
+        "on Windows, once for each version and after the board: the copies of the programs that go on while an update replaces the app",
+    ),
+    (
         "main/core/src/thread.rs",
         2,
         "the thread of the databases, which the first board needs, and the rest of each answer",

@@ -2,10 +2,14 @@
 
 use kangentic_program::identity::{COMMAND, OLD_APP};
 
+/// The data folder of an installed app, below `%LOCALAPPDATA%`. `place.rs` of `kangentic-program` makes the name.
+const DATA_FOLDER: &str = "kangentic-port\\app";
+
 /// The first lines of the installer's script. The names come from the identity of this build, so the script has none.
 pub fn hooks() -> String {
     format!(
         "!define COMMAND \"{COMMAND}\"\n!define OLDAPP \"{OLD_APP}\"\n\
+         !define DATAFOLDER \"{DATA_FOLDER}\"\n\
          !include /CHARSET=UTF8 \"${{TAURIDIR}}\\installer\\one-click.nsh\"\n"
     )
 }
@@ -13,8 +17,11 @@ pub fn hooks() -> String {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::path::Path;
 
+    use kangentic_core::{HOOKS, HOSTS};
     use kangentic_i18n::Locale;
+    use kangentic_program::place::Place;
     use kangentic_program::shipped;
 
     use super::*;
@@ -24,12 +31,29 @@ mod tests {
     fn the_script_is_told_every_name_it_uses() {
         let script = include_str!("../../../installer/one-click.nsh");
         let told = hooks();
-        for name in ["COMMAND", "OLDAPP"] {
+        for name in ["COMMAND", "OLDAPP", "DATAFOLDER"] {
             assert!(script.contains(&format!("${{{name}}}")), "{name}");
             assert!(told.contains(&format!("!define {name} \"")), "{told}");
         }
         assert!(told.contains("one-click.nsh"), "{told}");
         assert!(!script.contains(COMMAND) && !script.contains(OLD_APP));
+    }
+
+    /// They are copies of programs, and all else in that folder is the user's. An update leaves them, because agents work in one.
+    #[test]
+    fn the_uninstaller_takes_the_copies_outside_of_the_app_with_it() {
+        let script = include_str!("../../../installer/one-click.nsh");
+        let after = script.split("!macro NSIS_HOOK_POSTUNINSTALL").nth(1);
+        let after = after.unwrap().split("!macroend").next().unwrap();
+        for folder in [HOSTS, HOOKS] {
+            let removes = format!(r#"RMDir /r "$LOCALAPPDATA\${{DATAFOLDER}}\{folder}""#);
+            assert!(after.contains(&removes), "{removes}");
+        }
+        assert_eq!(after.matches("RMDir").count(), 2);
+        let asks = after.find("${If} $UpdateMode <> 1").unwrap();
+        assert!(asks < after.find("RMDir").unwrap());
+        let installed = Place::of_installed(Path::new("")).data_dir;
+        assert_eq!(installed, Path::new(&DATA_FOLDER.replace('\\', "/")));
     }
 
     /// The window of an update that runs as the app opens is all that somebody sees until then.

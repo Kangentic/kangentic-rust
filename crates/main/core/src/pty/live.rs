@@ -28,6 +28,7 @@ use kangentic_retrieval_index::shell_pane_service::ShellPaneService;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::Number;
 
+use super::handover::Earlier;
 use super::session_side::{SessionOutside, SessionSide};
 use super::shells::shell_panes;
 use crate::agent::agent_parts::AgentParts;
@@ -62,6 +63,8 @@ pub struct LiveAgents {
     /// Made with Git, which some of this is made before.
     pull_requests: Later<Arc<PullRequestRegistry>>,
     gitlab: Later<GitLabAccounts>,
+    /// The server that the agents ask.
+    pub tools: ServerLater,
 }
 
 impl LiveAgents {
@@ -69,11 +72,13 @@ impl LiveAgents {
     pub fn new(
         may_start: MayStart,
         (guard, server, records): (&RunGuard, ServerLater, &Records),
+        earlier: Option<Earlier>,
         desk: &Desk,
         starting: &Starting,
         known: &AgentSide,
     ) -> Result<Self> {
         let pull_requests = Later::default();
+        let tools = server.clone();
         let side = SessionSide::new(
             may_start,
             SessionOutside {
@@ -92,6 +97,7 @@ impl LiveAgents {
                 traces: desk.developer.traces(),
                 debug_snapshots: records.debug_snapshots(),
             },
+            earlier,
         )?;
         let projects = AppProjects::new(desk);
         let own_calls = OwnCalls::default();
@@ -150,6 +156,7 @@ impl LiveAgents {
             registry: Arc::clone(&known.registry),
             pull_requests,
             gitlab,
+            tools,
         })
     }
 

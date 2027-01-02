@@ -36,6 +36,8 @@ What a crash costs depends on which program it hits:
 - **The terminal host.** The agents in it are lost, and the core resumes them in a new host. See [PTY host](#pty-host).
 - **The core.** The terminal host ends with it, and so do the agents. An open window starts the core again. The next core recovers the sessions as after a quit.
 
+After an update the agents of the earlier version can still be at work. The core has taken them over before it opens a project, so each is a live session by then and the steps below leave its task alone. See [Agents work on through an update](shutdown.md#agents-work-on-through-an-update).
+
 When a project opens (`crates/main/transition-engine/session-startup/`), the core does this:
 
 1. **Verify ownership.** The cold open first heals attachment rows a relocation left at the old folder (`heal_moved_files` of both attachment tables). It removes nothing, so it needs no proof, and a failure is reported as the `attachment_heal` pass. Then it reads this instance's standing on the folder (`verify_ownership`). Only an owner sweeps. A foreign folder also skips every recovery step below and the Command Terminal restore, because its database may be a copy and its agents are running in the instance that owns it. See [On Project Open](../worktrees/worktree-lifecycle.md#on-project-open). A task whose worktree folder is gone is not deleted: its card stays, as the steps below describe.
@@ -139,7 +141,8 @@ would have taken it back to suspended under the live agent and cleared that agen
 
 Every terminal runs in the terminal host, so its output never crosses the core. The host is a process
 of its own: the core starts its own program again with the word `terminals`
-(`crates/app/src/terminal_host.rs`), and the host ends by itself when the core is gone. It has the
+(`crates/app/src/terminal_host.rs`), and the host ends by itself when the core is gone. Only for an update it
+waits for the next core. It has the
 terminals, the parsed screen and scrollback, the backpressure, the raw transcripts and the agents'
 output detectors. The session manager in the core talks to it with ordered commands, requests that are
 matched by id, and ordered events (`crates/main/pty/host/src/protocol.rs`).

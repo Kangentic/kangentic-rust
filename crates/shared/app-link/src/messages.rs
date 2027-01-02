@@ -164,6 +164,18 @@ impl Request for StopCore {
     type Answer = ();
 }
 
+/// [`StopCore`], and a newer version takes its place right away. The agents of this computer work on until then. The updater
+/// does this by itself. A test says it, because the updater does nothing in a build that nobody installed.
+#[cfg(not(target_family = "wasm"))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StopForUpdate {}
+
+#[cfg(not(target_family = "wasm"))]
+impl Request for StopForUpdate {
+    const NAME: &'static str = "firstApp.stopForUpdate";
+    type Answer = ();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

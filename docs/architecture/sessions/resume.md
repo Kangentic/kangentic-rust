@@ -82,7 +82,8 @@ opening prompt out (kangentic.com #173). The spawn's caller writes that position
 exists (`reannounce_open_turn`). A transient session emits none.
 
 Agents run on when the window closes, so startup recovery is for a start of the core: after an
-update, a restart or a shutdown of the computer. The open project's agents come back first. Those of
+update, a restart or a shutdown of the computer. An agent that worked on through an update is taken over
+([Agents work on through an update](shutdown.md#agents-work-on-through-an-update)) and is not resumed. The open project's agents come back first. Those of
 the other projects follow once the open project has its own, 5 s after the page loaded at the latest
 (`activate_all_projects_soon`, `crates/main/startup/src/program/window.rs`). 0.74.0 always waited
 the 5 s.

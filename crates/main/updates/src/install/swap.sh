@@ -6,10 +6,16 @@ signer=$5
 fresh="${old%/*}/.${old##*/}.new"
 kept="${old%/*}/.${old##*/}.old"
 
+# The terminals go on while the app is replaced, or they end a moment after the rest. Nobody waits for them.
 runs() {
-  /bin/ps -axo comm= | while IFS= read -r program; do
+  /bin/ps -axo pid=,comm= | while read -r pid program; do
     case "$program" in
-      "$old"/*) echo yes; break ;;
+      "$old"/*)
+        case "$(/bin/ps -o args= -p "$pid")" in
+          *" terminals") ;;
+          *) echo yes; break ;;
+        esac
+        ;;
     esac
   done
 }

@@ -66,6 +66,11 @@ impl Place {
         self.data_dir.with_file_name(name)
     }
 
+    /// Of an installed app. `data_home` is where this system keeps such folders.
+    pub fn of_installed(data_home: &Path) -> Self {
+        Self::of(None, data_home)
+    }
+
     fn of(checkout: Option<PathBuf>, data_home: &Path) -> Self {
         let port = data_home.join(PORT_FOLDER);
         let folder = checkout.as_deref().map_or("app".to_owned(), folder_name);

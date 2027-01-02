@@ -56,6 +56,7 @@ use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_ipc_task_lifecycle::app::{OpenProject as _, ToolServer};
 use kangentic_ipc_task_lifecycle::projects::project_create::ProjectMcpConfig;
 use kangentic_ipc_task_lifecycle::tasks::task_report::TaskReports;
+use kangentic_mcp_server::EarlierServer;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
 use kangentic_pty_lifecycle::wsl::inherited_wslenv;
 use kangentic_retrieval_index::retrieval_service::EmbedEngine as _;
@@ -184,6 +185,11 @@ impl Listening {
     /// Starts it and goes on at once, because no window waits for it. The open project's file for agents names its
     /// address as soon as there is one.
     pub fn start(&self, desk: &Rc<Desk>, config: ProjectMcpConfig) {
+        if self.server.is_running() {
+            // See `start_again`.
+            sync_open_project(desk, &config);
+            return;
+        }
         self.registered.set();
         let address = ToolServerAddress::from_settings(&desk.configs.load());
         let mut starting = self.server.start_at(address);
@@ -203,10 +209,37 @@ impl Listening {
                 return;
             }
             tried.set();
-            if let (Some(id), Some(path)) = (desk.open_now.id(), desk.open_now.path()) {
-                config.sync(&id, &path);
-            }
+            sync_open_project(&desk, &config);
         });
+    }
+
+    /// Starts it where the one of an earlier version was, for agents that worked on. They know only that address and its
+    /// token. Answers whether they reach it. When they do not, [`Self::start`] starts it as on any other day.
+    pub async fn start_again(&self, desk: &Desk, earlier: EarlierServer) -> bool {
+        self.registered.set();
+        let address = ToolServerAddress::from_settings(&desk.configs.load());
+        let mut starting = self.server.start_again(earlier, address);
+        let started = poll_fn(|context| {
+            let _runtime = desk.runtime.enter();
+            starting.as_mut().poll(context)
+        });
+        match started.await {
+            Ok(()) => {
+                self.tried.set();
+                true
+            }
+            Err(error) => {
+                tracing::warn!("[tools] the server has lost its place to another program: {error}");
+                false
+            }
+        }
+    }
+}
+
+/// The open project's file for agents names the address of the server.
+fn sync_open_project(desk: &Desk, config: &ProjectMcpConfig) {
+    if let (Some(id), Some(path)) = (desk.open_now.id(), desk.open_now.path()) {
+        config.sync(&id, &path);
     }
 }
 

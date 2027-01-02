@@ -379,6 +379,48 @@ mod tests {
         assert_eq!(programs.asked(), [""; 0]);
     }
 
+    /// Agents work on in the program with the terminals. Everything else of the app has to end first.
+    // runs-here: the script works on folders of this test alone, and stand-ins list the programs and open in place of the system.
+    #[cfg(unix)]
+    #[test]
+    fn the_swap_waits_for_every_program_but_the_one_with_the_terminals() {
+        for (also_runs, stays) in [("", "new"), ("echo \"  8 $old/Contents/MacOS/App\"", "old")] {
+            let folder = tempfile::tempdir().unwrap();
+            let old = folder.path().join("My App.app");
+            let new = folder.path().join("unpacked").join("My App.app");
+            for (app, version) in [(&old, "old"), (&new, "new")] {
+                fs::create_dir_all(app).unwrap();
+                fs::write(app.join("version"), version).unwrap();
+            }
+            let mut script = SWAP.to_owned();
+            for (program, stand_in) in [
+                ("/usr/bin/codesign", "true"),
+                ("/usr/bin/open", "true"),
+                ("/bin/sleep", "true"),
+                ("/bin/ps", "lists"),
+            ] {
+                assert!(script.contains(program), "{program}");
+                script = script.replace(program, stand_in);
+            }
+            let script = format!(
+                "lists() {{\n\
+                 case \"$*\" in\n\
+                 *'-p 7') echo \"$old/Contents/MacOS/App terminals\" ;;\n\
+                 *'-p 8') echo \"$old/Contents/MacOS/App core 1-2\" ;;\n\
+                 *) echo '  1 /sbin/launchd'; echo \"  7 $old/Contents/MacOS/App\"; {also_runs} ;;\n\
+                 esac\n}}\n{script}"
+            );
+            let ran = std::process::Command::new("/bin/sh")
+                .args(["-c", &script, SCRIPT_NAME])
+                .args([&new, &old])
+                .args(["", "", "-R=own"])
+                .output()
+                .unwrap();
+            let version = fs::read_to_string(old.join("version")).unwrap();
+            assert_eq!(version, stays, "{}", String::from_utf8_lossy(&ran.stderr));
+        }
+    }
+
     /// The person has one app. Whatever goes wrong while the two change places, it is still there afterwards.
     // runs-here: the script works on folders of this test alone, and stand-ins check and open in place of the system.
     #[cfg(unix)]

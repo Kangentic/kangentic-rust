@@ -93,7 +93,8 @@ pub struct AfterTheBoard {
 }
 
 impl AfterTheBoard {
-    /// `variables` ends once the variables are the ones the core goes on with. It is not asked before the board.
+    /// `variables` ends once the variables are the ones the core goes on with, and the host has its program. It is not asked
+    /// before the board.
     pub fn start(
         services: &'static [Service],
         desk: DeskThread,

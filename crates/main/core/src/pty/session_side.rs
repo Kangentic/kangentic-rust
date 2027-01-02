@@ -3,10 +3,12 @@
 //! All that starts an agent or ends a process hangs off [`SessionSide::new`], which takes the proof of `may_start.rs`.
 //! Without it the core has no session manager at all, and `kangentic-agent-no-agents` answers.
 
+use std::cell::RefCell;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -38,6 +40,7 @@ use kangentic_diagnostics::memory::process_metrics::node_arch;
 use kangentic_git_core::process::push_command::{HOOK_DETAIL_CAP, parse_pushed_branch};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_pty_host::client::PtyHostClient;
+use kangentic_pty_host::host_link::handover::WaitingHost;
 use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher};
 use kangentic_pty_host::host_transport::{TransportParts, UtilityHostTransport};
 use kangentic_pty_host::protocol::HostInit;
@@ -68,6 +71,7 @@ use kangentic_startup::quit::ShutdownFlag;
 use kangentic_startup::quit::sessions::SessionShutdown;
 use tokio::runtime::Handle;
 
+use super::handover::{Earlier, ToTakeOver};
 use crate::agent::may_start::MayStart;
 use crate::agent::tools::ServerLater;
 use crate::dev::IS_DEV;
@@ -76,6 +80,7 @@ use crate::git::NoUsage;
 use crate::outside::{LogUntilQuit, SilentTelemetry};
 use crate::place::DATA_DIR;
 use crate::reports;
+use crate::startup::update_proof::{hooks_stay, host_program};
 use kangentic_pty_session_access::typing::Later;
 
 /// What the sessions take of the rest of the core.
@@ -123,6 +128,8 @@ pub struct SessionSide {
     pub holds: Rc<CommandHolds>,
     /// Reports of what an ended agent left running.
     pub reaps: Rc<TaskReapReporter>,
+    /// The agents of the earlier version. The manager knows them, and does not show them yet.
+    pub earlier: RefCell<Option<ToTakeOver>>,
 }
 
 /// What an agent's command says about pull requests and branches.
@@ -187,8 +194,13 @@ fn start_host(program: &Path, data_dir: &Path) -> io::Result<(Detached, Ending)>
 const HOST_ENDS_WITHIN: Duration = Duration::from_millis(500);
 
 impl SessionSide {
-    /// Has to be called on the desk's thread, inside its `LocalSet`.
-    pub fn new(may_start: MayStart, outside: SessionOutside) -> io::Result<Self> {
+    /// Has to be called on the desk's thread, inside its `LocalSet`. `earlier` are agents that work in a host already, which
+    /// is the host of this version then.
+    pub fn new(
+        may_start: MayStart,
+        outside: SessionOutside,
+        earlier: Option<Earlier>,
+    ) -> io::Result<Self> {
         let SessionOutside {
             guard,
             home,
@@ -230,11 +242,21 @@ impl SessionSide {
         let main_executable = Some(program.display().to_string());
         let newest_host = Arc::new(Mutex::new(None));
         let started = Arc::clone(&newest_host);
+        let (waiting, note) = earlier.map(|Earlier { host, note }| (host, note)).unzip();
+        let last = waiting
+            .as_ref()
+            .map(WaitingHost::last_numbers)
+            .unwrap_or_default();
+        // Windows ends every program that runs from the app's folder before it replaces it. A host that waited was none.
+        let host_stays = Arc::new(AtomicBool::new(waiting.is_some()));
+        let stays = Arc::clone(&host_stays);
         let launcher = LinkLauncher::new(LauncherParts {
             guard,
             runtime: link.clone(),
             start: Box::new(move || {
-                let (host, ending) = start_host(&program, &data_dir)?;
+                let copy = host_program();
+                stays.store(cfg!(not(windows)) || copy.is_some(), Ordering::Relaxed);
+                let (host, ending) = start_host(copy.as_deref().unwrap_or(&program), &data_dir)?;
                 let mut newest = started.lock().unwrap_or_else(PoisonError::into_inner);
                 *newest = Some((host.pid, ending));
                 Ok(host.pid)
@@ -246,7 +268,8 @@ impl SessionSide {
                 drop(newest);
                 ending.and_then(|(_, mut ending)| ending.code_within(HOST_ENDS_WITHIN))
             }),
-        });
+        })
+        .going_on_with(waiting);
         let transport = UtilityHostTransport::new(
             TransportParts {
                 launcher: Arc::new(launcher),
@@ -280,6 +303,8 @@ impl SessionSide {
             },
             link.clone(),
         );
+        // Before anything is asked of it.
+        transport.count_from(last);
         if let Some(reports) = reports::here() {
             reports.follow_host(&transport);
         }
@@ -404,6 +429,8 @@ impl SessionSide {
             };
             Engine::new(owner, timers, options)
         });
+        manager.set_agents_can_stay(move || hooks_stay() && host_stays.load(Ordering::Relaxed));
+        let earlier = note.map(|note| note.hold(last, &manager));
         Ok(Self {
             host: transport,
             begin: Rc::new(begin),
@@ -416,6 +443,7 @@ impl SessionSide {
             launches,
             holds,
             reaps,
+            earlier: RefCell::new(earlier),
         })
     }
 }

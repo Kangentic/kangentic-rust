@@ -24,21 +24,35 @@ pub fn copy_hook_program_into(
     copy_name: &str,
 ) -> io::Result<String> {
     let copy = platform.join(&[directory, ".kangentic", copy_name]);
-    if is_same_file(files, program, &copy)? {
-        return Ok(copy);
+    copy_program_to(files, platform, program, &copy)?;
+    Ok(copy)
+}
+
+/// Has `copy` hold the bytes of `program`, also while the copy runs. One that does already is left alone.
+///
+/// # Errors
+/// When the program cannot be read, or the copy not written. Then a copy that was there is there still.
+pub fn copy_program_to(
+    files: &dyn Files,
+    platform: Platform,
+    program: &str,
+    copy: &str,
+) -> io::Result<()> {
+    if is_same_file(files, program, copy)? {
+        return Ok(());
     }
-    files.create_directories(&platform.dirname(&copy))?;
+    files.create_directories(&platform.dirname(copy))?;
     // Two sessions of one folder may start at once.
     let fresh = format!("{copy}.{}", Uuid::new_v4().simple());
     let placed = files
         .copy(program, &fresh)
-        .and_then(|()| put_in_place(files, platform, &fresh, &copy));
+        .and_then(|()| put_in_place(files, platform, &fresh, copy));
     if let Err(error) = placed {
         // Often there is none to remove.
         let _ = files.remove_file(&fresh);
         return Err(error);
     }
-    Ok(copy)
+    Ok(())
 }
 
 fn put_in_place(files: &dyn Files, platform: Platform, fresh: &str, copy: &str) -> io::Result<()> {

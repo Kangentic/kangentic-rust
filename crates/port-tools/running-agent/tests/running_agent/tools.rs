@@ -14,7 +14,7 @@ use super::*;
 
 /// The way to the tools that a program has, which one session of an agent calls its own.
 pub(super) struct Caller {
-    host: String,
+    pub(super) host: String,
     path: String,
     token: String,
 }

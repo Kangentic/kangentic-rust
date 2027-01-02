@@ -41,7 +41,7 @@ The screens, the texts of every language, the sounds and SQLite are inside the p
 
 | Files | Systems | Where they come from |
 |--------|---------|----------------------|
-| `agent-hook` | All | Built in this workspace. The agent CLIs start it for their hooks, the status line and the tool relay. It replaces the bridge scripts of 0.74.0, so a hook needs no Node. |
+| `agent-hook` | All | Built in this workspace. The agent CLIs start it for their hooks, the status line and the tool relay. It replaces the bridge scripts of 0.74.0, so a hook needs no Node. On Windows the hooks run a copy in `agent-hooks/` of the data folder, which an update does not touch. |
 | The two plugins for OpenCode, in `plugins/opencode/` | All | The checkout. OpenCode loads a plugin as JavaScript. |
 | `artifact-viewer/` | All | Built by the command: the page that shows an artifact in the user's own browser. |
 | `speech/`: sherpa-onnx and its ONNX Runtime | All | The npm package `sherpa-onnx-<system>-<processor>` ([Dictation](../architecture/dictation.md)). |
@@ -126,7 +126,8 @@ The app installs to `%LOCALAPPDATA%\Programs\<command>`, where the Electron app 
 
 **It ends no program of somebody else.** Installer and uninstaller look at what each process runs, and end only one whose program lies in the folder of the app, or in
 `chromium` or `conpty` there (`crates/app/installer/end-programs.nsh`). That takes the place of Tauri's own check. Tauri's asks the Restart Manager of Windows, which
-ends whatever has a file of the app open, such as a scanner or a backup.
+ends whatever has a file of the app open, such as a scanner or a backup. The terminal host and the hook program run from copies in the data folder, so an update leaves the agents at work
+([Agents work on through an update](../architecture/sessions/shutdown.md#agents-work-on-through-an-update)).
 
 An update starts it with `--updated /S`, and with `--force-run` when the app has to open again. Those are the words of the Electron app. This app, and that one from 0.77.0 on, also install while
 somebody opens them, without `/S`. Then the window of the installer says "Updating Kangentic..." in the language of Windows, for each language the app has.

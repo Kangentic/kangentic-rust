@@ -475,6 +475,19 @@ impl<'a> SessionRepository<'a> {
         self.change(&sql, params_from_iter(task_ids.iter().chain(session_ids)))
     }
 
+    /// The agent of a paused session still runs, so its row says so again. Answers whether it was paused.
+    ///
+    /// # Errors
+    /// When `SQLite` fails.
+    pub fn mark_running_again(&self, id: &str) -> Result<bool> {
+        self.changes(
+            "UPDATE sessions
+             SET status = 'running', suspended_at = NULL, suspended_by = NULL, agent_never_ran_at = NULL
+             WHERE id = ? AND status = 'suspended'",
+            [id],
+        )
+    }
+
     /// Marks that a session's agent never began, so its conversation does not exist. Answers whether it did:
     /// not when another session of the task has the same conversation.
     ///

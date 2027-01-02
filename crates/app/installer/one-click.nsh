@@ -292,3 +292,12 @@ Var OldFolder
     ${EndIf}
   ${EndIf}
 !macroend
+
+; The app has copies of two programs in its data folder, which go on while an update replaces the app. All else there is the
+; person's.
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    RMDir /r "$LOCALAPPDATA\${DATAFOLDER}\terminal-host"
+    RMDir /r "$LOCALAPPDATA\${DATAFOLDER}\agent-hooks"
+  ${EndIf}
+!macroend

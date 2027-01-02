@@ -48,6 +48,9 @@ mod stand_in;
 mod task_services;
 #[path = "running_agent/task_window.rs"]
 mod task_window;
+#[cfg(target_os = "linux")]
+#[path = "running_agent/through_update.rs"]
+mod through_update;
 #[path = "running_agent/tools.rs"]
 mod tools;
 #[path = "running_agent/typed.rs"]

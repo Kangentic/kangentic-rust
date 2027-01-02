@@ -12,4 +12,5 @@ pub mod start;
 pub mod system;
 #[cfg(windows)]
 pub mod system_events;
+pub mod update_proof;
 pub mod upkeep;

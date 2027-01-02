@@ -20,8 +20,11 @@ pub trait SessionsOfUpdater: WorkingAgentReader {
 }
 
 impl WorkingAgentReader for SessionManager {
+    /// Without the agents that work on while the app is replaced. A restart cuts none of them off.
     fn local_running_session_ids(&self) -> Vec<String> {
-        self.local_running_session_ids()
+        let mut ids = self.local_running_session_ids();
+        ids.retain(|id| !self.works_on_through_an_update(id));
+        ids
     }
 }
 
@@ -297,6 +300,20 @@ mod tests {
             quiet.exit("s-1", 0).await;
             assert_eq!(exits.get(), 1);
             assert_eq!(running(), ["s-2"]);
+
+            // An update leaves this one alone, so nobody waits for its turn to end.
+            let input = quiet.input("s-3", "task-3", "project").unwrap();
+            quiet.start_agent(input).await.unwrap();
+            assert!(
+                quiet
+                    .host
+                    .tell(json!({ "type": "altScreen", "sessionId": "s-3", "inAltScreen": true }))
+            );
+            quiet.advance(1).await;
+            manager.set_agents_can_stay(|| true);
+            assert_eq!(running(), ["s-2"]);
+            manager.set_agents_can_stay(|| false);
+            assert_eq!(running(), ["s-2", "s-3"]);
         })
         .unwrap();
     }

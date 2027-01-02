@@ -26,6 +26,7 @@ use kangentic_config::config::app_config;
 use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::SafeWrite;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
+use kangentic_database::{Stamps, SystemStamps};
 use kangentic_diagnostics::logs::ipc_recorder::SAFE_CHANNELS;
 use kangentic_diagnostics::memory::host_memory_census::ReportedCensus;
 use kangentic_ipc_handlers::register_all::ipc_context::Registration;
@@ -43,6 +44,7 @@ use kangentic_startup::updater::{InstallRecordFile, UpdaterDeps};
 use kangentic_updates::{News, NewsParts, ThisProgram};
 use kangentic_window_api::messages::own::CrashReport;
 use kangentic_window_api::messages::projects::OnPathMissing;
+use kangentic_workflows::app::Databases;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, oneshot};
@@ -65,6 +67,7 @@ use super::log::Records;
 use super::outside::LogUntilQuit;
 use super::paths::{Allowed, check_paths};
 use super::projects::{NothingRuns, tools_file};
+use super::pty::handover::Earlier;
 use super::pty::live::LiveAgents;
 use super::reports;
 use super::shared::{AppProjects, OnTheDesk, Shared};
@@ -234,6 +237,8 @@ pub struct DeskThread {
     pub homes: OwnHomes,
     /// Asks the core to end.
     pub stop: Arc<Notify>,
+    /// Whether a newer version takes the place of this one right away.
+    pub is_replaced: Arc<AtomicBool>,
     records: Records,
     looks_ahead: LooksAhead,
     pages: Arc<Mutex<Pages>>,
@@ -273,12 +278,18 @@ impl DeskThread {
     #[cfg(test)]
     pub fn start(guard: &RunGuard, runtime: Handle) -> io::Result<Self> {
         let records = Records::new(guard, runtime.clone());
-        Self::start_with(guard, runtime, &records)
+        Self::start_with(guard, runtime, &records, None)
     }
 
-    /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window.
-    pub fn start_with(guard: &RunGuard, runtime: Handle, records: &Records) -> io::Result<Self> {
-        Self::start_on(guard, runtime, records, Disks::default())
+    /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window. `earlier` are the agents
+    /// of the version before this one, which it goes on with.
+    pub fn start_with(
+        guard: &RunGuard,
+        runtime: Handle,
+        records: &Records,
+        earlier: Option<Earlier>,
+    ) -> io::Result<Self> {
+        Self::start_on(guard, runtime, records, (Disks::default(), earlier))
     }
 
     /// [`DeskThread::start_with`] over these disks.
@@ -286,7 +297,7 @@ impl DeskThread {
         guard: &RunGuard,
         runtime: Handle,
         records: &Records,
-        disks: Disks,
+        (disks, earlier): (Disks, Option<Earlier>),
     ) -> io::Result<Self> {
         let (jobs, waiting) = mpsc::unbounded_channel::<Job>();
         let (ready, is_ready) = std::sync::mpsc::channel::<Ready>();
@@ -294,11 +305,14 @@ impl DeskThread {
         let pages = Pages::default();
         let numbers = pages.numbers.clone();
         let stop = Arc::<Notify>::default();
+        let is_replaced = Arc::<AtomicBool>::default();
         let of_core = OfCore {
             numbers,
             stop: Arc::clone(&stop),
+            is_replaced: Arc::clone(&is_replaced),
             records: records.clone(),
             disks,
+            earlier,
         };
         let is_broken = Arc::<AtomicBool>::default();
         let ends_the_core = EndsTheCore {
@@ -324,6 +338,7 @@ impl DeskThread {
             reaches_others: begun.reaches_others,
             homes: begun.homes,
             stop,
+            is_replaced,
             records: records.clone(),
             looks_ahead: begun.looks_ahead,
             pages: Arc::new(Mutex::new(pages)),
@@ -653,8 +668,10 @@ impl listeners::BootSettle for StartOfCore {
 struct OfCore {
     numbers: PageNumbers,
     stop: Arc<Notify>,
+    is_replaced: Arc<AtomicBool>,
     records: Records,
     disks: Disks,
+    earlier: Option<Earlier>,
 }
 
 /// The body of the thread.
@@ -683,11 +700,12 @@ fn run(
         let _local = local.enter();
         make(guard, link, &timers, of_core)
     };
-    let (desk, mut handlers, program) = match made {
+    let (desk, mut handlers, program, takes_over) = match made {
         Ok(Made {
             desk,
             registry,
             program,
+            takes_over,
             has_sessions,
             reaches_others,
             homes,
@@ -701,7 +719,7 @@ fn run(
                 reaches_others,
                 homes,
             }));
-            (desk, registry.handlers, program)
+            (desk, registry.handlers, program, takes_over)
         }
         Err(error) => {
             let _ = ready.send(Err(error));
@@ -709,6 +727,10 @@ fn run(
         }
     };
     let work = async {
+        // Before the first message, so that nobody takes a task whose agent works for one that has none.
+        if let Some(takes_over) = takes_over {
+            takes_over.await;
+        }
         let ended = serve(&desk, &handlers, waiting).await;
         // While the timers still run, which the wait for the terminals needs. It says itself that the core ends.
         program.end().await;
@@ -740,6 +762,8 @@ struct Made {
     desk: Rc<Desk>,
     registry: Registry,
     program: Rc<AppProgram>,
+    /// Goes on with the agents of the earlier version.
+    takes_over: Option<LocalBoxFuture<'static, ()>>,
     has_sessions: bool,
     reaches_others: bool,
     homes: OwnHomes,
@@ -749,8 +773,10 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     let OfCore {
         numbers,
         stop,
+        is_replaced,
         records,
         disks,
+        earlier,
     } = of_core;
     let settings_existed = guard.data_dir().join(SETTINGS_FILE).exists();
     let desk = Rc::new(Desk::on_disks(guard, link, Rc::clone(timers), disks)?);
@@ -771,6 +797,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         Some(may_start) => Some(LiveAgents::new(
             may_start,
             (guard, server.clone(), &records),
+            earlier,
             &desk,
             &starting,
             &known,
@@ -843,6 +870,23 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
                 }
             })
         })));
+    let takes_over = live.as_ref().and_then(|live| {
+        let earlier = live.side.earlier.take()?;
+        let (side, agents) = (&live.side, live.agents.clone());
+        let (manager, host) = (Rc::clone(&side.manager), Arc::clone(&side.host));
+        let (desk, tools) = (Rc::clone(&desk), tools.clone());
+        let taking = async move {
+            // The host tells its news from here on.
+            host.start();
+            let databases = AppProjects::new(&desk);
+            let server_again = async |earlier| tools.start_again(&desk, earlier).await;
+            let rows = (&databases as &dyn Databases, &SystemStamps as &dyn Stamps);
+            earlier
+                .take_over(&manager, agents, rows, server_again)
+                .await;
+        };
+        Some(Box::pin(taking) as LocalBoxFuture<'static, ()>)
+    });
     let quit_cause = Arc::clone(&records.reports.quit_cause);
     let configs = desk.configs.clone();
     let deps = match &live {
@@ -937,6 +981,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         news: Rc::clone(&news),
         quit_cause,
         stop,
+        is_replaced,
         records,
         off_main: Arc::clone(&starting.off_main),
     });
@@ -1000,6 +1045,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         desk,
         registry,
         program,
+        takes_over,
         has_sessions,
         reaches_others: starting.reaches_others(),
         homes: known.homes,

@@ -135,7 +135,7 @@ How the app installs it:
 
 ### Updating the program
 
-After an update of the app, each host ends up running the app's version of the program by itself (`crates/main/remote/hosts/src/hosting/program_update.rs`, task #1227). The daemon holds every remote agent's terminal, so stopping it ends them. A quit leaves remote agents running on purpose, so the swap never cuts a turn short. It waits for the moment every agent is between turns, then restarts them the way a local update restarts local agents.
+After an update of the app, each host ends up running the app's version of the program by itself (`crates/main/remote/hosts/src/hosting/program_update.rs`, task #1227). The daemon holds every remote agent's terminal, so stopping it ends them. A quit leaves remote agents running on purpose, so the swap never cuts a turn short. It waits for the moment every agent is between turns, then restarts them under the same records.
 
 1. **When.** At a host's first connection of a run that stays up for 1.5 seconds, once that connection's recovery has taken back the agents a quit left running (`recover_on_host`), and again after a remote project's cold open takes its agents back. Only for a program older than the app's. Never for a newer one, which another computer on the same account may have put there, an equal one, or a development run (no version).
 2. **Whose agents.** A connected link means this install owns the daemon: the helper refuses another install while it holds terminals or a connection. So a live terminal there that this app holds no PTY for is an agent of ours not yet taken back, and the swap waits for a later look. Only the host's own count can say the daemon is empty, and a failed ask means "do not swap".

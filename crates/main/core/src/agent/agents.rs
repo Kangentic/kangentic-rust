@@ -6,7 +6,6 @@
 //!
 //! Which home folder, variables and programs they have is up to `starting.rs`.
 
-use std::env::consts::EXE_SUFFIX;
 use std::io;
 use std::path::Path;
 use std::pin::Pin;
@@ -69,9 +68,9 @@ use kangentic_git_core::process::push_command::HOOK_DETAIL_CAP;
 use kangentic_pty_lifecycle::wsl::{RunRelays, SystemWslTags, run_wsl};
 
 use super::starting::{SeenByAgents, Starting};
-use crate::shipped::HOOK_PROGRAM;
 use crate::startup::home_install::folder_for_agents;
 use crate::startup::own_homes::OwnHomes;
+use crate::startup::update_proof::hook_program;
 use kangentic_agent_core::transcripts::on_hosts::{
     AgentsWithTranscripts, HostTranscripts, host_transcripts,
 };
@@ -178,8 +177,7 @@ impl AgentSide {
         ));
         let tails = Arc::new(TranscriptTailCache::default());
         let shipped = folder_for_agents()?;
-        let program = shipped.join(format!("{HOOK_PROGRAM}{EXE_SUFFIX}"));
-        let hook = AgentHook::new(&program.to_string_lossy(), platform);
+        let hook = AgentHook::new(&hook_program()?.to_string_lossy(), platform);
         let plugins = opencode_goose::PluginFolders {
             program: shipped.display().to_string(),
             working: std::env::current_dir()?.display().to_string(),

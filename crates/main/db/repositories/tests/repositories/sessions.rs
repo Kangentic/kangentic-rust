@@ -4,14 +4,42 @@ use kangentic_database::DatabaseKind::Project;
 use kangentic_database::{SystemStamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{
     CommandTerminalHistoryRepository, DevPortListeners, DevPortRepository, HeldMessageCaller,
-    MessageTarget, SentSessionMessageRepository, TaskMoveRepository, TaskRepository,
-    TranscriptRepository, TurnWindow, UsageHistoryRepository, UsageWindow, WorkflowHomeLinks,
+    MessageTarget, SentSessionMessageRepository, SessionRepository, TaskMoveRepository,
+    TaskRepository, TranscriptRepository, TurnWindow, UsageHistoryRepository, UsageWindow,
+    WorkflowHomeLinks,
 };
 use kangentic_shared_types::{Number, SentSessionMessageStatus};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::harness::{answer, replay};
+
+/// An agent that worked on while the app was replaced. Nothing of its pause is left.
+#[test]
+fn only_a_paused_session_runs_again() {
+    let connection = project_in_memory(&SystemStamps).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO swimlanes (id, name, position, created_at) VALUES ('lane', 'Executing', 90, 't');
+             INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at) VALUES ('task', 'One', 'lane', 0, 't', 't');
+             INSERT INTO sessions (id, task_id, session_type, command, cwd, status, started_at, suspended_at, suspended_by, agent_never_ran_at)
+             VALUES ('paused', 'task', 'claude_agent', '', '', 'suspended', 't', 't', 'system', 't'),
+                    ('ended', 'task', 'claude_agent', '', '', 'exited', 't', NULL, NULL, NULL)",
+        )
+        .unwrap();
+    let sessions = SessionRepository::new(&connection, &SystemStamps);
+    let row = |id: &str| -> (String, bool) {
+        let sql = "SELECT status, coalesce(suspended_at, suspended_by, agent_never_ran_at) IS NULL FROM sessions WHERE id = ?";
+        let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?));
+        connection.query_row(sql, [id], read).unwrap()
+    };
+    assert!(sessions.mark_running_again("paused").unwrap());
+    assert_eq!(row("paused"), ("running".to_owned(), true));
+    for id in ["paused", "ended", "gone"] {
+        assert!(!sessions.mark_running_again(id).unwrap(), "{id}");
+    }
+    assert_eq!(row("ended").0, "exited");
+}
 
 #[test]
 fn transcripts() {

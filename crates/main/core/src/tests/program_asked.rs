@@ -88,7 +88,7 @@ pub async fn served() -> (TempDir, RunGuard, Records, Core, Window) {
     let (folder, guard) = data_of_a_test();
     let claim = claim(&guard, Role::Core).unwrap();
     let records = Records::new(&guard, Handle::current());
-    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records, None).unwrap();
     let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
     let window = Window::connect(&guard, Role::Core).await.unwrap();
     (folder, guard, records, core, window)
@@ -613,7 +613,7 @@ async fn a_start_that_names_a_folder_shows_its_project_first() {
 async fn the_program_has_the_last_look_at_the_memory_and_none_before_it() {
     let (_folder, guard) = data_of_a_test();
     let records = Records::new(&guard, Handle::current());
-    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records, None).unwrap();
     let last = |_: &Desk| Ok(app_here().unwrap().last_memory_sample());
     assert_eq!(desk.ask(last).await.unwrap(), None);
     let options = HostMemoryOptions {
