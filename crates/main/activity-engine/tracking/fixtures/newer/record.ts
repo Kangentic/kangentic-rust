@@ -1,8 +1,8 @@
-// What the desktop app at b836a2e2e does, which is newer than 0.74.0. Record it with `--original <clone>`.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../record/no-builtin-modules';
 import { OpenWorkLedger } from '../../../../../../src/main/activity-engine/open-work-ledger';
 import { Dice, drive, event, rolled, type Step } from '../record/helpers';
-import { cycles, row, TERMINAL, watch, watched } from '../record/shells';
+import { cycles, row, STORIES as WATCHER_STORIES, TERMINAL, watch, watched } from '../record/shells';
 import { HOLD, LOOK, NEWER_SCENES, PARSER, PROCESSES, run, STORIES } from '../record/telemetry';
 
 // A session on a host: its terminal has no process here, which `roots` says with `null`.
@@ -107,6 +107,19 @@ const scenes: Step[][] = [
   [
     ['advance', 1000], ...HOST, ['initSession', 'one', PARSER, true], start('shell-1'), ['requestAgentAbsenceCheck', 'one'], ['advance', 10_000], LOOK, ['set', 'terminated', ['shell-1']], ['advance', 2000], LOOK, ['set', 'roots', {}], ['advance', 10_000], LOOK,
   ],
+  // The hook of a command is read after its shell was seen twice, and a short shell ends beside it. Only an agent that
+  // reports the ends of its shells keeps the hold. A tool call, a command without an id and one with an id tell of it.
+  ...[['one'], []].flatMap((reportsEnds) => [
+    [event('tool_start', { tool: 'Bash', detail: 'make', toolId: 'tool-1' }, 1_008_000), named('shell-1', { toolId: 'tool-1' }, 1_008_000)], [named('npm run watch', {}, 1_008_000), named('shell-1', {}, 1_008_000)], [named('shell-1', {}, 1_008_000)],
+  ].map((events): Step[] => [
+    ['advance', 1_000_000], ['set', 'reportsEnds', reportsEnds], ...LOCAL, ['initSession', 'one', PARSER, true], ['ingestEvents', 'one', [event('prompt', {}, 1_000_000)], null], ['advance', 2000], ['set', 'processes', PROCESSES.slice(0, 3)],
+    ['advance', 4000], ['set', 'processes', PROCESSES.slice(0, 4)], ['advance', 2000], ['ingestEvents', 'one', [...events, event('idle', {}, 1_008_000)], null], ['advance', 4000], LOOK, ['set', 'processes', PROCESSES.slice(0, 3)],
+    ['advance', 10_000], LOOK, ['set', 'terminated', ['shell-1']], ['advance', 4000], LOOK,
+  ])),
+  // The five minutes let a shell go that the list of open work still has. A mark as a service closes it there, and no other.
+  [
+    ['advance', 1000], ...HOST, ['initSession', 'one', PARSER, true], start('shell-1'), start('shell-2'), ['advance', 400_000], LOOK, ['markBackgroundShellsAsServices', 'one', ['shell-1', 'never-seen']], LOOK, ['markBackgroundShellsAsServices', 'nobody', ['shell-2']], LOOK,
+  ],
   // A command of one word is no shell to look for, and the id that follows is.
   [
     ['advance', 1000], ...LOCAL, ['initSession', 'one', PARSER, true], ['advance', 2000],
@@ -116,7 +129,7 @@ const scenes: Step[][] = [
 ];
 
 export default {
-  'bg-shell-watcher': { call: watch, inputs: [...rolled(40, hostStory), ...HOST_STORIES.map((steps): [Step[]] => [steps])] },
+  'bg-shell-watcher': { call: watch, inputs: [...WATCHER_STORIES, ...rolled(40, hostStory), ...HOST_STORIES.map((steps): [Step[]] => [steps])] },
   'open-work': { call: (script: Step[]) => drive(new OpenWorkLedger(), script), inputs: ledger.map((steps): [Step[]] => [steps]) },
   'session-telemetry': { call: run, inputs: [...[...NEWER_SCENES, ...scenes].map((steps): [boolean, Step[]] => [true, steps]), ...STORIES] },
 };

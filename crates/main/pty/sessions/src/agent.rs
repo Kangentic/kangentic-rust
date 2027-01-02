@@ -156,6 +156,11 @@ pub trait SessionAgent: AgentParser {
         Vec::new()
     }
 
+    /// `runtime.backgroundShells.reportTerminatedShells` is there: the agent's transcript tells of the end of each shell.
+    fn reports_shell_ends(&self) -> bool {
+        false
+    }
+
     /// `runtime.permissionPrompts.reportRejectedPromptTools`: which of these tool calls the user refused.
     fn rejected_prompt_tools(
         &self,
@@ -253,6 +258,7 @@ mod tests {
             Bare.terminated_shells(conversation, &["shell-1".to_owned()])
                 .is_empty()
         );
+        assert!(!Bare.reports_shell_ends());
         let refused = Bare.rejected_prompt_tools(conversation, &["tool-1"], Number::new(0.0));
         assert!(refused.is_empty());
         let moved = BackgroundMove {

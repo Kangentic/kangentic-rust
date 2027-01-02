@@ -428,8 +428,8 @@ Antigravity and Droid declare it. Measured on agy 1.5.13: an Esc during a tool f
 ## Open work
 
 The engine's counters exist to paint the card, and a reset that is right for a card says nothing
-about whether the work ended: the background-shell hatch drops a shell after five quiet minutes, and
-a watchdog or a non-permission idle empties the pending tools. Overnight, three failures came
+about whether the work ended: the background-shell hatch drops a shell five minutes after it became
+the only thing holding the turn, unless something shows it alive, and a watchdog or a non-permission idle empties the pending tools. Overnight, three failures came
 from reading a reset as an end. A recovery nudge typed into a permission prompt the engine had
 lost. An automatic pause stopped agents whose own gate was still running in the background. The
 workflow step check judged a session by its reply's wording, with the same gate running each time.
@@ -449,11 +449,12 @@ entry:
   detail of the call the CLI moved to the background (a foreground Bash at its timeout, a
   `Monitor`), carried by that call's own id so a parallel launch never lends it its command. It
   closes on an end that names it, a PID exit (except the one hold that stands for all of an agent's
-  background work, `BACKGROUND_HOLD_ID`) or transcript drain the watcher applied, the
+  background work, `BACKGROUND_HOLD_ID`, and [a guessed PID](background-shells.md#a-guessed-pid) of an
+  agent that reports its shells' ends) or transcript drain the watcher applied, the
   transcript's notice even after the engine drained the shell on a guess (the watcher keeps asking
   about ledger-only ids), its own time limit a minute past (a `Monitor`'s `timeoutMs`, see
-  [Background shells](background-shells.md)), being marked a service, and the session's end. The
-  hatch and the output-quiescence reclaim close nothing.
+  [Background shells](background-shells.md)), being marked a service (also one the
+  engine no longer tracks), and the session's end. The hatch closes nothing.
 - **A subagent** opens on its `subagent_start` and closes on its named `subagent_stop`,
   `interrupted`, `turn_failed`, a `prompt` that ends a Ctrl+C window, and the session's end. One started before the main agent's latest
   turn end is background work.
@@ -503,12 +504,12 @@ Each entry of the 50 recent transitions carries a `trigger` that names what caus
 |---------|---------|
 | `event:<type>` | A hook event drove the transition, e.g. `event:tool_start`, `event:prompt`, `event:idle`. |
 | `event:<type>:<detail>` | A hook event with a detail qualifier, e.g. `event:idle:permission` (paused awaiting approval). |
-| `event:bg-shell-ended:<shellId>` | Id-keyed named drain - the watcher saw a named shell's OS process leave the tree (Tier A PID-exit), OR reclaimed a PID-less named shell whose output froze while it showed a persistent process-tree deficit (output-quiescence reclaim). |
-| `event:bg-shell-ended:transcript` | Definitive drain - the watcher observed a tracked shell's own terminal `<task-notification>` directly in the durable session transcript (task #386). Fires independent of process-tree count or output-file state; distinct from the Tier A / quiescence label above even though both are id-keyed. |
+| `event:bg-shell-ended:<shellId>` | Id-keyed named drain - the watcher saw a named shell's OS process leave the tree (Tier A PID-exit). Not for [a guessed PID](background-shells.md#a-guessed-pid) of an agent that reports its shells' ends. |
+| `event:bg-shell-ended:transcript` | Definitive drain - the watcher observed a tracked shell's own terminal `<task-notification>` directly in the durable session transcript (task #386). Fires independent of process-tree count or output-file state; distinct from the Tier A label above even though both are id-keyed. |
 | `event:bg-shell-ended:expired` | Time-limit drain - a held shell's own time limit (`expiresAfterMs`, a Monitor's `timeoutMs`) passed a minute ago and no end notice closed it (`end_expired_holders`). |
 | `event:bg-shell-ended:watcher` | Tier B count-heuristic drain - an anonymous shell reclaimed by the descendant-count drop. |
 | `event:bg-shells-adopted` | Living descendants were adopted as anonymous shells. No resume does this any more (see [Resume reconciliation](#resume-reconciliation-deliberately-none)). |
-| `event:bg-shell-service:mcp` | The agent marked background shells as services through `kangentic_mark_background_service`, which moves them out of the shells that hold the session (see [Opting a background shell out of the hold](background-shells.md#opting-a-background-shell-out-of-the-hold)). |
+| `event:bg-shell-service:mcp` | The agent marked background shells as services through `kangentic_mark_background_service`, which moves them out of the shells that hold the session and closes the open-work entry of each id it names (see [Opting a background shell out of the hold](background-shells.md#opting-a-background-shell-out-of-the-hold)). |
 | `event:permission-rejected:transcript` | A denied permission prompt (task #640) - the transcript poll found an error `tool_result` for the awaited tool id in the agent's durable session transcript, a signal no hook can deliver. See [Permission flag](predicate.md#permission-flag). |
 | `force-thinking` | PTY tracker / heartbeat recovery forced thinking (predicate saw no holder). |
 | `force-idle` | Silence in the terminal, the agent's own idle prompt or files, or a dead shell forced idle. |
@@ -543,7 +544,7 @@ Both files rotate at `TRACE_FILE_MAX_BYTES` (10 MB) with one rotated copy kept (
 Two cases put an event into the activity log that no agent sent (`on_synthetic_event`):
 
 - **Watchdog `Idle/Timeout`:** when any of the five holds fires. It is logged before the change of state it causes.
-- **`BackgroundShellEnd` of a natural exit:** when the watcher infers that a background shell ended. Its detail is `natural-exit` for an anonymous shell found by the falling count. For a named shell it is the shell id, whether its PID left the tree or its output went quiet while processes were missing. The one hold of an agent that reports a single boolean is left out, because the agent reports its end ([Background commands](../../integrations/agents/background-commands.md#an-agent-that-reports-one-boolean)).
+- **`BackgroundShellEnd` of a natural exit:** when the watcher infers that a background shell ended. Its detail is `natural-exit` for an anonymous shell found by the falling count. For a named shell it is the shell id, once its PID left the tree. Two are left out, because the agent reports the end itself: [a guessed PID](background-shells.md#a-guessed-pid) of an agent that reports its shells' ends, and the one hold of an agent that reports a single boolean ([Background commands](../../integrations/agents/background-commands.md#an-agent-that-reports-one-boolean)).
 
 ## Test infrastructure
 

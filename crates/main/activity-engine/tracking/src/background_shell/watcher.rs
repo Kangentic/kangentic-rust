@@ -2,11 +2,15 @@
 //!
 //! Each cycle compares the processes below a session's terminal with what the engine tracks:
 //!
-//! - A shell whose process id is known has ended when that process is gone.
-//! - The others are counted. Fewer shells than expected, two cycles in a row, means that some have ended.
-//! - A named shell with no known process still runs while its output file grows. When the file was quiet for
-//!   [`NAMED_SHELL_QUIESCENT_RECLAIM_CYCLES`] and shells are missing too, it has ended.
+//! - A shell whose process id is known has ended when that process is gone. Most agents name no process, so it
+//!   is guessed from what is new below the terminal. The end of a guessed one counts only for an agent that
+//!   reports no ends itself, because the guess can be another shell's.
+//! - Shells without an id are counted. Fewer than expected, two cycles in a row, means that some have ended.
+//! - A named shell with no known process still runs while its output file grows. A quiet file says nothing.
 //! - The agent's transcript can say that a named shell has ended, whatever the processes say.
+//!
+//! The hook that tells of a shell can be read seconds after the shell started, when the computer is busy. So a
+//! new process becomes a helper on its second look, and can be taken back for [`LATE_START_HOOK_WINDOW_MS`].
 //!
 //! The same list also shows a terminal with nothing below its shell: the agent has ended and the terminal
 //! has not. That is looked at once a minute, or at once after [`BgShellWatcher::request_agent_absence_check`].
@@ -31,8 +35,8 @@ use super::process_tree::{
 };
 use crate::timers::{TimerId, Timers};
 
-/// How many cycles a named shell's output has to be quiet before it can count as ended.
-pub const NAMED_SHELL_QUIESCENT_RECLAIM_CYCLES: u32 = 30;
+/// How long after its first look a helper can still turn out to be the shell of a command that was announced late.
+pub const LATE_START_HOOK_WINDOW_MS: f64 = 30_000.0;
 
 /// After this many cycles in a row that listed the processes, the next ones come half as often.
 pub const POLL_BACKOFF_STAGE_ONE_TREE_CYCLES: u32 = 5;
@@ -134,6 +138,9 @@ pub trait BgShellHost {
         shell_ids: &[String],
     ) -> Vec<String>;
 
+    /// Whether the session's agent reports the end of each shell, in its transcript or through a hook.
+    fn reports_shell_ends(&self, session_id: &str) -> bool;
+
     /// Shells the open-work ledger still holds and the engine does not.
     fn ledger_only_shell_ids(&self, session_id: &str) -> Vec<String>;
 
@@ -146,11 +153,8 @@ pub trait BgShellHost {
     /// So many shells without an id have ended.
     fn on_natural_exit(&self, session_id: &str, exited_count: u32);
 
-    /// A shell's process is gone.
+    /// A shell's process is gone. Not told of a guessed one when the agent reports the ends itself.
     fn on_shell_pid_exited(&self, session_id: &str, shell_id: &str);
-
-    /// A named shell was quiet for long, and shells are missing.
-    fn on_named_shell_likely_exited(&self, session_id: &str, shell_id: &str);
 
     /// The transcript says that a named shell has ended.
     fn on_named_shell_terminated(&self, session_id: &str, shell_id: &str);
@@ -187,7 +191,14 @@ impl Default for BgShellWatcherOptions {
 struct SampledOutput {
     file: PathBuf,
     last: OutputFileSample,
-    quiescent_cycles: u32,
+}
+
+/// The process of a named shell.
+#[derive(Clone, Copy)]
+struct ShellProcess {
+    pid: u32,
+    /// Nobody named it. It was the one new shell, or that of the tool call that moved to the background.
+    is_guess: bool,
 }
 
 struct SessionWatch {
@@ -197,11 +208,18 @@ struct SessionWatch {
     helper_pids: HashSet<u32>,
     /// New helpers that could not be told from a shell whose process is still looked for.
     held_back_helper_pids: HashSet<u32>,
-    tracked_shell_pids: IndexMap<String, u32>,
+    /// New shells that wait for their second look, which makes them helpers.
+    unsettled_helper_pids: HashSet<u32>,
+    /// When each shell was first seen. One that was there at the first list has no entry.
+    first_seen_ms: HashMap<u32, f64>,
+    /// Helpers that were taken back for an announced command. One can be its shell, or a real helper that
+    /// outlives every command.
+    taken_back_pids: HashSet<u32>,
+    tracked_shell_pids: IndexMap<String, ShellProcess>,
     /// Shells whose process is looked for, with the cycles left.
     pending_captures: IndexMap<String, u32>,
-    /// The one new shell of a tool call that runs now. It is the background shell when the agent moves the
-    /// call to the background.
+    /// The new shell of a tool call that runs now. It is the background shell when the agent moves the call to
+    /// the background. `None` when the new shells do not say which one it is.
     candidate_foreground_shell_pid: Option<u32>,
     consecutive_deficit_cycles: u32,
     shell_output_files: HashMap<String, SampledOutput>,
@@ -215,6 +233,9 @@ impl SessionWatch {
             pre_existing_helpers: None,
             helper_pids: HashSet::new(),
             held_back_helper_pids: HashSet::new(),
+            unsettled_helper_pids: HashSet::new(),
+            first_seen_ms: HashMap::new(),
+            taken_back_pids: HashSet::new(),
             tracked_shell_pids: IndexMap::new(),
             pending_captures: IndexMap::new(),
             candidate_foreground_shell_pid: None,
@@ -227,7 +248,7 @@ impl SessionWatch {
     fn is_tracked_pid(&self, pid: u32) -> bool {
         self.tracked_shell_pids
             .values()
-            .any(|tracked| *tracked == pid)
+            .any(|process| process.pid == pid)
     }
 
     /// The topmost shells that are neither a helper nor tracked, and run below none of each other and below
@@ -255,8 +276,115 @@ impl SessionWatch {
             .collect()
     }
 
+    /// The process of this shell is found, so it is looked for no longer.
+    fn track(&mut self, shell_id: &str, process: ShellProcess) {
+        self.pending_captures.shift_remove(shell_id);
+        self.tracked_shell_pids.insert(shell_id.to_owned(), process);
+    }
+
+    /// Notes when each shell was first seen, and forgets those that are gone.
+    fn date_shells(&mut self, tree: &SessionTree, now_ms: f64) {
+        self.first_seen_ms.retain(|pid, _| tree.pids.contains(pid));
+        self.taken_back_pids.retain(|pid| tree.pids.contains(pid));
+        for shell in &tree.topmost_shells {
+            if !self.helper_pids.contains(&shell.pid) {
+                self.first_seen_ms.entry(shell.pid).or_insert(now_ms);
+            }
+        }
+    }
+
+    /// Takes the helpers back that were first seen since then, and waits for their second look again. Each gives
+    /// its place in the count back.
+    fn take_back_helpers(&mut self, since_ms: f64) -> Vec<u32> {
+        let is_recent = |pid: &u32| {
+            let first_seen = self.first_seen_ms.get(pid);
+            first_seen.is_some_and(|seen_ms| *seen_ms >= since_ms)
+        };
+        let mut recent: Vec<u32> = self.helper_pids.iter().copied().filter(is_recent).collect();
+        recent.sort_unstable();
+        for pid in &recent {
+            self.helper_pids.remove(pid);
+        }
+        self.unsettled_helper_pids.extend(&recent);
+        self.taken_back_pids.extend(&recent);
+        let taken = u32::try_from(recent.len()).unwrap_or(u32::MAX);
+        self.pre_existing_helpers = self
+            .pre_existing_helpers
+            .map(|helpers| helpers.saturating_sub(taken));
+        recent
+    }
+
+    /// Which of the new shells is that of the running tool call. A helper that was taken back for this call makes
+    /// it unclear only for a while: the one shell that never was a helper and is older than that is the call's.
+    fn foreground_shell(&self, new_pids: &[u32], since_ms: f64, reports_ends: bool) -> Option<u32> {
+        if let [only] = new_pids {
+            return Some(*only);
+        }
+        if !reports_ends {
+            return None;
+        }
+        let mut lasting = new_pids.iter().filter(|pid| {
+            let first_seen = self.first_seen_ms.get(pid);
+            !self.taken_back_pids.contains(pid)
+                && first_seen.is_some_and(|seen_ms| *seen_ms < since_ms)
+        });
+        let first = lasting.next().copied();
+        first.filter(|_| lasting.next().is_none())
+    }
+
+    /// Whether a helper that was taken back can be what fills the place of a shell without an id. That shell would
+    /// read as alive for as long as the helper lives, and no notice ends it.
+    fn leans_on_taken_back(&self, unnamed_count: u32) -> bool {
+        unnamed_count > 0
+            && self
+                .taken_back_pids
+                .iter()
+                .any(|pid| !self.helper_pids.contains(pid) && !self.is_tracked_pid(*pid))
+    }
+
+    /// Files the new shells as helpers, which the count then expects. No tool runs.
+    fn file_new_shells(
+        &mut self,
+        new_pids: &[u32],
+        seen_before: &HashSet<u32>,
+        surplus: u32,
+        named_ids: &[String],
+        unnamed_count: u32,
+    ) {
+        let helpers = self.pre_existing_helpers.unwrap_or(0);
+        let awaits_process = !self.pending_captures.is_empty() || unnamed_count > 0;
+        let is_settled = |pid: &u32| seen_before.contains(pid);
+        let settled: Vec<u32> = new_pids.iter().copied().filter(is_settled).collect();
+        if !awaits_process && settled.len() < new_pids.len() {
+            // One on its second look is filed although another is new. Otherwise another short shell at each look
+            // would keep it out for good. A named shell without a process can be the settled one, and is counted.
+            let is_tracked = |id: &String| self.tracked_shell_pids.contains_key(id);
+            if named_ids.iter().all(is_tracked) {
+                // Only the unseen ones stay out of the count. A settled one can be a helper that started again, and
+                // the count still has its old place.
+                let unseen = u32::try_from(new_pids.len() - settled.len()).unwrap_or(u32::MAX);
+                let settled_count = u32::try_from(settled.len()).unwrap_or(u32::MAX);
+                let more = settled_count.min(surplus.saturating_sub(unseen));
+                self.pre_existing_helpers = Some(helpers + more);
+                self.helper_pids.extend(settled);
+            }
+            let waits = new_pids
+                .iter()
+                .filter(|pid| !self.helper_pids.contains(pid));
+            self.unsettled_helper_pids = waits.copied().collect();
+            return;
+        }
+        self.pre_existing_helpers = Some(helpers + surplus);
+        // The shell whose process is looked for can be one of these.
+        if awaits_process {
+            self.held_back_helper_pids.extend(new_pids);
+        } else {
+            self.helper_pids.extend(new_pids);
+        }
+    }
+
     /// Finds the processes of new shells: by the id, when it is a process id, or as the one new shell.
-    fn capture_pending(&mut self, tree: &SessionTree) {
+    fn capture_pending(&mut self, session_id: &str, tree: &SessionTree) {
         if self.pending_captures.is_empty() {
             return;
         }
@@ -267,10 +395,6 @@ impl SessionWatch {
             .map(|(id, left)| (id.clone(), *left))
             .collect();
         for (shell_id, retries_left) in pending {
-            if self.tracked_shell_pids.contains_key(&shell_id) {
-                self.pending_captures.shift_remove(&shell_id);
-                continue;
-            }
             let reported = process_id_of(&shell_id)
                 .filter(|pid| tree.pids.contains(pid) && !self.is_tracked_pid(*pid));
             if let Some(pid) = reported {
@@ -279,21 +403,38 @@ impl SessionWatch {
                         .pre_existing_helpers
                         .map(|count| count.saturating_sub(1));
                 }
-                self.tracked_shell_pids.insert(shell_id.clone(), pid);
-                self.pending_captures.shift_remove(&shell_id);
+                let is_guess = false;
+                self.track(&shell_id, ShellProcess { pid, is_guess });
+                log(
+                    session_id,
+                    &format!("shell {shell_id} is PID {pid}, as the CLI reported"),
+                );
                 continue;
             }
             // Kept bug: the candidates are from before this loop, so a process the lines above gave to
             // another shell can be given to this one too.
             if let ([only], 1) = (candidates.as_slice(), self.pending_captures.len()) {
-                self.tracked_shell_pids.insert(shell_id.clone(), *only);
-                self.pending_captures.shift_remove(&shell_id);
+                self.track_guess(session_id, &shell_id, *only, "the process tree");
             } else if retries_left <= 1 {
                 self.pending_captures.shift_remove(&shell_id);
+                let found = candidates.len();
+                log(
+                    session_id,
+                    &format!("shell {shell_id} has no PID: {found} candidates in the process tree"),
+                );
             } else {
                 self.pending_captures.insert(shell_id, retries_left - 1);
             }
         }
+    }
+
+    fn track_guess(&mut self, session_id: &str, shell_id: &str, pid: u32, source: &str) {
+        let is_guess = true;
+        self.track(shell_id, ShellProcess { pid, is_guess });
+        log(
+            session_id,
+            &format!("shell {shell_id} is PID {pid}, guessed from {source}"),
+        );
     }
 
     /// Files the helpers that were held back, once no shell waits for its process.
@@ -334,6 +475,13 @@ impl<'list> SessionTree<'list> {
 fn process_id_of(shell_id: &str) -> Option<u32> {
     let is_number = js::is_digits(shell_id) && !shell_id.starts_with('0');
     is_number.then(|| shell_id.parse().ok()).flatten()
+}
+
+/// One line for each change of what a hold is tied to, and never one for each look. A wrong process leaves no other
+/// trace, because the end it causes looks like the command's own.
+fn log(session_id: &str, message: &str) {
+    let short_id: String = session_id.chars().take(8).collect();
+    tracing::debug!("[BG-SHELL] session {short_id}: {message}");
 }
 
 fn count(items: &[String]) -> u32 {
@@ -456,11 +604,46 @@ impl BgShellWatcher {
         let Some(session) = self.session_here(session_id) else {
             return;
         };
+        let is_guess = false;
         session
             .borrow_mut()
-            .tracked_shell_pids
-            .insert(shell_id.to_owned(), pid);
+            .track(shell_id, ShellProcess { pid, is_guess });
         self.reset_poll_backoff();
+    }
+
+    /// The agent announced a tool call or a command. Its hook can come seconds after its shell started, and two looks
+    /// before it have made that shell a helper. A helper is never taken for the shell of a command, so another one
+    /// would be, and its end would end the hold. So the recent helpers are taken back.
+    ///
+    /// Only for an agent that reports the ends of its shells. A real helper that is taken back leaves the command
+    /// without a process, and without a notice nobody would hear of its end.
+    pub fn note_command_announced(&self, session_id: &str) {
+        let Some(session) = self.session(session_id) else {
+            return;
+        };
+        let may_have_helpers = {
+            let session = session.borrow();
+            session.pre_existing_helpers.is_some() && !session.helper_pids.is_empty()
+        };
+        if !may_have_helpers || !self.host.reports_shell_ends(session_id) {
+            return;
+        }
+        let taken = session
+            .borrow_mut()
+            .take_back_helpers(self.window_start_ms());
+        if !taken.is_empty() {
+            let pids: Vec<String> = taken.iter().map(u32::to_string).collect();
+            let pids = pids.join(", ");
+            log(
+                session_id,
+                &format!("took back recent helper PIDs {pids} for an announced command"),
+            );
+        }
+    }
+
+    /// A shell that was first seen before this is no longer one whose hook can still be on its way.
+    fn window_start_ms(&self) -> f64 {
+        self.timers.now_ms() - LATE_START_HOOK_WINDOW_MS
     }
 
     /// The agent started a named shell. `moved_from_foreground` says that it was a running tool call before.
@@ -489,9 +672,8 @@ impl BgShellWatcher {
             .filter(|pid| reported.is_none() && moved_from_foreground && is_alive(pid));
         let mut session = session.borrow_mut();
         if let Some(pid) = moved {
-            session.tracked_shell_pids.insert(shell_id.to_owned(), pid);
+            session.track_guess(session_id, shell_id, pid, "the foreground call that moved");
             session.candidate_foreground_shell_pid = None;
-            session.pending_captures.shift_remove(shell_id);
         } else {
             session
                 .pending_captures
@@ -624,6 +806,7 @@ impl BgShellWatcher {
         let has_shells = {
             let session = session.borrow();
             session.pre_existing_helpers != Some(0)
+                || !session.unsettled_helper_pids.is_empty()
                 || !session.pending_captures.is_empty()
                 || !session.tracked_shell_pids.is_empty()
         };
@@ -671,12 +854,16 @@ impl BgShellWatcher {
         }
     }
 
-    /// Asks the transcript about the named shells with no known process, and about those only the ledger
-    /// holds, in one read, so that the transcript is opened once a cycle.
+    /// Asks the transcript about the named shells whose process is not known or a guess, and about those only the
+    /// ledger holds, in one read, so that the transcript is opened once a cycle.
     fn drain_from_transcript(&self, session_id: &str, session: &RefCell<SessionWatch>) {
         self.host.end_expired_holders(session_id);
         let mut shell_ids = self.host.named_shell_ids(session_id);
-        shell_ids.retain(|shell_id| !session.borrow().tracked_shell_pids.contains_key(shell_id));
+        shell_ids.retain(|shell_id| {
+            let session = session.borrow();
+            let process = session.tracked_shell_pids.get(shell_id);
+            process.is_none_or(|process| process.is_guess)
+        });
         let ledger_only = self.host.ledger_only_shell_ids(session_id);
         shell_ids.extend(ledger_only.iter().cloned());
         if shell_ids.is_empty() {
@@ -686,6 +873,16 @@ impl BgShellWatcher {
             .host
             .terminated_shells_in_transcript(session_id, &shell_ids)
         {
+            {
+                // Its process may live on, or end at the next look. Neither may end the shell twice.
+                let mut session = session.borrow_mut();
+                session.tracked_shell_pids.shift_remove(&shell_id);
+                session.pending_captures.shift_remove(&shell_id);
+            }
+            log(
+                session_id,
+                &format!("shell {shell_id} ended: its notice is in the transcript"),
+            );
             if ledger_only.contains(&shell_id) {
                 self.host.on_ledger_shell_terminated(session_id, &shell_id);
             } else {
@@ -752,6 +949,7 @@ impl BgShellWatcher {
             }
             // Windows gives a process id to another program soon.
             session.helper_pids.retain(|pid| tree.pids.contains(pid));
+            session.date_shells(&tree, self.timers.now_ms());
         }
         self.drain_ended_pids(session_id, &session, &tree);
         self.compare_counts(session_id, &session, &tree);
@@ -786,19 +984,35 @@ impl BgShellWatcher {
         session: &RefCell<SessionWatch>,
         tree: &SessionTree,
     ) {
-        let ended: Vec<String> = {
+        let ended: Vec<(String, ShellProcess)> = {
             let session = session.borrow();
             let tracked = session.tracked_shell_pids.iter();
             tracked
-                .filter(|(_, pid)| !tree.pids.contains(*pid))
-                .map(|(shell_id, _)| shell_id.clone())
+                .filter(|(_, process)| !tree.pids.contains(&process.pid))
+                .map(|(shell_id, process)| (shell_id.clone(), *process))
                 .collect()
         };
-        for shell_id in ended {
+        for (shell_id, ShellProcess { pid, is_guess }) in ended {
             session
                 .borrow_mut()
                 .tracked_shell_pids
                 .shift_remove(&shell_id);
+            if is_guess && self.host.reports_shell_ends(session_id) {
+                // The short shell of a hook can have been taken for a command that runs on for long. The notice says
+                // when the command ends, and until then its process is not known.
+                log(
+                    session_id,
+                    &format!(
+                        "PID {pid}, guessed for shell {shell_id}, exited: waiting for the shell's notice"
+                    ),
+                );
+                continue;
+            }
+            let kind = if is_guess { "guessed" } else { "reported" };
+            log(
+                session_id,
+                &format!("shell {shell_id} ended: its {kind} PID {pid} exited"),
+            );
             self.host.on_shell_pid_exited(session_id, &shell_id);
         }
     }
@@ -820,11 +1034,11 @@ impl BgShellWatcher {
             if !tools_run {
                 session.candidate_foreground_shell_pid = None;
             }
-            session.capture_pending(tree);
+            session.capture_pending(session_id, tree);
             session.file_held_back_helpers(tree, unnamed_count);
             let is_alive = |shell_id: &String| {
-                let pid = session.tracked_shell_pids.get(shell_id);
-                pid.is_some_and(|pid| tree.pids.contains(pid))
+                let process = session.tracked_shell_pids.get(shell_id);
+                process.is_some_and(|process| tree.pids.contains(&process.pid))
             };
             !named_ids.is_empty() && unnamed_count == 0 && named_ids.iter().all(is_alive)
         };
@@ -834,79 +1048,76 @@ impl BgShellWatcher {
             self.host.on_shells_observed_alive(session_id);
         }
 
+        let seen_before = std::mem::take(&mut session.borrow_mut().unsettled_helper_pids);
         let shell_count = tree.shell_count();
         if shell_count > expected {
+            let reports_ends = tools_run && self.host.reports_shell_ends(session_id);
             let mut session = session.borrow_mut();
             session.consecutive_deficit_cycles = 0;
             let new_pids = session.unaccounted_shell_pids(tree);
             if tools_run {
-                // A tool call's own shell. It ends with the call.
-                session.candidate_foreground_shell_pid = match new_pids.as_slice() {
-                    [only] => Some(*only),
-                    _ => None,
-                };
+                // The tool call's own shell ends with the call.
+                session.candidate_foreground_shell_pid =
+                    session.foreground_shell(&new_pids, self.window_start_ms(), reports_ends);
+                // A first look from before the call still counts. An agent that runs one tool after the other rarely
+                // leaves two looks in a row without one.
+                let waits = new_pids.iter().filter(|pid| seen_before.contains(pid));
+                session.unsettled_helper_pids = waits.copied().collect();
                 return;
             }
-            let helpers = session.pre_existing_helpers.unwrap_or(0);
-            session.pre_existing_helpers = Some(helpers + (shell_count - expected));
-            // The shell whose process is looked for can be one of these.
-            if !session.pending_captures.is_empty() || unnamed_count > 0 {
-                session.held_back_helper_pids.extend(new_pids);
-            } else {
-                session.helper_pids.extend(new_pids);
-            }
+            let surplus = shell_count - expected;
+            session.file_new_shells(&new_pids, &seen_before, surplus, &named_ids, unnamed_count);
         } else if shell_count < expected {
-            let missing = expected - shell_count;
-            self.on_missing_shells(
-                session_id,
-                session,
-                missing,
-                tools_run,
-                unnamed_count,
-                &named_ids,
-            );
+            session.borrow_mut().consecutive_deficit_cycles += 1;
+            if !tools_run {
+                let counts = (shell_count, expected);
+                let has_named = !named_ids.is_empty();
+                self.on_missing_shells(session_id, session, counts, unnamed_count, has_named);
+            }
         } else {
-            session.borrow_mut().consecutive_deficit_cycles = 0;
-            if !observed_alive && tracked > 0 {
+            let leans_on_taken_back = {
+                let mut session = session.borrow_mut();
+                session.consecutive_deficit_cycles = 0;
+                session.leans_on_taken_back(unnamed_count)
+            };
+            if !observed_alive && tracked > 0 && !leans_on_taken_back {
                 self.host.on_shells_observed_alive(session_id);
             }
         }
     }
 
-    /// Fewer shells run than expected. A new shell takes a moment to show, so the first such cycle only
-    /// counts, and while a tool runs its own shell blurs the count.
+    /// Fewer shells run than expected. A new shell takes a moment to show, so the first such cycle only counts, and
+    /// while a tool runs its own shell blurs the count.
     fn on_missing_shells(
         &self,
         session_id: &str,
         session: &RefCell<SessionWatch>,
-        missing: u32,
-        tools_run: bool,
+        (shell_count, expected): (u32, u32),
         unnamed_count: u32,
-        named_ids: &[String],
+        has_named: bool,
     ) {
-        {
-            let mut session = session.borrow_mut();
-            session.consecutive_deficit_cycles += 1;
-            if session.consecutive_deficit_cycles < 2 || tools_run {
-                return;
-            }
+        if session.borrow().consecutive_deficit_cycles < 2 {
+            return;
         }
+        let missing = expected - shell_count;
         if unnamed_count > 0 {
-            self.host
-                .on_natural_exit(session_id, missing.min(unnamed_count));
-        } else if named_ids.is_empty() {
+            let ended = missing.min(unnamed_count);
+            log(
+                session_id,
+                &format!(
+                    "{ended} unnamed shell(s) ended: {shell_count} shells in the process tree, {expected} expected"
+                ),
+            );
+            self.host.on_natural_exit(session_id, ended);
+        } else if !has_named {
             let mut session = session.borrow_mut();
             session.pre_existing_helpers = session
                 .pre_existing_helpers
                 .map(|helpers| helpers.saturating_sub(missing));
-        } else {
-            let quiet = quiet_shells(&session.borrow(), named_ids, missing);
-            for shell_id in quiet {
-                session.borrow_mut().shell_output_files.remove(&shell_id);
-                self.host
-                    .on_named_shell_likely_exited(session_id, &shell_id);
-            }
         }
+        // A command whose process was missed leaves the count short for as long as it runs, and a quiet output file
+        // does not tell it from one that ended. So a named shell is not ended here. And the helpers stay as they
+        // are, because a lower number would make the count fit and a dead shell look alive.
         session.borrow_mut().consecutive_deficit_cycles = 0;
     }
 
@@ -941,48 +1152,16 @@ impl BgShellWatcher {
                 continue;
             };
             if is_new {
-                let output = SampledOutput {
-                    file,
-                    last: sample,
-                    quiescent_cycles: 0,
-                };
+                let output = SampledOutput { file, last: sample };
                 session.shell_output_files.insert(shell_id.clone(), output);
             } else if let Some(output) = session.shell_output_files.get_mut(shell_id) {
-                if sample.size_bytes > output.last.size_bytes
-                    || sample.mtime_ms > output.last.mtime_ms
-                {
-                    grew = true;
-                    output.quiescent_cycles = 0;
-                } else {
-                    output.quiescent_cycles += 1;
-                }
+                grew |= sample.size_bytes > output.last.size_bytes
+                    || sample.mtime_ms > output.last.mtime_ms;
                 output.last = sample;
             }
         }
         grew
     }
-}
-
-/// The named shells with no known process whose output was quiet for long, the quietest first, and no more
-/// than are missing.
-fn quiet_shells(session: &SessionWatch, named_ids: &[String], missing: u32) -> Vec<String> {
-    let mut quiet: Vec<(u32, &String)> = named_ids
-        .iter()
-        .filter(|shell_id| !session.tracked_shell_pids.contains_key(*shell_id))
-        .filter_map(|shell_id| {
-            Some((
-                session.shell_output_files.get(shell_id)?.quiescent_cycles,
-                shell_id,
-            ))
-        })
-        .filter(|(cycles, _)| *cycles >= NAMED_SHELL_QUIESCENT_RECLAIM_CYCLES)
-        .collect();
-    quiet.sort_by_key(|(cycles, _)| std::cmp::Reverse(*cycles));
-    quiet.truncate(missing as usize);
-    quiet
-        .into_iter()
-        .map(|(_, shell_id)| shell_id.clone())
-        .collect()
 }
 
 #[cfg(test)]

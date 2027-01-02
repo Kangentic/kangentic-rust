@@ -448,6 +448,10 @@ impl AgentRuntime for Reads {
         shell_ids[1..].to_vec()
     }
 
+    fn reports_shell_ends(&self) -> bool {
+        true
+    }
+
     fn rejected_prompt_tools(
         &self,
         conversation: sessions::Conversation<'_>,
@@ -794,6 +798,7 @@ async fn a_running_terminal_hears_its_own_agent() {
         session.terminated_shells(conversation, &shells),
         ["shell-2"]
     );
+    assert!(session.reports_shell_ends());
     let since = Number::new(5.0);
     assert_eq!(
         session.rejected_prompt_tools(conversation, &["tool-1", "tool-2"], since),

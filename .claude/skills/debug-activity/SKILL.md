@@ -61,8 +61,8 @@ A session's files go when the session is cleaned up. Copy them out first.
   `bgShellHatch`, `staleThinking`, `stuckPendingTools`, `stuckSubagent`, `forceThinking`, `forceIdle`,
   `unmatchedBgShellEnd`, `ignoredInnerSubagentStop`, `duplicateSubagentStop`, `duplicateSubagentStart`. Start there.
   `internalAgentToolEvent` is harmless.
-- **How a shell ended** is in its label. `event:bg-shell-ended:<shellId>`: its process is gone, or its output stood
-  still. `event:bg-shell-ended:transcript`: the agent's transcript said so. `event:bg-shell-ended:watcher`: one
+- **How a shell ended** is in its label. `event:bg-shell-ended:<shellId>`: its process is gone, which for Claude
+  counts only when nobody guessed that process. `event:bg-shell-ended:transcript`: the agent's transcript said so. `event:bg-shell-ended:watcher`: one
   without an id, by counting.
 - **Each transition says what changed:** `turn yes`, `tools +1`, `bg -1`.
 
@@ -89,7 +89,7 @@ was a day of work:
 
 | Sign | Section starts with |
 |------|---------------------|
-| idle while a named shell still runs | PID-capture starvation |
+| idle while a named shell still runs | PID-capture starvation, A start hook read seconds late |
 | active long after a shell ended | Inverse, Task-notification hook drain |
 | one shell looks like two | Double-start / promotion |
 | active after a resume, until the next prompt | Resume-picker |

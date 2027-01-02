@@ -35,8 +35,8 @@ use crate::background_shell::{
 use crate::command_detectors::{CommandReader, PrCommandDetector, PushCommandDetector};
 use crate::conversation_switch_gate::{ConversationSwitchGate, StatusIdVerdict};
 use crate::engine::{
-    ActivityEngine, ActivityEngineHost, BackgroundShellServiceOutcome, EngineState, ServiceMark,
-    ShellEndSource, TurnEngine,
+    ActivityEngine, ActivityEngineHost, BackgroundShellServiceOutcome, EngineState, ShellEndSource,
+    TurnEngine,
 };
 use crate::events::new_event;
 use crate::open_work_ledger::{HOLDER_EXPIRY_GRACE_MS, OpenWork, OpenWorkLedger};
@@ -1103,6 +1103,12 @@ impl SessionTelemetry {
         self.engine.process_event(session_id, event);
         self.open_work.borrow_mut().observe(session_id, event);
         let Some(shell_id) = named_shell_id_of(event).filter(|_| is_shell_start) else {
+            if let Some(watcher) = &self.shell_watcher
+                && (is_shell_start || event.r#type == EventType::ToolStart)
+            {
+                // The watcher may have seen this command's shell already.
+                watcher.note_command_announced(session_id);
+            }
             return;
         };
         let state = self.engine.state(session_id).unwrap_or_default();
@@ -1208,11 +1214,10 @@ impl SessionTelemetry {
         let outcomes = self
             .engine
             .mark_background_shells_as_services(session_id, shell_ids)?;
-        let marked = outcomes
-            .iter()
-            .filter(|entry| entry.outcome != ServiceMark::Pending)
-            .map(|entry| entry.shell_id.as_str());
-        self.open_work.borrow_mut().close_shells(session_id, marked);
+        // One the engine does not know closes too. The engine can have let it go while the list of open work kept it,
+        // and one that has not started is not in that list.
+        let named = shell_ids.iter().map(String::as_str);
+        self.open_work.borrow_mut().close_shells(session_id, named);
         Some(outcomes)
     }
 

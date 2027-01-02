@@ -831,6 +831,13 @@ impl TelemetryHost for Link {
         ended.unwrap_or_default()
     }
 
+    fn reports_background_shell_ends(&self, session_id: &str) -> bool {
+        let reports = self.manager().and_then(|manager| {
+            manager.ask_of_conversation(session_id, |agent, _| agent.reports_shell_ends())
+        });
+        reports.unwrap_or_default()
+    }
+
     fn rejected_permission_tools(
         &self,
         session_id: &str,
@@ -941,6 +948,7 @@ mod tests {
             link.background_shell_output_file("session-1", "shell-1"),
             None
         );
+        assert!(!link.reports_background_shell_ends("session-1"));
         assert!(!link.may_approve_plan_tool("session-1", "ExitPlanMode"));
         link.pull_request_candidate("session-1", "output");
         assert_eq!(

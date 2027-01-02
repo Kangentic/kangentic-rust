@@ -402,6 +402,10 @@ impl SessionAgent for FakeAgent {
         self.ended.clone()
     }
 
+    fn reports_shell_ends(&self) -> bool {
+        self.shell_file.is_some()
+    }
+
     fn rejected_prompt_tools(
         &self,
         conversation: Conversation<'_>,

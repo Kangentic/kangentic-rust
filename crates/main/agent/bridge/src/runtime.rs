@@ -103,6 +103,11 @@ pub trait AgentRuntime {
         Vec::new()
     }
 
+    /// `backgroundShells.reportTerminatedShells` is there: the agent's transcript tells of the end of each shell.
+    fn reports_shell_ends(&self) -> bool {
+        false
+    }
+
     /// `permissionPrompts.reportRejectedPromptTools`
     fn rejected_prompt_tools(
         &self,
