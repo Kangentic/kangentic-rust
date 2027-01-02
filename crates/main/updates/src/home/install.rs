@@ -7,6 +7,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
@@ -21,6 +22,7 @@ use kangentic_startup::updater::{
     UpdateTrigger, UpdateTriggerWord,
 };
 use tokio::runtime::Handle;
+use tokio::sync::oneshot;
 use tokio::task::AbortHandle;
 
 use super::base::base_of;
@@ -317,13 +319,19 @@ impl HomeUpdates for HomeOfUpdater {
     ) -> LocalBoxFuture<'static, Result<Unpacked, Caught>> {
         let (home, runtime) = (Arc::clone(&self.home), self.runtime.clone());
         let (version, deb) = (version.to_owned(), PathBuf::from(deb));
-        let unpacking = self
-            .runtime
-            .spawn_blocking(move || home.put(&version, &deb, &runtime));
+        let (tells, unpacked) = oneshot::channel();
+        // Not one of the runtime's threads. The app waits for those as it ends, and the one that is opened meanwhile unpacks into the
+        // same folder, which this one would then remove.
+        let unpacking = thread::Builder::new().name("unpack".to_owned());
+        let unpacking = unpacking.spawn(move || {
+            // Nobody asks any more when the app ends.
+            let _ = tells.send(home.put(&version, &deb, &runtime));
+        });
         Box::pin(async move {
-            match unpacking.await {
+            unpacking.map_err(|error| UnpackError::io("Cannot start an unpack")(error).caught())?;
+            match unpacked.await {
                 Ok(unpacked) => unpacked.map_err(|error| error.caught()),
-                // The program ends.
+                // It stopped in the middle.
                 Err(_) => Err(UnpackError::CutOff("The unpack".to_owned()).caught()),
             }
         })

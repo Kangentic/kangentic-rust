@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 
 use kangentic_analytics::analytics::handled_report::ReportDetails;
 use kangentic_config::config::WriteFailureNotices;
@@ -190,6 +191,33 @@ async fn an_unpack_that_stops_in_the_middle_was_cut_off_and_the_next_one_works()
     let unpacked = updater.install("1.1.0", &deb).await.unwrap();
     assert_eq!(unpacked, Unpacked::Ready);
     assert_eq!(computer.folders(), names(&["1.1.0"]));
+}
+
+/// Somebody quits and opens the app again at once. The old one would take away the folder that the new one unpacks into.
+#[test]
+fn the_end_of_the_app_waits_for_no_unpack() {
+    let mut computer = Computer::new();
+    computer.unpacks("1.1.0");
+    let (begins, has_begun) = mpsc::channel();
+    let (goes_on, waits) = mpsc::channel::<()>();
+    let (waits, is_over) = (Mutex::new(waits), Arc::new(AtomicBool::new(false)));
+    let ends = Arc::clone(&is_over);
+    let programs = Arc::get_mut(&mut computer.programs).unwrap();
+    programs.leaves = Some(Box::new(move |_, _| {
+        begins.send(()).unwrap();
+        // So that the test ends when the app does wait.
+        let _ = held(&waits).recv_timeout(Duration::from_secs(10));
+        ends.store(true, Ordering::Relaxed);
+    }));
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        let updater = computer.updater(None);
+        drop(updater.install("1.1.0", &computer.deb()));
+    });
+    has_begun.recv().unwrap();
+    drop(runtime);
+    assert!(!is_over.load(Ordering::Relaxed));
+    goes_on.send(()).unwrap();
 }
 
 #[tokio::test]
