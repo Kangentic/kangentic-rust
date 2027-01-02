@@ -4,10 +4,13 @@ import '../record/no-builtin-modules';
 import Database from 'better-sqlite3';
 import { commandHandlers } from '../../../../../../src/main/agent/commands';
 import { describeProjectMove } from '../../../../../../src/main/agent/commands/project-move';
+import { findBoardsNamed } from '../../../../../../src/main/project-boards/boards-by-name';
+import type { Project } from '../../../../../../src/shared/types';
 import { pictures } from '../record/artifacts';
 import { designGuide } from '../record/design-guide';
+import { summary } from '../record/sessions';
 import { FIGMA, LOOSE, taskFile, work } from '../record/tasks';
-import { B_EXECUTING, B_TO_DO, contextOf, DONE, EXECUTING, issueLink, row, scenarios, session, task, type Extend, type Step, type Values, type World } from '../record/world';
+import { automation, B_EXECUTING, B_TO_DO, CODE_REVIEW, contextOf, DONE, EXECUTING, issueLink, PLANNING, row, scenarios, session, task, TO_DO, type Extend, type Step, type Values, type World } from '../record/world';
 
 // A project has a board of its own since then. It gets an id that is not one of the counted ones, so the columns keep theirs.
 const run = Database.prototype.exec;
@@ -82,6 +85,45 @@ const describeSteps: Step[] = [
   describe({ taskId: 's' }, { caller: { callerTaskId: 's' }, work: { s: work(true) } }), describe({ taskId: 'n' }, { caller: { callerTaskId: 'n' }, live: [] }), describe({ taskId: 's' }, { caller: { callerTaskId: 'n' } }),
 ];
 
+// A second board with the columns of the first one, one more of its own, and a deleted one. Its ids are not in the order of the columns.
+const board = (boardId: string, name: string | null, position: number) => row('boards', { id: boardId, name, position, is_home: 0, created_at: 't' });
+const column = (columnId: string, boardId: string, name: string, position: number, values: Values = {}) => row('swimlanes', { id: columnId, board_id: boardId, name, position, color: '#123456', icon: 'circle', created_at: 't', ...values });
+const BUGFIX = [board('bug', 'Bugfix', 1),
+  column('bug-z', 'bug', 'To Do', 0, { role: 'todo' }), column('bug-p', 'bug', 'Planning', 1), column('bug-a', 'bug', 'Triage', 2), column('bug-o', 'bug', 'Old', 3, { is_archived: 1 }), column('bug-d', 'bug', 'Done', 4, { role: 'done', is_archived: 1 }),
+];
+const INVOICES = [board('inv', 'Invoices', 1), column('inv-t', 'inv', 'To Do', 0, { role: 'todo' })];
+const TWO_BOARDS: World = {
+  rows: { b: INVOICES, a: [LOOSE, ...BUGFIX,
+    task('h1', 1, { title: 'Login page', labels: '["ui"]' }), task('h2', 2, { title: 'Login form', swimlane_id: PLANNING }), task('h3', 3, { title: 'Login shipped', swimlane_id: DONE, archived_at: '2026-01-02' }), task('h4', 4, { swimlane_id: DONE, archived_at: '2026-01-03' }),
+    task('b1', 5, { title: 'Login fails', swimlane_id: 'bug-p', labels: '["bug"]' }), task('b2', 6, { title: 'Login slow', swimlane_id: 'bug-a' }), task('b3', 7, { title: 'Login fixed', swimlane_id: 'bug-d', archived_at: '2026-01-04' }), task('b4', 8, { swimlane_id: 'bug-z' }),
+    task('g1', 9, { title: 'Login lost', swimlane_id: 'gone' }), task('g2', 10, { title: 'Login gone', swimlane_id: 'gone', archived_at: '2026-01-01' }),
+    row('backlog_tasks', { id: 'i1', title: 'Login later', position: 0, created_at: 't', updated_at: 't' }),
+    automation('r1', PLANNING), automation('r2', 'bug-p', { config_json: '{"targetColumn":"Triage"}' }), automation('r3', 'bug-p', { position: 1, type: 'send_message', config_json: '{"message":"hi"}' }),
+    ...['r1', 'r2'].map((rowId, index) => row('automation_runs', { id: `run-${rowId}`, automation_id: rowId, automation_name: `Row ${rowId}`, type: 'move_to_column', trigger: 'turn_end', task_id: index === 0 ? 'h2' : 'b1', status: 'succeeded', attempts: 1, swimlane_id: index === 0 ? PLANNING : 'bug-p', started_at: `2026-01-0${index + 1}T00:00:00.000Z` })),
+  ] },
+  profiles: [{ id: 'p1', name: 'Heavy', columns: { [PLANNING]: { modelOverride: 'small' }, 'bug-p': { modelOverride: 'big' }, 'bug-o': { modelOverride: 'old' } } }] as unknown as World['profiles'],
+  summaries: Object.fromEntries(['h1', 'h3', 'b1', 'b3', 'g2'].map((taskId, index) => [taskId, summary(`s-${taskId}`, { totalCostUsd: index + 1, totalInputTokens: 10 ** index })])),
+};
+const PROJECTS = [{ id: 'a', name: 'Shop' }, { id: 'b', name: 'Mobile' }] as Project[];
+const otherProjects: Extend = () => ({ findBoardsNamed: (name: string) => findBoardsNamed(PROJECTS, name, 'a') });
+/** Each command that reads a board, as a caller names none of them and as it names one. */
+const reads = (...boards: unknown[]): Step[] => boards.flatMap((named) => {
+  const on = named === undefined ? {} : { board: named };
+  return [
+    ['list_columns', on], ['list_tasks', on], ['list_tasks', { column: 'planning', ...on }], ['list_tasks', { column: 'Triage', ...on }], ['list_tasks', { column: 'Nowhere', ...on }],
+    ['board_summary', on], ['get_column_detail', { column: 'PLANNING', ...on }], ['get_column_detail', { column: 'Triage', ...on }], ['get_column_detail', { column: 'Done', ...on }], ['get_column_detail', { column: 'Old', ...on }], ['get_column_detail', { column: 'Nowhere', ...on }],
+    ['search_tasks', { query: 'login', ...on }], ['search_tasks', { query: 'login', status: 'completed', ...on }], ['search_tasks', { query: 'login', scope: 'backlog', ...on }],
+    ['list_automations', on], ['list_automations', { column: 'Planning', ...on }], ['list_automations', { column: 'Triage', ...on }], ['list_automations', { column: 'Nowhere', ...on }],
+    ['get_automation_runs', { column: 'Planning', ...on }], ['get_automation_runs', { column: 'Triage', ...on }], ['get_automation_runs', { column: 'Nowhere', ...on }], ['get_automation_runs', { task: 'b1', ...on }],
+    // An empty name is no column since then. It was To Do.
+    ['list_automations', { column: '', ...on }], ['get_automation_runs', { column: '', limit: 1, ...on }],
+    ['list_board_profiles', on],
+  ] as Step[];
+});
+/** What a board's name can be answered with. */
+const naming: Step[] = ['', ' ', ' bugfix ', 'inv', 'invoices', 'Nowhere', 7, null].map((named) => ['list_tasks', { board: named }]);
+const ONE_BOARD: World = { rows: { b: INVOICES, a: [LOOSE, task('h1', 1, { title: 'Login page' }), task('h2', 2, { title: 'Login form', swimlane_id: PLANNING }), task('h3', 3, { title: 'Login shipped', swimlane_id: DONE, archived_at: '2026-01-02' }), task('g2', 4, { title: 'Login gone', swimlane_id: 'gone', archived_at: '2026-01-01' })] } };
+
 export default {
   ...designGuide,
   ...pictures,
@@ -90,4 +132,10 @@ export default {
     [{ rows: { a: [task('t1', 1, { swimlane_id: EXECUTING }), session('s1', 't1')], b: ["CREATE TRIGGER takes_none BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END"] } }, [agreed({ taskId: 't1' })]],
   ], sessions),
   'describe-project-move': scenarios([[STARTED, describeSteps]], sessions),
+  'boards-read': scenarios([
+    [TWO_BOARDS, [...reads(undefined, 'Bugfix', 'default'), ...naming, ['find_task', { title: 'login' }], ['find_task', { displayId: 5 }], ['get_current_task', { taskId: 'b1' }]]],
+    // The boards are in the order the user gave them.
+    [{ rows: { a: [...BUGFIX, "UPDATE boards SET position = 5 WHERE is_home = 1", "UPDATE boards SET name = 'Main' WHERE is_home = 1", task('h1', 1), task('b1', 2, { swimlane_id: 'bug-p' })] } }, [['list_columns'], ['list_tasks', {}], ['board_summary'], ['list_tasks', { board: 'Default' }]]],
+    [ONE_BOARD, [...reads(undefined), ...naming, ['list_tasks', { board: 'default' }], ['find_task', { title: 'login' }], ['get_current_task', { taskId: 'h2' }]]],
+  ], otherProjects),
 };

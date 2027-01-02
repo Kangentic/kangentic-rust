@@ -29,9 +29,10 @@ use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_ipc_task_lifecycle::app::Failure;
 use kangentic_ipc_task_lifecycle::projects::project_create::{ProjectCreation, ProjectMcpConfig};
 use kangentic_ipc_task_lifecycle::projects::project_setup::ensure_local_ignores;
+use kangentic_project_boards::NamedBoard;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{
-    AppConfig, ProcessMetrics, ProcessMetricsVersions, Project, ProjectCreateInput,
+    AppConfig, ProcessMetrics, ProcessMetricsVersions, Project, ProjectCreateInput, ProjectGroup,
     ProjectOpenByPathOverrides, ProjectRemote, ProjectWorktrees, ipc,
 };
 use kangentic_workflows::WorkflowError;
@@ -90,6 +91,14 @@ impl ToolsHere {
 impl ToolApp for ToolsHere {
     fn projects(&self) -> Result<Vec<Project>, ToolError> {
         self.tools.projects()
+    }
+
+    fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError> {
+        self.tools.groups()
+    }
+
+    fn named_boards(&self, project_id: &str) -> Result<Vec<NamedBoard>, ToolError> {
+        self.tools.named_boards(project_id)
     }
 
     fn config(&self) -> Result<AppConfig, ToolError> {

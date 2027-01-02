@@ -28,6 +28,8 @@ const OPEN_THE_PANE: &str = "OPEN THE PANE. If none is open, call kangentic_brow
 const LET_THE_USER_ACT: &str = "LET THE USER ACT. After asking the user to act in the pane, call only tools that say they do not lock it until they finish.";
 
 const LEAD: &str = "Kangentic MCP server. Provides task, column, backlog, and session tools for one or more Kangentic projects on this machine.";
+const BOARDS_LINE: &str =
+    "A project can hold several boards, so \"the X board\" may mean a project or a board.";
 const LABELS_RULE: &str = "LABELS WITH A LONG DESCRIPTION: a create or update call with a description of about 1KB or more can lose its labels. Set them in a separate labels-only kangentic_update_task call. Pass `labels: []` for none.";
 const DESCRIPTION_RULE: &str = "EDITING A LONG DESCRIPTION: use kangentic_update_task's `descriptionEdits` (exact find/replace) or `appendDescription`, not the whole `description` again.";
 /// An agent that is shown only the names of tools, and has a workflow feature of its own, takes "put these in a workflow"
@@ -147,7 +149,7 @@ pub fn build_server_instructions(
         .map(|phrase| format!("\"{phrase}\""))
         .join(", ");
     let routing_rule = format!(
-        "Tools that accept an optional `project` argument default to the active project above. Set `project` to the target project name whenever the user names a different registered project, however they phrase it. This includes phrase-embedded references, not just the explicit \"create a task in X\" form: {phrases}. Never rely on the active default when the user clearly targeted another project. A create without `project` that names another project is still made here, flagged with the kangentic_move_task_to_project call that relocates it; a Backlog or non-To-Do create is refused instead."
+        "Tools that accept an optional `project` argument default to the active project above. Set `project` to the target project name whenever the user names a different registered project, however they phrase it. This includes phrase-embedded references: {phrases}. A create without `project` that names another project is still made here, flagged with the kangentic_move_task_to_project call that relocates it; a Backlog or non-To-Do create is refused instead."
     );
     let mut lines: Vec<String> = [
         LEAD,
@@ -156,6 +158,7 @@ pub fn build_server_instructions(
         "",
         "PROJECT ROUTING RULE (important):",
         &routing_rule,
+        BOARDS_LINE,
         "",
         LABELS_RULE,
         "",

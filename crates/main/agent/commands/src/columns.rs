@@ -648,7 +648,11 @@ pub(crate) fn delete_column(
     };
     let database = context.database()?;
     let left = list_active_swimlanes(&context.swimlanes(&database))?;
-    let left: Vec<&str> = left.iter().map(|column| column.name.as_str()).collect();
+    let left: Vec<&str> = left
+        .iter()
+        .filter(|other| other.board_id == column.board_id)
+        .map(|other| other.name.as_str())
+        .collect();
     Ok(CommandResponse::told(
         format!(
             "Deleted column \"{name}\".{also}{}",

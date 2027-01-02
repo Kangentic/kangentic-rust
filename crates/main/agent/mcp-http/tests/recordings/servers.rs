@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::artifacts::listed_artifact_tools;
 use crate::browser::{listed_browser_tools, with_the_texts_of_a_page_that_reloads};
 use crate::steering::steering_tools_of;
-use crate::tools::{Who, add_set};
+use crate::tools::{Who, add_set, newer_tools};
 use crate::world::{Agent, World};
 
 /// The tools of an agent at work, in the order the app registers them.
@@ -87,12 +87,7 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
         .filter(|tool| tool["name"] == "kangentic_design_guide")
         .map(|tool| tool.to_string())
         .collect();
-    let newer = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/fixtures/newer/move-tool.json"
-    ));
-    let newer: Value = serde_json::from_str(&newer.unwrap()).unwrap();
-    let newer = &newer["cases"][0]["output"];
+    let newer = newer_tools();
     let agent = Agent::start().await;
     let mut counts = Vec::new();
     for case in recorded["cases"].as_array().unwrap() {
@@ -120,8 +115,8 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
                 assert!(guide_tools.contains(&tool.to_string()), "{tool}");
                 continue;
             }
-            let is_newer = expected["name"] == newer["name"];
-            let expected = if is_newer { newer } else { expected };
+            let mut newer = newer.iter().filter(|tool| tool["name"] == expected["name"]);
+            let expected = newer.next().unwrap_or(expected);
             assert_eq!(tool.to_string(), expected.to_string());
         }
         counts.push(listed.len());

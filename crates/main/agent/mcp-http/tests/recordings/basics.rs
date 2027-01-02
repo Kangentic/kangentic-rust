@@ -420,7 +420,8 @@ async fn a_tool_that_reads_slowly_holds_up_no_other() {
 #[tokio::test]
 async fn resolves_the_project_a_call_names() {
     let agent = Agent::start().await;
-    for case in cases("resolved-projects") {
+    let recorded = cases("resolved-projects").into_iter();
+    for case in recorded.chain(cases("newer/places-named")) {
         let selector: Option<String> = case.argument(1);
         let world = World::new(case.argument(0));
         let (resolver, reports) = (Arc::clone(&world.resolver), Arc::clone(&world.reports));

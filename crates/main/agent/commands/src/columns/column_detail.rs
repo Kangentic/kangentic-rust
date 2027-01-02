@@ -12,12 +12,14 @@ use kangentic_shared_content::automations::manifest::{
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
     AutomationTrigger, ColumnAutomation, PermissionMode, SessionSpawnStrategy, SessionTarget,
-    SwimlaneRole, TextMatchSource,
+    Swimlane, SwimlaneRole, TextMatchSource,
 };
+use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use crate::automations::config_in_order;
-use crate::columns::column_resolver::{column_named, has_role, is_board_column, is_done, names_of};
+use crate::board_resolver::{BoardsRead, boards_to_read};
+use crate::columns::column_resolver::{columns_with_name, has_role, is_board_column, is_done};
 use crate::columns::column_task_order::column_tasks_in_order;
 use crate::columns::message_of;
 use crate::context::CommandContext;
@@ -73,24 +75,51 @@ pub(crate) fn get_column_detail(
     let Some(name) = params.filled("column") else {
         return decline("column name is required");
     };
+    let read = boards_to_read(params, context)?;
     let database = context.database()?;
-    let swimlanes = context.swimlanes(&database);
-    let all_tasks = context.tasks(&database);
-    let mut columns = swimlanes.list_home()?;
-    let Some(column) = column_named(&columns, name).cloned() else {
-        columns.retain(is_board_column);
+    let mut columns = context.swimlanes(&database).list_all()?;
+    columns.retain(|column| read.covers(&column.id));
+    let named = columns_with_name(&columns, name);
+    if named.is_empty() {
         return decline(format!(
             "Column \"{name}\" not found. Available: {}",
-            names_of(&columns)
+            read.labels_of(columns.iter().filter(|column| is_board_column(column)))
         ));
-    };
+    }
+    // One of each board, because a name is unique there.
+    let named = read.by_board(named);
+    let mut details = named
+        .iter()
+        .filter_map(|of_board| of_board.first())
+        .map(|column| describe_column(column, &read, context, &database))
+        .collect::<Result<Vec<_>>>()?;
+    if details.len() == 1 {
+        let (message, data) = details.remove(0);
+        return Ok(CommandResponse::told(message, data));
+    }
+    let (messages, data): (Vec<String>, Vec<Value>) = details.into_iter().unzip();
+    Ok(CommandResponse::told(
+        messages.join("\n\n"),
+        json!({ "columns": data }),
+    ))
+}
+
+/// One column as text, and as data.
+fn describe_column(
+    column: &Swimlane,
+    read: &BoardsRead,
+    context: &CommandContext,
+    database: &Connection,
+) -> Result<(String, Value)> {
+    let swimlanes = context.swimlanes(database);
+    let all_tasks = context.tasks(database);
     let tasks = if column.is_archived {
         Vec::new()
     } else {
-        column_tasks_in_order(context, &all_tasks, &column)?
+        column_tasks_in_order(context, &all_tasks, column)?
     };
-    let completed = is_done(&column)
-        .then(|| all_tasks.count_archived())
+    let completed = is_done(column)
+        .then(|| all_tasks.count_archived(read.board_of_done(column)))
         .transpose()?;
     let plan_exit_target = match filled(column.plan_exit_target_id.as_ref()) {
         Some(id) => swimlanes.get_by_id(id)?.map(|target| target.name),
@@ -98,7 +127,7 @@ pub(crate) fn get_column_detail(
     };
     let yes_or_no = |is: bool| if is { "yes" } else { "no" };
     let mut lines = vec![
-        format!("Column: {}", column.name),
+        format!("Column: {}", read.column_label(&column.id, &column.name)),
         format!(
             "  Role: {}",
             column
@@ -158,10 +187,10 @@ pub(crate) fn get_column_detail(
     if let Some(description) = filled(column.description.as_ref()) {
         lines.push(format!("  Description: {description}"));
     }
-    let automations = context.automations(&database).list_for_column(&column.id)?;
+    let automations = context.automations(database).list_for_column(&column.id)?;
     let column_message = message_of(&automations);
     let levels = context.app.settings.priority_levels();
-    if !has_role(&column, SwimlaneRole::Todo) && !is_done(&column) {
+    if !has_role(column, SwimlaneRole::Todo) && !is_done(column) {
         let message = column.first_message.as_ref().map_or_else(
             || format!("default ({DEFAULT_SPAWN_PROMPT_TEMPLATE})"),
             Clone::clone,
@@ -248,7 +277,7 @@ pub(crate) fn get_column_detail(
         })
         .collect();
     let first_message = column.first_message.as_deref();
-    Ok(CommandResponse::told(
+    Ok((
         lines.join("\n"),
         json!({
             "id": column.id,

@@ -11,8 +11,11 @@ use kangentic_agent_mcp_http::tools::diagnostics_tools::{BaseRefs, RunningApp};
 use kangentic_agent_mcp_http::{CommandContext, ToolError};
 use kangentic_browser_sessions::registry::guests::Guest;
 use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
+use kangentic_project_boards::NamedBoard;
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_shared_types::{AppConfig, ProcessMetrics, Project, ProjectRemote, ProjectWorktrees};
+use kangentic_shared_types::{
+    AppConfig, ProcessMetrics, Project, ProjectGroup, ProjectRemote, ProjectWorktrees,
+};
 use rusqlite::Connection;
 
 pub struct Unused;
@@ -45,6 +48,12 @@ impl RunningApp for Unused {
 
 impl ToolApp for Unused {
     fn projects(&self) -> Result<Vec<Project>, ToolError> {
+        unused()
+    }
+    fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError> {
+        unused()
+    }
+    fn named_boards(&self, _: &str) -> Result<Vec<NamedBoard>, ToolError> {
         unused()
     }
     fn config(&self) -> Result<AppConfig, ToolError> {

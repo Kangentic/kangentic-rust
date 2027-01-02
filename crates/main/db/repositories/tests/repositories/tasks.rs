@@ -167,7 +167,7 @@ fn tasks() {
             "unarchive" => answer(tasks.unarchive(&id(), &text(1), values.get(2))),
             "listArchived" => answer(tasks.list_archived()),
             "countAll" => answer(tasks.count_all()),
-            "countArchived" => answer(tasks.count_archived()),
+            "countArchived" => answer(tasks.count_archived(None)),
             "listArchivedPreview" => answer(tasks.list_archived_preview(values.get(0))),
             "listArchivedPage" => {
                 answer(tasks.list_archived_page(values.get::<Number>(0), values.get::<Number>(1)))

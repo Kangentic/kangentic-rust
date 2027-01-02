@@ -9,11 +9,13 @@ use kangentic_agent_mcp_http::request::project_resolver::{RequestResolver, ToolA
 use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
-    DevPortListeners, FailureLog, ProjectRepository, ProjectRoots, RepositoryError,
+    DevPortListeners, FailureLog, ProjectGroupRepository, ProjectRepository, ProjectRoots,
+    RepositoryError,
 };
 use kangentic_ipc_task_lifecycle::worktrees::default_base_branch::resolve_project_default_base_branch;
+use kangentic_project_boards::{NamedBoard, named_boards};
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_shared_types::{AppConfig, Project};
+use kangentic_shared_types::{AppConfig, Project, ProjectGroup};
 use rusqlite::Connection;
 
 use super::ToolContexts;
@@ -45,6 +47,22 @@ impl ToolApp for AppTools {
             &*self.failure_log,
         );
         Ok(projects.list()?)
+    }
+
+    fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError> {
+        let global = self.contexts.databases.global_when_needed();
+        Ok(ProjectGroupRepository::new(&global, &SystemStamps).list()?)
+    }
+
+    fn named_boards(&self, project_id: &str) -> Result<Vec<NamedBoard>, ToolError> {
+        let databases = &self.contexts.databases;
+        let boards = match databases.open_project(project_id) {
+            Some(database) => named_boards(&database),
+            None => databases
+                .peek_project(project_id, named_boards)
+                .map(Option::unwrap_or_default),
+        };
+        Ok(boards.map_err(RepositoryError::from)?)
     }
 
     fn config(&self) -> Result<AppConfig, ToolError> {

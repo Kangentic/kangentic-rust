@@ -12,8 +12,9 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_app_traits::{PartError, Projects};
 use kangentic_port_fixtures::load;
+use kangentic_project_boards::NamedBoard;
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_shared_types::{AppConfig, Project};
+use kangentic_shared_types::{AppConfig, Project, ProjectGroup};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
@@ -49,6 +50,14 @@ struct NoApp;
 
 impl ToolApp for NoApp {
     fn projects(&self) -> Result<Vec<Project>, ToolError> {
+        panic!("the resolver is only made")
+    }
+
+    fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError> {
+        panic!("the resolver is only made")
+    }
+
+    fn named_boards(&self, _: &str) -> Result<Vec<NamedBoard>, ToolError> {
         panic!("the resolver is only made")
     }
 

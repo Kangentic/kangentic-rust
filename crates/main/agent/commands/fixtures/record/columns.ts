@@ -90,7 +90,7 @@ const setSteps: Step[] = [
   ['set_automations', {}], ['set_automations', { column: 'Executing' }], set({}), set(null), set([], 'Nowhere'), ...refused.map(([rows, column]) => set(rows, column)), listed({ column: 'executing' }),
   set(everyRow), listed({ column: 'Executing' }), set([{ ...rowOf({}), id: 'r1' }, { ...rowOf({ name: 'Copy' }), id: 'r1' }, { ...rowOf({ name: 'Foreign' }), id: 'elsewhere' }, rowOf({ name: 'Empty id', id: '' })]), set([rowOf({ name: 'ROW' }), rowOf({ name: 'copy', on: 'exit' })]), set([rowOf({ name: 'row' })], 'Executing', { notSaved: 'The file is newer.' }), set([]), listed(),
   ['sql', `UPDATE swimlanes SET auto_spawn = 0 WHERE id = '${EXECUTING}'`], set([{ name: 'a', type: 'send_message', message: 'x' }, rowOf({ on: 'turn_end' }), rowOf({ name: 'fine' })], 'Executing', { notSaved: '' }), listed({ column: 'Executing' }),
-  set([{ name: 'Clean', type: 'run_script', script: 'x' }], 'Done'), set([rowOf({})], 'to do'), listed(), listed({ column: 'Nowhere' }), listed({ column: null }), listed({ column: '' }), listed({ column: 5 }),
+  set([{ name: 'Clean', type: 'run_script', script: 'x' }], 'Done'), set([rowOf({})], 'to do'), listed(), listed({ column: 'Nowhere' }), listed({ column: null }), listed({ column: 5 }),
 ];
 
 const run = (runId: string, automationId: string, startedAt: string, values: Values = {}) =>
@@ -113,7 +113,7 @@ const RUNS: World = { rows: { a: [
 const runs = (params: Values): Step => ['get_automation_runs', params];
 const runSteps: Step[] = [
   runs({}), runs({ task: null, column: null }), runs({ task: 'nope' }), runs({ task: '#9' }), runs({ task: 1 }), runs({ task: '#1' }), runs({ task: 't3' }), ...[3, '2', 0, -1, 0.5, 2.9, 'x', null, 1000, true].map((limit) => runs({ task: 't2', limit })),
-  runs({ column: 'Nowhere' }), runs({ column: 'executing' }), runs({ column: 'executing', limit: 5 }), runs({ column: 'Testing' }), runs({ column: 'Merge' }), runs({ column: '', limit: 1 }),
+  runs({ column: 'Nowhere' }), runs({ column: 'executing' }), runs({ column: 'executing', limit: 5 }), runs({ column: 'Testing' }), runs({ column: 'Merge' }),
 ];
 
 const start = (params: Values, changes?: World): Step => ['run_automation', params, changes];

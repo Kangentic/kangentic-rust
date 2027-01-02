@@ -10,9 +10,9 @@ use indexmap::IndexMap;
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{
     Accounts, App, ArtifactTools, Automations, Branches, CommandReports, DesignGuide, IssueLinks,
-    MovedSettings, RunGroupOf, RunningWork, SessionFiles, TaskAgents, TaskChanges, TaskMoveOptions,
-    TaskRemoval, TaskReportOptions, TaskReports, TaskRunningWork, TaskWorkflows, Usage,
-    WorkflowCalls, WorkflowChecks,
+    MovedSettings, ProjectsNow, RunGroupOf, RunningWork, SessionFiles, TaskAgents, TaskChanges,
+    TaskMoveOptions, TaskRemoval, TaskReportOptions, TaskReports, TaskRunningWork, TaskWorkflows,
+    Usage, WorkflowCalls, WorkflowChecks,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_traits::ProjectDatabases;
@@ -170,6 +170,7 @@ pub struct CommandParts {
     pub stamps: Rc<dyn Stamps>,
     pub failure_log: Rc<dyn FailureLog>,
     pub databases: Rc<dyn Databases>,
+    pub projects: ProjectsNow,
     pub agents: AppAgents,
     pub accounts: Rc<dyn Accounts>,
     pub dev_ports: Rc<dyn DevPortLedger>,
@@ -209,6 +210,7 @@ impl CommandParts {
             stamps: parts.stamps,
             failure_log: parts.failure_log,
             databases: parts.databases,
+            projects: parts.projects,
             platform: project.app.platform,
             paths: project.paths.clone(),
             remote: project.clone(),

@@ -108,7 +108,7 @@ function caller({ session, sessions }: CallerInput): unknown {
   return { caller: found, taskId: resolveCallerTaskId(lookup), owner: callerBrowserOwner('project-1', found), kind: mcpToolCallerOf(found) };
 }
 
-async function resolve(world: World, selector: string | null | undefined): Promise<unknown> {
+export async function resolve(world: World, selector: string | null | undefined): Promise<unknown> {
   const { resolver, log } = open(world);
   const result = await callTool(new Map([['t', {
     config: {},

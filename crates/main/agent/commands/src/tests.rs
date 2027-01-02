@@ -46,6 +46,11 @@ fn tasks_and_backlog_items_are_found() {
 }
 
 #[test]
+fn a_read_says_which_board_it_means() {
+    world::replay("newer/boards-read");
+}
+
+#[test]
 fn columns_are_changed_added_and_deleted() {
     world::replay("columns-update");
     world::replay("columns-create");

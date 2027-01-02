@@ -65,6 +65,7 @@ use kangentic_startup::program::ToolServerAddress;
 use kangentic_startup::running::outside::ToolServer as _;
 use kangentic_startup::running::tool_server::{AgentToolServer, Registered, caught_start_failure};
 use kangentic_workflows::agent::agent_app::McpConnection;
+use kangentic_workflows::app::Projects as _;
 use serde_json::{Map, Value, json};
 use tokio::sync::watch;
 use tokio::time::Instant;
@@ -591,6 +592,7 @@ fn command_parts(
     let accounts = Rc::clone(&parts.accounts.messages);
     let switcher: AccountSwitcherNow = Rc::new(move || accounts.task_switcher());
     let guide = Arc::clone(&parts.artifacts.guide);
+    let projects = shared.projects.clone();
     let design_guide: Rc<dyn DesignGuide> = match parts.sides.designs {
         Some(designs) => Rc::new(design_guide(&designs.app, guide)),
         None => Rc::new(GuideForTools(guide)),
@@ -599,6 +601,7 @@ fn command_parts(
         stamps: Rc::new(SystemStamps),
         failure_log: Rc::new(Log),
         databases: Rc::new(shared.projects.clone()),
+        projects: Rc::new(move || projects.list()),
         agents: AppAgents(Arc::clone(&agents.registry)),
         accounts: Rc::new(AppAccounts(switcher)),
         dev_ports: Rc::new(PortsOfTasks {

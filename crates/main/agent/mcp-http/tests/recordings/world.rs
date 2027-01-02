@@ -23,12 +23,14 @@ use kangentic_agent_mcp_http::{
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_database::{SystemStamps, project_in_memory};
-use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
+use kangentic_project_boards::{NamedBoard, named_boards};
 use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfig, Number, OrUnknown, Project, Swimlane, SwimlaneRole, Task,
+    AgentDetectionInfo, AppConfig, Number, OrUnknown, Project, ProjectGroup, Swimlane,
+    SwimlaneRole, Task,
 };
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
@@ -251,6 +253,17 @@ impl ToolApp for FakeApp {
             Some(message) => Err(ToolError::new(message)),
             None => Ok(self.all_projects()),
         }
+    }
+
+    fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError> {
+        let groups = self.world.get("groups").cloned().unwrap_or(json!([]));
+        Ok(serde_json::from_value(groups).unwrap())
+    }
+
+    fn named_boards(&self, project_id: &str) -> Result<Vec<NamedBoard>, ToolError> {
+        let database = Arc::clone(&lock(&self.databases)[project_id]);
+        let boards = named_boards(&lock(&database));
+        Ok(boards.map_err(RepositoryError::from)?)
     }
 
     fn config(&self) -> Result<AppConfig, ToolError> {

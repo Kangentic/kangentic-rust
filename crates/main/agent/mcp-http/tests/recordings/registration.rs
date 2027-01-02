@@ -21,9 +21,12 @@ use kangentic_agent_mcp_http::{ToolError, Toolbox};
 use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_config::disk::{Disk, DiskError, FileStamp, Syscall};
 use kangentic_port_fixtures::{Case, load};
+use kangentic_project_boards::NamedBoard;
 use kangentic_remote_link::protocol::messages::ReadFileResult;
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_shared_types::{AppConfig, Project, ProjectRemote, SshHost, SshRemoteFolderProbe};
+use kangentic_shared_types::{
+    AppConfig, Project, ProjectGroup, ProjectRemote, SshHost, SshRemoteFolderProbe,
+};
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
@@ -93,6 +96,14 @@ impl Disk for SavesTo {
 impl ToolApp for Registering {
     fn projects(&self) -> Result<Vec<Project>, ToolError> {
         self.app.projects()
+    }
+
+    fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError> {
+        self.app.groups()
+    }
+
+    fn named_boards(&self, project_id: &str) -> Result<Vec<NamedBoard>, ToolError> {
+        self.app.named_boards(project_id)
     }
 
     fn config(&self) -> Result<AppConfig, ToolError> {
@@ -436,6 +447,23 @@ async fn shows_the_projects_there_are() {
         });
         let result = agent.call("kangentic_list_projects", &json!({})).await;
         case.assert_returns(&result);
+    }
+}
+
+/// Each project with its group and, when it has several, its boards. A project that cannot be read is listed without them.
+#[tokio::test]
+async fn shows_the_groups_and_the_boards() {
+    let agent = Agent::start().await;
+    for case in load(env!("CARGO_MANIFEST_DIR"), "newer/places-listed") {
+        let world = World::new(case.argument(0));
+        let (registrations, log) = (registrations(&world, None), world.log.clone());
+        agent.give(move || {
+            let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+            project_tools::register(&mut tools, &world.resolver, &registrations);
+            tools.finish().unwrap()
+        });
+        let result = agent.call("kangentic_list_projects", &json!({})).await;
+        case.assert_returns(&json!({ "result": result, "log": log.take() }));
     }
 }
 

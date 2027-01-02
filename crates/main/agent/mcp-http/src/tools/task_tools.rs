@@ -25,7 +25,7 @@ use crate::js::{Arguments, cut, filled, limit};
 use crate::request::context::{
     CallFacts, CommandContext, ProjectMove, ProjectMoveAsker, in_database,
 };
-use crate::request::forward::{Forward, failed, project_selector};
+use crate::request::forward::{Forward, board_selector, failed, project_selector};
 use crate::request::handler_helpers::{
     Annotate, TaskCounter, append_notice_line, detect_cross_project_mention, sanitize_project_name,
     with_project,
@@ -652,11 +652,23 @@ fn update_refusal(given: &Map<String, Value>) -> Option<&'static str> {
     None
 }
 
-async fn list_columns(_: ToolCall, project: ResolvedProject) -> Answer {
+/// A command's argument `board`, when the agent gave one.
+fn board_param(call: &ToolCall) -> Option<(String, Value)> {
+    let board = call.arguments.get("board")?;
+    Some(("board".to_owned(), board.clone()))
+}
+
+/// The column of a listed task, behind its board when the list covers several.
+fn column_on_board(board: Option<&str>, column: &str) -> String {
+    board.map_or_else(|| column.to_owned(), |board| format!("{board} > {column}"))
+}
+
+async fn list_columns(call: ToolCall, project: ResolvedProject) -> Answer {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Column {
         name: String,
+        board: Option<String>,
         role: Option<String>,
         #[serde(default)]
         task_count: u64,
@@ -668,7 +680,11 @@ async fn list_columns(_: ToolCall, project: ResolvedProject) -> Answer {
         person_gate: bool,
     }
     let response = project
-        .run("list_columns", Map::new(), CallFacts::default())
+        .run(
+            "list_columns",
+            board_param(&call).into_iter().collect(),
+            CallFacts::default(),
+        )
         .await;
     if !response.success {
         return Ok(failed("Failed to list columns", response.error));
@@ -702,7 +718,18 @@ async fn list_columns(_: ToolCall, project: ResolvedProject) -> Answer {
         )
     };
     let columns: Vec<Column> = read(response.data)?;
-    let lines: Vec<_> = columns.iter().map(line).collect();
+    let mut lines = Vec::new();
+    let mut last_board = None;
+    for column in &columns {
+        // Two boards can have columns of the same names, so each board's come under its name.
+        if let Some(board) = column.board.as_ref()
+            && last_board != Some(board)
+        {
+            lines.push(format!("Board \"{board}\":"));
+        }
+        last_board = column.board.as_ref();
+        lines.push(line(column));
+    }
     Ok(ToolResult::text(lines.join("\n")))
 }
 
@@ -716,14 +743,15 @@ async fn list_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
         title: String,
         description: String,
         column: String,
+        board: Option<String>,
         position: i64,
         labels: Vec<String>,
         agent_state: Option<String>,
     }
     let column = call.arguments.get("column").cloned().unwrap_or_default();
-    let params = Map::from_iter([("column".to_owned(), column)]);
+    let params = std::iter::once(("column".to_owned(), column)).chain(board_param(&call));
     let response = project
-        .run("list_tasks", params, CallFacts::default())
+        .run("list_tasks", params.collect(), CallFacts::default())
         .await;
     if !response.success {
         return Ok(failed("Failed to list tasks", response.error));
@@ -738,11 +766,12 @@ async fn list_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
         return Ok(ToolResult::text(format!("No tasks found{place}.")));
     }
     let line = |task: &Listed| {
+        let column = column_on_board(task.board.as_deref(), &task.column);
         format!(
             "- [{}] {}{}{} (#{}, id: {}, position: {})",
             project
                 .context
-                .column_with_agent_state(&task.column, task.agent_state.as_deref()),
+                .column_with_agent_state(&column, task.agent_state.as_deref()),
             task.title,
             label_suffix(&task.labels),
             preview(&task.description),
@@ -765,6 +794,7 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
         title: String,
         description: String,
         column: String,
+        board: Option<String>,
         status: String,
         labels: Vec<String>,
     }
@@ -798,6 +828,7 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
         json!(given.text("status").unwrap_or("all")),
     );
     params.insert("scope".to_owned(), json!(scope));
+    params.extend(board_param(&call));
     let response = project
         .run("search_tasks", params, CallFacts::default())
         .await;
@@ -831,9 +862,10 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
         sections.push(format!("\nBoard ({on_board}):"));
     }
     sections.extend(found.tasks.iter().map(|task| {
-        let place = match task.status.as_str() {
-            "completed" => "completed",
-            _ => &task.column,
+        let place = match (task.status.as_str(), &task.board) {
+            ("completed", None) => "completed".to_owned(),
+            ("completed", Some(board)) => format!("{board}, completed"),
+            _ => column_on_board(task.board.as_deref(), &task.column),
         };
         format!(
             "- {} [{place}]{}{} (#{}, id: {})",
@@ -1179,7 +1211,11 @@ fn add_reads(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskToo
                 needs it, so a workflow task's route can skip a column its work does not need. Pass \
                 `project` to list columns from a different project.",
             )
-            .arguments(object().field("project", project_selector()))
+            .arguments(
+                object()
+                    .field("board", board_selector())
+                    .field("project", project_selector()),
+            )
             .access(Access::ReadOnly),
         Annotate::OtherProjects,
         list_columns,
@@ -1202,6 +1238,7 @@ fn add_reads(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskToo
                             .optional()
                             .describe("Filter by column name. If omitted, returns all tasks."),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::ReadOnly),
@@ -1250,6 +1287,7 @@ fn add_reads(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskToo
                             in Done/archived. Ignored for backlog hits. Defaults to \"all\".",
                         ),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::ReadOnly),
@@ -1466,9 +1504,13 @@ fn add_reads(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskToo
                 inventing a near-duplicate, and what each priority number means on this project. Pass \
                 `project` to summarize a different project.",
             )
-            .arguments(object().field("project", project_selector()))
+            .arguments(
+                object()
+                    .field("board", board_selector())
+                    .field("project", project_selector()),
+            )
             .access(Access::ReadOnly),
-        Forward::to("board_summary", "Failed to get board summary"),
+        Forward::to("board_summary", "Failed to get board summary").pass(["board"]),
     );
     tools.forward(
         resolver,
@@ -1483,10 +1525,11 @@ fn add_reads(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskToo
             .arguments(
                 object()
                     .field("column", string().describe("Column name (case-insensitive)."))
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::ReadOnly),
-        Forward::to("get_column_detail", "Failed to get column detail").pass(["column"]),
+        Forward::to("get_column_detail", "Failed to get column detail").pass(["column", "board"]),
     );
 }
 

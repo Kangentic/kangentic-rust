@@ -10,10 +10,13 @@ use kangentic_agent_launch::running_work::ProjectInQuestion;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_git_worktrees::state::worktree_list::WorktreeBaseRefInput;
+use kangentic_project_boards::{
+    BoardElsewhere, NamedBoard, boards_elsewhere_hint, find_boards_named, is_name_shared,
+};
 use kangentic_remote_hosts::files::host_paths::AgentPaths;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_domain::js::trim;
-use kangentic_shared_types::{AppConfig, Project, Task, ValueLocation};
+use kangentic_shared_types::{AppConfig, Project, ProjectGroup, Task, ValueLocation};
 use rusqlite::Connection;
 use serde::Serialize;
 
@@ -32,6 +35,19 @@ pub trait ToolApp: Send + Sync {
     /// # Errors
     /// When the projects cannot be read.
     fn projects(&self) -> Result<Vec<Project>, ToolError>;
+
+    /// The groups of the left panel, in their order.
+    ///
+    /// # Errors
+    /// When they cannot be read.
+    fn groups(&self) -> Result<Vec<ProjectGroup>, ToolError>;
+
+    /// The boards of a project that an agent has to tell apart. None in a project with one that nobody named. A project
+    /// that is not open is read without opening it.
+    ///
+    /// # Errors
+    /// When its database cannot be read.
+    fn named_boards(&self, project_id: &str) -> Result<Vec<NamedBoard>, ToolError>;
 
     /// The app's settings.
     ///
@@ -109,6 +125,25 @@ pub struct ProjectSummary {
     pub host_id: Option<String>,
     pub last_opened: String,
     pub is_active: bool,
+}
+
+/// A project with its place in the left panel, as `kangentic_list_projects` lists it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlacedProject {
+    #[serde(flatten)]
+    pub project: ProjectSummary,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// The names of its boards, when it has several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boards: Option<Vec<String>>,
+}
+
+/// A group of the left panel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GroupPlace {
+    pub id: String,
+    pub name: String,
 }
 
 /// The settings that say whether an agent, a model or an effort is a good choice.
@@ -191,6 +226,9 @@ impl RequestResolver {
         match matching.as_slice() {
             [project] => self.resolved(project, selector),
             [] => {
+                if let Some(instead) = self.not_a_project(selector, &projects)? {
+                    return Err(Unresolved::Refused(instead));
+                }
                 let available = named(&projects.iter().collect::<Vec<_>>());
                 let available = if available.is_empty() {
                     "(none)"
@@ -206,6 +244,90 @@ impl RequestResolver {
                 named(several)
             ))),
         }
+    }
+
+    /// What to pass instead, for a selector that names a group or a board.
+    fn not_a_project(
+        &self,
+        selector: &str,
+        projects: &[Project],
+    ) -> Result<Option<String>, ToolError> {
+        let lower = selector.to_lowercase();
+        let boards = find_boards_named(projects, selector, None, |project| self.boards_of(project));
+        let group = self
+            .app
+            .groups()?
+            .into_iter()
+            .find(|group| group.id == selector || trim(&group.name).to_lowercase() == lower);
+        let hint = |boards: &[BoardElsewhere]| boards_elsewhere_hint(boards);
+        let Some(group) = group else {
+            return Ok((!boards.is_empty()).then(|| {
+                format!(
+                    "\"{selector}\" is a board, not a project. {}",
+                    hint(&boards)
+                )
+            }));
+        };
+        let members: Vec<_> = projects
+            .iter()
+            .filter(|project| project.group_id.as_deref() == Some(&*group.id))
+            .map(|project| format!("\"{}\"", project.name))
+            .collect();
+        let as_group = if members.is_empty() {
+            format!(
+                "\"{}\" is a group with no projects in it. Pass the name of a project.",
+                group.name
+            )
+        } else {
+            format!(
+                "\"{}\" is a group, not a project. Pass one of its projects: {}.",
+                group.name,
+                members.join(", ")
+            )
+        };
+        Ok(Some(if boards.is_empty() {
+            as_group
+        } else {
+            format!("{as_group} It is a board's name too. {}", hint(&boards))
+        }))
+    }
+
+    /// The boards an agent has to tell apart. A project that cannot be read has none.
+    fn boards_of(&self, project: &Project) -> Vec<NamedBoard> {
+        self.app.named_boards(&project.id).unwrap_or_else(|error| {
+            self.reports.command_degraded("list_boards", error.caught());
+            Vec::new()
+        })
+    }
+
+    /// The groups in the order of the left panel, and each project with its group and its boards. It reads the database
+    /// of every project.
+    ///
+    /// # Errors
+    /// When the projects or the groups cannot be read.
+    pub fn list_places(&self) -> Result<(Vec<GroupPlace>, Vec<PlacedProject>), ToolError> {
+        let projects = self.load_projects()?;
+        let groups: Vec<_> = self
+            .app
+            .groups()?
+            .into_iter()
+            .map(|ProjectGroup { id, name, .. }| GroupPlace { id, name })
+            .collect();
+        let placed = self.list_projects()?.into_iter().zip(projects.iter());
+        let placed = placed.map(|(summary, project)| {
+            let of = groups
+                .iter()
+                .find(|group| project.group_id.as_deref() == Some(&*group.id));
+            let boards = self.boards_of(project);
+            PlacedProject {
+                project: summary,
+                group: of.map(|group| group.name.clone()),
+                boards: (boards.len() > 1)
+                    .then(|| boards.into_iter().map(|board| board.name).collect()),
+            }
+        });
+        let placed = placed.collect();
+        Ok((groups, placed))
     }
 
     fn resolved(&self, project: &Project, selector: &str) -> Result<ResolvedProject, Unresolved> {
@@ -282,12 +404,8 @@ impl RequestResolver {
         let own = projects
             .iter()
             .find(|project| project.id == resolved.project_id);
-        let shares_its_name = |project: &&Project| {
-            let name = project.name.to_lowercase();
-            let mut others = projects.iter().filter(|other| other.id != project.id);
-            others.any(|other| other.name.to_lowercase() == name)
-        };
-        let folder = own.filter(shares_its_name).map(|project| {
+        let shares_its_name = own.filter(|project| is_name_shared(project, &projects));
+        let folder = shares_its_name.map(|project| {
             let remote = project.remote.as_ref().and_then(Option::as_ref);
             AgentPaths::for_project(&project.path, remote, Platform::current()).project_folder
         });

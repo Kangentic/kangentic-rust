@@ -13,7 +13,7 @@ const designRun = (sessionId: string, taskId: string, values: Values = {}) => ro
 });
 const spent = (cost: number | null, input: number | null, output: number | null, values: Values = {}) => ({ total_cost_usd: cost, total_input_tokens: input, total_output_tokens: output, total_duration_ms: 61_500, tool_call_count: 7, model_display_name: 'Opus 5.6', ...values });
 
-const summary = (sessionId: string, values: Partial<SessionSummary> = {}): SessionSummary => ({
+export const summary = (sessionId: string, values: Partial<SessionSummary> = {}): SessionSummary => ({
   sessionId, totalCostUsd: 0.12345, designAgentCostUsd: 0, totalInputTokens: 1_234_567, totalOutputTokens: 890, modelDisplayName: 'Opus', durationMs: 90_500, toolCallCount: 4, compactionCount: 1,
   linesAdded: 10, linesRemoved: 3, filesChanged: 2, taskCreatedAt: 't', startedAt: 's', exitedAt: null, exitCode: null, toolBreakdown: [], ...values,
 });

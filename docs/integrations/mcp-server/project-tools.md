@@ -7,6 +7,8 @@ sources:
   - resource: crates/main/agent/mcp-http/src/tools/project_tools.rs
   - resource: crates/main/agent/mcp-http/src/request/project_resolver.rs
   - resource: crates/main/agent/mcp-http/src/request/register_project.rs
+  - resource: crates/main/project-boards/src/boards_by_name.rs
+  - resource: crates/main/agent/commands/src/board_resolver.rs
   - resource: crates/main/agent/mcp-http/src/tools/task_tools.rs
     title: kangentic_move_task_to_project registration
   - resource: crates/main/agent/mcp-http/src/request/owner_deed.rs
@@ -29,13 +31,26 @@ When `project` is set the tool response is prefixed with `[Project: <name> (<sho
 
 `kangentic_move_task_to_project` is also excluded from the `[Project: ...]` prefix: it resolves two projects at once (source via `project`, destination via `targetProject`) rather than routing a single call through one target, so its response message already states the source and destination context directly (e.g. "was #7 ... now #12 in the To Do column").
 
+A project can hold several boards, so "the X board" may name a project or a board. A selector that names a board is refused with the `project` and `board` to pass, and one that names a group is refused with the group's projects.
+
+### Which board a read covers
+
+`kangentic_list_columns`, `kangentic_list_tasks`, `kangentic_search_tasks`, `kangentic_board_summary`, `kangentic_get_column_detail`, `kangentic_list_automations`, `kangentic_get_automation_runs` and `kangentic_list_board_profiles` take an optional `board`, a name in any case or an id. In a project with one board it is never needed, and the answers name no board. With several:
+
+- Without `board` a read covers every board and names the board of each result. `board` narrows it.
+- A column name means every column of that name, on each board that has one.
+- A board nobody named is called `Default`.
+- A board found only in another project is refused with the `project` and `board` to pass.
+
+The tools that write have no `board` yet. They reach the project's first board only.
+
 Use `kangentic_list_projects` (below) to discover valid selectors, and `kangentic_register_project` to add a folder as a new project.
 
 ### kangentic_list_projects
 
 List every Kangentic project registered on this machine. Use the returned name or id as the `project` argument on any other `kangentic_*` tool.
 
-No parameters. Returns each project's `name`, `id`, `path`, `lastOpened` timestamp, and an `isActive` flag marking the project the MCP client is bound to. A project on an SSH host shows its path on that host and the host's id, and `structuredContent` adds `location` and `shellFolder`, this computer's folder for it.
+No parameters. Returns each project's `name`, `id`, `path`, `lastOpened` timestamp, and an `isActive` flag marking the project the MCP client is bound to. It also names the group a project is in, its boards when it has several, and every group in the left panel's order. A project on an SSH host shows its path on that host and the host's id, and `structuredContent` adds `location` and `shellFolder`, this computer's folder for it.
 
 ### kangentic_register_project
 
