@@ -15,6 +15,9 @@ macro_rules! channels {
 /// [`ALL`].
 pub const SESSION_READY_TRANSIENT: &str = "session:readyTransient";
 
+/// `git:readyBaseBranch`: a task will probably start soon. 0.74.0 has no such message, so it is not in [`ALL`].
+pub const GIT_READY_BASE_BRANCH: &str = "git:readyBaseBranch";
+
 channels! {
     // Projects
     PROJECT_LIST = "project:list";

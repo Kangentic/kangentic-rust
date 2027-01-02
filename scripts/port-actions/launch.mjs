@@ -1,7 +1,7 @@
 // How long tasks, Command Terminals and worktrees take to start. In the test container only:
 // node scripts/port-actions/port-box-agents.mjs --probe launch.
 //
-//   node scripts/port-actions/launch.mjs <the port's program> <runs> <folder for what it finds> [--only a,b] [--program port] [--hold 100] [--against <build>] [--profile]
+//   node scripts/port-actions/launch.mjs <the port's program> <runs> <folder for what it finds> [--only a,b] [--program port] [--hold 100] [--against <build>] [--slow-origin 1000] [--profile]
 //
 // Every start is taken apart. `git`, the shell and the agent are `stand-in.rs`, which notes when each of them ran, so
 // what is left of a start is the app's own time. With --profile it also writes what the page's thread did in each start
@@ -24,7 +24,7 @@ import { readShapes } from '../port-spec/shapes.mjs';
 import { readTable } from '../port-spec/table.mjs';
 import { partsOf, readCalls, storyOf } from './launch-calls.mjs';
 import { clockGap, installLaunchClock, MARKS, timeLaunch } from './launch-page.mjs';
-import { addWorktreeScript, LANES, seedLaunch } from './launch-seed.mjs';
+import { addWorktreeScript, LANES, seedLaunch, slowOrigin } from './launch-seed.mjs';
 import { launchTable } from './launch-table.mjs';
 import { clickOn, findPlace, installClock, waitUntilShown } from './press.mjs';
 import { followPage } from './profile.mjs';
@@ -36,6 +36,8 @@ const TOGETHER = 20;
 const SETTLE_MS = 8000;
 /** The app asks origin again only this long after the last time (`fetch_throttle.rs`). */
 const FETCH_AGAIN_MS = 32_000;
+/** A person carries a card for about a second. In steps of one frame each. */
+const SLOW_DRAG_STEPS = 60;
 /** Work after a start, such as the status of its worktree, belongs to no later start. */
 const QUIET_MS = 2500;
 /** What installs something: slow in a new worktree, and quick in one that has it. `sleep` is a stand-in too. */
@@ -53,10 +55,11 @@ const PANEL_KEY = { key: 'P', code: 'KeyP', keyCode: 80, modifiers: 2 | 8 };
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
-  options: { only: { type: 'string' }, program: { type: 'string' }, hold: { type: 'string', default: '0' }, against: { type: 'string' }, profile: { type: 'boolean' } },
+  options: { only: { type: 'string' }, program: { type: 'string' }, hold: { type: 'string', default: '0' }, against: { type: 'string' }, 'slow-origin': { type: 'string' }, profile: { type: 'boolean' } },
 });
 const [executable, runs, out] = positionals;
-const only = options.only?.split(',') ?? null;
+// An origin that answers late would show in every other row, so its row comes alone.
+const only = options['slow-origin'] ? ['slow-origin'] : options.only?.split(',') ?? null;
 
 /** Runs in the page: set the tabs apart that are there now, so the next one can be found. */
 function markTabs(selector) {
@@ -171,10 +174,10 @@ async function measure(program, home, seeded, { logFile, out, run, tools, withSc
       await page.evaluate(markTabs, screen.terminalTab);
       await start(name, { event: 'pointerup', ends: 'agent', first: Object.keys({ ...signs, ...agentSigns })[0], signs: { ...signs, ...agentSigns }, press, meanwhile: chooseNewTab });
     };
-    const moveToAgent = async (name, kind) => {
+    const moveToAgent = async (name, kind, steps = 12) => {
       const taskId = cards[kind].shift();
       await findPlace(page, screen.cardOf(taskId));
-      await startAgent(name, () => dragCard(taskId, LANES.agents, 12), { dropped: { present: [screen.cardInLane(taskId, LANES.agents)], gone: [screen.dragging] } });
+      await startAgent(name, () => dragCard(taskId, LANES.agents, steps), { dropped: { present: [screen.cardInLane(taskId, LANES.agents)], gone: [screen.dragging] } });
       started.push(taskId);
       return taskId;
     };
@@ -310,6 +313,13 @@ async function measure(program, home, seeded, { logFile, out, run, tools, withSc
         await moveToAgent('A card to an agent, new worktree, fetched just before', 'tree');
       }
     });
+    // A usual run has an origin that answers at once.
+    if (options['slow-origin']) await part('slow-origin', async () => {
+      for (let index = 0; index < 5; index += 1) {
+        await untilFetchAgain();
+        await moveToAgent(`A card to an agent, new worktree, origin answers after ${options['slow-origin']} ms`, 'tree', SLOW_DRAG_STEPS);
+      }
+    });
     await part('together', () => moveTogether('20 cards to agents at once, no worktree', 'plain'));
     await part('worktree-together', async () => {
       await untilFetchAgain();
@@ -376,6 +386,7 @@ for (const { round, program: index, warmUp } of runOrder(measured.length, Number
     fs.rmSync(path.join(home, 'user-data'), { recursive: true, force: true });
     fs.rmSync(path.join(tools, 'calls.log'), { force: true });
     if (withScript) addWorktreeScript(home, SCRIPT);
+    if (options['slow-origin']) slowOrigin(home, Number(options['slow-origin']));
     try {
       const result = await measure(measured[index], home, seeded, { logFile, out, run: round, tools, withScript });
       results[index].runs.push(result);

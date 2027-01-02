@@ -174,6 +174,14 @@ pub fn git_diff(to: &mut impl Answers, part: &impl Has<GitDiffMessages>) {
         part.prefetch_remotes(&json!(asked.check_path)).await;
         Ok(())
     });
+    later(
+        to,
+        part,
+        |part, _, asked: messages::own::ReadyBaseBranch| async move {
+            part.ready_base_branch(&asked.project_id, asked.task_id.as_deref())
+                .await
+        },
+    );
     later(to, part, |part, _, asked: BranchSummary| async move {
         part.branch_summary(&asked.input)
             .await

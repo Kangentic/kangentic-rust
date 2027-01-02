@@ -16,6 +16,7 @@ use kangentic_ui_artifacts::artifacts::artifacts_chip::ArtifactsCardChip;
 use kangentic_ui_backlog::import::import_popover::ImportPopover;
 use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
 use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
+use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
@@ -51,6 +52,8 @@ use crate::screen::app::Links;
 #[component]
 fn NewTask(swimlane_id: String, onclose: EventHandler<()>) -> Element {
     let close = use_close_form(move || onclose.call(()));
+    let page = use_board_page();
+    use_hook(|| page.ready_base_branch(None));
     rsx! {
         NewTaskDialog { swimlane_id, onclose: close }
     }

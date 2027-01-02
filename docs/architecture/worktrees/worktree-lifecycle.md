@@ -360,6 +360,25 @@ the tree is dirty. A base fetch that genuinely fails (network, credentials) duri
 decorates the labels with `(base fetch failed)` and pushes one cooldown-guarded `task:spawnWarning`
 toast per project per reason class, so "started from a stale base" is never silent.
 
+## The fetch ahead of a start
+
+A new worktree is cut from its base as origin has it, so each start fetches that branch first. 0.74.0
+began that fetch when the card was dropped. The app begins it earlier, when somebody picks up a card that
+has no worktree, or opens New Task (`git:readyBaseBranch`, `Git::fetch_ahead` in
+`crates/main/git/core/src/process/fetch_throttle.rs`). The start then waits only for what is left of it.
+
+- It fetches what the start would: the task's base, else the project's, or the branch a task without a
+  worktree checks out. A base that is a tag or a commit is not fetched, and nothing is fetched for a task that
+  starts in the project's folder as it is.
+- A start that comes while it runs joins it (`fetch_if_stale`). Calling that start off ends only its wait.
+- When it fails, the start fetches once more itself. So a password is only ever asked for by a start, and the
+  toast about a base that could not be fetched comes from the start as well.
+- There is at most one in 30 seconds for a project, and none with the `git.autoFetch` switch off. None begins
+  while a start fetches the same branch, because git can refuse two at a time.
+- It counts as a fetch for 30 seconds, as every other one. A commit that somebody pushes between the pick-up
+  and the drop can be missed for that long.
+- A project on an SSH host has none, because its starts fetch on the host.
+
 ## Background remote refresh
 
 Every "behind" number the app shows (the Changes panel header, the spawn-time drift note above,

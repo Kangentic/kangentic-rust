@@ -2,7 +2,7 @@
 //
 //   cargo run -p kangentic-app -- screens --small
 //   node scripts/port-actions/port-box-agents.mjs [--probe <name>] [--runs <n>] [--only <parts>] [--program <p>] [--hold <ms>] [--against <build>] [--profile]
-//                                                 [--steps <list>] [--minutes <n>] [--screens <folder>] [--wait-minutes <n>]
+//                                                 [--slow-origin <ms>] [--steps <list>] [--minutes <n>] [--screens <folder>] [--wait-minutes <n>]
 //
 //   --probe <name>      agents (the default): what agents cost while they work. launch: how long each start takes.
 //                       ladder: what more and more busy agents do to a key and a drag (scripts/port-bench/ladder.mjs).
@@ -12,6 +12,7 @@
 //   --program <p>       only electron or only port
 //   --hold <ms>         hold the page at each press, which every number has to show
 //   --against <build>   measure an earlier build of the port too. A run prints the name of its build
+//   --slow-origin <ms>  measure only the start of a card that was carried for a second while origin answers this late
 //   --profile           also write what the page's thread did. For leads
 //   --steps <list>      how many busy agents at each step of the ladder
 //   --minutes <n>       how long the soak runs (default 120)

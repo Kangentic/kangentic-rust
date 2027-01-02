@@ -28,7 +28,7 @@ use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal};
 use kangentic_pty_sessions::manager::StartError as TerminalStartError;
 use kangentic_remote_hosts::error::HostError;
-use kangentic_shared_types::ipc::{self, SESSION_READY_TRANSIENT};
+use kangentic_shared_types::ipc::{self, GIT_READY_BASE_BRANCH, SESSION_READY_TRANSIENT};
 use kangentic_transition_engine::transition_engine::{GroupError, StartError};
 use kangentic_window_api::messages::analytics;
 use kangentic_workflows::WorkflowError;
@@ -118,8 +118,9 @@ fn registered(file: &str) -> Vec<&'static str> {
 fn every_message_of_the_original_has_its_handler() {
     for case in cases("registered-messages") {
         let mut names = registered(&case.argument::<String>(0));
-        // Better than the original: a shell is made ready before its terminal is asked for.
-        names.retain(|name| *name != SESSION_READY_TRANSIENT);
+        // Better than the original: a shell is made ready before its terminal is asked for, and a task's base is
+        // fetched before the task starts.
+        names.retain(|name| ![SESSION_READY_TRANSIENT, GIT_READY_BASE_BRANCH].contains(name));
         case.assert_returns(&names);
     }
 }

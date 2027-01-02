@@ -198,6 +198,8 @@ impl BoardDragWindow for BoardWorld {
                 .call::<Value>("git.prefetchRemotes", &[json!(worktree_path)]),
         );
     }
+    /// 0.74.0 asks for no such thing, so no recording has it. `base_branch_ready_rust_only.rs` of the screen tests does.
+    fn ready_base_branch(&self, _task_id: &str) {}
     fn check_pending_changes(
         &self,
         input: &GitPendingChangesInput,

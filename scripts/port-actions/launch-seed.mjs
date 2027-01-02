@@ -113,8 +113,19 @@ export async function seedLaunch(electron, home, logFile, { agent, mostAgents })
  * Electron copies the settings into it when it makes a project, and they win.
  */
 export function addWorktreeScript(home, script) {
+  changeGitSettings(home, { initScript: script });
+}
+
+/** Let origin wait before it answers, as one far away does, and turn on the setting that lets a drag fetch ahead. */
+export function slowOrigin(home, milliseconds) {
+  changeGitSettings(home, { autoFetch: true });
+  const answer = `/usr/bin/sleep ${milliseconds / 1000}; git-upload-pack`;
+  execFileSync('git', ['config', 'remote.origin.uploadpack', answer], { cwd: homeFolders(home).project, env: buildEnvironment(home) });
+}
+
+function changeGitSettings(home, change) {
   const file = path.join(homeFolders(home).project, '.kangentic', 'config.json');
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  saved.git = { ...saved.git, initScript: script };
+  saved.git = { ...saved.git, ...change };
   fs.writeFileSync(file, JSON.stringify(saved));
 }

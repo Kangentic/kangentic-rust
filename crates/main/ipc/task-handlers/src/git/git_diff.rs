@@ -18,6 +18,7 @@ use kangentic_git_core::GitError;
 use kangentic_git_core::diff::diff_service::DiffService;
 use kangentic_git_core::diff::diff_subscription_registry::DiffSubscriptionRegistry;
 use kangentic_git_core::diff::diff_watcher::{DiffWatcher, OnDiffChange, Teardown};
+use kangentic_git_core::process::git_checks::is_auto_generated_branch;
 use kangentic_git_core::process::git_command_error::is_not_a_repository_error;
 use kangentic_git_core::worktree::worktree_errors::{
     PROJECT_FOLDER_MISSING_MESSAGE, is_folder_gone_code, is_folder_gone_error,
@@ -35,13 +36,14 @@ use kangentic_git_worktrees::state::task_changes::{
 use kangentic_ipc_task_lifecycle::tasks::task_report::{KnowledgeLimits, ReadTaskKnowledge};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_retrieval_index::worker::calls::{CallTimeout, RetrievalCalls, call};
+use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_types::{
     GitBlameInput, GitBlameResult, GitBranchSummaryInput, GitBranchSummaryResult,
     GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitDiffFilesInput,
     GitDiffFilesResult, GitFileContentInput, GitFileContentResult, GitFileHistoryInput,
     GitFileHistoryResult, GitFileImageInput, GitImageContentResult, GitPendingChangesResult,
     GitTaskChangesInput, GitTaskChangesResult, GitWorkState, GitWorkStateInput,
-    GitWorktreeHeadInput, GitWorktreeHeadResult, Number, OrUnknown, PRState,
+    GitWorktreeHeadInput, GitWorktreeHeadResult, Number, OrUnknown, PRState, Task,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -146,6 +148,9 @@ pub trait Checkouts {
     /// `fetchAllRemotesIfStale`
     async fn fetch_all_remotes(&self, folder: &str, non_interactive: bool);
 
+    /// Begins the fetch of what a task will start from, when that is a branch. Nothing waits for it.
+    async fn fetch_ahead(&self, project_path: &str, base: &str);
+
     /// `countLocalOnlyCommits`
     async fn count_local_only(
         &self,
@@ -245,6 +250,15 @@ impl Checkouts for AppCheckouts {
         let git = self.worktrees.git();
         git.fetch_all_remotes_if_stale(folder, non_interactive)
             .await;
+    }
+
+    async fn fetch_ahead(&self, project_path: &str, base: &str) {
+        let git = self.worktrees.git();
+        let known = git.classify_base_ref(project_path, base).await;
+        // A start asks origin for no tag and no commit either.
+        if known.fixed_start_point().is_none() {
+            git.fetch_ahead(project_path, base);
+        }
     }
 
     async fn count_local_only(
@@ -410,6 +424,29 @@ enum LinkedCommits {
     Off,
     /// The worker did not answer.
     Unavailable,
+}
+
+/// The branch that the start of a task asks origin for. `None` is a new task, which follows its project.
+fn fetched_by_a_start(
+    task: Option<&Task>,
+    worktrees_enabled: bool,
+    default_base: impl FnOnce() -> String,
+) -> Option<String> {
+    let filled = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
+    let Some(task) = task else {
+        return worktrees_enabled.then(default_base);
+    };
+    if filled(&task.worktree_path).is_some() {
+        return None;
+    }
+    let base = filled(&task.base_branch);
+    if task_uses_worktree(worktrees_enabled, stored_worktree_choice(task.use_worktree)) {
+        return Some(base.unwrap_or_else(default_base));
+    }
+    // In the project's folder a start only checks out what the task names itself.
+    filled(&task.branch_name)
+        .filter(|branch| !is_auto_generated_branch(branch, &task.id, &task.title))
+        .or(base)
 }
 
 type OpenDiffs = Arc<Mutex<HashMap<String, Arc<dyn DiffReads>>>>;
@@ -933,6 +970,44 @@ impl GitDiffMessages {
         if settings.git.auto_fetch {
             self.parts.checkouts.fetch_all_remotes(folder, true).await;
         }
+    }
+
+    /// Fetches the branch that a task would start from, before it does. With no task it is the one of a new task.
+    /// The start then waits for what is left of it. The setting that turns the fetch for Done off turns this one
+    /// off too. A project on a host has none, because its starts fetch over there.
+    ///
+    /// # Errors
+    /// When the task or its project cannot be read.
+    pub async fn ready_base_branch(
+        &self,
+        project_id: &str,
+        task_id: Option<&str>,
+    ) -> Result<(), Failure> {
+        let parts = &self.parts;
+        let Some(project_path) = parts.repos.context(Some(project_id))?.project_path else {
+            return Ok(());
+        };
+        let git = parts.settings.effective(&project_path).git.clone();
+        if !git.auto_fetch || parts.checkouts.is_remote(&project_path) {
+            return Ok(());
+        }
+        let task = match task_id {
+            Some(task_id) => {
+                let repos = parts.repos.of(Some(project_id))?;
+                let Some(task) = repos.tasks().get_by_id(task_id)? else {
+                    return Ok(());
+                };
+                Some(task)
+            }
+            None => None,
+        };
+        let fetched = fetched_by_a_start(task.as_ref(), git.worktrees_enabled, || {
+            parts.settings.default_base_branch(&project_path)
+        });
+        if let Some(branch) = fetched {
+            parts.checkouts.fetch_ahead(&project_path, &branch).await;
+        }
+        Ok(())
     }
 
     /// `GIT_BRANCH_SUMMARY`

@@ -1462,6 +1462,11 @@ super::messages! {
             Invoke CrashReport "crashReport" = CRASH_REPORT { record: CrashRecord } -> ();
             /// The user is about to ask for a Command Terminal, so its shell can start. 0.74.0 does not say it.
             Invoke ReadyTransient "readyTransient" = SESSION_READY_TRANSIENT { project_id: String } -> ();
+            /// The user picked a card up, or is about to write a new one, which names no task. So the branch it would
+            /// start from can be fetched. 0.74.0 does not say it.
+            Invoke ReadyBaseBranch "readyBaseBranch" = GIT_READY_BASE_BRANCH {
+                project_id: String, task_id: Option<String>,
+            } -> ();
             /// The pane has taken the focus an agent is about to type into.
             Send AgentInputArmed "agentInputArmed" = BROWSER_AGENT_INPUT_ARMED { web_contents_id: Number } -> ();
         }
