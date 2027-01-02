@@ -1,9 +1,9 @@
 // What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../../../mcp-http/fixtures/record/no-builtin-modules';
 import '../http-listener';
-import { context, directive, hookEvent, long, one } from '../recordings/hooks';
 import { takeAwayDisk } from '../../../mcp-http/fixtures/record/empty-disk';
 import { withoutBoards } from '../../../mcp-http/fixtures/newer/without-boards';
+import { claudeEvents, context, directive, hookEvent, long, one } from '../recordings/hooks';
 import { HELLO, SCENES, served, type Scene } from '../recordings/server';
 
 takeAwayDisk();
@@ -19,6 +19,16 @@ const mark = (tool_input: unknown, payload: object = rule, tool_name: unknown = 
   one('markCommandDetail', payload, context({ tool_name, tool_input }), directives));
 const start = { run_in_background: true };
 const output = (tool_response: unknown, payload: object = { field: 'path', nested: 'tool_response' }) => one('extractShellOutputPath', payload, context({ tool_response, path: '/beside.output' }));
+
+// What Claude Code 2.1.358 sent as it started a command in the background, with the names and ids replaced: the desktop
+// repo's `claude-posttooluse-background-output-path.jsonl`. The folder below `claude` is no name of the project.
+const sent = (backgroundOutputPath: string): [string, unknown] => ['PostToolUse', {
+  session_id: '00000000-0000-4000-8000-000000000001', cwd: 'C:\\Users\\dev\\probe\\project', permission_mode: 'auto', hook_event_name: 'PostToolUse', tool_name: 'Bash',
+  tool_input: { command: 'echo start; sleep 3; echo done', description: 'Run echo start, sleep 3, echo done in background', run_in_background: true },
+  tool_response: { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: 'be9prqggh', backgroundOutputPath },
+  tool_use_id: 'toolu_01HhkMi4vkjy2TFcpY95ABJc', duration_ms: 124,
+}];
+const realPath = 'C:\\Users\\dev\\AppData\\Local\\Temp\\claude\\d2de7f4d8522912b\\00000000-0000-4000-8000-000000000001\\tasks\\be9prqggh.output';
 
 export default {
   'server-instructions-of-callers': {
@@ -48,6 +58,7 @@ export default {
       ...[undefined, null, 'text', 7, ['/first'], {}].map((response) => output(response)),
       output({ path: '/a' }, { field: 'path' }), output({ path: '/a' }, { field: 'path', nested: '' }), output({ path: '/a' }, { field: 'path', nested: 'gone' }), output({ path: '/a' }, { nested: 'tool_response' }), output(['/first'], { field: '0', nested: 'tool_response' }),
       output(['/first'], { field: 0, nested: 'tool_response' }), output({ path: '/a' }, {}), ['background_shell_start', [directive('extractShellOutputPath', { field: 'path' })], 'broken'], ['background_shell_start', [directive('extractShellOutputPath', { field: 'path' })], ''],
+      ...claudeEvents([sent(realPath), sent(`C:\\${long(2000)}\\tasks\\be9prqggh.output`)]),
     ],
   },
 };

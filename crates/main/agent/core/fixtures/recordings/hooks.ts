@@ -114,6 +114,8 @@ function pairs(hooks: object, payloads: Array<[string, unknown]>): EventInput[] 
 }
 
 const claude = claudeHooks(BRIDGE, EVENTS, {}, { capturePromptText: true });
+/** Payloads through the commands that Claude's adapter writes. */
+export const claudeEvents = (payloads: Array<[string, unknown]>): EventInput[] => pairs(claude, payloads);
 const claudeTool = (tool_name: string, tool_input: unknown, tool_response?: unknown, more: object = {}): object => (
   { session_id: 's', permission_mode: 'default', tool_name, tool_input, tool_response, tool_use_id: 'toolu_1', ...more });
 const artifactUrl = 'https://claude.ai/code/artifact/1f0c';

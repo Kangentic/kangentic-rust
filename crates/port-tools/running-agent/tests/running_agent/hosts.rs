@@ -93,6 +93,23 @@ else if (process.stdin.isTTY) {
 }
 ";
 
+/// Goes before the shell of each terminal on the host. It writes down when it is hung up, lives on the
+/// first time, and ends its shell with itself the second time.
+const STUBBORN: &str = r"
+const files = require('node:fs');
+const shell = require('node:child_process').spawn('bash', ['-i'], { stdio: 'inherit' });
+let times = 0;
+process.on('SIGHUP', () => {
+  times += 1;
+  files.appendFileSync(HUNG_UP, process.pid + '\n');
+  if (times > 1) {
+    shell.kill('SIGKILL');
+    process.exit(129);
+  }
+});
+shell.on('exit', (code) => process.exit(code ?? 1));
+";
+
 /// Runs a program to its end, and gives what it printed.
 fn output_of(command: &mut Command) -> String {
     let ran = command.output().unwrap();
@@ -242,6 +259,7 @@ impl Host {
             ".factory",
             ".claude",
             ".claude.json",
+            ".bash_profile",
         ];
         let made = made.map(|name| home.join(name)).into_iter();
         let notes = tempfile::tempdir().unwrap();
@@ -299,6 +317,38 @@ impl Host {
             .replace("READ", &json!(self.read_file()).to_string());
         let programs = Path::new(HOST_HOME).join(".local/bin");
         write_program(&programs.join(name), &text);
+    }
+
+    /// From here on a terminal on the host outlives the first time it is hung up.
+    fn has_stubborn_shells(&self) {
+        let node = output_of(Command::new("node").args(["-p", "process.execPath"]));
+        let program = self.notes.path().join("stubborn.js");
+        let text = STUBBORN.replace("HUNG_UP", &json!(self.hung_up_file()).to_string());
+        fs::write(&program, text).unwrap();
+        let profile = Path::new(HOST_HOME).join(".bash_profile");
+        assert!(
+            !profile.exists(),
+            "{} is of somebody else",
+            profile.display()
+        );
+        // A shell that only runs a command is as ever.
+        let text = format!(
+            ". \"$HOME/.profile\"\n\
+            if [ -t 0 ] && [ -z \"$BASH_EXECUTION_STRING\" ]; then exec '{}' '{}'; fi\n",
+            node.trim(),
+            program.display()
+        );
+        fs::write(profile, text).unwrap();
+    }
+
+    fn hung_up_file(&self) -> PathBuf {
+        self.notes.path().join("hung-up.txt")
+    }
+
+    /// The process of a stubborn terminal, once for each time it was hung up.
+    fn hung_up(&self) -> Vec<u64> {
+        let told = fs::read_to_string(self.hung_up_file()).unwrap_or_default();
+        told.lines().map(|line| line.parse().unwrap()).collect()
     }
 
     /// Packs the program for a host as a release has it, and gives its version.
@@ -973,6 +1023,52 @@ async fn an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_i
         projects.contains(&PROJECT_NAME.to_owned()).then_some(())
     })
     .await;
+    core.finish_run().await;
+}
+
+/// A terminal on a host can outlive its kill, and the host lets no second agent of the task start
+/// beside it. So the next start ends it, and the agent goes on with its conversation.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_terminal_on_a_host_that_outlived_its_kill_is_ended_by_the_next_start_of_its_task() {
+    let _alone = HOST.lock().await;
+    let host = Host::furnish(TestBox::here().unwrap());
+    host.has_stubborn_shells();
+    let (mut core, _) = app_with(&host).await;
+    let afar = works_afar(&core, &host).await;
+    let asked = json!({ "taskId": afar.task_id, "projectId": afar.project_id });
+    core.send::<sessions::Suspend>(asked).await;
+    until("the terminal is hung up", LIMIT, || {
+        host.hung_up().len() == 1
+    })
+    .await;
+    let terminal = host.hung_up().remove(0);
+    // Longer than a terminal has to end by itself.
+    sleep(Duration::from_secs(3)).await;
+    assert!(runs(terminal), "it ended at its first hang-up");
+
+    let asked = json!({
+        "taskId": afar.task_id, "resumePrompt": null, "projectId": afar.project_id,
+    });
+    core.send::<sessions::Resume>(asked).await;
+    until(
+        "the agent goes on with its conversation",
+        NEXT_WRITE,
+        || host.resumes_of(&afar.start["conversation"]).len() == 1,
+    )
+    .await;
+    assert_eq!(host.hung_up(), [terminal, terminal]);
+    assert!(!runs(terminal) && !runs(afar.agent));
+    let log = fs::read_to_string(&core.log).unwrap();
+    assert!(log.contains("earlier terminal cleared (ended_let_go)"));
+    let session = running_session(&core, &afar.task_id).await;
+    assert_ne!(session["id"], json!(afar.session_id));
+    type_in_terminal(&core, session["id"].as_str().unwrap(), "after the pause\r").await;
+    until("the agent reads on", LIMIT, || {
+        host.has_read("after the pause")
+    })
+    .await;
+    assert_eq!(host.starts().len(), 2, "{:?}", host.starts());
     core.finish_run().await;
 }
 

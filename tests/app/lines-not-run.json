@@ -7543,7 +7543,7 @@
     "function": "DesignApp::await_late_launch_line",
     "kind": "container",
     "most": 11,
-    "reason": "It waits at the session manager, whose recordings hold when that ends. Only the start of a Design agent in a shell that is slow to run its line gets here, and only a core that may start agents has one. No test in the container has such a slow shell yet."
+    "reason": "It waits at the session manager, whose recordings hold when that ends. Only the start of a Design agent in a shell that is slow to run its line gets here, and only a core that may start agents has one. a_design_agent_in_a_slow_shell_gets_its_first_message_once_it_runs in crates/port-tools/running-agent/tests/running_agent/designs.rs has such a shell in the container."
   },
   {
     "file": "crates/main/core/src/artifacts/design_store.rs",
@@ -7557,6 +7557,6 @@
     "function": "LetGoAfar::settle_gone",
     "kind": "container",
     "most": 3,
-    "reason": "It hands the call on to the session manager, whose recordings hold what it does. A test here asks it once the sessions are gone. With sessions it needs a host that refuses a start because of a terminal the app let go of, and only a core that may start agents has one. No test in the container has such a host yet."
+    "reason": "It hands the call on to the session manager, whose recordings hold what it does. A test here asks it once the sessions are gone. With sessions it needs a host that refuses a start because of a terminal the app let go of, and only a core that may start agents has one. a_terminal_on_a_host_that_outlived_its_kill_is_ended_by_the_next_start_of_its_task in crates/port-tools/running-agent/tests/running_agent/hosts.rs has one in the container."
   }
 ]
