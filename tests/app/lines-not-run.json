@@ -591,7 +591,7 @@
     "file": "crates/main/agent/no-agents/src/no_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
-    "most": 396,
+    "most": 389,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
