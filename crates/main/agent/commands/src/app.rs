@@ -42,13 +42,13 @@ use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, AutomationRunAgainResult, BoardPromptChange, BoardPromptChangeResult,
-    BoardPromptFiles, GitTaskChangesResult, PlanApproval, PrLinkResult, ResolveIssueLinkResult,
-    Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskReport, UsageDashboardStats, UsageStatsScope,
-    UsageTimePeriod, Workflow,
+    BoardPromptFiles, GitTaskChangesResult, PlanApproval, PrLinkResult, Project,
+    ResolveIssueLinkResult, Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskReport,
+    UsageDashboardStats, UsageStatsScope, UsageTimePeriod, Workflow,
 };
 use kangentic_usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
 use kangentic_workflows::app::Databases;
-use kangentic_workflows::{TaskOnBoard, Workflows};
+use kangentic_workflows::{TaskOnBoard, WorkflowError, Workflows};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 pub use self::artifacts::{
@@ -59,11 +59,15 @@ pub use self::workflows::{SendBack, WorkflowCalls, WorkflowChecks};
 use crate::columns::profiles::Values;
 use crate::error::CommandError;
 
+/// `projectRepo.list()`: every project the user sees, asked at each call.
+pub type ProjectsNow = Rc<dyn Fn() -> Result<Vec<Project>, WorkflowError>>;
+
 /// The app around the commands of one project.
 pub struct App {
     pub stamps: Rc<dyn Stamps>,
     pub failure_log: Rc<dyn FailureLog>,
     pub databases: Rc<dyn Databases>,
+    pub projects: ProjectsNow,
     /// The system the app runs on.
     pub platform: Platform,
     /// Where the agents of the project work.

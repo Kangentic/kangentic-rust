@@ -3,7 +3,7 @@ import Database from 'better-sqlite3';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { IpcContext } from '../../../../../../src/main/ipc/ipc-context';
-import type { AgentCapabilities, Project } from '../../../../../../src/shared/types';
+import type { AgentCapabilities, Project, ProjectGroup } from '../../../../../../src/shared/types';
 import { invalidateAgentListCache } from '../../../../../../src/main/agent/agent-list';
 import { agentRegistry } from '../../../../../../src/main/agent/agent-registry';
 import { LocalArtifactRefusal, LocalArtifactStore } from '../../../../../../src/main/artifacts/local/local-artifact-store';
@@ -25,6 +25,8 @@ export interface World {
   /** Without it: the caller's own project and one other. */
   projects?: Partial<Project>[];
   projectsFail?: string;
+  /** The groups of the left panel. */
+  groups?: ProjectGroup[];
   /** Projects that are listed, and gone when their context is built. */
   gone?: string[];
   /** `null` when the settings cannot be read. */
@@ -143,6 +145,7 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
       list: () => { log.push({ read: 'projects' }); return failing(() => projects)(); },
       getById: (id: string) => (world.gone?.includes(id) ? undefined : projects.find((project) => project.id === id)),
     },
+    projectGroupRepo: { list: () => world.groups ?? [] },
     configManager: { load: readConfig, getEffectiveConfig: () => ({ git: {}, ...readConfig() }) },
     boardConfigManager: { getDefaultBaseBranchForPath: () => world.baseBranch ?? null },
   } as unknown as IpcContext;

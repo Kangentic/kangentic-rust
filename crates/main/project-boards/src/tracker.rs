@@ -15,6 +15,22 @@ use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_types::{BoardsByProject, ProjectBoardSummary, ProjectBoards, Session};
 use rusqlite::{Connection, OptionalExtension as _};
 
+/// The id and the name of each board, and whether it is the home board, in the order the user gave them. Empty for a
+/// database from before boards.
+pub(crate) fn read_board_rows(
+    connection: &Connection,
+) -> rusqlite::Result<Vec<(String, Option<String>, bool)>> {
+    let sql = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'boards'";
+    if !connection.prepare(sql)?.exists([])? {
+        return Ok(Vec::new());
+    }
+    let sql = "SELECT id, name, is_home FROM boards ORDER BY position ASC, rowid ASC";
+    connection
+        .prepare(sql)?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect()
+}
+
 /// One project's boards, and the board of each of these tasks. None when it has no boards to show.
 ///
 /// # Errors
@@ -23,15 +39,7 @@ pub fn read_boards(
     connection: &Connection,
     task_ids: &BTreeSet<String>,
 ) -> rusqlite::Result<Option<ProjectBoards>> {
-    let sql = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'boards'";
-    if !connection.prepare(sql)?.exists([])? {
-        return Ok(None);
-    }
-    let sql = "SELECT id, name, is_home FROM boards ORDER BY position ASC, rowid ASC";
-    let rows = connection
-        .prepare(sql)?
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-        .collect::<rusqlite::Result<Vec<(String, Option<String>, bool)>>>()?;
+    let rows = read_board_rows(connection)?;
     let Some((home_id, ..)) = rows.iter().find(|(.., is_home)| *is_home) else {
         return Ok(None);
     };

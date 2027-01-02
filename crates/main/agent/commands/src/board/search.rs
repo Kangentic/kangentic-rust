@@ -14,11 +14,11 @@ use kangentic_shared_types::{
     AppConfigBacklogPriority, BacklogTask, Number, Swimlane, SwimlaneRole, Task, ValueLocation,
 };
 use regex::Regex;
-use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::artifacts::artifact_params::format_artifact_lines;
+use crate::board_resolver::{BoardsRead, boards_to_read, every_board};
 use crate::columns::column_resolver::{is_done, list_active_swimlanes, role_of};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -179,6 +179,9 @@ pub struct BoardHit {
     pub title: String,
     pub description: String,
     pub column: String,
+    /// The column's board, when the search covers several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub board: Option<String>,
     pub status: TaskStatus,
     pub labels: Vec<String>,
 }
@@ -241,16 +244,21 @@ pub(crate) fn search_tasks(
         return decline("Search query is required");
     }
     let ticket = parse_ticket_query(&query);
+    // The backlog is the project's, whatever board is named.
+    let read = (scope != SearchScope::Backlog)
+        .then(|| boards_to_read(params, context))
+        .transpose()?;
     let database = context.database()?;
     let mut tasks = Vec::new();
     let (mut total_active, mut total_completed) = (0, 0);
-    if scope != SearchScope::Backlog {
+    if let Some(read) = read {
         let repository = context.tasks(&database);
         let is_hit = |task: &Task| match ticket {
             Some(digits) => matches_ticket_prefix(task.display_id, digits),
             None => holds(&task.title, &query) || holds(&task.description, &query),
         };
         let hit = |task: Task, column: &str, status| BoardHit {
+            board: read.board_name(&task.swimlane_id).map(str::to_owned),
             id: task.id,
             display_id: task.display_id,
             title: task.title,
@@ -260,7 +268,8 @@ pub(crate) fn search_tasks(
             labels: task.labels,
         };
         if matches!(status, "active" | "all") {
-            for column in list_active_swimlanes(&context.swimlanes(&database))? {
+            let columns = list_active_swimlanes(&context.swimlanes(&database))?;
+            for column in columns.iter().filter(|column| read.covers(&column.id)) {
                 let found = repository
                     .list(Some(&column.id))?
                     .into_iter()
@@ -270,7 +279,8 @@ pub(crate) fn search_tasks(
             total_active = tasks.len();
         }
         if matches!(status, "completed" | "all") {
-            let found = repository.list_archived()?.into_iter().filter(&is_hit);
+            let found = repository.list_archived()?.into_iter();
+            let found = found.filter(|task| read.covers(&task.swimlane_id) && is_hit(task));
             tasks.extend(found.map(|task| hit(task, DONE_COLUMN, TaskStatus::Completed)));
             total_completed = tasks.len() - total_active;
         }
@@ -301,18 +311,25 @@ struct BoardTasks {
     /// Those in a column, then the completed ones.
     tasks: Vec<Task>,
     columns: Vec<Swimlane>,
+    read: BoardsRead,
 }
 
 impl BoardTasks {
-    fn read(context: &CommandContext, connection: &Connection) -> Result<Self> {
-        let repository: TaskRepository<'_> = context.tasks(connection);
-        let columns = list_active_swimlanes(&context.swimlanes(connection))?;
+    fn read(context: &CommandContext) -> Result<Self> {
+        let read = every_board(context)?;
+        let database = context.database()?;
+        let repository: TaskRepository<'_> = context.tasks(&database);
+        let columns = list_active_swimlanes(&context.swimlanes(&database))?;
         let mut tasks = Vec::new();
         for column in &columns {
             tasks.extend(repository.list(Some(&column.id))?);
         }
         tasks.extend(repository.list_archived()?);
-        Ok(Self { tasks, columns })
+        Ok(Self {
+            tasks,
+            columns,
+            read,
+        })
     }
 
     fn column_of(&self, task: &Task) -> Option<&Swimlane> {
@@ -321,12 +338,15 @@ impl BoardTasks {
             .find(|column| column.id == task.swimlane_id)
     }
 
-    fn column_name(&self, task: &Task) -> &str {
-        if task.archived_at.is_some() {
-            return DONE_COLUMN;
-        }
-        self.column_of(task)
-            .map_or(UNKNOWN_COLUMN, |column| column.name.as_str())
+    /// The name of the task's column, behind its board's in a project with several.
+    fn column_label(&self, task: &Task) -> String {
+        let name = if task.archived_at.is_some() {
+            DONE_COLUMN
+        } else {
+            self.column_of(task)
+                .map_or(UNKNOWN_COLUMN, |column| column.name.as_str())
+        };
+        self.read.column_label(&task.swimlane_id, name)
     }
 
     fn role(&self, task: &Task) -> Option<SwimlaneRole> {
@@ -356,7 +376,7 @@ impl BoardTasks {
     ) -> String {
         let mut lines = vec![task_line(
             task,
-            self.column_name(task),
+            &self.column_label(task),
             &context.app.paths,
             state,
         )];
@@ -383,7 +403,7 @@ impl BoardTasks {
         set("displayId", json!(task.display_id));
         set("title", json!(task.title));
         set("description", json!(task.description));
-        set("column", json!(self.column_name(task)));
+        set("column", json!(self.column_label(task)));
         set("branchName", json!(task.branch_name));
         set("baseBranch", json!(task.base_branch));
         add_worktree_fields(&mut entry, task, &context.app.paths);
@@ -437,11 +457,11 @@ pub(crate) async fn find_task(
     let title = params.filled("title").map(str::to_lowercase);
     let pr_number = number("prNumber");
 
-    let (mut board, backlog) = {
+    let mut board = BoardTasks::read(context)?;
+    let backlog = {
         let database = context.database()?;
-        let board = BoardTasks::read(context, &database)?;
         let items = BacklogRepository::new(&database, &*context.app.stamps);
-        (board, backlog_matches(&items, id, title.as_deref())?)
+        backlog_matches(&items, id, title.as_deref())?
     };
     let branch_query = branch.map(str::to_lowercase);
     let mut tasks = std::mem::take(&mut board.tasks);
@@ -559,7 +579,7 @@ pub(crate) async fn get_current_task(
         .as_deref()
         .and_then(worktree_folder)
         .map(|folder| format!("/{folder}"));
-    let board = BoardTasks::read(context, &*context.database()?)?;
+    let board = BoardTasks::read(context)?;
     let is_match = |task: &&Task| {
         let worktree = filled(task.worktree_path.as_ref()).map(normalize_path);
         let in_worktree = worktree.is_some_and(|path| {

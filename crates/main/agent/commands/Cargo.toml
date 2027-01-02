@@ -71,6 +71,7 @@ kangentic-dev-ports.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-i18n.workspace = true
+kangentic-project-boards.workspace = true
 kangentic-protocol.workspace = true
 kangentic-remote-hosts.workspace = true
 kangentic-remote-link.workspace = true

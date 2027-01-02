@@ -56,8 +56,8 @@ use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, AutomationRunAgainResult, BoardProfile, BoardPromptChange,
-    BoardPromptChangeResult, BoardPromptFiles, DevPortLease, Number, ProjectRemote, Swimlane,
-    SwimlaneRole, Task,
+    BoardPromptChangeResult, BoardPromptFiles, DevPortLease, Number, Project, ProjectRemote,
+    Swimlane, SwimlaneRole, Task,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::{Database, Databases};
@@ -274,6 +274,18 @@ impl Reporter for NoReports {
 }
 
 impl World {
+    fn projects(&self) -> Vec<Project> {
+        let project = |id: &str, name: &str| {
+            let project = json!({
+                "id": id, "name": name, "path": format!("/{id}"), "github_url": null,
+                "default_agent": "claude", "default_model": null, "default_effort": null,
+                "group_id": null, "position": 0, "last_opened": "t", "created_at": "t",
+            });
+            serde_json::from_value(project).unwrap()
+        };
+        vec![project("a", "Shop"), project("b", "Mobile")]
+    }
+
     fn tables(&self) -> BTreeMap<String, Tables> {
         let all = self.databases.iter();
         all.map(|(id, database)| (id.clone(), tables(database)))
@@ -828,6 +840,10 @@ impl TestApp {
             stamps: stamps.clone(),
             failure_log: world.clone(),
             databases: world.clone(),
+            projects: {
+                let world = world.clone();
+                Rc::new(move || Ok(world.projects()))
+            },
             settings: world.clone(),
             agents: world.clone(),
             running_work: world.clone(),

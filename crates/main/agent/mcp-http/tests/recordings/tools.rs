@@ -91,15 +91,45 @@ async fn lists_the_tools_as_the_original_does() {
         let world = World::new(json!({}));
         agent.give(move || tools_of(&set, &world, &Who::default()));
         let mut tools = agent.list().await;
-        // What changed since 0.74.0 has a recording of its own.
+        // What changed since 0.74.0 has recordings of its own.
         tools.retain(|tool| {
-            let is_newer = tool["name"] == "kangentic_move_task_to_project";
-            if is_newer {
-                cases("newer/move-tool")[0].assert_returns(tool);
-            }
-            !is_newer
+            let newer = newer_tools().into_iter();
+            let mut newer = newer.filter(|newer| newer["name"] == tool["name"]);
+            let Some(newer) = newer.next() else {
+                return true;
+            };
+            // As text, because two objects are equal whatever the order of their keys.
+            assert_eq!(tool.to_string(), newer.to_string());
+            false
         });
         case.assert_returns(&tools);
+    }
+}
+
+/// The tools that an agent reads something else about than in 0.74.0.
+pub fn newer_tools() -> Vec<Value> {
+    let recorded = |name: &str| -> Value {
+        let path = format!("{}/fixtures/newer/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        let recorded: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        recorded["cases"][0]["output"].clone()
+    };
+    let mut tools = vec![recorded("move-tool")];
+    tools.extend(recorded("read-tools").as_array().unwrap().iter().cloned());
+    tools
+}
+
+/// Each read of a board hands over which one, and its answer names the board when it covers several.
+#[tokio::test]
+async fn a_read_hands_over_its_board() {
+    let agent = Agent::start().await;
+    for case in cases("newer/read-calls") {
+        let (set, name): (String, String) = (case.argument(0), case.argument(1));
+        let world = World::new(case.argument(3));
+        let log = world.log.clone();
+        agent.give(move || tools_of(&set, &world, &Who::default()));
+        let result = agent.call(&name, &case.argument(2)).await;
+        case.assert_returns(&json!({ "result": result, "log": log.take() }));
     }
 }
 

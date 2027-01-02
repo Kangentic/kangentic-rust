@@ -20,11 +20,12 @@ sources:
 
 ## kangentic_list_tasks
 
-List tasks, optionally filtered by column. Tasks come back in board order (top to bottom within each column). A task with an agent prints its state beside the column, as `[Design, agent running]` (#1501): `agent running`, `agent starting`, `agent queued`, `agent paused` or `no agent`. A task in To Do or Done, where no agent runs, prints the column alone. The state is read from the live sessions, never from `task.session_id`, and comes back in `data` as `agentState` (`running`, `starting`, `queued`, `suspended` or `none`), which a To Do or Done task leaves out.
+List tasks, optionally filtered by column. Tasks come back in board order (top to bottom within each column). A task with an agent prints its state beside the column, as `[Design, agent running]` (#1501): `agent running`, `agent starting`, `agent queued`, `agent paused` or `no agent`. A task in To Do or Done, where no agent runs, prints the column alone. The state is read from the live sessions, never from `task.session_id`, and comes back in `data` as `agentState` (`running`, `starting`, `queued`, `suspended` or `none`), which a To Do or Done task leaves out. In a project with several boards the board stands in front of the column, as `[Bugfix > Design, agent running]`.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `column` | string | No | Filter by column name. If omitted, returns all tasks. |
+| `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). |
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 This lists tasks on the board. Filtering by the done column resolves and returns nothing, since a
@@ -108,7 +109,7 @@ Both parameters are optional: with neither, or when neither matches, it answers 
 
 Get a high-level board overview: task counts per column, the board's label vocabulary with each label's color, the label palette, the project's priority scale, active sessions, this computer's agent slots, completed tasks, and aggregate cost/token metrics.
 
-Its one parameter is the optional `project` selector.
+Its parameters are the optional `project` selector and the optional `board`, which narrows the counts to one board of a project with several ([which board a read covers](project-tools.md#which-board-a-read-covers)).
 
 The agent slots line follows `Active sessions:`. It reads `Agent slots (this computer, all
 projects): N of CAP running, Q queued. Set by Max concurrent sessions (default 8).`, or `N running,

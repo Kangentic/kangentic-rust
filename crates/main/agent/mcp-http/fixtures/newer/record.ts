@@ -8,8 +8,11 @@ import type { DesignRole } from '../../../../../../src/main/artifacts/design-rol
 import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/task-tools';
 import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handler-helpers';
 import { board, BROKEN, called, create, ORBIT, task, type Input, type Request } from '../record/tasks';
-import { marked, type Marks } from '../record/tools';
-import { listTools, open, OTHER, OWN, type World } from '../record/world';
+import { resolve } from '../record/basics';
+import { registerProjectTools } from '../../../../../../src/main/agent/mcp-http/project-tools';
+import { READ_TOOLS } from '../record/newer-tools';
+import { called as calledWith, LISTED, marked, NOBODY, nothing, type Marks } from '../record/tools';
+import { callTool, collect, listTools, open, OTHER, OWN, type Answer, type World } from '../record/world';
 import { withoutBoards } from './without-boards';
 
 takeAwayDisk();
@@ -70,7 +73,52 @@ async function moved(...input: Input): Promise<unknown> {
   return JSON.parse(text.replace(/(now #\d+, id: )[0-9a-f-]{36}/, '$1ID').replace('between columns or boards within', 'between columns within'));
 }
 
+// A project with several boards: what the tools that read say of them, and what names a board or a group and no project.
+
+async function readTools(): Promise<unknown> {
+  const sets = await Promise.all(['task', 'automation', 'profile', 'project'].map((set) => listTools((server) => LISTED[set](server, nothing(), NOBODY)) as Promise<{ name: string }[]>));
+  return sets.flat().filter(({ name }) => name === 'kangentic_list_projects' || READ_TOOLS.includes(name));
+}
+type Called = [string, string, Record<string, unknown>, World];
+const answering = (command: string, answer: Answer): World => ({ answers: { [command]: answer } });
+const LISTED_TASK = { id: 'i', displayId: 7, title: 'T', description: '', column: 'Merge', position: 0, labels: [] };
+const COLUMN = { role: null, taskCount: 0 };
+const TWO_BOARDS = [{ ...COLUMN, name: 'To Do', role: 'todo', board: 'Default' }, { ...COLUMN, name: 'Merge', board: 'Default' }, { ...COLUMN, name: 'To Do', role: 'todo', board: 'Bugfix' }];
+const HITS = [{ ...LISTED_TASK, board: 'Bugfix', status: 'active' }, { ...LISTED_TASK, board: 'Default', status: 'completed' }, { ...LISTED_TASK, status: 'completed' }];
+const BOARD_READS: Called[] = [
+  ['task', 'kangentic_list_columns', { board: 'Bugfix' }, answering('list_columns', { data: [] })], ['task', 'kangentic_list_columns', { board: '' }, answering('list_columns', { success: false, error: 'No.' })], ['task', 'kangentic_list_columns', {}, answering('list_columns', { data: TWO_BOARDS })],
+  ['task', 'kangentic_list_tasks', { board: 'Bugfix', column: 'Merge' }, answering('list_tasks', { data: [] })], ['task', 'kangentic_list_tasks', { board: 'Bugfix' }, answering('list_tasks', { data: [] })],
+  ['task', 'kangentic_list_tasks', {}, answering('list_tasks', { data: [{ ...LISTED_TASK, board: 'Bugfix', agentState: 'running' }, { ...LISTED_TASK, board: 'Default' }, LISTED_TASK] })],
+  ['task', 'kangentic_search_tasks', { query: 'q', board: 'Bugfix' }, answering('search_tasks', { success: false, error: 'No.' })], ['task', 'kangentic_search_tasks', { query: 'q' }, answering('search_tasks', { data: { tasks: HITS, backlog: [], totalActive: 1, totalCompleted: 2, totalBacklog: 0, scope: 'both' } })],
+  ['task', 'kangentic_board_summary', { board: 'Bugfix' }, {}], ['task', 'kangentic_get_column_detail', { column: 'Merge', board: 'Bugfix' }, {}],
+  ['automation', 'kangentic_list_automations', { board: 'Bugfix' }, {}], ['automation', 'kangentic_list_automations', { board: 'Bugfix', column: 'Merge' }, {}],
+  ['automation', 'kangentic_get_automation_runs', { board: 'Bugfix', limit: 3 }, {}], ['automation', 'kangentic_get_automation_runs', { board: 'Bugfix', task: '1', column: 'Merge' }, {}],
+  ['profile', 'kangentic_list_board_profiles', { board: 'Bugfix' }, answering('list_board_profiles', { data: [] })],
+];
+
+const SECOND = (id: string, name: string): string => `INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('${id}', '${name}', 1, 0, 't')`;
+const group = (id: string, name: string, position: number): NonNullable<World['groups']>[number] => ({ id, name, position, is_collapsed: false });
+const PLACES: World = {
+  projects: [{ id: OWN, name: 'Kangentic' }, { id: 'b1', name: 'billing', group_id: 'g1' }, { id: 'b2', name: 'Billing', group_id: 'g1' }, { id: 's', name: 'storefront', group_id: 'g2' }, { id: 'x', name: 'lost', group_id: 'gone' }],
+  groups: [group('g2', ' Client work ', 0), group('g1', 'Money', 1), group('g3', 'Empty', 2)],
+  sql: {
+    [OWN]: [SECOND('bug', 'Bugfix')], b1: [SECOND('r1', 'Refunds')], b2: [SECOND('r2', 'Refunds'), "UPDATE boards SET name = 'Work' WHERE is_home = 1"],
+    s: [SECOND('c', 'Client work'), SECOND('m', 'Empty')], x: ["UPDATE boards SET name = 'Only one' WHERE is_home = 1"],
+  },
+};
+const SELECTORS = ['bugfix', 'BUG', 'bug', 'Refunds', 'r1', 'Work', 'default', 'Only one', 'client WORK', 'g2', 'Money', 'Empty', 'nope'];
+
+async function listedPlaces(world: World): Promise<unknown> {
+  const { resolver, log } = open(world);
+  return { result: await callTool(collect((server) => registerProjectTools(server, resolver)), 'kangentic_list_projects', {}), log };
+}
+const UNREADABLE: World = { ...PLACES, sql: { ...PLACES.sql, [OWN]: ['ALTER TABLE boards RENAME COLUMN name TO gone'] } };
+
 export default {
+  'read-tools': { call: readTools, inputs: [[]] },
+  'read-calls': { call: (set: string, name: string, args: Record<string, unknown>, world: World) => calledWith(set, name, args, world, NOBODY), inputs: BOARD_READS },
+  'places-named': { call: resolve, inputs: [...SELECTORS.map((selector) => [PLACES, selector]), [UNREADABLE, 'Refunds'], [UNREADABLE, 'Money']] },
+  'places-listed': { call: listedPlaces, inputs: [[PLACES], [{ groups: [group('g1', 'Alone', 0)] }], [UNREADABLE]] },
   ...artifacts,
   'move-tool': { call: moveTool, inputs: [[]] },
   'task-relocations': { call: moved, inputs: MOVES },

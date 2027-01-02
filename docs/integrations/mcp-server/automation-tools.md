@@ -132,6 +132,7 @@ board do": a board-wide read answers it once instead of one call per column.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `column` | string | No | Column name (case-insensitive). Omit to read every column. |
+| `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). |
 | `project` | string | No | Project name or UUID. Omit for the active project. |
 
 Each row reports its `id`, `name`, `type`, `on`, `position`, `enabled`, `condition`, `filter`, `maxRuns`,
@@ -248,6 +249,7 @@ automations that column holds now). Newest first.
 | `task` | string | No | Task ID (numeric display ID or UUID). One of `task` or `column` is required. |
 | `column` | string | No | Column name (case-insensitive). One of `task` or `column` is required. |
 | `limit` | number | No | Maximum runs to return, 1 to 50. Defaults to 50. |
+| `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). |
 | `project` | string | No | Project name or UUID. Omit for the active project. |
 
 Each run carries its status (`running`, `succeeded`, `failed`, `skipped`, `interrupted`), the

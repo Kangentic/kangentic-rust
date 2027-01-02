@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
-    ChokepointDetails, ChokepointReporter, ErrorReports, ran_for_bucket,
+    ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel, ran_for_bucket,
 };
 
 use crate::request::caller_task::McpCaller;
@@ -30,6 +30,16 @@ impl ToolReports {
     pub(crate) fn command_failed(&self, command: &str, error: &Caught) {
         let details = ChokepointDetails {
             tags: tags([("command", command)]),
+            ..ChokepointDetails::default()
+        };
+        self.commands.report(error, details);
+    }
+
+    /// A command leaves something out of its answer because it could not be read.
+    pub(crate) fn command_degraded(&self, command: &str, error: &Caught) {
+        let details = ChokepointDetails {
+            tags: tags([("command", command)]),
+            level: ReportLevel::Warning,
             ..ChokepointDetails::default()
         };
         self.commands.report(error, details);

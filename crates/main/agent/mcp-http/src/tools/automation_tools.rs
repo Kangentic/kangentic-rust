@@ -10,7 +10,7 @@ use kangentic_mcp_server::{Access, Definition};
 use kangentic_shared_content::automations::manifest::stable_automation_types;
 
 use crate::request::context::CallFacts;
-use crate::request::forward::{Forward, project_selector};
+use crate::request::forward::{Forward, board_selector, project_selector};
 use crate::request::project_resolver::RequestResolver;
 use crate::request::toolbox::Toolbox;
 
@@ -243,10 +243,13 @@ pub fn register(
                             column.",
                         ),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::ReadOnly),
-        Forward::to("list_automations", "Failed to list automations").or_null(["column"]),
+        Forward::to("list_automations", "Failed to list automations")
+            .or_null(["column"])
+            .pass(["board"]),
     );
     tools.forward(
         resolver,
@@ -316,12 +319,13 @@ pub fn register(
                             .optional()
                             .describe("Maximum runs to return. Defaults to 50."),
                     )
+                    .field("board", board_selector())
                     .field("project", project_selector()),
             )
             .access(Access::ReadOnly),
         Forward::to("get_automation_runs", "Failed to read automation runs")
             .or_null(["task", "column"])
-            .pass(["limit"]),
+            .pass(["board", "limit"]),
     );
     tools.forward(
         resolver,

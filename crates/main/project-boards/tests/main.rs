@@ -5,6 +5,7 @@
     reason = "a test fails by panicking"
 )]
 
+mod by_name;
 mod failures;
 mod hosts;
 mod recorded;

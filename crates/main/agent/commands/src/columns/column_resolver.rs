@@ -3,6 +3,7 @@
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository};
 use kangentic_shared_types::{Swimlane, SwimlaneRole};
 
+use crate::board_resolver::BoardsRead;
 use crate::error::{CommandError, decline};
 
 #[derive(Debug, Clone)]
@@ -40,21 +41,18 @@ impl Default for ColumnChoice<'_> {
     }
 }
 
-/// `listActiveSwimlanes`: the columns that are not archived.
-///
-/// # Errors
-/// When the board cannot be read.
-pub fn list_active_swimlanes(
+/// `listActiveSwimlanes`: the columns of every board that are not archived.
+pub(crate) fn list_active_swimlanes(
     swimlanes: &SwimlaneRepository<'_>,
 ) -> Result<Vec<Swimlane>, RepositoryError> {
-    list_resolvable(swimlanes, false)
+    Ok(resolvable(swimlanes.list_all()?, false))
 }
 
-/// `listBoardColumns`: the columns that are not archived, and Done.
+/// `listBoardColumns`: the columns of every board that are not archived, and Done.
 pub(crate) fn list_board_columns(
     swimlanes: &SwimlaneRepository<'_>,
 ) -> Result<Vec<Swimlane>, RepositoryError> {
-    list_resolvable(swimlanes, true)
+    Ok(resolvable(swimlanes.list_all()?, true))
 }
 
 pub(crate) fn is_done(swimlane: &Swimlane) -> bool {
@@ -73,11 +71,8 @@ pub(crate) fn is_board_column(swimlane: &Swimlane) -> bool {
     !swimlane.is_archived || is_done(swimlane)
 }
 
-fn list_resolvable(
-    swimlanes: &SwimlaneRepository<'_>,
-    include_archived_done: bool,
-) -> Result<Vec<Swimlane>, RepositoryError> {
-    let mut columns = swimlanes.list_home()?;
+/// Those of the columns that a name can mean.
+pub(crate) fn resolvable(mut columns: Vec<Swimlane>, include_archived_done: bool) -> Vec<Swimlane> {
     columns.retain(|swimlane| {
         if include_archived_done {
             is_board_column(swimlane)
@@ -85,7 +80,7 @@ fn list_resolvable(
             !swimlane.is_archived
         }
     });
-    Ok(columns)
+    columns
 }
 
 /// The column with this name, whatever the case of its letters.
@@ -96,13 +91,45 @@ pub(crate) fn column_named<'a>(columns: &'a [Swimlane], name: &str) -> Option<&'
         .find(|column| column.name.to_lowercase() == wanted)
 }
 
+/// Every column with this name. Each board can have one.
+pub(crate) fn columns_with_name(columns: &[Swimlane], name: &str) -> Vec<Swimlane> {
+    let wanted = name.to_lowercase();
+    let named = columns
+        .iter()
+        .filter(|column| column.name.to_lowercase() == wanted);
+    named.cloned().collect()
+}
+
+/// `columnsNamed`: every column of this name on the boards a read covers. Done is one too, because `list_columns` lists
+/// it.
+pub(crate) fn columns_named(
+    swimlanes: &SwimlaneRepository<'_>,
+    read: &BoardsRead,
+    name: &str,
+) -> Result<Vec<Swimlane>, CommandError> {
+    let mut columns = list_board_columns(swimlanes)?;
+    columns.retain(|column| read.covers(&column.id));
+    let named = columns_with_name(&columns, name);
+    if named.is_empty() {
+        return decline(column_not_found(name, &read.labels_of(&columns)));
+    }
+    Ok(named)
+}
+
+fn column_not_found(name: &str, available: &str) -> String {
+    format!(
+        "Column \"{name}\" not found. Available columns: {available}. (Backlog is not a board column - pass column: \"Backlog\" to create_task to create a backlog item.)"
+    )
+}
+
 /// The names of the columns, for a refusal.
 pub(crate) fn names_of(columns: &[Swimlane]) -> String {
     let names: Vec<&str> = columns.iter().map(|column| column.name.as_str()).collect();
     names.join(", ")
 }
 
-/// `resolveColumn`: the column with this name, or the one of the default role when there is no name.
+/// `resolveColumn`: the column of the home board with this name, or the one of the default role when there is no name.
+/// What makes or changes something takes its column from here. A read takes [`columns_named`].
 ///
 /// # Errors
 /// [`CommandError::Declined`] when there is no such column, or it is the Done column and that is refused.
@@ -113,14 +140,11 @@ pub fn resolve_column(
 ) -> Result<ColumnResolution, CommandError> {
     let column_name = column_name.filter(|name| !name.is_empty());
     let include_done = choice.include_archived_done || choice.refuse_done.is_some();
-    let all_swimlanes = list_resolvable(swimlanes, include_done)?;
+    let all_swimlanes = resolvable(swimlanes.list_home()?, include_done);
     let found = match column_name {
         Some(name) => {
             let Some(matched) = column_named(&all_swimlanes, name) else {
-                return decline(format!(
-                    "Column \"{name}\" not found. Available columns: {}. (Backlog is not a board column - pass column: \"Backlog\" to create_task to create a backlog item.)",
-                    names_of(&all_swimlanes)
-                ));
+                return decline(column_not_found(name, &names_of(&all_swimlanes)));
             };
             Some(matched)
         }

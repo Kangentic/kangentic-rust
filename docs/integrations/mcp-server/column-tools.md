@@ -18,7 +18,7 @@ sources:
 
 List every column on the board, in board order, with names, roles, and task counts.
 
-No parameters beyond the optional `project` selector.
+No parameters beyond the optional `project` selector and `board`, which narrows the list to one board of a project with several ([which board a read covers](project-tools.md#which-board-a-read-covers)). With several boards each board's columns come under a `Board "<name>":` line.
 
 **The done-role column is included, and it is the one an agent most needs.** It reports a completed
 count rather than a live task count, because moving a task there archives it off the board, so its
@@ -62,6 +62,7 @@ Get detailed column configuration: description, auto-spawn, permission mode, ses
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `column` | string | Yes | Column name (case-insensitive) |
+| `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). |
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 `Session`, `On enter`, `Handoff context`, `Agents at once`, and `Plan approval` always print, even at their defaults. `Agents at once` reads `no limit` or the number.

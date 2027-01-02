@@ -15,6 +15,7 @@ pub mod app;
 mod artifacts;
 mod automations;
 mod board;
+mod board_resolver;
 mod columns;
 mod commands;
 mod context;
@@ -33,9 +34,7 @@ mod tests;
 pub use artifacts::local_artifacts_move_refusal;
 pub use board::inventory::ListedTask;
 pub use board::search::{BacklogHit, BoardHit, SearchScope, TaskStatus};
-pub use columns::column_resolver::{
-    ColumnChoice, ColumnResolution, list_active_swimlanes, resolve_column,
-};
+pub use columns::column_resolver::{ColumnChoice, ColumnResolution, resolve_column};
 pub use columns::profiles::{Values, find_profile};
 pub use commands::{COMMANDS, run};
 pub use context::{Caller, CapturedKit, CommandContext};

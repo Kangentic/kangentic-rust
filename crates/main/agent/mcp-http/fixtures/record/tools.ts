@@ -17,6 +17,7 @@ import { registerUsageTools } from '../../../../../../src/main/agent/mcp-http/us
 import { registerWorkflowTools } from '../../../../../../src/main/agent/mcp-http/workflow-tools';
 import { commandHandlers } from '../../../../../../src/main/agent/commands';
 import { callTool, collect, listTools, open, OWN, type Answer, type World } from './world';
+import { isNewer } from './newer-tools';
 
 interface Caller { taskId: string | null; sessionId: string | null }
 type Register = (server: never, resolver: RequestResolver, caller: Caller) => void;
@@ -30,15 +31,15 @@ const SETS: Record<string, Register> = {
   usage: (server, resolver) => registerUsageTools(server, resolver),
   workflow: (server, resolver, caller) => registerWorkflowTools(server, resolver, caller),
 };
-const NOBODY: Caller = { taskId: null, sessionId: null };
+export const NOBODY: Caller = { taskId: null, sessionId: null };
 const TASK: Caller = { taskId: 'task-1', sessionId: 'session-1' };
-const nothing = <Value>(): Value => ({}) as Value;
+export const nothing = <Value>(): Value => ({}) as Value;
 
 /** What these print depends on what the command found. `tasks.ts` records them. */
 const READERS = ['kangentic_list_columns', 'kangentic_list_tasks', 'kangentic_search_tasks', 'kangentic_move_task_to_project'];
 
 /** The sets whose calls are recorded elsewhere. */
-const LISTED: Record<string, Register> = {
+export const LISTED: Record<string, Register> = {
   ...SETS,
   background: (server) => registerBackgroundShellTools(server, nothing()),
   diagnostics: (server, resolver) => registerDiagnosticsTools(server, resolver),
@@ -90,7 +91,7 @@ function argumentsOf(set: string, name: string, want: Want): Record<string, unkn
   return sample(z.toJSONSchema(schema as unknown as z.ZodType, { io: 'input', target: 'draft-7' }) as Shape, want) as Record<string, unknown>;
 }
 
-async function called(set: string, name: string, args: Record<string, unknown>, world: World, caller: Caller): Promise<unknown> {
+export async function called(set: string, name: string, args: Record<string, unknown>, world: World, caller: Caller): Promise<unknown> {
   const { resolver, log } = open(world);
   const result = await callTool(collect((server) => SETS[set](server, resolver, caller)), name, args);
   return { result, log };
@@ -146,8 +147,8 @@ export async function marked(sessionId: string | undefined, outcomes: Marks, she
 
 const ESC = '\u001b';
 export default {
-  // Without the one that changed since 0.74.0. `newer/record.ts` has it.
-  'tool-lists': { call: async (set: string) => (await listTools((server) => LISTED[set](server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => name !== 'kangentic_move_task_to_project'), inputs: Object.keys(LISTED).map((set) => [set]) },
+  // Without the ones that changed since 0.74.0. `newer/record.ts` has them.
+  'tool-lists': { call: async (set: string) => (await listTools((server) => LISTED[set](server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => !isNewer(name)), inputs: Object.keys(LISTED).map((set) => [set]) },
   'tool-calls': { call: called, inputs: [...CALLS, ...MORE] },
   'shell-owners': {
     call: (caller: McpCaller) => shellOwnerOfCaller(caller),

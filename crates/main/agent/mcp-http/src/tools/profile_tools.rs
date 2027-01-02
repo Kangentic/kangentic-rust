@@ -5,10 +5,10 @@ use std::sync::Arc;
 use kangentic_mcp_server::schema::{Schema, SchemaExt, boolean, object, one_of, record, string};
 use kangentic_mcp_server::{Access, Definition, ToolResult};
 use kangentic_shared_domain::js::stringify_pretty;
-use serde_json::{Map, json};
+use serde_json::json;
 
 use crate::request::context::CallFacts;
-use crate::request::forward::{Forward, project_selector};
+use crate::request::forward::{Forward, board_selector, project_selector};
 use crate::request::handler_helpers::Annotate;
 use crate::request::project_resolver::RequestResolver;
 use crate::request::toolbox::Toolbox;
@@ -114,12 +114,18 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
                 has no profile. Pass `project` to read another project's profiles - call twice to compare \
                 two boards.",
             )
-            .arguments(object().field("project", project_selector()))
+            .arguments(
+                object()
+                    .field("board", board_selector())
+                    .field("project", project_selector()),
+            )
             .access(Access::ReadOnly),
         Annotate::OtherProjects,
-        |_, project| async move {
+        |mut call, project| async move {
+            let board = call.arguments.shift_remove_entry("board");
+            let params = board.into_iter().collect();
             let response = project
-                .run("list_board_profiles", Map::new(), CallFacts::default())
+                .run("list_board_profiles", params, CallFacts::default())
                 .await;
             if !response.success {
                 return Ok(ToolResult::error(format!(

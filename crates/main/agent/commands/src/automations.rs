@@ -32,9 +32,10 @@ use kangentic_shared_types::{
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
+use crate::board_resolver::boards_to_read;
 use crate::columns::board_file_note;
 use crate::columns::column_resolver::{
-    ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of,
+    ANY_COLUMN, columns_named, has_role, list_active_swimlanes, resolve_column, role_of,
 };
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
@@ -68,25 +69,29 @@ pub(crate) fn list_automations(
     params: Params<'_>,
     context: &CommandContext,
 ) -> Result<CommandResponse> {
+    let read = boards_to_read(params, context)?;
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
     let automations = context.automations(&database);
     let columns = match params.value("column") {
-        None => list_active_swimlanes(&swimlanes)?,
-        Some(name) => {
-            vec![resolve_column(&swimlanes, Some(&to_text(Some(name))), ANY_COLUMN)?.swimlane]
+        None => {
+            let mut columns = list_active_swimlanes(&swimlanes)?;
+            columns.retain(|column| read.covers(&column.id));
+            columns
         }
+        Some(name) => columns_named(&swimlanes, &read, &to_text(Some(name)))?,
     };
     let levels = context.app.settings.priority_levels();
     let mut lines = Vec::new();
     let mut data = Vec::new();
     for column in &columns {
         let rows = automations.list_for_column(&column.id)?;
+        let label = read.column_label(&column.id, &column.name);
         if rows.is_empty() {
-            lines.push(format!("{}: no automations.", column.name));
+            lines.push(format!("{label}: no automations."));
             continue;
         }
-        lines.push(format!("{}:", column.name));
+        lines.push(format!("{label}:"));
         for trigger in AUTOMATION_TRIGGERS.iter().copied() {
             let mut group: Vec<&ColumnAutomation> =
                 rows.iter().filter(|row| row.trigger == trigger).collect();
@@ -102,10 +107,7 @@ pub(crate) fn list_automations(
                 lines.push(described(row, trigger, column, &levels)?);
             }
         }
-        data.extend(
-            rows.iter()
-                .map(|row| serialize_row(row, &column.name, &levels)),
-        );
+        data.extend(rows.iter().map(|row| serialize_row(row, &label, &levels)));
     }
     let message = if lines.is_empty() {
         "This board has no automations.".to_owned()
@@ -675,10 +677,10 @@ pub(crate) fn get_automation_runs(
     params: Params<'_>,
     context: &CommandContext,
 ) -> Result<CommandResponse> {
-    let database = context.database()?;
-    let run_log = AutomationRunRepository::new(&database, &*context.app.stamps);
     let limit = clamp_limit(params.given("limit"));
     if let Some(selector) = params.value("task") {
+        let database = context.database()?;
+        let run_log = AutomationRunRepository::new(&database, &*context.app.stamps);
         let task = named_task(selector, context, &database)?;
         let runs = run_log.list_for_task(&task.id, limit)?;
         return Ok(render_runs(
@@ -692,21 +694,33 @@ pub(crate) fn get_automation_runs(
             "Pass task (a task id or #number) or column (a column name) to say whose runs to read.",
         );
     };
+    let read = boards_to_read(params, context)?;
+    let database = context.database()?;
+    let run_log = AutomationRunRepository::new(&database, &*context.app.stamps);
     let swimlanes = context.swimlanes(&database);
-    let column = resolve_column(&swimlanes, Some(&to_text(Some(name))), ANY_COLUMN)?.swimlane;
+    let columns = columns_named(&swimlanes, &read, &to_text(Some(name)))?;
+    let automations = context.automations(&database);
     let mut runs = Vec::new();
-    for row in context.automations(&database).list_for_column(&column.id)? {
-        runs.extend(run_log.list_for_automation(&row.id, limit)?);
+    for column in &columns {
+        for row in automations.list_for_column(&column.id)? {
+            runs.extend(run_log.list_for_automation(&row.id, limit)?);
+        }
     }
     // The original's order puts the later one of two runs of one moment first.
     runs.reverse();
     runs.sort_by(|left, right| right.started_at.cmp(&left.started_at));
     runs.truncate(limit as usize);
-    Ok(render_runs(
-        &runs,
-        &format!("column \"{}\"", column.name),
-        context,
-    ))
+    let labels: Vec<String> = columns
+        .iter()
+        .map(|column| format!("\"{}\"", read.column_label(&column.id, &column.name)))
+        .collect();
+    let word = if labels.len() == 1 {
+        "column"
+    } else {
+        "columns"
+    };
+    let subject = format!("{word} {}", labels.join(" and "));
+    Ok(render_runs(&runs, &subject, context))
 }
 
 /// `renderRuns`

@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use crate::js::Arguments;
 use crate::request::context::CallFacts;
 use crate::request::handler_helpers::{
-    Annotate, PROJECT_SELECTOR_DESCRIPTION, with_annotated_project,
+    Annotate, BOARD_SELECTOR_DESCRIPTION, PROJECT_SELECTOR_DESCRIPTION, with_annotated_project,
 };
 use crate::request::project_resolver::{RequestResolver, ResolvedProject};
 use crate::request::toolbox::{Answer, Toolbox};
@@ -18,6 +18,11 @@ use crate::request::toolbox::{Answer, Toolbox};
 /// The argument `project`, which names the project a call works on.
 pub(crate) fn project_selector() -> Schema {
     string().optional().describe(PROJECT_SELECTOR_DESCRIPTION)
+}
+
+/// The argument `board`, which names one board of that project.
+pub(crate) fn board_selector() -> Schema {
+    string().optional().describe(BOARD_SELECTOR_DESCRIPTION)
 }
 
 /// The answer when a command failed. An error it does not give is JavaScript's `undefined` in the text.

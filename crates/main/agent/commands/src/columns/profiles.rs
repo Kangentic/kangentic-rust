@@ -8,8 +8,9 @@ use kangentic_shared_domain::js::{in_property_order, trim};
 use kangentic_shared_types::BoardProfile;
 use serde_json::{Map, Value, json};
 
+use crate::board_resolver::boards_to_read;
 use crate::columns::column_enums::{enum_words, parse_enum_param};
-use crate::columns::column_resolver::list_active_swimlanes;
+use crate::columns::column_resolver::{list_active_swimlanes, resolvable};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{entries, is_truthy, rewritten, to_text};
@@ -106,24 +107,20 @@ pub(crate) fn resolve_profile_selector(context: &CommandContext, selector: &str)
     }
 }
 
-/// The columns by name and by id.
+/// The columns of the home board, which is the one an agent changes, by name.
 struct ColumnMaps {
     id_by_name: IndexMap<String, String>,
-    name_by_id: IndexMap<String, String>,
     names: Vec<String>,
 }
 
 fn column_maps(context: &CommandContext) -> Result<ColumnMaps> {
-    let columns = list_active_swimlanes(&context.swimlanes(&*context.database()?))?;
+    let columns = context.swimlanes(&*context.database()?).list_home()?;
+    let columns = resolvable(columns, false);
     let normalized = |name: &str| trim(name).to_lowercase();
     Ok(ColumnMaps {
         id_by_name: columns
             .iter()
             .map(|column| (normalized(&column.name), column.id.clone()))
-            .collect(),
-        name_by_id: columns
-            .iter()
-            .map(|column| (column.id.clone(), column.name.clone()))
             .collect(),
         names: columns.into_iter().map(|column| column.name).collect(),
     })
@@ -202,12 +199,27 @@ fn render_profile(profile: &Values, name_by_id: &IndexMap<String, String>) -> Va
 }
 
 /// `list_board_profiles`
-pub(crate) fn list_board_profiles(context: &CommandContext) -> Result<CommandResponse> {
-    let maps = column_maps(context)?;
+pub(crate) fn list_board_profiles(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
+    let read = boards_to_read(params, context)?;
+    let columns = list_active_swimlanes(&context.swimlanes(&*context.database()?))?;
+    // A profile covers every board of the project.
+    let name_by_id = columns
+        .iter()
+        .filter(|column| read.covers(&column.id))
+        .map(|column| {
+            (
+                column.id.clone(),
+                read.column_label(&column.id, &column.name),
+            )
+        })
+        .collect();
     let profiles = context.app.settings.board_profiles();
     let rendered = profiles
         .iter()
-        .map(|profile| render_profile(profile, &maps.name_by_id));
+        .map(|profile| render_profile(profile, &name_by_id));
     Ok(CommandResponse::data(rendered.collect()))
 }
 

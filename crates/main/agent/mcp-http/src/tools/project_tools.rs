@@ -6,7 +6,7 @@ use kangentic_mcp_server::schema::{SchemaExt, object, string};
 use kangentic_mcp_server::{Access, Definition, ToolResult};
 use serde_json::{Map, Value, json};
 
-use crate::request::project_resolver::{ProjectSummary, RequestResolver};
+use crate::request::project_resolver::{PlacedProject, RequestResolver};
 use crate::request::register_project::{
     BoardSource, RegisterProjectInput, RegisterProjectOutcome, Registrations,
 };
@@ -22,23 +22,35 @@ pub fn register(
         Definition::new("kangentic_list_projects")
             .description(
                 "List every Kangentic project registered on this machine. Returns name, id, path, and \
-                last-opened timestamp for each project, plus an isActive flag marking the project the MCP \
-                client is bound to. A project on a remote host shows its path on that host. Use the \
-                returned name or id as the `project` argument on any other kangentic_* tool to route that \
-                call to a different project.",
+                last-opened timestamp for each project, its group, its boards when it has several, plus an \
+                isActive flag marking the project the MCP client is bound to. A project on a remote host \
+                shows its path on that host. Use the returned name or id as the `project` argument on any \
+                other kangentic_* tool to route that call to a different project.",
             )
             .arguments(object())
             .access(Access::ReadOnly),
         move |_| {
-            let projects = projects.list_projects();
+            let places = projects.list_places();
             async move {
-                let projects = projects?;
+                let (groups, projects) = places?;
                 if projects.is_empty() {
                     return Ok(ToolResult::text("No projects registered."));
                 }
-                let lines: Vec<_> = projects.iter().map(line_of).collect();
+                let mut lines: Vec<_> = projects.iter().map(line_of).collect();
+                let mut structured = items(json!(projects));
+                if !groups.is_empty() {
+                    let names: Vec<_> = groups
+                        .iter()
+                        .map(|group| format!("\"{}\" (id: {})", group.name, group.id))
+                        .collect();
+                    lines.push(format!(
+                        "Groups, in order: {}. A group is not a `project` argument.",
+                        names.join(", ")
+                    ));
+                    structured.insert("groups".to_owned(), json!(groups));
+                }
                 Ok(ToolResult {
-                    structured: Some(items(json!(projects))),
+                    structured: Some(structured),
                     ..ToolResult::text(lines.join("\n"))
                 })
             }
@@ -114,14 +126,21 @@ pub(crate) fn items(items: Value) -> Map<String, Value> {
     Map::from_iter([("items".to_owned(), items)])
 }
 
-fn line_of(project: &ProjectSummary) -> String {
+fn line_of(placed: &PlacedProject) -> String {
+    let project = &placed.project;
     let active = if project.is_active { " [active]" } else { "" };
     let host = project
         .host_id
         .as_ref()
         .map_or_else(String::new, |host_id| format!(" on host {host_id}"));
+    let group = placed.group.as_ref();
+    let group = group.map_or_else(String::new, |group| format!(", group: \"{group}\""));
+    let boards = placed.boards.as_ref().map_or_else(String::new, |boards| {
+        let names: Vec<_> = boards.iter().map(|board| format!("\"{board}\"")).collect();
+        format!(", boards: {}", names.join(", "))
+    });
     format!(
-        "- {}{active} (id: {}, path: {}{host}, lastOpened: {})",
+        "- {}{active} (id: {}, path: {}{host}, lastOpened: {}{group}{boards})",
         project.name, project.id, project.path, project.last_opened
     )
 }

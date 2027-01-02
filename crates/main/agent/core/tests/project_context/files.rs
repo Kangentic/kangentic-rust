@@ -24,10 +24,12 @@ use kangentic_config::outside::{
     ErrorReports, HandledReport, Later, OpenReads, ReportLevel, ReportTags, SafeWrite,
 };
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
+use kangentic_db_repositories::{FailureLog, ProjectGroupRepository, ProjectRoots, SoftAccess};
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::board::profile_references::DeletedColumn;
-use kangentic_shared_types::{BoardPromptChange, BoardPromptInput, BoardPromptScope};
+use kangentic_shared_types::{
+    BoardPromptChange, BoardPromptInput, BoardPromptScope, ProjectGroupCreateInput,
+};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -344,4 +346,47 @@ async fn a_tool_reads_the_settings_and_the_search_model_as_they_are_at_the_time(
     changed.expect("the saved colors");
     assert!(tools.embedder().is_none() && tools.embedder().is_none());
     assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+/// An agent asks about every project there is, and most of them are closed.
+#[tokio::test]
+async fn a_tool_reads_the_groups_and_the_boards_of_a_closed_project() {
+    let Setup { files, .. } = setup();
+    let projects = World::new(&json!({}), Log::default());
+    let (contexts, _work, _root) = contexts_of(Arc::new(projects));
+    let databases = Arc::clone(&contexts.databases);
+    let tools = AppTools {
+        contexts,
+        settings: files.settings.clone(),
+        boards: files.boards.clone(),
+        roots: Arc::new(Plain),
+        failure_log: Arc::new(Plain),
+        embedder: Arc::new(|| None),
+    };
+    let names = |project: &str| {
+        let boards = tools.named_boards(project).expect("the boards");
+        boards
+            .into_iter()
+            .map(|board| board.name)
+            .collect::<Vec<_>>()
+    };
+    let second = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('b', 'Bugfix', 1, 0, 't')";
+    let database = databases.project("p1").expect("a database");
+    database.execute_batch(second).expect("a second board");
+    drop(database);
+    assert_eq!(names("p1"), ["Default", "Bugfix"]);
+    databases.close_project("p1");
+    assert_eq!(names("p1"), ["Default", "Bugfix"]);
+    assert!(databases.open_project("p1").is_none());
+    assert!(names("without-a-file").is_empty());
+
+    assert!(tools.groups().expect("no group").is_empty());
+    let global = databases.global_when_needed();
+    let group = ProjectGroupCreateInput {
+        name: "Client work".to_owned(),
+    };
+    let groups = ProjectGroupRepository::new(&global, &SystemStamps);
+    groups.create(&group).expect("a group");
+    let groups = tools.groups().expect("the group");
+    assert_eq!(groups[0].name, "Client work");
 }

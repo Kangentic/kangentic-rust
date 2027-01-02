@@ -16,6 +16,10 @@ use crate::request::toolbox::Answer;
 /// What the argument `project` of a tool is for.
 pub const PROJECT_SELECTOR_DESCRIPTION: &str = "Project name (case-insensitive) or id. Set it whenever the request names another registered project; omit for the active one. Phrasings: PROJECT ROUTING RULE in the server instructions. Names: kangentic_list_projects.";
 
+/// What the argument `board` of a tool is for.
+pub const BOARD_SELECTOR_DESCRIPTION: &str =
+    "Board name or id, in a project with several boards. Names: kangentic_list_projects.";
+
 const MAX_TASK_CREATE_PER_LAUNCH: u32 = 500;
 
 /// Counts the tasks agents create, so one that loops cannot fill the board. The app has one of these.

@@ -67,6 +67,7 @@ stay visibly distinct from an absent key.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| `board` | string | No | Name or id of a board to narrow to. Omit to read every board of the project ([which board a read covers](project-tools.md#which-board-a-read-covers)). |
 | `project` | string | No | Read another project's profiles. Call twice to compare two boards. |
 
 Entries for columns that no longer exist are omitted, so the listing reflects what will actually

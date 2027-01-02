@@ -1,5 +1,7 @@
 //! What the tasks of a board cost, and the board at a glance: the first half of `analytics-commands.ts`.
 
+use std::collections::HashSet;
+
 use indexmap::IndexMap;
 use kangentic_shared_content::board::label_palette::describe_label_palette;
 use kangentic_shared_content::board::label_usage::{LabelCounts, tally_label_usage};
@@ -13,6 +15,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::app::{AgentSlotsReading, TaskReportOptions};
+use crate::board_resolver::boards_to_read;
 use crate::columns::column_resolver::{is_done, list_active_swimlanes, list_board_columns};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -428,13 +431,19 @@ fn describe_agent_slots(slots: AgentSlotsReading) -> String {
 }
 
 /// `board_summary`
-pub(crate) async fn board_summary(context: &CommandContext) -> Result<CommandResponse> {
-    let (columns, archived) = {
+pub(crate) async fn board_summary(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
+    let read = boards_to_read(params, context)?;
+    let (boards, archived) = {
         let database = context.database()?;
         let columns = list_board_columns(&context.swimlanes(&database))?;
-        (columns, context.tasks(&database).list_archived()?)
+        let mut archived = context.tasks(&database).list_archived()?;
+        archived.retain(|task| read.covers(&task.swimlane_id));
+        (read.by_board(columns), archived)
     };
-    let summaries = session_summaries(context).await?;
+    let mut summaries = session_summaries(context).await?;
     let database = context.database()?;
     let backlog = context.backlog(&database).list()?;
     let on_board = context.tasks(&database);
@@ -444,7 +453,17 @@ pub(crate) async fn board_summary(context: &CommandContext) -> Result<CommandRes
     let (mut active_tasks, mut active_sessions) = (0, 0);
     let mut column_lines = Vec::new();
     let mut column_data = Vec::new();
-    for column in &columns {
+    let mut covered_tasks: HashSet<String> = archived.iter().map(|task| task.id.clone()).collect();
+    let columns = boards
+        .iter()
+        .flat_map(|of_board| of_board.iter().enumerate());
+    for (index, column) in columns {
+        // Several boards can each have a Review, so the columns of each are under its name.
+        let board = read.board_name(&column.id);
+        if let Some(board) = board.filter(|_| index == 0) {
+            column_lines.push(format!("  {board}:"));
+        }
+        let indent = if board.is_some() { "    " } else { "  " };
         let tasks = on_board.list(Some(&column.id))?;
         let sessions = tasks
             .iter()
@@ -452,21 +471,33 @@ pub(crate) async fn board_summary(context: &CommandContext) -> Result<CommandRes
             .count();
         active_tasks += tasks.len();
         active_sessions += sessions;
-        let mut data =
-            json!({ "name": column.name, "role": column.role, "taskCount": tasks.len() });
+        let mut data = Map::new();
+        data.insert("name".to_owned(), json!(column.name));
+        if let Some(board) = board {
+            data.insert("board".to_owned(), json!(board));
+        }
+        data.insert("role".to_owned(), json!(column.role));
+        data.insert("taskCount".to_owned(), json!(tasks.len()));
         column_lines.push(if is_done(column) {
-            data["completedCount"] = json!(archived.len());
-            format!("  {}: {} completed", column.name, archived.len())
+            let completed = on_board.count_archived(read.board_of_done(column))?;
+            data.insert("completedCount".to_owned(), json!(completed));
+            format!("{indent}{}: {completed} completed", column.name)
         } else {
             let note = match sessions {
                 0 => String::new(),
                 1 => " (1 active session)".to_owned(),
                 more => format!(" ({more} active sessions)"),
             };
-            format!("  {}: {} task(s){note}", column.name, tasks.len())
+            format!("{indent}{}: {} task(s){note}", column.name, tasks.len())
         });
-        column_data.push(data);
-        label_lists.extend(tasks.into_iter().map(|task| task.labels));
+        column_data.push(Value::Object(data));
+        for task in tasks {
+            label_lists.push(task.labels);
+            covered_tasks.insert(task.id);
+        }
+    }
+    if read.is_one_of_several() {
+        summaries.retain(|task_id, _| covered_tasks.contains(task_id));
     }
     let total_cost = sum(summaries.values().map(|summary| summary.total_cost_usd));
     let total_tokens = summaries.values().fold(0.0, |total, summary| {

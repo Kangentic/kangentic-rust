@@ -1281,10 +1281,17 @@ impl<'a> TaskRepository<'a> {
         self.count("SELECT COUNT(*) FROM tasks")
     }
 
+    /// How many tasks are archived, of one board or of all.
+    ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn count_archived(&self) -> Result<Number> {
-        self.count("SELECT COUNT(*) FROM tasks WHERE archived_at IS NOT NULL")
+    pub fn count_archived(&self, board_id: Option<&str>) -> Result<Number> {
+        let Some(board_id) = board_id else {
+            return self.count("SELECT COUNT(*) FROM tasks WHERE archived_at IS NOT NULL");
+        };
+        let sql = "SELECT COUNT(*) FROM tasks WHERE archived_at IS NOT NULL AND swimlane_id IN (SELECT id FROM swimlanes WHERE board_id = ?)";
+        let count = first(self.connection, sql, [board_id], |row| at(row, 0))?;
+        Ok(count.unwrap_or(Number::ZERO))
     }
 
     /// The last archived tasks, up to 100, with how many there are and the labels of the rest.
@@ -1329,7 +1336,7 @@ impl<'a> TaskRepository<'a> {
         offset: Number,
     ) -> Result<ArchivedTasksPreview> {
         Ok(ArchivedTasksPreview {
-            total_count: self.count_archived()?,
+            total_count: self.count_archived(None)?,
             tasks: self.many(
                 "WHERE t.archived_at IS NOT NULL ORDER BY t.archived_at DESC LIMIT ? OFFSET ?",
                 [page_size(limit), offset.get().floor().max(0.0)],
