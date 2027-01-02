@@ -214,7 +214,7 @@ async function retryRemovals({ sql, leftRunning = [], answers }: RetryScenario) 
   return { cleaned, log, tasks: tasksLeft(db) };
 }
 
-const done = (id: string, values: object = {}) =>
+export const done = (id: string, values: object = {}) =>
   taskRow(id, { swimlane_id: DONE, archived_at: 't', worktree_path: `${WORKTREES}/${id}`, branch_name: `b-${id}`, ...values });
 
 const RETRIES: RetryScenario[] = [

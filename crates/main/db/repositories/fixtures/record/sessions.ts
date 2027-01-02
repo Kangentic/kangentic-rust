@@ -146,6 +146,11 @@ export default {
     ],
     // Two moves at one moment: the later row counts.
     [['sql', task('a'), move('m-1', 'a', EXECUTING, '1'), move('m-2', 'a', PLANNING, '1')], ['columnAt', 'a', '1']],
+    // Ids, rows and times that each have an order of their own. By time, and two at one moment as they were written.
+    [
+      ['sql', task('a'), task('b'), move('m-z', 'a', DONE, '3'), move('m-b', 'a', EXECUTING, '1', { origin: 'unarchive' }), move('m-a', 'a', PLANNING, '1'), move('m-other', 'b', EXECUTING, '2')],
+      ['listForTask', 'a'], ['currentVisit', 'a', PLANNING],
+    ],
   ]),
 
   'usage-history': { files: {}, ...projectCalls(ledger, [
