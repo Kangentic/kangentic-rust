@@ -725,7 +725,7 @@ Task #1549, 2026-12-29. The driver stayed on a page for the rest of its life onc
 
 *Accepted.* Once the person has taken a page back, closing its pane ends it, and the agent opens it again when it needs it.
 
-*Known limits.* A pane under an agent's size keeps the driver until Reset. The size would go with the driver, between the person's press and their release, and the page would move under the click. Only the authenticator goes at the press. A window of its own is sized for real and does not wait. A press during a running call waits for that call's end, and `kangentic_browser_wait` runs up to 45 s. A press inside a frame of another site is not heard in the app, so it gives nothing back. The desktop app hears it.
+*Known limits.* A pane under an agent's size keeps the driver until Reset. The size would go with the driver, between the person's press and their release, and the page would move under the click. Only the authenticator goes at the press. A window of its own is sized for real and does not wait. A press during a running call waits for that call's end, and `kangentic_browser_wait` runs up to 45 s. A press inside a frame of another site is not heard in the app. The page still goes back to its person when the pane gets the keyboard, so such a press gives nothing back only in a pane that had it already. The desktop app hears the press.
 
 *Measured with a real page* (`session_check`): a page with a size, a slow processor, 2 s of latency, an authenticator and two requests held for 30 s, one of them a frame of another site, had its own size and focus back at once. Both requests were answered within 31 ms. No message of `Runtime`, `Network`, `DOM`, `Fetch` or `Target` came after that, and the next press was heard.
 
