@@ -298,7 +298,7 @@ impl View {
     }
 
     /// The selection to draw, with its rows counted from the top of the view. As in xterm it stays as it
-    /// was when the selection last changed or moved, so a resize can leave it on other cells for a while.
+    /// was when the selection last changed or moved.
     #[must_use]
     pub const fn shown_selection(&self) -> Option<&Range> {
         self.shown_selection.as_ref()
@@ -426,7 +426,9 @@ impl View {
         self.leave_link(None);
         self.hover.was_resized = true;
         self.queue_sync();
-        if now.1 != before.1 {
+        // Another width moves the text to other cells. A search goes on from its match, and finds that again.
+        let loses_text = self.selection().is_some() && !self.finder.searches_again();
+        if now.1 != before.1 || loses_text {
             self.clear_selection();
         }
         self.finder.lines.forget();
@@ -457,7 +459,7 @@ impl View {
                     self.latest = None;
                     self.queue_sync();
                     if !self.content().is_alternate() {
-                        self.finder.drop_alternate_marks(self.terminal.content());
+                        self.finder.drop_alternate_marks();
                     }
                     self.refresh_all();
                     self.effects

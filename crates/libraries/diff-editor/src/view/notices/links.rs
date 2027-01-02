@@ -310,8 +310,7 @@ fn in_line(line: &[u16], number: usize) -> Vec<Link> {
         };
         if !goes_on {
             read = Read::NONE;
-            // The original does not forget that it was in square brackets.
-            (round, square, curly) = (false, false, false);
+            (round, square, curly, in_square) = (false, false, false, false);
             (start, before) = (at + 1, unit);
         }
     }

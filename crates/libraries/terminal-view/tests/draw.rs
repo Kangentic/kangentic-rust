@@ -25,6 +25,8 @@ use kangentic_terminal_view::view::{Effect, MouseEvent, Timer, View};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::view;
+
 /// As `Look` in `fixtures/draw.ts`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,14 +75,8 @@ pub(super) fn theme() -> Theme {
     }
 }
 
-/// Runs every case before it fails, so one look shows how many differ.
 fn compare(fixture: &str, act: impl Fn(&Case) -> Value + std::panic::RefUnwindSafe) {
-    let cases = load(env!("CARGO_MANIFEST_DIR"), fixture);
-    let failed = cases
-        .iter()
-        .filter(|case| std::panic::catch_unwind(|| case.assert_returns(&act(case))).is_err())
-        .count();
-    assert_eq!(failed, 0, "of {} cases", cases.len());
+    view::compare(&load(env!("CARGO_MANIFEST_DIR"), fixture), &[], act);
 }
 
 #[test]
@@ -766,7 +762,12 @@ fn draw_screens(case: &Case) -> Value {
 
 #[test]
 fn draws_the_same_screens_as_the_original() {
-    compare("screens", draw_screens);
+    let better: [view::Better; 2] = [
+        (60, 3, "a new search leaves no mark of the one before"),
+        (65, 5, "another width drops the selection"),
+    ];
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "screens");
+    view::compare(&cases, &better, draw_screens);
 }
 
 /// Runs of ten and more as `fixtures/draw.ts` writes them.

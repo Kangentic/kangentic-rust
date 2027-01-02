@@ -5,6 +5,7 @@
     reason = "a test fails by panicking"
 )]
 
+mod better;
 mod color_code;
 mod colors;
 mod draw;

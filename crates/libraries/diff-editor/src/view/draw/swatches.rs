@@ -90,8 +90,7 @@ struct Forms {
 static FORMS: LazyLock<Option<Forms>> = LazyLock::new(|| {
     let bytes = format!(r"^\(\s*{BYTE}{NEXT}{BYTE}{NEXT}{BYTE}");
     let angles = format!(r"^\(\s*{HUE}{NEXT}{PERCENT}{NEXT}{PERCENT}");
-    let alpha = format!(r"{LAST}(0[.][0-9]+|[.][0-9]+|[01][.]|[01])");
-    let long_alpha = format!(r"{LAST}(0[.][0-9]+|[.][0-9]+|[01][.]0*|[01])");
+    let alpha = format!(r"{LAST}(0[.][0-9]+|[.][0-9]+|[01][.]0*|[01])");
     let end = r"\s*\)$";
     Some(Forms {
         // A letter that is not ASCII ends no word in the original.
@@ -99,7 +98,7 @@ static FORMS: LazyLock<Option<Forms>> = LazyLock::new(|| {
         rgb: Regex::new(&format!("{bytes}{end}")).ok()?,
         rgba: Regex::new(&format!("{bytes}{alpha}{end}")).ok()?,
         hsl: Regex::new(&format!("{angles}{end}")).ok()?,
-        hsla: Regex::new(&format!("{angles}{long_alpha}{end}")).ok()?,
+        hsla: Regex::new(&format!("{angles}{alpha}{end}")).ok()?,
     })
 });
 

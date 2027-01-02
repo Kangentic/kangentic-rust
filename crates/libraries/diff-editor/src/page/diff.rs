@@ -209,9 +209,7 @@ pub(super) struct State {
     pub cursors: [Cursors; 2],
     /// The zones that align the texts, as they were last made.
     aligned: Option<LineZones>,
-    /// The deleted lines stay as they are drawn once the original text has its colors.
-    keeps_deleted: bool,
-    /// The colors the deleted lines are drawn in, when those are not the ones the original text has now.
+    /// The colors the deleted lines are drawn in while the original text gets those of another theme.
     deleted_coloring: Option<Coloring>,
     /// Counts the comparisons and the colorings. One that was overtaken is dropped.
     comparison: Rc<Cell<u64>>,
@@ -406,7 +404,6 @@ impl DiffEditor {
                 marked_word: None,
                 cursors: Default::default(),
                 aligned: None,
-                keeps_deleted: false,
                 deleted_coloring: None,
                 comparison: Rc::default(),
                 is_comparing: false,
@@ -803,10 +800,6 @@ impl State {
         self.guesses_tabs |= changed.others && !changed.texts;
         let has_only_new_look = changed.look && !changed.others;
         if changed.look {
-            // Monaco draws the deleted lines again when it hears that the original text is no longer colored, or is
-            // again. It is told only after a piece, so of a text that takes one piece it hears nothing. Then they keep
-            // the classes of the theme before, in the colors of the new one. Kept.
-            self.keeps_deleted = has_only_new_look && self.is_colored[at(Side::Original)];
             styles::install(&document()?, self.options.theme)?;
             self.colors = styles::colors(self.options.theme);
             self.is_colored = [false; 2];
@@ -872,13 +865,7 @@ impl State {
         self.deleted_coloring = None;
         self.folds = Folds::default();
         self.forget_fold_bars();
-        // The word that was marked last is marked in the new text too, wherever the cursor was in the old one.
-        let marked_word = self.marked_word;
         self.forget_marking();
-        self.marked_word = marked_word;
-        if let Some((side, _)) = marked_word {
-            self.mark_for_cursor(side)?;
-        }
         self.cursors = self.cursors_now();
         self.find_in_new_texts()?;
         self.is_colored = [false; 2];
@@ -983,10 +970,8 @@ impl State {
         if self.is_side_by_side && self.aligned.as_ref() == Some(&zones) {
             return Ok(());
         }
-        // Those that are drawn from now on have the colors of now. When nothing draws them again after the coloring,
-        // the ones that come into view later have them too.
-        let keeps_colors = self.keeps_deleted && !self.is_side_by_side;
-        self.deleted_coloring = keeps_colors.then(|| self.pane(Side::Original).coloring().clone());
+        // Those that are drawn from now on have the colors of now.
+        self.deleted_coloring = None;
         let half = self.pane(Side::Modified).font().half;
         let made = |zones: &[LineZone]| {
             let made = zones.iter().map(|zone| view_zone(zone, &columns, half));
@@ -1209,7 +1194,6 @@ impl State {
                 self.mark_unusual(side);
             }
             if is_more {
-                self.keeps_deleted &= side == Side::Modified;
                 // While it is scrolled the frames have the time first.
                 let is_moving = self.frame.is_some() || start - self.drawn_at < MOVING;
                 return Ok(Some(if is_moving { Rest::Frame } else { Rest::Turn }));
@@ -1224,10 +1208,7 @@ impl State {
         // They are known from now on.
         self.mark_brackets(side);
         self.events.push(Event::Colored(side));
-        if side == Side::Original
-            && !std::mem::take(&mut self.keeps_deleted)
-            && !self.is_side_by_side
-        {
+        if side == Side::Original && !self.is_side_by_side {
             // The deleted lines are drawn from it.
             self.align()?;
         }

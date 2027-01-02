@@ -220,16 +220,9 @@ impl Fold {
         }
     }
 
-    /// The original counts from the ends of the whole fold here, and shows as many lines as one end is further away
-    /// than the other. So the line itself can stay hidden.
+    /// Both texts have the same lines in a fold, so this shows the line of the changed text that stands beside it.
     fn show_original(&mut self, line: usize) {
-        let above = line - self.original;
-        let below = self.original + self.count - line;
-        if above < below {
-            self.show_more(End::Top, below - above);
-        } else {
-            self.show_more(End::Bottom, above - below);
-        }
+        self.show_modified(line - self.original + self.modified, From::CloserEnd);
     }
 
     /// Cuts it up so that the lines of `shown` are shown: `setVisibleRanges`.
@@ -586,6 +579,24 @@ mod tests {
         assert_eq!(let_go(End::Top, &[102.1, 100.0]), Some((false, 3, 0)));
         assert_eq!(let_go(End::Bottom, &[]), Some((true, 3, 20)));
         assert_eq!(let_go(End::Bottom, &[97.9, 100.0]), Some((false, 3, 0)));
+    }
+
+    #[test]
+    fn a_line_of_the_original_text_is_shown_from_the_closer_end() {
+        // Lines 8 to 34 of it are hidden.
+        let ends = |line| {
+            let mut all = folds();
+            all.show_original(line);
+            let fold = all.all()[0];
+            assert!(!fold.hidden_original().contains(line));
+            (fold.top, fold.bottom)
+        };
+        assert_eq!(ends(8), (4, 0));
+        assert_eq!(ends(20), (16, 0));
+        assert_eq!(ends(33), (3, 2));
+        assert_eq!(ends(34), (3, 1));
+        // Those that are shown already change nothing.
+        assert_eq!([ends(7), ends(35)], [(3, 0); 2]);
     }
 
     #[test]

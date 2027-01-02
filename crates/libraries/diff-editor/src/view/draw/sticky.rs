@@ -30,7 +30,7 @@ pub struct Block {
 /// What stays at the top.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StickyLines {
-    /// The first line of each block, and the line after its last.
+    /// The first line of each block, and the line after its last. At the end of the text that is its last line.
     pub blocks: Vec<(usize, usize)>,
     /// How far the last one is pushed out by the end of its block. It is not above 0.
     pub shift: i64,
@@ -183,7 +183,6 @@ fn index_at(blocks: &[Block], line: usize) -> usize {
 struct Finder {
     first: usize,
     last: usize,
-    line_count: usize,
     found: Vec<(usize, usize, usize)>,
 }
 
@@ -195,11 +194,9 @@ impl Finder {
         let mut last_first = around;
         for block in &blocks[index_at(blocks, self.first)..=index_at(blocks, self.last)] {
             let after = block.last + 1;
-            // Monaco knows no line after the last, so a block that goes to the end of the text never stays.
             let can_stay = self.first <= after + 1
                 && block.first <= self.last + 1
-                && block.first != last_first
-                && after <= self.line_count;
+                && block.first != last_first;
             if can_stay {
                 last_first = block.first;
                 self.found.push((block.first, block.last, depth));
@@ -222,7 +219,6 @@ pub fn sticky_lines(pane: &Pane, blocks: &[Block]) -> StickyLines {
     let mut finder = Finder {
         first: line(view.first),
         last: line(view.last),
-        line_count: pane.text().count(),
         found: Vec::new(),
     };
     finder.look_in(blocks, 0, 0);
@@ -235,7 +231,8 @@ pub fn sticky_lines(pane: &Pane, blocks: &[Block]) -> StickyLines {
         let end = Position::new(last, pane.text().last_column(last));
         let own_bottom = whole(pane.layout().bottom(row(end))) - position;
         if own_top < top && top <= own_bottom {
-            sticky.blocks.push((first, last + 1));
+            let after = (last + 1).min(pane.text().count());
+            sticky.blocks.push((first, after));
             if top + row_height > own_bottom {
                 sticky.shift = own_bottom - top - row_height;
             }

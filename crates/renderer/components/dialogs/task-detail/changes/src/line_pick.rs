@@ -81,10 +81,7 @@ pub fn zone_after(change: &PickLineChange) -> usize {
     }
 }
 
-/// The change whose removed lines stand below a line.
-///
-/// The viewer says 1 for what stands above the first line, as monaco does. So lines removed at the very top belong to
-/// no change here, or to the wrong one. The original has the same fault.
+/// The change whose removed lines stand below a line, or above the first one when that is 0.
 #[must_use]
 pub fn change_of_zone(changes: &[PickLineChange], after_line: usize) -> Option<&PickLineChange> {
     changes

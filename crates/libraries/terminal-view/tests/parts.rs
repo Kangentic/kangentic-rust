@@ -14,7 +14,7 @@ fn compare_part(part: &str) {
             .filter(|case| case.argument::<String>(0) == part)
             .collect();
         assert!(!cases.is_empty(), "no case of {part}");
-        compare(&cases, |case| {
+        compare(&cases, &[], |case| {
             let acts: Vec<Value> = case.argument(4);
             run(case.argument(2), case.argument(3), platform, &acts)
         });

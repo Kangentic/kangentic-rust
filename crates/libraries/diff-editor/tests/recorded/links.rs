@@ -25,6 +25,30 @@ fn finds_the_links_of_a_text() {
     }
 }
 
+/// Better than the original: a bracket that a link leaves open counts for that link alone. In monaco the next link of the
+/// line then goes on over each blank to the end of the line. No recording has such a line.
+#[test]
+fn a_link_ends_at_a_blank_when_one_before_it_left_a_bracket_open() {
+    let found = |line: &str| {
+        let found = links(&Text::new(line), "plaintext", ADDRESS).into_iter();
+        let found = found.map(|Link { range, url }| (range.start.column, range.end.column, url));
+        found.collect::<Vec<_>>()
+    };
+    let link = |from: usize, to: usize, url: &str| (from, to, url.to_owned());
+    assert_eq!(
+        found("\"http://a.example/[b\" http://a.example/c and more"),
+        [
+            link(2, 21, "http://a.example/[b"),
+            link(23, 41, "http://a.example/c"),
+        ]
+    );
+    // Within one link a blank in brackets still belongs to it.
+    assert_eq!(
+        found("http://a.example/[b c] and more"),
+        [link(1, 23, "http://a.example/[b c]")]
+    );
+}
+
 /// `_MODEL_SYNC_LIMIT`: 50 MB, and the ends of the lines count too. No recording has a text that long.
 #[test]
 fn looks_for_no_links_in_a_text_past_50_million() {

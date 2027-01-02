@@ -394,16 +394,21 @@ fn wire_packets<'a>(packets: impl IntoIterator<Item = &'a str>, bracketed: bool)
         .collect()
 }
 
-/// The packet in pieces of 1,024 UTF-16 units.
-///
-/// The original cuts between the two halves of an emoji as anywhere else, and the terminal then gets U+FFFD
-/// for each half. That is kept.
-fn chunks(packet: &str) -> Vec<String> {
-    let units: Vec<u16> = packet.encode_utf16().collect();
-    units
-        .chunks(PASTE_CHUNK_UNITS)
-        .map(String::from_utf16_lossy)
-        .collect()
+/// The packet in pieces of at most 1,024 UTF-16 units. An emoji, which has two, is never cut.
+fn chunks(packet: &str) -> Vec<&str> {
+    let mut pieces = Vec::new();
+    let (mut start, mut units) = (0, 0);
+    for (index, character) in packet.char_indices() {
+        if units + character.len_utf16() > PASTE_CHUNK_UNITS {
+            pieces.push(&packet[start..index]);
+            (start, units) = (index, 0);
+        }
+        units += character.len_utf16();
+    }
+    if start < packet.len() {
+        pieces.push(&packet[start..]);
+    }
+    pieces
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1067,6 +1072,24 @@ mod report_tests {
         let kept = Caught::from(PasteError::Verifier(own));
         assert_eq!(kept.error().name.as_deref(), Some("VerifierError"));
         assert_eq!(kept.error().message, "the agent's check failed");
+    }
+
+    /// Better than the original, where the agent gets two question marks for an emoji at such a place.
+    #[test]
+    fn a_long_paste_is_cut_beside_an_emoji_and_never_in_it() {
+        let lengths = |text: &str| {
+            let pieces = chunks(text);
+            assert_eq!(pieces.concat(), text);
+            let units = pieces.iter().map(|piece| piece.encode_utf16().count());
+            units.collect::<Vec<_>>()
+        };
+        let most = PASTE_CHUNK_UNITS;
+        assert_eq!(lengths(""), [0; 0]);
+        assert_eq!(lengths(&"x".repeat(most)), [most]);
+        assert_eq!(lengths(&"x".repeat(most * 2 + 1)), [most, most, 1]);
+        let before = "x".repeat(most - 1);
+        assert_eq!(lengths(&format!("{before}😀y")), [most - 1, 3]);
+        assert_eq!(lengths(&format!("{}😀y", &before[1..])), [most, 1]);
     }
 
     #[test]

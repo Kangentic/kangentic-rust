@@ -101,7 +101,7 @@ impl Buffer {
     /// Whether xterm's ring has a slot for the index. Where it has one and there is no line, xterm still
     /// finds a line it dropped.
     #[must_use]
-    pub const fn has_slot(&self, index: i32) -> bool {
+    const fn has_slot(&self, index: i32) -> bool {
         self.max_len > 0 && signed(self.ring_start % self.max_len) + index >= 0
     }
 

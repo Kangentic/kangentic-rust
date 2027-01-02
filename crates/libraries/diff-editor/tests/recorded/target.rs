@@ -70,6 +70,35 @@ fn finds_the_zone_at_a_height_and_the_rows_around_it() {
     assert_eq!(end_of_row(&pane, 100), Position::new(100, 9));
 }
 
+/// Better than the original: above the first line it is 0. Monaco says 1 there, as it does below the first line, and then
+/// the app cannot tell lines that were removed at the very top from those below line 1.
+#[test]
+fn knows_the_line_above_a_zone() {
+    let mut pane = pane();
+    pane.set_zones(vec![zone(1, 0, 40), zone(2, 1, 50), zone(3, 100, 30)]);
+    let above = |pane: &Pane, height: f64| zone_at(pane, height).map(|zone| zone.line_above(pane));
+    assert_eq!(above(&pane, 10.0), Some(0));
+    // The first row goes from 40 to 58.
+    assert_eq!(above(&pane, 50.0), None);
+    assert_eq!(above(&pane, 60.0), Some(1));
+    assert_eq!(above(&pane, 40.0 + 50.0 + 1800.0), Some(100));
+    // It counts in lines of the text, and not in rows.
+    let words = "word ".repeat(30);
+    pane.replace(
+        &[words.as_str(); 5].join("\n"),
+        colored(&Text::new("a"), "plaintext", Theme::Dark),
+    );
+    pane.set_options(PaneOptions {
+        wraps: true,
+        has_glyphs: false,
+    });
+    let rows = pane.rows().count() / 5;
+    assert!(rows > 1);
+    pane.set_zones(vec![zone(1, 2 * rows, 40)]);
+    let top = i32::try_from(2 * rows * 18).unwrap();
+    assert_eq!(above(&pane, f64::from(top) + 5.0), Some(2));
+}
+
 #[test]
 fn goes_past_a_zone_away_from_where_the_selection_began() {
     let mut pane = pane();

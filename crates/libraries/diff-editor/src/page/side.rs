@@ -198,8 +198,6 @@ pub(super) struct SideView {
     /// The cursors as they were last drawn, and how many of the others were there before that.
     drawn_cursors: Cursors,
     old_others: usize,
-    /// The color the cursors have in the ruler.
-    ruler_cursor: Option<String>,
 }
 
 /// What a drawing leaves to be done.
@@ -428,7 +426,6 @@ impl SideView {
             scrolls: None,
             drawn_cursors: Cursors::default(),
             old_others: 0,
-            ruler_cursor: None,
         };
         view.set_theme(theme);
         Ok(view)
@@ -619,7 +616,6 @@ impl SideView {
     /// Forgets what only the view of a text that is gone knew.
     pub(super) fn forget_text(&mut self) {
         self.forget_reveal();
-        self.ruler_cursor = None;
         self.scrolled.pixels("width", 0);
     }
 
@@ -849,7 +845,6 @@ impl SideView {
         }
         if self.drawn_cursors != *self.pane.cursors() {
             self.drawn_cursors = self.pane.cursors().clone();
-            self.ruler_cursor = None;
             self.old_others = self.others.len();
         }
         while self.others.len() < count {
@@ -974,11 +969,7 @@ impl SideView {
                 .map(|cursor| cursor.selection_in_rows().cursor.line)
                 .collect(),
         );
-        // In another theme they keep their color until one moves. Kept.
-        let color = &*self
-            .ruler_cursor
-            .get_or_insert_with(|| colors.cursor.clone());
-        self.ruler.fill(color, &marks, 1.0, width);
+        self.ruler.fill(&colors.cursor, &marks, 1.0, width);
         self.ruler.draw_border(&colors.ruler_border);
     }
 
