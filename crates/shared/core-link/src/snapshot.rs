@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::message::{Request, TerminalId};
+use crate::message::{Failure, Request, TerminalId};
 
 /// Asks what a session has printed, and where to join its terminal to go on from there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,8 +33,26 @@ pub struct SnapshotAfter {
 
 impl Request for SnapshotAfter {
     const NAME: &'static str = "pty-host:snapshotAfter";
-    /// The answer of the core, and the snapshot. A failure of either is the failure of both.
-    type Answer = (Value, TerminalSnapshot);
+    /// What the core said, and the snapshot. When the core refuses, nobody asks for a snapshot, and that failure is the
+    /// answer.
+    type Answer = (Value, SnapshotOrFailure);
+}
+
+/// The second half of the answer to [`SnapshotAfter`]. What the core said holds also when there is no snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SnapshotOrFailure {
+    Snapshot(TerminalSnapshot),
+    Failed { failure: Failure },
+}
+
+impl From<SnapshotOrFailure> for Result<TerminalSnapshot, Failure> {
+    fn from(answer: SnapshotOrFailure) -> Self {
+        match answer {
+            SnapshotOrFailure::Snapshot(snapshot) => Ok(snapshot),
+            SnapshotOrFailure::Failed { failure } => Err(failure),
+        }
+    }
 }
 
 /// What a window draws before it joins.

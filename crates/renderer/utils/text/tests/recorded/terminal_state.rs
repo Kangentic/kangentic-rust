@@ -178,6 +178,21 @@ fn a_terminal_that_steps_back_is_built_at_once_when_no_other_one_comes() {
 }
 
 #[test]
+fn terminals_that_step_back_keep_their_order_and_one_taken_back_is_not_built() {
+    let builds = Builds::new();
+    let _shows = builds.queue.arriving();
+    let gone = builds.queue.enqueue_behind(builds.note("gone"));
+    let _first = builds.queue.enqueue_behind(builds.note("first"));
+    let _second = builds.queue.enqueue_behind(builds.note("second"));
+    assert!(builds.after_frame().is_empty());
+    drop(gone);
+    builds.timers.advance(250.0);
+    assert_eq!(builds.after_frame(), ["first"]);
+    assert_eq!(builds.after_frame(), ["second"]);
+    assert_eq!(builds.queue.pending_count(), 0);
+}
+
+#[test]
 fn a_terminal_that_never_shows_holds_the_panels_for_a_quarter_of_a_second() {
     let builds = Builds::new();
     let _shows = builds.queue.arriving();

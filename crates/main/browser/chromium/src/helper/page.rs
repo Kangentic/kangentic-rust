@@ -264,6 +264,18 @@ fn loads(message: &ToHelper, body: &[u8]) -> bool {
     }
 }
 
+/// The color that a DevTools command gives the page where it has drawn nothing.
+#[cfg(any(windows, test))]
+fn new_background(command: &[u8]) -> Option<[u8; 3]> {
+    const METHOD: &[u8] = b"\"Emulation.setDefaultBackgroundColorOverride\"";
+    // Commands can be large, and this one is rare.
+    let is_it = command.windows(METHOD.len()).any(|part| part == METHOD);
+    let command: Value = is_it.then(|| serde_json::from_slice(command).ok())??;
+    let color = &command["params"]["color"];
+    let part = |name: &str| u8::try_from(color[name].as_u64()?).ok();
+    Some([part("r")?, part("g")?, part("b")?])
+}
+
 pub(super) fn crashed(pane: PaneId) {
     with(pane, |page| page.has_crashed = true);
 }
@@ -308,6 +320,13 @@ fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
         }
         ToHelper::Close { .. } => close(pane),
         ToHelper::DevTools { .. } => {
+            // The app gives its window and the page another color by it, such as one that waited while the theme changed.
+            #[cfg(windows)]
+            if is_own(pane)
+                && let Some(color) = new_background(body)
+            {
+                system::give_ground(host.window_handle(), color);
+            }
             listen_to_devtools(pane, &host);
             host.send_dev_tools_message(Some(body));
         }
@@ -936,7 +955,9 @@ pub(super) fn clearing_crashed(pane: PaneId) {
 
 #[cfg(test)]
 mod tests {
-    use super::{ComingBack, OWN_ORIGIN, Own, ToHelper, loads, needs_cookies, origin_of};
+    use super::{
+        ComingBack, OWN_ORIGIN, Own, ToHelper, loads, needs_cookies, new_background, origin_of,
+    };
 
     #[cfg(not(target_os = "macos"))]
     #[test]
@@ -1018,6 +1039,19 @@ mod tests {
         assert!(devtools("Page.navigate") && devtools("Page.reload"));
         assert!(!devtools("Page.enable") && !devtools("Runtime.evaluate"));
         assert!(!loads(&ToHelper::Focus { pane: 1 }, b""));
+    }
+
+    #[test]
+    fn a_page_s_new_color_is_read_from_its_command() {
+        let command = |method: &str, params: &str| {
+            let command = format!("{{\"id\":1,\"method\":\"{method}\",\"params\":{params}}}");
+            new_background(command.as_bytes())
+        };
+        let method = "Emulation.setDefaultBackgroundColorOverride";
+        let color = r#"{"color":{"r":250,"g":249,"b":7,"a":1.0}}"#;
+        assert_eq!(command(method, color), Some([250, 249, 7]));
+        assert_eq!(command(method, "{}"), None, "back to the first one");
+        assert_eq!(command("Runtime.evaluate", color), None);
     }
 
     #[test]

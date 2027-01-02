@@ -309,7 +309,7 @@ impl FakeWindow {
         }
     }
 
-    fn wait(&self, milliseconds: f64) {
+    pub fn wait(&self, milliseconds: f64) {
         let end = self.now.get() + milliseconds;
         loop {
             let due = {

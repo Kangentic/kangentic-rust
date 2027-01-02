@@ -2,7 +2,7 @@
 //! that comes back from the Backlog.
 //!
 //! A board of 500 tasks shows some 60 of them. Drawing the rest first held up its first picture, and nobody could see
-//! them. So a board can start with the cards of one screen, and get the others in pieces shorter than a frame. The
+//! them. So a board can start with the cards of one screen, and get the others in a few pieces, one in each frame. The
 //! column's number, its order and its drag list hold every task from the start, and the page at the end is the same.
 //!
 //! Nothing is held back unless the page calls [`draw_the_screen_first`], which it does before its first drawing, or
@@ -17,7 +17,7 @@ use kangentic_ui_stores_board::screen::Screens;
 
 /// No card with the space under it is lower than this, so a column never shows less than fits.
 const LOWEST_CARD: f64 = 48.0;
-/// How many cards the whole board gets in the first frame after that. Each frame costs the browser the same few
+/// How many cards the whole board gets in the first frame after the first screen. Each frame costs the browser the same few
 /// milliseconds for the whole page, so few frames with many cards are sooner done than many with few.
 const FIRST_PIECE: usize = 32;
 /// And at the least, when frames come late.
@@ -75,7 +75,7 @@ fn after(limit: usize, piece: usize, counts: &[usize]) -> Option<usize> {
         // All columns that are left get this many rows, if the piece has enough cards for it.
         let cards = (more - rows) * columns;
         if cards > piece {
-            return Some(limit + rows + piece.div_ceil(columns).max(1));
+            return Some(limit + (rows + piece.div_ceil(columns)).max(1));
         }
         piece -= cards;
         rows = more;
@@ -331,6 +331,9 @@ mod tests {
                 );
             }
         }
+        // The shorter column took the last card of the piece, so the longer one gets no row more.
+        assert_eq!(after(0, 2, &[1, 3]), Some(1));
+        assert_eq!(after(4, 0, &[9]), Some(5), "it always goes on");
         assert_eq!(
             after(90, 32, &counts),
             Some(122),

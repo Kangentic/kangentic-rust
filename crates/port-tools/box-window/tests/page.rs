@@ -117,6 +117,9 @@ async fn core() -> Core {
     let mut of_host = Services::new();
     of_host
         .answer(move |_, SnapshotOf { session_id, .. }| async move {
+            if session_id == "gone" {
+                return Err(Failure::new("Error", "no such terminal"));
+            }
             Ok(TerminalSnapshot {
                 data: session_id,
                 place: Some(TerminalPlace {
@@ -429,6 +432,14 @@ async fn a_terminal_sends_more_only_when_the_last_is_drawn() {
     let both: Value = serde_json::from_str(page.read().await["ok"].as_str().unwrap()).unwrap();
     assert_eq!(both[0], 1, "what the core says to the first question");
     assert_eq!(both[1]["data"], "another");
+    let params = json!({
+        "name": "add", "params": 7, "snapshot": { "sessionId": "gone", "settle": true },
+    });
+    let asked = json!({ "name": "pty-host:snapshotAfter", "params": params.to_string() });
+    page.call(8, "core_request", asked).await;
+    let both: Value = serde_json::from_str(page.read().await["ok"].as_str().unwrap()).unwrap();
+    assert!(both[0].is_u64(), "what the core said is not lost");
+    assert_eq!(both[1]["failure"]["message"], "no such terminal");
     page.call(
         1,
         "terminal_join",

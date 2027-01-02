@@ -25,8 +25,8 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use kangentic_core_link::{
-    Failure, JoinFrom, LinkError, Request, Role, SnapshotAfter, SnapshotOf, TerminalEvent,
-    TerminalId, Window,
+    Failure, JoinFrom, LinkError, Request, Role, SnapshotAfter, SnapshotOf, SnapshotOrFailure,
+    TerminalEvent, TerminalId, Window,
 };
 use kangentic_run_guard::RunGuard;
 use serde::Deserialize;
@@ -300,7 +300,12 @@ impl Page {
                 let first = window.ask_by_name(&asked.name, params).await;
                 let first = first.map_err(failure)?.await.map_err(failure)?;
                 let terminals = terminals.window().await;
-                let snapshot = terminals.request(&asked.snapshot).await.map_err(failure)?;
+                let snapshot = match terminals.request(&asked.snapshot).await {
+                    Ok(snapshot) => SnapshotOrFailure::Snapshot(snapshot),
+                    Err(error) => SnapshotOrFailure::Failed {
+                        failure: failure(error),
+                    },
+                };
                 serde_json::to_string(&(first, snapshot)).map_err(|error| wrong(&error.to_string()))
             };
             let answered = both.await.map(Value::from);

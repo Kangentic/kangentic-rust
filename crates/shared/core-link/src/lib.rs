@@ -22,7 +22,7 @@ mod snapshot;
 pub use message::{
     Failure, JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalId, Topic, Update,
 };
-pub use snapshot::{SnapshotAfter, SnapshotOf, TerminalPlace, TerminalSnapshot};
+pub use snapshot::{SnapshotAfter, SnapshotOf, SnapshotOrFailure, TerminalPlace, TerminalSnapshot};
 
 #[cfg(not(target_family = "wasm"))]
 mod endpoint;

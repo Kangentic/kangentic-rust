@@ -14,6 +14,7 @@ sources:
   - resource: crates/main/pty/output/src/buffer/output_peek.rs
   - resource: crates/main/pty/output/src/buffer/mode_reset.rs
   - resource: crates/main/pty/host/src/core/output.rs
+  - resource: crates/main/pty/host/src/core/precise_sleep.rs
   - resource: crates/main/pty/host/src/core/input.rs
   - resource: crates/main/pty/host/src/core/windows.rs
   - resource: crates/main/pty/host/src/core/questions.rs
@@ -27,6 +28,7 @@ sources:
   - resource: crates/shared/core-link/src/output.rs
     title: TerminalOutput and OutputLimits
   - resource: crates/app/src/window/bridge.rs
+  - resource: crates/app/src/window/pages.rs
   - resource: crates/renderer/app/src/session_line.rs
   - resource: crates/renderer/app/src/hooks/use_terminal.rs
   - resource: crates/renderer/app/src/hooks/use_terminal/replay.rs
@@ -82,7 +84,7 @@ Neither a key nor its echo goes through the core. In an early version of the Ele
 - **The draft.** The host records each write in the order of the queue and tells the core of changes, which `pending_draft()` answers from. When the prompt empties, the report says whether Enter did it, and that starts the clock of a Design agent's turn. Whoever types into an agent asks the host itself, so a key that arrived just before counts.
 - **The user was here.** The host reports a write that has a person's key in it, the first one at once and then at most every 10 s. `last_user_input_at()` can therefore trail the last key by 10 s. Writes of the app never move it. Workflow recovery takes input in the last 5 minutes as the user being there.
 - **An agent that ends.** Before the core lets go of a terminal it calls `seal_user_input()`. The host then writes no more keys into an agent that is exiting, while the core's own exit sequence still goes through.
-- **The replay stays ordered.** The snapshot is asked for only after the core has answered the new size, so it has the size it was asked for. The page hands both questions to its window in one call (`pty-host:snapshotAfter`), and the window sends the second one by itself. A page that is drawing a task's window hears no answer until that is done, and so lost 15 to 20 ms between the two.
+- **The replay stays ordered.** The snapshot is asked for only after the core has answered the new size, so it has the size it was asked for. The page hands both questions to its window in one call (`pty-host:snapshotAfter`), and the window sends the second one by itself. When the host has no snapshot, the page still hears what the core said to the size. A page that is drawing a task's window hears no answer until that is done, and so lost 15 to 20 ms between the two.
 - **No other program starts on the terminal thread.** Short programs, CLI runs and process lists start on a thread of their own (`crates/main/pty/host/src/spawn.rs`). An earlier Electron version started them on the terminal thread. Single git starts of up to 6.9 s were recorded there, and each held every terminal.
 - **Questions of a program.** Windows' newer console hands a program's questions about the terminal on. The host cuts them out and answers from its own screen (`core/questions.rs`), so an answer needs no window. Questions about colors get no answer. The question for the terminal's name (XTVERSION) stays in the output, and no window answers it.
 - **A terminal on an SSH host.** It runs in the app's program on that host. Its output gets a place in the terminal host here too, and a window joins it in the same way (`entry/remote_screens.rs`).
@@ -183,7 +185,7 @@ Cells can differ from 0.74.0's only for a repeated letter that carries marks.
   - A repaint without that clear counts after 150 ms, once the output has been quiet for 50 ms. Claude Code repaints that way while it is idle.
   - Nothing waits longer than 400 ms. A session with no live program does not wait at all.
   - A ring with no clear in it waits 50 ms for a shell that stays silent, and 150 ms at most. That covers a full-screen program that has not drawn yet and keeps a Command Terminal quick to open.
-  - These waits end on time on Windows too. Its clock ticks every 15.6 ms, and a wait ends at a tick, so the host asks for the 1 ms clock while a wait below 100 ms is under way (`core/precise_sleep.rs`). At rest it does not.
+  - A wait below 100 ms ends on time on Windows too. Its clock ticks every 15.6 ms, and a wait ends at a tick, so the host asks for the 1 ms clock while such a wait is under way (`core/precise_sleep.rs`). For a longer one, and at rest, it does not.
   - A second resize while the first repaint is still due needs both the clear and quiet, because the first clear may belong to the earlier size.
   - Two that ask after the same resize share one wait.
 - **Where a start gets its grid.** The order is: the size its caller names, a size kept for the same id, the grid of the row it replaces (`successor_grid_of()`), the grid recorded on the replaced session record (`restored_grid()`), and then 120x30.

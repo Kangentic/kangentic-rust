@@ -430,6 +430,40 @@ fn a_pane_gets_its_terminal_on_a_frame_of_its_own() {
     });
 }
 
+#[test]
+fn a_pane_that_steps_back_lets_the_one_the_user_opened_go_first() {
+    let window = Rc::new(FakeWindow::default());
+    let queue = TerminalInitQueue::new(
+        Rc::clone(&window) as _,
+        Rc::clone(&window) as _,
+        Rc::default(),
+        Box::new(|| false),
+    );
+    let draw = |name: &'static str, steps_back| {
+        let init = DeferredTerminalInit::<Sized, String>::new(Rc::clone(&queue));
+        let builds = Rc::clone(&window);
+        init.after_draw(
+            Some(Sized::new(&window, 80.0, 30.0)),
+            "one".to_owned(),
+            Box::new(move || builds.note(json!(["builds", name]))),
+            TerminalInitCallbacks {
+                steps_back,
+                ..TerminalInitCallbacks::default()
+            },
+        );
+        init
+    };
+    let _panel = draw("panel", true);
+    let _opened = draw("opened", false);
+    window.wait(200.0);
+    let mut built = window.take_lines();
+    built.retain(|line| line[0] == "builds");
+    assert_eq!(
+        built,
+        [json!(["builds", "opened"]), json!(["builds", "panel"])]
+    );
+}
+
 // ---- The screen's pixels ----
 
 type Queries = Rc<RefCell<Vec<(u32, Rc<dyn Fn()>)>>>;
