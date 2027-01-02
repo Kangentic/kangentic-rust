@@ -7543,7 +7543,7 @@
     "function": "DesignApp::await_late_launch_line",
     "kind": "container",
     "most": 11,
-    "reason": "It waits at the session manager, whose recordings hold when that ends. Only the start of a Design agent in a shell that is slow to run its line gets here, and only a core that may start agents has one. a_design_agent_in_a_slow_shell_gets_its_first_message_once_it_runs in crates/port-tools/running-agent/tests/running_agent/designs.rs has such a shell in the container."
+    "reason": "It waits at the session manager, whose recordings hold when that ends. Only the start of a Design agent in a shell that is slow to run its line gets here, and only a core that may start agents has one. a_design_agent_in_a_slow_shell_gets_its_first_note_once_it_runs in crates/port-tools/running-agent/tests/running_agent/designs.rs has such a shell in the container."
   },
   {
     "file": "crates/main/core/src/artifacts/design_store.rs",

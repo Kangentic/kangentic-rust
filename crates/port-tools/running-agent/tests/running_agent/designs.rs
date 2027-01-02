@@ -65,12 +65,13 @@ const ASKS_IN_BETWEEN: &str = r"if (process.argv.includes('--settings')) {
 const SLOW_PROFILE: &str = r#"if [ -t 0 ] && [ -z "$BASH_EXECUTION_STRING" ]; then
   mkfifo "$HOME/never-$$"
   exec 9<> "$HOME/never-$$"
+  [ -e "$HOME/slow-shell" ] && echo "The profile is loading."
   while [ -e "$HOME/slow-shell" ]; do echo waits > "$HOME/shell-waits"; read -t 0.2 -u 9; done
   exec 9>&-
 fi
 "#;
 
-/// Longer than the 15 and 20 seconds that a Design agent has to show itself and its input box.
+/// Longer than the 15 and 20 seconds that a Design agent has to show itself and to draw its screen.
 const FIRST_WAITS: Duration = Duration::from_secs(40);
 
 /// Longer than the minute between two looks for Design agents that nobody needs.
@@ -946,29 +947,37 @@ async fn a_note_never_goes_into_the_shell_that_the_tasks_agent_left() {
 }
 
 /// A profile can take longer than the app waits at first. The agent is not there yet then, and that
-/// is no reason to end its shell: the line that starts it is typed already, and the message waits.
+/// is no reason to end its shell: the line that starts it is typed already, and the note waits. Only
+/// an agent that is also known by what its terminal prints is waited for, so this is not Claude.
 #[tokio::test]
 #[ignore = "needs the VM"]
-async fn a_design_agent_in_a_slow_shell_gets_its_first_message_once_it_runs() {
-    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+async fn a_design_agent_in_a_slow_shell_gets_its_first_note_once_it_runs() {
+    let test_box = TestBox::here().unwrap();
+    let write = |folder: &Path, read: &Path| {
+        let agent = write_slow_cursor(folder, read);
+        let text = fs::read_to_string(&agent).unwrap();
+        let (first, rest) = text.split_once('\n').unwrap();
+        let reads = format!(
+            "process.stdin.on('data', (data) => require('node:fs').appendFileSync({}, data));",
+            json!(read)
+        );
+        fs::write(&agent, format!("{first}\n{reads}\n{rest}")).unwrap();
+        agent
+    };
+    let mut core = AgentRun::begin_as(test_box, "cursor", write).await;
     let home = core.folder.path().join("home");
     fs::write(home.join(".profile"), SLOW_PROFILE).unwrap();
-    also_in_the_agent(&core, &READ_BY_CONVERSATION.replace('\n', " "));
+    core.set(json!({ "artifacts": { "designAgent": { "agent": "cursor" } } }))
+        .await;
+    // So that the Design agent is the only one.
+    change_executing(&core, json!({ "auto_spawn": false })).await;
     let project = core.project().await;
-    keep_conversations_by_project(&core, &project);
-    let designer = json!({ "artifacts": { "designAgent": { "agent": "claude" } } });
-    core.set(designer).await;
-    let (task, own) = task_with_agent(&core, &project).await;
+    let task = core.working_task().await;
+    let of_the_task = json!({ "taskId": task.id, "projectId": project.id });
+    let canvas = core.send::<local_artifacts::NewCanvas>(of_the_task).await;
 
     let slow = home.join("slow-shell");
     fs::write(&slow, "").unwrap();
-    let asked = json!({ "agent": "design", "message": BRIEF });
-    let answer = own.does("kangentic_send_session_message", asked).await;
-    assert!(answer.contains("Design agent is starting"), "{answer}");
-    until("its shell waits for the profile", LIMIT, || {
-        home.join("shell-waits").exists()
-    })
-    .await;
     let its_session = async || {
         let live = core.send::<sessions::List>(json!({})).await;
         let live = serde_json::to_value(live).unwrap();
@@ -976,23 +985,30 @@ async fn a_design_agent_in_a_slow_shell_gets_its_first_message_once_it_runs() {
         live.find(|one| one["designAgentFor"] == json!(task.id))
             .cloned()
     };
-    let waiting = its_session().await.unwrap();
-    sleep(FIRST_WAITS).await;
-    let still = its_session().await.unwrap();
-    assert_eq!(still["id"], waiting["id"], "another one was started");
-    assert_eq!(still["status"], "running", "{still}");
-
-    fs::remove_file(&slow).unwrap();
-    let kept = found("the task keeps the conversation", async || {
-        kept_conversation(&core, &project.id, &task.id)
+    let the_shell = async {
+        until("its shell waits for the profile", LIMIT, || {
+            home.join("shell-waits").exists()
+        })
+        .await;
+        let waiting = its_session().await.unwrap();
+        sleep(FIRST_WAITS).await;
+        let still = its_session().await.unwrap();
+        assert_eq!(still["id"], waiting["id"], "another one was started");
+        assert_eq!(still["status"], "running", "{still}");
+        assert_eq!(core.started_with("--resume="), 0);
+        fs::remove_file(&slow).unwrap();
+        waiting["id"].clone()
+    };
+    let note = owner_notes(&core, &project, &task, &canvas.id, "Make it blue.");
+    let (sent, session) = tokio::join!(note, the_shell);
+    assert_eq!(sent["outcome"], "sent", "{sent}");
+    assert_eq!(sent["sessionId"], session, "{sent}");
+    let read = || fs::read_to_string(&core.read).unwrap_or_default();
+    until("the agent has the note", LIMIT, || {
+        read().contains("Make it blue.")
     })
     .await;
-    assert_eq!(kept["sessionId"], waiting["id"]);
-    let conversation = kept["agentSessionId"].as_str().unwrap();
-    until("the agent has its message", LIMIT, || {
-        read_by(&core, conversation).contains(BRIEF)
-    })
-    .await;
+    assert_eq!(core.started_with("--resume="), 1);
     core.finish_run().await;
 }
 
