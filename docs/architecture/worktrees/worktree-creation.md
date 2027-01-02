@@ -70,7 +70,9 @@ Before the git phase, outside the queue: wait for any creation this task already
 The git phase, steps 1 to 9 (1 to 7 when the job ends sooner, as above), is one `create-worktree:<id8>` job on the per-project queue, of `WorktreeManager` (`ensure_worktree` in `worktree_manager.rs`):
 
 1. Create `.kangentic/worktrees/` directory
-2. `git fetch --no-auto-gc origin <baseBranch>` (best-effort). `--no-auto-gc` skips the
+2. `git fetch --no-auto-gc origin <baseBranch>` (best-effort). A start joins the one that began when
+   somebody picked up the card, and asks itself when that one failed
+   ([The fetch ahead of a start](worktree-lifecycle.md#the-fetch-ahead-of-a-start)). `--no-auto-gc` skips the
    `git maintenance run --auto` a fetch ends with. Windows cannot detach that maintenance, so a gc
    that comes due runs inside the fetch: measured 2.06 s against 0.11 s without it on Windows,
    with no difference on Linux, where it detaches. Every fetch Kangentic runs passes
