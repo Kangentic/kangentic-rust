@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::files::EntryKind;
@@ -69,6 +70,9 @@ impl FakeApp {
             .quiet("config-branch", "")
             .unwrap_or_else(|| "main".to_owned());
         config.git.auto_fetch = self.quiet("auto-fetch", "").unwrap_or(true);
+        config.git.worktrees_enabled = self
+            .quiet("worktrees-on", "")
+            .unwrap_or(config.git.worktrees_enabled);
         config.agent.cli_paths = self.quiet("cli-paths", "").unwrap_or_default();
         if let Some(mode) = self.quiet("permission-mode", "") {
             config.agent.permission_mode = mode;
@@ -91,7 +95,7 @@ impl Settings for FakeApp {
     }
 
     fn default_base_branch(&self, _: &str) -> String {
-        unreachable!()
+        self.config().git.default_base_branch.clone()
     }
 }
 
@@ -355,6 +359,10 @@ impl Checkouts for FakeApp {
         asked("fetch", json!([folder, non_interactive]))
             .await
             .unwrap();
+    }
+
+    async fn fetch_ahead(&self, project_path: &str, base: &str) {
+        self.tell::<()>("fetch-ahead", json!([project_path, base]));
     }
 
     async fn count_local_only(
@@ -682,4 +690,76 @@ fn reads_what_a_task_changed() {
 #[test]
 fn counts_what_a_removed_checkout_would_lose() {
     replay("git-pending-changes", app, call);
+}
+
+/// What is fetched ahead of the start of each task, and of a new one. 0.74.0 has no such fetch.
+#[test]
+fn fetches_what_a_start_would_fetch() {
+    const PLAIN: Option<&str> = Some("plain");
+    let row = |id: &str, more: &str, values: &str| {
+        format!(
+            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id{more}) \
+             SELECT '{id}', 'Fix it', id, 0, 't', 't', (SELECT COUNT(*) FROM tasks){values} FROM swimlanes LIMIT 1"
+        )
+    };
+    let rows = [
+        row("plain", "", ""),
+        row("based", ", base_branch", ", 'größe'"),
+        row("placed", ", worktree_path", ", '/p/w'"),
+        row("here", ", use_worktree", ", 0"),
+        row(
+            "named",
+            ", use_worktree, base_branch, branch_name",
+            ", 0, 'next', 'mine'",
+        ),
+        row("based-here", ", use_worktree, base_branch", ", 0, 'next'"),
+    ];
+    let world = json!({
+        "open": { "id": "q", "path": "/q" },
+        "projects": [{ "id": "p", "path": "/p" }, { "id": "q", "path": "/q" }],
+        "sql": { "p": rows },
+        "answers": { "config-branch": "trunk" },
+    });
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    let fetched = |project: &'static str, task: Option<&'static str>| {
+        let diffs = Rc::clone(&app.diffs);
+        let asked = async move { diffs.ready_base_branch(project, task).await.unwrap() };
+        bench.log.take();
+        asked.now_or_never().unwrap();
+        let events = bench.log.take();
+        let mut fetched = events
+            .iter()
+            .filter(|event| event[0] == "fetch-ahead")
+            .map(|event| {
+                format!(
+                    "{} {}",
+                    event[1].as_str().unwrap(),
+                    event[2].as_str().unwrap()
+                )
+            });
+        let branch = fetched.next();
+        assert!(fetched.next().is_none());
+        branch
+    };
+    let of = |branch: &str| Some(format!("/p {branch}"));
+    assert_eq!(fetched("p", None), of("trunk"));
+    assert_eq!(fetched("p", PLAIN), of("trunk"));
+    assert_eq!(fetched("p", Some("based")), of("größe"));
+    for nothing in ["placed", "here", "gone"] {
+        assert_eq!(fetched("p", Some(nothing)), None, "{nothing}");
+    }
+    assert_eq!(fetched("p", Some("named")), of("mine"));
+    assert_eq!(fetched("p", Some("based-here")), of("next"));
+    assert_eq!(fetched("nowhere", None), None);
+
+    app.fake.now_answers("worktrees-on", json!(false));
+    assert_eq!(fetched("p", None), None);
+    assert_eq!(fetched("p", PLAIN), None);
+    app.fake.now_answers("worktrees-on", json!(true));
+    app.fake.now_answers("is-remote", json!(true));
+    assert_eq!(fetched("p", PLAIN), None);
+    app.fake.now_answers("is-remote", json!(false));
+    app.fake.now_answers("auto-fetch", json!(false));
+    assert_eq!(fetched("p", PLAIN), None);
 }

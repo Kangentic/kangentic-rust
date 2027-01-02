@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::error::Error;
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures_util::FutureExt;
@@ -76,11 +76,51 @@ pub(crate) struct Fetches(Mutex<FetchState>);
 struct FetchState {
     fetched_at: HashMap<String, i64>,
     in_flight: HashMap<String, Shared<BoxFuture<'static, ()>>>,
+    /// The fetches of [`Git::fetch_ahead`] that run, by branch.
+    ahead: HashMap<String, FetchAhead>,
+    /// When the last of them began, by project.
+    ahead_at: HashMap<String, i64>,
+    /// How many starts ask origin for a branch themselves.
+    asking: HashMap<String, usize>,
+}
+
+/// A fetch that began before a start asked for it.
+struct FetchAhead {
+    /// Tells it from a later one of the same branch.
+    mark: Arc<()>,
+    /// Whether it worked.
+    fetch: Shared<BoxFuture<'static, bool>>,
 }
 
 impl Fetches {
     fn lock(&self) -> MutexGuard<'_, FetchState> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn asks(&self, key: &str) -> Asking<'_> {
+        *self.lock().asking.entry(key.to_owned()).or_default() += 1;
+        Asking {
+            fetches: self,
+            key: key.to_owned(),
+        }
+    }
+}
+
+/// Lasts as long as a start asks origin for a branch. Two fetches of one branch at a time can refuse each other.
+struct Asking<'a> {
+    fetches: &'a Fetches,
+    key: String,
+}
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        let mut state = self.fetches.lock();
+        if let Some(count) = state.asking.get_mut(&self.key) {
+            *count -= 1;
+            if *count == 0 {
+                state.asking.remove(&self.key);
+            }
+        }
     }
 }
 
@@ -157,10 +197,11 @@ impl Git {
     /// `forgetRecentFetches(projectPath)`: the next fetch there asks origin again.
     pub fn forget_recent_fetches(&self, project_path: &str) {
         let prefix = self.fetch_cache_key(project_path, "");
-        self.fetches()
-            .lock()
-            .fetched_at
-            .retain(|key, _| !key.starts_with(&prefix));
+        let mut state = self.fetches().lock();
+        state.fetched_at.retain(|key, _| !key.starts_with(&prefix));
+        // One that runs may have asked before whatever makes the next one ask again.
+        state.ahead.retain(|key, _| !key.starts_with(&prefix));
+        state.ahead_at.remove(&prefix);
     }
 
     /// `nonInteractiveGitEnv()`
@@ -192,7 +233,71 @@ impl Git {
             .is_fresh(&key, self.parts().clock.now_ms())
     }
 
-    /// `fetchIfStale(git, projectPath, branch, options)`, without the client, which it never uses.
+    /// Asks origin for a branch that a start will probably want, and returns at once. A start that comes while it
+    /// runs waits for the rest of it. At most one in 30 seconds for a project. It never asks for a password, and a
+    /// failure is only the start's to tell, because the start then asks again. 0.74.0 has no such fetch.
+    pub fn fetch_ahead(&self, project_path: &str, branch: &str) {
+        let key = self.fetch_cache_key(project_path, branch);
+        let project = self.fetch_cache_key(project_path, "");
+        let now = self.parts().clock.now_ms();
+        let mut state = self.fetches().lock();
+        let has_begun_lately = state
+            .ahead_at
+            .get(&project)
+            .is_some_and(|begun_at| now - begun_at < FETCH_THROTTLE_MS);
+        if has_begun_lately || state.is_fresh(&key, now) || state.asking.contains_key(&key) {
+            return;
+        }
+        let mark = Arc::new(());
+        let fetch = self
+            .clone()
+            .run_ahead(
+                project_path.to_owned(),
+                branch.to_owned(),
+                key.clone(),
+                Arc::clone(&mark),
+            )
+            .boxed()
+            .shared();
+        tokio::spawn(fetch.clone());
+        state.ahead_at.insert(project, now);
+        state.ahead.insert(key, FetchAhead { mark, fetch });
+    }
+
+    async fn run_ahead(
+        self,
+        project_path: String,
+        branch: String,
+        key: String,
+        mark: Arc<()>,
+    ) -> bool {
+        let options = GitSpawnOptions {
+            env: Some(self.non_interactive_git_env()),
+            ..GitSpawnOptions::within(self.fetch_timeout())
+        };
+        let args = ["fetch", "--no-auto-gc", "origin", &branch];
+        let result = self.run_fetch(&project_path, &args, options).await;
+        if let Err(error) = &result {
+            tracing::debug!("[FETCH] {branch} could not be fetched ahead of a start: {error}");
+        }
+        let now = self.parts().clock.now_ms();
+        let mut state = self.fetches().lock();
+        // Not when it was forgotten while it ran.
+        if state
+            .ahead
+            .get(&key)
+            .is_some_and(|ahead| Arc::ptr_eq(&ahead.mark, &mark))
+        {
+            state.ahead.remove(&key);
+            if result.is_ok() {
+                state.fetched_at.insert(key, now);
+            }
+        }
+        result.is_ok()
+    }
+
+    /// `fetchIfStale(git, projectPath, branch, options)`, without the client, which it never uses. It goes on with
+    /// a fetch of [`Git::fetch_ahead`] that runs, and asks itself when that one fails.
     pub async fn fetch_if_stale(
         &self,
         project_path: &str,
@@ -205,9 +310,34 @@ impl Git {
         };
         let key = self.fetch_cache_key(project_path, branch);
         let clock = &self.parts().clock;
-        if self.fetches().lock().is_fresh(&key, clock.now_ms()) {
-            return on_origin(FetchIfStaleOutcome::Throttled);
+        let ahead = {
+            let state = self.fetches().lock();
+            if state.is_fresh(&key, clock.now_ms()) {
+                return on_origin(FetchIfStaleOutcome::Throttled);
+            }
+            state.ahead.get(&key).map(|ahead| ahead.fetch.clone())
+        };
+        if let Some(ahead) = ahead {
+            let has_fetched = match &options.signal {
+                Some(signal) => signal.run_until_cancelled(ahead).await,
+                None => Some(ahead.await),
+            };
+            match has_fetched {
+                Some(true) => return on_origin(FetchIfStaleOutcome::Fetched),
+                Some(false) => {}
+                // The fetch itself goes on, for the next start.
+                None => {
+                    return FetchedBranch {
+                        start_point: branch.to_owned(),
+                        outcome: FetchIfStaleOutcome::Failed {
+                            reason: FetchFailureReason::Abort,
+                            message: "git fetch aborted (external abort)".to_owned(),
+                        },
+                    };
+                }
+            }
         }
+        let _asking = self.fetches().asks(&key);
         let run_options = GitSpawnOptions {
             signal: options.signal,
             env: options
@@ -329,7 +459,6 @@ mod tests {
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::process::{ChildEvent, ExitStatus};
     use kangentic_port_fixtures::load;
-    use std::sync::Arc;
 
     #[test]
     fn names_why_a_fetch_failed() {
@@ -435,6 +564,136 @@ mod tests {
             assert_eq!(env.get("PROBE").map(String::as_str), Some("present"));
             assert!(!env.contains_key("CHROME_CRASHPAD_PIPE_NAME"));
         }
+    }
+
+    async fn settle() {
+        for _ in 0..20 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    fn start_on(
+        git: &Git,
+        signal: Option<CancellationToken>,
+    ) -> tokio::task::JoinHandle<FetchedBranch> {
+        let git = git.clone();
+        let options = FetchOptions {
+            signal,
+            ..FetchOptions::default()
+        };
+        tokio::spawn(async move { git.fetch_if_stale("/p", "main", options).await })
+    }
+
+    #[tokio::test]
+    async fn a_start_waits_for_the_rest_of_a_fetch_that_began_ahead() {
+        let fake = fake_git();
+        fake.git.fetch_ahead("/p", "main");
+        settle().await;
+        let ahead = fake.processes.last();
+        let prompt = ahead.options.env.get("GIT_TERMINAL_PROMPT");
+        assert_eq!(prompt.map(String::as_str), Some("0"));
+
+        let called_off = CancellationToken::new();
+        let first = start_on(&fake.git, Some(called_off.clone()));
+        let second = start_on(&fake.git, None);
+        settle().await;
+        assert!(!first.is_finished() && !second.is_finished());
+        // One start that is called off ends neither the fetch nor the wait of the other.
+        called_off.cancel();
+        let fetched = first.await.unwrap();
+        assert_eq!(fetched.start_point, "main");
+        let is_called_off = matches!(
+            fetched.outcome,
+            FetchIfStaleOutcome::Failed {
+                reason: FetchFailureReason::Abort,
+                ..
+            }
+        );
+        assert!(is_called_off, "{fetched:?}");
+        settle().await;
+        assert!(!second.is_finished());
+        ahead.exits(0);
+        let fetched = second.await.unwrap();
+        assert_eq!(fetched.start_point, "origin/main");
+        assert_eq!(fetched.outcome, FetchIfStaleOutcome::Fetched);
+        // It counts for 30 seconds from its end, as every other one.
+        fake.clock.advance(FETCH_THROTTLE_MS - 1);
+        let third = start_on(&fake.git, None).await.unwrap();
+        assert_eq!(third.outcome, FetchIfStaleOutcome::Throttled);
+        assert_eq!(
+            fake.processes.lines(),
+            ["git fetch --no-auto-gc origin main"]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_asks_itself_after_a_fetch_ahead_of_it_failed() {
+        let fake = fake_git();
+        fake.git.fetch_ahead("/p", "main");
+        settle().await;
+        let start = start_on(&fake.git, None);
+        settle().await;
+        fake.processes.last().exits(128);
+        settle().await;
+        assert!(!start.is_finished());
+        let own = fake.processes.last();
+        // Now the user can be asked for a password.
+        assert!(!own.options.env.contains_key("GIT_TERMINAL_PROMPT"));
+        // While a start asks, nothing else asks for its branch.
+        fake.clock.advance(FETCH_THROTTLE_MS);
+        fake.git.fetch_ahead("/p", "main");
+        own.exits(0);
+        assert_eq!(start.await.unwrap().outcome, FetchIfStaleOutcome::Fetched);
+        assert_eq!(fake.processes.started().len(), 2);
+        // That one does not count, because it never began.
+        fake.git.fetch_ahead("/p", "other");
+        settle().await;
+        assert_eq!(fake.processes.started().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn fetches_ahead_once_in_thirty_seconds_for_a_project() {
+        let fake = fake_git();
+        let count_after = async |project: &str, branch: &str| {
+            fake.git.fetch_ahead(project, branch);
+            settle().await;
+            fake.processes.started().len()
+        };
+        assert_eq!(count_after("/p", "main").await, 1);
+        fake.processes.last().exits(128);
+        settle().await;
+        fake.clock.advance(FETCH_THROTTLE_MS - 1);
+        assert_eq!(count_after("/p", "main").await, 1);
+        assert_eq!(count_after("/p", "other").await, 1);
+        assert_eq!(count_after("/p-two", "main").await, 2);
+        fake.processes.last().exits(0);
+        settle().await;
+        // One that failed left no mark.
+        assert!(!fake.git.has_fetched_lately("/p", "main"));
+        assert!(fake.git.has_fetched_lately("/p-two", "main"));
+        fake.clock.advance(1);
+        assert_eq!(count_after("/p", "main").await, 3);
+        // What was fetched just now is not fetched ahead.
+        assert_eq!(count_after("/p-two", "main").await, 3);
+    }
+
+    #[tokio::test]
+    async fn a_fetch_ahead_that_was_forgotten_no_longer_counts() {
+        let fake = fake_git();
+        fake.git.fetch_ahead("/p", "main");
+        settle().await;
+        let forgotten = fake.processes.last();
+        fake.git.forget_recent_fetches("/p");
+        fake.git.fetch_ahead("/p", "main");
+        settle().await;
+        let counted = fake.processes.last();
+        assert_eq!(fake.processes.started().len(), 2);
+        forgotten.exits(0);
+        settle().await;
+        assert!(!fake.git.has_fetched_lately("/p", "main"));
+        counted.exits(0);
+        settle().await;
+        assert!(fake.git.has_fetched_lately("/p", "main"));
     }
 
     /// The refresh of every remote, and the question which repository it is.
@@ -625,6 +884,40 @@ mod tests {
         git.clear_fetch_cache();
         let no_remote = Some(FetchFailureReason::NoRemote);
         assert_eq!(fetch("main").await, ("main".to_owned(), no_remote));
+    }
+
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn a_start_goes_on_with_a_real_fetch_ahead_and_mends_one_that_failed() {
+        let origin = Repository::new();
+        origin.commit_file("base");
+        origin.git(&["branch", "größe"]);
+        let clone = origin.clone_here();
+        let newest = origin.commit_file("newest");
+        let git = real_git_at_seven();
+        let folder = clone.path();
+        let start = async |branch: &str| {
+            let options = FetchOptions::default();
+            git.fetch_if_stale(&folder, branch, options).await.outcome
+        };
+        git.fetch_ahead(&folder, "main");
+        assert_eq!(start("main").await, FetchIfStaleOutcome::Fetched);
+        assert_eq!(clone.git(&["rev-parse", "origin/main"]).trim(), newest);
+        assert_eq!(start("main").await, FetchIfStaleOutcome::Throttled);
+
+        git.clear_fetch_cache();
+        clone.git(&["remote", "set-url", "origin", &clone.at("no such folder")]);
+        git.fetch_ahead(&folder, "größe");
+        while git
+            .fetches()
+            .lock()
+            .ahead
+            .contains_key(&git.fetch_cache_key(&folder, "größe"))
+        {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        clone.git(&["remote", "set-url", "origin", &origin.path()]);
+        assert_eq!(start("größe").await, FetchIfStaleOutcome::Fetched);
     }
 
     // runs-here: it starts only git, in repositories of its own, one a clone of the other.

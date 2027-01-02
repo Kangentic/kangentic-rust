@@ -60,6 +60,8 @@ const DROP_HANDOFF_FALLBACK_MS: f64 = 1000.0;
 pub trait BoardDragWindow: HooksWindow {
     /// `git.prefetchRemotes`, whose answer nobody reads.
     fn prefetch_remotes(&self, worktree_path: &str);
+    /// Says that this task will probably start, so that the core fetches what it starts from.
+    fn ready_base_branch(&self, task_id: &str);
     /// `git.checkPendingChanges`
     fn check_pending_changes(
         &self,
@@ -832,6 +834,9 @@ impl BoardDrag {
         // The card may be on its way to Done, which asks the remotes. They answer sooner when they are asked now.
         if let Some(worktree_path) = task.worktree_path.as_ref().filter(|path| !path.is_empty()) {
             page.window.prefetch_remotes(worktree_path);
+        } else {
+            // A task without one starts from a fetch of its base.
+            page.window.ready_base_branch(&task.id);
         }
     }
 

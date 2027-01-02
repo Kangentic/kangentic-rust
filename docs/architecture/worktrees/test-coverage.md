@@ -179,7 +179,9 @@ In `crates/main/git/core/src/history/base_branch.rs`: `tries_only_the_tasks_own_
   `a_stop_ends_only_the_project_it_names`,
   `another_project_takes_over_and_one_that_is_not_current_is_skipped`
 - `fetch_throttle.rs` (in `git/core`): `fetches_a_branch_once_in_thirty_seconds`,
-  `never_asks_for_a_password_when_told_not_to`, `worktrees_of_one_repository_share_a_fetch`
+  `never_asks_for_a_password_when_told_not_to`, `worktrees_of_one_repository_share_a_fetch`,
+  `a_start_waits_for_the_rest_of_a_fetch_that_began_ahead`, `a_start_asks_itself_after_a_fetch_ahead_of_it_failed`,
+  `fetches_ahead_once_in_thirty_seconds_for_a_project`
 
 ## Hooks (`hooks.rs`)
 

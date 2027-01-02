@@ -40,6 +40,7 @@ mod backlog;
 mod backlog_dialog_ux;
 mod backlog_list_columns;
 mod backlog_mcp_push;
+mod base_branch_ready_rust_only;
 mod base_ref_picker;
 mod bitbucket_connect;
 mod board_collapse;
@@ -483,6 +484,10 @@ pub const FILES: &[(&str, &File)] = &[
     ("backlog_dialog_ux", &backlog_dialog_ux::FILE),
     ("backlog_list_columns", &backlog_list_columns::FILE),
     ("backlog_mcp_push", &backlog_mcp_push::FILE),
+    (
+        "base_branch_ready_rust_only",
+        &base_branch_ready_rust_only::FILE,
+    ),
     ("base_ref_picker", &base_ref_picker::FILE),
     ("bitbucket_connect", &bitbucket_connect::FILE),
     ("board_collapse", &board_collapse::FILE),

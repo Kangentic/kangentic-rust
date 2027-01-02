@@ -14,7 +14,7 @@ export const PROBES = {
   },
   launch: {
     script: path.join('scripts', 'port-actions', 'launch.mjs'),
-    takes: ['only', 'program', 'hold', 'against', 'profile'],
+    takes: ['only', 'program', 'hold', 'against', 'slow-origin', 'profile'],
     argumentsFor: (executable, runs, folder, given) => [executable, runs, folder, ...asSwitches(given)],
   },
   ladder: {
@@ -38,6 +38,7 @@ export const PROBE_SWITCHES = {
   program: { type: 'string' },
   hold: { type: 'string' },
   against: { type: 'string' },
+  'slow-origin': { type: 'string' },
   profile: { type: 'boolean' },
   steps: { type: 'string' },
   minutes: { type: 'string' },

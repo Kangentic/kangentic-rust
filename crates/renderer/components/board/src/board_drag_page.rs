@@ -8,6 +8,7 @@ use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_window_api::messages::git;
+use kangentic_window_api::messages::own::ReadyBaseBranch;
 
 use crate::board_page::BoardPage;
 use crate::browser_page::{BrowserFrames, BrowserPage};
@@ -31,6 +32,10 @@ impl BoardDragWindow for BoardPage {
         drop(self.ask(git::PrefetchRemotes {
             check_path: worktree_path.to_owned(),
         }));
+    }
+
+    fn ready_base_branch(&self, task_id: &str) {
+        BoardPage::ready_base_branch(self, Some(task_id.to_owned()));
     }
 
     fn check_pending_changes(
@@ -58,6 +63,16 @@ impl BoardDragWindow for BoardPage {
 }
 
 impl BoardPage {
+    /// Says that a task of the open project will probably start soon, or that the user is about to write one.
+    pub fn ready_base_branch(&self, task_id: Option<String>) {
+        if let Some(project_id) = self.project_id() {
+            drop(self.ask(ReadyBaseBranch {
+                project_id,
+                task_id,
+            }));
+        }
+    }
+
     /// Call it where the screens run.
     #[must_use]
     pub fn drag_page(&self) -> BoardDragPage {

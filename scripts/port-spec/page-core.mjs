@@ -128,6 +128,11 @@ function installCore(table, shapes, filled, note) {
     'pane.expect': () => null,
     // The core makes ready for a Command Terminal that is asked for next. The mock starts one at once.
     'session:readyTransient': () => null,
+    // The core fetches what a task will start from. The mock has no git, and a test reads what was asked.
+    'git:readyBaseBranch': (asked) => {
+      (window.__mockReadyBaseBranchCalls ??= []).push(asked);
+      return null;
+    },
     // What a session printed, and where its terminal goes on. The mock has no offsets, so every place is 0.
     'pty-host:snapshot': async ({ sessionId }) => {
       const reply = await window.electronAPI.sessions.getScrollback(sessionId);
