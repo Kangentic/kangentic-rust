@@ -304,6 +304,13 @@ impl Databases for World {
     }
 
     fn open(&self, project_id: &str) -> Option<Database> {
+        if self
+            .part::<Vec<String>>("unopened")
+            .iter()
+            .any(|id| id == project_id)
+        {
+            return None;
+        }
         let connection = self.databases.get(project_id)?;
         Some(hold(connection, &self.holds))
     }
@@ -313,7 +320,8 @@ impl Databases for World {
         project_id: &str,
         read: &mut dyn FnMut(&Connection) -> Result<(), WorkflowError>,
     ) -> Result<(), WorkflowError> {
-        read(&*self.get(project_id)?)
+        let connection = &self.databases[project_id];
+        read(&hold(connection, &self.holds))
     }
 }
 
@@ -842,7 +850,12 @@ impl TestApp {
             databases: world.clone(),
             projects: {
                 let world = world.clone();
-                Rc::new(move || Ok(world.projects()))
+                Rc::new(move || {
+                    if world.part("noProjects") {
+                        return Err(WorkflowError::App("The projects were not read.".into()));
+                    }
+                    Ok(world.projects())
+                })
             },
             settings: world.clone(),
             agents: world.clone(),

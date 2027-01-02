@@ -869,6 +869,20 @@
   },
   {
     "file": "crates/main/core/src/agent/tools_here.rs",
+    "function": "ToolsHere::groups",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the tools that name a project call it, and they have the other type of the trait. This one is made for the tool that adds a project, which never asks for it."
+  },
+  {
+    "file": "crates/main/core/src/agent/tools_here.rs",
+    "function": "ToolsHere::named_boards",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the tools that name a project call it, and they have the other type of the trait. This one is made for the tool that adds a project, which never asks for it."
+  },
+  {
+    "file": "crates/main/core/src/agent/tools_here.rs",
     "function": "ToolsHere::command_context",
     "kind": "cannot-happen",
     "most": 6,

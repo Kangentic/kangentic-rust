@@ -426,8 +426,9 @@ fn dragged_board() {
 fn key_on_the_menu_button() {
     let panel = Panel::open();
     let page = &panel.0.0;
-    // The terminal of the open board takes the focus once it is there.
-    expect(&panel.0.tab("task-cart")).to_be_visible();
+    // The terminal of the open board takes the focus once it is there, and an Escape then goes to its agent.
+    let keyboard = r#"[data-testid="terminal-session-pane"] .xterm-helper-textarea"#;
+    expect(&page.locator(keyboard).first()).to_be_focused();
     panel.id(&format!("board-menu-{BUGFIX}")).press("Enter");
     expect(&panel.menu()).to_be_visible();
     expect(&panel.board(FEATURES)).to_have_attribute("data-active", "true");

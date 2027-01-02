@@ -3,7 +3,7 @@
 
 use kangentic_shared_types::McpConnectionCheck;
 use kangentic_window_api::messages::mcp_server::CheckConnection;
-use kangentic_window_api::messages::workflows;
+use kangentic_window_api::messages::{project_boards, workflows};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
@@ -98,6 +98,37 @@ impl Agent {
         let (text, is_error) = self.call(tool, arguments).await;
         assert!(!is_error, "{tool}: {text}");
         text
+    }
+}
+
+/// An agent that takes a group or a board for a project hears what to pass instead.
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn an_agent_reads_which_groups_and_boards_there_are() {
+    let desktop = start();
+    fill_repository(Path::new(&desktop.project_path().await));
+    let input = json!({ "input": { "name": "Work" } });
+    let group = desktop.send::<project_groups::Create>(input).await.unwrap();
+    let current = desktop.send::<project_messages::GetCurrent>(json!({}));
+    let project = current.await.unwrap().unwrap().id;
+    let asked = json!({ "projectId": project, "groupId": group.id });
+    let grouped = desktop.send::<project_messages::SetGroup>(asked).await;
+    grouped.unwrap();
+    let asked = json!({ "projectId": project, "input": { "name": "Bugfix" } });
+    desktop.send::<project_boards::Create>(asked).await.unwrap();
+
+    let agent = Agent::of(&desktop).await;
+    let listed = agent.does("kangentic_list_projects", json!({})).await;
+    for name in ["Work", "Test project", "Default", "Bugfix"] {
+        assert!(listed.contains(name), "{name}: {listed}");
+    }
+    for (name, kind) in [("Work", "group"), ("Bugfix", "board")] {
+        let asked = json!({ "project": name });
+        let (why, is_error) = agent.call("kangentic_list_tasks", asked).await;
+        assert!(is_error, "{why}");
+        let words = format!("\"{name}\" is a {kind}, not a project.");
+        assert!(why.contains(&words), "{why}");
+        assert!(why.contains("Test project"), "{why}");
     }
 }
 

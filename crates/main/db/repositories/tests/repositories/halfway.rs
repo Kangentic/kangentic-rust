@@ -255,6 +255,12 @@ fn new_task(world: &World, more: Value) -> bool {
     tasks(world).create(input(task)).is_err()
 }
 
+fn finished_tasks(world: &World) -> bool {
+    tasks(world)
+        .list_archived_preview(Number::new(10.0))
+        .is_err()
+}
+
 fn projects(world: &World, call: impl FnOnce(&ProjectRepository<'_>) -> bool) -> bool {
     let listeners = listeners(&world.asked);
     let asked = &world.asked;
@@ -298,6 +304,10 @@ fn refused(
     }
 }
 
+/// A second board beside the home board.
+const BOARD: &str =
+    "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bugs', 'Bugs', 1, 0, 't');
+    INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('review', 'bugs', 'Review', 0, 't');";
 const TASK: &str =
     "INSERT INTO tasks (id, title, swimlane_id, position, display_id, created_at, updated_at)
     SELECT 'a', 'a', id, 0, 1, 't', 't' FROM swimlanes WHERE name = 'Planning';";
@@ -457,6 +467,21 @@ fn refusals_of_tasks() -> Vec<Refused> {
                 .list_archived_page(Number::new(10.0), Number::ZERO)
                 .is_err()
         }),
+        refused("finished tasks, the boards", TASK, "DROP TABLE swimlanes", finished_tasks),
+        refused("finished tasks of one board", TASK, "DROP TABLE task_issue_links", finished_tasks),
+        refused(
+            "finished tasks, the count of a board",
+            BOARD,
+            "ALTER TABLE tasks RENAME COLUMN swimlane_id TO elsewhere",
+            finished_tasks,
+        ),
+        refused(
+            "finished tasks, the newest of a board",
+            BOARD,
+            "ALTER TABLE tasks RENAME COLUMN id TO elsewhere",
+            finished_tasks,
+        ),
+        refused("finished tasks of two boards", BOARD, "DROP TABLE task_issue_links", finished_tasks),
     ]
 }
 

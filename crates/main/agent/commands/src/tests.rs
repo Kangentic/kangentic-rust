@@ -2,6 +2,7 @@
 
 mod arguments;
 mod attachment_paths;
+mod boards_named;
 mod branches;
 mod edit_notes;
 mod links;
