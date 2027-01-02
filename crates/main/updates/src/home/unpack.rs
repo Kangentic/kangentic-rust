@@ -74,7 +74,7 @@ pub enum UnpackError {
 }
 
 impl UnpackError {
-    fn io(doing: &'static str) -> impl Fn(io::Error) -> Self {
+    pub(super) fn io(doing: &'static str) -> impl Fn(io::Error) -> Self {
         move |error| Self::Io { doing, error }
     }
 
