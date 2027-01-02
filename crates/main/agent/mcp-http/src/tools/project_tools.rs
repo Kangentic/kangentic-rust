@@ -1,21 +1,35 @@
-//! `project-tools.ts`: the projects of this computer, and a new one for a folder.
+//! `project-tools.ts`: the projects of this computer, a new one for a folder, and one that goes after the user's yes.
 
 use std::sync::Arc;
 
 use kangentic_mcp_server::schema::{SchemaExt, object, string};
 use kangentic_mcp_server::{Access, Definition, ToolResult};
+use kangentic_shared_domain::js::trim;
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::request::project_resolver::{PlacedProject, RequestResolver};
+use crate::error::ToolError;
+use crate::request::delete_project::{DeletedProject, ProjectDeletes, ProjectToDelete};
+use crate::request::owner_deed::{DeedCaller, IN_THE_LEFT_PANEL, with_owners_yes};
+use crate::request::project_resolver::{PlacedProject, RequestResolver, Unresolved};
 use crate::request::register_project::{
     BoardSource, RegisterProjectInput, RegisterProjectOutcome, Registrations,
 };
 use crate::request::toolbox::Toolbox;
 
+/// What the tools do to the projects.
+#[derive(Clone)]
+pub struct ProjectChanges {
+    pub registrations: Arc<Registrations>,
+    pub deletes: Arc<dyn ProjectDeletes>,
+}
+
+/// `caller_session_id` is `None` for a caller whose user cannot be asked.
 pub fn register(
     tools: &mut Toolbox,
     resolver: &Arc<RequestResolver>,
-    registrations: &Arc<Registrations>,
+    changes: &ProjectChanges,
+    caller_session_id: Option<&str>,
 ) {
     let projects = Arc::clone(resolver);
     tools.add(
@@ -56,6 +70,15 @@ pub fn register(
             }
         },
     );
+    add_register(tools, resolver, &changes.registrations);
+    add_delete(tools, resolver, &changes.deletes, caller_session_id);
+}
+
+fn add_register(
+    tools: &mut Toolbox,
+    resolver: &Arc<RequestResolver>,
+    registrations: &Arc<Registrations>,
+) {
     let (resolver, registrations) = (Arc::clone(resolver), Arc::clone(registrations));
     tools.add(
         Definition::new("kangentic_register_project")
@@ -119,6 +142,88 @@ pub fn register(
             }
         },
     );
+}
+
+fn add_delete(
+    tools: &mut Toolbox,
+    resolver: &Arc<RequestResolver>,
+    deletes: &Arc<dyn ProjectDeletes>,
+    caller_session_id: Option<&str>,
+) {
+    let (resolver, deletes) = (Arc::clone(resolver), Arc::clone(deletes));
+    let session = caller_session_id.map(str::to_owned);
+    tools.add(
+        Definition::new("kangentic_delete_project")
+            .description(
+                "Delete a project from Kangentic with its boards, tasks, backlog and worktrees. The \
+                repository and its branches stay. Refused for the project you work in or the one open in \
+                Kangentic, while anything runs in it or an unfinished workflow uses it, and when a worktree \
+                has uncommitted files or cannot be read. The user has to say yes first: the first call \
+                changes nothing and returns the question to ask them, and the same call after their yes \
+                deletes it.",
+            )
+            .arguments(object().field(
+                "project",
+                string().min(1).describe(
+                    "Name or id of the project to delete. There is no default.",
+                ),
+            ))
+            .access(Access::Mutating),
+        move |call| {
+            let (resolver, deletes) = (Arc::clone(&resolver), Arc::clone(&deletes));
+            let session = session.clone();
+            async move {
+                let asked: DeleteProjectInput = call.parse()?;
+                let deleting = delete_project(&resolver, &*deletes, session, &asked.project);
+                let DeletedProject { name, folder_left } = resolver.change_places(deleting).await?;
+                let mut lines = vec![format!("Deleted project \"{name}\".")];
+                lines.extend(folder_left.map(|folder| {
+                    format!(
+                        "Another program holds files in {folder} on the user's computer, so that folder is still there. Tell them."
+                    )
+                }));
+                Ok(ToolResult::text(lines.join("\n")))
+            }
+        },
+    );
+}
+
+#[derive(Deserialize)]
+struct DeleteProjectInput {
+    project: String,
+}
+
+async fn delete_project(
+    resolver: &RequestResolver,
+    deletes: &dyn ProjectDeletes,
+    caller_session_id: Option<String>,
+    selector: &str,
+) -> Result<DeletedProject, ToolError> {
+    // A blank one would name the caller's own project.
+    if trim(selector).is_empty() {
+        let words = "Nothing was deleted. Pass the project to delete.";
+        return Err(ToolError::refused(words.to_owned()));
+    }
+    let project =
+        resolver
+            .resolve_project(Some(selector))
+            .map_err(|unresolved| match unresolved {
+                Unresolved::Refused(why) => ToolError::refused(why),
+                Unresolved::Failed(error) => error,
+            })?;
+    let own = resolver.default_project();
+    let asked = ProjectToDelete {
+        project_id: project.project_id,
+        caller_project_id: own.project_id,
+        caller_session_id,
+    };
+    let caller = DeedCaller {
+        context: &*own.context,
+        session_id: asked.caller_session_id.as_deref(),
+        otherwise: IN_THE_LEFT_PANEL,
+    };
+    let deed = deletes.describe(&asked).await?;
+    with_owners_yes(caller, deed, |key| deletes.delete(&asked, &key)).await
 }
 
 /// `{ items }`

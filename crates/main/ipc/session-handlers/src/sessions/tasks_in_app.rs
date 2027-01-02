@@ -244,6 +244,10 @@ impl ProjectSessions for AppTerminals {
     fn close_in_host(&self, project_id: &str) -> Work<'static, ()> {
         done(self.0.close_project_in_host(project_id))
     }
+
+    fn has_live_or_starting_in_project(&self, project_id: &str) -> bool {
+        self.0.has_live_or_starting_session_in_project(project_id)
+    }
 }
 
 impl MoveSessions for AppTerminals {

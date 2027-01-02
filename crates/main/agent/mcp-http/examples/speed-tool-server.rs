@@ -23,6 +23,8 @@ mod diagnostics;
 mod fakes;
 #[path = "../tests/recordings/memory.rs"]
 mod memory;
+#[path = "../tests/recordings/project_deletes.rs"]
+mod project_deletes;
 #[path = "../tests/recordings/registration.rs"]
 mod registration;
 #[path = "../tests/recordings/scripted_page.rs"]

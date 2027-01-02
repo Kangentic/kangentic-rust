@@ -430,6 +430,46 @@ async fn an_agent_adds_a_project_only_inside_the_test_folder() {
     assert_eq!(names_in(&outside), before);
 }
 
+/// No agent runs here, so the user's yes cannot be read, and the question ends at the left panel.
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn an_agent_deletes_no_project_without_a_yes_and_never_its_own() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let (why, is_error) = agent
+        .call(
+            "kangentic_delete_project",
+            json!({ "project": "Test project" }),
+        )
+        .await;
+    assert!(is_error && why.contains("the project it works in"), "{why}");
+
+    let other = Path::new(&desktop.project_path().await).with_file_name("other");
+    std::fs::create_dir_all(&other).unwrap();
+    fill_repository(&other);
+    let asked = json!({ "path": other.display().to_string(), "name": "Other" });
+    agent.does("kangentic_register_project", asked).await;
+    let delete = async || {
+        let asked = json!({ "project": "Other" });
+        let (why, is_error) = agent.call("kangentic_delete_project", asked).await;
+        assert!(is_error, "{why}");
+        why
+    };
+    let why = delete().await;
+    assert!(why.contains("in Kangentic's left panel"), "{why}");
+
+    // Without this it would be the same answer, and the check is what keeps the work.
+    let checkout = other.join(".kangentic").join("worktrees").join("7");
+    let folder = checkout.display().to_string();
+    git(&other, &["worktree", "add", "-q", "-b", "seven", &folder]);
+    std::fs::write(checkout.join("new.txt"), "x").unwrap();
+    let why = delete().await;
+    assert!(why.contains("These have uncommitted files: 7."), "{why}");
+
+    let listed = agent.does("kangentic_list_projects", json!({})).await;
+    assert!(listed.contains("Other"), "{listed}");
+}
+
 /// The cases of `mcp-closed-project-files.test.ts`. A change writes the database to the board's file, and the database of a
 /// project that is not open has not seen the pull.
 // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder

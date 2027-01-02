@@ -13,17 +13,22 @@ use crate::page::Page;
 /// The list of 0.74.0, as the tests of the settings hold the app's own list against it.
 const RECORDING: &str =
     include_str!("../../../../../renderer/components/settings/panel/fixtures/mcp-tools.json");
+/// The tools it does not have, and the ones that say something else since.
+const NEWER: &str =
+    include_str!("../../../../../renderer/components/settings/panel/fixtures/newer/mcp-tool.json");
 
 #[derive(Deserialize)]
-struct Recording {
-    cases: Vec<Case>,
+struct Recording<Output> {
+    cases: Vec<Case<Output>>,
 }
 
 #[derive(Deserialize)]
-struct Case {
-    /// The page of the documentation, the groups and the tools.
-    output: (String, Vec<Group>, Vec<Tool>),
+struct Case<Output> {
+    output: Output,
 }
+
+/// The page of the documentation, the groups and the tools.
+type List = (String, Vec<Group>, Vec<Tool>);
 
 /// Its fields stand in a list, in this order.
 #[derive(Deserialize)]
@@ -51,9 +56,16 @@ struct Listed {
 
 impl Listed {
     fn read() -> Self {
-        let recording: Recording = serde_json::from_str(RECORDING).expect("a recording");
+        let recording: Recording<List> = serde_json::from_str(RECORDING).expect("a recording");
         let case = recording.cases.into_iter().next().expect("its one case");
-        let (_, groups, tools) = case.output;
+        let (_, groups, mut tools) = case.output;
+        let newer: Recording<Tool> = serde_json::from_str(NEWER).expect("a recording");
+        for Case { output: newer } in newer.cases {
+            match tools.iter_mut().find(|tool| tool.name == newer.name) {
+                Some(tool) => *tool = newer,
+                None => tools.push(newer),
+            }
+        }
         Self { groups, tools }
     }
 

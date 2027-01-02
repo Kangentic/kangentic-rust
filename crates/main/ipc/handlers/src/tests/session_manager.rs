@@ -233,6 +233,40 @@ fn what_is_asked_about_a_session_is_answered_for_that_session() {
     .unwrap();
 }
 
+/// An agent's delete of a project is refused on this, and would end whatever it misses.
+// runs-here: the terminal host is a fake, so no process starts or ends.
+#[test]
+fn a_project_is_busy_from_the_first_moment_of_a_start_until_its_session_ends() {
+    play(async {
+        let World { quiet, .. } = world().await;
+        let is_busy = |project_id: &str| {
+            quiet
+                .manager
+                .has_live_or_starting_session_in_project(project_id)
+        };
+        assert!(is_busy("project-1") && is_busy("project-2"));
+        assert!(!is_busy("project-3"));
+
+        // Nobody can see this one yet, neither while it starts nor when it runs.
+        let hidden = input(&quiet, 3, json!({ "hiddenUntilAdopted": true }));
+        let mut starting = Box::pin(quiet.start(hidden));
+        assert!(starting.as_mut().now_or_never().is_none());
+        assert!(is_busy("project-3"));
+        starting.await.unwrap();
+        assert!(
+            quiet
+                .manager
+                .find_live_session_by_task_id("task-3")
+                .is_none()
+        );
+        assert!(is_busy("project-3"));
+
+        quiet.exit("s-3", 0).await;
+        assert!(!is_busy("project-3") && is_busy("project-1"));
+    })
+    .unwrap();
+}
+
 // runs-here: the terminal host is a fake, so no process starts or ends.
 #[test]
 fn a_session_started_through_the_app_is_in_the_manager() {

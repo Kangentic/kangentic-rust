@@ -424,11 +424,18 @@ impl RequestResolver {
         registrations: &Registrations,
         input: RegisterProjectInput,
     ) -> Result<RegisterProjectOutcome, ToolError> {
-        let outcome = registrations
-            .register(&self.default_project_id, input, &self.reports)
-            .await;
+        let registering = registrations.register(&self.default_project_id, input, &self.reports);
+        self.change_places(registering).await
+    }
+
+    /// Does something to the projects, their groups or their boards, and lets go of the list this request holds.
+    pub(crate) async fn change_places<Answer>(
+        &self,
+        change: impl Future<Output = Answer>,
+    ) -> Answer {
+        let answer = change.await;
         *self.projects.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        outcome
+        answer
     }
 
     pub(crate) fn reports(&self) -> &ToolReports {

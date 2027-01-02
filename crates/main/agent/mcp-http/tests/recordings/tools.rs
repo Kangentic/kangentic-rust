@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::diagnostics::diagnostics;
-use crate::registration::registrations;
+use crate::registration::project_changes;
 use crate::search::search_tools_of;
 use crate::tasks::task_tools_of;
 use crate::world::{Agent, Log, OWN, World};
@@ -41,6 +41,15 @@ pub struct Who {
     session_id: Option<String>,
 }
 
+impl Who {
+    pub fn of_session(session_id: Option<&str>) -> Self {
+        Self {
+            task_id: None,
+            session_id: session_id.map(str::to_owned),
+        }
+    }
+}
+
 /// Adds the tools of one kind.
 pub fn add_set(tools: &mut Toolbox, set: &str, world: &World, who: &Who) {
     let resolver = &world.resolver;
@@ -55,7 +64,9 @@ pub fn add_set(tools: &mut Toolbox, set: &str, world: &World, who: &Who) {
         "workflow" => workflow_tools::register(tools, resolver, task, session),
         "background" => background_shell_tools::register(tools, Arc::new(Shells::default()), None),
         "diagnostics" => diagnostics_tools::register(tools, resolver, &diagnostics(world, None)),
-        "project" => project_tools::register(tools, resolver, &registrations(world, None)),
+        "project" => {
+            project_tools::register(tools, resolver, &project_changes(world, None), session);
+        }
         "search" => {
             let folder = TempDir::new().unwrap();
             search_tools::register(
@@ -77,7 +88,7 @@ pub fn add_set(tools: &mut Toolbox, set: &str, world: &World, who: &Who) {
 }
 
 /// The tools of one kind.
-fn tools_of(set: &str, world: &World, who: &Who) -> Tools {
+pub fn tools_of(set: &str, world: &World, who: &Who) -> Tools {
     let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
     add_set(&mut tools, set, world, who);
     tools.finish().unwrap()
@@ -115,7 +126,7 @@ pub fn newer_tools() -> Vec<Value> {
         recorded["cases"][0]["output"].clone()
     };
     let mut tools = vec![recorded("move-tool")];
-    for list in ["read-tools", "workflow-tools"] {
+    for list in ["read-tools", "workflow-tools", "place-tools"] {
         tools.extend(recorded(list).as_array().unwrap().iter().cloned());
     }
     tools

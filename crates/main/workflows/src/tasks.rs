@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-use indexmap::IndexSet;
-use kangentic_shared_types::{Project, Task, Workflow, WorkflowDraftTask};
+use indexmap::{IndexMap, IndexSet};
+use kangentic_shared_types::{Project, Task, Workflow, WorkflowDraftTask, WorkflowState};
 
 use crate::error::Result;
 use crate::service::lanes::board_id_of;
@@ -155,27 +155,67 @@ impl Workflows {
         };
         let mut titles = Vec::new();
         for project in self.app.projects.list()? {
-            let drafts = || -> Result<Vec<String>> {
-                let Some(database) = self.existing_database(&project.id)? else {
-                    return Ok(Vec::new());
-                };
-                let mut workflows = self.workflows_in(&database).list_open()?;
-                workflows.retain(|workflow| {
-                    let mut planned = workflow.draft.iter().flat_map(|draft| &draft.tasks);
-                    planned.any(|planned| {
-                        planned.project_id.as_deref().unwrap_or(&project.id) == project_id
-                            && is_on_board(planned)
-                    })
-                });
-                Ok(workflows.into_iter().map(|open| open.title).collect())
-            };
-            match drafts() {
-                Ok(drafts) => titles.extend(drafts),
+            match self.drafts_planning(&project.id, project_id, is_on_board) {
+                Ok(drafts) => titles.extend(drafts.into_iter().map(|open| open.title)),
                 Err(error) if error.is_sqlite() => self.report(&error, "drafts_read"),
                 Err(error) => return Err(error),
             }
         }
         Ok(titles)
+    }
+
+    /// The titles of the unfinished workflows that break when this project goes, each once: its own, the ones its
+    /// tasks are in, and the ones that plan a task in it, whichever project they belong to. One that is hidden with
+    /// its SSH host counts too.
+    ///
+    /// # Errors
+    /// When a project cannot be read. An agent may not delete this one then.
+    pub fn unfinished_workflows_using(&self, project_id: &str) -> Result<Vec<String>> {
+        let mut titles: IndexMap<String, String> = IndexMap::new();
+        let mut note = |workflow: Workflow| titles.insert(workflow.id, workflow.title);
+        if let Some(database) = self.existing_database(project_id)? {
+            for workflow in self.workflows_in(&database).list_open()? {
+                note(workflow);
+            }
+            let memberships = self.tasks_in(&database).list_workflow_memberships()?;
+            // A workflow is often in this same project, and each look takes the database itself.
+            drop(database);
+            for membership in memberships {
+                let home = membership.workflow_project_id.as_deref();
+                let home = home.unwrap_or(project_id);
+                let workflow = self.stored_workflow(home, &membership.workflow_id)?;
+                if let Some(workflow) = workflow.filter(|open| open.state != WorkflowState::Done) {
+                    note(workflow);
+                }
+            }
+        }
+        for project in self.app.projects.list_including_hidden()? {
+            for workflow in self.drafts_planning(&project.id, project_id, |_| true)? {
+                note(workflow);
+            }
+        }
+        Ok(titles.into_values().collect())
+    }
+
+    /// The unfinished workflows of one project that plan a matching task in another, or in itself.
+    fn drafts_planning(
+        &self,
+        home_project_id: &str,
+        project_id: &str,
+        matches: impl Fn(&WorkflowDraftTask) -> bool,
+    ) -> Result<Vec<Workflow>> {
+        let Some(database) = self.existing_database(home_project_id)? else {
+            return Ok(Vec::new());
+        };
+        let mut workflows = self.workflows_in(&database).list_open()?;
+        workflows.retain(|workflow| {
+            let mut planned = workflow.draft.iter().flat_map(|draft| &draft.tasks);
+            planned.any(|planned| {
+                let planned_in = planned.project_id.as_deref().unwrap_or(home_project_id);
+                planned_in == project_id && matches(planned)
+            })
+        });
+        Ok(workflows)
     }
 
     /// `linkEndState`

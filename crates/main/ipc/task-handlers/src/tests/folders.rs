@@ -274,7 +274,7 @@ impl Clock for TokioClock {
     }
 }
 
-/// What the worktrees have of the app, for a test that asks nothing of it.
+/// What the worktrees have of the app, for a test that asks it for a small file at most.
 pub(super) struct Unasked;
 
 impl Telemetry for Unasked {
@@ -298,8 +298,10 @@ impl ErrorReports for Unasked {
 }
 
 impl AppFiles for Unasked {
-    fn read_file_tracked<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
-        unreachable!()
+    fn read_file_tracked<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
+        let text = std::fs::read_to_string(path);
+        let text = text.map_err(|error| DiskError::new(&error, "open", path));
+        Box::pin(async { text })
     }
 
     fn open_read_blocking_rename<'a>(&'a self, _: &'a str) -> BoxFuture<'a, ()> {

@@ -519,6 +519,10 @@ impl ProjectSessions for NoAgents {
     fn close_in_host(&self, _project_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(async { Ok(()) })
     }
+
+    fn has_live_or_starting_in_project(&self, _project_id: &str) -> bool {
+        false
+    }
 }
 
 /// An opened project brings no agent back and starts none. Its paused sessions stay paused.

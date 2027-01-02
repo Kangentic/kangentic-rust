@@ -1,5 +1,7 @@
 //! `fixtures/record/projects.ts`
 
+mod for_agents;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::error::Error;
@@ -326,6 +328,10 @@ impl ProjectSessions for FakeApp {
     fn close_in_host(&self, project_id: &str) -> Done {
         let closed = self.later("close-in-host", json!([project_id]));
         Box::pin(closed.map(|answer| answer.map(drop)))
+    }
+
+    fn has_live_or_starting_in_project(&self, project_id: &str) -> bool {
+        self.quiet::<String>("busy-project", "").as_deref() == Some(project_id)
     }
 }
 

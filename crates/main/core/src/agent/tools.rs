@@ -35,6 +35,7 @@ use kangentic_agent_mcp_http::request::context::{
 };
 use kangentic_agent_mcp_http::request::register_project::Registrations;
 use kangentic_agent_mcp_http::tools::diagnostics_tools::Diagnostics;
+use kangentic_agent_mcp_http::tools::project_tools::ProjectChanges;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
@@ -75,6 +76,7 @@ use super::no_task_agents::{
     AgentlessServices, ChangedSettings, GuideForTools, MovesOfAgents, PortsOfTasks, WaitingMessages,
 };
 use super::owner_words::design_guide;
+use super::project_deletes::DeletesHere;
 use super::steering::{SteeringFrom, SteeringSide};
 use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
 use super::turn_ends::TurnEndSide;
@@ -283,12 +285,15 @@ impl ToolSide {
             usage: Arc::clone(&sides.git.usage_of_parts),
             clock: Arc::new(SystemClock),
             agents: Arc::new(sides.agents.list.clone()),
-            registrations: Arc::new(Registrations::new(
-                Arc::new(registering),
-                Arc::new(SystemFiles),
-                Arc::new(LocalDisk),
-                platform,
-            )),
+            project_changes: ProjectChanges {
+                registrations: Arc::new(Registrations::new(
+                    Arc::new(registering),
+                    Arc::new(SystemFiles),
+                    Arc::new(LocalDisk),
+                    platform,
+                )),
+                deletes: Arc::new(DeletesHere::new(desk, parts)),
+            },
             search: sides.search.tools.clone(),
             diagnostics: Arc::new(Diagnostics {
                 files: Arc::new(SystemFiles),

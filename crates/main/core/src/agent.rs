@@ -9,6 +9,7 @@ pub mod naming;
 pub mod no_task_agents;
 pub mod owner_words;
 pub mod plan_approvals;
+pub mod project_deletes;
 pub mod prompt_host;
 pub mod spawns;
 pub mod starting;

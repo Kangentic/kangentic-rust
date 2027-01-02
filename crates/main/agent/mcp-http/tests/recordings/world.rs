@@ -40,7 +40,7 @@ use tokio::net::TcpStream;
 use crate::search::Model;
 
 pub const OWN: &str = "aaaaaaaa-0000-4000-8000-000000000001";
-const OTHER: &str = "bbbbbbbb-0000-4000-8000-000000000002";
+pub const OTHER: &str = "bbbbbbbb-0000-4000-8000-000000000002";
 
 /// Every command the original has.
 static COMMANDS: LazyLock<Vec<String>> = LazyLock::new(|| {
@@ -155,7 +155,7 @@ pub struct Facts {
     projects: Mutex<Vec<Project>>,
     databases: Mutex<BTreeMap<String, Arc<Mutex<Connection>>>>,
     pub log: Log,
-    /// What was asked about a move to another project, in order. The recordings say nothing of it.
+    /// What was asked about a move to another project or the delete of one, in order. The recordings say nothing of it.
     pub move_log: Log,
     /// How many answers of each list the world has given.
     given: Mutex<BTreeMap<String, usize>>,
@@ -210,12 +210,16 @@ impl FakeApp {
         lock(&self.projects).push(project);
     }
 
+    pub fn remove(&self, project_id: &str) {
+        lock(&self.projects).retain(|project| project.id != project_id);
+    }
+
     pub fn all_projects(&self) -> Vec<Project> {
         lock(&self.projects).clone()
     }
 
     /// The next answer of a list of the world. Its last one stays.
-    fn next_of(&self, name: &str) -> Value {
+    pub fn next_of(&self, name: &str) -> Value {
         let mut given = lock(&self.given);
         let given = given.entry(name.to_owned()).or_default();
         let answers = self.world[name].as_array();

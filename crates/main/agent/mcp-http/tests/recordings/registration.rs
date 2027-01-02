@@ -16,7 +16,7 @@ use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::request::register_project::{
     RegistrationApp, RegistrationHosts, Registrations,
 };
-use kangentic_agent_mcp_http::tools::project_tools;
+use kangentic_agent_mcp_http::tools::project_tools::{self, ProjectChanges};
 use kangentic_agent_mcp_http::{ToolError, Toolbox};
 use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_config::disk::{Disk, DiskError, FileStamp, Syscall};
@@ -31,6 +31,7 @@ use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
 use crate::memory::MemoryFiles;
+use crate::project_deletes::Deleting;
 use crate::world::{Agent, FakeApp, World, project_row};
 
 const NEW: &str = "cccccccc-0000-4000-8000-000000000003";
@@ -353,11 +354,11 @@ impl RegistrationHosts for Registering {
     }
 }
 
-/// What adds projects, on the disk of a case.
-pub fn registrations(
+/// What adds and deletes projects, on the disk of a case.
+pub fn project_changes(
     world: &World,
     case: Option<(Arc<MemoryFiles>, Platform)>,
-) -> Arc<Registrations> {
+) -> ProjectChanges {
     let (files, platform) = case.unwrap_or_else(|| {
         (
             Arc::new(MemoryFiles::new(&BTreeMap::new())),
@@ -372,12 +373,15 @@ pub fn registrations(
         files: Arc::clone(&files),
         refuses: world.app.world["writeFails"] == true,
     };
-    Arc::new(Registrations::new(
-        Arc::new(app),
-        files,
-        Arc::new(disk),
-        platform,
-    ))
+    ProjectChanges {
+        registrations: Arc::new(Registrations::new(
+            Arc::new(app),
+            files,
+            Arc::new(disk),
+            platform,
+        )),
+        deletes: Arc::new(Deleting(world.app.clone())),
+    }
 }
 
 async fn registered(agent: &Agent, case: &Case, platform: Platform) -> Value {
@@ -390,10 +394,10 @@ async fn registered(agent: &Agent, case: &Case, platform: Platform) -> Value {
     let world = World::new(setup);
     let (app, log) = (world.app.clone(), world.log.clone());
     let files = Arc::new(MemoryFiles::new(case.files()));
-    let registrations = registrations(&world, Some((Arc::clone(&files), platform)));
+    let changes = project_changes(&world, Some((Arc::clone(&files), platform)));
     agent.give(move || {
         let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
-        project_tools::register(&mut tools, &world.resolver, &registrations);
+        project_tools::register(&mut tools, &world.resolver, &changes, None);
         tools.finish().unwrap()
     });
     let before = agent.call("kangentic_list_projects", &json!({})).await;
@@ -439,10 +443,10 @@ async fn shows_the_projects_there_are() {
     let agent = Agent::start().await;
     for case in load(env!("CARGO_MANIFEST_DIR"), "listed-projects") {
         let world = World::new(case.argument(0));
-        let registrations = registrations(&world, None);
+        let changes = project_changes(&world, None);
         agent.give(move || {
             let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
-            project_tools::register(&mut tools, &world.resolver, &registrations);
+            project_tools::register(&mut tools, &world.resolver, &changes, None);
             tools.finish().unwrap()
         });
         let result = agent.call("kangentic_list_projects", &json!({})).await;
@@ -456,10 +460,10 @@ async fn shows_the_groups_and_the_boards() {
     let agent = Agent::start().await;
     for case in load(env!("CARGO_MANIFEST_DIR"), "newer/places-listed") {
         let world = World::new(case.argument(0));
-        let (registrations, log) = (registrations(&world, None), world.log.clone());
+        let (changes, log) = (project_changes(&world, None), world.log.clone());
         agent.give(move || {
             let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
-            project_tools::register(&mut tools, &world.resolver, &registrations);
+            project_tools::register(&mut tools, &world.resolver, &changes, None);
             tools.finish().unwrap()
         });
         let result = agent.call("kangentic_list_projects", &json!({})).await;
@@ -480,10 +484,10 @@ async fn keeps_the_default_columns_when_the_file_of_the_host_is_too_large() {
     setup["hostFile"]["content"] = json!("x".repeat(1_000_000));
     let world = World::new(setup);
     let files = Arc::new(MemoryFiles::new(case.files()));
-    let registrations = registrations(&world, Some((files, Platform::Linux)));
+    let changes = project_changes(&world, Some((files, Platform::Linux)));
     agent.give(move || {
         let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
-        project_tools::register(&mut tools, &world.resolver, &registrations);
+        project_tools::register(&mut tools, &world.resolver, &changes, None);
         tools.finish().unwrap()
     });
     let request = json!({ "path": "~/app", "host": "build box" });

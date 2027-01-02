@@ -1,12 +1,15 @@
 ---
 type: Reference
 title: Project tools
-description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), and kangentic_move_task_to_project (a started task needs the user's yes, rolled back if an attachment fails to copy).
+description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), kangentic_delete_project (after the user's yes, and what refuses it), and kangentic_move_task_to_project (a started task needs the user's yes, rolled back if an attachment fails to copy).
 tags: [mcp, projects, routing]
 sources:
   - resource: crates/main/agent/mcp-http/src/tools/project_tools.rs
   - resource: crates/main/agent/mcp-http/src/request/project_resolver.rs
   - resource: crates/main/agent/mcp-http/src/request/register_project.rs
+  - resource: crates/main/agent/mcp-http/src/request/delete_project.rs
+  - resource: crates/main/ipc/task-handlers/src/projects/delete_for_agents.rs
+    title: what the app answers to the checks
   - resource: crates/main/project-boards/src/boards_by_name.rs
   - resource: crates/main/agent/commands/src/board_resolver.rs
   - resource: crates/main/agent/mcp-http/src/tools/task_tools.rs
@@ -23,7 +26,7 @@ Every Kangentic MCP tool that acts on a project accepts an optional `project` pa
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `project` | string | Project name (case-insensitive exact) or project UUID. Omit to target the active project. |
+| `project` | string | Project name (case-insensitive exact) or project UUID. Omit to target the active project. [kangentic_delete_project](#kangentic_delete_project) has no default. |
 
 When `project` is set the tool response is prefixed with `[Project: <name> (<shortId>)]` so the caller can confirm where the action landed. `kangentic_create_task` always emits this prefix, including when it falls back to the active project, so a misrouted create is visible up front. So do the tools that create or delete a column and those that write a board profile or a prompt. Column resolution, `baseBranch` / `branchName` / `useWorktree`, auto-spawn side effects, and session lookups all apply against the *target* project.
 
@@ -90,6 +93,26 @@ A `kangentic.json` copied from another project brings that project's column ids.
 **The reply.** The text gives the project's name and id, says it is routable now as `project`, names the board's source and columns, and gives the base branch and where it came from, then any warnings. `structuredContent` carries the same facts, `board` (source, columns, warnings) and `baseBranch` among them, with `path` and its `location` (`local` or `host`), and for a project on a host its `shellFolder` and `hostId`. On this computer the tool also keeps `.kangentic/`, `kangentic.local.json` and `.claude/settings.local.json` out of git before anything is written there, through `.kangentic/.gitignore` and the clone's own `.git/info/exclude`, never the tracked `.gitignore`. Then it writes the MCP config for the folder.
 
 The new project routes on the very next call, because every request reads the project list again. The "Registered projects" list in the server instructions is fixed for a client session, so it shows the project only after the MCP client reconnects. `kangentic_list_projects` shows it at once.
+
+### kangentic_delete_project
+
+Delete a project from Kangentic, with its boards, tasks, backlog, attachments and worktrees. The repository and its branches stay, and so does a `kangentic.json` that git tracks. For a project on an SSH host nothing on the host is touched, so its worktrees stay there too.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `project` | string | Yes | Project name or UUID. It has no default. |
+
+It needs the user's yes, read the same way as for [a reset](task-tools.md#approving-a-reset). The question gives the project's name and path, and how many boards, tasks, backlog items and worktrees it has. The path has to be in the question the user saw, since two projects can share a name.
+
+**What it refuses.** Every check runs before the question and again after the yes, and a check that cannot be answered refuses. The user can still delete the project in the left panel, which has none of these checks.
+
+- The project the calling agent works in, and the project open in Kangentic.
+- A folder another Kangentic install owns.
+- A project where an agent, a Command Terminal or a shell is running or starting.
+- A project an unfinished workflow uses. The workflow can be the project's own, or one in another project that has a task here or, before it starts, plans one here.
+- A worktree with uncommitted files, with commits on no branch, or that cannot be read. Worktrees no task names count too, such as one an agent made by hand and one the [orphan sweep](../../architecture/worktrees/worktree-lifecycle.md) set aside. When the project's folder is missing, its worktrees count as unread. Files git ignores do not count.
+
+When another program holds a file in `.kangentic/`, the project is deleted and the reply names the folder that stayed.
 
 ### kangentic_move_task_to_project
 

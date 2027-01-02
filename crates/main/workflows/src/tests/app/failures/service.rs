@@ -639,6 +639,65 @@ fn only_the_plans_that_put_a_task_on_this_board_count() {
     });
 }
 
+/// A project an agent wants to delete. A workflow that is missed here loses its tasks, its plan or itself.
+#[test]
+fn every_unfinished_workflow_that_a_project_is_part_of_is_found() {
+    let plan = |id: &str, project_id: &str| {
+        let draft = json!({ "links": [], "tasks": [{
+            "key": "one", "title": "One", "project_id": project_id, "skipped_swimlane_ids": [], "wait_swimlane_ids": [],
+        }] });
+        format!(
+            "INSERT INTO workflows (id, title, state, created_at, draft_json) VALUES ('{id}', 'Plan {id}', 'draft', '{id}', '{draft}')"
+        )
+    };
+    let in_finished = "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at, workflow_id, workflow_project_id) \
+         SELECT 'over', 'Over', 9, id, 9, 't', 't', 'finished', 'a' FROM swimlanes WHERE role = 'todo'";
+    let world = json!({
+        "projects": [{ "id": "a" }, { "id": "b" }, { "id": "c", "hidden": true }],
+        "rows": {
+            "a": [
+                workflow("running"),
+                "INSERT INTO workflows (id, title, state, created_at) VALUES ('finished', 'Finished', 'done', 't')",
+                plan("1-elsewhere", "a"),
+                plan("2-from-another", "b"),
+            ],
+            "b": [member(TODO_B), in_finished, plan("3-own", "b"), plan("4-own-of-another", "a")],
+            "c": [plan("5-from-hidden", "b")],
+        },
+    });
+    with_world(world, |app| {
+        let using = |project_id: &str| app.workflows.unfinished_workflows_using(project_id);
+        assert_eq!(
+            using("b").unwrap(),
+            [
+                "Plan 4-own-of-another",
+                "Plan 3-own",
+                "Workflow w",
+                "Plan 2-from-another",
+                "Plan 5-from-hidden",
+            ]
+        );
+        assert!(
+            using("c")
+                .unwrap()
+                .contains(&"Plan 5-from-hidden".to_owned())
+        );
+
+        // One project that cannot be read may hold another, so nobody hears that these are all.
+        app.fake.set(&json!({ "closed": ["c"] }));
+        let why = using("b").unwrap_err().to_string();
+        assert_eq!(why, "The database connection is not open");
+        app.fake.set(&json!({ "closed": [] }));
+        execute(app, "c", "ALTER TABLE workflows RENAME TO elsewhere");
+        let why = using("b").unwrap_err().to_string();
+        assert!(why.contains("no such table: workflows"), "{why}");
+        execute(app, "c", "ALTER TABLE elsewhere RENAME TO workflows");
+        execute(app, "a", "ALTER TABLE workflows RENAME TO elsewhere");
+        assert!(using("b").is_err());
+        assert_eq!(reports(&events(app), "drafts_read"), 0);
+    });
+}
+
 #[test]
 fn boards_that_cannot_be_read_are_reported_and_their_tasks_shown_without_a_name() {
     let rows = [

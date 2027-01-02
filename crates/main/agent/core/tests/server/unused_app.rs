@@ -4,6 +4,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
+use kangentic_agent_launch::running_work::ApprovalDeed;
+use kangentic_agent_mcp_http::request::delete_project::{
+    DeletedProject, ProjectDeletes, ProjectToDelete,
+};
+use kangentic_agent_mcp_http::request::owner_deed::Acted;
 use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::request::register_project::{RegistrationApp, RegistrationHosts};
 use kangentic_agent_mcp_http::tools::browser_tools::{HistoryDirection, PageHistory};
@@ -42,6 +47,19 @@ impl RunningApp for Unused {
         _: Option<&str>,
         _: BaseRefs,
     ) -> BoxFuture<'static, Result<Vec<ProjectWorktrees>, ToolError>> {
+        unused()
+    }
+}
+
+impl ProjectDeletes for Unused {
+    fn describe(&self, _: &ProjectToDelete) -> BoxFuture<'static, Result<ApprovalDeed, ToolError>> {
+        unused()
+    }
+    fn delete(
+        &self,
+        _: &ProjectToDelete,
+        _: &str,
+    ) -> BoxFuture<'static, Result<Acted<DeletedProject>, ToolError>> {
         unused()
     }
 }

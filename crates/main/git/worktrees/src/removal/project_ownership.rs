@@ -104,6 +104,21 @@ pub struct FolderEvidence {
     pub folder_empty: bool,
 }
 
+impl FolderEvidence {
+    const NONE: Self = Self {
+        has_tasks: false,
+        shares_folder_entry: false,
+        folder_empty: false,
+    };
+}
+
+/// What the folder says of its owner.
+struct MarkerRead {
+    /// The file, with what it names as it stands there.
+    marker: Option<(ProjectOwnerMarker, Map<String, Value>)>,
+    facts: OwnershipFacts,
+}
+
 /// `OwnershipDecision`
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnershipDecision {
@@ -317,13 +332,12 @@ impl Worktrees {
         .await
     }
 
-    async fn check_ownership(
+    /// The file in the folder, and how it compares with this database. Who reads it adds the token and the evidence.
+    async fn read_marker(
         &self,
         project_path: &str,
         database_path: &str,
-        database: Arc<dyn OwnerDatabase>,
-    ) -> Result<ProjectStanding, DatabaseFailure> {
-        let platform = self.platform();
+    ) -> Result<MarkerRead, DatabaseFailure> {
         let marker_path = self.marker_path_for(project_path);
         let marker = match self.parts().app_files.read_file_tracked(&marker_path).await {
             Ok(text) => parse_marker(&text),
@@ -345,22 +359,55 @@ impl Worktrees {
                 project_path: self.resolved_path(&marker.project_path).await,
             });
         }
+        Ok(MarkerRead {
+            marker,
+            facts: OwnershipFacts {
+                marker: resolved_marker,
+                project_path: resolved_project_path,
+                database_path: self.resolved_path(database_path).await,
+                database_token: None,
+                marker_database_exists,
+                evidence: FolderEvidence::NONE,
+            },
+        })
+    }
+
+    /// Whether another database that is there owns the folder, for an agent that wants to delete the project. It only
+    /// reads, so it gives no proof.
+    ///
+    /// # Errors
+    /// When nobody can tell. Nothing may be deleted then.
+    pub async fn is_folder_of_another_install(
+        &self,
+        project_path: &str,
+        database_path: &str,
+        database: Arc<dyn OwnerDatabase>,
+    ) -> Result<bool, DatabaseFailure> {
+        let MarkerRead { mut facts, .. } = self.read_marker(project_path, database_path).await?;
+        facts.database_token = blocking(move || database.token()).await?;
+        // The evidence only tells a claim from none, and never whether the folder is another's.
+        Ok(decide_ownership(&facts, self.platform()) == OwnershipDecision::Foreign)
+    }
+
+    async fn check_ownership(
+        &self,
+        project_path: &str,
+        database_path: &str,
+        database: Arc<dyn OwnerDatabase>,
+    ) -> Result<ProjectStanding, DatabaseFailure> {
+        let platform = self.platform();
+        let MarkerRead { marker, mut facts } =
+            self.read_marker(project_path, database_path).await?;
         let rows = Arc::clone(&database);
         let (database_token, tasks, session_ids) =
             blocking(move || -> Result<_, DatabaseFailure> {
                 Ok((rows.token()?, rows.tasks()?, rows.session_ids()?))
             })
             .await?;
-        let facts = OwnershipFacts {
-            marker: resolved_marker,
-            project_path: resolved_project_path,
-            database_path: self.resolved_path(database_path).await,
-            database_token,
-            marker_database_exists,
-            evidence: self
-                .read_folder_evidence(project_path, tasks, session_ids)
-                .await?,
-        };
+        facts.database_token = database_token;
+        facts.evidence = self
+            .read_folder_evidence(project_path, tasks, session_ids)
+            .await?;
         let owned = || ProjectStanding::Owned(grant_ownership(project_path));
         match decide_ownership(&facts, platform) {
             OwnershipDecision::Owned => {
@@ -739,6 +786,40 @@ mod tests {
             computer.owned("project")
         );
         assert!(token.is_some() && owner.token().unwrap() == token);
+    }
+
+    /// An agent's delete asks this before it takes the folder. It changes neither the file nor a database.
+    #[tokio::test]
+    async fn says_whose_folder_it_is_and_writes_nothing() {
+        let (computer, owner) = Computer::claimed().await;
+        computer.folder.write("data/other.db", "");
+        let before = computer.marker("project");
+        let asked = async |name: &str, database: &Arc<FakeDatabase>| {
+            let path = computer.folder.at(&format!("data/{name}.db"));
+            let worktrees = &computer.fake.worktrees;
+            let folder = computer.folder.at("project");
+            worktrees
+                .is_folder_of_another_install(&folder, &path, Arc::clone(database) as _)
+                .await
+        };
+        let stranger = Arc::new(with_task("one"));
+        assert!(!asked("owner", &owner).await.unwrap());
+        assert!(asked("other", &stranger).await.unwrap());
+        assert!(asked("other", &Arc::new(owner.copy())).await.unwrap());
+        assert_eq!(computer.marker("project"), before);
+        assert_eq!(stranger.token().unwrap(), None);
+
+        // The owner is gone, or there never was one.
+        std::fs::remove_file(computer.folder.at("data/owner.db")).unwrap();
+        assert!(!asked("other", &stranger).await.unwrap());
+        let file = computer.folder.at("project/.kangentic/project-owner.json");
+        std::fs::remove_file(&file).unwrap();
+        assert!(!asked("other", &stranger).await.unwrap());
+        assert_eq!(computer.marker("project"), None);
+
+        // Whose it is cannot be told.
+        std::fs::create_dir(&file).unwrap();
+        assert!(asked("other", &stranger).await.is_err());
     }
 
     /// The original's check throws there, and so nothing is swept.

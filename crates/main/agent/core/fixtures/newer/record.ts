@@ -3,12 +3,20 @@ import '../../../mcp-http/fixtures/record/no-builtin-modules';
 import '../http-listener';
 import { takeAwayDisk } from '../../../mcp-http/fixtures/record/empty-disk';
 import { withoutBoards } from '../../../mcp-http/fixtures/newer/without-boards';
+import { PLACE_TOOLS } from '../../../mcp-http/fixtures/record/newer-tools';
 import { claudeEvents, context, directive, hookEvent, long, one } from '../recordings/hooks';
-import { HELLO, SCENES, served, type Scene } from '../recordings/server';
+import { HELLO, LIST, SCENES, served, type Scene } from '../recordings/server';
 
 takeAwayDisk();
 
 const greetings = SCENES.map((scene): Scene => ({ ...scene, posts: scene.posts.filter(([, message]) => message === HELLO) }));
+
+/** The tools that 0.74.0 does not have, for each caller that asks for the list. */
+async function placeTools(scene: Scene): Promise<unknown> {
+  const { answers } = await served(scene, () => 'told') as { answers: { names: string[] }[] };
+  return answers.map(({ names }) => names.filter((name) => PLACE_TOOLS.includes(name)));
+}
+const lists = SCENES.slice(0, 1).map((scene): Scene => ({ ...scene, posts: scene.posts.filter(([, message]) => message === LIST) }));
 
 const before = [
   directive('extractDetail', { fields: ['shell_id', 'command'], nested: 'tool_input' }),
@@ -37,6 +45,7 @@ export default {
     now: '2026-08-04T12:00:00.000Z',
     inputs: greetings.filter((scene) => scene.posts.length > 0).map((scene): [Scene] => [scene]),
   },
+  'place-tools-of-callers': { call: placeTools, now: '2026-08-04T12:00:00.000Z', inputs: lists.map((scene): [Scene] => [scene]) },
   'hook-event': {
     call: hookEvent,
     inputs: [

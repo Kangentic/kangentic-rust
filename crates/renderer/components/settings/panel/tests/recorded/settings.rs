@@ -209,7 +209,7 @@ fn mcp_tools() {
             ])
         })
         .collect();
-    // The newer original says more of these tools.
+    // 0.74.0 does not have these tools, or says something else of them.
     let newer = load("newer/mcp-tool");
     for case in &newer {
         let name: String = case.argument(0);
@@ -225,8 +225,11 @@ fn mcp_tools() {
     assert_eq!(original[0], json!(MCP_SERVER_DOCS_URL));
     assert_eq!(original[1], json!(categories));
     let recorded = original[2].as_array().expect("the tools");
-    assert_eq!(recorded.len(), tools.len());
-    for (recorded, tool) in recorded.iter().zip(&tools) {
+    let is_recorded = |tool: &Value| recorded.iter().any(|known| known[0] == tool[0]);
+    let (known, added): (Vec<_>, Vec<_>) = tools.iter().partition(|tool| is_recorded(tool));
+    assert!(added.into_iter().all(is_newer));
+    assert_eq!(recorded.len(), known.len());
+    for (recorded, tool) in recorded.iter().zip(known) {
         assert_eq!(recorded[0], tool[0], "the order");
         assert!(is_newer(tool) || recorded == tool, "{tool}");
     }

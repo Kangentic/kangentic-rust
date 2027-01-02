@@ -199,8 +199,9 @@ fn in_this_zone(original: String, state: &Value) -> String {
     })
 }
 
-/// The newer original says something else of one tool. The recordings of the settings panel hold what it says.
-fn with_newer_tool_text(tab: &str, original: String) -> String {
+/// The newer original says something else of one tool and has more of them. The recordings of the settings panel hold
+/// what it says. A new tool is drawn as the one before it.
+fn with_newer_tools(tab: &str, mut original: String) -> String {
     if tab != "mcpServer" || !original.contains("Move Task to Project") {
         return original;
     }
@@ -208,7 +209,27 @@ fn with_newer_tool_text(tab: &str, original: String) -> String {
     assert!(original.contains(old), "the old text of the tool is there");
     let mut tools = MCP_TOOL_MANIFEST.iter();
     let tool = tools.find(|tool| tool.name == "kangentic_move_task_to_project");
-    original.replace(old, tool.expect("the tool").blurb)
+    original = original.replace(old, tool.expect("the tool").blurb);
+    const END: &str = "</button></li>";
+    for (before, tool) in MCP_TOOL_MANIFEST.iter().zip(&MCP_TOOL_MANIFEST[1..]) {
+        if original.contains(&format!(">{}{END}", tool.label)) || before.category != tool.category {
+            continue;
+        }
+        let row_end = original.find(&format!(">{}{END}", before.label));
+        let row_end = row_end.expect("the tool before it") + before.label.len() + END.len() + 1;
+        let row_start = original[..row_end].rfind("<li").expect("its row");
+        let row = original[row_start..row_end]
+            .replace(before.blurb, tool.blurb)
+            .replace(before.label, tool.label);
+        original.insert_str(row_end, &row);
+        let group = format!("mcp-tool-group-{}-toggle", tool.category.as_str());
+        let group = original.find(&group).expect("its group");
+        let count_end = group + original[group..].find("</span></span>").expect("its count");
+        let count_start = original[..count_end].rfind('>').expect("its count") + 1;
+        let count: usize = original[count_start..count_end].parse().expect("a number");
+        original.replace_range(count_start..count_end, &(count + 1).to_string());
+    }
+    original
 }
 
 fn assert_drawn_alike(recording: &str) {
@@ -221,7 +242,7 @@ fn assert_drawn_alike(recording: &str) {
             "Install new versions on their own while no agent is working.",
             "Install new versions when you close or open Kangentic.",
         );
-        let original = with_newer_tool_text(&tab, original);
+        let original = with_newer_tools(&tab, original);
         let difference = difference(&draw(tab, state), &original);
         wrong.extend(difference.map(|difference| format!("{name}, {difference}")));
     }

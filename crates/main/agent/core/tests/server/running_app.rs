@@ -24,6 +24,7 @@ use kangentic_agent_mcp_http::tools::answer_searches::AnswerSearches;
 use kangentic_agent_mcp_http::tools::background_shell_tools::BackgroundShellSessions;
 use kangentic_agent_mcp_http::tools::browser_capture_file::Captures;
 use kangentic_agent_mcp_http::tools::diagnostics_tools::Diagnostics;
+use kangentic_agent_mcp_http::tools::project_tools::ProjectChanges;
 use kangentic_agent_mcp_http::tools::session_send::{MessagePaste, SendOutcome};
 use kangentic_agent_mcp_http::tools::shell_pane_tools::ShellPanes;
 use kangentic_agent_mcp_http::tools::steering_tools::{
@@ -394,12 +395,15 @@ fn parts_of(
         )),
         clock: Arc::new(Noon),
         agents: Arc::new(world.app.clone()),
-        registrations: Arc::new(Registrations::new(
-            Arc::new(Unused),
-            Arc::clone(&files) as Arc<dyn Files>,
-            Arc::new(LocalDisk),
-            Platform::Linux,
-        )),
+        project_changes: ProjectChanges {
+            registrations: Arc::new(Registrations::new(
+                Arc::new(Unused),
+                Arc::clone(&files) as Arc<dyn Files>,
+                Arc::new(LocalDisk),
+                Platform::Linux,
+            )),
+            deletes: Arc::new(Unused),
+        },
         search,
         diagnostics: Arc::new(Diagnostics {
             files: Arc::clone(&files) as Arc<dyn Files>,

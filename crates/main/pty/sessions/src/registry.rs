@@ -264,6 +264,12 @@ impl SessionRegistry {
             .map(|session| session.to_session())
     }
 
+    /// Whether anything runs in the project or waits to, one that is still hidden included.
+    pub(crate) fn has_live_session_in_project(&self, project_id: &str) -> bool {
+        self.first(|session| session.project_id == project_id && session.is_live())
+            .is_some()
+    }
+
     pub fn has_session_for_task(&self, task_id: &str) -> bool {
         self.find_by_task_id(task_id).is_some()
     }

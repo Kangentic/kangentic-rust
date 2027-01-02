@@ -17,7 +17,6 @@ use kangentic_agent_mcp_http::request::caller_task::{
 };
 use kangentic_agent_mcp_http::request::caller_url::{is_answer_caller, workflow_id_of_caller};
 use kangentic_agent_mcp_http::request::handler_helpers::TaskCounter;
-use kangentic_agent_mcp_http::request::register_project::Registrations;
 use kangentic_agent_mcp_http::request::tool_call_logging::{
     ToolArgumentNotices, log_mcp_tool_arguments,
 };
@@ -32,14 +31,15 @@ use kangentic_agent_mcp_http::tools::browser_tools::{
     self, BrowserToolParts, BrowserTools, PageHistory,
 };
 use kangentic_agent_mcp_http::tools::diagnostics_tools::{self, Diagnostics};
+use kangentic_agent_mcp_http::tools::project_tools::{self, ProjectChanges};
 use kangentic_agent_mcp_http::tools::search_tools::{self, SearchTools};
 use kangentic_agent_mcp_http::tools::session_send::{SendLimits, SessionSends};
 use kangentic_agent_mcp_http::tools::spawn_override_validation::AgentInventory;
 use kangentic_agent_mcp_http::tools::steering_tools::{self, SteeringTools};
 use kangentic_agent_mcp_http::tools::task_tools::{self, TaskTools};
 use kangentic_agent_mcp_http::tools::{
-    automation_tools, background_shell_tools, profile_tools, project_tools, prompt_tools,
-    session_tools, shell_pane_tools, turn_wait_tools, usage_tools, workflow_tools,
+    automation_tools, background_shell_tools, profile_tools, prompt_tools, session_tools,
+    shell_pane_tools, turn_wait_tools, usage_tools, workflow_tools,
 };
 use kangentic_agent_mcp_http::{RequestResolver, ToolError, ToolReports, Toolbox};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
@@ -126,7 +126,7 @@ pub struct AgentServerParts {
     pub usage: Arc<UsageAnalytics>,
     pub clock: Arc<dyn Clock>,
     pub agents: Arc<dyn AgentInventory>,
-    pub registrations: Arc<Registrations>,
+    pub project_changes: ProjectChanges,
     /// The caller in it is not used. Each answer chat gets its own.
     pub search: SearchTools,
     pub diagnostics: Arc<Diagnostics>,
@@ -273,13 +273,18 @@ impl ToolsOfCaller {
         automation_tools::register(tools_to_add, resolver, None);
         workflow_tools::register(tools_to_add, resolver, None, None);
         session_tools::register(tools_to_add, resolver, None);
-        self.add_project_reads(tools_to_add, resolver);
+        self.add_projects_and_reads(tools_to_add, resolver, None);
         Ok(tools)
     }
 
     /// The families every caller but an answer chat has, one after the other.
-    fn add_project_reads(&self, tools: &mut Toolbox, resolver: &Arc<RequestResolver>) {
-        project_tools::register(tools, resolver, &self.parts.registrations);
+    fn add_projects_and_reads(
+        &self,
+        tools: &mut Toolbox,
+        resolver: &Arc<RequestResolver>,
+        session: Option<&str>,
+    ) {
+        project_tools::register(tools, resolver, &self.parts.project_changes, session);
         search_tools::register(tools, resolver, &self.search_of(None));
         usage_tools::register(tools, resolver);
         diagnostics_tools::register(tools, resolver, &self.parts.diagnostics);
@@ -329,7 +334,7 @@ impl ToolsOfCaller {
         automation_tools::register(tools, resolver, task);
         workflow_tools::register(tools, resolver, task, session);
         session_tools::register(tools, resolver, task);
-        self.add_project_reads(tools, resolver);
+        self.add_projects_and_reads(tools, resolver, session);
         let artifacts = ArtifactTools {
             browser: self.own_browser(request, owner.clone()),
             captures: Some(captures.clone()),

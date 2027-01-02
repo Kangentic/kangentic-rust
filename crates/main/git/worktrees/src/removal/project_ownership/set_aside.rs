@@ -31,7 +31,7 @@ impl SetAsideKind {
 }
 
 impl Worktrees {
-    fn set_aside_root_for(&self, project_path: &str, kind: SetAsideKind) -> String {
+    pub(crate) fn set_aside_root_for(&self, project_path: &str, kind: SetAsideKind) -> String {
         self.platform()
             .join(&[project_path, ".kangentic", "set-aside", kind.folder()])
     }

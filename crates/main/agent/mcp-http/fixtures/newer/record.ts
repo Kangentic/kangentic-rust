@@ -10,7 +10,7 @@ import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handl
 import { board, BROKEN, called, create, ORBIT, task, type Input, type Request } from '../record/tasks';
 import { resolve } from '../record/basics';
 import { registerProjectTools } from '../../../../../../src/main/agent/mcp-http/project-tools';
-import { READ_TOOLS, WORKFLOW_TOOLS } from '../record/newer-tools';
+import { PLACE_TOOLS, READ_TOOLS, WORKFLOW_TOOLS } from '../record/newer-tools';
 import { called as calledWith, LISTED, marked, NOBODY, nothing, PLANNING_CALLS, type Input as ToolInput, type Marks } from '../record/tools';
 import { callTool, collect, listTools, open, OTHER, OWN, type Answer, type World } from '../record/world';
 import { withoutBoards } from './without-boards';
@@ -131,6 +131,7 @@ const UNREADABLE: World = { ...PLACES, sql: { ...PLACES.sql, [OWN]: ['ALTER TABL
 export default {
   'read-tools': { call: readTools, inputs: [[]] },
   'read-calls': { call: (set: string, name: string, args: Record<string, unknown>, world: World) => calledWith(set, name, args, world, NOBODY), inputs: BOARD_READS },
+  'place-tools': { call: async () => (await listTools((server) => LISTED.project(server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => PLACE_TOOLS.includes(name)), inputs: [[]] },
   'workflow-tools': { call: async () => (await listTools((server) => LISTED.workflow(server, nothing(), NOBODY)) as { name: string }[]).filter(({ name }) => WORKFLOW_TOOLS.includes(name)), inputs: [[]] },
   'workflow-calls': { call: planned, inputs: PLANNED },
   'places-named': { call: resolve, inputs: [...SELECTORS.map((selector) => [PLACES, selector]), [UNREADABLE, 'Refunds'], [UNREADABLE, 'Money']] },

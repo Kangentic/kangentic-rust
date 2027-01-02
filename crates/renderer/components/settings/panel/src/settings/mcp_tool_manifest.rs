@@ -222,6 +222,8 @@ tools! {
         "every Kangentic project registered on this machine";
     Board "kangentic_register_project" "Register Project":
         "add an existing git folder as a new project";
+    Board "kangentic_delete_project" "Delete Project":
+        "delete a project and keep its repository, once you say yes";
     Board "kangentic_search" "Search":
         "unified search across tasks, backlog, session events, projects, past conversations (by meaning or keyword), and commits, or tasks ranked by a topic or by how like one task they are";
     Sessions "kangentic_list_sessions" "List Sessions":

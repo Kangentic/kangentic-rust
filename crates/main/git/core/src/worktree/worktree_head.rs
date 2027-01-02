@@ -71,6 +71,18 @@ pub struct WorktreeWork {
     pub uncommitted_files: usize,
 }
 
+/// What is nowhere else and goes with a checkout when it is removed, while its repository and the branches stay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckoutLoss {
+    Nothing,
+    UncommittedFiles,
+    CommitsOnNoBranch,
+    /// It is no worktree of another repository. Its branches are in it, so they would go too.
+    OwnRepository,
+    /// Nobody knows. It never counts as nothing.
+    Unreadable,
+}
+
 /// `RefsPointingAtSha`
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RefsPointingAtSha {
@@ -289,6 +301,47 @@ impl Git {
         .await
     }
 
+    /// What is lost with this checkout. Ignored files do not count, as everywhere a worktree is removed.
+    ///
+    /// Git that was ended early reads as an empty answer here. So each answer has to hold what git always prints.
+    pub async fn read_checkout_loss(&self, folder: &str) -> CheckoutLoss {
+        let read = self.via_git_read(GitReadPriority::User, async {
+            let client = self.git_at(folder).await.ok()?;
+            let asked = ["rev-parse", "--git-dir", "--git-common-dir"];
+            let folders = client.raw(&asked).await.ok()?;
+            let (own, common) = js::trim(&folders).split_once('\n')?;
+            // Empty only at the top of a checkout. In a folder that is none, git climbs out of it and answers for the
+            // repository around it.
+            let prefix = client.revparse(&["--show-prefix"]).await.ok()?;
+            if !js::trim(&prefix).is_empty() {
+                return None;
+            }
+            if js::trim(own) == js::trim(common) {
+                return Some(CheckoutLoss::OwnRepository);
+            }
+            let asked = ["status", "--porcelain", "-b", "-u", "--null"];
+            let status = client.raw(&asked).await.ok()?;
+            let mut lines = status.split('\0').filter(|line| !line.is_empty());
+            if !lines.next()?.starts_with("## ") {
+                return None;
+            }
+            if lines.next().is_some() {
+                return Some(CheckoutLoss::UncommittedFiles);
+            }
+            let elsewhere = ["--not", "--branches", "--remotes", "--tags"];
+            let asked = [&["rev-list", "--count", "HEAD"][..], &elsewhere].concat();
+            let commits = client.raw(&asked).await.ok()?;
+            match js::trim(&commits) {
+                "0" => Some(CheckoutLoss::Nothing),
+                count if !count.is_empty() && count.bytes().all(|digit| digit.is_ascii_digit()) => {
+                    Some(CheckoutLoss::CommitsOnNoBranch)
+                }
+                _ => None,
+            }
+        });
+        read.await.unwrap_or(CheckoutLoss::Unreadable)
+    }
+
     /// `readRefsPointingAtSha(repoCwd, sha, baseBranch)`
     pub async fn read_refs_pointing_at_sha(
         &self,
@@ -445,7 +498,7 @@ mod tests {
     use crate::process::remote_git::RemoteGitResult;
     use crate::process::remote_git::RemoteGitUnavailableError;
     use crate::test_support::{
-        FakeGit, FakeRemote, Repository, fake_git, printed, real_git, real_git_with,
+        FakeGit, FakeRemote, Repository, fake_git, git_in, printed, real_git, real_git_with,
     };
     use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
     use std::fs;
@@ -1023,6 +1076,128 @@ mod tests {
         repository.git(&["update-ref", "refs/remotes/origin/main", "task"]);
         let work = git.read_worktree_work(&folder, "main").await.unwrap();
         assert_eq!(work.commits_not_on_base, Some(0));
+    }
+
+    // runs-here: it starts only git, in a repository of its own.
+    #[tokio::test]
+    async fn says_what_goes_with_a_checkout() {
+        let repository = Repository::new();
+        repository.write(".gitignore", b"*.log\n");
+        repository.commit_file("base");
+        let git = real_git();
+        let look = async |folder: &str| git.read_checkout_loss(&repository.at(folder)).await;
+        let worktree = |name: &str| {
+            let folder = format!(".kangentic/worktrees/{name}");
+            repository.git(&["worktree", "add", "-q", "-b", name, &folder]);
+            folder
+        };
+
+        let clean = worktree("clean");
+        repository.write(&format!("{clean}/server.log"), b"ignored");
+        assert_eq!(look(&clean).await, CheckoutLoss::Nothing);
+
+        for (name, file) in [("new", "größe 1.txt"), ("changed", "base.txt")] {
+            let folder = worktree(name);
+            repository.write(&format!("{folder}/{file}"), b"only here");
+            assert_eq!(
+                look(&folder).await,
+                CheckoutLoss::UncommittedFiles,
+                "{name}"
+            );
+        }
+
+        // A commit that another branch, a tag or a remote has stays. The checkout itself is on none of them.
+        let detached = worktree("detached");
+        let at = repository.at(&detached);
+        let here = |args: &[&str]| git_in(std::path::Path::new(&at), args);
+        here(&["checkout", "-q", "--detach"]);
+        assert_eq!(look(&detached).await, CheckoutLoss::Nothing);
+        here(&["commit", "-q", "--allow-empty", "-m", "only here"]);
+        assert_eq!(look(&detached).await, CheckoutLoss::CommitsOnNoBranch);
+        here(&["tag", "kept"]);
+        assert_eq!(look(&detached).await, CheckoutLoss::Nothing);
+
+        // No checkout, though the repository around it is clean.
+        repository.write(".kangentic/worktrees/notes/plan.txt", b"only here");
+        let notes = look(".kangentic/worktrees/notes").await;
+        assert_eq!(notes, CheckoutLoss::Unreadable);
+        assert_eq!(look("nowhere").await, CheckoutLoss::Unreadable);
+
+        // Its branches are in it alone.
+        let clone = repository.at(".kangentic/worktrees/clone");
+        repository.git(&["clone", "-q", &repository.path(), &clone]);
+        let own = look(".kangentic/worktrees/clone").await;
+        assert_eq!(own, CheckoutLoss::OwnRepository);
+
+        // Its repository is gone.
+        std::fs::write(repository.at(&format!("{clean}/.git")), "gitdir: /gone\n").unwrap();
+        assert_eq!(look(&clean).await, CheckoutLoss::Unreadable);
+    }
+
+    /// Git that was ended prints nothing, or half of it. Taken for a clean checkout, it costs the files in it.
+    #[tokio::test]
+    async fn an_answer_that_git_never_gives_is_no_clean_checkout() {
+        const FOLDERS: &str = "/repo/.git/worktrees/1\n/repo/.git\n";
+        const CLEAN: &str = "## task-1\0";
+        for (answers, expected) in [
+            (
+                [Some(FOLDERS), Some(""), Some(CLEAN), Some("0\n")],
+                CheckoutLoss::Nothing,
+            ),
+            (
+                [Some(FOLDERS), Some(""), Some(CLEAN), Some("12\n")],
+                CheckoutLoss::CommitsOnNoBranch,
+            ),
+            (
+                [Some(FOLDERS), Some(""), Some(""), Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(FOLDERS), Some(""), Some("?? file\0"), Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(FOLDERS), Some(""), Some(CLEAN), Some("")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(FOLDERS), Some(""), Some(CLEAN), Some("x1")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(""), Some(""), Some(CLEAN), Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some("/repo/.git\n"), Some(""), Some(CLEAN), Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(FOLDERS), Some("src/\n"), Some(CLEAN), Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [None, Some(""), Some(CLEAN), Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(FOLDERS), None, Some(CLEAN), Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(FOLDERS), Some(""), None, Some("0\n")],
+                CheckoutLoss::Unreadable,
+            ),
+            (
+                [Some(FOLDERS), Some(""), Some(CLEAN), None],
+                CheckoutLoss::Unreadable,
+            ),
+        ] {
+            let checkout = Checkout::answering(&answers);
+            let git = &checkout.fake.git;
+            let loss = git.read_checkout_loss(checkout.path()).await;
+            assert_eq!(loss, expected, "{answers:?}");
+        }
     }
 
     /// An answer that is no number is an answer, so the branch here is not asked about.

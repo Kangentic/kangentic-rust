@@ -118,6 +118,9 @@ pub trait ProjectSessions: SessionManager {
 
     /// `closeProjectInPtyHost`
     fn close_in_host(&self, project_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+
+    /// `hasLiveOrStartingSessionInProject`: whether anything runs in the project or is about to.
+    fn has_live_or_starting_in_project(&self, project_id: &str) -> bool;
 }
 
 /// `agentRegistry`, as far as a project asks it.

@@ -671,4 +671,11 @@ impl SessionManager {
             .is_some()
             || !self.in_flight_spawns_of(task_id).is_empty()
     }
+
+    /// Whether anything runs in the project or is about to. An agent may not delete such a project.
+    #[must_use]
+    pub fn has_live_or_starting_session_in_project(&self, project_id: &str) -> bool {
+        self.registry.has_live_session_in_project(project_id)
+            || self.has_spawn_in_flight_in_project(project_id)
+    }
 }

@@ -1,6 +1,7 @@
 //! `projects.ts`: the projects in the sidebar, and how one is opened, brought back and deleted.
 
 mod delete;
+mod delete_for_agents;
 pub mod directory_move;
 mod open;
 mod outside;
@@ -50,6 +51,7 @@ use crate::projects::project_relocate::ProjectRelocation;
 use crate::sessions::launches::OwedToAgents;
 
 pub use delete::FolderRemoval;
+pub use delete_for_agents::AppProjectDeletes;
 pub use outside::{
     AppProjectBoard, AppProjectGit, BoardSnapshot, DeletedProjectParts, FirstAgentStarter,
     HostSnapshots, HostedTerminal, HostedTerminals, OpenedProjectParts, OpenedProjects,

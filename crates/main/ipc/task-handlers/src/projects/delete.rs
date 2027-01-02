@@ -268,13 +268,30 @@ impl ProjectMessages {
     /// # Errors
     /// When the projects cannot be read or written, or something of the project does not end.
     pub async fn delete(&self, project_id: &str) -> Result<ProjectDeleteResult, Failure> {
+        self.delete_and_tell(project_id, || ()).await
+    }
+
+    /// As [`delete`](Self::delete). `on_row_deleted` runs once the project is out of the list, which the removal of its
+    /// folder can outlast by 30 seconds. It does not run when the project is already being deleted.
+    ///
+    /// # Errors
+    /// As `delete`.
+    pub async fn delete_and_tell(
+        &self,
+        project_id: &str,
+        on_row_deleted: impl FnOnce() + 'static,
+    ) -> Result<ProjectDeleteResult, Failure> {
         let (messages, id) = (self.clone(), project_id.to_owned());
-        let deletion = async move { messages.run_delete(&id).await };
+        let deletion = async move { messages.run_delete(&id, on_row_deleted).await };
         self.parts.deletions.once(project_id, deletion).await
     }
 
     /// `runProjectDelete`
-    async fn run_delete(&self, project_id: &str) -> Result<ProjectDeleteResult, Failure> {
+    async fn run_delete(
+        &self,
+        project_id: &str,
+        on_row_deleted: impl FnOnce(),
+    ) -> Result<ProjectDeleteResult, Failure> {
         let parts = &self.parts;
         let Some(project) = parts.rows.get(project_id)? else {
             parts.rows.delete(project_id)?;
@@ -283,6 +300,7 @@ impl ProjectMessages {
         let deleting = async |signal: CancellationToken| {
             let removal = self.clean_up(&project.id, &project.path).await?;
             parts.rows.delete(&project.id)?;
+            on_row_deleted();
             let folder_left = match removal.run(Some(&signal)).await {
                 Some(left) => Some(left),
                 None => self.remove_shell_folder(&project).await,

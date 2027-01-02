@@ -65,7 +65,7 @@ fn tool_error(error: &WorkflowError) -> ToolError {
     ToolError(caught(error))
 }
 
-fn closing() -> ToolError {
+pub(super) fn closing() -> ToolError {
     ToolError::refused("Kangentic is closing.".to_owned())
 }
 

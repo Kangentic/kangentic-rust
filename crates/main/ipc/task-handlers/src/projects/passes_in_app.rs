@@ -74,7 +74,7 @@ pub struct AppDeletedParts {
     pub databases: Arc<Databases>,
 }
 
-fn database_path(databases: &Databases, project_id: &str) -> String {
+pub(super) fn database_path(databases: &Databases, project_id: &str) -> String {
     let path = databases.paths().project_database(project_id);
     path.to_string_lossy().into_owned()
 }

@@ -1,6 +1,6 @@
 //! What each caller gets from the server, and what the server does beside its answers.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use kangentic_agent_mcp_http::tools::browser_capture_file::CapturePrefix;
 use kangentic_browser_cdp::{ImageFormat, Screenshot, ScreenshotImage};
@@ -32,10 +32,46 @@ fn short(answer: &Answer, words: fn(&Value) -> Value) -> Value {
     let Some(tools) = result["tools"].as_array() else {
         return json!({ "status": answer.status, "result": result });
     };
-    let names: Vec<_> = tools.iter().map(|tool| &tool["name"]).collect();
+    let names: Vec<_> = tools
+        .iter()
+        .map(|tool| &tool["name"])
+        .filter(|name| !place_tools().contains(name))
+        .collect();
     let is_of_a_role = |tool: &&Value| TOOLS_OF_A_ROLE.iter().any(|name| tool["name"] == *name);
     let of_a_role: Vec<_> = tools.iter().filter(is_of_a_role).collect();
     json!({ "status": answer.status, "names": names, "tools": of_a_role })
+}
+
+/// The tools for projects, groups and boards came after 0.74.0. A recording of their own says who gets them.
+fn place_tools() -> &'static [Value] {
+    static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
+        let tools_crate = concat!(env!("CARGO_MANIFEST_DIR"), "/../mcp-http");
+        let recorded = load(tools_crate, "newer/place-tools")[0].returned();
+        let recorded = recorded.unwrap();
+        let tools = recorded.as_array().unwrap().iter();
+        tools.map(|tool| tool["name"].clone()).collect()
+    });
+    &TOOLS
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_caller_gets_the_newer_tools_it_may_use() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "newer/place-tools-of-callers") {
+        let scene: Value = case.argument(0);
+        let served = Served::start(&scene).await;
+        let mut lists = Vec::new();
+        for post in scene["posts"].as_array().unwrap() {
+            let asked = message("tools/list", &json!({}));
+            let answer = served.post(post[0].as_str().unwrap(), &asked).await;
+            let body: Value = serde_json::from_str(&answer.body).unwrap();
+            let names = body["result"]["tools"].as_array().unwrap().iter();
+            let names = names.map(|tool| tool["name"].clone());
+            let newer = names.filter(|name| place_tools().contains(name));
+            lists.push(newer.collect::<Vec<_>>());
+        }
+        served.server.close();
+        case.assert_returns(&lists);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

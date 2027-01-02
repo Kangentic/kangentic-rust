@@ -107,8 +107,16 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
                 .map(|tool| tool["name"].clone())
                 .collect::<Vec<_>>()
         };
-        assert_eq!(names(&listed), names(expected));
+        let known = names(expected);
         // As text, because two objects are equal whatever the order of their keys.
+        let (listed, added): (Vec<_>, Vec<_>) = listed
+            .into_iter()
+            .partition(|tool| known.contains(&tool["name"]));
+        assert_eq!(names(&listed), known);
+        for tool in added {
+            let recorded = newer.iter().find(|newer| newer["name"] == tool["name"]);
+            assert_eq!(Some(tool.to_string()), recorded.map(Value::to_string));
+        }
         for (tool, this) in listed.iter().zip(expected) {
             let expected = this;
             if tool["name"] == "kangentic_design_guide" {

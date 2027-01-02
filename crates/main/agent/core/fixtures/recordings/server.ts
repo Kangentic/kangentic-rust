@@ -143,7 +143,7 @@ export async function served({ sessions, design, noBrowser, panes = [], world = 
 
 const TASK = '11111111-0000-4000-8000-000000000001';
 export const HELLO: Message = { method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'trial', version: '1' } } };
-const LIST: Message = { method: 'tools/list' };
+export const LIST: Message = { method: 'tools/list' };
 const tool = (name: string, args: object = {}): Message => ({ method: 'tools/call', params: { name: `kangentic_${name}`, arguments: args } });
 const at = (session?: string): string => (session ? `${OWN}/${session}` : OWN);
 

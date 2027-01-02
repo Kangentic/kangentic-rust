@@ -280,6 +280,13 @@ impl SessionManager {
         of_task.cloned().collect()
     }
 
+    pub(super) fn has_spawn_in_flight_in_project(&self, project_id: &str) -> bool {
+        let in_flight = self.in_flight.borrow();
+        in_flight
+            .values()
+            .any(|spawn| spawn.project_id == project_id)
+    }
+
     pub(super) fn cancel_spawn_in_flight(&self, session_id: &str) {
         if let Some(spawn) = self.in_flight_spawn(session_id) {
             self.mark_spawn_cancelled(session_id, &spawn);
