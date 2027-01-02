@@ -186,7 +186,7 @@ mod tests {
         let config = app_config(&values);
         assert!(!config.sidebar_visible);
         assert_eq!(config.agent.idle_timeout_minutes, 45.0);
-        assert_eq!(config.agent.max_concurrent_sessions, 8.0);
+        assert_eq!(config.agent.max_concurrent_sessions, 16.0);
         assert_eq!(config.card_density, AppConfig::default().card_density);
     }
 

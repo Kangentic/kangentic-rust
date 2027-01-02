@@ -56,6 +56,28 @@ const LATER_KEYS: [&str; 8] = [
     "boardsByProject",
 ];
 
+/// What a setting is when nobody chose it, where that is something else than in 0.74.0 on purpose: the key, what a recording
+/// has, and what the app has. Any other value still has to be the same.
+const OTHER_DEFAULTS: [(&str, u64, u64); 2] = [
+    // 16 agents at once.
+    ("maxConcurrentSessions", 8, 16),
+    // The same number in the answer to a tool.
+    ("cap", 8, 16),
+];
+
+/// The same in a text: what a recording says, and what the app says.
+const OTHER_DEFAULT_TEXTS: [[&str; 2]; 3] = [
+    ["(default 8)", "(default 16)"],
+    [
+        "\"maxConcurrentSessions\":8,",
+        "\"maxConcurrentSessions\":16,",
+    ],
+    [
+        "\"maxConcurrentSessions\": 8,",
+        "\"maxConcurrentSessions\": 16,",
+    ],
+];
+
 /// One call of the original: what went in, and what came out.
 #[derive(Debug, Clone)]
 pub struct Case {
@@ -205,6 +227,10 @@ impl Case {
                 leave_out_later_lines(recorded, text);
             }
         }
+        for (path, text) in &mut actual {
+            let recorded = self.files_after.get(path).map_or("", String::as_str);
+            read_as_old_default_text(recorded, text);
+        }
         assert_eq!(
             &actual, &self.files_after,
             "{}: the files differ, port on the left",
@@ -233,6 +259,7 @@ impl Case {
                 if !self.is_newer {
                     leave_out_what_came_later(&recorded, &mut actual);
                 }
+                read_as_old_default(&recorded, &mut actual);
                 if let Some(difference) = first_difference(&recorded, &actual, "result") {
                     panic!(
                         "{}: {difference}\n  input: {}",
@@ -356,6 +383,45 @@ fn leave_out_what_came_later(recorded: &Value, actual: &mut Value) {
             }
         }
         _ => {}
+    }
+}
+
+/// Puts the number of the recording where the app has its own of [`OTHER_DEFAULTS`].
+fn read_as_old_default(recorded: &Value, actual: &mut Value) {
+    match (recorded, actual) {
+        (Value::Object(recorded), Value::Object(actual)) => {
+            for (key, member) in actual {
+                let Some(recorded) = recorded.get(key) else {
+                    continue;
+                };
+                let is_other = OTHER_DEFAULTS.iter().any(|(name, before, now)| {
+                    let is = |value: &Value, number: u64| value.as_f64() == Some(number as f64);
+                    name == key && is(recorded, *before) && is(member, *now)
+                });
+                if is_other {
+                    *member = recorded.clone();
+                } else {
+                    read_as_old_default(recorded, member);
+                }
+            }
+        }
+        (Value::Array(recorded), Value::Array(actual)) => {
+            for (recorded, actual) in recorded.iter().zip(actual) {
+                read_as_old_default(recorded, actual);
+            }
+        }
+        (Value::String(recorded), Value::String(actual)) => {
+            read_as_old_default_text(recorded, actual);
+        }
+        _ => {}
+    }
+}
+
+fn read_as_old_default_text(recorded: &str, actual: &mut String) {
+    for [before, now] in OTHER_DEFAULT_TEXTS {
+        if recorded.contains(before) && actual.contains(now) {
+            *actual = actual.replace(now, before);
+        }
     }
 }
 
@@ -486,6 +552,29 @@ mod tests {
             "sample",
             &json!(["Error: no such table: tasks"]),
             now
+        ));
+    }
+
+    #[test]
+    fn takes_another_default_only_where_the_recording_has_the_old_one() {
+        let limit = |number: u64| json!([{ "agent": { "maxConcurrentSessions": number } }]);
+        let fails = |recorded: &Value, actual: &Value| {
+            let case = case(&json!({ "output": recorded }));
+            std::panic::catch_unwind(|| case.assert_returns(actual)).is_err()
+        };
+        assert!(!fails(&limit(8), &limit(16)));
+        assert!(!fails(&limit(8), &limit(8)));
+        assert!(fails(&limit(8), &limit(15)));
+        assert!(fails(&limit(7), &limit(16)));
+        assert!(fails(&limit(16), &limit(8)));
+        assert!(fails(&json!({ "other": 8 }), &json!({ "other": 16 })));
+        assert!(!fails(
+            &json!("at once (default 8)."),
+            &json!("at once (default 16).")
+        ));
+        assert!(fails(
+            &json!("at once (default 9)."),
+            &json!("at once (default 16).")
         ));
     }
 

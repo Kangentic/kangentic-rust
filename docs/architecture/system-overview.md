@@ -354,7 +354,7 @@ A turn that hangs is found by the activity engine's watchdog, not by the session
 
 `crates/main/pty/sessions/src/queue.rs`
 
-At most 8 agents run at once by default (`agent.maxConcurrentSessions`). With `agent.maxConcurrentSessionsEnabled` off there is
+At most 16 agents run at once by default (`agent.maxConcurrentSessions`). With `agent.maxConcurrentSessionsEnabled` off there is
 no limit (`agent_session_cap` in `crates/shared/domain/src/agent.rs`). A shell pane runs no agent, so it takes no slot. Neither
 does a Design agent (`takes_no_agent_slot` in `crates/shared/domain/src/sessions/owner.rs`): it runs beside its task's agent, and the
 owner decides how many there are by how many Artifacts views are open. `kangentic_board_summary` tells agents the slots in use, the

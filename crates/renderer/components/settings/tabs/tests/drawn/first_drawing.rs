@@ -211,6 +211,22 @@ fn with_newer_tool_text(tab: &str, original: String) -> String {
     original.replace(old, tool.expect("the tool").blurb)
 }
 
+/// 16 agents run at once by default, and 8 in 0.74.0. A saved number shows as it is.
+fn with_the_new_limit(state: &Value, original: String) -> String {
+    const FIELD: &str = "data-testid=\"max-concurrent-sessions-value\"";
+    let saved = ["global", "project"]
+        .iter()
+        .any(|config| state[config]["agent"]["maxConcurrentSessions"].is_number());
+    let Some(field) = original.find(FIELD).filter(|_| !saved) else {
+        return original;
+    };
+    let (before, from_field) = original.split_at(field);
+    format!(
+        "{before}{}",
+        from_field.replacen("value=\"8\"", "value=\"16\"", 1)
+    )
+}
+
 fn assert_drawn_alike(recording: &str) {
     let mut wrong = Vec::new();
     for (case, original) in load(recording) {
@@ -222,6 +238,7 @@ fn assert_drawn_alike(recording: &str) {
             "Install new versions when you close or open Kangentic.",
         );
         let original = with_newer_tool_text(&tab, original);
+        let original = with_the_new_limit(&state, original);
         let difference = difference(&draw(tab, state), &original);
         wrong.extend(difference.map(|difference| format!("{name}, {difference}")));
     }

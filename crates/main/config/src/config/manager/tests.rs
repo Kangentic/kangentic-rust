@@ -397,6 +397,27 @@ async fn a_change_of_the_apps_settings_reaches_a_project_that_was_asked_before()
     assert_eq!(shown(), (json!("forest"), json!(300)));
 }
 
+/// 0.74.0 let 8 agents run at once, and wrote that number into the file with any other setting.
+#[tokio::test]
+async fn a_saved_number_of_agents_stays_and_only_a_new_file_gets_the_new_default() {
+    let limit = |app: &App| {
+        let effective = app.settings.effective_config(None);
+        effective["agent"]["maxConcurrentSessions"].clone()
+    };
+    let new = app("linux");
+    assert_eq!(limit(&new), json!(16));
+
+    let older = app("linux");
+    let file = older.paths.config_file();
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, r#"{ "agent": { "maxConcurrentSessions": 8 } }"#).unwrap();
+    assert_eq!(limit(&older), json!(8));
+    let wider = values::members(json!({ "sidebar": { "width": 300 } })).unwrap();
+    assert!(older.settings.save(&wider));
+    let written = values::parse(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(written["agent"]["maxConcurrentSessions"], json!(8));
+}
+
 #[tokio::test]
 async fn a_data_folder_that_cannot_be_made_is_told_and_the_settings_still_hold() {
     let app = app("linux");

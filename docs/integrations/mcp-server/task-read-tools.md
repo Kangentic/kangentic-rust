@@ -112,7 +112,7 @@ Get a high-level board overview: task counts per column, the board's label vocab
 Its parameters are the optional `project` selector and the optional `board`, which narrows the counts to one board of a project with several ([which board a read covers](project-tools.md#which-board-a-read-covers)). The backlog belongs to the project, so its count and its labels stay in whichever board is named.
 
 The agent slots line follows `Active sessions:`. It reads `Agent slots (this computer, all
-projects): N of CAP running, Q queued. Set by Max concurrent sessions (default 8).`, or `N running,
+projects): N of CAP running, Q queued. Set by Max concurrent sessions (default 16).`, or `N running,
 Q queued, no limit.` with the Agent queue switch off, where Q is what waits on a column's own limit. The counts are the session queue's own: agents running
 or starting, shell panes left out, across every project on this computer, so a project's
 `Active sessions` count can be lower. It exists because an agent asked for the cap reported the
