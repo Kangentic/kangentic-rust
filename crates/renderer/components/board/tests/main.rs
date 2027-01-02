@@ -8,6 +8,7 @@
 
 mod board_drag;
 mod card_questions;
+mod card_redraws;
 #[path = "../../../hooks/tests/recorded/drawing.rs"]
 mod drawing;
 #[allow(

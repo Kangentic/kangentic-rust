@@ -17,48 +17,53 @@ pub fn strip_markdown(text: &str) -> String {
     let mut output = without_rules(text);
     // Addresses like <https://a.example/a_b_c> sit the rest out, for their punctuation is not markdown.
     let mut addresses = None;
-    if (0..output.len()).any(|at| autolinks::starts_web_address(&output, at)) {
+    let is_web_address = |(at, _)| autolinks::starts_web_address(&output, at);
+    if output.match_indices('<').any(is_web_address) {
         let mut found = Vec::new();
         output = autolinks::protect(&output, text, &mut found);
         addresses = Some(found);
     }
     output = replace_at_line_starts(&output, list_leader);
-    output = replace(&UNDERLINE, &output, |_| "\n".to_owned());
-    output = replace(&TILDE_FENCE, &output, |found| {
+    output = UNDERLINE.replace(output, |_| "\n".to_owned());
+    output = TILDE_FENCE.replace(output, |found| {
         found
             .get(1)
             .map_or_else(|| found[0].to_owned(), |_| String::new())
     });
-    output = output.replace("~~", "");
-    output = replace(&CODE_BLOCK, &output, |found| {
+    if output.contains("~~") {
+        output = output.replace("~~", "");
+    }
+    output = CODE_BLOCK.replace(output, |found| {
         found
             .get(1)
             .map_or(&found[0], |code| trim(code.as_str()))
             .to_owned()
     });
     output = without_html(&output);
-    output = replace(&ONLY_UNDERLINE, &output, |_| String::new());
+    if output.starts_with(['=', '-']) {
+        output = replace(&ONLY_UNDERLINE, &output, |_| String::new());
+    }
     output = without_footnotes(&output);
     output = without_last_reference(&output);
-    output = replace(&IMAGE, &output, |found| {
+    output = IMAGE.replace(output, |found| {
         found
             .get(1)
             .map_or_else(|| found[0].to_owned(), |_| String::new())
     });
-    output = replace(&LINK, &output, |found| {
+    output = LINK.replace(output, |found| {
         found
             .get(1)
             .map_or(&found[0], |label| label.as_str())
             .to_owned()
     });
     output = replace_at_line_starts(&output, quote_marker);
-    output = replace(&ONLY_REFERENCE, &output, |_| String::new());
+    output = ONLY_REFERENCE.replace(output, |_| String::new());
     output = without_heading_marks(&output);
     output = without_delimiters(&output, b'*', 1, false);
     output = without_delimiters(&output, b'_', 1, true);
     output = without_delimiters(&output, b'`', 3, false);
-    output = replace(&INLINE_CODE, &output, |found| found[1].to_owned());
-    output = replace(&STRUCK, &output, |found| found[1].to_owned());
+    output = INLINE_CODE.replace(output, |found| found[1].to_owned());
+    output = STRUCK.replace(output, |found| found[1].to_owned());
     if let Some(addresses) = addresses {
         output = replace(&autolinks::PLACE, &output, |found| {
             let index = found.get(1).and_then(|index| index.as_str().parse().ok());
@@ -70,22 +75,61 @@ pub fn strip_markdown(text: &str) -> String {
     output
 }
 
+/// A pattern that only matches where `mark` is. Most texts on a board hold none of these, and a board strips hundreds
+/// of texts at once, so the mark is looked for first.
+struct Rare {
+    mark: &'static str,
+    pattern: LazyLock<Regex>,
+}
+
+impl Rare {
+    fn replace(&self, text: String, replacement: impl Fn(&Captures<'_>) -> String) -> String {
+        if text.contains(self.mark) {
+            replace(&self.pattern, &text, replacement)
+        } else {
+            text
+        }
+    }
+}
+
 // In a pattern, S is `\s` and D is `.`.
-static UNDERLINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\n={2,}"));
-static TILDE_FENCE: LazyLock<Regex> = LazyLock::new(|| pattern(r"~{3}D*(\n)?"));
-static CODE_BLOCK: LazyLock<Regex> = LazyLock::new(|| pattern(r"```D*(?:\n((?s:.)*?)```)?"));
+static UNDERLINE: Rare = Rare {
+    mark: "\n==",
+    pattern: LazyLock::new(|| pattern(r"\n={2,}")),
+};
+static TILDE_FENCE: Rare = Rare {
+    mark: "~~~",
+    pattern: LazyLock::new(|| pattern(r"~{3}D*(\n)?")),
+};
+static CODE_BLOCK: Rare = Rare {
+    mark: "```",
+    pattern: LazyLock::new(|| pattern(r"```D*(?:\n((?s:.)*?)```)?")),
+};
 static ONLY_UNDERLINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\A[=\-]{2,}S*\z"));
 static FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\[\^(?:D+?\]|D*)"));
 static FOOTNOTE_ON_LAST_LINE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\[\^(?:D+?\](?:: D*?\z)?|D*)"));
 static LAST_REFERENCE: LazyLock<Regex> = LazyLock::new(|| pattern(r"S{0,2}\[D*?\]: D*?\z"));
-static IMAGE: LazyLock<Regex> = LazyLock::new(|| pattern(r"!\[(?:(D*?)\][\[(]D*?[\])]|D*)"));
-static LINK: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"\[(?:((?s:.)*?)\]S*[(\[]D*?[)\]]|(?s:.)*)"));
-static ONLY_REFERENCE: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r#"\AS{1,2}\[D*?\]: N+(?: "D*?")?S*\z"#));
-static INLINE_CODE: LazyLock<Regex> = LazyLock::new(|| pattern(r"`(D+?)`"));
-static STRUCK: LazyLock<Regex> = LazyLock::new(|| pattern(r"~(D*?)~"));
+static IMAGE: Rare = Rare {
+    mark: "![",
+    pattern: LazyLock::new(|| pattern(r"!\[(?:(D*?)\][\[(]D*?[\])]|D*)")),
+};
+static LINK: Rare = Rare {
+    mark: "[",
+    pattern: LazyLock::new(|| pattern(r"\[(?:((?s:.)*?)\]S*[(\[]D*?[)\]]|(?s:.)*)")),
+};
+static ONLY_REFERENCE: Rare = Rare {
+    mark: "]: ",
+    pattern: LazyLock::new(|| pattern(r#"\AS{1,2}\[D*?\]: N+(?: "D*?")?S*\z"#)),
+};
+static INLINE_CODE: Rare = Rare {
+    mark: "`",
+    pattern: LazyLock::new(|| pattern(r"`(D+?)`")),
+};
+static STRUCK: Rare = Rare {
+    mark: "~",
+    pattern: LazyLock::new(|| pattern(r"~(D*?)~")),
+};
 
 fn replace(pattern: &Regex, text: &str, replacement: impl Fn(&Captures<'_>) -> String) -> String {
     pattern.replace_all(text, replacement).into_owned()
@@ -264,6 +308,9 @@ fn last_line_start(text: &str) -> usize {
 }
 
 fn without_footnotes(text: &str) -> String {
+    if !text.contains("[^") {
+        return text.to_owned();
+    }
     let without_closed = |pattern: &Regex, text: &str| {
         replace(pattern, text, |found| {
             // The bracket right after `[^` does not count as the closing one.
@@ -511,4 +558,54 @@ fn without_delimiters(text: &str, delimiter: u8, shortest: usize, at_word_edge: 
     }
     output.push_str(&text[copied..]);
     output
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    const PIECES: &[&str] = &[
+        "\n",
+        "\r\n",
+        " ",
+        "a",
+        "=",
+        "==",
+        "-",
+        "~",
+        "~~~",
+        "`",
+        "```",
+        "!",
+        "[",
+        "^",
+        "]",
+        "(",
+        ")",
+        ":",
+        ": ",
+        "\"",
+        "\u{1f389}",
+    ];
+
+    proptest! {
+        /// A text without the mark is handed back unread, so the pattern must have had nothing to say about it.
+        #[test]
+        fn no_pattern_matches_a_text_without_its_mark(
+            pieces in proptest::collection::vec(proptest::sample::select(PIECES), 0..12),
+        ) {
+            let text = pieces.concat();
+            let all = [
+                &UNDERLINE, &TILDE_FENCE, &CODE_BLOCK, &IMAGE, &LINK, &ONLY_REFERENCE, &INLINE_CODE, &STRUCK,
+            ];
+            for rare in all {
+                prop_assert!(text.contains(rare.mark) || !rare.pattern.is_match(&text), "{}", rare.mark);
+            }
+            let has_footnote = FOOTNOTE.is_match(&text) || FOOTNOTE_ON_LAST_LINE.is_match(&text);
+            prop_assert!(text.contains("[^") || !has_footnote);
+            prop_assert!(text.starts_with(['=', '-']) || !ONLY_UNDERLINE.is_match(&text));
+        }
+    }
 }
