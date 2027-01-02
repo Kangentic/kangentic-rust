@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use indexmap::IndexMap;
-use kangentic_shared_domain::agent::is_shell_id;
+use kangentic_shared_domain::agent::named_shell_id_of;
 use kangentic_shared_types::{EventType, Number, SessionEvent};
 use serde::{Deserialize, Serialize};
 
@@ -25,8 +25,9 @@ pub struct OpenToolCall {
 pub struct OpenBackgroundShell {
     pub id: String,
     pub command: Option<String>,
+    /// When this computer read its start, by its own clock.
     pub since: Number,
-    /// When it ends by itself.
+    /// When it ends by itself, by the same clock.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<Number>,
 }
@@ -115,13 +116,12 @@ impl OpenWorkLedger {
             Some(EventType::ToolEnd) => ledger.close_call(tool_id, named_tool(event)),
             Some(EventType::BackgroundShellStart) => {
                 let moved = tool_id.and_then(|tool_id| ledger.close_call_by_id(tool_id));
-                let Some(detail) = detail else {
-                    return;
-                };
-                if !is_shell_id(detail) {
-                    ledger.pending_launch_command = Some(detail.clone());
-                } else if let Some(command) = moved.and_then(|call| call.command) {
-                    ledger.moved_call_commands.insert(detail.clone(), command);
+                if let Some(shell_id) = named_shell_id_of(event) {
+                    if let Some(command) = moved.and_then(|call| call.command) {
+                        ledger.moved_call_commands.insert(shell_id.clone(), command);
+                    }
+                } else if let Some(command) = detail {
+                    ledger.pending_launch_command = Some(command.clone());
                 }
             }
             Some(EventType::BackgroundShellEnd) => {
@@ -168,7 +168,8 @@ impl OpenWorkLedger {
         }
     }
 
-    /// The engine counts a shell as work. A shell that is already open keeps its start.
+    /// The engine counts a shell as work. A shell that is already open keeps its start. `at` is the time of this
+    /// computer, and never that of the event: another computer's clock can be minutes off.
     pub fn note_holding_shell(
         &mut self,
         session_id: &str,
@@ -232,6 +233,19 @@ impl OpenWorkLedger {
             .filter(|shell| shell.expires_at.is_some_and(|expires_at| expires_at <= now))
             .map(|shell| shell.id.clone())
             .collect()
+    }
+
+    /// The session could not be heard from until `now`, so no limit ran out before that. Called again and again
+    /// in that time, it leaves each shell its whole grace afterwards.
+    pub fn defer_expiry(&mut self, session_id: &str, now: f64) {
+        let ledger = self.sessions.get_mut(session_id);
+        for shell in ledger.into_iter().flat_map(|it| it.shells.values_mut()) {
+            if let Some(expires_at) = &mut shell.expires_at
+                && *expires_at < now
+            {
+                *expires_at = now.into();
+            }
+        }
     }
 
     pub fn close_tool_call_by_id(&mut self, session_id: &str, tool_id: &str) {

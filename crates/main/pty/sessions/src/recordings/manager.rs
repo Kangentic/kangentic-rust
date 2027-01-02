@@ -1130,6 +1130,12 @@ fn a_terminal_on_a_host_that_was_let_go_is_known_and_ended() {
     assert_all_play("newer/manager-let-go", Platform::Linux);
 }
 
+/// A command that ended on a host and is still held keeps its task from moving on.
+#[test]
+fn a_background_shell_is_held_until_its_end_is_known() {
+    assert_all_play("newer/manager-shells-held", Platform::Linux);
+}
+
 #[test]
 fn a_slow_start_is_judged_by_what_it_printed() {
     assert_all_play("manager-slow-starts", Platform::Linux);

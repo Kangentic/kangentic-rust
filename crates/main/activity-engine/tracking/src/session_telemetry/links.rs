@@ -8,7 +8,7 @@ use kangentic_shared_types::{
 };
 
 use super::SessionTelemetry;
-use crate::background_shell::{BACKGROUND_HOLD_ID, BgShellHost};
+use crate::background_shell::{BACKGROUND_HOLD_ID, BgShellHost, RootProcess};
 use crate::engine::{ActivityEngineHost, EndedTurn, ShellEndSource, TurnStartCause};
 use crate::plan_approval_gate::PlanApprovalHost;
 use crate::pty_activity_tracker::PtyActivityHost;
@@ -115,8 +115,8 @@ impl InterruptHost for Owner {
 }
 
 impl BgShellHost for Owner {
-    fn root_pid(&self, session_id: &str) -> Option<u32> {
-        self.ask(|telemetry| telemetry.host.session_root_pid(session_id))
+    fn root_process(&self, session_id: &str) -> Option<RootProcess> {
+        self.ask(|telemetry| telemetry.host.session_root_process(session_id))
     }
 
     fn active_shell_count(&self, session_id: &str) -> u32 {
@@ -251,7 +251,7 @@ mod tests {
     };
 
     use super::Owner;
-    use crate::background_shell::BgShellHost as _;
+    use crate::background_shell::{BgShellHost as _, RootProcess};
     use crate::{
         ActivityEngine, AgentSessionIdReport, BackgroundShellServiceOutcome, CommandReader,
         EndedTurn, EngineState, SessionTelemetry, ShellEndSource, SystemClock, TelemetryHost,
@@ -366,7 +366,7 @@ mod tests {
         fn is_activity_held(&self, _: &str) -> bool {
             false
         }
-        fn session_root_pid(&self, _: &str) -> Option<u32> {
+        fn session_root_process(&self, _: &str) -> Option<RootProcess> {
             None
         }
         fn background_shell_output_file(&self, _: &str, _: &str) -> Option<PathBuf> {

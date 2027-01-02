@@ -26,7 +26,8 @@ interface Facts {
   agentIds?: Record<string, string>;
   /** Whether a conversation moved to the background, or `fails` when nobody can tell. */
   moves?: boolean | 'fails';
-  roots?: Record<string, number>;
+  /** `null` is a terminal on a host, which 0.74.0 does not know. */
+  roots?: Record<string, number | null>;
   processes?: Array<{ pid: number; ppid: number; comm: string }>;
   terminated?: string[];
   rejected?: string[];
@@ -79,7 +80,7 @@ const look = (telemetry: SessionTelemetry, sessionId: string, event: SessionEven
   hasSweep: telemetry.hasAgentAbsenceSweep,
 });
 
-async function run(watchesShells: boolean, steps: Step[]) {
+export async function run(watchesShells: boolean, steps: Step[]) {
   const time = new VirtualTime();
   const restore = time.install();
   const facts: Facts = {};
@@ -192,7 +193,7 @@ const sessionStart = (agentSessionId: string, fields: Record<string, unknown> = 
 const TOOLS = ['Bash', 'Bash', 'Bash', 'Read', 'Task', 'ExitPlanMode', 'mcp__docs__search'];
 const COMMANDS = ['ls', 'gh pr create --fill', 'git push origin feature/login', 'npm run dev # --kangentic-no-activity-hold', undefined];
 const AGENT_IDS = ['agent-a', 'agent-b', 'agent-c', ''];
-const HOLD = 'background-work';
+export const HOLD = 'background-work';
 
 const statusUsage = (dice: Dice, outputTokens: number, now: number): SessionUsage => usage({
   contextWindow: {
@@ -407,12 +408,14 @@ const story = (dice: Dice): Step[] => {
   return steps;
 };
 
-const PARSER: ParserFacts = { fromHook: false, follows: false, startHooks: true, confirms: true, kind: 'hooks', idlePromptEnds: true };
-const LOOK = ['look', 'one', event('prompt')] as Step;
+export const STORIES = rolled(40, story).map(([steps], index): [boolean, Step[]] => [index % 10 !== 0, steps]);
+
+export const PARSER: ParserFacts = { fromHook: false, follows: false, startHooks: true, confirms: true, kind: 'hooks', idlePromptEnds: true };
+export const LOOK = ['look', 'one', event('prompt')] as Step;
 const fiveHours = (usedPercentage: number, resetsAt: number) => (
   { id: 'five_hour', label: 'Session (5h)', iconKind: 'session' as const, usedPercentage, resetsAt, agent: 'claude' }
 );
-const PROCESSES = [
+export const PROCESSES = [
   { pid: 100, ppid: 1, comm: 'pwsh' }, { pid: 101, ppid: 100, comm: 'claude' }, { pid: 102, ppid: 101, comm: 'bash' }, { pid: 103, ppid: 101, comm: 'bash' },
   { pid: 104, ppid: 101, comm: 'bash' },
 ];
@@ -427,6 +430,21 @@ const backgroundMove = (answers: Step[]): Step[] => [
   // Held, because no hook has said yet that the conversation moved.
   ['processStatusUpdate', 'one', usage({ sessionId: 'agent-b', transcriptPath: '/home/dev/b.jsonl' })],
   ['advance', 1499], ['advance', 1], ...answers, ['advance', 2500], ['advance', 6000], ['advance', 20_000], ['advance', 60_000], LOOK, ['caches'],
+];
+
+/** What 0.74.0 does in them, and in the rolled stories, is no longer compared: `newer/record.ts` has them. */
+export const NEWER_SCENES: Step[][] = [
+  // Idle since the moment 0, which counts as no moment.
+  [
+    ['initSession', 'one', PARSER, false], ['restartIdleClock', 'one'], ['processStatusUpdate', 'one', usage({ sessionId: 'agent-a' })], ['advance', 5000],
+    ['processStatusUpdate', 'one', usage({ sessionId: 'agent-a', contextWindow: { ...usage().contextWindow, totalOutputTokens: 20 } })], LOOK,
+    ['noteLinkRestored', ['one']], ['setIdleTimeout', 1], ['advance', 180_000],
+  ],
+  // The link to a session's computer is back in the middle of a turn, and the silence before it does not count.
+  [
+    ['advance', 1000], ['initSession', 'one', PARSER, true], ['ingestEvents', 'one', [event('prompt', {}, 1000)], null], ['set', 'held', ['one']], ['advance', 200_000], LOOK,
+    ['set', 'held', []], ['noteLinkRestored', ['one']], ['advance', 5000], LOOK, ['advance', 174_000], LOOK, ['advance', 6000], LOOK,
+  ],
 ];
 
 const SCENES: Step[][] = [
@@ -507,17 +525,6 @@ const SCENES: Step[][] = [
   [
     ['advance', 1000], ['initSession', 'one', PARSER, false], ['setIdleTimeout', 2], ['set', 'open', ['one']], ['advance', 60_000],
     ['clearSessionTracking', 'one'], ['initSession', 'one', PARSER, false], ['set', 'open', []], ['advance', 180_000], ['advance', 60_000],
-  ],
-  // Idle since the moment 0, which counts as no moment.
-  [
-    ['initSession', 'one', PARSER, false], ['restartIdleClock', 'one'], ['processStatusUpdate', 'one', usage({ sessionId: 'agent-a' })], ['advance', 5000],
-    ['processStatusUpdate', 'one', usage({ sessionId: 'agent-a', contextWindow: { ...usage().contextWindow, totalOutputTokens: 20 } })], LOOK,
-    ['noteLinkRestored', ['one']], ['setIdleTimeout', 1], ['advance', 180_000],
-  ],
-  // The link to a session's computer is back in the middle of a turn, and the silence before it does not count.
-  [
-    ['advance', 1000], ['initSession', 'one', PARSER, true], ['ingestEvents', 'one', [event('prompt', {}, 1000)], null], ['set', 'held', ['one']], ['advance', 200_000], LOOK,
-    ['set', 'held', []], ['noteLinkRestored', ['one']], ['advance', 5000], LOOK, ['advance', 174_000], LOOK, ['advance', 6000], LOOK,
   ],
   // The user sets the clock while a session waits to be paused for its silence.
   ...[3_600_000, 90_000, -90_000, -3_600_000].map((by): Step[] => [
@@ -611,6 +618,6 @@ const SCENES: Step[][] = [
 export default {
   'session-telemetry': {
     call: run,
-    inputs: [...SCENES.map((steps): [boolean, Step[]] => [true, steps]), ...rolled(40, story).map(([steps], index): [boolean, Step[]] => [index % 10 !== 0, steps])],
+    inputs: SCENES.map((steps): [boolean, Step[]] => [true, steps]),
   },
 };

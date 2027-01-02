@@ -18,7 +18,8 @@ const tree = (dice: Dice): ProcessInfo[] => Array.from({ length: dice.below(14) 
 }));
 
 interface World {
-  roots: Record<string, number>;
+  /** `null` is a terminal on a host, which 0.74.0 does not know. */
+  roots: Record<string, number | null>;
   alive: number[];
   processes: ProcessInfo[];
   fails: boolean;
@@ -239,15 +240,15 @@ const heldStory = (dice: Dice): Step[] => {
   return told.steps;
 };
 
-const row = (pid: number, ppid: number, comm: string): ProcessInfo => ({ pid, ppid, comm });
-const TERMINAL = [row(10, 1, 'pwsh'), row(11, 10, 'claude')];
+export const row = (pid: number, ppid: number, comm: string): ProcessInfo => ({ pid, ppid, comm });
+export const TERMINAL = [row(10, 1, 'pwsh'), row(11, 10, 'claude')];
 
 /** One session with these processes, watched for one cycle. */
-const watched = (processes: ProcessInfo[] = TERMINAL): Step[] => [
+export const watched = (processes: ProcessInfo[] = TERMINAL): Step[] => [
   ['set', 'roots', { one: 10 }], ['set', 'alive', [10]], ['set', 'processes', processes], ['registerSession', 'one'], ['advance', 2000],
 ];
 
-const cycles = (count: number): Step[] => Array.from({ length: count }, () => ['advance', 6000]);
+export const cycles = (count: number): Step[] => Array.from({ length: count }, () => ['advance', 6000]);
 
 /** Two quiet shells with no known process, of which one ends and later the other: only so many are given up as
  *  are missing, the quietest first. With `tracked`, a third quiet shell has a known process and never is. */
@@ -335,8 +336,10 @@ const ODD_STORIES = [
   ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal, behindShim, namedAgain,
 ].map((told): [Step[]] => [told]);
 
+const STORIES: [Step[]][] = [...rolled(70, story), ...rolled(12, quietStory), ...rolled(40, heldStory), ...ODD_STORIES];
+
 /** Runs a story. Each step gives the calls the watcher made back, with their times, and how often it listed the processes. */
-async function watch(steps: Step[]): Promise<unknown[]> {
+export async function watch(steps: Step[]): Promise<unknown[]> {
   const time = new VirtualTime();
   const restore = time.install();
   let calls: unknown[] = [];
@@ -439,8 +442,5 @@ export default {
       '100 1\n100 1 \n100x 1 node\n100 1 /ends/with/', '100 1 C:\\bin\\SH.exe',
     ].map((output): [string] => [output]),
   },
-  'bg-shell-watcher': {
-    call: watch,
-    inputs: [...rolled(70, story), ...rolled(12, quietStory), ...rolled(40, heldStory), ...ODD_STORIES],
-  },
+  'bg-shell-watcher': { call: watch, inputs: STORIES },
 };

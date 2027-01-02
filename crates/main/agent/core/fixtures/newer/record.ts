@@ -1,7 +1,7 @@
-// What the desktop app's server tells each caller as it connects, in newer words than 0.74.0. Recorded from a clone of its repo, with
-// `--original <folder>`.
+// What the desktop app at d1b1d8652 does, which is newer than 0.74.0. Record it with `--original <clone>`.
 import '../../../mcp-http/fixtures/record/no-builtin-modules';
 import '../http-listener';
+import { context, directive, hookEvent, long, one } from '../recordings/hooks';
 import { takeAwayDisk } from '../../../mcp-http/fixtures/record/empty-disk';
 import { withoutBoards } from '../../../mcp-http/fixtures/newer/without-boards';
 import { HELLO, SCENES, served, type Scene } from '../recordings/server';
@@ -10,11 +10,38 @@ takeAwayDisk();
 
 const greetings = SCENES.map((scene): Scene => ({ ...scene, posts: scene.posts.filter(([, message]) => message === HELLO) }));
 
+const before = [
+  directive('extractDetail', { fields: ['shell_id', 'command'], nested: 'tool_input' }),
+  directive('setTypeWhen', { whenTool: 'Bash', nested: ['tool_input', 'run_in_background'], equals: 'true', to: 'background_shell_start' }),
+];
+const rule = { whenTool: 'Bash', nested: ['tool_input', 'command'] };
+const mark = (tool_input: unknown, payload: object = rule, tool_name: unknown = 'Bash', directives = before) => (
+  one('markCommandDetail', payload, context({ tool_name, tool_input }), directives));
+const start = { run_in_background: true };
+
 export default {
   'server-instructions-of-callers': {
     call: (scene: Scene) => // An answer run is told nothing about projects.
     served(scene, (text) => (text.includes('PROJECT ROUTING RULE') ? withoutBoards(text) : text)),
     now: '2026-08-04T12:00:00.000Z',
     inputs: greetings.filter((scene) => scene.posts.length > 0).map((scene): [Scene] => [scene]),
+  },
+  'hook-event': {
+    call: hookEvent,
+    inputs: [
+      mark({ ...start, command: 'make' }), mark({ ...start, command: 'npm run dev' }), mark({ ...start, command: '' }), mark({ ...start, command: `${long(1999)}\u{1F600}x` }), mark({ ...start, command: long(3000) }),
+      // No start, no detail, or the detail is something else.
+      mark({ command: 'make' }), mark(start), mark({ ...start, command: 'make', shell_id: 'b1' }), mark({ ...start, command: 'b1', shell_id: 'b1' }), mark({ ...start, command: 7 }), mark({ ...start, command: null }),
+      mark({ ...start, command: 'make' }, rule, 'PowerShell', [before[0], directive('setTypeWhen', { field: 'tool_name', equals: 'PowerShell', to: 'background_shell_start' })]),
+      // Listed too early, so there is nothing to read yet.
+      mark({ ...start, command: 'make' }, rule, 'Bash', []), mark({ ...start, command: 'make' }, rule, 'Bash', [before[1]]),
+      ...['command', [], ['tool_input'], ['gone', 'command'], [0, 1], undefined].map((nested) => mark({ ...start, command: 'make' }, { ...rule, nested })),
+      mark({ ...start, command: 'make' }, { nested: rule.nested }),
+      one('markCommandDetail', { nested: ['a', 'b'] }, context({ a: { b: 'x' } }), [directive('setDetail', { value: 'x' }), directive('setTypeWhen', { field: 'gone', equals: 'undefined', to: 'background_shell_start' })]),
+      one('markCommandDetail', { nested: ['a', '1'] }, context({ a: 'xy' }), [directive('setDetail', { value: 'y' }), directive('setTypeWhen', { field: 'gone', equals: 'undefined', to: 'background_shell_start' })]),
+      one('markCommandDetail', { nested: ['a', '1'] }, context({ a: ['x', 'y'] }), [directive('setDetail', { value: 'y' }), directive('setTypeWhen', { field: 'gone', equals: 'undefined', to: 'background_shell_start' })]),
+      ['background_shell_start', [directive('setDetail', { value: 'x' }), directive('markCommandDetail', rule)], 'broken'],
+      ['background_shell_start', [directive('setDetail', { value: 'x' }), directive('markCommandDetail', rule)], ''],
+    ],
   },
 };

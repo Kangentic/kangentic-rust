@@ -268,8 +268,8 @@ pub struct SessionEvent {
     /// never holding the session.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub no_activity_hold: Option<bool>,
-    /// On a named `background_shell_start`: the holder ends by itself this many ms after it
-    /// started, whatever its end notice says.
+    /// On a named `background_shell_start`: the holder ends by itself this many ms after the app read
+    /// the start, whatever its end notice says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expires_after_ms: Option<Number>,
     /// On a `tool_end`: the links a publish tool's result carried, for a tool the adapter's hooks
@@ -287,6 +287,10 @@ pub struct SessionEvent {
     /// may be its own approved call running.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub launches_subagent: Option<bool>,
+    /// On a `background_shell_start`: `detail` is the command, and not the id of a shell. A command of
+    /// one word (`make`) looks like an id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail_is_command: Option<bool>,
     /// On an `idle` with `detail: IdleReason.Permission`, what the wait is for: a question the
     /// agent asked or an approval it wants.
     #[serde(skip_serializing_if = "Option::is_none")]

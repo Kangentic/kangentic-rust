@@ -21,7 +21,8 @@ fn recorded(name: &str) -> Vec<kangentic_port_fixtures::Case> {
 
 #[test]
 fn turns_a_hook_into_event_lines_as_the_original() {
-    for case in recorded("hook-event") {
+    let recordings = ["hook-event", "newer/hook-event"];
+    for case in recordings.into_iter().flat_map(recorded) {
         let (event_type, directives, input): (String, Vec<String>, String) =
             (case.argument(0), case.argument(1), case.argument(2));
         let directives: Vec<&str> = directives.iter().map(String::as_str).collect();

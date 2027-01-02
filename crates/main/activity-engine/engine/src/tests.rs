@@ -433,6 +433,7 @@ fn assert_stories(fixture: &str) {
 #[test]
 fn does_what_the_original_does() {
     assert_stories("activity-engine");
+    assert_stories("newer/activity-engine");
 }
 
 #[test]

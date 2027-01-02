@@ -1,6 +1,6 @@
 // What the desktop app at d1b1d8652 answers, which is newer than 0.74.0. Record it with `--original <clone>`.
 import * as types from '../../../../../src/shared/types';
-import type { AgentStartupScreen, ProgramStatusFacts, RendererChoiceSource, SpawnSessionInput } from '../../../../../src/shared/types';
+import type { AgentStartupScreen, ProgramStatusFacts, RendererChoiceSource, SessionEvent, SpawnSessionInput } from '../../../../../src/shared/types';
 
 const required = { taskId: 'text 1', projectId: 'text 2', command: 'text 3', cwd: 'text 4' };
 const asked = { projectId: 'text 1', taskId: 'text 2', command: 'text 3', cwd: 'text 4' };
@@ -17,6 +17,10 @@ export default {
         { ...required, startPath: 'design_agent' },
       ] satisfies SpawnSessionInput[]],
       ['SessionsSpawnInput', [{ ...asked, rendererFrom: 'environment' }, { ...asked, rendererFrom: null }] satisfies Omit<SpawnSessionInput, 'startPath'>[]],
+      ['SessionEvent', [
+        { ts: 1, type: 'background_shell_start', detail: 'make', detailIsCommand: true },
+        { ts: 1, type: 'background_shell_start', detail: 'make' },
+      ] as SessionEvent[]],
     ].map(([name, rows]) => [name, (rows as unknown[]).map((row) => JSON.stringify(row))]),
   },
   values: {

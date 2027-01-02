@@ -15,9 +15,12 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::engine_replay::ReplayedEngine;
+use super::shells::root_of;
 use super::{Step, json as answer, load};
 use crate::background_shell::process_tree::ProcessInfo;
-use crate::background_shell::{BgShellWatcherOptions, OutputFileSample, OutputFiles, ProcessProbe};
+use crate::background_shell::{
+    BgShellWatcherOptions, OutputFileSample, OutputFiles, ProcessProbe, RootProcess,
+};
 use crate::timers::{Clock, ManualClock};
 use crate::{
     ActivitySource, AgentSessionIdReport, CommandReader, DebugSnapshots, EndedTurn, SessionParser,
@@ -284,9 +287,8 @@ impl TelemetryHost for World {
         self.is_listed("held", session_id)
     }
 
-    fn session_root_pid(&self, session_id: &str) -> Option<u32> {
-        self.fact::<HashMap<String, u32>>("roots")
-            .remove(session_id)
+    fn session_root_process(&self, session_id: &str) -> Option<RootProcess> {
+        root_of(self.fact("roots"), session_id)
     }
 
     fn background_shell_output_file(&self, _session_id: &str, _shell_id: &str) -> Option<PathBuf> {
@@ -516,8 +518,11 @@ fn traces(fixture: &str) -> Vec<Value> {
 #[test]
 fn session_telemetry() {
     let mut kinds: HashMap<String, usize> = HashMap::new();
-    let cases = load("session-telemetry");
-    for (case, trace) in cases.iter().zip(traces("session-telemetry")) {
+    let recordings = ["session-telemetry", "newer/session-telemetry"];
+    let cases = recordings
+        .into_iter()
+        .flat_map(|recording| load(recording).into_iter().zip(traces(recording)));
+    for (case, trace) in cases {
         let (clock, timers) = ManualClock::with_timers();
         let world = Rc::new(World {
             clock,

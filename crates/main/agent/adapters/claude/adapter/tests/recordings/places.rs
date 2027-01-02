@@ -307,7 +307,7 @@ fn shells_of(computer: &Computer) -> ClaudeShellNotifications {
 
 #[test]
 fn says_which_commands_in_the_background_ended() {
-    each_case("terminated-shells", |case| {
+    each_case("newer/terminated-shells", |case| {
         let computer = linux();
         let notifications = shells_of(&computer);
         let mut answers = Vec::new();
@@ -389,6 +389,13 @@ fn a_conversation_that_could_not_be_opened_is_read_later() {
     let query = ClaudeTranscriptQuery::new(SESSION, "/work");
     let report = || notifications.report_terminated(&query, &["b1".to_owned()]);
     assert_eq!(report(), [""; 0]);
+    assert_eq!(report(), ["b1"]);
+
+    // What ended before is still known while the file cannot be opened.
+    computer.disk.put(&path, format!("{ended}{{}}\n"));
+    computer
+        .disk
+        .fail_times("read", &path, ErrorKind::PermissionDenied, 1);
     assert_eq!(report(), ["b1"]);
 }
 
@@ -688,25 +695,25 @@ fn something_else_of_the_name_of_git_is_passed_over() {
     assert_eq!(root.as_deref(), Some("/repo"));
 }
 
-/// The place in each file is kept for the conversations asked about last. One that was forgotten is read again from the
-/// end, as on the first look.
+/// What ended is kept for the conversations asked about last, also when it is no longer in the file. One that was
+/// forgotten is read anew, as on the first look.
 #[test]
 fn remembers_the_place_in_the_conversations_asked_about_last() {
     let computer = linux();
     let notifications = shells_of(&computer);
     let ended =
         "<task-notification><task-id>b1</task-id><status>completed</status></task-notification>\n";
-    let report = |number: usize| {
+    let report = |number: usize, text: &str| {
         let session = format!("session-{number}");
         computer
             .disk
-            .put(&format!("{PROJECTS}/-work/{session}.jsonl"), ended);
+            .put(&format!("{PROJECTS}/-work/{session}.jsonl"), text);
         let query = ClaudeTranscriptQuery::new(session, "/work");
         notifications.report_terminated(&query, &["b1".to_owned()])
     };
     for number in 0..33 {
-        assert_eq!(report(number), ["b1"], "{number}");
+        assert_eq!(report(number, ended), ["b1"], "{number}");
     }
-    assert_eq!(report(1), [""; 0]);
-    assert_eq!(report(0), ["b1"]);
+    assert_eq!(report(1, ""), ["b1"]);
+    assert_eq!(report(0, ""), [""; 0]);
 }

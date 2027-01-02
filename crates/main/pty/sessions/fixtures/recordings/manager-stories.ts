@@ -972,4 +972,24 @@ const inputReady: Story[] = [
   }))),
 ];
 
-export const STORIES = { inputReady, files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, unrunLine, starts, windows };
+/** Background shells of an agent on a host, which only its conversation tells about. */
+const startsShells = (...ids: string[]): Step => host(stream(ONE, [{ type: 'prompt' }, ...ids.map((detail) => ({ type: 'background_shell_start', detail })), { type: 'idle' }]));
+const readsShells = { ...hooks, shellFile: '/gone', ended: ['shell-1'] };
+const shellsOnHost: Story[] = [
+  // One ended and the other did not.
+  { agent: readsShells, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), upAndRunning(ONE), startsShells('shell-1', 'shell-2'), look(), wait(2_500), look(), wait(60_000), look(), exit(ONE, 1), wait(3_000), look()] },
+  // The last one ended, and the turn with it.
+  { agent: readsShells, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), upAndRunning(ONE), startsShells('shell-1'), wait(2_500), look(), call('kill', ONE), wait(6_000), exit(ONE, 1), wait(10_000), look()] },
+  // The host is out of reach while a limit runs out.
+  {
+    agent: { ...readsShells, ended: [] }, answers: { spawn: [STARTED] },
+    steps: [
+      ['relay', {}], spawn(ONE, there), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'background_shell_start', detail: 'watch-1', expiresAfterMs: 10_000 }, { type: 'idle' }])), host(link(HOST, 'reconnecting')), wait(120_000), look(),
+      host(link(HOST, 'connected')), wait(30_000), look(), wait(40_000), look(),
+    ],
+  },
+  // A session of the host that the app takes back.
+  { agent: readsShells, answers: { remote: [rejoined(ONE)] }, steps: [['relay', {}], kept(ONE), wait(300), upAndRunning(ONE), startsShells('shell-1', 'shell-2'), wait(2_500), look()] },
+];
+
+export const STORIES = { shellsOnHost, inputReady, files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, letGo, slowStarts, limits, unrunLine, starts, windows };

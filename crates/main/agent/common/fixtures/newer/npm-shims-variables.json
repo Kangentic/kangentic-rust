@@ -1,6 +1,6 @@
 {
   "commit": "d1b1d86527bddf2f80775c83f5cfd3033163d18e",
-  "sources": ["src/main/agent/shared/npm-shim-target.ts","src/main/shared/child-env.ts"],
+  "sources": ["src/main/activity-engine/background-shell/background-hold-id.ts","src/main/agent/shared/directive-builders.ts","src/main/agent/shared/npm-shim-target.ts","src/main/shared/child-env.ts"],
   "cases": [
     {"input":["C:\\Users\\dev\\shims\\claude.cmd",{"C:\\Users\\dev\\AppData\\Local\\Programs\\codex\\codex.exe":"","C:\\Users\\dev\\shims\\claude.cmd":"@echo off\r\n\"%LOCALAPPDATA%\\Programs\\codex\\codex.exe\" %*\r\n"},{"LOCALAPPDATA":"C:\\Users\\dev\\AppData\\Local"}],"output":[{"program":"C:\\Users\\dev\\AppData\\Local\\Programs\\codex\\codex.exe","script":null},null,["C:\\Users\\dev\\AppData\\Local\\Programs\\codex\\codex.exe"],null,null]},
     {"input":["C:\\Users\\dev\\shims\\claude.cmd",{"C:\\Users\\dev\\shims\\claude.cmd":"@echo off\r\n\"%LOCALAPPDATA%\\Programs\\codex\\codex.exe\" %*\r\n"},{"LOCALAPPDATA":"C:\\Users\\dev\\AppData\\Local"}],"output":[null,{"gaveUp":"target_missing","shape":"env_var_path","target":"missing","targetKind":"exe"},["C:\\Users\\dev\\AppData\\Local\\Programs\\codex\\codex.exe"],null,null]},

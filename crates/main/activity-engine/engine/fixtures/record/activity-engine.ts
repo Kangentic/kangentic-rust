@@ -28,7 +28,7 @@ function nextTimer(time: VirtualTime): number | null {
   return timers.length === 0 ? null : Math.min(...timers.map(({ runAt }) => runAt));
 }
 
-function tell(options: ActivityEngineOptions, steps: Step[]): unknown {
+export function tell(options: ActivityEngineOptions, steps: Step[]): unknown {
   return withTime((time) => {
     let calls: unknown[] = [];
     let held: string[] = [];
@@ -94,27 +94,27 @@ function tell(options: ActivityEngineOptions, steps: Step[]): unknown {
   });
 }
 
-const S = 'one';
+export const S = 'one';
 const send = (type: string, fields: Partial<SessionEvent> = {}): Step => ['processEvent', S, event(type, fields)];
-const start = (toolId?: string, fields: Partial<SessionEvent> = {}): Step => send('tool_start', { tool: 'Bash', toolId, ...fields });
-const end = (toolId?: string, fields: Partial<SessionEvent> = {}): Step => send('tool_end', { tool: 'Bash', toolId, ...fields });
-const shell = (detail?: string, fields: Partial<SessionEvent> = {}): Step => send('background_shell_start', { detail, ...fields });
-const shellEnd = (detail?: string): Step => send('background_shell_end', { detail });
+export const start = (toolId?: string, fields: Partial<SessionEvent> = {}): Step => send('tool_start', { tool: 'Bash', toolId, ...fields });
+export const end = (toolId?: string, fields: Partial<SessionEvent> = {}): Step => send('tool_end', { tool: 'Bash', toolId, ...fields });
+export const shell = (detail?: string, fields: Partial<SessionEvent> = {}): Step => send('background_shell_start', { detail, ...fields });
+export const shellEnd = (detail?: string): Step => send('background_shell_end', { detail });
 const subStart = (subagentId?: string): Step => send('subagent_start', { detail: 'Explore', subagentId });
 const subStop = (subagentId?: string, detail: string | undefined = 'Explore'): Step => send('subagent_stop', { detail, subagentId });
 const permission = (tool?: string, waitKind?: SessionEvent['waitKind']): Step => send('idle', { detail: 'permission', tool, waitKind });
-const stop = send('idle');
-const prompt = send('prompt');
+export const stop = send('idle');
+export const prompt = send('prompt');
 const hint = send('idle_hint');
-const wait = (milliseconds: number): Step => ['advance', milliseconds];
+export const wait = (milliseconds: number): Step => ['advance', milliseconds];
 const jump = (milliseconds: number): Step => ['jump', milliseconds];
 const on = (method: string, ...values: unknown[]): Step => [method, S, ...values];
-const init = on('initSession', false);
+export const init = on('initSession', false);
 const seeded = on('initSession', true);
 const repeat = (count: number, make: (index: number) => Step | Step[]): Step[] => (
   Array.from({ length: count }, (_, index) => make(index)).flatMap((made) => (Array.isArray(made[0]) ? made as Step[] : [made as Step]))
 );
-const FLAG = 'npm run dev # --kangentic-no-activity-hold';
+export const FLAG = 'npm run dev # --kangentic-no-activity-hold';
 
 /** What each watchdog waits for, to the millisecond. */
 const LIMITS: Array<[Step[], number]> = [

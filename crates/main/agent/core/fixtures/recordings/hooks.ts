@@ -79,7 +79,7 @@ const geminiQuotesALaunch = { ...geminiForeground, tool_response: { llmContent: 
 const qwenQuotesALaunch = { ...qwenForeground, tool_response: { llmContent: 'Command: cat notes\nOutput: Background shell started.\nid: bg_bc67cecc\npid: 53132\nExit Code: 0' } };
 
 const encode = (payload: unknown): string => Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
-const directive = (kind: string, payload: unknown): string => `${kind}:${encode(payload)}`;
+export const directive = (kind: string, payload: unknown): string => `${kind}:${encode(payload)}`;
 
 /** Every event bridge command under one event of a hooks file: its event type and directives. */
 function commandsIn(hooks: unknown): Array<[string, string[]]> {
@@ -281,7 +281,7 @@ const launch = {
 const run = (result: unknown, input: object = { background: true, command: 'x' }, tool: unknown = 'run'): string => (
   JSON.stringify({ tool_name: tool, input, result }));
 const source = (idSource: unknown): object => ({ ...launch, idSources: [idSource] });
-const long = (length: number): string => 'a'.repeat(length);
+export const long = (length: number): string => 'a'.repeat(length);
 
 /** A match rule and a payload: what decides whether a call starts something in the background. */
 const matches: Array<[unknown, string]> = [
@@ -330,8 +330,8 @@ const matches: Array<[unknown, string]> = [
   [{}, run({ id: 'x' })],
 ];
 
-const context = (value: unknown): string => JSON.stringify(value);
-const one = (kind: string, payload: unknown, input: string, before: string[] = []): EventInput => (
+export const context = (value: unknown): string => JSON.stringify(value);
+export const one = (kind: string, payload: unknown, input: string, before: string[] = []): EventInput => (
   ['tool_start', [...before, directive(kind, payload)], input]);
 const detail = (value: string): string[] => [directive('setDetail', { value })];
 const urls = (payload: object, value: unknown): EventInput => one(
@@ -638,6 +638,12 @@ const jsonTexts = [
   '[1,[2,[3,null]],"x",{}]', '[[],[[]],null]', '\ufeff{}', '\u00a0{}', '\t\r\n {"a" : [ 1 , 2 ] } \n', '{}x', '" 12 "', '"0x10"', '[5]', '["7"]', '["1","2"]', '""', '/**/1',
 ];
 
+export function hookEvent(eventType: string, directives: string[], input: string) {
+  const errors: string[] = [];
+  const lines = transformHookEvent({ eventType, directives, input, now: NOW, logError: (message: string) => errors.push(message) });
+  return { lines, errors, reply: hookReplyFrom(directives) };
+}
+
 export const recordings = {
   'hook-json': {
     call: (text: string) => {
@@ -663,11 +669,7 @@ export const recordings = {
       .map((text) => [text]),
   },
   'hook-event': {
-    call: (eventType: string, directives: string[], input: string) => {
-      const errors: string[] = [];
-      const lines = transformHookEvent({ eventType, directives, input, now: NOW, logError: (message: string) => errors.push(message) });
-      return { lines, errors, reply: hookReplyFrom(directives) };
-    },
+    call: hookEvent,
     inputs: [...captured, ...codex, ...forged],
   },
   'hook-reply': {

@@ -84,6 +84,8 @@ pub(super) struct SessionState {
     pub(super) last_pushed_reason: Option<ActivityReason>,
     pub(super) turn_forced_by_heartbeat: bool,
     pub(super) pending_idle_at: Option<f64>,
+    /// Since when only background shells hold the session. Only what shows that they still run moves it: a look
+    /// at the processes, or a computer that can be reached again.
     pub(super) shell_hold_since: Option<f64>,
     pub(super) idle_hint_pending: bool,
     pub(super) retry_failure_pending: bool,
