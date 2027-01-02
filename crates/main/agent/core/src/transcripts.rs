@@ -26,7 +26,8 @@ mod trail;
 mod turns;
 
 pub use cache::{
-    CachedTranscript, FileSignature, MAX_SPAN_CHARS, TranscriptCache, clamp_span, truncate_entries,
+    CachedTranscript, FileSignature, LogSignature, MAX_SPAN_CHARS, TranscriptCache, clamp_span,
+    truncate_entries,
 };
 pub use history::{HistoryPageRequest, LocateRequest};
 pub use resolve::{ResolvedTranscript, SavedConversation, TranscriptRecord, Transcripts};

@@ -92,22 +92,55 @@ pub fn truncate_entries(mut entries: Entries) -> Entries {
     entries
 }
 
+/// The log beside a SQLite file, when it holds something.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogSignature {
+    pub size: u64,
+    pub modified_ns: i128,
+}
+
 /// The file a conversation was read from, as it was then.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileSignature {
     pub source_path: String,
+    /// Without the log.
     pub size: u64,
     pub modified_ns: i128,
+    pub log: Option<LogSignature>,
+}
+
+/// An agent that keeps its conversations in SQLite names the database as their file. A new row goes to the log beside
+/// it, and the database itself stays as it was until somebody writes the log back.
+fn log_of(files: &dyn Files, source_path: &str) -> Option<LogSignature> {
+    let end = source_path.len().checked_sub(".db".len())?;
+    let is_database = source_path
+        .get(end..)
+        .is_some_and(|end| end.eq_ignore_ascii_case(".db"));
+    if !is_database {
+        return None;
+    }
+    let stat = files.stat(&format!("{source_path}-wal")).ok()?;
+    // To open the database for reading can leave an empty one.
+    (stat.size > 0).then_some(LogSignature {
+        size: stat.size,
+        modified_ns: stat.modified_ns,
+    })
 }
 
 impl FileSignature {
     fn read(files: &dyn Files, source_path: String) -> Option<Self> {
         let stat = files.stat(&source_path).ok()?;
         Some(Self {
+            log: log_of(files, &source_path),
             source_path,
             size: stat.size,
             modified_ns: stat.modified_ns,
         })
+    }
+
+    async fn read_unblocked(files: &Arc<dyn Files>, source_path: String) -> Option<Self> {
+        let files = Arc::clone(files);
+        unblocked(move || Self::read(&*files, source_path)).await
     }
 
     /// Whether the file is still as it was. It blocks.
@@ -199,9 +232,11 @@ impl TranscriptCache {
     {
         let key = (session_type.to_owned(), agent_session_id.to_owned());
         let cached = lock(&self.records).get(&key).cloned();
+        let mut before = None;
         if let Some(cached) = cached {
-            let (files, file) = (Arc::clone(&self.files), cached.file.clone());
-            if unblocked(move || file.holds(&*files)).await {
+            before =
+                FileSignature::read_unblocked(&self.files, cached.file.source_path.clone()).await;
+            if before.as_ref() == Some(&cached.file) {
                 self.touch(key, cached.clone());
                 return Ok(CachedTranscript {
                     entries: cached.entries,
@@ -213,16 +248,19 @@ impl TranscriptCache {
         let parsed = parse().await?;
         let entries = time_sync_work("transcript:truncate", || truncate_entries(parsed.entries));
         let source_path = parsed.source_path;
-        let file = match source_path.clone().filter(|path| !path.is_empty()) {
-            Some(path) => {
-                let files = Arc::clone(&self.files);
-                unblocked(move || FileSignature::read(&*files, path)).await
-            }
+        let after = match source_path.clone().filter(|path| !path.is_empty()) {
+            Some(path) => FileSignature::read_unblocked(&self.files, path).await,
             None => None,
         };
         let mut total_position = parsed.total_position;
-        if let Some(file) = file {
-            let total_position = *total_position.get_or_insert_with(|| number(file.size));
+        if let Some(after) = after {
+            let total_position = *total_position.get_or_insert_with(|| number(after.size));
+            // A line that came between the parse and the look after it is in that look and not in the entries. It
+            // would stay hidden until the next one, and the last line of a turn has no next one. The first read of a
+            // file has only the look after it.
+            let file = before
+                .filter(|before| before.source_path == after.source_path)
+                .unwrap_or(after);
             let record = CacheRecord {
                 file,
                 total_position,
