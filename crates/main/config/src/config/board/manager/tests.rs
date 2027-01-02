@@ -1198,6 +1198,37 @@ async fn a_change_during_a_write_keeps_its_board_marked() {
     assert_eq!(boards_not_written(&setup), [""; 0]);
 }
 
+/// A change that waits belongs to the open project. Nothing writes another project again to clear its marks.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_for_a_project_that_is_not_open_clears_its_marks() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    let other = project.with_file_name("two");
+    std::fs::create_dir_all(&other).unwrap();
+    manager.attach("two", &other, Arc::new(setup.events.clone()));
+    run_sql(&setup, WITH_A_SECOND_BOARD);
+    let slow = setup.disk.slow.hold();
+    let folder = project.clone();
+    let write = manager.later(move |manager| manager.write_back_for_project(PROJECT, &folder));
+    until_writing(&setup, 1).await;
+    manager.inner.state.lock().write_back = Some(u64::MAX);
+    drop(slow);
+    assert_eq!(write.await.unwrap(), None);
+    assert_eq!(boards_not_written(&setup), [""; 0]);
+}
+
+/// A change that waited before the text was made is in the text, so nothing of it is left to write.
+#[tokio::test]
+async fn a_write_clears_the_marks_of_a_change_that_its_text_holds() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    manager.attach(PROJECT, &project, Arc::new(setup.events.clone()));
+    run_sql(&setup, WITH_A_SECOND_BOARD);
+    manager.inner.state.lock().write_back = Some(u64::MAX);
+    assert_eq!(manager.write_back_for_project(PROJECT, &project), None);
+    assert_eq!(boards_not_written(&setup), [""; 0]);
+}
+
 #[tokio::test]
 async fn a_mark_that_cannot_be_cleared_stays_for_the_next_write() {
     let setup = setup_with(STOPS);

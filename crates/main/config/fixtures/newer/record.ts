@@ -155,6 +155,8 @@ const databaseLists: DatabaseStep[][] = [
   [['levels', 'Low', 'High'], ['apply', file({ boards: [{ ...bugs, columns: withColumn(bugsColumns, 'bugs-build', { automations: { onEnter: [say('/x', { filter: { priorities: ['High'] } })] } }) }] })], ['sql', "UPDATE swimlanes SET position = 9 WHERE id = 'bugs-todo'"], split(file())],
   // A section without an id has the name of a board that a later one names by its id.
   [two, ['apply', file({ boards: [{ name: 'Bugfix', columns: own }, { ...bugs, name: 'Other' }] })]],
+  // Ids that are numbers name no column here, and still say that the board's section lists its columns.
+  [two, ['apply', file({ boards: [{ ...bugs, columns: [{ id: 1, name: 'To Do', role: 'todo' }, { id: 2, name: 'Done', role: 'done' }] }] })]],
 ];
 
 // ---- Which board the top level is ----
