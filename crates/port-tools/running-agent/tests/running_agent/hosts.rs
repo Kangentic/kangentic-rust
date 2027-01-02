@@ -84,7 +84,7 @@ else if (process.stdin.isTTY) {
   const started = { pid: process.pid, folder, words, servers };
   files.appendFileSync(STARTS, JSON.stringify(started) + '\n');
   process.stdin.setRawMode(true);
-  process.stdout.write('\x1b[?25l\x1b[?2004h');
+  process.stdout.write('droid 0.109.1\r\n\x1b[?25l\x1b[?2004h');
   process.stdin.on('data', (told) => {
     files.appendFileSync(READ, told);
     process.stdout.write('TOLD ' + String(told).replace(/[^ -~]/g, ' '));
