@@ -180,6 +180,8 @@ pub(super) fn identity(path: &str) {
     git(path, &["config", "user.email", "dev@example.com"]);
     git(path, &["config", "user.name", "Dev"]);
     git(path, &["config", "commit.gpgsign", "false"]);
+    // A newer git prunes worktrees behind a commit, and takes one that is only half made.
+    git(path, &["config", "maintenance.auto", "false"]);
 }
 
 fn checkouts(folder: &TempFolder) -> AppCheckouts {

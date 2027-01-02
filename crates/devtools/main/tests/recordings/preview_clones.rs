@@ -96,6 +96,8 @@ pub fn repository(folder: &Path) {
         ("user.name", "Dev"),
         ("core.autocrlf", "false"),
         ("commit.gpgsign", "false"),
+        // A newer git prunes worktrees behind a commit, and takes one that is only half made.
+        ("maintenance.auto", "false"),
     ] {
         git(folder, &["config", key, value]);
     }

@@ -303,6 +303,8 @@ async fn a_tag_that_only_origin_has_is_fetched_when_that_is_asked() {
     run_git(&project, &["config", "user.name", "Dev"]);
     run_git(&project, &["config", "commit.gpgsign", "false"]);
     run_git(&project, &["config", "tag.gpgsign", "false"]);
+    // A newer git prunes worktrees behind a commit, and takes one that is only half made.
+    run_git(&project, &["config", "maintenance.auto", "false"]);
     run_git(&project, &["commit", "-q", "--allow-empty", "-m", "first"]);
     run_git(&project, &["remote", "add", "origin", &origin]);
     run_git(&project, &["tag", "v9"]);

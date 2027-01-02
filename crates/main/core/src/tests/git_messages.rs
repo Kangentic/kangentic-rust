@@ -12,8 +12,11 @@ use super::*;
 use crate::paths::plain;
 use kangentic_git_worktrees::git::only_git::OnlyGit;
 
+/// No maintenance, because a newer git prunes worktrees behind a commit, and takes one that is only
+/// half made.
 const SETTINGS: &str = "[user]\n\temail = dev@example.com\n\tname = Dev\n\
-                        [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n";
+                        [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n\
+                        [maintenance]\n\tauto = false\n";
 
 /// Runs git beside the app, and gives what it printed.
 pub fn git(folder: &Path, args: &[&str]) -> String {

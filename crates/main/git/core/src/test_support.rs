@@ -742,11 +742,13 @@ impl Repository {
         repository
     }
 
-    /// Written to the file, because a start of git is slow on a busy computer.
+    /// Written to the file, because a start of git is slow on a busy computer. No maintenance, because a
+    /// newer git prunes worktrees behind a commit, and takes one that is only half made.
     fn configure(&self) {
         let path = Path::new(&self.path).join(".git/config");
         let settings = "[user]\n\temail = dev@example.com\n\tname = Dev\n\
-                        [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n";
+                        [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n\
+                        [maintenance]\n\tauto = false\n";
         let before = std::fs::read_to_string(&path).unwrap();
         std::fs::write(path, format!("{before}{settings}")).unwrap();
     }
