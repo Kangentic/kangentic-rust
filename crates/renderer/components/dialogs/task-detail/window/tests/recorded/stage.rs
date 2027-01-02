@@ -590,6 +590,7 @@ pub fn host(scene: &Rc<Scene>) -> TaskDetailHost {
         project_path: "/mock/project".to_owned(),
         default_agent: None,
         swimlanes: Rows::default(),
+        boards: Vec::new(),
         shortcuts: Shared::new(Vec::new()),
         config: Rc::new(TaskDetailBundleConfig {
             label_colors: IndexMap::new(),

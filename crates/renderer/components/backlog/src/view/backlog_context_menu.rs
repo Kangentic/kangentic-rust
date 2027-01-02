@@ -2,17 +2,16 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_types::Swimlane;
+use kangentic_ui_common::overlays::menu_flyout::is_in_menu_flyout;
+use kangentic_ui_common::overlays::move_to_rows::{MOVE_HEADER_CLASS, MoveToRows};
 use kangentic_ui_common::overlays::portal::Portal;
 use kangentic_ui_common::page::{self, ElementRef, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{PENCIL, TRASH_2};
-use kangentic_ui_stores_board::Rows;
+use kangentic_ui_stores_board::MoveTargets;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
-
-use crate::view::promote_popover::move_targets;
 
 /// Between the menu and the edges of the window.
 const EDGE_GAP_PX: f64 = 8.0;
@@ -67,7 +66,7 @@ fn next_item(key: &Key, current: Option<usize>, count: usize) -> Option<usize> {
     }
 }
 
-/// Edit, then the columns to move to, then Delete, as in the menu of a task on the board.
+/// Edit, then the columns to move to and the other boards, then Delete, as in the menu of a task on the board.
 #[component]
 pub fn BacklogContextMenu(
     /// Where it opens, from the corner of the window.
@@ -76,7 +75,7 @@ pub fn BacklogContextMenu(
     /// The button that opened it. A press on it is not outside, the first item gets the keyboard, and the button
     /// has it back when the menu closes.
     trigger: Option<WebElement>,
-    swimlanes: Rows<Swimlane>,
+    targets: MoveTargets,
     selected_count: usize,
     onmovetoboard: EventHandler<String>,
     onedit: EventHandler<()>,
@@ -86,7 +85,6 @@ pub fn BacklogContextMenu(
     let menu = use_element_ref();
     let (x, y) = position;
     let mut top = use_signal(|| y);
-    let targets = move_targets(&swimlanes);
 
     let button = trigger.clone();
     let close_to_trigger = use_callback(move |()| {
@@ -101,7 +99,9 @@ pub fn BacklogContextMenu(
             let target = page::target_node(&event);
             let on_button = connected(trigger.as_ref())
                 .is_some_and(|trigger| trigger.contains(target.as_ref()));
-            if !on_button && !menu.contains(target.as_ref()) {
+            let is_inside =
+                on_button || menu.contains(target.as_ref()) || is_in_menu_flyout(target.as_ref());
+            if !is_inside {
                 onclose.call(());
             }
         }
@@ -109,7 +109,8 @@ pub fn BacklogContextMenu(
     // It goes on to whoever else listens, as in the original.
     page::use_escape(true, move |_| close_to_trigger.call(()));
 
-    use_effect_on((y, trigger.clone(), targets.len(), selected_count), {
+    let row_count = targets.row_count();
+    use_effect_on((y, trigger.clone(), row_count, selected_count), {
         let menu = menu.clone();
         move |(y, trigger, ..)| {
             if let Some(menu) = menu.get() {
@@ -188,33 +189,21 @@ pub fn BacklogContextMenu(
                 }
                 if !targets.is_empty() {
                     div { class: "border-t border-edge my-1" }
-                    div { class: "px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-faint",
+                    div { class: MOVE_HEADER_CLASS,
                         if selected_count > 1 {
                             {t!("Move {selectedCount, plural, one {# item} other {# items}} to", selectedCount = selected_count)}
                         } else {
                             {t!("Move to", context: "menu header")}
                         }
                     }
-                    for lane in targets.clone() {
-                        button {
-                            key: "{lane.id}",
-                            r#type: "button",
-                            role: "menuitem",
-                            onclick: {
-                                let id = lane.id.clone();
-                                move |_| {
-                                    onmovetoboard.call(id.clone());
-                                    close_to_trigger.call(());
-                                }
-                            },
-                            class: MENU_ITEM_DEFAULT_CLASS,
-                            "data-testid": "context-move-to-board",
-                            div {
-                                class: "w-2 h-2 rounded-full flex-shrink-0",
-                                background_color: lane.color.clone(),
-                            }
-                            {lane.name.clone()}
-                        }
+                    MoveToRows {
+                        targets: targets.clone(),
+                        onpick: move |id| {
+                            onmovetoboard.call(id);
+                            close_to_trigger.call(());
+                        },
+                        in_menu: true,
+                        row_test_id: "context-move-to-board",
                     }
                 }
                 div { class: "border-t border-edge my-1" }

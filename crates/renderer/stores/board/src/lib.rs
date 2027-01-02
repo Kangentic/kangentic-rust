@@ -23,7 +23,7 @@ mod shared;
 mod store;
 pub mod window;
 
-pub use board::{Board, BoardField, BoardState, lanes_on_same_board};
+pub use board::{Board, BoardField, BoardState, MoveTargets, OtherBoard, lanes_on_same_board};
 pub use flow::{Running, start};
 pub use sessions::{SessionField, SessionState, Sessions};
 pub use shared::{ById, Ids, Rows, Shared, put, rows, take_out, toggle};

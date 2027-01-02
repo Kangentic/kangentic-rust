@@ -92,6 +92,11 @@ msgstr "„{taskTitle}” ismét itt: {columnName}."
 msgid "\"{taskTitle}\" is back on the board."
 msgstr "„{taskTitle}” ismét a táblán van."
 
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {columnName} on {boardName}."
+msgstr "„{taskTitle}” most itt található: {columnName} ({boardName})."
+
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 #: src/renderer/stores/board-store/task-slice.ts
 #, fuzzy
@@ -428,6 +433,11 @@ msgstr "{taskCount, plural, one {# feladat ismét itt: {columnName}.} other {# f
 #, fuzzy
 msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
 msgstr "{taskCount, plural, one {# feladat ismét a táblán van.} other {# feladat ismét a táblán van.}}"
+
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
+msgstr "{taskCount, plural, one {# feladat most itt található: {columnName} ({boardName}).} other {# feladat most itt található: {columnName} ({boardName}).}}"
 
 #: src/renderer/App.tsx
 #, fuzzy

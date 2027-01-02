@@ -61,6 +61,7 @@ use kangentic_ui_kit::link::{
 };
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::{Shared, rows};
+use kangentic_ui_stores_board::board::{is_move_destination, move_targets_of};
 use kangentic_ui_utils_board::input::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
     drag_started_text, sortable_role_description,
@@ -671,7 +672,7 @@ pub fn Stage() -> Element {
                 return rsx! {
                     BacklogContextMenu {
                         position: (props.x, props.y),
-                        swimlanes: rows(props.swimlanes).into(),
+                        targets: move_targets_of(&rows(props.swimlanes), &[], None, is_move_destination),
                         selected_count: props.count,
                         onmovetoboard: move |id: String| told.call(json!(["told", "move", id])),
                         onedit: move |()| told.call(json!(["told", "edit"])),

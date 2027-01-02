@@ -15,7 +15,7 @@ import { DEFAULT_CONFIG } from '../../../../src/shared/types';
 type Fields = Record<string, unknown>;
 type ById = Record<string, Fields>;
 
-interface ProjectInput {
+export interface ProjectInput {
   /** The project row. Without one, only its database is left. */
   row?: Fields;
   /** Its database cannot be opened. */
@@ -91,13 +91,13 @@ export async function snapshot(world: World): Promise<unknown> {
   });
 }
 
-interface Settings {
+export interface Settings {
   config: Record<string, Fields>;
   shortcuts: Fields[];
   teamBranch?: string;
 }
 
-function detail(projects: Record<string, ProjectInput>, settings: Settings, projectId: string, taskId: string): unknown {
+export function detail(projects: Record<string, ProjectInput>, settings: Settings, projectId: string, taskId: string): unknown {
   open(projects);
   const defaults = DEFAULT_CONFIG as unknown as Record<string, Fields>;
   const config = Object.fromEntries(Object.entries(settings.config).map(([key, value]) => [key, { ...defaults[key], ...value }]));
@@ -195,8 +195,8 @@ const worlds: World[] = [
   },
 ];
 
-const target = { target: { row: project('target', { default_agent: 'codex' }), columns, tasks: { t: task('t', { title: 'Fix it' }) } }, broken: { row: project('broken'), broken: true } };
-const settings = (config: Settings['config'] = {}, more: Partial<Settings> = {}): Settings => ({ config, shortcuts: [], ...more });
+export const target = { target: { row: project('target', { default_agent: 'codex' }), columns, tasks: { t: task('t', { title: 'Fix it' }) } }, broken: { row: project('broken'), broken: true } };
+export const settings = (config: Settings['config'] = {}, more: Partial<Settings> = {}): Settings => ({ config, shortcuts: [], ...more });
 
 const recordings = {
   'monitor-snapshot': { call: snapshot, now: NOW, files: {}, inputs: worlds.map((world) => [world] as [World]) },

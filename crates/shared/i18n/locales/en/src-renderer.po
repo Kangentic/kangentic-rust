@@ -75,6 +75,10 @@ msgstr "\"{taskTitle}\" is back in {columnName}."
 msgid "\"{taskTitle}\" is back on the board."
 msgstr "\"{taskTitle}\" is back on the board."
 
+#: src/renderer/utils/move-targets.ts
+msgid "\"{taskTitle}\" is now in {columnName} on {boardName}."
+msgstr "\"{taskTitle}\" is now in {columnName} on {boardName}."
+
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 #: src/renderer/stores/board-store/task-slice.ts
 msgid "\"{taskTitle}\" is running."
@@ -344,6 +348,10 @@ msgstr "{taskCount, plural, one {# task is back in {columnName}.} other {# tasks
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
 msgstr "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
+
+#: src/renderer/utils/move-targets.ts
+msgid "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
+msgstr "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
 
 #: src/renderer/App.tsx
 msgid "{taskCount, plural, one {It resumes automatically when Task {taskLabels} is moved to Done.} other {It resumes automatically when Tasks {taskLabels} are moved to Done.}}"

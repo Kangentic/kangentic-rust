@@ -2,7 +2,7 @@
 // The first two in the order of ../record.ts, which says why.
 import '../../../components/dialogs/task-detail/window/fixtures/record/first';
 import '../../../../../scripts/port-record-page';
-import { openViewRecordings } from '../record/whole-window';
+import { finishedRecordings, openViewRecordings } from '../record/whole-window';
 import { open, opened, playBridges, world } from '../record/bridges';
 import type { Step } from '../../../hooks/fixtures/record/page';
 
@@ -24,5 +24,6 @@ const scenes: [ReturnType<typeof world>, Step[]][] = [
 
 export default {
   ...openViewRecordings,
+  ...finishedRecordings,
   'board-bridges': { call: playBridges, inputs: scenes },
 };

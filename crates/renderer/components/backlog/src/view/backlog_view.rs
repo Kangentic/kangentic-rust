@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{BacklogTask, ImportSource};
+use kangentic_ui_common::asking::go_on;
 use kangentic_ui_common::layout::data_table::{
     DATA_TABLE_GRIP_WIDTH_PX, DataTable, TableFn, column_cell_props,
 };
@@ -17,7 +18,13 @@ use kangentic_ui_kit::drag::{
 };
 use kangentic_ui_kit::icon::{GRIP_VERTICAL, INBOX, PLUS};
 use kangentic_ui_stores::backlog::{Backlog, BacklogState};
+use kangentic_ui_stores::projects::ProjectsState;
+use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
+use kangentic_ui_stores_board::board::{
+    arrived_on_board_message, is_move_destination, move_targets_of,
+};
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Rows, Shared};
 use kangentic_ui_utils_board::input::dnd_accessibility::DRAG_START_DISTANCE_PX;
 use web_sys::{
@@ -25,7 +32,7 @@ use web_sys::{
 };
 
 use crate::import::import_popover::ImportPopover;
-use crate::stores::use_backlog_stores;
+use crate::stores::{BacklogStores, use_backlog_stores};
 use crate::view::backlog_bulk_toolbar::BacklogBulkToolbar;
 use crate::view::backlog_context_menu::{BacklogContextMenu, MENU_TRIGGER_GAP_PX, MenuAlign};
 use crate::view::use_backlog_columns::{
@@ -110,6 +117,37 @@ fn use_scroll_to_item(backlog: &Backlog) {
     });
 }
 
+/// Moves items to a column. The open board shows what arrives there. Another one is out of sight, so a toast says
+/// where the tasks went.
+fn promote_to(stores: &BacklogStores, ids: Vec<String>, swimlane_id: String) {
+    let (board, projects) = (stores.board.get(), stores.projects.get());
+    let boards = projects.open_project_boards();
+    let project_id = projects.current_id().map(str::to_owned);
+    let promoted = stores.backlog.promote_items(ids, &swimlane_id);
+    let (toasts, open_task) = (stores.toasts.clone(), stores.open_task.clone());
+    drop(go_on(async move {
+        // The store has told of a failure.
+        let Ok(created) = promoted.await else {
+            return;
+        };
+        let titles: Vec<&str> = created.iter().map(|task| task.title.as_str()).collect();
+        let (from, lanes) = (board.open_board(), &board.swimlanes);
+        let Some(message) = arrived_on_board_message(&titles, from, &swimlane_id, lanes, &boards)
+        else {
+            return;
+        };
+        let (title, only_task) = match created.as_slice() {
+            [task] => (t!("Task moved"), Some(task.id.clone())),
+            _ => (t!("Tasks moved"), None),
+        };
+        let mut toast = NewToast::timed(ToastVariant::Success, title, message);
+        toast.on_open = project_id.zip(only_task).map(|(project_id, task_id)| {
+            ToastCallback::new(move || open_task(&project_id, &task_id))
+        });
+        toasts.add_toast(toast);
+    }));
+}
+
 /// The row that follows the pointer.
 fn dragged_row(columns: &[BacklogColumn], item: &Shared<BacklogTask>) -> Element {
     let cells = columns.iter().map(|column| {
@@ -182,7 +220,17 @@ pub fn BacklogView() -> Element {
         )
     });
     let shown_items = use_memo_with((items.clone(), filters), |_| filtered_items(&backlog.get()));
-    let swimlanes = use_store(stores.board.store(), |state| state.open_lanes());
+    // The backlog is the project's, so an item can go to any of its boards.
+    let lanes = use_store(stores.board.store(), |state| {
+        (
+            state.swimlanes.clone(),
+            state.open_board().map(str::to_owned),
+        )
+    });
+    let boards = use_store(&stores.projects, ProjectsState::open_project_boards);
+    let targets = use_memo_with((lanes, boards), |((lanes, board_id), boards)| {
+        move_targets_of(lanes, boards, board_id.as_deref(), is_move_destination)
+    });
     let configs = stores.configs.store();
     let label_colors = use_store(configs, |state| state.config.backlog.label_colors.clone());
     let priority_level_count = use_store(configs, |state| state.config.backlog.priorities.len());
@@ -193,10 +241,10 @@ pub fn BacklogView() -> Element {
     use_scroll_to_item(&backlog);
 
     let move_to_board = use_callback({
-        let backlog = backlog.clone();
+        let stores = stores.clone();
         move |(ids, swimlane_id): (Vec<String>, String)| {
             if !ids.is_empty() {
-                drop(backlog.promote_items(ids, &swimlane_id));
+                promote_to(&stores, ids, swimlane_id);
             }
         }
     });
@@ -382,7 +430,7 @@ pub fn BacklogView() -> Element {
             if !selected_ids.is_empty() {
                 BacklogBulkToolbar {
                     selected_count: selected_ids.len(),
-                    swimlanes: swimlanes.clone(),
+                    targets: targets.clone(),
                     onmovetoboard: move |swimlane_id| {
                         move_to_board.call((selected.iter().cloned().collect(), swimlane_id));
                     },
@@ -408,7 +456,7 @@ pub fn BacklogView() -> Element {
                     position,
                     align: if button.is_some() { MenuAlign::End } else { MenuAlign::Start },
                     trigger: button,
-                    swimlanes,
+                    targets,
                     selected_count: if is_multi_select { selected.len() } else { 1 },
                     onmovetoboard: move |swimlane_id| {
                         let ids = if is_multi_select {

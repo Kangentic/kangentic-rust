@@ -3,6 +3,7 @@
 
 use crate::pieces;
 
+use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
@@ -12,7 +13,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::SshConfigHost;
+use kangentic_shared_types::{SshConfigHost, Swimlane};
 use kangentic_ui_common::Pill;
 use kangentic_ui_common::backlog::priority_meter::{
     PriorityMeter, priority_meter_bars, priority_meter_width, snap_to_device_pixels,
@@ -45,11 +46,14 @@ use kangentic_ui_common::marks::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_common::marks::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::overlays::image_preview_overlay::ImagePreviewOverlay;
+use kangentic_ui_common::overlays::move_to_rows::{MoveRowLook, MoveToRows};
 use kangentic_ui_common::toggle_card::{ToggleCard, ToggleIndicator};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::INBOX;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
+use kangentic_ui_stores_board::{MoveTargets, OtherBoard, rows};
 use kangentic_ui_utils_text::look::icon_registry::IconCatalogSource;
+use serde::Deserialize;
 
 use pieces::pieces;
 
@@ -443,6 +447,61 @@ fn a_picture_at_full_size_is_drawn_as_in_the_newer_original() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "newer/image-preview-overlay") {
         let (url, filename): (String, String) = (case.argument(0), case.argument(1));
         let mut page = VirtualDom::new_with_props(Picture, PictureProps { url, filename });
+        page.rebuild_in_place();
+        case.assert_returns(&pieces(&dioxus_ssr::render(&page)));
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordedBoard {
+    board_id: String,
+    board_name: String,
+    lanes: Vec<Swimlane>,
+}
+
+#[derive(Deserialize)]
+struct RecordedTargets {
+    own: Vec<Swimlane>,
+    others: Vec<RecordedBoard>,
+}
+
+#[component]
+fn Moves(
+    targets: MoveTargets,
+    refusals: HashMap<String, String>,
+    look: MoveRowLook,
+    in_menu: bool,
+) -> Element {
+    use_outside_provider(|| Rc::new(Early));
+    rsx! {
+        MoveToRows { targets, refusals, look, in_menu, onpick: |_| {}, row_test_id: "moves" }
+    }
+}
+
+/// Two boards often have a column of the same name, so each other board is a row of its own.
+#[test]
+fn the_columns_to_move_to_are_drawn_as_in_the_newer_original() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "newer/move-to-rows") {
+        let RecordedTargets { own, others } = case.argument(0);
+        let others = others.into_iter().map(|board| OtherBoard {
+            board_id: board.board_id,
+            board_name: board.board_name,
+            lanes: rows(board.lanes),
+        });
+        let props = MovesProps {
+            targets: MoveTargets {
+                own: rows(own),
+                others: others.collect(),
+            },
+            refusals: case.argument(1),
+            look: match case.argument::<String>(2).as_str() {
+                "menu" => MoveRowLook::Menu,
+                _ => MoveRowLook::Compact,
+            },
+            in_menu: case.argument::<Option<String>>(3).is_some(),
+        };
+        let mut page = VirtualDom::new_with_props(Moves, props);
         page.rebuild_in_place();
         case.assert_returns(&pieces(&dioxus_ssr::render(&page)));
     }

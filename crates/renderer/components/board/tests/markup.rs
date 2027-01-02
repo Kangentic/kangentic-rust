@@ -14,7 +14,7 @@ use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::{Number, OrUnknown};
+use kangentic_shared_types::{BoardName, Number, OrUnknown};
 use kangentic_ui_board::activity::activity_cell_content::{ActivityCellContent, ActivityCellTip};
 use kangentic_ui_board::activity::activity_debug_overlay::{ActivityDebugOverlay, SnapshotRow};
 use kangentic_ui_board::activity::activity_line::{
@@ -294,6 +294,7 @@ fn task_menu(props: &Given) -> Element {
             position: props.get("position"),
             task: props.get("task"),
             swimlanes: props.get("swimlanes"),
+            boards: props.get::<Vec<BoardName>>("boards"),
             onedit: |()| {},
             onshowchanges: |()| {},
             onmoveto: |_| {},
@@ -707,6 +708,18 @@ fn the_toolbar_draws_as_in_the_original() {
 #[test]
 fn a_menu_draws_as_in_the_original() {
     draws_as_the_original("draw-menus");
+}
+
+/// As the desktop app draws it after 0.74.0.
+#[test]
+fn the_menu_of_a_task_draws_as_in_the_newer_original() {
+    draws_as_the_original("newer/draw-task-menus");
+}
+
+/// Its own Done is not offered, because Archive is the row for it. Another board's is.
+#[test]
+fn the_menu_of_a_task_offers_the_columns_of_its_board_and_each_other_board() {
+    draws_as_the_original("newer/draw-task-menus-of-boards");
 }
 
 #[test]

@@ -1,11 +1,11 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::Swimlane;
-use kangentic_ui_backlog::view::promote_popover::move_targets;
 use kangentic_ui_common::overlays::overlay_popover::OverlayPopover;
 use kangentic_ui_common::overlays::popover_position::{PopoverOptions, use_popover_position};
 use kangentic_ui_common::page::{ElementRef, use_element_ref, use_escape, use_outside_press};
 use kangentic_ui_stores_board::Rows;
+use kangentic_ui_stores_board::board::is_move_destination;
 
 /// The menu with the columns a finished task can go back to: every one but Done. It is open for as long as it is
 /// drawn.
@@ -36,7 +36,7 @@ pub fn RestorePopover(
             div { class: "px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-faint",
                 {t!("Restore to")}
             }
-            for lane in move_targets(&swimlanes) {
+            for lane in swimlanes.iter().filter(|lane| is_move_destination(lane)) {
                 button {
                     key: "{lane.id}",
                     r#type: "button",

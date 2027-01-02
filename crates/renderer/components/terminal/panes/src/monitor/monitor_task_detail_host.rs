@@ -232,6 +232,7 @@ fn given(bundle: &TaskDetailBundle, task: &AwayTask) -> Given {
         project_path: bundle.project_path.clone(),
         default_agent: bundle.default_agent.clone(),
         swimlanes: rows(bundle.swimlanes.clone()).into(),
+        boards: bundle.boards.clone(),
         shortcuts: Shared::new(bundle.shortcuts.iter().map(shortcut).collect()),
         config: Rc::new(bundle.config.clone()),
         shortcuts_suppressed: false,

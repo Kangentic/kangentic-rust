@@ -359,28 +359,41 @@ export const toolbars: Scenario[] = [
 
 const position = { x: 100, y: 120 };
 const others = [...LANES, lane('lane-old', 'Old column', { is_ghost: true }), lane('lane-gone', 'Put away', { is_archived: true }), lane('lane-qa', 'QA')];
-const menuCase = (taskChanges: Partial<Task>, props: object = {}): Scenario => base({ component: 'TaskContextMenu', props: { position, task: task(taskChanges), swimlanes: LANES, ...props } });
-const boardWorkflow = { workflowId: 'workflow-1', homeProjectId: PROJECT, title: 'Port the panel', colorSlot: 3, state: 'running', waitingFor: [], hasLinks: true, stallReason: null };
-export const menus: Scenario[] = [
+const menuCase = (taskChanges: Partial<Task>, props: object = {}): Scenario => base({ component: 'TaskContextMenu', props: { position, task: task(taskChanges), swimlanes: LANES, boards: [], ...props } });
+/** Since 0.74.0 the rows of "Move to" are drawn in another way: `../newer` records these. */
+export const taskMenus: Scenario[] = [
   menuCase({}),
   menuCase({ swimlane_id: 'lane-todo' }, { offers: ['workflow', 'automations'], testId: 'other-menu' }),
   menuCase({ automations_disabled: true }, { offers: ['automations'], toggles: { direction: 'pause', sessionState: 'active', refusal: null } }),
   menuCase({ worktree_path: 'C:\\Users\\dev\\sample\\.kangentic\\worktrees\\41', branch_name: 'fix-it' }, { toggles: { direction: 'pause', sessionState: 'queued', refusal: null } }),
   menuCase({}, { toggles: { direction: 'resume', sessionState: 'suspended', refusal: null } }),
   menuCase({}, { toggles: { direction: 'resume', sessionState: 'suspended', refusal: 'It is in Done.' }, refuses: { 'lane-review': 'Its workflow runs.', 'lane-done': 'Not yet.' }, sendAwayRefusal: 'Its workflow runs.' }),
+  // Which columns it offers.
+  ...[others, [CODE], [DONE], [CODE, DONE], []].map((swimlanes) => menuCase({}, { swimlanes })),
+  menuCase({ worktree_path: '', branch_name: 'fix-it' }),
+  menuCase({}, { refuses: { 'lane-review': '', 'lane-done': 'Not yet.' }, sendAwayRefusal: '' }),
+  menuCase({}, { toggles: { direction: 'pause', sessionState: 'active', refusal: '' } }),
+];
+const on = (board: string, ...lanes: Swimlane[]) => lanes.map((each) => ({ ...each, board_id: board, id: board === 'home' ? each.id : `${board}-${each.id}` }));
+const putAway = { is_archived: true };
+/** A project with several boards. */
+export const taskMenusOfBoards: Scenario[] = [
+  [...on('home', ...LANES), ...on('bugs', ...LANES)],
+  // Each Done is stored as put away. That of the task's own board has the row Archive.
+  [...on('home', TODO, CODE, { ...DONE, ...putAway }), ...on('bugs', TODO, { ...DONE, ...putAway }, { ...REVIEW, ...putAway }), ...on('docs', { ...CODE, is_ghost: true })],
+  // No other column on its own board.
+  [...on('home', CODE), ...on('docs', TODO), ...on('bugs', TODO)],
+  [...on('home', CODE), ...on('bugs', { ...REVIEW, ...putAway })],
+].map((swimlanes) => menuCase({}, { swimlanes, boards: [{ id: 'docs', name: 'Docs' }, { id: 'home', name: null }, { id: 'bugs', name: 'Bugfix' }], refuses: { 'bugs-lane-todo': 'Its workflow runs.' } }));
+const boardWorkflow = { workflowId: 'workflow-1', homeProjectId: PROJECT, title: 'Port the panel', colorSlot: 3, state: 'running', waitingFor: [], hasLinks: true, stallReason: null };
+export const menus: Scenario[] = [
   ...[false, true].map((withBranch) => base({ component: 'ArchivedTaskContextMenu', props: { position, task: task({ archived_at: at(HOUR), swimlane_id: 'lane-done', ...(withBranch ? { branch_name: 'fix-it', head_sha: 'abc' } : {}) }), swimlanes: LANES } })),
   base({ component: 'OpenWorkflowMenuItem', props: { workflow: boardWorkflow } }),
   base({ component: 'DeleteTaskDialog', props: { title: 'Fix the "race"' } }),
   base({ component: 'SendToBacklogDialog', props: { title: 'Fix the "race"' } }),
   ...tagged.flatMap((title) => ['DeleteTaskDialog', 'SendToBacklogDialog'].map((component) => base({ component, props: { title } }))),
   // Which columns a menu offers.
-  ...[others, [CODE], [DONE], [CODE, DONE], []].flatMap((swimlanes) => [
-    menuCase({}, { swimlanes }),
-    base({ component: 'ArchivedTaskContextMenu', props: { position, task: task({ archived_at: at(HOUR), swimlane_id: 'lane-done' }), swimlanes } }),
-  ]),
-  menuCase({ worktree_path: '', branch_name: 'fix-it' }),
-  menuCase({}, { refuses: { 'lane-review': '', 'lane-done': 'Not yet.' }, sendAwayRefusal: '' }),
-  menuCase({}, { toggles: { direction: 'pause', sessionState: 'active', refusal: '' } }),
+  ...[others, [CODE], [DONE], [CODE, DONE], []].map((swimlanes) => base({ component: 'ArchivedTaskContextMenu', props: { position, task: task({ archived_at: at(HOUR), swimlane_id: 'lane-done' }), swimlanes } })),
 ];
 
 const footer = { modelName: 'Opus 4.8', percent: 42 };

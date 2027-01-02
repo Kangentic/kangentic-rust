@@ -21,8 +21,9 @@ use kangentic_boards_shared::{error, js, js_date, outside, shared};
 use async_trait::async_trait;
 use kangentic_shared_domain::sessions::SessionOwner;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, OrUnknown, Project, SessionEvent, SessionRecord, SessionStatus,
-    SessionUsage, ShellPaneOwner, StartBlockedReason, SuspendedBy, Swimlane, Task, Workflow,
+    ActivityReason, ActivityState, BoardName, OrUnknown, Project, SessionEvent, SessionRecord,
+    SessionStatus, SessionUsage, ShellPaneOwner, StartBlockedReason, SuspendedBy, Swimlane, Task,
+    Workflow,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -44,12 +45,19 @@ pub trait MonitorProjects: Send + Sync {
     /// When its database cannot be read. That holds for the others too.
     fn project(&self, project_id: &str) -> Result<Option<Project>, BoardError>;
 
-    /// The columns of its board, in order.
+    /// The columns of all its boards, in order.
     ///
     /// # Errors
     ///
     /// When its database cannot be read.
     fn columns(&self, project_id: &str) -> Result<Vec<Swimlane>, BoardError>;
+
+    /// Its boards, in order.
+    ///
+    /// # Errors
+    ///
+    /// When its database cannot be read.
+    fn boards(&self, project_id: &str) -> Result<Vec<BoardName>, BoardError>;
 
     /// One of its tasks.
     ///

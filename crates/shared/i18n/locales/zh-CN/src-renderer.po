@@ -76,6 +76,11 @@ msgstr "「{taskTitle}」已回到 {columnName}。"
 msgid "\"{taskTitle}\" is back on the board."
 msgstr "「{taskTitle}」已回到看板。"
 
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {columnName} on {boardName}."
+msgstr "“{taskTitle}”现已位于 {boardName} 的 {columnName} 中。"
+
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 #: src/renderer/stores/board-store/task-slice.ts
 msgid "\"{taskTitle}\" is running."
@@ -365,6 +370,11 @@ msgstr "{taskCount, plural, other {# 个任务已回到 {columnName}。}}"
 #: src/renderer/stores/board-store/archived-tasks-slice.ts
 msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
 msgstr "{taskCount, plural, other {# 个任务已回到看板。}}"
+
+#: src/renderer/utils/move-targets.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is now in {columnName} on {boardName}.} other {# tasks are now in {columnName} on {boardName}.}}"
+msgstr "{taskCount, plural, other {# 个任务现已位于 {boardName} 的 {columnName} 中。}}"
 
 #: src/renderer/App.tsx
 #, fuzzy

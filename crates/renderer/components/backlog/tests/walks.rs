@@ -417,6 +417,31 @@ fn without_picture(pieces: Vec<&str>) -> Vec<&str> {
     keep.collect()
 }
 
+/// With the name alone of each column to move to. Its row is drawn in another way since 0.74.0, and the tests of
+/// `ui-common` compare it with that.
+fn with_plain_targets(pieces: Vec<&str>) -> Vec<String> {
+    const OLD_MARK: &str = "<div | class=w-2 h-2 rounded-full flex-shrink-0 | ";
+    let mut plain = Vec::new();
+    let mut is_in_target = false;
+    let mut pieces = pieces.into_iter().peekable();
+    while let Some(piece) = pieces.next() {
+        if is_in_target {
+            is_in_target = piece != "</button";
+            if !piece.starts_with('<') {
+                plain.push(format!("a column to move to: {piece}"));
+            }
+            continue;
+        }
+        let has_old_mark = pieces.peek().is_some_and(|next| next.starts_with(OLD_MARK));
+        is_in_target = piece.starts_with("<button | ")
+            && (piece.contains(" | data-swimlane-id=") || has_old_mark);
+        if !is_in_target {
+            plain.push(piece.to_owned());
+        }
+    }
+    plain
+}
+
 /// Without the rows of a long list and how high they are together, and without those of the backlog's table. None
 /// is in view where nothing has a height. The walks of `backlog-cells` draw the table's cells.
 fn without_rows(pieces: Vec<&str>) -> Vec<&str> {
@@ -583,8 +608,8 @@ fn a_dialog_goes_the_way_the_original_goes() {
                 .collect();
             let found = page.markup();
             let same = |pieces: Vec<&str>| -> Vec<String> {
-                let pieces = without_picture(without_rows(pieces));
-                pieces.into_iter().map(same_style).collect()
+                let pieces = with_plain_targets(without_picture(without_rows(pieces)));
+                pieces.iter().map(|piece| same_style(piece)).collect()
             };
             let (markup, found) = (
                 same(markup),

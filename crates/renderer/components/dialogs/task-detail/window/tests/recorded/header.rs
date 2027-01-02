@@ -6,12 +6,31 @@ use dioxus::prelude::*;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, BrowserCrashKind, Swimlane, Task};
 use kangentic_ui_common::issue_links::issue_links_focus::take_issue_links_focus;
 use kangentic_ui_stores::{Shared, rows};
+use kangentic_ui_stores_board::{MoveTargets, OtherBoard};
 use kangentic_ui_task_detail::TaskDetailHostProvider;
 use kangentic_ui_task_detail::task_detail_header::TaskDetailHeader;
 use serde_json::{Value, json};
 
 use super::shared::elsewhere::part;
 use super::stage::{Scene, Shown, Stage, put_sessions, read, scene_host};
+
+/// The columns to move to, by board. 0.74.0 gave a list, and no scene of it has one.
+fn targets(given: &Value) -> MoveTargets {
+    let lanes = |lanes: &Value| rows(read::<Vec<Swimlane>>(lanes));
+    let text = |text: &Value| text.as_str().unwrap().to_owned();
+    let Some(others) = given["others"].as_array() else {
+        return MoveTargets::default();
+    };
+    let others = others.iter().map(|board| OtherBoard {
+        board_id: text(&board["boardId"]),
+        board_name: text(&board["boardName"]),
+        lanes: lanes(&board["lanes"]),
+    });
+    MoveTargets {
+        own: lanes(&given["own"]),
+        others: others.collect(),
+    }
+}
 
 /// A callback that writes this line down.
 fn says(line: Value) -> Callback<()> {
@@ -62,7 +81,6 @@ fn Header(with: Value) -> Element {
         Some(path) => path.as_str().map(str::to_owned),
         None => Some("/mock/project".to_owned()),
     };
-    let lanes: Vec<Swimlane> = with.get("moveTargets").map(read).unwrap_or_default();
     let shortcuts: Vec<BoardConfigGetShortcutsResultItem> =
         with.get("headerShortcuts").map(read).unwrap_or_default();
     let crash: Option<BrowserCrashKind> = with.get("browserCrash").map(read);
@@ -91,7 +109,7 @@ fn Header(with: Value) -> Element {
                 onsendtobacklog: says(json!(["to the backlog"])),
                 ondelete: says(json!(["deletes"])),
                 onmoveto,
-                move_targets: rows(lanes),
+                move_targets: targets(&with["moveTargets"]),
                 shortcuts,
                 onshortcut,
                 project_path,
@@ -172,6 +190,11 @@ fn the_bar_of_a_window_is_the_one_of_the_original() {
 #[test]
 fn the_menu_of_a_window_does_what_the_one_of_the_original_does() {
     super::play::check_drawn("task-detail-menu", HEADER);
+}
+
+#[test]
+fn a_task_moves_to_a_column_of_its_board_or_of_another() {
+    super::play::check_drawn("newer/moves-to-a-column", HEADER);
 }
 
 #[test]

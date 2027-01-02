@@ -45,6 +45,7 @@ pub fn build_task_detail_bundle(
         project_name: project.name,
         default_agent: Some(project.default_agent),
         swimlanes: projects.columns(project_id)?,
+        boards: projects.boards(project_id)?,
         shortcuts: settings.shortcuts(&project.path),
         config: TaskDetailBundleConfig {
             label_colors: config.backlog.label_colors,

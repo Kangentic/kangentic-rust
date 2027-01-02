@@ -147,7 +147,7 @@ const barScenes: Step[][] = [
   [show({ headerShortcuts: [{ label: `Say "it's <b>"`, icon: 'no-such-icon', command: `echo "it's"`, source: 'team' }] }), click(`shortcut-pill-say-"it's-<b>"`), OPEN, ['gone']],
 ];
 
-const [TARGETS] = [[lane('planning', 1, { name: 'Planning', color: '#3b82f6' }), lane('review', 3, { name: 'Review', color: '#f59e0b', icon: 'wrench' })]];
+const TARGETS = [lane('planning', 1, { name: 'Planning', color: '#3b82f6' }), lane('review', 3, { name: 'Review', color: '#f59e0b', icon: 'wrench' })];
 const command = (name: string) => ({ name, displayName: `/${name}`, description: '', argumentHint: '', source: 'command' });
 /** One question to the core after the other, each with its toast. */
 const asks = (item: string, method: string, answers: Step[], of: Task): Step[] => [show({}, of), ...answers.flatMap((answer) => [OPEN, click(item), answer, ['toasts'], CLOSED] as Step[]), ['gone']];
@@ -173,8 +173,6 @@ const menuScenes: Step[][] = [
   [show({ isSessionActive: true, projectPath: null }), OPEN, click('kebab-commands-button'), ['gone']], [show({ isSessionActive: true }, inWorktree(null)), OPEN, click('kebab-commands-button'), ['gone']],
   // A prompt.
   [show({ canShowShell: true }), ...pick('PromptsFlyout'), ...pick('PromptsFlyoutClose'), show({ canShowShell: true, projectPath: null }), OPEN, ['gone']],
-  // Another column.
-  [show({ moveTargets: TARGETS }), OPEN, click('"Move to'), click('"Move to'), click('"Move to'), click('"Review'), CLOSED, ...[OPEN, click('"Move to'), click('"Planning')], ['gone']],
   // One issue. `ui-backlog` has recordings of the menu of several.
   [show({}, task({ issue_links: [issue('7')] as Task['issue_links'] })), ...pick('kebab-open-issue'), ...pick('kebab-open-issue', { ctrlKey: true }), ['gone']],
   // From its base.
@@ -212,11 +210,17 @@ const menuScenes: Step[][] = [
   [show({ canShowChanges: true, isArchived: true }), ...known(state()), OPEN, ['gone']],
 ];
 
+/** To another column, and with a second board to one of its columns. Since 0.74.0 the targets are parted by board and their rows drawn in another way: `../newer` records these. */
+const moveScenes: Step[][] = [
+  [show({ moveTargets: { own: TARGETS, others: [] } }), OPEN, click('"Move to'), click('"Move to'), click('"Move to'), click('"Review'), CLOSED, ...[OPEN, click('"Move to'), click('"Planning')], ['gone']],
+  [show({ moveTargets: { own: TARGETS, others: [{ boardId: 'bugs', boardName: 'Bugfix', lanes: [lane('bugs-todo', 0, { name: 'To Do' })] }] } }), OPEN, click('"Move to'), ['gone']],
+];
 /** The bar is gone at the end, and so is its find bar. */
 const inputs = (scenes: Step[][]) => scenes.map((played): [Step[]] => [[...played, ['noFind']]]);
 /** Since 0.74.0 the button of an open view has no badge of the Designer: `../newer` records these. */
 const hasOpenView = (played: Step[]) => played.some(([name, props]) => name === 'show' && (props as Shows).artifactsOpen === true && (props as Shows).artifactsProjectId === 'p1');
 const hasNone = (played: Step[]) => !hasOpenView(played);
+export const moves = inputs(moveScenes);
 export const openViews = inputs([...barScenes, ...menuScenes].filter(hasOpenView));
 export default {
   'task-detail-header': { call: header, inputs: inputs(barScenes.filter(hasNone)) },

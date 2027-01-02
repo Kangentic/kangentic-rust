@@ -8,8 +8,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    BoardConfigGetShortcutsResultItem, Swimlane, Task, TaskDetailBundleConfig, TaskMoveInput,
-    TaskUnarchiveInput, TaskUpdateInput,
+    BoardConfigGetShortcutsResultItem, BoardName, Swimlane, Task, TaskDetailBundleConfig,
+    TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_stores::{Rows, Running, Shared};
 
@@ -20,7 +20,10 @@ pub struct TaskDetailHost {
     pub project_id: String,
     pub project_path: String,
     pub default_agent: Option<String>,
+    /// Every column of the project, on whatever board.
     pub swimlanes: Rows<Swimlane>,
+    /// The boards of the project.
+    pub boards: Vec<BoardName>,
     pub shortcuts: Shared<Vec<BoardConfigGetShortcutsResultItem>>,
     pub config: Rc<TaskDetailBundleConfig>,
     /// Whether something over the window takes the keys.
@@ -39,6 +42,7 @@ impl PartialEq for TaskDetailHost {
             && self.project_path == other.project_path
             && self.default_agent == other.default_agent
             && self.swimlanes == other.swimlanes
+            && self.boards == other.boards
             && self.shortcuts == other.shortcuts
             && self.config == other.config
             && self.shortcuts_suppressed == other.shortcuts_suppressed

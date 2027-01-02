@@ -378,6 +378,11 @@ msgstr "Verschieben"
 msgid "Move to"
 msgstr "Verschieben nach"
 
+#: src/renderer/components/board/MoveToRows.tsx
+#, fuzzy
+msgid "Move to board"
+msgstr "In Board verschieben"
+
 #: src/renderer/components/board/BoardDialogs.tsx
 #, fuzzy
 msgid "Move to Done?"

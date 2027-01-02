@@ -154,6 +154,15 @@ pub enum ProjectBoardDeleteResult {
     },
 }
 
+/// A board as a list of columns from several boards names it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardName {
+    pub id: String,
+    /// Null for a lone board nobody named.
+    #[serde(deserialize_with = "required")]
+    pub name: Option<String>,
+}
+
 /// A board as the project sidebar lists it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

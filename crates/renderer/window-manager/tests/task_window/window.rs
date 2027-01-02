@@ -12,7 +12,7 @@ use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::ipc;
 use kangentic_shared_types::{
-    BoardConfigGetShortcutsResultItem, SerializedWorkspace, Swimlane, Task,
+    BoardConfigGetShortcutsResultItem, BoardName, SerializedWorkspace, Swimlane, Task,
 };
 use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_common::outside::{Outside as _, use_outside};
@@ -445,6 +445,7 @@ impl WindowsHost for Host {
 struct HostChange {
     project_id: Option<String>,
     swimlanes: Option<Vec<Swimlane>>,
+    boards: Vec<BoardName>,
     shortcuts: Vec<BoardConfigGetShortcutsResultItem>,
     shortcuts_suppressed: bool,
     browser_enabled: Option<bool>,
@@ -514,6 +515,7 @@ fn Whole(with: Value) -> Element {
         host.project_id = project_id;
     }
     host.swimlanes = rows(shows.host.swimlanes.unwrap_or_else(lanes)).into();
+    host.boards = shows.host.boards;
     host.shortcuts = Shared::new(shows.host.shortcuts);
     host.shortcuts_suppressed = shows.host.shortcuts_suppressed;
     if let Some(browser_enabled) = shows.host.browser_enabled {

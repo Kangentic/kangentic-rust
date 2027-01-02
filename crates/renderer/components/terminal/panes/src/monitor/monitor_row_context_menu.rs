@@ -6,7 +6,8 @@ use dioxus::prelude::*;
 use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    BacklogDemoteInput, ConfigPatch, MonitorSessionRow, Swimlane, SwimlaneRole, Task, TaskMoveInput,
+    BacklogDemoteInput, BoardName, ConfigPatch, MonitorSessionRow, Swimlane, SwimlaneRole, Task,
+    TaskMoveInput,
 };
 use kangentic_ui_board::board_page::{IPC_ERROR_TEXTS, lane_role};
 use kangentic_ui_board::task_menus::delete_task_dialog::DeleteTaskDialog;
@@ -45,6 +46,7 @@ use crate::terminals_page::{TerminalsPage, use_terminals_page};
 struct Resolved {
     task: Shared<Task>,
     swimlanes: Rows<Swimlane>,
+    boards: Vec<BoardName>,
 }
 
 /// What the menu asks before it does it. The menu is gone while it asks.
@@ -210,6 +212,7 @@ fn use_resolved(row: &MonitorSessionRow) -> Signal<Option<Resolved>> {
             resolved.set(Some(Resolved {
                 task: Shared::new(bundle.task),
                 swimlanes: Shared::new(rows(bundle.swimlanes)),
+                boards: bundle.boards,
             }));
         }));
         ends
@@ -299,7 +302,12 @@ pub fn MonitorRowContextMenu(
             }
         };
     }
-    let Some(Resolved { task, swimlanes }) = resolved() else {
+    let Some(Resolved {
+        task,
+        swimlanes,
+        boards,
+    }) = resolved()
+    else {
         return VNode::empty();
     };
     let writes = RowWrites {
@@ -364,6 +372,7 @@ pub fn MonitorRowContextMenu(
             position,
             task,
             swimlanes,
+            boards,
             navigation_item: open_on_board,
             // The menu closes itself after each press, and must not take the question along.
             onclose: move |()| {

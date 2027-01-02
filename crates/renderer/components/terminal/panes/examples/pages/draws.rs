@@ -273,6 +273,7 @@ fn host(props: &Given) -> TaskDetailHost {
         project_path: String::new(),
         default_agent: host.get("defaultAgent"),
         swimlanes: host.or("swimlanes", Rows::default()),
+        boards: host.or("boards", Vec::new()),
         shortcuts: Shared::default(),
         config: Rc::new(TaskDetailBundleConfig {
             label_colors: IndexMap::new(),

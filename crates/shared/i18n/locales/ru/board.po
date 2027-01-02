@@ -378,6 +378,11 @@ msgstr "Переместить"
 msgid "Move to"
 msgstr "Переместить в"
 
+#: src/renderer/components/board/MoveToRows.tsx
+#, fuzzy
+msgid "Move to board"
+msgstr "Переместить на доску"
+
 #: src/renderer/components/board/BoardDialogs.tsx
 #, fuzzy
 msgid "Move to Done?"

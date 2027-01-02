@@ -19,8 +19,7 @@ use futures_util::FutureExt;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     BoardConfigGetShortcutsResultItem, BrowserCrashKind, PopOutDescriptor, PopOutTaskDetailParams,
-    PopOutTaskParams, SessionDisplayState, SessionTarget, ShellPaneOwner, Swimlane, SwimlaneRole,
-    Task,
+    PopOutTaskParams, SessionDisplayState, SessionTarget, ShellPaneOwner, SwimlaneRole, Task,
 };
 use kangentic_ui_artifacts::artifacts::view::artifacts_view::ArtifactsViewMotion;
 use kangentic_ui_board::browser_page::BrowserPage;
@@ -35,9 +34,10 @@ use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_pop_out::pop_out_button::PopOutButton;
 use kangentic_ui_pop_out::pop_out_window_controls::os_title_bar_class;
 use kangentic_ui_stores::sessions::SessionState;
+use kangentic_ui_stores_board::board::{board_id_of_lane, move_targets_of};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{TaskRequest, select_shell_pane_open};
-use kangentic_ui_stores_board::{Rows, Shared, Subscription, lanes_on_same_board};
+use kangentic_ui_stores_board::{MoveTargets, Shared, Subscription, lanes_on_same_board};
 use kangentic_ui_task_detail::app::use_task_detail_app;
 use kangentic_ui_task_detail::opening::open_task_pop_out::open_task_pop_out;
 use kangentic_ui_task_detail::use_task_actions::{
@@ -46,9 +46,9 @@ use kangentic_ui_task_detail::use_task_actions::{
 use kangentic_ui_task_detail::use_task_session_state::TaskSessionInput;
 use kangentic_ui_task_detail::{
     AttachmentWithPreview, ColumnStepDirection, TaskDetailBody, TaskDetailEditForm,
-    TaskDetailHeader, adjacent_swimlane, task_has_description_content, use_attachments,
-    use_branch_config, use_copy_display_id, use_task_actions, use_task_detail_host,
-    use_task_session_state,
+    TaskDetailHeader, TaskDetailHost, adjacent_swimlane, task_has_description_content,
+    use_attachments, use_branch_config, use_copy_display_id, use_task_actions,
+    use_task_detail_host, use_task_session_state,
 };
 use kangentic_ui_utils_board::board::task_progress::{
     SessionDisplayKind, TaskDetailSurface, TaskProgressInputs, get_task_progress,
@@ -770,7 +770,7 @@ pub fn TaskDetailWindow(
                 onsendtobacklog: act(|actions| drop(actions.send_to_backlog())),
                 ondelete: ask_to_delete,
                 onmoveto: move_to,
-                move_targets: move_targets(&host.swimlanes, &task),
+                move_targets: move_targets(&host, &task),
                 shortcuts: app.views.runnable_shortcuts(&host.shortcuts),
                 onshortcut: run_shortcut,
                 project_path: Some(host.project_path.clone()),
@@ -986,15 +986,20 @@ pub fn TaskDetailWindow(
     }
 }
 
-/// The columns of the task's board that the menu offers. A finished task goes back to any but Done.
-fn move_targets(swimlanes: &Rows<Swimlane>, task: &Task) -> Vec<Shared<Swimlane>> {
+/// The columns that the menu offers. A finished task goes back to any but Done, on the board it finished on.
+fn move_targets(host: &TaskDetailHost, task: &Task) -> MoveTargets {
     let is_archived = task.archived_at.is_some();
-    let is_offered = |lane: &&Shared<Swimlane>| {
-        lane.id != task.swimlane_id
-            && !(is_archived && lane.role == Some(SwimlaneRole::Done.into()))
+    let lanes = if is_archived {
+        lanes_on_same_board(&host.swimlanes, &task.swimlane_id)
+    } else {
+        host.swimlanes.clone()
     };
-    let on_board = lanes_on_same_board(swimlanes, &task.swimlane_id);
-    on_board.iter().filter(is_offered).cloned().collect()
+    let board_id = board_id_of_lane(&lanes, &task.swimlane_id);
+    move_targets_of(&lanes, &host.boards, board_id, |lane| {
+        lane.id != task.swimlane_id
+            && !lane.is_ghost
+            && !(is_archived && lane.role == Some(SwimlaneRole::Done.into()))
+    })
 }
 
 /// Hears a request to edit the task, or to show its artifacts, while the window is there already. The one that opened

@@ -32,6 +32,22 @@ pub const FILE: File = File::free(&[
         finished_stays_with_its_board,
     ),
     (
+        "a card moves to another board from its menu and from its window",
+        card_moves_to_another_board,
+    ),
+    (
+        "the keyboard opens the columns of another board, and a project with one board lists none",
+        keyboard_opens_the_columns,
+    ),
+    (
+        "a backlog item is promoted to a column of any board",
+        backlog_goes_to_any_board,
+    ),
+    (
+        "in the smallest window a long board name and the list of another board stay on the screen",
+        smallest_window,
+    ),
+    (
         "the terminal panel, the label filter and the cycle keys follow the open board",
         panel_filter_and_keys,
     ),
@@ -105,6 +121,39 @@ impl App {
         self.0.locator(&format!(
             r#"[data-testid="terminal-session-tab"][data-session-id="{task}-session"]"#
         ))
+    }
+
+    /// The rows that open the columns of another board.
+    fn other_boards(&self) -> Locator {
+        self.0.get_by_test_id("move-to-board")
+    }
+
+    fn flyout(&self) -> Locator {
+        self.0.get_by_test_id("move-to-board-flyout")
+    }
+
+    #[track_caller]
+    fn expect_column(&self, task: &str, column: &str) {
+        let of = || {
+            self.0.evaluate_with(
+                "async (id) => (await window.electronAPI.tasks.list()).find((task) => task.id === id)?.swimlane_id ?? null",
+                task,
+            )
+        };
+        poll(of).to_be(Value::from(column));
+    }
+
+    /// As an agent does, so that the list hears of it. Gives its row.
+    #[track_caller]
+    fn add_to_backlog(&self, project: &str, title: &str) -> Locator {
+        self.0.evaluate_with(
+            "async ([project, title]) => {
+              await window.electronAPI.backlog.create({ title });
+              window.__mockFireBacklogChangedByAgent(project);
+            }",
+            [project, title],
+        );
+        self.0.get_by_test_id("backlog-task-row").having_text(title)
     }
 
     /// The column a finished task finished in. The list of the tasks no longer has it.
@@ -261,6 +310,131 @@ fn finished_stays_with_its_board() {
     expect(&row("To Do")).to_be_visible();
     expect(&row("Reproduce")).to_be_visible();
     expect(&row("Planning")).to_have_count(0);
+}
+
+fn card_moves_to_another_board() {
+    let app = App::open("{}");
+    let page = &app.0;
+    app.card("task-cart").right_click();
+    // Its own column is left out, and so is its own Done, because Archive is the row for that.
+    let own = page.get_by_test_id("context-move-to");
+    expect(&own).to_have_texts(&["To Do"]);
+    expect(&app.other_boards()).to_have_texts(&["Bugfix"]);
+    app.other_boards().hover();
+    let columns = app.flyout().get_by_test_id("context-move-to");
+    expect(&columns).to_have_texts(&["To Do", "Reproduce", "Done"]);
+    // The menu scrolls, so the list stands outside of it.
+    let is_outside = app
+        .flyout()
+        .evaluate("(list) => list.closest('[data-testid=\"task-context-menu\"]') === null");
+    assert_eq!(is_outside, Value::from(true));
+    assert!(app.flyout().bounding_box().right() <= 1600.0);
+
+    columns.having_text("Reproduce").click();
+    expect(&app.flyout()).to_have_count(0);
+    expect(&app.card("task-cart")).to_have_count(0);
+    expect(&page.get_by_text("\"Build the cart\" is now in Reproduce on Bugfix.")).to_be_visible();
+    app.expect_column("task-cart", "board-bugfix-1");
+    expect(&app.board_name()).to_have_text("Features");
+
+    app.open_task("task-search");
+    let actions = page.get_by_role(&Role::exactly("button", "Actions"));
+    actions.click();
+    page.get_by_role(&Role::exactly("button", "Move to"))
+        .hover();
+    app.other_boards().hover();
+    let rows = app.flyout().get_by_test_id("kebab-move-to");
+    expect(&rows).to_have_texts(&["To Do", "Reproduce", "Done"]);
+    // Pressed and held, then released. A menu that took the press as one outside of it still lets a fast click land while
+    // it fades out.
+    rows.having_text("Reproduce").hover();
+    page.mouse_down();
+    expect(&actions).to_have_attribute("aria-expanded", "true");
+    page.mouse_up();
+    app.expect_column("task-search", "board-bugfix-1");
+}
+
+fn keyboard_opens_the_columns() {
+    let app = App::open("{}");
+    let page = &app.0;
+    app.card("task-cart").right_click();
+    app.other_boards().focus();
+    page.press("ArrowRight");
+    let columns = app.flyout().get_by_test_id("context-move-to");
+    expect(&columns.having_text("To Do")).to_be_focused();
+    page.press("ArrowDown");
+    expect(&columns.having_text("Reproduce")).to_be_focused();
+    page.press("ArrowLeft");
+    expect(&app.flyout()).to_have_count(0);
+    expect(&app.other_boards()).to_be_focused();
+    page.press("Escape");
+
+    app.open_project("blog");
+    expect(&app.board_name()).to_have_count(0);
+    page.get_by_test_id("view-toggle-backlog").click();
+    app.add_to_backlog("project-blog", "Write a post")
+        .right_click();
+    expect(&page.get_by_test_id("backlog-row-menu")).to_be_visible();
+    expect(&app.other_boards()).to_have_count(0);
+}
+
+fn backlog_goes_to_any_board() {
+    let app = App::open("{}");
+    let page = &app.0;
+    page.get_by_test_id("view-toggle-backlog").click();
+    let row = app.add_to_backlog("project-storefront", "Refund twice");
+    row.right_click();
+    // The columns of the board that is open, without Done.
+    expect(&page.get_by_test_id("context-move-to-board")).to_have_texts(&["To Do", "Planning"]);
+    app.other_boards().hover();
+    let columns = app.flyout().get_by_test_id("context-move-to-board");
+    expect(&columns).to_have_texts(&["To Do", "Reproduce"]);
+    columns.having_text("Reproduce").click();
+    expect(&row).to_have_count(0);
+    // It went to a board that nobody sees now, so the toast says which.
+    let told = page
+        .get_by_test_id("toast")
+        .having_text("\"Refund twice\" is now in Reproduce on Bugfix.");
+    expect(&told).to_be_visible();
+
+    // And from the bar over the chosen ones.
+    let row = app.add_to_backlog("project-storefront", "Refund thrice");
+    row.get_by_test_id("backlog-task-checkbox").check();
+    page.get_by_test_id("bulk-move-to-board-btn").click();
+    let popover = page.get_by_test_id("promote-popover");
+    popover.get_by_test_id("move-to-board").hover();
+    let columns = app.flyout().get_by_test_id("promote-move-to");
+    columns.having_text("Reproduce").click();
+    expect(&row).to_have_count(0);
+
+    page.get_by_test_id("view-toggle-board").click();
+    app.show(BUGFIX);
+    for title in ["Refund twice", "Refund thrice"] {
+        expect(&app.column("Reproduce").get_by_text(title)).to_be_visible();
+    }
+}
+
+fn smallest_window() {
+    const LONG: &str = "Customer support and refunds backlog cleanup";
+    let app = App::open("{ 'project-storefront': 'board-bugfix' }");
+    let page = &app.0;
+    page.set_viewport_size(964, 600);
+    page.evaluate_with(
+        "(name) => window.electronAPI.projectBoards.rename('project-storefront', 'board-bugfix', name)",
+        LONG,
+    );
+    expect(&app.board_name()).to_have_text(LONG);
+    let name = app.board_name().bounding_box();
+    let buttons = page.get_by_test_id("titlebar-actions").bounding_box();
+    assert!(name.right() <= buttons.x);
+    assert!(name.width > 60.0);
+
+    app.card("task-totals").right_click();
+    app.other_boards().first().hover();
+    expect(&app.flyout()).to_be_visible();
+    let list = app.flyout().bounding_box();
+    assert!(list.x >= 0.0 && list.right() <= 964.0);
+    assert!(list.bottom() <= 600.0);
 }
 
 fn panel_filter_and_keys() {
