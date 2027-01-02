@@ -284,6 +284,7 @@ mod settings_tab_rail;
 mod sidebar_command_terminals;
 mod sidebar_divider;
 mod sidebar_paused_count;
+mod slow_start_rust_only;
 mod spawn_blocked_toast;
 mod spawn_stall_toast;
 mod ssh_host_removal_next_project;
@@ -954,6 +955,7 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("sidebar_divider", &sidebar_divider::FILE),
     ("sidebar_paused_count", &sidebar_paused_count::FILE),
+    ("slow_start_rust_only", &slow_start_rust_only::FILE),
     ("spawn_blocked_toast", &spawn_blocked_toast::FILE),
     ("spawn_stall_toast", &spawn_stall_toast::FILE),
     (
