@@ -268,6 +268,8 @@ impl Repository {
         repository.git(&["config", "user.email", "dev@example.com"]);
         repository.git(&["config", "user.name", "Dev"]);
         repository.git(&["config", "commit.gpgsign", "false"]);
+        // A newer git prunes worktrees behind a commit, and takes one that is only half made.
+        repository.git(&["config", "maintenance.auto", "false"]);
         repository.git(&["commit", "-q", "--allow-empty", "-m", "first"]);
         repository.worktree(&repository.worktree_path("stays"), "task/stays");
         std::fs::write(repository.neighbours_work(), "not committed").unwrap();

@@ -238,6 +238,8 @@ impl Project {
         project.git(&["config", "user.email", "dev@example.com"]);
         project.git(&["config", "user.name", "Dev"]);
         project.git(&["config", "commit.gpgsign", "false"]);
+        // A newer git prunes worktrees behind a commit, and takes one that is only half made.
+        project.git(&["config", "maintenance.auto", "false"]);
         project.git(&["commit", "-q", "--allow-empty", "-m", "first"]);
         project
     }

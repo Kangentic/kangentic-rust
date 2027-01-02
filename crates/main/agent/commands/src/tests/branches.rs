@@ -211,6 +211,9 @@ fn git(folder: &Path, arguments: &[&str]) -> String {
             "user.email=dev@example.com",
             "-c",
             "commit.gpgsign=false",
+            // A newer git prunes worktrees behind a commit, and takes one that is only half made.
+            "-c",
+            "maintenance.auto=false",
         ])
         .args(arguments)
         .current_dir(folder)
