@@ -94,8 +94,8 @@ So every launch now waits the same way. Past the grace, a session is a candidate
 
 `check_pending_launch_output` reads the launch's own output once at the grace and again on new output
 after it, one read at a time. After each read it waits 2 s, or half the time the launch has spent past
-the grace if that is longer, so an agent with no hooks that streams output for the whole bound costs
-about ten reads. "Own" means without the output a retry or resume carried over from the session it
+the grace if that is longer, up to 45 s. So an agent with no hooks that streams output costs about ten
+reads in two minutes, and a few more up to a longer bound. "Own" means without the output a retry or resume carried over from the session it
 replaced. The terminal host keeps where that output ends (`own_output_start`) and moves the mark with
 every trim, so the last launch's failure line never judges this one. The launch report reads the same.
 On an identified class the read stamps the session and asks for a check

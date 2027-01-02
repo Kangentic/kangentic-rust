@@ -190,7 +190,8 @@ Screen reader mode (`CLAUDE_AX_SCREEN_READER` or `axScreenReader`) then means cl
 `CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN`. After those `CLAUDE_CODE_NO_FLICKER` decides, then `tui`. An
 empty value cancels the spawn's own variable. Measured on 2.1.358 (Windows) with the `renderer-*`
 cells of `scripts/probe-claude-startup-screens.js`. Claude ignored the screen reader variable in a
-project's own files, so it is read only from what `--settings` carries and the user file. Managed
+project's own files. So of the settings files, Kangentic reads it only from what `--settings` carries and the
+user file. For a local launch it also reads it from the app's own environment. Managed
 settings, which an administrator sets, rank above all of these and are not read.
 
 Two more cells cover how a file is written. Claude honored a `settings.json` that starts with a
