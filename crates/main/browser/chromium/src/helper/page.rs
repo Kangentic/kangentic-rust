@@ -325,10 +325,10 @@ fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
         ToHelper::DevTools { .. } => {
             // The app gives its window and the page another color by it, such as one that waited while the theme changed.
             #[cfg(windows)]
-            if is_own(pane)
+            if let Some(has_begun) = with(pane, |page| Some(page.own.as_ref()?.has_begun)).flatten()
                 && let Some(color) = new_background(body)
             {
-                system::give_ground(host.window_handle(), color);
+                system::give_ground(host.window_handle(), color, has_begun);
             }
             listen_to_devtools(pane, &host);
             host.send_dev_tools_message(Some(body));
@@ -751,8 +751,13 @@ fn ready(pane: PaneId) {
     if let Some(host) = host(pane) {
         system::made(host.window_handle());
         #[cfg(windows)]
-        if let Some(color) = with(pane, |page| page.own.as_ref()?.background).flatten() {
-            system::give_ground(host.window_handle(), color);
+        if let Some((color, has_begun)) = with(pane, |page| {
+            let own = page.own.as_ref()?;
+            Some((own.background?, own.has_begun))
+        })
+        .flatten()
+        {
+            system::give_ground(host.window_handle(), color, has_begun);
         }
         #[cfg(target_os = "linux")]
         if is_own(pane) {

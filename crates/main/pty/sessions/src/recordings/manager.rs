@@ -787,6 +787,14 @@ fn is_first_line(entry: &Value) -> bool {
         && line.ends_with('\r')
 }
 
+/// Takes out that a page gets all of a session's output this way. In the original there is only one kind of answer.
+fn take_whole_out(entry: &mut Value) {
+    if entry[1] == "ask" && entry[2] == "getScrollbackForRenderer" {
+        let whole = entry[3].as_object_mut().unwrap().shift_remove("whole");
+        assert_eq!(whole, Some(true.into()));
+    }
+}
+
 /// Checks that what the news may bring sooner here than in the original did not come later, and not without the news.
 fn assert_not_later(label: &str, played: &[Value], came: &[Value], recorded: &[Value]) {
     assert_eq!(came.len(), recorded.len(), "{label}");
@@ -852,6 +860,7 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         std::mem::forget(shown);
         with_reports_last(with_numbered_ids(player.fake.log.take()), are_lists)
     });
+    played.iter_mut().for_each(take_whole_out);
     let mut take = |is_wanted: fn(&Value) -> bool| {
         [&mut played, &mut expected].map(|entries| -> Vec<Value> {
             entries.extract_if(.., |entry| is_wanted(entry)).collect()

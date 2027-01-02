@@ -235,6 +235,7 @@ fn writes_the_terminal_messages_as_the_original_does() {
         serde_json::to_string(&ScrollbackInvokeResult::Returned {
             sent_to_port: Is,
             data: "d".to_owned(),
+            is_cut: false,
         }),
     ]
     .map(Result::unwrap);

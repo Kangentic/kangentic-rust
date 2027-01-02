@@ -302,8 +302,8 @@ impl TerminalPane {
         let session_id = self.session_id();
         self.leave_find(session_id.clone());
         if let Some(session_id) = &session_id {
-            let place = mounted.as_ref().filter(|_| !self.is_at_bottom.get());
-            let place = place.map(|mounted| self.place_to_save(mounted.terminal.place()));
+            let place = mounted.as_ref().map(|mounted| mounted.terminal.place());
+            let place = place.and_then(|place| self.place_to_save(place));
             self.page.saved_places.save(session_id, place);
         }
         if let Some(wait) = self.repaint_wait.take() {

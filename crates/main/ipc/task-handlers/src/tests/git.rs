@@ -713,6 +713,23 @@ fn fetches_what_a_start_would_fetch() {
             ", 0, 'next', 'mine'",
         ),
         row("based-here", ", use_worktree, base_branch", ", 0, 'next'"),
+        row("blanks", ", base_branch", ", ' größe '"),
+        // The app named this branch itself, so a start in the project's folder does not check it out.
+        row(
+            "automatic",
+            ", use_worktree, base_branch, branch_name",
+            ", 0, 'next', 'fix-it-automati'",
+        ),
+        row(
+            "empty",
+            ", worktree_path, base_branch, branch_name",
+            ", '', '', ''",
+        ),
+        row(
+            "empty-here",
+            ", use_worktree, base_branch, branch_name",
+            ", 0, '  ', ''",
+        ),
     ];
     let world = json!({
         "open": { "id": "q", "path": "/q" },
@@ -746,7 +763,10 @@ fn fetches_what_a_start_would_fetch() {
     assert_eq!(fetched("p", None), of("trunk"));
     assert_eq!(fetched("p", PLAIN), of("trunk"));
     assert_eq!(fetched("p", Some("based")), of("größe"));
-    for nothing in ["placed", "here", "gone"] {
+    assert_eq!(fetched("p", Some("blanks")), of("größe"));
+    assert_eq!(fetched("p", Some("automatic")), of("next"));
+    assert_eq!(fetched("p", Some("empty")), of("trunk"));
+    for nothing in ["placed", "here", "gone", "empty-here"] {
         assert_eq!(fetched("p", Some(nothing)), None, "{nothing}");
     }
     assert_eq!(fetched("p", Some("named")), of("mine"));

@@ -45,6 +45,10 @@ impl<Told: Copy + 'static> Hearers<Told> {
         })
     }
 
+    fn is_empty(&self) -> bool {
+        self.0.borrow().is_empty()
+    }
+
     fn tell(&self, told: Told) {
         let hearers: Vec<_> = self.0.borrow().values().cloned().collect();
         hearers.into_iter().for_each(|hear| hear(told));
@@ -85,6 +89,16 @@ impl TerminalPane {
             self.search(&query, direction);
         }
         self.find.buffer_changes.tell(());
+    }
+
+    /// The rest of the output did not come. What was found without it stands.
+    pub(super) fn search_no_rest(&self) {
+        self.find.waiting.take();
+    }
+
+    /// Whether a find bar is open over the terminal.
+    pub(super) fn is_finding(&self) -> bool {
+        !self.find.results.is_empty()
     }
 
     /// How many lines the terminal keeps now.
@@ -244,8 +258,12 @@ impl TerminalFind for TerminalPane {
     }
 
     fn on_results(&self, listener: Box<dyn Fn(FindResults)>) -> Registration {
-        // Whoever listens is a find bar that has opened.
-        self.load_the_rest();
+        // Whoever listens is a find bar that has opened. What the user marked would be gone with the old lines, so then
+        // the first search gets the rest.
+        let has_selection = |terminal: Rc<dyn PageTerminal>| terminal.has_selection();
+        if !self.terminal().is_some_and(has_selection) {
+            self.load_the_rest();
+        }
         self.find.results.add(listener.into())
     }
 

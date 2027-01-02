@@ -56,6 +56,10 @@ impl TerminalPane {
                 grid: grid_of(resized.cols, resized.rows),
                 origin: resized.origin,
             };
+            let own = pane.terminal().map(|terminal| terminal.grid());
+            if own.is_some_and(|own| own != echo.grid) {
+                pane.replay.size_changed();
+            }
             pane.echo.last.set(Some(echo));
             pane.echo.owes_recheck.set(false);
             pane.judge_pty_echo(&session_id, echo, "echo");

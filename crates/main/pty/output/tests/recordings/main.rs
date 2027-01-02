@@ -4,6 +4,7 @@ mod buffer;
 mod darwin;
 mod frame;
 mod linux;
+mod lost_style;
 mod manager;
 mod process_tag;
 mod processes;

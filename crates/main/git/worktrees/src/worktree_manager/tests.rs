@@ -418,6 +418,44 @@ async fn sees_what_a_fetch_brought() {
     assert_eq!(*outcomes.lock().unwrap(), 0, "a tag needs no second fetch");
 }
 
+/// The card was picked up just before, so the fetch for it can end between the two.
+#[tokio::test]
+async fn sees_what_a_fetch_brought_that_ended_after_the_refs_were_read() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let project = Project::of(origin.clone_here()).await;
+    let folder = project.repository.path();
+    let git = project.fake.worktrees.git();
+    let refs = git.ref_reader(&folder);
+    refs.read_commits(&[
+        "main",
+        "refs/heads/main",
+        "refs/remotes/origin/main",
+        "origin/main",
+    ])
+    .await;
+    let newest = origin.commit_file("on origin");
+    assert!(!refs.is_older_than_a_fetch());
+    git.fetch_ahead(&folder, "main");
+    let has_ended = async {
+        while !git.has_fetched_lately(&folder, "main") {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(LONG_ENOUGH, has_ended).await.unwrap();
+    let options = CreationOptions {
+        refs: Some(&refs),
+        ..CreationOptions::default()
+    };
+    let made = project
+        .manager
+        .create_worktree(&task(5), "main", None, options)
+        .await
+        .unwrap();
+    assert_eq!(made.fork_point_sha, Some(newest));
+    assert!(!refs.is_older_than_a_fetch());
+}
+
 /// 0.74.0 asks origin first. Then this would wait for ever, and the fetch would end after 15 seconds.
 #[tokio::test]
 async fn checks_out_while_origin_is_asked_and_moves_to_what_it_brings() {

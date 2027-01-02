@@ -582,6 +582,8 @@ async fn a_question_about_a_session_far_away_outlasts_the_link() {
             // Each is sent at the call.
             drop(client.scrollback(session_id, false));
             drop(client.scrollback_for_renderer(session_id, false, 1, 1));
+            let whole = lock(&rig.transport.asked).last().unwrap().params["whole"].clone();
+            assert_eq!(whole, true);
             drop(client.drain_writes(pty_id));
             drop(client.prompt_draft(session_id));
             drop(client.serialized_frame(session_id, false));

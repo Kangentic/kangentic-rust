@@ -517,8 +517,12 @@ impl PageTerminal for FakeTerminal {
 }
 
 /// What the terminals of the window share, with the window for the rest of the app.
-/// With a text it keeps that twice for the session, and gives only the end of it until it is asked for the whole.
+/// With a text it keeps that twice for the session, and gives only the end of it until it is asked for the whole. The whole
+/// comes with the step `answer history`.
 struct FakePage(Rc<FakeWindow>, Option<String>);
+
+/// The text of a [`FakePage`] whose whole has to be answered.
+const ANSWERED_LATER: &str = "late;";
 
 impl SessionLine for FakePage {
     fn write(&self, session_id: &str, data: &str) {
@@ -540,14 +544,19 @@ impl SessionLine for FakePage {
     fn get_scrollback(&self, session_id: &str, is_whole: bool) -> Scrollback {
         if let Some(kept) = &self.1 {
             self.0.note(json!(["asks", { "whole": is_whole }]));
-            return Box::pin(ready(Ok(EarlierOutput {
+            let output = EarlierOutput {
                 text: if is_whole {
                     kept.repeat(2)
                 } else {
                     kept.clone()
                 },
                 is_cut: !is_whole,
-            })));
+            };
+            if is_whole && kept == ANSWERED_LATER {
+                let answer = self.0.call::<Value>("history", &[]);
+                return Box::pin(answer.map(|answer| answer.map(|_| output)));
+            }
+            return Box::pin(ready(Ok(output)));
         }
         let answer = self
             .0
@@ -970,18 +979,21 @@ fn played(first: &Value, steps: &[Vec<Value>], kept: Option<&str>) -> Vec<Vec<Va
 
 /// A session whose output is longer than what a terminal opens with.
 fn with_a_long_output(steps: &[Value]) -> Vec<Value> {
+    with_output(steps, "end;")
+}
+
+fn with_output(steps: &[Value], kept: &str) -> Vec<Value> {
     let open = json!([["mount"], ["init"], ["answer", "sessions.resize", { "colsChanged": false }], ["wait", 100]]);
-    let steps: Vec<Vec<Value>> = open
-        .as_array()
-        .unwrap()
-        .iter()
-        .chain(steps)
-        .map(read)
-        .collect();
+    told(&[open.as_array().unwrap(), steps].concat(), kept)
+}
+
+/// What a pane asks for and does to its terminal in all of these steps.
+fn told(steps: &[Value], kept: &str) -> Vec<Value> {
+    let steps: Vec<Vec<Value>> = steps.iter().map(read).collect();
     let told = [
         "asks", "write", "reset", "line", "bottom", "finds", "changed",
     ];
-    let lines = played(&json!({}), &steps, Some("end;"));
+    let lines = played(&json!({}), &steps, Some(kept));
     let lines = lines
         .into_iter()
         .flatten()
@@ -1047,6 +1059,180 @@ fn a_terminal_with_another_size_keeps_the_lines_it_has() {
         !resized.contains(&json!(["asks", { "whole": true }])),
         "{resized:?}"
     );
+}
+
+/// What a pane does from when it asks for all of the output, which the steps answer.
+fn from_the_question(steps: &[Value]) -> Vec<Value> {
+    let mut lines = with_output(steps, ANSWERED_LATER);
+    let asked = json!(["asks", { "whole": true }]);
+    let at = lines.iter().position(|line| *line == asked).unwrap();
+    lines.split_off(at + 1)
+}
+
+const ALL_OF_THE_LATE: &str = "\x1bc\x1b[?2026hlate;late;\x1b[?2026l";
+
+fn answer_history() -> Value {
+    json!(["answer", "history", null])
+}
+
+/// Another window or a phone gave the program its size, so the process with the terminals has only its parsed screen.
+#[test]
+fn a_program_with_another_size_leaves_the_terminal_its_lines() {
+    let asks = |lines: &[Value]| lines.contains(&json!(["asks", { "whole": true }]));
+    let answer = json!(["answer", "sessions.resize", { "colsChanged": false }]);
+    let opening = [
+        json!(["mount"]),
+        json!(["init"]),
+        answer,
+        json!(["wait", 100]),
+    ];
+    let steps: Vec<_> = opening
+        .iter()
+        .chain([&json!(["state"])])
+        .map(read)
+        .collect();
+    let state = played(&json!({}), &steps, Some("end;"))
+        .concat()
+        .pop()
+        .unwrap();
+    let own = state[2]["cols"].as_u64().unwrap();
+    let resized = |cols: u64| json!(["resized", "s1", cols, state[2]["rows"], "mobile"]);
+    let up = [json!(["scroll", 4000, 100]), json!(["wait", 10])];
+    let after = |cols: u64| with_a_long_output(&[&[resized(cols)], &up[..]].concat());
+    assert!(asks(&after(own)), "it is the terminal's own size");
+    assert!(!asks(&after(own - 1)));
+
+    // The size comes while the first output is under way.
+    let steps = [&opening[..2], &[resized(own - 1)], &opening[2..], &up[..]].concat();
+    assert!(!asks(&told(&steps, "end;")));
+}
+
+#[test]
+fn output_goes_on_while_the_rest_is_under_way_and_waits_only_while_it_is_written() {
+    let lines = from_the_question(&[
+        json!(["scroll", 4000, 100]),
+        json!(["data", "s1", "before"]),
+        json!(["wait", 10]),
+        // Two lines more, and the view stays at its own.
+        json!(["scroll", 4002, 100]),
+        answer_history(),
+        json!(["data", "s1", "after"]),
+        json!(["wait", 100]),
+    ]);
+    let expected = [
+        json!(["write", "before"]),
+        json!(["write", ALL_OF_THE_LATE]),
+        json!(["line", 100]),
+        json!(["write", "after"]),
+    ];
+    assert_eq!(lines, expected);
+}
+
+#[test]
+fn a_rest_that_does_not_come_leaves_the_terminal_as_it_is() {
+    let lines = from_the_question(&[
+        json!(["scroll", 4000, 4000]),
+        json!(["listens"]),
+        json!(["find", "word", "older"]),
+        json!(["data", "s1", "more"]),
+        json!(["fail", "history", "gone"]),
+        json!(["wait", 100]),
+        json!(["data", "s1", "later"]),
+        json!(["wait", 100]),
+    ]);
+    // One search for one press of Enter.
+    assert_eq!(
+        lines,
+        [
+            json!(["finds", "older", "word"]),
+            json!(["write", "more"]),
+            json!(["write", "later"]),
+        ]
+    );
+}
+
+#[test]
+fn a_rest_that_hangs_is_asked_for_once_more_and_then_searched() {
+    let lines = from_the_question(&[
+        json!(["scroll", 4000, 4000]),
+        json!(["find", "word", "older"]),
+        json!(["wait", 5001]),
+        // The first answer comes after all, and is of no use any more.
+        answer_history(),
+        answer_history(),
+        json!(["wait", 100]),
+    ]);
+    let finds = json!(["finds", "older", "word"]);
+    assert_eq!(
+        lines,
+        [
+            finds.clone(),
+            json!(["asks", { "whole": true }]),
+            json!(["write", ALL_OF_THE_LATE]),
+            json!(["bottom"]),
+            finds,
+        ]
+    );
+}
+
+/// What a terminal says of its place while it is written is of no use.
+#[test]
+fn a_place_is_kept_when_the_terminal_goes_while_all_of_it_is_written() {
+    let steps = [
+        json!(["scroll", 4000, 100]),
+        answer_history(),
+        json!(["scroll", 7, 7]),
+        json!(["unmount"]),
+        json!(["mount"]),
+        json!(["init"]),
+        json!(["scroll", 5000, 5000]),
+        json!(["answer", "sessions.resize", { "colsChanged": false }]),
+        json!(["wait", 100]),
+    ];
+    let lines = from_the_question(&steps);
+    assert_eq!(lines.last(), Some(&json!(["line", 1100])), "{lines:?}");
+}
+
+/// The size is another one by then, so the lines are counted from the end as before.
+#[test]
+fn a_place_in_a_part_of_the_output_is_counted_from_the_end_after_another_size_too() {
+    let lines = with_a_long_output(&[
+        json!(["box", 600, 400]),
+        json!(["fit"]),
+        json!(["scroll", 4000, 3000]),
+        json!(["unmount"]),
+        json!(["mount"]),
+        json!(["init"]),
+        json!(["scroll", 5000, 5000]),
+        json!(["answer", "sessions.resize", { "colsChanged": false }]),
+        json!(["wait", 100]),
+    ]);
+    assert_eq!(lines.last(), Some(&json!(["line", 4000])), "{lines:?}");
+    assert!(!lines.contains(&json!(["asks", { "whole": true }])));
+}
+
+/// The bar opens over what the user has marked, and nothing is searched yet.
+#[test]
+fn a_find_bar_that_opens_leaves_what_is_marked() {
+    let marked = with_a_long_output(&[
+        json!(["selection", "a word"]),
+        json!(["listens"]),
+        json!(["wait", 100]),
+    ]);
+    assert_eq!(marked, opened());
+}
+
+#[test]
+fn a_terminal_that_is_written_anew_below_a_find_bar_gets_all_again() {
+    let lines = with_a_long_output(&[
+        json!(["listens"]),
+        json!(["wait", 100]),
+        json!(["reload", { "skipResize": true }]),
+        json!(["wait", 100]),
+    ]);
+    let asked: Vec<_> = lines.iter().filter(|line| line[0] == "asks").collect();
+    let wholes: Vec<_> = asked.iter().map(|line| line[1]["whole"] == true).collect();
+    assert_eq!(wholes, [false, true, false, true]);
 }
 
 #[test]

@@ -1,5 +1,5 @@
-//! Better than the original: what a user noticed in xterm and is right here. `view.rs` and `draw.rs` name the recorded cases
-//! that differ because of it.
+//! Links, searches, selections and Alt with a click, at the places where a user noticed that xterm gets them wrong. `view.rs` and
+//! `draw.rs` name the recorded cases that differ because of it.
 
 use kangentic_terminal_view::input::Platform;
 use serde_json::{Value, json};
@@ -67,6 +67,33 @@ fn a_wrapped_link_ends_with_its_last_letter() {
     for (column, row, is_part) in [(0, 0, true), (5, 0, true), (1, 1, true), (2, 1, false)] {
         assert_eq!(is_link(&text, column, row), is_part, "{column},{row}");
     }
+    // Its last letter is the last of the row, and the text goes on.
+    let text = format!("{}gh", link("abcdef"));
+    let answers = play([6, 4], 5, &[json!({ "write": text }), hover(2, 0)]);
+    let found = told(&answers[1], "enter").concat();
+    assert_eq!(found, "enter http://a.test 1,1 to 6,1");
+}
+
+/// The link began above the oldest row, and goes on to the newest one. Neither end goes round to the other.
+#[test]
+fn a_link_that_fills_every_row_ends_with_the_last() {
+    let found = |history: usize, rows: usize| {
+        let text = link(&"x".repeat(6 * rows));
+        let answers = play([6, 4], history, &[json!({ "write": text }), hover(2, 0)]);
+        told(&answers[1], "enter").concat()
+    };
+    assert_eq!(found(0, 8), "enter http://a.test 1,1 to 6,4");
+    assert_eq!(found(5, 12), "enter http://a.test 1,1 to 6,9");
+}
+
+#[test]
+fn a_word_whose_start_left_the_screen_begins_with_the_first_row() {
+    let press = json!({
+        "mouse": "mousedown", "at": [24, 5], "button": 0, "buttons": 1, "clicks": 2, "held": "", "time": 0,
+        "outside": false,
+    });
+    let answers = play([6, 4], 0, &[json!({ "write": "x".repeat(6 * 8) }), press]);
+    assert_eq!(answers[1]["text"], "x".repeat(6 * 4));
 }
 
 /// A click opens the link under the mouse, also when another follows it without a gap.
@@ -160,5 +187,9 @@ fn alt_and_a_click_go_left_on_the_second_screen() {
     assert_eq!(keys("hello", 1, 0), left(4));
     // Over the end of a row that goes on in the next one.
     assert_eq!(keys("abcdefghi", 2, 0), left(7));
+    // An emoji is one letter, and has two cells.
+    assert_eq!(keys("a😀b", 1, 0), left(2));
+    // Up to the row above, and then to the left.
+    assert_eq!(keys("hello\r\nabcd", 1, 0), "data \x1b[A\x1b[D\x1b[D\x1b[D");
     assert_eq!(keys("hello\x1b[1;2H", 4, 0), "data \x1b[C\x1b[C\x1b[C");
 }

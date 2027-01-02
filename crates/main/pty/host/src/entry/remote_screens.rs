@@ -271,7 +271,7 @@ impl RemoteScreens {
         let port = Arc::clone(&self.port);
         let session_id = session_id.to_owned();
         Some(Box::pin(async move {
-            let data = match read_answer(answer.await) {
+            let answer = match read_answer(answer.await) {
                 Ok(ScrollbackInvokeResult::SentToPort { .. }) => {
                     // The link has given it to the port by now, or told the port that it was lost.
                     let lost = || {
@@ -282,13 +282,14 @@ impl RemoteScreens {
                     };
                     return replay.await.unwrap_or_else(|_| Err(lost()));
                 }
-                Ok(ScrollbackInvokeResult::Returned { data, .. }) => Ok(data),
+                Ok(ScrollbackInvokeResult::Returned { data, is_cut, .. }) => Ok((data, is_cut)),
                 Err(failure) => Err(failure),
             };
             lock(&port.state).asked.remove(&request_id);
+            let (data, is_cut) = answer?;
             Ok(TerminalSnapshot {
-                data: data?,
-                is_cut: false,
+                data,
+                is_cut,
                 place: port.place(&session_id),
             })
         }))

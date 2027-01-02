@@ -1009,7 +1009,8 @@ impl WorktreeManager {
         if let Some(on_fetch_outcome) = options.on_fetch_outcome {
             on_fetch_outcome(&fetched.outcome);
         }
-        if fetched.outcome != FetchIfStaleOutcome::Throttled {
+        // The one that was just now can have ended after the refs were read.
+        if fetched.outcome != FetchIfStaleOutcome::Throttled || refs.is_older_than_a_fetch() {
             refs.forget();
         }
         let fetched = fetched.start_point;

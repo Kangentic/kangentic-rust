@@ -67,6 +67,12 @@ function stay(text: string, language: string, column: number | null, height: num
   });
 }
 
+/** The same with a line more below all blocks, at the places where the text without it can be scrolled to. */
+function stayAboveAnEnd(text: string, language: string, column: number | null, height: number, positions: number[]) {
+  const tops = stay(text, language, column, height, positions).map(([top]) => top as number);
+  return stay(`${text}\nend`, language, column, height, tops);
+}
+
 /** Monaco's own provider for the indentation, which is the last of the three it asks. */
 function indentProvider(model: unknown): object {
   const editor = { getModel: () => model, getOption: () => ({ defaultModel: 'indentationModel' }), onDidChangeModel: () => ({ dispose() {} }) };
@@ -79,6 +85,9 @@ const PYTHON = 'class A:\n    def b(self):\n        return 1\n\n\n    def c(self
 const NESTED = Array.from({ length: 9 }, (_, depth) => `${'  '.repeat(depth)}level ${depth} {`).concat(Array.from({ length: 30 }, (_, index) => `${' '.repeat(18)}line ${index} with words`), Array.from({ length: 9 }, (_, index) => `${'  '.repeat(8 - index)}}`), ['', 'end', '']).join('\n');
 const TEXTS = ['', 'a', '\n\n', 'a\n b\n', 'a\n\tb\n\t\tc\n\n\td\ne', REGIONS, PYTHON, NESTED, ...[1, 2, 3, 4, 5, 6].map((seed) => code(seed, 40).join('\n'))];
 const some = counter(12);
+const VIEWS = TEXTS.flatMap((text) => ([['typescript', null, 200], ['python', 24, 500], ['typescript', 30, 130], ['typescript', null, 30]] as const).map(([language, column, height]) => (
+  [text, language, column, height, [0, 1, 17, 18, 19, ...Array.from({ length: 24 }, () => some(900))]] as const
+)));
 
 export default {
   'blocks': {
@@ -88,10 +97,6 @@ export default {
       [['a', ' b', '  c', '   d'], 2000, 'typescript'] as const, [['a', ' b'], 5001, 'typescript'] as const, [['a', ' b', '  c'], 2501, 'plaintext'] as const,
     ],
   },
-  'sticky-lines': {
-    call: stay,
-    inputs: TEXTS.flatMap((text) => ([['typescript', null, 200], ['python', 24, 500], ['typescript', 30, 130], ['typescript', null, 30]] as const).map(([language, column, height]) => (
-      [text, language, column, height, [0, 1, 17, 18, 19, ...Array.from({ length: 24 }, () => some(900))]] as const
-    ))),
-  },
+  'sticky-lines': { call: stay, inputs: VIEWS },
+  'sticky-lines-above-an-end': { call: stayAboveAnEnd, inputs: VIEWS },
 };

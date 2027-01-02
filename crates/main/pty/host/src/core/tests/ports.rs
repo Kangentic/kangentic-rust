@@ -183,6 +183,17 @@ async fn a_window_gets_its_scrollback_between_the_output_before_and_after_it() {
             .await;
         assert_eq!(answer["sentToPort"], false);
         assert!(text(&answer["data"]).contains("pending at the sample"));
+        assert_eq!(answer.get("isCut"), None);
+
+        // It hears there too that it has only the end.
+        for _ in 0..3 {
+            let line = format!("{}\r\n", "x".repeat(256 * 1024));
+            rig.feed(&terminal, &line).await;
+        }
+        let answer = rig
+            .answer("getScrollbackForRenderer", ask_scrollback(99, 2, false))
+            .await;
+        assert_eq!(answer["isCut"], true);
     })
     .await;
 }

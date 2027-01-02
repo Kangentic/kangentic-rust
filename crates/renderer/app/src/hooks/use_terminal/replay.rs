@@ -96,6 +96,17 @@ struct Replay {
     is_whole: bool,
 }
 
+/// What becomes of the lines above the end of the output once a replay is over.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TheRest {
+    /// They came, if they were asked for.
+    Came,
+    /// They are asked for again at once.
+    AskedAgain,
+    /// They do not come.
+    Missing,
+}
+
 pub(super) struct ReplayState {
     /// Whether one is under way.
     pub(super) is_pending: Cell<bool>,
@@ -107,10 +118,16 @@ pub(super) struct ReplayState {
     width_attempts: Cell<u32>,
     /// Whether the terminal has only the end of what is kept.
     is_cut: Cell<bool>,
+    /// Whether the terminal or the program took another size since the output was asked for. From then on the process that
+    /// holds the terminals gives its parsed screen, which has fewer lines than the terminal shows.
+    has_other_size: Cell<bool>,
     /// Whether the rest of it is under way.
     is_loading_rest: Cell<bool>,
-    /// How many lines above the end the view was when all of it was written.
-    lines_above_end: Cell<usize>,
+    /// Whether the terminal still shows its session as before, and so takes output in while it waits for the rest.
+    takes_output: Cell<bool>,
+    /// How many lines above the end the view was when all of it began to be written. Until it is written the terminal
+    /// cannot say it.
+    lines_above_end: Cell<Option<usize>>,
 }
 
 impl Default for ReplayState {
@@ -123,8 +140,10 @@ impl Default for ReplayState {
             stuck_recoveries: Cell::new(0),
             width_attempts: Cell::new(0),
             is_cut: Cell::new(false),
+            has_other_size: Cell::new(false),
             is_loading_rest: Cell::new(false),
-            lines_above_end: Cell::new(0),
+            takes_output: Cell::new(false),
+            lines_above_end: Cell::new(None),
         }
     }
 }
@@ -134,10 +153,14 @@ impl ReplayState {
         drop(self.watchdog.take());
     }
 
-    /// After a change of size the process that holds the terminals gives its parsed screen, which has fewer lines than
-    /// the terminal shows. So what the terminal has is all there is.
-    pub(super) fn forget_rest(&self) {
-        self.is_cut.set(false);
+    /// So what the terminal has is all it can get.
+    pub(super) fn size_changed(&self) {
+        self.has_other_size.set(true);
+    }
+
+    /// Whether output has to wait for the replay.
+    pub(super) fn holds_output(&self) -> bool {
+        self.is_pending.get() && !self.takes_output.get()
     }
 }
 
@@ -160,7 +183,8 @@ impl TerminalPane {
             || self.is_frame_held()
             || self.is_suppressed.get()
             || self.is_conversation_open();
-        let terminal = self.terminal().filter(|_| self.replay.is_cut.get());
+        let has_rest = self.replay.is_cut.get() && !self.replay.has_other_size.get();
+        let terminal = self.terminal().filter(|_| has_rest);
         !is_busy && terminal.is_some_and(|terminal| !terminal.place().is_alternate)
     }
 
@@ -169,17 +193,26 @@ impl TerminalPane {
     }
 
     /// The place of a user who scrolled up, for the session's next terminal.
-    pub(super) fn place_to_save(&self, place: BufferPlace) -> SavedPlace {
-        if self.replay.is_cut.get() {
+    pub(super) fn place_to_save(&self, place: BufferPlace) -> Option<SavedPlace> {
+        if let Some(lines) = self.replay.lines_above_end.get() {
+            // The terminal is half written.
+            return (lines > 0).then_some(SavedPlace::AboveEnd(lines));
+        }
+        let place = if self.replay.is_cut.get() {
             SavedPlace::AboveEnd(place.lines_above_end())
         } else {
             SavedPlace::FromOldest(place.viewport_y)
-        }
+        };
+        (!self.is_at_bottom.get()).then_some(place)
     }
 
-    fn settle_replay(self: &Rc<Self>, should_resume_output: bool) {
+    fn settle_replay(self: &Rc<Self>, should_resume_output: bool, rest: TheRest) {
         self.replay.is_pending.set(false);
-        let had_rest = self.replay.is_loading_rest.replace(false);
+        let had_rest = self.replay.is_loading_rest.get();
+        if rest != TheRest::AskedAgain {
+            self.replay.is_loading_rest.set(false);
+            self.replay.lines_above_end.set(None);
+        }
         if should_resume_output {
             self.resume_output();
         }
@@ -187,8 +220,10 @@ impl TerminalPane {
         if let Some(settled) = settled {
             settled();
         }
-        if had_rest {
-            self.search_the_rest();
+        match rest {
+            TheRest::Came if had_rest => self.search_the_rest(),
+            TheRest::Missing => self.search_no_rest(),
+            TheRest::Came | TheRest::AskedAgain => {}
         }
         self.recheck_pty_echo();
     }
@@ -222,10 +257,15 @@ impl TerminalPane {
             }
             // Whatever still comes of it is too late.
             pane.replay.generation.set(replay.generation + 1);
-            pane.settle_replay(true);
-            pane.focus_on_arrival(ArrivalFocusSite::ReplayWatchdog);
             let recoveries = pane.replay.stuck_recoveries.get();
             let can_recover = recoveries < MAX_STUCK_REPLAY_RECOVERIES;
+            let rest = if can_recover {
+                TheRest::AskedAgain
+            } else {
+                TheRest::Missing
+            };
+            pane.settle_replay(true, rest);
+            pane.focus_on_arrival(ArrivalFocusSite::ReplayWatchdog);
             pane.trace_replay(
                 "replay-watchdog",
                 replay,
@@ -288,6 +328,13 @@ impl TerminalPane {
         }
         let generation = self.replay.generation.get() + 1;
         self.replay.generation.set(generation);
+        if !is_whole {
+            // This one empties the terminal, and goes to the end.
+            self.replay.lines_above_end.set(None);
+        }
+        let is_half_written = self.replay.lines_above_end.get().is_some();
+        let keeps_lines = trigger == Trigger::Reload && is_whole && !is_half_written;
+        self.replay.takes_output.set(keeps_lines);
         let replay = Replay {
             trigger,
             generation,
@@ -320,6 +367,8 @@ impl TerminalPane {
             self.describe_fit("initial", Some(cols_before), &outcome)
         });
         let grid = terminal.grid();
+        // What is asked now comes after this size.
+        self.replay.has_other_size.set(false);
         let (asked, scrollback) = if is_suppressed {
             (self.request_grid(session_id, grid, "mount"), None)
         } else {
@@ -354,6 +403,9 @@ impl TerminalPane {
         self.trace("fit", || {
             self.describe_fit("reload-initial", Some(cols_before), &outcome)
         });
+        // A size that the program does not know yet comes after what is asked now.
+        let is_size_due = options.skip_resize && self.resize_timer.borrow().is_some();
+        self.replay.has_other_size.set(is_size_due);
         let (asked, scrollback) = if options.skip_resize {
             (None, None)
         } else {
@@ -410,7 +462,9 @@ impl TerminalPane {
         let failures = &self.page.failures;
         failures.report_renderer_failure("terminal", "replay", error, contexts);
         self.replay.clear_watchdog();
-        self.settle_replay(false);
+        // Only the rest is missing then. The terminal still shows its session.
+        let had_rest = self.is_loading_the_rest();
+        self.settle_replay(had_rest, TheRest::Missing);
         self.focus_on_arrival(ArrivalFocusSite::ReplayError);
     }
 
@@ -418,6 +472,8 @@ impl TerminalPane {
         if self.is_overtaken(replay, "resolve") {
             return;
         }
+        // From here on the terminal is emptied and filled, so output waits.
+        self.replay.takes_output.set(false);
         self.replay.is_cut.set(earlier.is_cut);
         let scrollback = earlier.text.as_str();
         if !scrollback.is_empty() {
@@ -434,8 +490,9 @@ impl TerminalPane {
         let is_behind_its_picture = replay.trigger == Trigger::Reload && replay.is_whole;
         let cols_at_write = (replay.trigger == Trigger::Reload).then(|| {
             if is_behind_its_picture {
-                let above = terminal.place().lines_above_end();
-                self.replay.lines_above_end.set(above);
+                let known = self.replay.lines_above_end.get();
+                let above = known.unwrap_or_else(|| terminal.place().lines_above_end());
+                self.replay.lines_above_end.set(Some(above));
             } else {
                 terminal.reset();
             }
@@ -449,13 +506,13 @@ impl TerminalPane {
             detail
         });
         let (written, aborts) = (Rc::clone(self), Rc::clone(self));
-        let text = strip_osc52_sequences(scrollback).into_owned();
+        let text = strip_osc52_sequences(scrollback);
         write_chunked_to_terminal(
             terminal as Rc<dyn OutputTerminal>,
             if is_behind_its_picture {
                 behind_its_picture(&text)
             } else {
-                text
+                text.into_owned()
             },
             move || written.replay_written(replay, cols_at_write),
             DEFAULT_INCOMING_CHUNK,
@@ -533,7 +590,12 @@ impl TerminalPane {
             }
             detail
         });
-        self.settle_replay(true);
+        let rest = if is_repeated {
+            TheRest::AskedAgain
+        } else {
+            TheRest::Came
+        };
+        self.settle_replay(true, rest);
         match width {
             Some(ReplayWidthDecision::Replay { next_attempts }) => {
                 self.replay.width_attempts.set(next_attempts);
@@ -555,6 +617,10 @@ impl TerminalPane {
             }
             None => self.focus_on_arrival(ArrivalFocusSite::MountReplay),
         }
+        // A find bar that was open before this searches in all that is kept.
+        if self.is_finding() {
+            self.load_the_rest();
+        }
     }
 
     /// Scrolls to where the user was when the session's last terminal went, or before all of the output came, or down.
@@ -565,6 +631,7 @@ impl TerminalPane {
             .and_then(|session_id| self.page.saved_places.take(&session_id));
         let above_end = (replay.trigger == Trigger::Reload && replay.is_whole)
             .then(|| self.replay.lines_above_end.get())
+            .flatten()
             .filter(|above| *above > 0);
         match saved.or(above_end.map(SavedPlace::AboveEnd)) {
             Some(SavedPlace::FromOldest(line)) => terminal.scroll_to_line(line),

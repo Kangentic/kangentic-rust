@@ -68,6 +68,9 @@ pub enum ScrollbackInvokeResult {
     Returned {
         sent_to_port: Is<false>,
         data: String,
+        /// Whether more is kept than `data` has.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        is_cut: bool,
     },
 }
 

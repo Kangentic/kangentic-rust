@@ -22,8 +22,9 @@ use crate::first_color::FirstColor;
 const PAINTS: usize = 1;
 
 /// Gives this window of a page a color of its own. Call it before the window is shown, and again for another color.
-pub(super) fn give(page: HWND, color: [u8; 3]) {
-    keep(page, FirstColor::after(known(page), color));
+/// `has_begun` says whether the page's program has called already.
+pub(super) fn give(page: HWND, color: [u8; 3], has_begun: bool) {
+    keep(page, FirstColor::new(color, has_begun));
 }
 
 /// The page's program begins, and draws soon.

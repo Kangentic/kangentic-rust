@@ -175,7 +175,7 @@ impl IncomingWrites for Incoming {
     fn should_hold(&self) -> bool {
         self.pane
             .upgrade()
-            .is_some_and(|pane| pane.replay.is_pending.get() || pane.hold.keeps_output.get())
+            .is_some_and(|pane| pane.replay.holds_output() || pane.hold.keeps_output.get())
     }
 
     fn ack(&self, length: usize) {
@@ -546,7 +546,7 @@ impl TerminalPane {
 
     /// The terminal took another size.
     pub fn resized(self: &Rc<Self>) {
-        self.replay.forget_rest();
+        self.replay.size_changed();
         let mounted = self.mounted.borrow().clone();
         let Some(mounted) = mounted else {
             return;

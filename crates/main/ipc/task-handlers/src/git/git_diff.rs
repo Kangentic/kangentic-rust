@@ -439,7 +439,12 @@ fn fetched_by_a_start(
     if filled(&task.worktree_path).is_some() {
         return None;
     }
-    let base = filled(&task.base_branch);
+    // A start takes the blanks around it off too.
+    let base = task
+        .base_branch
+        .as_deref()
+        .map(kangentic_shared_domain::js::trim);
+    let base = base.filter(|base| !base.is_empty()).map(str::to_owned);
     if task_uses_worktree(worktrees_enabled, stored_worktree_choice(task.use_worktree)) {
         return Some(base.unwrap_or_else(default_base));
     }
