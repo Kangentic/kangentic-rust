@@ -224,6 +224,45 @@ async fn a_window_reads_a_repository_and_commits_to_it() {
 
 // runs-here: the only process is git, in a temp folder
 #[tokio::test]
+async fn a_window_says_that_a_task_will_start_and_its_branch_is_fetched() {
+    let desktop = start();
+    let project = desktop.project_path().await;
+    let folder = Path::new(&project);
+    fill_repository(folder);
+    // Somebody else pushes a commit.
+    let remote = folder.with_file_name("remote.git");
+    let newest = git(
+        &remote,
+        &[
+            "-c",
+            "user.name=Dev",
+            "-c",
+            "user.email=dev@example.com",
+            "commit-tree",
+            "-p",
+            "main",
+            "-m",
+            "theirs",
+            "main^{tree}",
+        ],
+    );
+    git(&remote, &["update-ref", "refs/heads/main", &newest]);
+    let project_id = desktop.project_id().await;
+    desktop
+        .with_window(async |window| {
+            let asked: messages::own::ReadyBaseBranch =
+                message(json!({ "projectId": project_id, "taskId": null }));
+            window.request(&asked).await.unwrap();
+            // Nobody waits for the fetch, so its answer comes before it has ended.
+            while git(folder, &["rev-parse", "origin/main"]) != newest {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
 async fn a_window_hears_that_a_checkout_it_watches_changed() {
     let desktop = start();
     let project = desktop.project_path().await;

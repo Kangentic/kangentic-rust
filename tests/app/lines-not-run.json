@@ -4873,7 +4873,7 @@
   },
   {
     "file": "crates/main/pty/output/src/buffer/manager.rs",
-    "function": "BufferManager::scrollback",
+    "function": "BufferManager::last_written",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A session that is not there is silent, which returns before this."
