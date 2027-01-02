@@ -84,13 +84,13 @@ async fn a_board_goes_with_its_tasks_unless_a_workflow_or_a_task_keeps_it() {
     let columns = desktop.columns().await.into_iter();
     let mut columns = columns.filter(|column| column.board_id == board);
     let column = columns.find(|column| column.name == "Planning").unwrap().id;
-    let mut tasks = Vec::new();
-    for title in ["First", "Second"] {
+    let create = async |title: &str| {
         let input = json!({ "title": title, "description": "", "swimlane_id": column });
         let asked = json!({ "input": input, "projectId": project });
         let made = desktop.send::<task_messages::Create>(asked).await;
-        tasks.push(made.unwrap());
-    }
+        made.unwrap()
+    };
+    let tasks = [create("First").await, create("Second").await];
     let delete = async || {
         let asked = json!({ "projectId": project, "boardId": board });
         json!(desktop.send::<Delete>(asked).await.unwrap())
@@ -145,6 +145,15 @@ async fn a_board_goes_with_its_tasks_unless_a_workflow_or_a_task_keeps_it() {
     assert_eq!(boards, json!([["Default", 1], ["Bugs", 1]]));
 
     desktop.sql("DROP TRIGGER keeps").await;
+    // One goes to the other board while the two before it are deleted. It is not this board's any more.
+    for title in ["Third", "Moved"] {
+        create(title).await;
+    }
+    let moves = format!(
+        "CREATE TRIGGER moves AFTER DELETE ON tasks BEGIN UPDATE tasks SET position = 1, swimlane_id =
+         (SELECT id FROM swimlanes WHERE name = 'Planning' AND board_id <> '{board}') WHERE title = 'Moved'; END"
+    );
+    desktop.sql(moves).await;
     let told = async {
         let gone = json!({ "deleted": true, "notSavedReason": null });
         assert_eq!(delete().await, gone);
@@ -154,8 +163,10 @@ async fn a_board_goes_with_its_tasks_unless_a_workflow_or_a_task_keeps_it() {
         changed.is_some_and(|changed| changed.boards[&project].boards.len() == 1)
     };
     desktop.heard(told, is_told).await;
-    assert_eq!(desktop.boards().await, json!([["Default", 1]]));
-    assert_eq!(desktop.titles("Planning").await, ["Stays"]);
+    assert_eq!(desktop.boards().await, json!([["Default", 2]]));
+    let mut left = desktop.titles("Planning").await;
+    left.sort();
+    assert_eq!(left, ["Moved", "Stays"]);
 }
 
 /// A new task, and a colleague's board that came with a pull. Nobody asks for the list again.

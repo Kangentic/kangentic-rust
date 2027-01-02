@@ -16,12 +16,15 @@ pub struct NamedBoard {
 }
 
 /// A project's boards, in their order, when an agent has to say which one it means. Empty when there is only one and
-/// nobody named it, and for a database from before boards.
+/// nobody named it, for a database from before boards, and for one without a home board.
 ///
 /// # Errors
 /// When `SQLite` fails.
 pub fn named_boards(connection: &Connection) -> rusqlite::Result<Vec<NamedBoard>> {
     let rows = read_board_rows(connection)?;
+    if !rows.iter().any(|(.., is_home)| *is_home) {
+        return Ok(Vec::new());
+    }
     if let [(_, None, _)] = rows.as_slice() {
         return Ok(Vec::new());
     }

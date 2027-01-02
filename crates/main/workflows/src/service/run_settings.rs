@@ -340,10 +340,7 @@ impl Workflows {
         let settings = self.app.settings.global();
         let agent = setting_text(entry.agent_override.as_deref());
         let place = PlannedPlace {
-            board_id: entry
-                .board_id
-                .as_deref()
-                .filter(|board_id| !board_id.is_empty()),
+            board_id: entry.board_id.as_deref(),
             existing_task_id: None,
         };
         let columns = self.columns_of_planned(&project_id, place);

@@ -278,8 +278,9 @@ fn each_close_is_asked(recording: &str) {
             &now.branch,
             &before.draft,
             &before.branch,
+            &board,
             is_workflow,
-        ) || board.is_changed();
+        );
         let may_close = form.may_close(is_dirty);
         case.assert_returns(&json!([may_close, form.draft().confirms_discard]));
     });

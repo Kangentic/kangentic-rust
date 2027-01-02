@@ -53,6 +53,23 @@ fn a_project_whose_boards_cannot_be_read_is_reported_and_left_out() {
     }
 }
 
+/// The two boards can have columns of the same names, and the caller would take them for what is left here.
+#[test]
+fn a_deleted_column_leaves_the_names_of_its_own_board_alone() {
+    let second = "INSERT INTO boards (id, name, position, is_home, created_at) VALUES ('bug', 'Bugfix', 1, 0, 't'); \
+        INSERT INTO swimlanes (id, board_id, name, position, created_at) VALUES ('bug-t', 'bug', 'Triage', 0, 't')";
+    let params = json!({ "column": "Code Review" });
+    let (answer, _) = told(
+        json!({ "rows": { "a": [second] } }),
+        "delete_column",
+        params,
+    );
+    let left = answer["data"]["remainingColumns"].as_array();
+    let left = left.unwrap_or_else(|| panic!("{answer}"));
+    assert!(left.contains(&json!("Planning")), "{left:?}");
+    assert!(!left.contains(&json!("Triage")), "{left:?}");
+}
+
 #[test]
 fn a_planned_task_is_not_made_when_the_projects_cannot_be_read() {
     let task = json!({ "workflow": "w1", "title": "One", "board": "Invoices" });

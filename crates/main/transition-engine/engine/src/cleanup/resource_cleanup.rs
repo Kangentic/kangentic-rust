@@ -180,9 +180,11 @@ struct Swept<'a, Worktrees, Runs> {
 /// Whether the task is in To Do because somebody brought it back from Done. A move from one board's To Do to another's
 /// starts nothing over, so this looks through such moves to the one that first brought the task into a To Do. So it does
 /// through a move out of a column that is gone, which may have been a To Do: a wrong no here deletes the branch.
+///
+/// `lanes` are the columns from before the pass began. One that came since counts as one that is gone.
 fn was_restored_to_to_do(
     connection: &Connection,
-    stamps: &dyn Stamps,
+    lanes: &[Swimlane],
     task: &Task,
 ) -> Result<bool, RepositoryError> {
     let moves = TaskMoveRepository::new(connection);
@@ -192,7 +194,6 @@ fn was_restored_to_to_do(
     if visit.origin == TaskMoveRecordOrigin::Unarchive {
         return Ok(true);
     }
-    let lanes = SwimlaneRepository::new(connection, stamps).list_all()?;
     let may_be_from_to_do = |from: Option<&str>| {
         from.is_some_and(|from| {
             let lane = lanes.iter().find(|lane| lane.id == from);
@@ -458,14 +459,17 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
     /// # Errors
     /// When the project's rows cannot be read or written. The tasks after that one are not looked at.
     pub async fn clean_to_do_tasks(&self, project_path: &str) -> Result<usize, Caught> {
-        let (to_do_ids, listed) = self.read(|connection, stamps| {
-            let to_do_ids = lanes_with_role(connection, stamps, SwimlaneRole::Todo)?;
+        let (lanes, listed) = self.read(|connection, stamps| {
+            let lanes = SwimlaneRepository::new(connection, stamps).list_all()?;
             let tasks = TaskRepository::new(connection, stamps);
             let mut listed = Vec::new();
-            for lane_id in &to_do_ids {
-                listed.extend(tasks.list(Some(lane_id))?);
+            for lane in lanes
+                .iter()
+                .filter(|lane| has_role(lane, SwimlaneRole::Todo))
+            {
+                listed.extend(tasks.list(Some(&lane.id))?);
             }
-            Ok((to_do_ids, listed))
+            Ok((lanes, listed))
         })?;
         if listed.is_empty() {
             return Ok(0);
@@ -482,7 +486,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 let _lock = self.app.lock_task(&task.id).await;
                 self.clean_to_do_task(
                     project_path,
-                    &to_do_ids,
+                    &lanes,
                     &task.id,
                     &*known_branches,
                     &mut ended_sessions,
@@ -524,21 +528,26 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
     async fn clean_to_do_task(
         &self,
         project_path: &str,
-        to_do_ids: &[String],
+        lanes: &[Swimlane],
         task_id: &str,
         known_branches: &dyn BranchLook,
         ended_sessions: &mut Vec<String>,
         branches: &mut Vec<String>,
     ) -> Result<bool, Caught> {
+        let is_to_do = |id: &str| {
+            lanes
+                .iter()
+                .any(|lane| lane.id == id && has_role(lane, SwimlaneRole::Todo))
+        };
         // As it is now, because a move can have run while this waited for the lock.
         let Some(task) = self
             .tasks(|tasks| tasks.get_by_id(task_id))?
-            .filter(|task| to_do_ids.contains(&task.swimlane_id))
+            .filter(|task| is_to_do(&task.swimlane_id))
         else {
             return Ok(false);
         };
         let (title, short_id) = (&task.title, short(&task.id));
-        if self.read(|connection, stamps| was_restored_to_to_do(connection, stamps, &task))? {
+        if self.read(|connection, _| was_restored_to_to_do(connection, lanes, &task))? {
             // It was brought back from Done, with its work. Only its session goes.
             let Some(session_id) = task.session_id.as_ref().filter(|id| !id.is_empty()) else {
                 return Ok(false);

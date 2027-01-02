@@ -240,6 +240,9 @@ const lists: Step[][] = [
   // An agent that started meanwhile, on the task itself or on one further on.
   [...withTasks(), ['tasks', { during: { a: { agents: ['a'] } } }], deleteBugs],
   [...withTasks(), ['tasks', { during: { b: { agents: ['d'] } } }], deleteBugs],
+  // A failure, and an agent on the one beside it: the last one is told. An agent of a task that went to another board stops nothing.
+  [...withTasks(), ['tasks', { during: { a: { fails: 'The folder is in use.' }, b: { agents: ['b'] } } }], deleteBugs],
+  [...withTasks(), ['tasks', { during: { a: { sql: "UPDATE tasks SET swimlane_id = 'build' WHERE id = 'd'", agents: ['d'] } } }], deleteBugs],
   // A task that arrives, and a board that goes, while the tasks are deleted.
   [...withTasks(), ['tasks', { during: { b: { sql: "INSERT INTO tasks (id, display_id, title, swimlane_id, position, created_at, updated_at) VALUES ('new', 9, 'New', 'bugs-review', 0, 't', 't')" } } }], deleteBugs],
   [...withTasks(), ['tasks', { during: { b: { sql: "DELETE FROM tasks WHERE id = 'kept'; DELETE FROM swimlanes WHERE board_id = 'home'; DELETE FROM boards WHERE id = 'home'" } } }], deleteBugs],

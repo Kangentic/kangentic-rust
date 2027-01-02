@@ -17,7 +17,7 @@ fn a_planned_task_is_made_on_its_board_and_stays_there() {
     replay(
         "newer/plans-on-boards",
         |app, method, values| match method {
-            "save" => service::plans(app, method, values),
+            "save" | "models" => service::plans(app, method, values),
             "start" | "resets" => service::starts(app, method, values),
             _ => service::members(app, method, values),
         },

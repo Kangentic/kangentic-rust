@@ -10,7 +10,7 @@ import { TaskRepository } from '../../../../../src/main/db/repositories/task-rep
 import format from '../record/format';
 import { methods as lockMethods } from '../record/small';
 // Last, so that the others keep the numbers of their tasks.
-import agent, { told } from '../record/agent';
+import agent, { TEMPLATE, told } from '../record/agent';
 import { DONE_ANSWER, asks, methods as stepMethods, world as stepWorld } from '../record/step';
 import service, { AB, PROFILES, card, draftTask, inB, inWorkflow, methods as serviceMethods, ready, running, taking, waits } from '../record/service';
 import screens, { methods as screenMethods } from '../record/screens';
@@ -61,6 +61,13 @@ const PLANS: Array<[World, Call[]]> = [
   ]]),
   // The board of a plan is gone.
   [drafting(), [plan([entry('x', { boardId: 'bugs' })]), sql(...WITHOUT_BOARD), START]],
+  // An empty name is none, so its columns are the home board's.
+  [drafting(CARDS), [plan([entry('x', { boardId: '', routeStart: 'Executing', wait: ['Merge'] })])]],
+  [running([...BOARD, ...CARDS]), [['add', 'w', { title: 'Home', boardId: '', wait: ['Merge'] }]]],
+  // A model is checked against the agent of the named board's To Do.
+  [drafting([`UPDATE swimlanes SET agent_override = 'writer' WHERE id = '${BUGS_TO_DO}'`], { config: { cliPaths: { writer: '/bin/writer' } } }), [
+    ['models', [entry('x', { boardId: 'bugs', modelOverride: 'big' }), entry('y', { modelOverride: 'big' }), entry('z', { boardId: '', modelOverride: 'big' })]],
+  ]],
   // What a start moves stays on its own board.
   [ready([taking('first', 't2'), taking('second', 't3')], [waits('second', 'first')], [...BOARD, ...CARDS]), [['resets', 'w'], START, ['start', 'w', ['t3']]]],
   [ready([draftTask('x', { board_id: 'bugs' })], [], [...BOARD, ...CARDS], {}, { source_task_id: 't2' }), [START]],
@@ -97,6 +104,14 @@ const SCREENS: Array<[World, Call[]]> = [
   [planned(), [
     ['route', 'w', 'x', [BUGS_PLANNING, BUGS_TESTING]], ['route', 'w', 'x', [PLANNING]], ['wait', 'w', 'x', [BUGS_TESTING]], ['wait', 'w', 'x', [TESTING]], ['approval', 'w', 'x', 'manual'], ['approval', 'w', 'z', 'manual'], ['card', 'w', 'x', 'a', 't3'], ['card', 'w', 'x', 'a', 't1'], ['make', 't2'],
   ]],
+  // Another board takes back what names its columns, and keeps the profile. An empty name is no other board.
+  [ready([
+    draftTask('x', {
+      board_id: 'bugs', route_start_swimlane_id: BUGS_PLANNING, route_last_swimlane_id: BUGS_TESTING, skipped_swimlane_ids: [BUGS_EXECUTING], wait_swimlane_ids: [BUGS_CODE_REVIEW],
+      base_branch: 'develop', profile_id: 'fast', plan_approval: 'manual',
+    }),
+    draftTask('y', { board_id: 'home-board', wait_swimlane_ids: [TESTING] }),
+  ], [], BOARD, { profiles: PROFILES }), [['update', 'w', 'x', { boardId: 'home-board' }], ['update', 'w', 'y', { boardId: '' }], DETAIL]],
   // A card that moved to the other board since the plan took it in.
   [ready([taking('x', 't2', { route_start_swimlane_id: BUGS_EXECUTING, wait_swimlane_ids: [BUGS_CODE_REVIEW] })], [], [...BOARD, ...CARDS, `UPDATE tasks SET swimlane_id = '${TO_DO}' WHERE id = 't2'`]), [DETAIL, ['route', 'w', 'x', [EXECUTING]]]],
   [ready([taking('x', 't2', { route_start_swimlane_id: BUGS_EXECUTING, wait_swimlane_ids: [BUGS_CODE_REVIEW] })], [], [...BOARD, ...CARDS, `UPDATE tasks SET swimlane_id = '${TO_DO}' WHERE id = 't2'`]), [['wait', 'w', 'x', [BUGS_TESTING]], ['wait', 'w', 'x', [TESTING]]]],
@@ -115,6 +130,8 @@ const TOLD: Array<[World, Call[]]> = [
   [planned(), [['columns', 'a'], ['columns', 'b'], ['view', 'a', 'w'], ['words', 'w']]],
   [running([...BOARD, ...CARDS, ...members]), [['view', 'a', 'w'], ['words', 'w']]],
   [running([...BOARD, `UPDATE boards SET name = 'Features' WHERE is_home = 1`, ...members]), [['columns', 'a'], ['words', 'w']]],
+  // Too long for a command line, so the boards beside the home board are only pointed at.
+  [drafting([`UPDATE boards SET name = 'Bug <fix>' WHERE id = 'bugs'`]), [['first', 'a', 'w', TEMPLATE], ['first', 'a', 'w', TEMPLATE, 30_000]]],
 ];
 
 const lanesOf = (app: App) => new SwimlaneRepository(app.db('a')).listAll();
@@ -145,6 +162,13 @@ const LOCK: Array<[World, Call[]]> = [
   ...[[], [WITHOUT_REVIEW]].map((more): [World, Call[]] => [{ rows: { a: [...BOARD, ...ROUTES, ...more, `UPDATE workflows SET state = 'paused'`] } }, ['t1', 'tested'].map((taskId): Call => ['checkMove', 'a', taskId, BUGS_TO_DO, 'renderer', false])]),
   // The second run of a remap changes nothing, and a column with a role goes to the one with that role, whatever its name.
   [{ rows: { a: [...BOARD, ...ROUTES, inWorkflow('t5', 5, { ...ROUTED, route_last_swimlane_id: DONE }), `UPDATE swimlanes SET name = 'Shipped' WHERE id = '${BUGS_DONE}'`] } }, [['remap', 't1', BUGS_PLANNING], ['remap', 't1', BUGS_PLANNING], ['remap', 't5', BUGS_PLANNING]]],
+  // The other board has the two ends of the route the other way round, so its end stays open.
+  [{ rows: { a: [...BOARD, ...ROUTES, `UPDATE swimlanes SET position = 5 - position WHERE id IN ('${BUGS_PLANNING}', '${BUGS_TESTING}')`] } }, [['remap', 't1', BUGS_EXECUTING]]],
+  // A name counts whatever its case, and a deleted column with that name does not.
+  [{ rows: { a: [...BOARD, ...ROUTES, `UPDATE swimlanes SET name = ' code REVIEW' WHERE id = '${BUGS_CODE_REVIEW}'`] } }, [['checkMove', 'a', 't1', BUGS_PLANNING, 'renderer', false], ['remap', 't1', BUGS_PLANNING]]],
+  [{ rows: { a: [...BOARD, ...ROUTES, `UPDATE swimlanes SET is_ghost = 1 WHERE id = '${BUGS_CODE_REVIEW}'`] } }, [['checkMove', 'a', 't1', BUGS_PLANNING, 'renderer', false], ['remap', 't1', BUGS_PLANNING]]],
+  // Into a column that only the other board has, a task keeps its place: a wait behind it is done, and one ahead holds it.
+  [{ rows: { a: [...BOARD, ...ROUTES, WITHOUT_REVIEW, column('Triage', 1)] } }, ['tested', 't1'].map((taskId): Call => ['checkMove', 'a', taskId, bugs('Triage'), 'renderer', false])],
   // A finished workflow holds nobody.
   [{ rows: { a: [...BOARD, ...ROUTES, WITHOUT_REVIEW, `UPDATE workflows SET state = 'done'`] } }, [['checkMove', 'a', 't1', BUGS_PLANNING, 'renderer', false], ['checkMoveForAgent', 'a', 't1', BUGS_PLANNING, true]]],
   // What the agent on that board hears, and where its plan is approved.

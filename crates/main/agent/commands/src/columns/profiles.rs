@@ -5,10 +5,10 @@
 
 use indexmap::IndexMap;
 use kangentic_shared_domain::js::{in_property_order, trim};
-use kangentic_shared_types::BoardProfile;
+use kangentic_shared_types::{BoardProfile, Swimlane};
 use serde_json::{Map, Value, json};
 
-use crate::board_resolver::boards_to_read;
+use crate::board_resolver::{boards_to_read, every_board};
 use crate::columns::column_enums::{enum_words, parse_enum_param};
 use crate::columns::column_resolver::{list_active_swimlanes, resolvable};
 use crate::context::CommandContext;
@@ -114,13 +114,19 @@ struct ColumnMaps {
 }
 
 fn column_maps(context: &CommandContext) -> Result<ColumnMaps> {
+    let read = every_board(context)?;
     let columns = context.swimlanes(&*context.database()?).list_home()?;
     let columns = resolvable(columns, false);
-    let normalized = |name: &str| trim(name).to_lowercase();
+    let named = |column: &Swimlane, name: &str| (trim(name).to_lowercase(), column.id.clone());
+    // Also by the name that a list of several boards gives it, so that what was read can be written back.
+    let labeled = columns
+        .iter()
+        .map(|column| named(column, &read.column_label(&column.id, &column.name)));
     Ok(ColumnMaps {
         id_by_name: columns
             .iter()
-            .map(|column| (normalized(&column.name), column.id.clone()))
+            .map(|column| named(column, &column.name))
+            .chain(labeled)
             .collect(),
         names: columns.into_iter().map(|column| column.name).collect(),
     })

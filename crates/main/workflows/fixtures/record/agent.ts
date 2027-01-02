@@ -31,7 +31,7 @@ export const told: Methods = {
   view: (app, projectId: string, workflowId: string) => readWorkflow(app.context, projectId, workflowId),
 };
 
-const TEMPLATE = 'Plan {{projectName}} in {{projectPath}} from {{baseBranch}}.\n{{columns}}\n{{brief_xml}}';
+export const TEMPLATE = 'Plan {{projectName}} in {{projectPath}} from {{baseBranch}}.\n{{columns}}\n{{brief_xml}}';
 const planned = (key: string, values: Record<string, unknown> = {}) => ({
   key, title: `Planned ${key}`, description: '', project_id: null, existing_task_id: null, route_start_swimlane_id: null, route_last_swimlane_id: null,
   skipped_swimlane_ids: [], wait_swimlane_ids: [], labels: [], priority: 0, base_branch: null, use_worktree: null, run_mode: null, profile_id: null,

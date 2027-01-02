@@ -4,11 +4,15 @@
 use serde_json::Value;
 
 use crate::app::{fill, open_app};
+use crate::board::open_context_menu_on;
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role};
+use crate::monitor_writes::open_monitor;
 use crate::page::{Open, Page};
 use crate::runner::File;
 use crate::steps::set_timeout;
+use crate::workflow_seed::canvas_card;
+use crate::workflows_page::{close_workflows_page, open_workflow_on_page};
 
 pub const FILE: File = File::free(&[
     (
@@ -32,6 +36,10 @@ pub const FILE: File = File::free(&[
         finished_stays_with_its_board,
     ),
     (
+        "a finished task that went to another board is not brought back with the chosen ones",
+        restores_its_own_board_alone,
+    ),
+    (
         "a card moves to another board from its menu and from its window",
         card_moves_to_another_board,
     ),
@@ -42,6 +50,14 @@ pub const FILE: File = File::free(&[
     (
         "a backlog item is promoted to a column of any board",
         backlog_goes_to_any_board,
+    ),
+    (
+        "a card on the Workflows page moves to another board, and the toast names it",
+        canvas_card_moves_to_another_board,
+    ),
+    (
+        "the Agent Monitor archives a task in the Done of its own board",
+        monitor_archives_on_its_board,
     ),
     (
         "in the smallest window a long board name and the list of another board stay on the screen",
@@ -63,6 +79,12 @@ impl App {
     /// `open_board` is what the settings know of each project, as JavaScript writes it.
     #[track_caller]
     pub(super) fn open(open_board: &str) -> Self {
+        Self::open_with(open_board, "")
+    }
+
+    /// `more` runs after the seed, for what a test adds to it.
+    #[track_caller]
+    pub(super) fn open_with(open_board: &str, more: &str) -> Self {
         set_timeout(60_000);
         let how = Open {
             size: Some((1600, 900)),
@@ -72,7 +94,7 @@ impl App {
             include_str!("seeds/project_boards.js"),
             &[("OPEN_BOARD", open_board)],
         );
-        let page = open_app(&how, &[&seed]);
+        let page = open_app(&how, &[&seed, more]);
         page.locator(r#"[data-swimlane-name="To Do"]"#)
             .wait_visible(15_000);
         Self(page)
@@ -142,6 +164,18 @@ impl App {
             )
         };
         poll(of).to_be(Value::from(column));
+    }
+
+    /// Waits until the page has drawn what it heard so far.
+    #[track_caller]
+    fn let_it_draw(&self) {
+        self.0.evaluate(
+            "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null))))",
+        );
+    }
+
+    fn toast(&self, words: &str) -> Locator {
+        self.0.get_by_test_id("toast").having_text(words)
     }
 
     /// As an agent does, so that the list hears of it. Gives its row.
@@ -315,6 +349,37 @@ fn finished_stays_with_its_board() {
     expect(&row("Planning")).to_have_count(0);
 }
 
+fn restores_its_own_board_alone() {
+    let app = App::open("{ 'project-storefront': 'board-bugfix' }");
+    let page = &app.0;
+    for task in ["task-totals", "task-login"] {
+        app.card(task).right_click();
+        page.get_by_test_id("context-archive-task").click();
+        app.expect_finished_in(task, "board-bugfix-2");
+    }
+    page.get_by_test_id("expand-completed-btn").click();
+    let rows = page.get_by_test_id("completed-task-checkbox");
+    expect(&rows).to_have_count(2);
+    page.get_by_test_id("select-all-checkbox").click();
+
+    // As an agent does, while the list is open.
+    page.evaluate(
+        "async () => {
+          const { tasks } = window.electronAPI;
+          await tasks.unarchive({ id: 'task-totals', targetSwimlaneId: 'board-features-0' });
+          await tasks.move({ taskId: 'task-totals', targetSwimlaneId: 'board-features-2', targetPosition: 0 });
+          await window.__zustandStores.board.getState().loadBoard();
+        }",
+    );
+    expect(&rows).to_have_count(1);
+    page.get_by_test_id("bulk-restore-btn").click();
+    page.get_by_test_id("restore-popover")
+        .get_by_role(&Role::named("button", "Reproduce"))
+        .click();
+    app.expect_column("task-login", "board-bugfix-1");
+    app.expect_finished_in("task-totals", "board-features-2");
+}
+
 fn card_moves_to_another_board() {
     let app = App::open("{}");
     let page = &app.0;
@@ -352,9 +417,11 @@ fn card_moves_to_another_board() {
     // it fades out.
     rows.having_text("Reproduce").hover();
     page.mouse_down();
+    app.let_it_draw();
     expect(&actions).to_have_attribute("aria-expanded", "true");
     page.mouse_up();
     app.expect_column("task-search", "board-bugfix-1");
+    expect(&app.toast("\"Add search\" is now in Reproduce on Bugfix.")).to_be_visible();
 }
 
 fn keyboard_opens_the_columns() {
@@ -370,6 +437,22 @@ fn keyboard_opens_the_columns() {
     page.press("ArrowLeft");
     expect(&app.flyout()).to_have_count(0);
     expect(&app.other_boards()).to_be_focused();
+    page.press("Enter");
+    expect(&columns.having_text("To Do")).to_be_focused();
+
+    // The pointer opens the list, goes into it, and closes it as it leaves. A key goes into one that is open.
+    page.press("ArrowLeft");
+    expect(&app.flyout()).to_have_count(0);
+    app.other_boards().hover();
+    expect(&app.flyout()).to_be_visible();
+    page.press("ArrowRight");
+    expect(&columns.having_text("To Do")).to_be_focused();
+    columns.having_text("Reproduce").hover();
+    app.let_it_draw();
+    expect(&app.flyout()).to_be_visible();
+    page.mouse_move(5.0, 890.0);
+    expect(&app.flyout()).to_have_count(0);
+    expect(&page.get_by_test_id("task-context-menu")).to_be_visible();
     page.press("Escape");
 
     app.open_project("blog");
@@ -386,6 +469,16 @@ fn backlog_goes_to_any_board() {
     let page = &app.0;
     page.get_by_test_id("view-toggle-backlog").click();
     let row = app.add_to_backlog("project-storefront", "Refund twice");
+    // Tab leaves the menu, also from the list beside it.
+    row.right_click();
+    app.other_boards().focus();
+    page.press("ArrowRight");
+    let columns = app.flyout().get_by_test_id("context-move-to-board");
+    expect(&columns.having_text("To Do")).to_be_focused();
+    page.press("Tab");
+    expect(&page.get_by_test_id("backlog-row-menu")).to_have_count(0);
+    expect(&app.flyout()).to_have_count(0);
+
     row.right_click();
     // The columns of the board that is open, without Done.
     expect(&page.get_by_test_id("context-move-to-board")).to_have_texts(&["To Do", "Planning"]);
@@ -395,26 +488,106 @@ fn backlog_goes_to_any_board() {
     columns.having_text("Reproduce").click();
     expect(&row).to_have_count(0);
     // It went to a board that nobody sees now, so the toast says which.
-    let told = page
-        .get_by_test_id("toast")
-        .having_text("\"Refund twice\" is now in Reproduce on Bugfix.");
-    expect(&told).to_be_visible();
+    let told = app.toast("\"Refund twice\" is now in Reproduce on Bugfix.");
+    expect(&told.get_by_test_id("toast-title")).to_have_text("Task moved");
+    expect(&told.get_by_test_id("toast-body")).to_have_css("pointer-events", "auto");
+    told.get_by_test_id("toast-body").click();
+    let title = page.get_by_test_id("task-title-text");
+    expect(&title).to_have_text("Refund twice");
+    page.press("Escape");
+    expect(&title).to_have_count(0);
+    // Its board came up behind the backlog.
+    let bugfix = page.get_by_test_id(&format!("board-row-{BUGFIX}"));
+    expect(&bugfix).to_have_attribute("data-active", "true");
+    app.show(FEATURES);
+    page.get_by_test_id("view-toggle-backlog").click();
 
-    // And from the bar over the chosen ones.
-    let row = app.add_to_backlog("project-storefront", "Refund thrice");
-    row.get_by_test_id("backlog-task-checkbox").check();
+    // And from the bar over the chosen ones. Two of them have no window to open, so the toast takes no click.
+    let rows = ["Refund thrice", "Refund late"]
+        .map(|title| app.add_to_backlog("project-storefront", title));
+    for row in &rows {
+        row.get_by_test_id("backlog-task-checkbox").check();
+    }
     page.get_by_test_id("bulk-move-to-board-btn").click();
     let popover = page.get_by_test_id("promote-popover");
     popover.get_by_test_id("move-to-board").hover();
     let columns = app.flyout().get_by_test_id("promote-move-to");
     columns.having_text("Reproduce").click();
-    expect(&row).to_have_count(0);
+    for row in &rows {
+        expect(row).to_have_count(0);
+    }
+    let both = app.toast("2 tasks are now in Reproduce on Bugfix.");
+    expect(&both.get_by_test_id("toast-title")).to_have_text("Tasks moved");
+    expect(&both.get_by_test_id("toast-body")).to_have_css("pointer-events", "none");
 
     page.get_by_test_id("view-toggle-board").click();
     app.show(BUGFIX);
-    for title in ["Refund twice", "Refund thrice"] {
+    for title in ["Refund twice", "Refund thrice", "Refund late"] {
         expect(&app.column("Reproduce").get_by_text(title)).to_be_visible();
     }
+}
+
+/// Puts the paused task of Bugfix into a workflow. One that runs locks most moves by hand.
+const IN_WORKFLOW: &str = "
+window.__mockWorkflows = [{
+  projectId: 'project-storefront', workflow: { id: 'wf-boards', title: 'Over two boards', state: 'paused', draft: null, color_slot: 5 },
+}];
+window.__mockPreConfigure((state) => {
+  const task = state.tasks.find(({ id }) => id === 'task-login');
+  Object.assign(task, { workflow_id: 'wf-boards', workflow_project_id: 'project-storefront' });
+});
+";
+
+fn canvas_card_moves_to_another_board() {
+    for other_project in [false, true] {
+        let app = App::open_with("{}", IN_WORKFLOW);
+        if other_project {
+            // The menu then asks the core for the task and its boards.
+            app.open_project("blog");
+            expect(&app.board_name()).to_have_count(0);
+        }
+        open_workflow_on_page(&app.0, Some("Over two boards"));
+        canvas_card(&app.0, "task-login").right_click();
+        expect(&app.other_boards()).to_have_texts(&["Features"]);
+        app.other_boards().hover();
+        let columns = app.flyout().get_by_test_id("context-move-to");
+        columns.having_text("Planning").click();
+        expect(&app.toast("\"Fix login\" is now in Planning on Features.")).to_be_visible();
+        if other_project {
+            close_workflows_page(&app.0);
+            app.0
+                .get_by_test_id(&format!("board-row-{FEATURES}"))
+                .click();
+            expect(&app.column("Planning").get_by_text("Fix login")).to_be_visible();
+        }
+        app.expect_column("task-login", "board-features-1");
+    }
+}
+
+/// The stand-in core lists only the rows it is given.
+const MONITORED: &str = "
+window.__mockMonitorRows = [{
+  sessionId: 'task-totals-session', projectId: 'project-storefront', projectName: 'storefront', taskId: 'task-totals', taskTitle: 'Fix totals',
+  outputPeek: [], displayId: 3, columnName: 'Reproduce', commandTerminalBranch: null, labels: [], prUrl: null, prNumber: null, prState: null,
+  agentName: 'claude', modelDisplayName: 'Opus 5', effort: 'medium', permissionMode: 'auto', startedAt: '2026-01-01T00:00:00.000Z',
+  exitedAt: null, status: 'running', activity: 'thinking', activityReason: null, lastEvent: null, contextPercent: null, isolated: false,
+  isCommandTerminal: false,
+}];
+";
+
+fn monitor_archives_on_its_board() {
+    let app = App::open_with("{}", MONITORED);
+    open_monitor(&app.0);
+    let row = app
+        .0
+        .get_by_test_id("monitor-page")
+        .locator(r#"[data-session-id="task-totals-session"]"#)
+        .get_by_test_id("monitor-card-title");
+    expect(&row).to_be_visible();
+    open_context_menu_on(&row);
+    let menu = app.0.get_by_test_id("monitor-row-menu");
+    menu.get_by_test_id("context-archive-task").click();
+    app.expect_finished_in("task-totals", "board-bugfix-2");
 }
 
 fn smallest_window() {

@@ -139,6 +139,8 @@ export default {
     [TWO_BOARDS, [...reads(undefined, 'Bugfix', 'default'), ...naming, ['find_task', { title: 'login' }], ['find_task', { displayId: 5 }], ['get_current_task', { taskId: 'b1' }]]],
     // The boards are in the order the user gave them.
     [{ rows: { a: [...BUGFIX, "UPDATE boards SET position = 5 WHERE is_home = 1", "UPDATE boards SET name = 'Main' WHERE is_home = 1", task('h1', 1), task('b1', 2, { swimlane_id: 'bug-p' })] } }, [['list_columns'], ['list_tasks', {}], ['board_summary'], ['list_tasks', { board: 'Default' }]]],
+    // A profile is written back with the names it was listed with.
+    [TWO_BOARDS, [['update_board_profile', { profile: 'Heavy', columns: { 'Default > Planning': { modelOverride: 'large' } } }], ['update_board_profile', { profile: 'Heavy', columns: { ' default > executing ': { effortOverride: 'high' } } }], ['list_board_profiles']]],
     [ONE_BOARD, [...reads(undefined), ...naming, ['list_tasks', { board: 'default' }], ['find_task', { title: 'login' }], ['get_current_task', { taskId: 'h2' }]]],
   ], otherProjects),
 };

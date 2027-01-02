@@ -27,6 +27,10 @@ pub const FILE: File = File::free(&[
         first_extra_board,
     ),
     (
+        "the menu of a project with one board copies that board",
+        project_menu_copies,
+    ),
+    (
         "the board menu renames, duplicates and deletes",
         board_menu_changes_boards,
     ),
@@ -256,9 +260,24 @@ fn new_board() {
 
     input.fill("Spikes");
     expect(&panel.id("sidebar-name-error")).to_have_count(0);
+    // The list has the new board before the core has answered. Its own name is not taken then.
+    panel.0.0.evaluate(
+        "() => {
+          const boards = window.electronAPI.projectBoards;
+          const create = boards.create;
+          boards.create = async (...given) => {
+            const made = await create(...given);
+            await new Promise((release) => { window.__answerCreate = release; });
+            return made;
+          };
+        }",
+    );
     input.press("Enter");
-    expect(&panel.id("sidebar-name-dialog")).to_have_count(0);
     expect(&panel.names(STOREFRONT)).to_have_texts(&["Features", "Bugfix", "Spikes"]);
+    expect(&panel.id("sidebar-name-dialog")).to_be_visible();
+    expect(&panel.id("sidebar-name-error")).to_have_count(0);
+    panel.0.0.evaluate("() => { window.__answerCreate(); }");
+    expect(&panel.id("sidebar-name-dialog")).to_have_count(0);
     expect(&panel.0.board_name()).to_have_text("Spikes");
     expect(&panel.0.column("To Do")).to_be_visible();
     expect(&panel.0.column("Planning")).to_have_count(0);
@@ -272,12 +291,43 @@ fn first_extra_board() {
         .get_by_text("Add board")
         .click();
     expect(&panel.id("sidebar-name-note")).to_contain_text("Default");
+    // Named as the board it clashes with is, and in place of the note.
+    panel.id("sidebar-name-input").fill("default");
+    expect(&panel.id("sidebar-name-error"))
+        .to_have_text("A board named \"Default\" already exists.");
+    expect(&panel.id("sidebar-name-note")).to_have_count(0);
     panel.id("sidebar-name-input").fill("Posts");
     panel.id("sidebar-name-confirm").click();
     expect(&panel.names(BLOG)).to_have_texts(&["Default", "Posts"]);
     // It was another project's, which opens with it.
     expect(&panel.project(BLOG)).to_have_attribute("data-active", "true");
     expect(&panel.0.board_name()).to_have_text("Posts");
+}
+
+/// The one board of the project has a column that a new board has not.
+const COLUMNS_OF_BLOG: &str = "
+window.__mockPreConfigure((state) => {
+  ['To Do', 'Planning', 'Done'].forEach((name, position) => {
+    const stock = state.DEFAULT_SWIMLANES.find((lane) => lane.name === name);
+    state.swimlanes.push({
+      ...stock, id: `blog-${position}`, projectId: 'project-blog', position, created_at: new Date().toISOString(),
+    });
+  });
+});
+";
+
+fn project_menu_copies() {
+    let panel = Panel(App::open_with("{}", COLUMNS_OF_BLOG));
+    panel.project(BLOG).right_click();
+    panel
+        .id("project-context-menu")
+        .get_by_text("Duplicate board")
+        .click();
+    panel.id("sidebar-name-input").fill("Drafts");
+    panel.id("sidebar-name-confirm").click();
+    expect(&panel.names(BLOG)).to_have_texts(&["Default", "Drafts"]);
+    expect(&panel.0.board_name()).to_have_text("Drafts");
+    expect(&panel.0.column("Planning")).to_be_visible();
 }
 
 fn board_menu_changes_boards() {

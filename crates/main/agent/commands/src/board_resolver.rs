@@ -158,7 +158,11 @@ pub(crate) fn require_board(
                 let columns = context.swimlanes(&database).list_all()?;
                 let mut columns = columns.into_iter();
                 let column = columns.find(|column| column.id == task.swimlane_id);
-                column.map(|column| column.board_id)
+                // One whose column is gone counts for the home board.
+                let home = || boards.iter().find(|board| board.is_home);
+                column
+                    .map(|column| column.board_id)
+                    .or_else(|| home().map(|board| board.id.clone()))
             }
             None => None,
         };

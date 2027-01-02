@@ -65,7 +65,7 @@ A project can have several boards, and a workflow's tasks can be on any of them.
 last column of a task is one of its own board, and so are the columns a route may name (`lanes.rs`). A planned task
 without a board goes to the project's home board, as every plan saved by 0.76.0 or earlier does. Start refuses a plan
 with a task on a board that is gone, and creates nothing. When a task moves to another board, its route and its Asked
-Waits go to the columns of the same names there (`board_remap.rs`). A Wait that is still ahead of the task and has no
+Waits go to the columns with the same role there, or else the same name (`board_remap.rs`). A Wait that is still ahead of the task and has no
 such column refuses the move. When the move fails later, the task gets its old route back.
 
 What the crate asks of the rest of the app is a trait for each part (`app.rs` and the `*_app.rs`

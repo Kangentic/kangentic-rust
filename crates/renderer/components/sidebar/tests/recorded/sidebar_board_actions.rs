@@ -1,9 +1,12 @@
 //! What the left panel says and does after it changed a board: the cases of the original's
 //! `tests/unit/sidebar-board-actions.test.ts`, and the ways from one board to another.
 
-use std::future::Future;
+use std::future::{Future, ready};
+use std::rc::Rc;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::ProjectBoardCreateInput;
+use kangentic_ui_hooks::projects::sidebar_app::SidebarApp;
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_board_actions::{
     create_board, delete_board, edit_board_columns, open_board, rename_board, reorder_boards,
     show_new_board,
@@ -11,7 +14,7 @@ use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_board_actions::{
 use serde_json::{Value, json};
 
 use crate::shared::FakeApp;
-use crate::shared::dialogs::{Queue, project};
+use crate::shared::dialogs::{Queue, Wait, project};
 
 const PROJECT: &str = "project-a";
 const NOT_SAVED: &str = "The file is read-only.";
@@ -127,6 +130,24 @@ fn a_change_the_team_does_not_get_is_told() {
     let actions = Actions::new();
     actions.answer("projectBoards.rename", renamed("Fixes", Some(NOT_SAVED)));
     actions.rename("Fixes");
+    assert_eq!(actions.toasts(), not_saved());
+
+    actions.answer(
+        "projectBoards.create",
+        json!({
+            "board": renamed("New", None)["board"], "namedFirstBoard": false, "notes": [],
+            "notSavedReason": NOT_SAVED,
+        }),
+    );
+    let app = actions.app.app.clone();
+    actions.run(async move {
+        let input = ProjectBoardCreateInput {
+            name: "New".to_owned(),
+            source_board_id: None,
+        };
+        let made = create_board(app, PROJECT.to_owned(), input).await;
+        assert_eq!(made.as_deref(), Some("bugs"));
+    });
     assert_eq!(actions.toasts(), not_saved());
 
     actions.answer(
@@ -260,6 +281,44 @@ fn a_board_of_the_open_project_opens_without_opening_the_project_again() {
     let board = actions.app.app.board.get();
     assert_eq!(board.open_board_id.as_deref(), Some("bugs"));
     assert!(!actions.asked().contains(&"projects.open".to_owned()));
+}
+
+/// The board would be saved as the other project's, and its columns shown for editing in that one.
+#[test]
+fn a_project_that_opens_while_the_board_is_read_keeps_what_it_shows() {
+    type Act = fn(SidebarApp) -> LocalBoxFuture<'static, ()>;
+    let edits: Act = |app| {
+        let board = Some("bugs".to_owned());
+        Box::pin(edit_board_columns(app, PROJECT.to_owned(), board))
+    };
+    let shows: Act = |app| Box::pin(show_new_board(app, PROJECT.to_owned(), "bugs".to_owned()));
+    for (act, opens_manager) in [(edits, true), (shows, false)] {
+        for is_left in [false, true] {
+            let actions = Actions::new();
+            actions.open_the_project();
+            actions.answer("tasks.list", json!([]));
+            actions.answer("swimlanes.list", json!([]));
+            let archive = json!({
+                "tasks": [], "totalCount": 0, "olderLabelCounts": [], "olderCountByBoard": {},
+            });
+            actions.answer("tasks.listArchivedPreview", archive);
+            if is_left {
+                let projects = actions.app.app.projects.clone();
+                let wait: Wait = Rc::new(move || {
+                    let other = project("project-b", "Blog", "/projects/blog");
+                    projects.set(|state| state.current_project = Some(other));
+                    Box::pin(ready(()))
+                });
+                let waits = &actions.app.dialogs.window.waits;
+                waits.borrow_mut().insert("tasks.list".to_owned(), wait);
+            }
+            actions.run(act(actions.app.app.clone()));
+            let board = actions.app.app.board.get();
+            let shown = board.open_board_id.as_deref();
+            assert_eq!(shown, (!is_left).then_some("bugs"));
+            assert_eq!(board.board_manager_open, opens_manager && !is_left);
+        }
+    }
 }
 
 /// The project that opens for a board reads which one to show from what was saved.

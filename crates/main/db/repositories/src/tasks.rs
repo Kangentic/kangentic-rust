@@ -29,7 +29,7 @@ use crate::issue_links::{
     ISSUE_LINKS_SELECT_COLUMN, IssueLinkOwner, IssueLinkRepository, parse_issue_links_column,
 };
 use crate::labels::{Labelled, delete_label, remap_priorities, rename_label};
-use crate::sql::{Row, all, at, column, column_of_all, first, from_row, run};
+use crate::sql::{Row, all, at, column, column_of_all, first, from_row, places, run};
 use crate::string_list::parse_string_list;
 use crate::task_moves::{CappedColumnTask, TaskMoveRepository};
 use crate::workflow_home_links::WorkflowHomeLinks;
@@ -172,11 +172,6 @@ macro_rules! clear_workflow_columns {
             $filter
         )
     };
-}
-
-/// As many `?` as there are values, for a list in a query.
-fn places(count: usize) -> String {
-    vec!["?"; count].join(", ")
 }
 
 /// From 1 to 100 rows, whatever was asked for.
