@@ -118,6 +118,7 @@ fn taken_back(number: u64, fakes: &FlowStory) -> RejoinSpawn {
     RejoinSpawn {
         pty: FakePty::logged(number, &fakes.log),
         opening_text: None,
+        carried: None,
     }
 }
 
@@ -564,6 +565,33 @@ fn a_terminal_that_is_taken_back_passes_no_gate() {
     let rejoin = Some(taken_back(7, &fakes));
     assert!(fakes.start(request(&json!({})), rejoin).is_ok());
     assert!(gate.0.take().is_empty());
+}
+
+/// An agent that worked on while another version took the app's place. It has the start it had, so the search for its id
+/// looks at the files from then, and its telemetry goes on. One on a host has nothing of this.
+#[test]
+fn a_terminal_of_an_earlier_version_keeps_the_start_of_its_session() {
+    const STARTED: &str = "2026-12-24T10:00:00.000Z";
+    for is_carried in [true, false] {
+        let fakes = fakes();
+        let rejoin = RejoinSpawn {
+            carried: is_carried.then(|| {
+                Box::new(CarriedSession {
+                    started_at: STARTED.to_owned(),
+                    ..CarriedSession::default()
+                })
+            }),
+            ..taken_back(7, &fakes)
+        };
+        let row = fakes.start(request(&json!({})), Some(rejoin)).unwrap();
+        let started_ms = is_carried.then_some(1_798_106_400_000.0);
+        assert_eq!(fakes.parts.id_start.get(), started_ms);
+        assert_eq!(row.started_at() == STARTED, is_carried);
+        let names = ["telemetry taken over", "telemetry.initSession"];
+        let begun = fakes.calls_of(&names);
+        assert_eq!(begun.len(), 1);
+        assert_eq!(begun[0][0], names[usize::from(!is_carried)]);
+    }
 }
 
 /// An agent on a host outlives the app, so a quit does not end the one that is being taken back.

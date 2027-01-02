@@ -87,6 +87,7 @@ pub fn start(sessions: &Rc<Sessions>, agent: &dyn AgentParser, cwd: &str) -> Rc<
         agent_name: "an-agent",
         has_known_agent_session_id: false,
         cli_target: None,
+        started_at_ms: None,
     });
     manager
 }

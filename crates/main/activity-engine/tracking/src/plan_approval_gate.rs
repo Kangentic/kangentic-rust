@@ -146,6 +146,18 @@ impl PlanApprovalGate {
         self.state.borrow_mut().ended.insert(session_id.to_owned());
     }
 
+    /// Passes on what is held of this session now, for an app that is about to hand it over. Nobody would time it after.
+    pub fn release_held(&self, session_id: &str) {
+        let held = self.state.borrow_mut().held.remove(session_id);
+        let held_tools = self.state.borrow_mut().held_tools.remove(session_id);
+        let held = held.map(|held| (held.timer, held.event)).into_iter();
+        let held_tools = held_tools.into_iter().flatten();
+        for (timer, event) in held.chain(held_tools.map(|held| (held.timer, held.event))) {
+            self.timers.clear(timer);
+            self.host.release(session_id, event);
+        }
+    }
+
     /// Forgets a session.
     pub fn clear(&self, session_id: &str) {
         {

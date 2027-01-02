@@ -18,11 +18,14 @@ use kangentic_shared_types::{Activity, SessionEvent, SessionUsagePatch, StoredCl
 use serde::Deserialize;
 
 use super::file_watcher::{FileWatcher, FileWatcherOptions};
-use super::{at_stage, logged, short};
+use super::{ReadFrom, at_stage, logged, short};
 use crate::main_thread::{MainThread, SessionFiles};
 
 /// Between two looks for a file that is not there yet.
 const WAIT_FOR_FILE_RETRY: Duration = Duration::from_millis(1_000);
+
+/// How much is read at once to find where the last whole line ended.
+const LINE_LOOK_BACK: u64 = 64 * 1024;
 
 /// How much of the file a text is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,8 +112,8 @@ pub struct SessionHistoryAttach {
     pub agent_name: Option<String>,
     pub cli_target: Option<StoredCliTarget>,
     pub reports_background_commands: bool,
-    /// Read only what is added from now on: a resumed conversation, whose earlier part is old news.
-    pub start_at_end: bool,
+    /// [`ReadFrom::End`] for a resumed conversation. A file that the agent writes whole each time is always read whole.
+    pub start: ReadFrom,
     /// While this answers yes, a file that is not found is looked for again.
     pub wait_for_file: Option<Box<dyn Fn() -> bool>>,
 }
@@ -125,7 +128,8 @@ struct Attached {
     handoff_done: Cell<bool>,
     parser: RefCell<HistoryParser>,
     is_full_rewrite: bool,
-    started_at_end: bool,
+    /// Something in it was old news at the start.
+    skips_old_part: bool,
     /// The file's end could not be told at the start, so the first read finds it and passes nothing on.
     defer_eof_init: Cell<bool>,
     /// Reads asked for. They run one after another.
@@ -253,10 +257,17 @@ impl SessionHistoryReader {
         };
 
         let is_full_rewrite = options.hook.is_full_rewrite();
-        let started_at_end = options.start_at_end && !is_full_rewrite;
-        let mut cursor = 0;
+        let start = if is_full_rewrite {
+            ReadFrom::Beginning
+        } else {
+            options.start
+        };
+        let mut cursor = match start {
+            ReadFrom::At(position) => position,
+            ReadFrom::Beginning | ReadFrom::End => 0,
+        };
         let mut defer_eof_init = false;
-        if started_at_end {
+        if start == ReadFrom::End {
             let path = file_path.clone();
             match self.main.with_files(move |files| files.stat(&path)).await {
                 Ok(stat) => cursor = stat.size,
@@ -281,7 +292,7 @@ impl SessionHistoryReader {
             handoff_done: Cell::new(false),
             parser: RefCell::new(parser),
             is_full_rewrite,
-            started_at_end,
+            skips_old_part: start != ReadFrom::Beginning,
             defer_eof_init: Cell::new(defer_eof_init),
             reads_waiting: Cell::new(0),
             was_read: Cell::default(),
@@ -302,6 +313,27 @@ impl SessionHistoryReader {
             .borrow_mut()
             .insert(attached.session_id.clone(), attached.clone());
         self.schedule_read(attached);
+    }
+
+    /// How far the session's file was read, for the app that goes on with it: the end of a whole line, because the
+    /// parser can have kept the start of one. `None` while there is no file, or when it cannot be read.
+    #[must_use]
+    pub fn hand_over(&self, session_id: &str) -> Option<u64> {
+        let attached = self.sessions.borrow().get(session_id).cloned()?;
+        let mut end = attached.cursor.get();
+        while end > 0 {
+            let start = end.saturating_sub(LINE_LOOK_BACK);
+            let contents = self
+                .main
+                .files
+                .read_at(&attached.file_path, start, end - start)
+                .ok()?;
+            if let Some(newline) = contents.iter().rposition(|byte| *byte == b'\n') {
+                return Some(start + newline as u64 + 1);
+            }
+            end = start;
+        }
+        Some(0)
     }
 
     /// Stops the reads, or the search for the file.
@@ -412,7 +444,7 @@ impl SessionHistoryReader {
         }
         let cursor = attached.cursor.get();
         if size < cursor {
-            let reset_to = if attached.started_at_end { size } else { 0 };
+            let reset_to = if attached.skips_old_part { size } else { 0 };
             tracing::warn!(
                 "[session-history] {path} shrank from {cursor} to {size} bytes for session={} - resetting cursor to {reset_to}",
                 short(&attached.session_id)

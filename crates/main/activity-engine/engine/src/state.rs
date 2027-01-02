@@ -13,6 +13,7 @@ use kangentic_shared_types::{
     ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, Number, OrUnknown,
     PermissionWaitKind,
 };
+use serde::{Deserialize, Serialize};
 
 /// How many transitions a session keeps.
 const RECENT_TRANSITIONS: usize = 50;
@@ -23,14 +24,14 @@ pub const PTY_CHUNK_BUCKET_MS: f64 = 100.0;
 /// How long the counts of terminal output are kept.
 pub const PTY_CHUNK_WINDOW_MS: f64 = 120_000.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum SubagentLifecycle {
     Live,
     Stopped,
 }
 
 /// A tool call that runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct PendingTool {
     pub(super) id: Option<String>,
     pub(super) name: String,
@@ -38,7 +39,7 @@ pub(super) struct PendingTool {
 }
 
 /// What said that the turn is over.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum TurnEndSource {
     Stop,
     IdleHint,
@@ -46,7 +47,9 @@ pub(super) enum TurnEndSource {
 
 /// `SessionEngineState`. The sets keep the order things came in, because the oldest goes first when one is
 /// full, and because the ids are shown.
-#[derive(Debug, Clone)]
+///
+/// All of it is written down when another app goes on with the session.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct SessionState {
     pub(super) activity: ActivityState,
     pub(super) turn_active: bool,

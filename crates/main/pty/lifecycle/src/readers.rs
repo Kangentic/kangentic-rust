@@ -15,6 +15,16 @@ use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_mobile_bridge_relay::report::system_code;
 use kangentic_shared_domain::js;
 
+/// Where to begin in a file that only grows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadFrom {
+    Beginning,
+    /// What the file holds by now is old news.
+    End,
+    /// Another app read up to this byte. What came since is read at once.
+    At(u64),
+}
+
 /// Where the last segment of a path starts, and the separator before it.
 fn last_separator(path: &str) -> Option<usize> {
     path.rfind(['/', '\\'])

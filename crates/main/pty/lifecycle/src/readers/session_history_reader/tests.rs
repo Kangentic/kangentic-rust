@@ -158,7 +158,7 @@ impl Story {
             agent_name: Some("agent".to_owned()),
             cli_target: None,
             reports_background_commands: false,
-            start_at_end: false,
+            start: ReadFrom::Beginning,
             wait_for_file: None,
         };
         change(&mut options);
@@ -242,7 +242,7 @@ fn the_first_read_and_the_later_ones_are_timed_by_name() {
 fn a_file_written_anew_is_read_whole_each_time() {
     let story = Story::new("all\n");
     story.attach_to(story.hook([found(FILE)], true), |options| {
-        options.start_at_end = true
+        options.start = ReadFrom::End
     });
     assert_eq!(story.settled()[2], json!(["parse", 1, "all\n", "Full"]));
     assert_eq!(story.after_change(), [json!(["parse", 2, "all\n", "Full"])]);
@@ -362,7 +362,7 @@ fn a_file_that_cannot_be_read_is_tried_again() {
 fn a_resume_reads_only_what_comes_after_it() {
     let story = Story::new("old old old old ");
     story.attach_to(story.hook([found(FILE)], false), |options| {
-        options.start_at_end = true
+        options.start = ReadFrom::End
     });
     assert_eq!(story.settled(), [located(), json!(["parser", false])]);
     assert!(story.is_attached());
@@ -411,7 +411,7 @@ fn a_resume_that_cannot_tell_the_end_finds_it_at_the_first_read() {
         .disk
         .set_broken(FILE, Some(ErrorKind::PermissionDenied));
     story.attach_to(story.hook([found(FILE)], false), |options| {
-        options.start_at_end = true
+        options.start = ReadFrom::End
     });
     let told = story.during(|| {
         // Only the look for the end fails.
@@ -470,7 +470,7 @@ fn a_detach_during_the_search_cancels_it() {
 fn a_detach_while_the_end_is_looked_up_cancels_the_attach() {
     let story = Story::new("a");
     story.attach_to(story.hook([found(FILE)], false), |options| {
-        options.start_at_end = true
+        options.start = ReadFrom::End
     });
     story.main.tasks.run_tasks();
     story.reader.detach(SESSION);
@@ -679,4 +679,33 @@ fn a_read_that_a_detach_overtakes_after_the_size_tells_nothing() {
     assert!(story.main.tasks.run_job_only());
     story.reader.detach(SESSION);
     assert!(story.during(|| story.main.settle()).is_empty());
+}
+
+/// The app is replaced while an agent works. The line that was half written goes to the next one as a whole.
+#[test]
+fn another_app_goes_on_after_the_last_whole_line() {
+    let story = Story::new("a\nhalf");
+    assert_eq!(story.reader.hand_over(SESSION), None, "it is not read");
+    story.attach([found(FILE)]);
+    story.settled();
+    assert_eq!(story.reader.hand_over(SESSION), Some(2));
+
+    let next = Story::new("a\nhalf a line\n");
+    next.attach_to(next.hook([found(FILE)], false), |options| {
+        options.start = ReadFrom::At(2);
+    });
+    let told = next.settled();
+    let parsed = json!(["parse", 1, "half a line\n", "Append"]);
+    assert!(told.contains(&parsed), "{told:?}");
+}
+
+#[test]
+fn a_long_line_is_looked_back_over_to_its_start() {
+    let long = "x".repeat(usize::try_from(LINE_LOOK_BACK).unwrap() + 10);
+    for (text, expected) in [(format!("a\n{long}"), 2), (long, 0)] {
+        let story = Story::new(&text);
+        story.attach([found(FILE)]);
+        story.settled();
+        assert_eq!(story.reader.hand_over(SESSION), Some(expected));
+    }
 }

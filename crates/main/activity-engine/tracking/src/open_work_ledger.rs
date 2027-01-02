@@ -48,8 +48,8 @@ pub struct OpenWork {
     pub background_subagents: Vec<OpenSubagent>,
 }
 
-#[derive(Debug, Default)]
-struct SessionLedger {
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct SessionLedger {
     tool_calls: Vec<OpenToolCall>,
     shells: IndexMap<String, OpenBackgroundShell>,
     subagents: IndexMap<String, OpenSubagent>,
@@ -275,6 +275,14 @@ impl OpenWorkLedger {
                 .cloned()
                 .collect(),
         }
+    }
+
+    pub(crate) fn carried(&self, session_id: &str) -> Option<SessionLedger> {
+        self.sessions.get(session_id).cloned()
+    }
+
+    pub(crate) fn take_over(&mut self, session_id: &str, carried: SessionLedger) {
+        self.sessions.insert(session_id.to_owned(), carried);
     }
 
     pub fn forget(&mut self, session_id: &str) {

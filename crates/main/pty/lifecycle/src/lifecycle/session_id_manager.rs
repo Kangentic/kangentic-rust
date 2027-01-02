@@ -354,6 +354,8 @@ pub struct SessionIdStart<'a> {
     /// The app chose the id itself, so a miss needs no warning.
     pub has_known_agent_session_id: bool,
     pub cli_target: Option<StoredCliTarget>,
+    /// When the agent started, for one that another app started. Otherwise it starts now.
+    pub started_at_ms: Option<f64>,
 }
 
 /// Collects the agent's session id of every session.
@@ -399,7 +401,7 @@ impl SessionIdManager {
         let Some(strategy) = start.agent_parser.and_then(AgentParser::session_id) else {
             return;
         };
-        let spawned_at_ms = self.timers.now_ms();
+        let spawned_at_ms = start.started_at_ms.unwrap_or_else(|| self.timers.now_ms());
         let spawn = Rc::new(Spawn {
             session_id: session_id.to_owned(),
             folder: self.folder_key(start.cwd),

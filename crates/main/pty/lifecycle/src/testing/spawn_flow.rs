@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
-use kangentic_activity_tracking::SessionParser;
+use kangentic_activity_tracking::{CarriedTelemetry, SessionParser};
 use kangentic_agent_common::agent::cli::cli_target::ReadEnvironment;
 use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
@@ -32,6 +32,7 @@ use crate::lifecycle::adapter_lifecycle::{CommandHolds, SessionContext};
 use crate::lifecycle::session_id_manager::SessionIdStart;
 use crate::lifecycle::session_parts::SessionParts;
 use crate::lifecycle::session_spawn_flow::{RejoinSpawn, SpawnError, SpawnFlow};
+use crate::readers::ReadFrom;
 use crate::readers::session_history_reader::{
     HistoryLookup, HistoryParser, SessionHistoryAttach, SessionHistoryHook,
 };
@@ -183,6 +184,8 @@ pub struct FakeParts {
     log: StoryLog,
     pub branch: RefCell<Option<String>>,
     pub has_pull_request: Cell<bool>,
+    /// What the search for the agent's id was told of an earlier start. The recordings do not have it.
+    pub id_start: Cell<Option<f64>>,
 }
 
 impl FakeParts {
@@ -204,6 +207,16 @@ impl SessionParts for FakeParts {
             agent.is_some(),
             is_turn_active
         ]));
+    }
+
+    fn take_over_telemetry(
+        &self,
+        session_id: &str,
+        agent: Option<&dyn AgentParser>,
+        carried: CarriedTelemetry,
+    ) {
+        let entry = json!(["telemetry taken over", session_id, agent.is_some(), carried]);
+        self.log.push(entry);
     }
 
     fn remove_telemetry(&self, session_id: &str) {
@@ -234,6 +247,7 @@ impl SessionParts for FakeParts {
     }
 
     fn init_ids(&self, start: SessionIdStart<'_>) {
+        self.id_start.set(start.started_at_ms);
         self.log.push(json!([
             "ids.init",
             start.session_id,
@@ -280,7 +294,7 @@ impl SessionParts for FakeParts {
             options.session_id,
             options.status_output_path,
             options.events_output_path,
-            options.events_from_end,
+            options.events_from == ReadFrom::End,
             options.hook.is_some(),
             options.wsl_hook_session_directory
         ]));
@@ -297,7 +311,7 @@ impl SessionParts for FakeParts {
             options.agent_session_id,
             options.cwd,
             options.agent_name,
-            options.start_at_end,
+            options.start == ReadFrom::End,
             options.cli_target,
             options.reports_background_commands
         ]));
@@ -490,6 +504,7 @@ impl FlowStory {
             log: log.clone(),
             branch: RefCell::default(),
             has_pull_request: Cell::default(),
+            id_start: Cell::default(),
         });
         let remote = Rc::new(FakeRemote {
             log: log.clone(),

@@ -12,6 +12,7 @@ use kangentic_shared_types::{
     EventType, Number, PerToolStat, RateLimitWindow, SessionEvent, SessionUsage,
     SessionUsageContextWindow, SessionUsageCost, SessionUsageModel, SessionUsagePatch,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::events::{is_permission_idle, named_tool};
 use crate::rate_limit_ledger::{RateLimitLedger, is_same_rate_limit_window, window_key};
@@ -21,7 +22,7 @@ const MAX_PENDING_BY_ID: usize = 512;
 
 const UNNAMED_TOOL: &str = "unknown";
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct PendingCall {
     started: Number,
     tool: String,
@@ -29,7 +30,7 @@ struct PendingCall {
     waited: bool,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct ToolTotals {
     call_count: Number,
     interrupted_count: Number,
@@ -49,13 +50,26 @@ fn add(sum: &mut Option<Number>, value: Option<Number>) {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct SessionTools {
     by_tool: IndexMap<String, ToolTotals>,
     /// Started calls by their id. One whose end never comes pairs with nothing.
     pending_by_id: IndexMap<String, PendingCall>,
     /// When the last turn ended. A question belongs to a call that started since.
+    #[serde(
+        default = "before_any_turn",
+        skip_serializing_if = "is_before_any_turn"
+    )]
     turn_start: Number,
+}
+
+const fn before_any_turn() -> Number {
+    Number::new(f64::NEG_INFINITY)
+}
+
+/// JSON has no infinity.
+fn is_before_any_turn(turn_start: &Number) -> bool {
+    *turn_start == before_any_turn()
 }
 
 impl Default for SessionTools {
@@ -63,7 +77,7 @@ impl Default for SessionTools {
         Self {
             by_tool: IndexMap::new(),
             pending_by_id: IndexMap::new(),
-            turn_start: Number::new(f64::NEG_INFINITY),
+            turn_start: before_any_turn(),
         }
     }
 }
@@ -288,6 +302,15 @@ fn keep_unreported_windows(
         .collect();
     windows.extend(by_id.into_values());
     Some(windows)
+}
+
+/// What one session has added up to, for the app that goes on with it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct CarriedUsage {
+    usage: Option<SessionUsage>,
+    tools: Option<SessionTools>,
+    compactions: Option<Number>,
+    first_effort: Option<String>,
 }
 
 /// One accumulator for all sessions.
@@ -555,6 +578,30 @@ impl UsageAccumulator {
 
     fn tools_of(&mut self, session_id: &str) -> &mut SessionTools {
         self.tools.entry(session_id.to_owned()).or_default()
+    }
+
+    pub(crate) fn carried(&self, session_id: &str) -> CarriedUsage {
+        CarriedUsage {
+            // Each app counts the resets of the windows for itself, so the old number would pass for a newer one. The
+            // agent's next report brings them.
+            usage: self.usage.get(session_id).map(|usage| SessionUsage {
+                rate_limits: None,
+                ..usage.clone()
+            }),
+            tools: self.tools.get(session_id).cloned(),
+            compactions: self.compactions.get(session_id).copied(),
+            first_effort: self.first_efforts.get(session_id).cloned(),
+        }
+    }
+
+    pub(crate) fn take_over(&mut self, session_id: &str, carried: CarriedUsage) {
+        let id = || session_id.to_owned();
+        self.usage.extend(carried.usage.map(|usage| (id(), usage)));
+        self.tools.extend(carried.tools.map(|tools| (id(), tools)));
+        self.compactions
+            .extend(carried.compactions.map(|count| (id(), count)));
+        self.first_efforts
+            .extend(carried.first_effort.map(|effort| (id(), effort)));
     }
 
     /// Adds what the run counted before this app took it over.

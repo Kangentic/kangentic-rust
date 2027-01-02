@@ -54,6 +54,12 @@ impl ActivityEngine for Nothing {
         working()
     }
     fn init_session(&self, _: &str, _: bool) {}
+    fn carried_state(&self, _: &str) -> Option<serde_json::Value> {
+        None
+    }
+    fn take_over_session(&self, _: &str, _: &serde_json::Value) -> bool {
+        false
+    }
     fn delete_session(&self, _: &str) {}
     fn dispose(&self) {}
     fn is_internal_agent_event(&self, _: &str, _: &SessionEvent) -> bool {

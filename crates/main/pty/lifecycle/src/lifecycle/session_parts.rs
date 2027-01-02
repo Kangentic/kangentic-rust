@@ -3,13 +3,14 @@
 use std::path::Path;
 use std::rc::Rc;
 
-use kangentic_activity_tracking::{SessionTelemetry, TraceRecorder};
+use kangentic_activity_tracking::{CarriedTelemetry, SessionTelemetry, TraceRecorder};
 use kangentic_shared_types::SessionUsagePatch;
 
 use super::session_file_manager::SessionFileManager;
 use super::session_id_manager::{SessionIdManager, SessionIdStart};
 use crate::agent_parser::AgentParser;
 use crate::readers::session_history_reader::{SessionHistoryAttach, SessionHistoryReader};
+use crate::readers::short;
 use crate::readers::status_file_reader::{StatusFileAttach, StatusFileReader};
 
 /// The telemetry, the readers and the trackers of the sessions. [`LiveParts`] is the app's.
@@ -20,6 +21,13 @@ pub trait SessionParts {
         session_id: &str,
         agent: Option<&dyn AgentParser>,
         is_turn_active: bool,
+    );
+    /// In place of [`Self::init_telemetry`], for a session that another app has followed until now.
+    fn take_over_telemetry(
+        &self,
+        session_id: &str,
+        agent: Option<&dyn AgentParser>,
+        carried: CarriedTelemetry,
     );
     fn remove_telemetry(&self, session_id: &str);
     fn set_usage(&self, session_id: &str, usage: SessionUsagePatch);
@@ -73,6 +81,25 @@ impl SessionParts for LiveParts {
         let parser = agent.and_then(AgentParser::session_parser);
         self.telemetry
             .init_session(session_id, parser, is_turn_active);
+    }
+
+    fn take_over_telemetry(
+        &self,
+        session_id: &str,
+        agent: Option<&dyn AgentParser>,
+        carried: CarriedTelemetry,
+    ) {
+        let parser = || agent.and_then(AgentParser::session_parser);
+        if !self
+            .telemetry
+            .take_over_session(session_id, parser(), carried)
+        {
+            tracing::warn!(
+                "[SESSION] what session {} did was not readable, so it counts as idle until its agent says more",
+                short(session_id)
+            );
+            self.telemetry.init_session(session_id, parser(), false);
+        }
     }
 
     fn remove_telemetry(&self, session_id: &str) {

@@ -6,6 +6,7 @@
 //! It calls the host in the middle of its work, and the host may call it again at once, as in the original.
 //! So nothing here holds a borrow of its own state while it calls the host, the engine or another part.
 
+mod carried;
 mod hook_line;
 mod host;
 mod links;
@@ -23,6 +24,7 @@ use kangentic_shared_types::{
     SessionUsagePatch, SessionUsagePatchContextWindow,
 };
 
+pub use carried::CarriedTelemetry;
 pub use host::{
     ActivitySource, AgentSessionIdReport, DebugSnapshots, SessionIdCaptureSource, SessionParser,
     TelemetryHost,

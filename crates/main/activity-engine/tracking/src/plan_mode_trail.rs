@@ -3,12 +3,13 @@
 use std::collections::{HashMap, VecDeque};
 
 use kangentic_shared_types::{AgentTool, EventType, SessionEvent};
+use serde::{Deserialize, Serialize};
 
 /// How many changes are kept for one session.
 const MAX_CHANGES_PER_SESSION: usize = 32;
 
-#[derive(Debug)]
-struct PlanModeChange {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct PlanModeChange {
     at_ms: f64,
     plan_mode: bool,
 }
@@ -50,6 +51,14 @@ impl PlanModeTrail {
         let mut reported_by = trail.iter().filter(|change| change.at_ms <= at_ms).rev();
         reported_by.next().is_some_and(|last| !last.plan_mode)
             && reported_by.any(|change| change.plan_mode)
+    }
+
+    pub(crate) fn carried(&self, session_id: &str) -> VecDeque<PlanModeChange> {
+        self.changes.get(session_id).cloned().unwrap_or_default()
+    }
+
+    pub(crate) fn take_over(&mut self, session_id: &str, carried: VecDeque<PlanModeChange>) {
+        self.changes.insert(session_id.to_owned(), carried);
     }
 
     pub fn remove_session(&mut self, session_id: &str) {

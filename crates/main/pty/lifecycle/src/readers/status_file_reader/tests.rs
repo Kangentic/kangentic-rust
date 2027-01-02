@@ -127,7 +127,8 @@ impl Story {
             session_id: SESSION,
             status_output_path: Some(STATUS),
             events_output_path: Some(EVENTS),
-            events_from_end: false,
+            events_from: ReadFrom::Beginning,
+            last_status: None,
             hook: Some(Rc::new(Hook(self.log.clone()))),
             wsl_hook_session_directory: None,
         };
@@ -460,7 +461,7 @@ fn an_agent_taken_back_is_read_from_the_end() {
     let story = Story::new(&[(EVENTS, "handled before\n")]);
     story.attach_with(|options| {
         options.status_output_path = None;
-        options.events_from_end = true;
+        options.events_from = ReadFrom::End;
     });
     assert!(story.after_flush().is_empty());
     assert_eq!(
@@ -753,4 +754,56 @@ fn a_read_that_was_asked_for_before_a_detach_tells_nothing() {
     story.reader.on_events_change(SESSION);
     story.reader.detach_without_cleanup(SESSION);
     assert!(story.during(|| story.main.settle()).is_empty());
+}
+
+/// The app is replaced while an agent works, and the next one goes on at this place.
+#[test]
+fn another_app_goes_on_after_the_last_whole_line() {
+    let story = Story::attached();
+    story.after_status("usage");
+    story.main.disk.append(EVENTS, "one\ntw");
+    let mut position = None;
+    let told = story.during(|| position = story.reader.hand_over(SESSION));
+    assert_eq!(told, [json!(["events", ["one"], ["one"]])]);
+    let position = position.unwrap();
+    let expected = StatusFilePosition {
+        events_read: 4,
+        last_status: Some("usage".to_owned()),
+        has_received_status: true,
+    };
+    assert_eq!(position, expected);
+    assert_eq!(
+        story.reader.status_output_path(SESSION).as_deref(),
+        Some(STATUS)
+    );
+
+    // No watch tells of what was written between the two apps.
+    let next = Story::new(&[(STATUS, "usage opens"), (EVENTS, "one\ntwo\nthree\n")]);
+    next.attach_with(|options| {
+        options.events_from = ReadFrom::At(position.events_read);
+        options.last_status = position.last_status;
+    });
+    let told = next.during(|| next.main.settle());
+    let asked = json!(["asked", "usage opens", "usage"]);
+    assert!(told.contains(&asked), "{told:?}");
+    let lines = json!(["events", ["two", "three"], ["two", "three"]]);
+    assert!(told.contains(&lines), "{told:?}");
+    assert!(next.after_flush().is_empty());
+}
+
+#[test]
+fn a_session_that_is_not_read_has_no_place_to_go_on_at() {
+    let story = Story::new(&[]);
+    assert_eq!(story.reader.hand_over(SESSION), None);
+    assert_eq!(story.reader.status_output_path(SESSION), None);
+}
+
+#[test]
+fn a_line_without_an_end_is_all_left_to_the_next_app() {
+    let story = Story::attached();
+    story.main.disk.append(EVENTS, "half a li");
+    let mut position = None;
+    let told = story.during(|| position = story.reader.hand_over(SESSION));
+    assert!(told.is_empty());
+    assert_eq!(position.unwrap().events_read, 0);
 }

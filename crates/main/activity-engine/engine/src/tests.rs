@@ -477,3 +477,108 @@ fn counts_terminal_output_only_in_a_development_build() {
     engine.mark_pty_chunk("one");
     assert_eq!(chunks(), [(100.0, 1.0), (120_000.0, 2.0)]);
 }
+
+fn event(engine: &Engine, event: Value) {
+    engine.process_event("one", &read(Some(&event)));
+}
+
+/// An agent with a command that runs and a shell in the background, in the middle of its second turn.
+fn at_work() -> (Rc<Teller>, Rc<Engine>) {
+    let (teller, engine) = Teller::with_engine(EngineOptions::default());
+    engine.init_session("one", false);
+    teller.advance(1_000);
+    event(&engine, json!({ "ts": 1, "type": "prompt" }));
+    event(
+        &engine,
+        json!({ "ts": 2, "type": "background_shell_start", "detail": "shell-1" }),
+    );
+    event(
+        &engine,
+        json!({ "ts": 3, "type": "tool_start", "tool": "Bash", "toolId": "t-1" }),
+    );
+    teller.advance(1_000);
+    (teller, engine)
+}
+
+/// The state goes to an engine in another program, whose timers begin anew.
+fn taken_over(engine: &Engine) -> (Rc<Teller>, Rc<Engine>) {
+    let text = engine.carried_state("one").unwrap().to_string();
+    let (teller, next) = Teller::with_engine(EngineOptions::default());
+    teller.clock.ahead_ms.set(60_000.0);
+    assert!(next.take_over_session("one", &serde_json::from_str(&text).unwrap()));
+    (teller, next)
+}
+
+#[test]
+fn a_session_goes_on_in_another_engine_as_it_was() {
+    let (_, engine) = at_work();
+    let before = fields_of(&engine.session("one").unwrap().borrow());
+    let (teller, next) = taken_over(&engine);
+    let mut after = fields_of(&next.session("one").unwrap().borrow());
+    for (name, value) in &before {
+        // These say when somebody last heard of the agent.
+        if !["lastSignalAt", "bgShellHoldSince", "lastPushedReason"].contains(&name.as_str()) {
+            assert_eq!(after.shift_remove(name).as_ref(), Some(value), "{name}");
+        }
+    }
+    let told = teller.calls.take();
+    assert_eq!(told.len(), 1, "no turn begins again: {told:?}");
+    assert_eq!(told[0][0], "activity");
+    assert_eq!(told[0][2], "thinking");
+}
+
+#[test]
+fn a_turn_that_was_taken_over_ends_once_and_knows_when_it_began() {
+    let (_, engine) = at_work();
+    let (teller, next) = taken_over(&engine);
+    teller.calls.take();
+    event(
+        &next,
+        json!({ "ts": 4, "type": "tool_end", "tool": "Bash", "toolId": "t-1" }),
+    );
+    event(
+        &next,
+        json!({ "ts": 5, "type": "background_shell_end", "detail": "shell-1" }),
+    );
+    event(&next, json!({ "ts": 6, "type": "idle" }));
+    teller.advance(5_000);
+    let told = teller.calls.take();
+    let ended: Vec<_> = told.iter().filter(|call| call[0] == "ended").collect();
+    assert_eq!(ended.len(), 1, "{told:?}");
+    assert_eq!(ended[0][2], json!(1_000));
+}
+
+#[test]
+fn a_stop_that_waited_to_be_told_is_told_by_the_next_engine() {
+    let (_, engine) = at_work();
+    event(
+        &engine,
+        json!({ "ts": 4, "type": "tool_end", "tool": "Bash", "toolId": "t-1" }),
+    );
+    event(
+        &engine,
+        json!({ "ts": 5, "type": "background_shell_end", "detail": "shell-1" }),
+    );
+    event(&engine, json!({ "ts": 6, "type": "idle" }));
+    let (teller, _next) = taken_over(&engine);
+    teller.advance(5_000);
+    let told = teller.calls.take();
+    assert_eq!(
+        told.iter().filter(|call| call[0] == "ended").count(),
+        1,
+        "{told:?}"
+    );
+}
+
+#[test]
+fn a_state_that_cannot_be_read_changes_nothing() {
+    let (teller, engine) = at_work();
+    let before = engine.carried_state("one");
+    teller.calls.take();
+    assert!(!engine.take_over_session("one", &json!({ "activity": "asleep" })));
+    assert_eq!(engine.carried_state("one"), before);
+    assert_eq!(engine.carried_state("two"), None);
+    assert!(teller.calls.take().is_empty());
+    engine.dispose();
+    assert!(!engine.take_over_session("one", &before.unwrap()));
+}

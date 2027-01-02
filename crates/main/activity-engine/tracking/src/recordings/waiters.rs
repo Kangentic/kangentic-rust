@@ -23,6 +23,16 @@ struct Owner {
 }
 
 impl Owner {
+    fn new() -> Rc<Self> {
+        let (clock, timers) = ManualClock::with_timers();
+        Rc::new(Self {
+            clock,
+            timers,
+            facts: RefCell::default(),
+            calls: RefCell::default(),
+        })
+    }
+
     fn fact(&self, name: &str) -> Value {
         self.facts.borrow().get(name).cloned().unwrap_or_default()
     }
@@ -103,13 +113,7 @@ fn assert_waiting_scripts<Target>(
     run: impl Fn(&Target, &Owner, &Step) -> Value,
 ) {
     for case in load(fixture) {
-        let (clock, timers) = ManualClock::with_timers();
-        let owner = Rc::new(Owner {
-            clock,
-            timers,
-            facts: RefCell::default(),
-            calls: RefCell::default(),
-        });
+        let owner = Owner::new();
         let target = build(&owner);
         let answers: Vec<Value> = steps(&case)
             .iter()
@@ -198,4 +202,37 @@ fn user_interrupt_coordinator() {
             Value::Null
         },
     );
+}
+
+/// The original has no such call. An app that goes away while an agent works passes on what it held back, or the next one
+/// would never hear that the agent waits for the user.
+#[test]
+fn what_is_held_back_is_passed_on_before_another_app_goes_on() {
+    let owner = Owner::new();
+    owner
+        .facts
+        .borrow_mut()
+        .insert("approves".to_owned(), json!(true));
+    let gate = PlanApprovalGate::new(owner.timers.clone(), owner.clone());
+    let asks = |tool: &str| {
+        let event = json!({ "ts": 1, "type": "idle", "detail": "permission", "tool": tool });
+        serde_json::from_value::<SessionEvent>(event).unwrap()
+    };
+    for (session, tool) in [
+        ("s-1", "ExitPlanMode"),
+        ("s-1", "mcp__a"),
+        ("s-2", "mcp__b"),
+    ] {
+        assert!(gate.admit(session, asks(tool)).is_empty(), "{tool}");
+    }
+    let released = || {
+        let calls = owner.calls.take();
+        let tools = calls.iter().map(|call| call[2]["tool"].clone());
+        tools.collect::<Vec<_>>()
+    };
+    gate.release_held("s-1");
+    assert_eq!(released(), ["ExitPlanMode", "mcp__a"]);
+    // Once is enough, and the other session still waits its time.
+    owner.clock.advance(&owner.timers, 60_000);
+    assert_eq!(released(), ["mcp__b"]);
 }

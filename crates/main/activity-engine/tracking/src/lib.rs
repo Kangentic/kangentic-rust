@@ -54,7 +54,7 @@ pub use rate_limit_ledger::{
     with_rate_limit_agent,
 };
 pub use session_telemetry::{
-    ActivitySource, AgentSessionIdReport, DebugSnapshots, SHELL_WATCHER_VARIABLE,
+    ActivitySource, AgentSessionIdReport, CarriedTelemetry, DebugSnapshots, SHELL_WATCHER_VARIABLE,
     SessionIdCaptureSource, SessionParser, SessionTelemetry, ShellWatch, TelemetryHost,
     TelemetryParts, watches_background_shells,
 };

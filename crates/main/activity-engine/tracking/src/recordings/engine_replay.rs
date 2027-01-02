@@ -220,6 +220,14 @@ impl ActivityEngine for ReplayedEngine {
         self.call("initSession", json!([session_id, initial_turn_active]));
     }
 
+    fn carried_state(&self, _: &str) -> Option<Value> {
+        panic!("the original hands no session over")
+    }
+
+    fn take_over_session(&self, _: &str, _: &Value) -> bool {
+        panic!("the original takes no session over")
+    }
+
     fn delete_session(&self, session_id: &str) {
         self.call("deleteSession", json!([session_id]));
     }

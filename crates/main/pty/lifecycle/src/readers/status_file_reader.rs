@@ -16,7 +16,7 @@ use kangentic_shared_types::{SessionEvent, SessionUsage};
 
 use super::file_watcher::{FileWatcher, FileWatcherOptions};
 use super::wsl_hook_inbox::{WslHookInbox, WslHookInboxOptions, WslHooks};
-use super::{at_stage, lines_of, logged, parent_folder, short};
+use super::{ReadFrom, at_stage, lines_of, logged, parent_folder, short};
 use crate::main_thread::{MainThread, SessionFiles};
 
 const STATUS_DEBOUNCE: Duration = Duration::from_millis(100);
@@ -70,14 +70,26 @@ pub struct StatusFileAttach<'a> {
     pub session_id: &'a str,
     pub status_output_path: Option<&'a str>,
     pub events_output_path: Option<&'a str>,
-    /// Start after what the events file holds: an agent taken back from a host, whose earlier events the app
-    /// handled before it was closed.
-    pub events_from_end: bool,
+    /// [`ReadFrom::End`] for an agent taken back from a host, whose earlier events the app handled before it was
+    /// closed.
+    pub events_from: ReadFrom,
+    /// The last status write that another app compared with the one before it.
+    pub last_status: Option<String>,
     /// Without one the lines are passed on, and no status is read.
     pub hook: Option<Rc<dyn StatusFileHook>>,
     /// The session's folder, for a CLI in a WSL distro: its hooks publish files there and do not write to the
     /// events file.
     pub wsl_hook_session_directory: Option<&'a str>,
+}
+
+/// How far the files of a session were read, for the app that goes on with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusFilePosition {
+    /// The end of a whole line.
+    pub events_read: u64,
+    pub last_status: Option<String>,
+    /// See [`StatusFileReader::has_received_status`].
+    pub has_received_status: bool,
 }
 
 /// Empties both files before the agent starts, and creates one that is not there. A failure is left alone.
@@ -194,12 +206,15 @@ impl StatusFileReader {
         {
             return;
         }
-        let end_of_events = events_output_path
-            .as_deref()
-            .filter(|_| options.events_from_end)
-            // No file yet, so its start is its end.
-            .and_then(|path| self.main.files.stat(path).ok())
-            .map_or(0, |stat| stat.size);
+        let events_offset = match options.events_from {
+            ReadFrom::Beginning => 0,
+            ReadFrom::At(position) => position,
+            ReadFrom::End => events_output_path
+                .as_deref()
+                // No file yet, so its start is its end.
+                .and_then(|path| self.main.files.stat(path).ok())
+                .map_or(0, |stat| stat.size),
+        };
         let attached = Rc::new(Attached {
             session_id: options.session_id.to_owned(),
             status_output_path,
@@ -208,10 +223,10 @@ impl StatusFileReader {
             status_watcher: RefCell::default(),
             events_watcher: RefCell::default(),
             wsl_inbox: RefCell::default(),
-            events_offset: Cell::new(end_of_events),
+            events_offset: Cell::new(events_offset),
             first_status_delivered: Cell::new(false),
             status_read_sequence: Cell::new(0),
-            last_status_raw: RefCell::default(),
+            last_status_raw: RefCell::new(options.last_status),
             status_events_failure_logged: Cell::new(false),
             events_reads_waiting: Cell::new(0),
             events_reading: Cell::new(false),
@@ -248,6 +263,10 @@ impl StatusFileReader {
                 let inbox = self.wsl_inbox(session_directory, path, options.session_id);
                 *attached.wsl_inbox.borrow_mut() = Some(inbox.clone());
                 inbox.start();
+            }
+            if matches!(options.events_from, ReadFrom::At(_)) {
+                // No change of the file may tell of what was written meanwhile.
+                self.on_events_change(options.session_id);
             }
         }
     }
@@ -343,12 +362,34 @@ impl StatusFileReader {
             .is_some_and(|attached| attached.first_status_delivered.get())
     }
 
+    /// Reads what is there now, and says where another app goes on. `None` for a session without such files. A line
+    /// that is only half written is left for that app.
+    #[must_use]
+    pub fn hand_over(&self, session_id: &str) -> Option<StatusFilePosition> {
+        let attached = self.find(session_id)?;
+        self.read_rest(&attached, true);
+        Some(StatusFilePosition {
+            events_read: attached.events_offset.get(),
+            last_status: attached.last_status_raw.borrow().clone(),
+            has_received_status: attached.first_status_delivered.get(),
+        })
+    }
+
+    /// The status file of a session that is read.
+    #[must_use]
+    pub fn status_output_path(&self, session_id: &str) -> Option<String> {
+        self.find(session_id)?.status_output_path.clone()
+    }
+
     /// Reads the rest of the events now, at the session's exit, before anybody asks what it did last. It
     /// takes the place of a read under way.
     pub fn flush_pending_events(&self, session_id: &str) {
-        let Some(attached) = self.find(session_id) else {
-            return;
-        };
+        if let Some(attached) = self.find(session_id) {
+            self.read_rest(&attached, false);
+        }
+    }
+
+    fn read_rest(&self, attached: &Attached, whole_lines: bool) {
         let Some(path) = &attached.events_output_path else {
             return;
         };
@@ -367,15 +408,21 @@ impl StatusFileReader {
         if stat.size <= from {
             return;
         }
-        let Ok(contents) = self.main.files.read_at(path, from, stat.size - from) else {
+        let Ok(mut contents) = self.main.files.read_at(path, from, stat.size - from) else {
             return;
         };
-        attached.events_offset.set(stat.size);
-        if let Err(error) = self.dispatch_events(&attached, &contents) {
+        let mut read_to = stat.size;
+        if whole_lines {
+            let end = contents.iter().rposition(|byte| *byte == b'\n');
+            contents.truncate(end.map_or(0, |end| end + 1));
+            read_to = from + contents.len() as u64;
+        }
+        attached.events_offset.set(read_to);
+        if let Err(error) = self.dispatch_events(attached, &contents) {
             self.reporter.report(&error, at_stage("events_flush"));
             tracing::error!(
                 "[status-file-reader] Events for {} failed to dispatch at exit {}",
-                short(session_id),
+                short(&attached.session_id),
                 logged(&error)
             );
         }

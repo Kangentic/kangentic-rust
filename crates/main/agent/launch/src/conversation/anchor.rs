@@ -1,7 +1,9 @@
 //! A place in a conversation file.
 
+use serde::{Deserialize, Serialize};
+
 /// Where a session's conversation stood at one moment.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranscriptAnchor {
     pub agent_session_id: String,
     pub byte_offset: u64,

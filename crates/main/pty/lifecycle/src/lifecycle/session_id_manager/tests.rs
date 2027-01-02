@@ -289,6 +289,7 @@ fn play(world: &Rc<World>, manager: &SessionIdManager, clock: &ManualClock, step
                 agent_name: &agent_name,
                 has_known_agent_session_id: parser.has("known"),
                 cli_target: parser.has("wsl").then(distro),
+                started_at_ms: None,
             });
             for (done, found) in world.early.take() {
                 done(Ok(found));

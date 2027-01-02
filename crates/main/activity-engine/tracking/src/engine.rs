@@ -9,6 +9,7 @@ use kangentic_shared_types::{
     ActivityReason, ActivityState, ActivityStatsSnapshot, Number, SessionEvent,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// What the engine knows of one session, as far as this crate reads it.
 #[derive(Debug, Clone, PartialEq)]
@@ -140,6 +141,13 @@ pub trait ActivityEngine: TurnEngine {
     fn state_or_new(&self, session_id: &str) -> EngineState;
 
     fn init_session(&self, session_id: &str, initial_turn_active: bool);
+
+    /// All that the engine knows of the session, for the app that goes on with it. `None` without a state.
+    fn carried_state(&self, session_id: &str) -> Option<Value>;
+
+    /// Goes on where another engine was when it gave its [`Self::carried_state`], and reports what the session does. No
+    /// turn starts by this. `false` when the state cannot be read, and then nothing has changed.
+    fn take_over_session(&self, session_id: &str, carried: &Value) -> bool;
 
     fn delete_session(&self, session_id: &str);
 

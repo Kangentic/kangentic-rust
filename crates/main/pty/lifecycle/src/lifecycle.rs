@@ -6,6 +6,7 @@
 
 pub mod adapter_lifecycle;
 pub mod agent_output_tracker;
+pub mod carried_session;
 pub mod deferred_kill;
 pub mod first_output_tracker;
 pub mod pty_kill;

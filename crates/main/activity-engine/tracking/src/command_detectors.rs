@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AgentTool, EventType, SessionEvent};
+use serde::{Deserialize, Serialize};
 
 /// Reads a shell command. The pull request adapters and the git code know how.
 pub trait CommandReader {
@@ -56,6 +57,11 @@ impl PrCommandDetector {
         self.pending.contains(session_id)
     }
 
+    /// Such a command runs already.
+    pub(crate) fn take_over(&mut self, session_id: &str) {
+        self.pending.insert(session_id.to_owned());
+    }
+
     pub fn clear_pending(&mut self, session_id: &str) {
         self.pending.remove(session_id);
     }
@@ -65,8 +71,8 @@ impl PrCommandDetector {
     }
 }
 
-#[derive(Debug)]
-struct PendingPush {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct PendingPush {
     tool_id: Option<String>,
     branch: String,
 }
@@ -116,6 +122,14 @@ impl PushCommandDetector {
     #[must_use]
     pub fn has_pending(&self, session_id: &str) -> bool {
         self.pending.contains_key(session_id)
+    }
+
+    pub(crate) fn carried(&self, session_id: &str) -> Option<PendingPush> {
+        self.pending.get(session_id).cloned()
+    }
+
+    pub(crate) fn take_over(&mut self, session_id: &str, carried: PendingPush) {
+        self.pending.insert(session_id.to_owned(), carried);
     }
 
     /// The branch of a push whose end has not been seen, which is then forgotten.

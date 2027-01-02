@@ -8,6 +8,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use jiff::tz::TimeZone;
+use kangentic_activity_tracking::local_time::parse_date;
 use kangentic_agent_common::agent::cli::cli_target::{
     CliPlace, SshCliPlace, local_path_to_host, place_from_stored, root_path_to_host,
 };
@@ -31,6 +33,7 @@ use self::grid::{MIN_COLS, MIN_ROWS, spawn_grid, usable};
 use super::adapter_lifecycle::{
     CommandHolds, SessionContext, attach_adapter, dispose_adapter_attachment,
 };
+use super::carried_session::{CarriedFiles, CarriedSession};
 use super::pty_kill::safe_kill_pty;
 use super::quoted_session_ids::quoted_id_tokens;
 use super::session_id_manager::SessionIdStart;
@@ -42,7 +45,7 @@ use crate::main_thread::{MainThread, SessionFiles, iso_text};
 use crate::pty_handle::PtyHandle;
 use crate::readers::session_history_reader::SessionHistoryAttach;
 use crate::readers::status_file_reader::{StatusFileAttach, reset_status_files};
-use crate::readers::{at_stage, io_failure, short};
+use crate::readers::{ReadFrom, at_stage, io_failure, short};
 use crate::remote_sessions::{
     LiveRefusalInput, LiveRefusals, RemoteHold, RemoteLauncher, RemoteRegistration, RemoteSessions,
     SiblingHostRemoval, TranscriptRequest,
@@ -139,11 +142,21 @@ struct Remote {
     session_directory: Option<String>,
 }
 
-/// `RejoinSpawn`: a terminal a host kept running.
+/// `RejoinSpawn`: a terminal that ran while this app did not.
 pub struct RejoinSpawn {
     pub pty: Rc<dyn PtyHandle>,
     /// The command and prompt its agent was started with, for the ids in them. Neither is typed again.
     pub opening_text: Option<String>,
+    /// What the app before this one knew. `None` for a terminal on an SSH host, whose agent counts as idle until it says
+    /// more.
+    pub carried: Option<Box<CarriedSession>>,
+}
+
+/// What a terminal that is taken back was, next to one that was just started.
+#[derive(Clone, Copy)]
+struct Rejoined<'a> {
+    files: Option<&'a CarriedFiles>,
+    started_at_ms: Option<f64>,
 }
 
 /// What is known of a start once its session has an id.
@@ -247,7 +260,7 @@ impl SpawnFlow {
     pub async fn perform_spawn(
         self: &Rc<Self>,
         request: SpawnRequest,
-        rejoin: Option<RejoinSpawn>,
+        mut rejoin: Option<RejoinSpawn>,
     ) -> Result<Rc<dyn SessionRow>, SpawnError> {
         if self.sessions.is_shutting_down() {
             return Err(SpawnError::ShuttingDown);
@@ -273,6 +286,7 @@ impl SpawnFlow {
             Err(_) => RemoteSpawnStep::Register,
         });
         let is_rejoin = rejoin.is_some();
+        let carried = rejoin.as_mut().and_then(|rejoin| rejoin.carried.take());
         let (started, refusal) = match (rejoin, registration) {
             (Some(rejoin), _) => (Ok(rejoin.pty), None),
             (None, Err(error)) => {
@@ -326,7 +340,7 @@ impl SpawnFlow {
                     timers: &self.main.timers,
                 },
             )),
-            Ok(pty) => Ok(self.run(&attempt, &start, pty, is_rejoin)),
+            Ok(pty) => Ok(self.run(&attempt, &start, pty, is_rejoin, carried)),
         }
     }
 
@@ -889,31 +903,48 @@ impl SpawnFlow {
         start: &Start,
         pty: Rc<dyn PtyHandle>,
         is_rejoin: bool,
+        carried: Option<Box<CarriedSession>>,
     ) -> Rc<dyn SessionRow> {
         let SpawnRequest { input, agent } = attempt.request;
         let id = start.id.as_str();
         let running = Box::new(self.running_session(attempt.request, start, pty.clone()));
         let agent_name = running.agent_name.clone();
-        let started_at = iso_text(self.main.timers.now_ms());
+        let (started_at, files, telemetry) = match carried.map(|carried| *carried) {
+            Some(carried) => (
+                carried.started_at,
+                Some(carried.files),
+                Some(carried.telemetry),
+            ),
+            None => (iso_text(self.main.timers.now_ms()), None, None),
+        };
+        let rejoined = is_rejoin.then(|| Rejoined {
+            files: files.as_ref(),
+            started_at_ms: files
+                .as_ref()
+                .map(|_| parse_date(&started_at, &TimeZone::UTC)),
+        });
         let state = NewSessionState::Running(running);
         let row = self.rows.add(new_session(
             attempt,
             start.project_id.clone(),
-            started_at,
+            started_at.clone(),
             state,
         ));
         // One that came while the host started the terminal was for the size it was asked with.
         self.sessions.discard_pending_resize(id);
         self.sessions.set_buffer_cols(id, start.grid.cols);
         self.parts.register_files(id, status_path(input));
-        if !is_shell_pane(input) {
+        if let Some(telemetry) = telemetry {
+            self.parts
+                .take_over_telemetry(id, agent.as_deref(), telemetry);
+        } else if !is_shell_pane(input) {
             let has_work = input.resuming != Some(true) && input.transient != Some(true);
             let is_turn_active = has_work && input.seed_idle != Some(true);
             self.parts
                 .init_telemetry(id, agent.as_deref(), is_turn_active);
         }
         self.sessions.load_earlier_runs(id);
-        self.attach_readers(attempt.request, start, &row, &agent_name, is_rejoin);
+        self.attach_readers(attempt.request, start, &row, &agent_name, rejoined);
         self.attach_agent(attempt.request, &row, is_rejoin);
 
         let (flow, ended, hold) = (Rc::clone(self), row.clone(), start.hold.clone());
@@ -921,7 +952,9 @@ impl SpawnFlow {
         row.set_pty_disposables(vec![self.host.on_pty_exit(pty.pty_id(), listener)]);
         self.sessions.session_changed(&row);
         self.sessions.pty_sized_at_spawn(id, start.grid);
-        self.type_first_line(start, &row, pty);
+        if !is_rejoin {
+            self.type_first_line(start, &row, pty);
+        }
         row
     }
 
@@ -1011,13 +1044,14 @@ impl SpawnFlow {
         start: &Start,
         row: &Rc<dyn SessionRow>,
         agent_name: &str,
-        is_rejoin: bool,
+        rejoined: Option<Rejoined<'_>>,
     ) {
         let SpawnRequest { input, agent } = request;
         let agent = agent.as_deref();
         let id = start.id.as_str();
         let (status, events) = (status_path(input), events_path(input));
         let platform = self.platform();
+        let carried = rejoined.and_then(|rejoined| rejoined.files);
         if let Some(status) = status {
             self.parts.trace_into(id, &platform.dirname(status));
         }
@@ -1028,7 +1062,12 @@ impl SpawnFlow {
                 session_id: id,
                 status_output_path: status,
                 events_output_path: events,
-                events_from_end: is_rejoin,
+                events_from: match (carried, rejoined) {
+                    (Some(files), _) => ReadFrom::At(files.events_read),
+                    (None, Some(_)) => ReadFrom::End,
+                    (None, None) => ReadFrom::Beginning,
+                },
+                last_status: carried.and_then(|files| files.last_status.clone()),
                 hook: agent.and_then(AgentParser::status_file),
                 wsl_hook_session_directory: hook_folder.as_deref(),
             });
@@ -1049,7 +1088,11 @@ impl SpawnFlow {
                 agent_name,
                 has_known_agent_session_id: agent_session_id(input).is_some(),
                 cli_target: cli_target(input).cloned(),
+                started_at_ms: rejoined.and_then(|rejoined| rejoined.started_at_ms),
             });
+        }
+        if carried.is_some_and(|files| files.has_received_status) {
+            return;
         }
         let hook = agent.and_then(AgentParser::session_history);
         if let Some((agent_session_id, hook)) = agent_session_id(input).zip(hook) {
@@ -1062,7 +1105,11 @@ impl SpawnFlow {
                 cli_target: cli_target(input).cloned(),
                 reports_background_commands: agent
                     .is_some_and(AgentParser::reports_background_commands),
-                start_at_end: input.resuming == Some(true),
+                start: match carried.and_then(|files| files.history_read) {
+                    Some(position) => ReadFrom::At(position),
+                    None if input.resuming == Some(true) => ReadFrom::End,
+                    None => ReadFrom::Beginning,
+                },
                 wait_for_file: None,
             });
         }

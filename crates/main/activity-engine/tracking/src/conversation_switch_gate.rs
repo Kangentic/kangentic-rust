@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::SessionUsage;
+use serde::{Deserialize, Serialize};
 
 /// How many ids are kept, confirmed or held, for one session.
 const MAX_TRACKED_IDS: usize = 8;
@@ -20,8 +21,8 @@ pub enum StatusIdVerdict {
     Hold,
 }
 
-#[derive(Debug, Default)]
-struct GateState {
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct GateState {
     /// Oldest first.
     confirmed: Vec<String>,
     held: IndexMap<String, SessionUsage>,
@@ -81,6 +82,14 @@ impl ConversationSwitchGate {
             state.confirmed.drain(..=index);
         }
         state.held.shift_remove(agent_session_id);
+    }
+
+    pub(crate) fn carried(&self, session_id: &str) -> Option<GateState> {
+        self.states.get(session_id).cloned()
+    }
+
+    pub(crate) fn take_over(&mut self, session_id: &str, carried: GateState) {
+        self.states.insert(session_id.to_owned(), carried);
     }
 
     pub fn remove_session(&mut self, session_id: &str) {

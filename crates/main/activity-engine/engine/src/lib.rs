@@ -27,6 +27,8 @@ use kangentic_shared_types::{
     ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, AgentTool, EventType,
     IdleReason, Number, OrUnknown, SessionEvent,
 };
+use serde::Deserialize as _;
+use serde_json::Value;
 
 pub use events::is_turn_initiating_event;
 pub use snapshot_writer::{
@@ -701,6 +703,36 @@ impl ActivityEngine for Engine {
             .insert(session_id.to_owned(), session.clone());
         self.host.on_activity_change(session_id, activity, &reason);
         self.schedule(session_id, &session);
+    }
+
+    fn carried_state(&self, session_id: &str) -> Option<Value> {
+        let session = self.session(session_id)?;
+        // Plain data, which can always be written down. Without it nobody takes the session over.
+        serde_json::to_value(&*session.borrow()).ok()
+    }
+
+    fn take_over_session(&self, session_id: &str, carried: &Value) -> bool {
+        if self.is_disposed.get() {
+            return false;
+        }
+        let Ok(mut state) = SessionState::deserialize(carried) else {
+            return false;
+        };
+        self.clear_timer(session_id);
+        let now = self.now();
+        // Nobody listened meanwhile, so that time was no silence.
+        for heard_at in [&mut state.last_signal_at, &mut state.shell_hold_since] {
+            *heard_at = heard_at.map(|_| now);
+        }
+        let (activity, reason) = (state.activity, state.reason(now));
+        state.last_pushed_reason = Some(reason.clone());
+        let session = Rc::new(RefCell::new(state));
+        self.sessions
+            .borrow_mut()
+            .insert(session_id.to_owned(), session.clone());
+        self.host.on_activity_change(session_id, activity, &reason);
+        self.schedule(session_id, &session);
+        true
     }
 
     fn delete_session(&self, session_id: &str) {
