@@ -25,6 +25,8 @@ sources:
   - resource: crates/main/agent/adapters/grok/src/accounts.rs
   - resource: crates/main/db/repositories/src/agent_accounts.rs
   - resource: crates/main/ipc/handlers/src/accounts.rs
+  - resource: crates/main/ipc/session-handlers/src/sessions/idle.rs
+    title: the idle pause skipping a session that waits at its limit
   - resource: crates/renderer/components/settings/tabs/src/accounts_tab.rs
   - resource: crates/renderer/stores/app/src/accounts.rs
   - resource: crates/renderer/components/settings/tabs/src/accounts_tab/account_cards.rs
