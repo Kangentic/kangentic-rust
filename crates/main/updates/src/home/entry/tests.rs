@@ -231,6 +231,29 @@ fn the_package_opens_without_a_version_that_is_whole_and_listed() {
     assert!(computer.started().is_empty());
 }
 
+/// The program asks this before it asks for a core. A no for the package would leave its own version open after every update.
+#[test]
+fn only_the_package_looks_for_a_newer_version_and_only_after_an_update() {
+    let computer = Computer::new();
+    let is_package = || is_base(&computer.program, &computer.root);
+    assert!(!is_package(), "nothing is in the home folder yet");
+    computer.has(&json!({ "1.1.0": {} }));
+    assert!(is_package());
+    // An unpacked version holds the files of a package too.
+    let folder = computer.program.parent().unwrap();
+    let [inside, name] = MANIFEST;
+    let unpacked = computer.root.join("1.1.0");
+    fs::create_dir_all(unpacked.join(inside)).unwrap();
+    for file in [PathBuf::from(KIND_FILE), Path::new(inside).join(name)] {
+        fs::copy(folder.join(&file), unpacked.join(&file)).unwrap();
+    }
+    assert!(base_of(&computer.of("1.1.0")).is_some());
+    assert!(!is_base(&computer.of("1.1.0"), &computer.root));
+    // A build that nobody installed from a package.
+    fs::remove_file(folder.join(KIND_FILE)).unwrap();
+    assert!(!is_package());
+}
+
 #[test]
 fn a_broken_version_gives_way_to_the_one_before_and_not_to_the_package() {
     let computer = Computer::new();
