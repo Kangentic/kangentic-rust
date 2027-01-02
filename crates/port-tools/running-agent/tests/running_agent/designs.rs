@@ -60,6 +60,16 @@ const ASKS_IN_BETWEEN: &str = r"if (process.argv.includes('--settings')) {
   };
 }";
 
+/// A profile that takes as long as the file `slow-shell` lies there. Only a terminal waits for it. The
+/// first line of what follows says so.
+const SLOW_PROFILE: &str = r#"if [ -t 0 ] && [ -z "$BASH_EXECUTION_STRING" ]; then
+  while [ -e "$HOME/slow-shell" ]; do echo waits > "$HOME/shell-waits"; sleep 0.2; done
+fi
+"#;
+
+/// Longer than the 15 and 20 seconds that a Design agent has to show itself and its input box.
+const FIRST_WAITS: Duration = Duration::from_secs(40);
+
 /// Longer than the minute between two looks for Design agents that nobody needs.
 const NEXT_CLOSED_CHECK: Duration = Duration::from_secs(90);
 
@@ -929,6 +939,57 @@ async fn a_note_never_goes_into_the_shell_that_the_tasks_agent_left() {
         left.as_ref().is_none_or(|one| one["status"] != "running"),
         "{left:?}"
     );
+    core.finish_run().await;
+}
+
+/// A profile can take longer than the app waits at first. The agent is not there yet then, and that
+/// is no reason to end its shell: the line that starts it is typed already, and the message waits.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_design_agent_in_a_slow_shell_gets_its_first_message_once_it_runs() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let home = core.folder.path().join("home");
+    fs::write(home.join(".profile"), SLOW_PROFILE).unwrap();
+    also_in_the_agent(&core, &READ_BY_CONVERSATION.replace('\n', " "));
+    let project = core.project().await;
+    keep_conversations_by_project(&core, &project);
+    let designer = json!({ "artifacts": { "designAgent": { "agent": "claude" } } });
+    core.set(designer).await;
+    let (task, own) = task_with_agent(&core, &project).await;
+
+    let slow = home.join("slow-shell");
+    fs::write(&slow, "").unwrap();
+    let asked = json!({ "agent": "design", "message": BRIEF });
+    let answer = own.does("kangentic_send_session_message", asked).await;
+    assert!(answer.contains("Design agent is starting"), "{answer}");
+    until("its shell waits for the profile", LIMIT, || {
+        home.join("shell-waits").exists()
+    })
+    .await;
+    let its_session = async || {
+        let live = core.send::<sessions::List>(json!({})).await;
+        let live = serde_json::to_value(live).unwrap();
+        let mut live = live.as_array().unwrap().iter();
+        live.find(|one| one["designAgentFor"] == json!(task.id))
+            .cloned()
+    };
+    let waiting = its_session().await.unwrap();
+    sleep(FIRST_WAITS).await;
+    let still = its_session().await.unwrap();
+    assert_eq!(still["id"], waiting["id"], "another one was started");
+    assert_eq!(still["status"], "running", "{still}");
+
+    fs::remove_file(&slow).unwrap();
+    let kept = found("the task keeps the conversation", async || {
+        kept_conversation(&core, &project.id, &task.id)
+    })
+    .await;
+    assert_eq!(kept["sessionId"], waiting["id"]);
+    let conversation = kept["agentSessionId"].as_str().unwrap();
+    until("the agent has its message", LIMIT, || {
+        read_by(&core, conversation).contains(BRIEF)
+    })
+    .await;
     core.finish_run().await;
 }
 

@@ -53,6 +53,8 @@ const WINDOWS_OLD = put('C:/Temp/claude/C--work-my-app/s-1/tasks/b1.output');
 const WSL_OLD = put('//wsl.localhost/Ubuntu/tmp/claude/C--work-my-app/s-1/tasks/b1.output');
 const windows: OutputCase[] = ['C:\\Temp\\claude\\d2de\\s\\tasks\\b1.output', 'C:/Temp/claude/d2de/s/tasks/b1.output', 'C:tasks\\b1.output', '\\\\server\\share\\tasks\\b1.output', '/tmp/claude-1000/d2de/s/tasks/b1.output', null]
   .flatMap((told) => [null, storedWsl, ssh, lost].map((target): OutputCase => [[WINDOWS_OLD, WSL_OLD], 'C:\\work\\my.app', 'b1', target, told]));
+// The path of a real Claude Code 2.1.358, and the folder it worked in.
+windows.push([[], 'C:\\Users\\dev\\probe\\project', 'be9prqggh', null, 'C:\\Users\\dev\\AppData\\Local\\Temp\\claude\\d2de7f4d8522912b\\00000000-0000-4000-8000-000000000001\\tasks\\be9prqggh.output']);
 
 export default {
   ...hooks,
